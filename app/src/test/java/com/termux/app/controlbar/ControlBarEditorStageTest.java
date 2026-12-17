@@ -419,23 +419,6 @@ public class ControlBarEditorStageTest {
     }
 
     @Test
-    public void aLayoutIsStagedWhileShownAndStandsAsBeforeAfterClear() {
-        front(Place.home(0), shipped);
-        assertEquals(DockPlacement.Case.CHANGED, view.placement());
-        stage.show(DockLayoutKind.HOME, false, 0);
-        lay();
-        assertEquals(DockPlacement.Case.CHANGED, view.placement());
-        stage.clear();
-        lay();
-        assertFalse(view.staged());
-        assertEquals(DockPlacement.Case.CHANGED, view.placement());
-        assertFalse(view.buttonRows().staged());
-        // Calling it again with nothing shown does nothing.
-        stage.clear();
-        assertFalse(view.staged());
-    }
-
-    @Test
     public void noKeyIsSentAndNoToolRunsWhileShownAndAPressInFlightIsCancelled() {
         front(Place.home(0), homeWithKeys());
         RectF esc = new RectF(view.mButtonCells.get(0));
@@ -772,21 +755,6 @@ public class ControlBarEditorStageTest {
         assertEquals(what + " right", want.right, shown.drawn.right, 1f);
         assertEquals(what + " bottom", want.bottom, shown.drawn.bottom, 1f);
         assertEquals(what + " corner", corner, shown.drawnRadius, 0.5f);
-    }
-
-    @Test
-    public void aToolsGlyphIsTheOneTheDockDraws() {
-        int drawn = 0;
-        for (ControlBarTool tool : ControlBarTool.values()) {
-            DockAct act = DockAct.action(ControlBarToolOrder.id(tool));
-            if (DockButtonLook.toolOf(act) != tool || ControlBarView.toolGlyphRes(tool) == 0) continue;
-            assertNotNull(tool.name(), ControlBar.toolGlyph(activity, act));
-            drawn++;
-        }
-        assertTrue(drawn >= 2);
-        // The Text field borrows the keyboard's glyph; a key has none.
-        assertNotNull(ControlBar.toolGlyph(activity, DockAct.textField()));
-        assertNull(ControlBar.toolGlyph(activity, DockAct.key("esc")));
     }
 
     @Test

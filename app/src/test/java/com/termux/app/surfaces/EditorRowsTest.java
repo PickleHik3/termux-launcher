@@ -54,17 +54,15 @@ public class EditorRowsTest {
     // 1) and the rest (tier 3) as the overhaul §2 orders them.
 
     @Test
-    public void theDockCardOpensOnItsStyleItsBarsAndItsGlass() {
-        assertEquals(Arrays.asList(Row.DOCK_TYPE, Row.DOCK_APP_ICONS),
+    public void theDockCardOpensOnItsAppsItsBarsAndItsGlass() {
+        assertEquals(Arrays.asList(Row.DOCK_APP_ICONS),
             EditorRows.tier(EditorCard.DOCK, ALL, 1));
         // Bars keep order and settings; Appearance holds the dock's own Opacity and Blur (spec §3,
-        // Dock; Peek's Reflection retired 2026-12-11). No Links: Global is the pill's.
+        // Dock). No Links: Global is the pill's.
         assertEquals(Arrays.asList(Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME,
             Row.DOCK_MOST_USED), EditorRows.tier(EditorCard.DOCK, ALL, 2));
         assertEquals(Arrays.asList(Row.OPACITY, Row.FROST),
             EditorRows.tier(EditorCard.DOCK, ALL, 3));
-        List<Row> rows = rowsOf(EditorCard.DOCK, ALL);
-        assertFalse("no dock-wide Design row", rows.contains(Row.DESIGN));
     }
 
     @Test
@@ -72,7 +70,7 @@ public class EditorRowsTest {
         EditorRows.Offers noAppsRow =
             new EditorRows.Offers(true, true, true, false, false, false);
         List<Row> rows = rowsOf(EditorCard.DOCK, noAppsRow);
-        for (Row row : new Row[] {Row.DOCK_TYPE, Row.DOCK_APP_ICONS,
+        for (Row row : new Row[] {Row.DOCK_APP_ICONS,
             Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME, Row.DOCK_MOST_USED})
             assertFalse(row + " stands without an apps row", rows.contains(row));
         // No empty section: Bars and Appearance are the card's own and stay, headers with rows.
@@ -80,7 +78,7 @@ public class EditorRowsTest {
 
         EditorRows.Offers appsRow = new EditorRows.Offers(true, true, true, false, false, true);
         assertEquals(rowsOf(EditorCard.DOCK, ALL), rowsOf(EditorCard.DOCK, appsRow));
-        assertTrue(rowsOf(EditorCard.DOCK, appsRow).contains(Row.DOCK_TYPE));
+        assertTrue(rowsOf(EditorCard.DOCK, appsRow).contains(Row.DOCK_APP_ICONS));
         assertTrue(rowsOf(EditorCard.DOCK, appsRow).contains(Row.DOCK_MONOCHROME));
     }
 
@@ -219,10 +217,10 @@ public class EditorRowsTest {
             Row.TINT_HUE, Row.TOOL_COLOURS, Row.SECTION_FINE_TUNE, Row.DEPTH, Row.SHINE),
             EditorRows.tier(EditorCard.APPEARANCE, ALL, 3));
         List<Row> rows = rowsOf(EditorCard.APPEARANCE, ALL);
-        // Status position and Dock type are on their own cards; the Layout lists on the page
+        // Status position is on its own card; the Layout lists on the page
         // cards (spec §3, Global).
         for (Row gone : new Row[] {Row.CHANGE_WALLPAPER, Row.MINIMAL, Row.ICON_PACK,
-            Row.FONT_SIZE, Row.HINT_GLASS_MATERIAL, Row.DOCK_TYPE})
+            Row.FONT_SIZE, Row.HINT_GLASS_MATERIAL})
             assertFalse(gone + " is not Global's", rows.contains(gone));
     }
 
@@ -338,10 +336,6 @@ public class EditorRowsTest {
     public void theTerminalShapesAndPlacesAreOneValueForTheWall() {
         for (PageKind half : PageKind.values()) {
             assertEquals(TermuxAppSharedPreferences.PAGE_ALL, EditorRows.pageFor(EditorCard.TERMINAL, Row.OPACITY));
-            for (EditorCard card : EditorCard.values()) {
-                for (Row row : new Row[] {Row.DESIGN})
-                    assertEquals(card + " " + row, TermuxAppSharedPreferences.PAGE_ALL, EditorRows.pageFor(card, row));
-            }
         }
     }
 

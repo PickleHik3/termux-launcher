@@ -16,9 +16,7 @@ import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
 
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 public class DockEditorGesturesTest {
 

@@ -1689,8 +1689,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 .TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT;
             if (layout != null) {
                 layout.setDockHeightScale(scale);
-                layout.setWallStripHeightDp(
-                    com.termux.app.dock.WallStripRowPolicy.DEFAULT_HEIGHT_DP);
             } else {
                 prefs.setAppLauncherBarHeightScale(scale);
             }
@@ -2734,14 +2732,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         return half == null ? PageKind.TERMINAL : half;
     }
 
-    /** The Dock designs' names and glyphs, in {@link DockStyle#CHOICES} order. */
-    private static final int[] DESIGN_LABELS = {R.string.layout_editor_dock_style_glass_tray,
-        R.string.layout_editor_dock_style_lens_beads, R.string.layout_editor_dock_style_wall_strip,
-        R.string.layout_editor_dock_style_peek_glass};
-    private static final int[] DESIGN_ICONS = {R.drawable.ic_rl_dock_tray,
-        R.drawable.ic_rl_dock_beads, R.drawable.ic_rl_dock_strip,
-        R.drawable.ic_rl_dock_peek};
-
     /** The keyboard's forms, as the Type segments name them. */
     /** The keyboard's shapes in percent: Settings › Keyboard › Size's ranges. */
     static final int KEYBOARD_WIDTH_MIN = 35;
@@ -2898,8 +2888,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return row == Row.OPACITY ? AppearanceLooks.opacityPercent(stored)
                         : AppearanceLooks.tintPercent(stored);
                 }
-                case DESIGN:
-                    return layout == null ? 0 : Math.max(0, DockStyle.CHOICES.indexOf(layout.dockStyle()));
                 case DEPTH: return GlassEdgeControls.read(prefs.getFancierGlassBendDp(), mDepthSet);
                 case CONTRAST: return AppearanceLooks.legibilityIndex(prefs.getTerminalContrastLevel());
                 case CURSOR_TRAIL:
@@ -3141,7 +3129,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
         @NonNull @Override public String[] choices(@NonNull Row row) {
             switch (row) {
-                case DESIGN: return strings(DESIGN_LABELS);
                 case CONTRAST:
                     return strings(R.string.appearance_contrast_softer,
                         R.string.appearance_contrast_default, R.string.appearance_contrast_harder);
@@ -3177,7 +3164,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
 
         @Nullable @Override public int[] chipIcons(@NonNull Row row) {
-            return row == Row.DESIGN ? DESIGN_ICONS.clone() : cardRowGlyphs(row);
+            return cardRowGlyphs(row);
         }
 
         @Override public boolean choiceEnabled(@NonNull Row row, int index) {
@@ -3558,10 +3545,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     writeShared(row, value);
                 else if (!writeLinkedOpacity(row, value, dragging))
                     writeSurface(card, row, value);
-                break;
-            case DESIGN:
-                if (layout != null && value >= 0 && value < DockStyle.CHOICES.size())
-                    layout.setDockStyle(DockStyle.CHOICES.get(value));
                 break;
             case DEPTH: writeGlassDepth(value); break;
             case CONTRAST: writeLegibility(value); break;
@@ -6137,7 +6120,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return;
                 switch (index) {
                     case com.termux.app.surfaces.cards.StatusBarCard.OPTION_12H:
-                        // The old 12-hour row's write, so the bar and the Wall strip follow.
+                        // The old 12-hour row's write, so the bar follows.
                         mModel.onValue(Row.CLOCK_12H, on ? 1 : 0, false);
                         return;
                     case com.termux.app.surfaces.cards.StatusBarCard.OPTION_SECONDS:
@@ -6478,29 +6461,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             openSettingsPage(
                 com.termux.app.fragments.settings.termux.ExtraKeysEditorFragment.class,
                 R.string.settings_edit_extra_keys_title);
-        }
-
-        @Override public int stripHeightDp() {
-            LayoutEditorController layout = mHost.layoutEditor();
-            int dp = layout == null ? -1 : layout.wallStripHeightDp();
-            return dp > 0 ? dp : com.termux.app.dock.WallStripRowPolicy.DEFAULT_HEIGHT_DP;
-        }
-
-        @Override public void setStripHeightDp(int dp) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            if (layout != null)
-                layout.setWallStripHeightDp(dp);
-        }
-
-        @Override public int dockType() {
-            LayoutEditorController layout = mHost.layoutEditor();
-            return layout == null ? 0 : Math.max(0, DockStyle.CHOICES.indexOf(layout.dockStyle()));
-        }
-
-        @Override public void setDockType(int index) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            if (layout != null && index >= 0 && index < DockStyle.CHOICES.size())
-                layout.setDockStyle(DockStyle.CHOICES.get(index));
         }
 
         @Override public boolean option(

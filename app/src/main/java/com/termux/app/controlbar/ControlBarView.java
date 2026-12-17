@@ -753,9 +753,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
 
         @Override public boolean reflections() {
-            return mReflections;
+            return mPinnedLook.drawsReflection(mReflections);
         }
     };
+
+    /** The Pinned apps item's Reflection and Outline switches of the layout in front. */
+    @NonNull private com.termux.app.controlbar.dock.PinnedLook mPinnedLook =
+        com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
+
+    /** The layout in front's switches for the Pinned apps item; the deck is drawn again when they change. */
+    void setPinnedLook(@NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+        if (look.equals(mPinnedLook)) return;
+        mPinnedLook = look;
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
 
     // The finger.
     private static final int TOUCH_NONE = 0;
@@ -1162,7 +1174,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return FoldTabRow.paletteClearPx(standing && !mKit.form.isRail(), mFoldRowPx);
     }
 
-    /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
+    /** Runs when {@link #foldRowPx} changed: what rides above the bar clears the pills. */
     void setFoldRowListener(@Nullable Runnable listener) {
         mFoldRowListener = listener;
     }
@@ -1177,20 +1189,72 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopSpot == null && mRows != null && mRows.folded() && getVisibility() != GONE;
     }
 
-    /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
+    /** Whether the capsules stood for a folded Workspace at the last sync. */
+    private boolean mFoldRowOn;
+    /** The place in front at the last sync and whether it was folded: the capsules' motion reads both ({@link FoldTabRow#motion}). */
+    private int mFoldPlace = FoldTabRow.NO_PLACE;
+    private boolean mFoldPlaceFolded;
+
+    /** The place in front as {@link FoldTabRow#motion} names it: Home one number, each Workspace its own. */
+    private int foldPlace() {
+        if (mRows == null) return FoldTabRow.NO_PLACE;
+        return mRows.home ? -1 : mRows.workspaceNumber;
+    }
+
+    /**
+     * The capsules' room a folded Workspace keeps under the bar's form now ({@link FoldTabRow#reserve}):
+     * the row's room, or the column's on the rail's side.
+     */
+    @NonNull
+    com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+        float gap = dp(FoldTabRow.GAP_DP);
+        return FoldTabRow.reserve(mKit.form.isRail(), railOnLeft,
+            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(dp(TOOL_DP)), gap)),
+            Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap)));
+    }
+
+    /**
+     * Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed.
+     * The capsules arrive when the Workspace in front folds (its first split) and leave when it
+     * unfolds, once each ({@link FoldTabRow#motion}); going to another place shows or hides them at
+     * once. The Workspaces' room is not theirs to move: a folded Workspace keeps the capsules'
+     * reserve whatever is in front ({@link #foldReserve}).
+     */
     private void syncFoldRow() {
         if (mFoldRow == null) return;
         boolean on = foldFloats();
+        mFoldRowOn = on;
+        int place = foldPlace();
+        boolean placeFolded = mRows != null && mRows.folded();
+        FoldTabRow.Motion motion = FoldTabRow.motion(mFoldPlace, mFoldPlaceFolded, place, placeFolded);
+        mFoldPlace = place;
+        mFoldPlaceFolded = placeFolded;
         // Hidden behind the drawer (INVISIBLE) the pills stop drawing but keep their room, so the
         // Workspaces' bottom does not move.
         boolean shown = on && getVisibility() == VISIBLE;
         float height = FoldTabRow.heightPx(dp(TOOL_DP));
         float gap = dp(FoldTabRow.GAP_DP);
         boolean column = mKit.form.isRail();
-        mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
-            height, gap, column);
-        int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
-        if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+        boolean leaving = !on && motion == FoldTabRow.Motion.LEAVE && mFoldRow.getVisibility() == VISIBLE;
+        // Folded again while leaving: the leave is cut short. A running arrival goes on.
+        if (on) mFoldRow.stay();
+        if (leaving) {
+            // The capsules fade out where they stood, then go; their room is given back now.
+            mFoldRow.leave(() -> {
+                if (mFoldRowOn) return;
+                mFoldRow.setTabs(java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
+                mFoldRow.setVisibility(GONE);
+            });
+        } else if (!mFoldRow.leaving()) {
+            mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs
+                : java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
+            int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
+            boolean arriving = on && motion == FoldTabRow.Motion.ARRIVE && visibility == VISIBLE;
+            // Hidden at once (another place in front): whatever motion ran ends where it would.
+            if (!on) mFoldRow.settle();
+            if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+            if (arriving) mFoldRow.arrive();
+        }
         android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
         // A row is as wide as the bar's room and a pill tall; a column is the column's width and as
         // tall as the rail (the layout's rules, ControlBarLayout#syncFoldRowAnchor).
@@ -1932,6 +1996,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
     }
 
+    /** Whether the pinned apps stand among {@code items} on exactly {@code item}'s lines. */
+    private static boolean besideApps(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+                                      @NonNull com.termux.app.controlbar.dock.DockItem item) {
+        for (com.termux.app.controlbar.dock.DockItem other : items) {
+            if (other != item && other.isBlock()
+                    && other.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS
+                    && other.line() == item.line() && other.height() == item.height()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
      * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
@@ -2143,7 +2220,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     to = Math.max(from, to);
                 }
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
-                    placeReel(rows, item, from, to, blockTop, blockBottom);
+                    // Beside the pinned apps on their lines the chip stands as tall as their capsule
+                    // (AppDeckLayout#INSET_DP), as the groups there do (matchAppsLine): two capsules
+                    // side by side are never of two heights.
+                    float inset = besideApps(own, item) ? dp(AppDeckLayout.INSET_DP) : 0f;
+                    placeReel(rows, item, from, to, blockTop + inset, Math.max(blockTop + inset, blockBottom - inset));
                 } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
                     // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
                     // row, and the groups on its line wear its height and corner: two capsules
@@ -4755,7 +4836,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
         if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
         if (mDeckShown && !deckEmpty) {
-            mDeckDrawer.drawPlanes(canvas, mDeck);
+            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline());
             int armed = mDrop.armed();
             if (armed >= 0) {
                 // A pin armed to take the carried app as a folder grows, as Home's icon does.
@@ -5814,7 +5895,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether reflections are drawn now, for tests. */
     boolean reflectionsShown() {
-        return mDeckShown && mReflections;
+        return mDeckShown && mPinnedLook.drawsReflection(mReflections);
     }
 
     // ---- an app carried over the deck (Trmx's dock) ------------------------------------------------

@@ -478,9 +478,9 @@ public final class EditModeController {
     private static final class KeyedSwitch {
         final String key;
         final boolean choice;
-        final android.widget.Switch view;
+        final com.google.android.material.materialswitch.MaterialSwitch view;
 
-        KeyedSwitch(String key, boolean choice, android.widget.Switch view) {
+        KeyedSwitch(String key, boolean choice, com.google.android.material.materialswitch.MaterialSwitch view) {
             this.key = key;
             this.choice = choice;
             this.view = view;
@@ -569,10 +569,10 @@ public final class EditModeController {
     private boolean mHomeCardOn;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
     @NonNull private final List<Chip> mThemeChips = new ArrayList<>();
-    @Nullable private android.widget.Switch mDriftSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDriftSwitch;
     /** The Reading tab's Thicker glass behind text, while the Global card is built. */
-    @Nullable private android.widget.Switch mReadableGlassSwitch;
-    @Nullable private android.widget.Switch mColoursSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mReadableGlassSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mColoursSwitch;
     /** A refresh is setting a switch: its listener must not write. */
     private boolean mSettingSwitch;
     /** The Global card's Look tiles, in filmstrip order. */
@@ -593,10 +593,10 @@ public final class EditModeController {
     @Nullable private Stepper mAppsStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
-    @Nullable private android.widget.Switch mLabelsSwitch;
-    @Nullable private android.widget.Switch mMonochromeSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLabelsSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mMonochromeSwitch;
     /** The Dock card's Frequent apps in dock switch. */
-    @Nullable private android.widget.Switch mFrequentAppsSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mFrequentAppsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
     @Nullable private String mAskedLook;
     /** The icon packs' listing and parsing, off the main thread; made on open, shut on leave. */
@@ -1749,9 +1749,9 @@ public final class EditModeController {
      * or with {@code choice} a choice written "on" or "off". Each flip is one Undo step.
      */
     @NonNull
-    private android.widget.Switch keyedSwitch(@NonNull Context context, @NonNull LinearLayout card,
+    private com.google.android.material.materialswitch.MaterialSwitch keyedSwitch(@NonNull Context context, @NonNull LinearLayout card,
                                               int labelRes, @NonNull String key, boolean choice) {
-        android.widget.Switch toggle = addSwitchRow(context, card, labelRes, on -> {
+        com.google.android.material.materialswitch.MaterialSwitch toggle = addSwitchRow(context, card, labelRes, on -> {
             if (mSession == null) return;
             if (choice) mSession.setKeyedChoice(key, on ? "on" : "off");
             else mSession.set(EditSession.Setting.keyedNumber(key), on ? 1 : 0);
@@ -2570,7 +2570,7 @@ public final class EditModeController {
     }
 
     /** A switch showing a {@link EditSession.Keyed} on/off choice; only when it changed. */
-    private static void showSwitch(@Nullable android.widget.Switch toggle,
+    private static void showSwitch(@Nullable com.google.android.material.materialswitch.MaterialSwitch toggle,
                                    @NonNull EditSession.Keyed keyed, @NonNull String key) {
         if (toggle == null) return;
         boolean on = EditSession.ON.equals(keyed.get(key));
@@ -2582,7 +2582,7 @@ public final class EditModeController {
     }
 
     @NonNull
-    private android.widget.Switch addSwitchRow(@NonNull Context context, @NonNull LinearLayout card,
+    private com.google.android.material.materialswitch.MaterialSwitch addSwitchRow(@NonNull Context context, @NonNull LinearLayout card,
                                                int labelRes, @NonNull SwitchListener listener) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -2590,8 +2590,7 @@ public final class EditModeController {
         row.setMinimumHeight(dp(TOUCH_DP + 8));
         row.addView(text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(context);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = com.termux.app.surfaces.EditSurfaceLook.newSwitch(context);
         toggle.setContentDescription(context.getString(labelRes));
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (!mSettingSwitch) listener.changed(checked);
@@ -3428,8 +3427,8 @@ public final class EditModeController {
     }
 
     /**
-     * What stands under the board: the table with the strip over it; the item's form alone while
-     * its strip is open; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
+     * What stands under the board: the table; the picked item's card alone while an item is
+     * picked; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
      * arrow, its tiles filling the item's slot. They swap with no motion.
      */
     private void showItemForm() {
@@ -5463,6 +5462,11 @@ public final class EditModeController {
         mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
             R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
             EditSession.Setting.BAR_APPS);
+        // On the Pinned apps card, one pill as the card's own Width and Height steppers.
+        if (mAppsStepper.value.getParent() instanceof LinearLayout) {
+            StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
+                mAppsStepper.more);
+        }
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
@@ -5661,6 +5665,10 @@ public final class EditModeController {
                     new String[] {"below", "beside"}, new String[] {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
+        }
+        // The setting Settings > Workspace has, switched here too.
+        if (keyed.get(EditSession.Keyed.FOLD_TABS) != null) {
+            keyedSwitch(context, shape, R.string.edit_mode_fold_tabs, EditSession.Keyed.FOLD_TABS, false);
         }
 
         // Terminal: the terminals' text look, written where Settings writes it. Their colours and

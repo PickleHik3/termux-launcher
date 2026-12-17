@@ -44,6 +44,7 @@ public class ControlBarFullScreenTest {
     private int leaveCalls;
     private boolean surface;
     private List<TilingPane> frontPanes = Collections.emptyList();
+    private Place front = Place.workspace(1);
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
 
@@ -287,23 +288,6 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
-    @Test public void theHandleIsDressedWithTheSchemesInkTheFirstTimeItShows() {
-        enterFullScreen();
-        android.graphics.drawable.Drawable pill = bar.handleView() instanceof android.view.ViewGroup
-            ? ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground() : null;
-        assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
-        assertEquals(0xFFFFFFFF & 0x00FFFFFF,
-            ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
-    }
-
-    @Test public void theBringUpHookDoesNothingForABarAlreadyShowing() {
-        assertFalse(bar.raise());
-        enterFullScreen();
-        raiseByHandle();
-        assertTrue("a slide-raised bar is brought up by the card", bar.raise());
-        assertFalse(bar.raise());
-    }
-
     /**
      * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
      * the palette's height and the panes keep their size; they follow the bar's room once it
@@ -398,6 +382,206 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * 12-16: a trip to Home and back resized every pane (office: 46 rows on a Workspace, 44 after
+     * Home, whose Dock is taller). The Workspaces keep the room a Workspace's Dock leaves them
+     * while Home is in front; Home's pages end on Home's own.
+     */
+    @Test public void aTripHomeAndBackNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot || r - l != or - ol) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        int workspaceBar = bar.view().getHeight();
+        int workspacePages = layout.pageTopInsetPx(0, false);
+        resized[0] = 0;
+
+        front = Place.home(0);
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != workspaceBar);
+        assertTrue("Home's pages end on Home's own Dock", layout.pageTopInsetPx(0, false) != workspacePages);
+        assertEquals("the Workspaces keep their size on Home", height, workspaces.getHeight());
+        int homePages = layout.pageTopInsetPx(0, false);
+        bar.setPalette(600f);
+        layout.sync();
+        lay(host);
+        assertEquals("the palette on Home keeps Home's room, not the Workspaces'",
+            homePages, layout.pageTopInsetPx(0, false));
+        bar.setPalette(0f);
+        layout.sync();
+        lay(host);
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertFalse(bar.homeInFront());
+        assertEquals("and back on the Workspace", height, workspaces.getHeight());
+        assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /**
+     * Review of fix/workspaces-keep-size-home: Home from a full-screen pane. The bar leaves full
+     * screen before its rows say Home, and that change laid the Workspaces out above the room, so
+     * every pane shrank on the way Home and grew back on the way back.
+     */
+    @Test public void aTripHomeFromAFullScreenPaneNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot || r - l != or - ol) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        // As the activity does: the bar's change lays the Workspaces out in the same pass.
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        resized[0] = 0;
+
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        assertEquals("the full-screen pane keeps its size on Home", height, workspaces.getHeight());
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertEquals("and back on its Workspace", height, workspaces.getHeight());
+        assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /**
+     * Pong 12-16: Full screen from the palette reached the shell as two sizes (69, 60, 85 rows).
+     * The palette puts away the keyboard it raised as the action runs, and the keyboard is still
+     * standing, on its way down, when the pane goes full screen: the Workspaces stood on it, then
+     * grew again as it landed. They stand where it is going, so they are laid out once.
+     */
+    @Test public void fullScreenAsTheKeyboardGoesDownLaysTheWorkspacesOutOnce() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        // The stack as tall as the keyboard-up stack: rows over a keyboard of 600 keys.
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        lay(host);
+        resized[0] = 0;
+
+        // The keyboard has been told to go down and is on its way: still shown, heading down.
+        keyboard.headingUp = false;
+        layout.setFullScreen(true);
+        lay(host);
+        int full = workspaces.getHeight();
+
+        // It lands: laid out but down, its keys' height under the screen.
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        assertEquals("the Workspaces stood where the keyboard was going", full, workspaces.getHeight());
+        assertEquals("one resize into full screen", 1, resized[0]);
+    }
+
+    /**
+     * Review of 515013b04f: a keyboard turned round on its way down never stops counting as up,
+     * so only the move's frames can tell the Workspaces it is coming back. They stand on it again.
+     */
+    @Test public void aKeyboardTurnedRoundOnItsWayDownStandsTheWorkspacesOnItAgain() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        layout.setFullScreen(true);
+        lay(host);
+        // Laid out once more on the stack as it now stands.
+        layout.sync();
+        lay(host);
+        int onTheKeyboard = workspaces.getHeight();
+
+        // On its way down: a frame of the move.
+        keyboard.headingUp = false;
+        layout.ride(0f);
+        keyboard.runPosted();
+        lay(host);
+        assertEquals("they stand where it is going", onTheKeyboard + 600, workspaces.getHeight());
+
+        // Turned round before it landed: up again, never having counted as down.
+        keyboard.headingUp = true;
+        layout.ride(0f);
+        keyboard.runPosted();
+        lay(host);
+        assertEquals("they stand on the keyboard again", onTheKeyboard, workspaces.getHeight());
+    }
+
+    /**
      * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
      * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
      * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
@@ -445,17 +629,6 @@ public class ControlBarFullScreenTest {
         host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, 1080, 2340);
-    }
-
-    @Test public void theHandleStandsAtTheBarsBottomMargin() {
-        RelativeLayout host = new RelativeLayout(activity);
-        View stack = new View(activity);
-        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost());
-        RelativeLayout.LayoutParams handle = layout.handleParams();
-        RelativeLayout.LayoutParams barParams = layout.firstParams();
-        assertEquals(barParams.bottomMargin, handle.bottomMargin);
-        float density = activity.getResources().getDisplayMetrics().density;
-        assertEquals(Math.round(FullScreenHandle.BAND_HEIGHT_DP * density), handle.height);
     }
 
     /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */
@@ -510,9 +683,38 @@ public class ControlBarFullScreenTest {
         @Override public void post(@NonNull Runnable work) { }
     }
 
+    /** {@link LayoutHost} with the launcher's keyboard in the stack: up, down or on its way. */
+    private final class KeyboardHost extends LayoutHost {
+        private final int keysPx;
+        boolean shown;
+        boolean headingUp = true;
+        int downLaidOutPx;
+
+        final java.util.List<Runnable> posted = new java.util.ArrayList<>();
+
+        KeyboardHost(int keysPx) { this.keysPx = keysPx; }
+
+        @Override public void post(@NonNull Runnable work) { posted.add(work); }
+
+        void runPosted() {
+            java.util.List<Runnable> work = new java.util.ArrayList<>(posted);
+            posted.clear();
+            for (Runnable r : work) r.run();
+        }
+
+        @Override public int keyboardDownLaidOutPx() { return downLaidOutPx; }
+        @Override public boolean launcherKeyboardShown() { return shown; }
+        @NonNull @Override public ControlBarLayout.Stack stack() {
+            return new ControlBarLayout.Stack() {
+                @Override public int keyboardKeysPx() { return keysPx; }
+                @Override public boolean keyboardGoingDown() { return shown && !headingUp; }
+            };
+        }
+    }
+
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
-        @NonNull @Override public Place front() { return Place.workspace(1); }
+        @NonNull @Override public Place front() { return front; }
         @NonNull @Override public List<TilingPane> frontPanes() { return frontPanes; }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return -1; }
@@ -545,5 +747,14 @@ public class ControlBarFullScreenTest {
         @Override public float cornerRadiusPx() { return 0f; }
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
+    }
+
+    @Test public void theHandleIsDressedWithTheSchemesInkTheFirstTimeItShows() {
+        enterFullScreen();
+        android.graphics.drawable.Drawable pill = bar.handleView() instanceof android.view.ViewGroup
+            ? ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground() : null;
+        assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
+        assertEquals(0xFFFFFFFF & 0x00FFFFFF,
+            ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
     }
 }

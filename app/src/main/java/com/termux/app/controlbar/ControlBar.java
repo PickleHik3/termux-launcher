@@ -19,6 +19,7 @@ import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
@@ -133,8 +134,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         /**
-         * The folded panes' tabs (#487) of the Workspace in front while the keyboard is up with
-         * Fold into tabs; empty otherwise.
+         * Every pane's tab (#487) of the Workspace in front while Fold panes into tabs folds it,
+         * the focused pane's marked; empty otherwise.
          */
         @NonNull default List<ControlBarFront.FoldTab> frontFoldTabs() {
             return java.util.Collections.emptyList();
@@ -370,7 +371,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     TilingPane pane = byId.get(tab.paneId);
                     if (pane == null) continue;
                     out.add(new ControlBarFront.FoldTab(tab.paneId, tab.number, pane.kind(),
-                        desktop.foldTabName(tab.paneId), desktop.paneMark(tab.paneId)));
+                        desktop.foldTabName(tab.paneId), desktop.paneMark(tab.paneId), tab.focused));
                 }
                 return out;
             }
@@ -604,6 +605,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return rows != null && rows.home;
     }
 
+    /**
+     * Whether the desktop has Home in front, which it says before the bar's rows do: a front
+     * change leaves or enters full screen ({@link #onFrontChanged}) before the rows follow.
+     */
+    public boolean desktopHomeInFront() {
+        return mDesktop.front().isHome();
+    }
+
     /** The place whose thickness the bar stands in: Home's, or a Workspace's. */
     @NonNull
     public ControlBarPlacement.Place place() {
@@ -833,6 +842,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** What the folded tabs' pills take above the bar, px: 0 when none float. */
     public int foldRowPx() {
         return mView.foldRowPx();
+    }
+
+    /** The capsules' room a folded Workspace keeps under the bar's form ({@link FoldTabRow#reserve}). */
+    @NonNull
+    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+        return mView.foldReserve(railOnLeft);
     }
 
     /** Runs when {@link #foldRowPx} changed. */
@@ -1560,6 +1575,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             layout = null;
         }
         syncStatusItems();
+        mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         // A shell's Dock with no app deck gives its row to the typed app search's matches.
@@ -1785,6 +1801,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             ? DockButtonRows.staged(staged, typing, place)
             : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
+        mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
@@ -2474,6 +2491,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The pills took a new size: only those are dressed again. */
     private void restylePills() {
         mView.foldRow().dressPills(mHost::glass, false);
+    }
+
+    /**
+     * The corner radius the Workspace's panes wear, px: the windows' Corners, Global's until they
+     * hold their own. The folded tabs' capsules follow it.
+     */
+    public void setPaneCornerPx(float radiusPx) {
+        mView.foldRow().setPaneCornerPx(radiusPx);
     }
 
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */

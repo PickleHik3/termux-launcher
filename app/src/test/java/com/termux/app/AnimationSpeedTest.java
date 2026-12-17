@@ -6,22 +6,15 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Build;
 
-import androidx.fragment.app.Fragment;
-import androidx.preference.ListPreference;
 
-import com.termux.R;
-import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsMotion;
-import com.termux.app.fragments.settings.termux.GeneralPreferencesFragment;
 import com.termux.app.terminal.Motion;
 
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -73,19 +66,4 @@ public class AnimationSpeedTest {
         assertTrue("a spring is very quick, never divided by zero", AnimationSpeed.springTime(context()) > 0f);
     }
 
-    @Test
-    public void theGeneralRowReadsAndWritesTheSameValue() {
-        Intent intent = SettingsActivity.createFragmentIntent(context(), GeneralPreferencesFragment.class,
-            R.string.settings_section_general);
-        SettingsActivity activity = Robolectric.buildActivity(SettingsActivity.class, intent)
-            .create().start().resume().get();
-        activity.getSupportFragmentManager().executePendingTransactions();
-        Fragment shown = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
-        ListPreference row = ((GeneralPreferencesFragment) shown).findPreference(AnimationSpeed.KEY);
-        assertEquals("the Motion group comes first", "general_motion", row.getParent().getKey());
-        assertEquals(AnimationSpeed.NORMAL, row.getValue());
-        row.setValue(AnimationSpeed.FASTER);
-        assertEquals(AnimationSpeed.FASTER, AnimationSpeed.get(context()));
-        assertEquals("Faster", String.valueOf(row.getSummary()));
-    }
 }

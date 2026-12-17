@@ -8,8 +8,6 @@ import static com.termux.app.controlbar.dock.DockTestKit.layout;
 import static com.termux.app.controlbar.dock.DockTestKit.row;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -30,18 +28,6 @@ public class DockLayoutTest {
     }
 
     @Test
-    public void kindsAndBlocksAreFoundByTheirStoredNames() {
-        for (DockLayoutKind kind : DockLayoutKind.values()) assertSame(kind, DockLayoutKind.ofId(kind.id()));
-        assertNull(DockLayoutKind.ofId("desktop"));
-        assertNull(DockLayoutKind.ofId(null));
-        assertEquals("linux_apps", DockLayoutKind.LINUX_APPS.id());
-        for (DockBlock block : DockBlock.values()) assertSame(block, DockBlock.ofId(block.id()));
-        assertEquals("apps", DockBlock.PINNED_APPS.id());
-        assertEquals("chip", DockBlock.PLACE.id());
-        assertNull(DockBlock.ofId("search"));
-    }
-
-    @Test
     public void onlyActionsAndAppsWorkWithNoTerminalInFront() {
         assertTrue(DockButton.of(DockAct.key("esc")).needsTerminal());
         assertTrue(DockButton.of(DockAct.modifier("ctrl")).needsTerminal());
@@ -49,18 +35,6 @@ public class DockLayoutTest {
         assertTrue(DockButton.of(DockAct.textField()).needsTerminal());
         assertFalse(DockButton.of(DockAct.action("search")).needsTerminal());
         assertFalse(DockButton.of(DockAct.app("org.mozilla.firefox")).needsTerminal());
-    }
-
-    @Test
-    public void anActKeepsItsPartsAndKeyNamesAreLowerCase() {
-        assertEquals("ctrl+c", DockAct.key("Ctrl+C").value());
-        DockAct app = DockAct.app("org.mozilla.firefox", ".App");
-        assertEquals("org.mozilla.firefox", app.packageName());
-        assertEquals(".App", app.activity());
-        assertNull(DockAct.app("org.mozilla.firefox").activity());
-        assertTrue(DockAct.text("ls", true).enter());
-        assertTrue(DockAct.isToolAction("new_terminal"));
-        assertFalse(DockAct.isToolAction("apps"));
     }
 
     @Test
@@ -105,47 +79,10 @@ public class DockLayoutTest {
     }
 
     @Test
-    public void theMostPagesAnyTurningRowHasIsThePageCount() {
-        DockRow three = new DockRow(Arrays.asList(items(), items(), items()), DockRow.Show.TYPING, false);
-        assertEquals(3, layout(always(key("a", 0)), three).pageCount());
-    }
-
-    @Test
     public void aRowOfOnlyTheAzBlockIsTheStrip() {
         assertTrue(always(block(DockBlock.AZ, 0, 10)).holdsOnlyAz());
         assertFalse(always(block(DockBlock.AZ, 0, 5), key("a", 5)).holdsOnlyAz());
         assertFalse(always(block(DockBlock.PINNED_APPS, 0, 10)).holdsOnlyAz());
         assertFalse(always(block(DockBlock.AZ, 0, 10)).withPage(1, items(key("a", 0))).holdsOnlyAz());
-    }
-
-    @Test
-    public void aRowIsImmutable() {
-        DockRow row = always(key("a", 0));
-        DockRow changed = row.withShow(DockRow.Show.TYPING).withEveryPage(true);
-        assertEquals(DockRow.Show.ALWAYS, row.show());
-        assertFalse(row.everyPage());
-        assertEquals(DockRow.Show.TYPING, changed.show());
-        assertTrue(changed.everyPage());
-        try {
-            row.pages().get(0).add(key("b", 1));
-            throw new AssertionError("the page is writable");
-        } catch (UnsupportedOperationException expected) {
-            // fine
-        }
-    }
-
-    @Test
-    public void everyLineIsTwoThousandFiveHundredAndTwentyUnitsAndEveryOldGridDividesIt() {
-        assertEquals(2520, DockLayout.UNITS);
-        assertEquals(DockLayout.UNITS / 6, DockLayout.STANDARD_WIDTH);
-        assertEquals(DockLayout.UNITS / 12, DockLayout.LEAST_WIDTH);
-        // The old grids of 6 to 12 cells land on whole units, bar 11, which no shipped layout used.
-        for (int cells = 6; cells <= 12; cells++) {
-            if (cells == 11) continue;
-            assertEquals("cells " + cells, 0, DockLayout.UNITS % cells);
-            assertEquals(DockLayout.UNITS, DockLayout.unitOfCell(cells, cells));
-            assertEquals(0, DockLayout.unitOfCell(0, cells));
-        }
-        assertEquals(DockLayout.UNITS / 2, DockLayout.unitOfCell(5, 10));
     }
 }

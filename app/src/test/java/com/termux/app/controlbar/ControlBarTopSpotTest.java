@@ -424,6 +424,34 @@ public class ControlBarTopSpotTest {
     }
 
     /**
+     * The place chip beside the pinned apps on the top row stands as tall as their capsule, as a
+     * group there does: never two heights side by side (the developer, 12-16).
+     */
+    @Test public void inTheTopBarThePlaceChipBesideThePinsIsAsTallAsTheirCapsule() {
+        ControlBarView bar = topBarOf(Arrays.asList(
+            DockItem.block(DockBlock.PINNED_APPS, 4 * C, DockLayout.UNITS - 6 * C),
+            DockItem.block(DockBlock.PLACE, DockLayout.UNITS - 2 * C, 2 * C)));
+        bar.setPinnedApps(Collections.singletonList(
+            new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App", "pkg")));
+        ShadowLooper.idleMainLooper();
+        RectF chip = bar.reelRectForTest();
+        assertFalse("the chip stands", chip.isEmpty());
+        assertEquals("its top: " + chip, bar.mDeck.deckTop, chip.top, 0.5f);
+        assertEquals("its bottom: " + chip, bar.mDeck.deckBottom, chip.bottom, 0.5f);
+    }
+
+    /** Without the pins on its line the chip stands its whole room, its own air from the bar's edges. */
+    @Test public void inTheTopBarThePlaceChipWithoutPinsStandsItsRoom() {
+        ControlBarView bar = topBarOf(Collections.singletonList(
+            DockItem.block(DockBlock.PLACE, DockLayout.UNITS - 2 * C, 2 * C)));
+        float air = DockButtonRows.ITEM_AIR_DP * bar.getResources().getDisplayMetrics().density;
+        RectF chip = bar.reelRectForTest();
+        assertFalse("the chip stands", chip.isEmpty());
+        assertEquals("its top: " + chip, air, chip.top, 0.5f);
+        assertEquals("its bottom: " + chip, bar.getHeight() - air, chip.bottom, 0.5f);
+    }
+
+    /**
      * A top bar as tall as its row ({@link StatusPlacement#topBarHeightPx}) holding a group of two
      * keys at its start and {@code rest} after them, laid out.
      */

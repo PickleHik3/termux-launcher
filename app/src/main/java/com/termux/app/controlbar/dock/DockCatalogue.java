@@ -28,7 +28,7 @@ public final class DockCatalogue {
 
     /** The table's sections, in the order they are shown. Items (the blocks) comes first and is not listed here. */
     public enum Section {
-        MULTIPLEXER, LAUNCHER, TERMINAL, EXTRA_KEYS, MACRO
+        LAUNCHER, MULTIPLEXER, TERMINAL, EXTRA_KEYS, MACRO
     }
 
     /** What a button carries beyond its act. */
@@ -142,8 +142,20 @@ public final class DockCatalogue {
 
     static {
         List<Button> all = new ArrayList<>();
+        // Launcher first: App… (any app of the drawer's index, one button each) leads it.
+        Section s = Section.LAUNCHER;
+        all.add(new Button(ACTION + "app.launch", s, R.drawable.ic_dk_app_launch, Value.APP));
+        named(all, s, "drawer", R.drawable.ic_ms_apps, R.string.dock_quick_drawer);
+        // The command palette: the bar's Search tool, which a placed Command palette becomes (DockAct.actionId).
+        action(all, s, "search", R.drawable.ic_ms_search);
+        action(all, s, "wall.widgets", R.drawable.ic_rl_home);
+        named(all, s, "wall.terminal", R.drawable.ic_rl_terminal, R.string.dock_name_go_workspace);
+        action(all, s, "wall.display", R.drawable.ic_rl_display);
+        action(all, s, "wall.assistant", R.drawable.ic_rl_assistant);
+        action(all, s, "app.open_settings", R.drawable.ic_rl_settings);
+
         // Multiplexer: ADR 0054's set, Workspace, window, pane; then Window menu and Navigation mode.
-        Section s = Section.MULTIPLEXER;
+        s = Section.MULTIPLEXER;
         action(all, s, "workspace.next", R.drawable.ic_dk_workspace_next);
         action(all, s, "workspace.previous", R.drawable.ic_dk_workspace_previous);
         number(all, s, "workspace.go.", R.drawable.ic_dk_workspace_number);
@@ -175,17 +187,6 @@ public final class DockCatalogue {
         action(all, s, "pane.rename_prompt", R.drawable.ic_dk_pane_rename);
         action(all, s, "window_menu", R.drawable.ic_ms_more_horiz);
         action(all, s, "navigation", R.drawable.ic_ms_open_with);
-
-        s = Section.LAUNCHER;
-        named(all, s, "drawer", R.drawable.ic_ms_apps, R.string.dock_quick_drawer);
-        // The command palette: the bar's Search tool, which a placed Command palette becomes (DockAct.actionId).
-        action(all, s, "search", R.drawable.ic_ms_search);
-        all.add(new Button(ACTION + "app.launch", s, R.drawable.ic_dk_app_launch, Value.APP));
-        action(all, s, "wall.widgets", R.drawable.ic_rl_home);
-        named(all, s, "wall.terminal", R.drawable.ic_rl_terminal, R.string.dock_name_go_workspace);
-        action(all, s, "wall.display", R.drawable.ic_rl_display);
-        action(all, s, "wall.assistant", R.drawable.ic_rl_assistant);
-        action(all, s, "app.open_settings", R.drawable.ic_rl_settings);
 
         s = Section.TERMINAL;
         action(all, s, "keyboard", R.drawable.ic_ms_keyboard);

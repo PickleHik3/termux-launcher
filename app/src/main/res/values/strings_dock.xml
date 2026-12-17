@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The dock's own strings: its designs and their knobs. -->
+<!-- The dock's own strings. -->
 <resources>
-    <!-- The Peek glass design's chip in the Dock card's Design row (working name; the design is
-         DockStyle.PEEK_GLASS, stored as peek_glass whatever it is called here). -->
-    <string name="layout_editor_dock_style_peek_glass">Peek</string>
     <!-- An app icon dragged onto the dock that the dock already holds: nothing changes. -->
     <string name="dock_already_has_app">Already in the dock</string>
     <!-- An app icon dragged out of the dock onto Remove; the notice's tap puts it back. -->

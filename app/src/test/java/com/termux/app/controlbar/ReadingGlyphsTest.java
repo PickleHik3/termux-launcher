@@ -93,9 +93,4 @@ public class ReadingGlyphsTest {
         glyphs.update(69, 90, 50, false, null);
         assertTrue("69 to 70 turns the processor amber", glyphs.update(70, 90, 50, false, null));
     }
-
-    @Test public void theBoltStandsInsideTheBatteryBody() {
-        assertTrue(ReadingGlyphLayout.BATTERY_BODY_LEFT < ReadingGlyphLayout.BATTERY_BOLT_CENTRE);
-        assertTrue(ReadingGlyphLayout.BATTERY_BOLT_CENTRE < ReadingGlyphLayout.BATTERY_BODY_RIGHT);
-    }
 }

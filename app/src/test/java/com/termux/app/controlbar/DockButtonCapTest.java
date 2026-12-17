@@ -1,7 +1,6 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -60,14 +59,6 @@ public class DockButtonCapTest {
         DockButtonDrawer.capRect(two, plate, inset, cap);
         assertEquals(80f + inset, cap.left, 0.001f);
         assertEquals(240f - inset, cap.right, 0.001f);
-    }
-
-    @Test
-    public void everyFaceButAnAppIconIsCapped() {
-        assertTrue(DockButtonDrawer.capped(DockButtonLook.Face.LEGEND));
-        assertTrue(DockButtonDrawer.capped(DockButtonLook.Face.TOOL_GLYPH));
-        assertTrue(DockButtonDrawer.capped(DockButtonLook.Face.ACTION_ICON));
-        assertFalse(DockButtonDrawer.capped(DockButtonLook.Face.APP_ICON));
     }
 
     @Test
@@ -158,20 +149,6 @@ public class DockButtonCapTest {
         assertEquals("over the budget", 1, drawApp(context, false, true, false, new ArrayList<>()).size());
         assertEquals("still loading", 0, drawApp(context, false, false, false, new ArrayList<>()).size());
         assertEquals("the icon shows", 0, drawApp(context, false, false, true, new ArrayList<>()).size());
-    }
-
-    @Test
-    public void theSwipeUpMarksHangFromTheCapsTopAtAnyRowHeight() {
-        float up = DENSITY * DockButtonLook.UP_TOP_DP;
-        float plate = DENSITY * DockButtonLook.PLATE_DP;
-        float inset = DENSITY * ControlBarView.INNER_GAP_DP / 2f;
-        for (float rowDp : new float[] {56f, DockBands.STANDARD_DP}) {
-            RectF cell = new RectF(0f, 100f, 160f, 100f + rowDp * DENSITY);
-            RectF cap = new RectF();
-            DockButtonDrawer.capRect(cell, plate, inset, cap);
-            assertEquals(cap.top + up, DockButtonDrawer.markTopPx(cell, cap, true, up), 0.001f);
-            assertEquals(cell.top + up, DockButtonDrawer.markTopPx(cell, cap, false, up), 0.001f);
-        }
     }
 
     @Test

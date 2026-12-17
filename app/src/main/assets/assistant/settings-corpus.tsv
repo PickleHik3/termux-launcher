@@ -69,7 +69,7 @@ windows.frame_single_pane	Frame a single pane. Show the border and title bar whe
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
 windows.rim_colour	Border colour. The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. People say: change the window border colour; the focused window outline colour
 windows.unfocused_dim	Dim other windows. How much the windows you are not typing in are darkened, in percent. People say: dim the windows I'm not typing in
-windows.keyboard	Fold windows into tabs. With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing
+windows.keyboard	Fold panes into tabs. The other panes wait as tabs above the Dock. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing; one pane at a time
 workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or beside them on one sideways row. People say: put the workspaces next to home; swipe sideways between workspaces; workspaces should be below home
 dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock
 linux.opacity	Opacity. How see-through Linux windows are, in percent. An app's own page can set its own. People say: make Linux windows see-through

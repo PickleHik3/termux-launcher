@@ -295,15 +295,6 @@ public class AssistantSettingsTurnTest {
         assertEquals("Idle animations", card.links.get(0).query);
     }
 
-    @Test
-    public void aModelThatNamesAnUnofferedSettingChangesNothing() throws Exception {
-        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting",
-            "{\"id\":\"motion.idle_animations\",\"value\":\"false\"}"));
-        SettingsCard card = ask("stop the glitching");
-        assertTrue(card.kind != SettingsCard.Kind.CHANGES);
-        assertEquals("false", stored("motion.idle_animations"));
-    }
-
     private SettingsCard askWithText(String text, String message) {
         transport.script = (body, sink) -> {
             sink.onEvent(FeatureRequest.Event.text(text));

@@ -256,7 +256,6 @@ public class EditorCardHeaderTest {
 
         @NonNull @Override public String[] choices(@NonNull Row row) {
             switch (row) {
-                case DESIGN: return new String[] {"Tray", "Beads", "Strip"};
                 case CONTRAST:
                 case LABEL_SIZE:
                 case FOLDERS:

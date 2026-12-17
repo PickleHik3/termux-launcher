@@ -434,9 +434,8 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * The largest the fit grows the FULL face to, for a host that is neither the bar nor a widget:
-     * the Wall strip's row, whose clock grows with the row ({@code WallStripRowPolicy
-     * .clockMaxScale}). A ceiling of 0 or less restores the bar's {@link #FIT_MAX_SCALE}.
+     * The largest the fit grows the FULL face to, for a host that is neither the bar nor a widget
+     * (one whose clock grows with its row). A ceiling of 0 or less restores the bar's {@link #FIT_MAX_SCALE}.
      * Returns true if it changed; the face's scale and width move with it.
      */
     public boolean setFitCeiling(float ceiling) {
@@ -2443,8 +2442,8 @@ public final class ClockFaceRenderer {
      * kerned. Measuring the whole run kerned it ("11" sits tighter in Roboto), and once the face
      * was scaled up to fill a widget the gap the model missed pushed the period off the box's
      * edge, clipped to "P". The same held for letter spacing a platform leaves off a run's ends:
-     * the Wall strip's clock at 128 dp with two terminals lost its period and seconds to its
-     * room's clip on the 2026-10-21 emulator check.
+     * a large clock at 128 dp with two terminals lost its period and seconds to its room's clip
+     * on the 2026-10-21 emulator check.
      */
     private float glyphRunWidth(String text, Typeface typeface, float textDp, float letterSpacing) {
         mPaint.setTypeface(typeface);

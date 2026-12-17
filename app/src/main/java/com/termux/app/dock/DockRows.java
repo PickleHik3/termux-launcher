@@ -447,7 +447,7 @@ public final class DockRows {
 
     /**
      * The design the readers of the dock's dressing draw (the slab's glass program, its contact
-     * shadow, the beads). While a crossing stands it is the applied layout's, the half whose rows
+     * shadow). While a crossing stands it is the applied layout's, the half whose rows
      * the frame shows, and {@code committed} is never worn: a crossing that stands the other
      * half's rows is dressed as that half. At rest it is {@code committed}, the committed half's
      * dress, so a design just picked in the Layout editor is worn before the pass that lays it

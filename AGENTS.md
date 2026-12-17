@@ -35,12 +35,19 @@ glossary file to read for it.
 
 - Build with `gradle-slot <tasks>` in place of `./gradlew` (it queues builds across sessions).
   Never `./gradlew --stop`: it kills every session's daemon.
-- Fast loop `gradle-slot :app:assembleDebug`; a phone build is `:app:assembleStaging`.
+- Fast loop `gradle-slot :app:assembleDebug`; a phone build is `:app:assembleStaging` (a diagnostic
+  round on pong may be debug; before a cut pong runs the base as staging, and
+  `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
   `scripts/full-suite.sh`. Before handing work over, run `scripts/contract-tests.sh`
   (`--regenerate` after a settings declaration changes).
-- Bug fixes come with a focused regression test.
+- A test earns its place by going red on a regression no other test catches. A bug fix gets one,
+  at the seam where the bug lived, red before the fix (that is also the failing test
+  diagnosing-bugs asks for). One layer per behaviour: a page-level test makes the rule-level
+  restatement redundant. Assert what the user or the next layer sees; wiring (a repaint, a
+  listener, a refresh call), constants and source text are left to the compiler and the device
+  check. A bug only motion or a device shows is proven by the log or the recording instead.
 - Open only the doc the task needs, and within it the section you need:
   - [building](docs/agents/building.md): build variants, installs, pong's install tiers;
   - [testing](docs/agents/testing.md): test scopes, device checks, owed checks;

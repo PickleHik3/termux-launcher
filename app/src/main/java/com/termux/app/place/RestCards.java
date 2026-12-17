@@ -9,9 +9,7 @@ import com.termux.app.dock.DockGeometry;
 import com.termux.app.dock.DockHostBounds;
 import com.termux.app.dock.DockLayout;
 import com.termux.app.dock.DockPlacement;
-import com.termux.app.dock.DockSpec;
 import com.termux.app.dock.DockSurfaceSpec;
-import com.termux.app.dock.PeekGlassGeometry;
 import com.termux.app.dock.UnderKeyboardBand;
 import com.termux.app.page.Side;
 import com.termux.app.place.ChromeShape.Box;
@@ -50,10 +48,8 @@ import java.util.List;
  *
  * <p>Numbers this class models rather than reads from a view:
  * <ul>
- *   <li>The Peek card's icons: one box per pinned slot, {@code slotIconPx} square, its top at
- *       the apps band's top plus {@code appsTopPaddingPx}. Only the centre line is read.</li>
  *   <li>The apps band's top: the rows stand on the keyboard column's top, each band at its
- *       {@link DockLayout} height (apps: its bar, Search field, Wall strip and page ticks).</li>
+ *       {@link DockLayout} height (apps: its bar, Search field and page ticks).</li>
  *   <li>The Docked shape model's thicknesses: the bands' heights above, the status bar's
  *       the top status bar's thickness (a plain input on {@link Rest}), the keyboard's laid-out height.</li>
  *   <li>The lane slack: read from the two layouts' rests, plus the Terminal's rest flush padding
@@ -73,9 +69,8 @@ import java.util.List;
  *
  * <p>The foot under the gesture pill ({@link CardId#FOOT}) is the kept navigation band
  * ({@link Rest#keptBandPx}) wherever a card reaches through it: the dock's host while it owns
- * the foot ({@code DockSpec#footExists}), or the Docked keyboard while it wears the band as its
- * own ({@link BottomInsets#keyboardWearsFoot}). The card above it stops at the band's top. A
- * Peek card already runs past the screen's bottom and carries the band itself.
+ * the foot ({@code DockPlacement#footExists}), or the Docked keyboard while it wears the band as its
+ * own ({@link BottomInsets#keyboardWearsFoot}). The card above it stops at the band's top.
  *
  * <p>The keyboard's card in each form: Docked, a slice of the column (one piece, or the split
  * keyboard's two halves under one host); Floating, a capsule inset by the host's side margin
@@ -83,7 +78,7 @@ import java.util.List;
  * {@link FloatingKeyboardGeometry} parks it in its room ({@link Rest#floatingKeyboardRoom}).
  *
  * <p>The A–Z bar: {@link #azPlacement} says where the layout stands it and {@link #carrierOf}
- * which card carries it: a row of the dock's card (or Peek's) on the dock, its own card
+ * which card carries it: a row of the dock's card on the dock, its own card
  * ({@link CardId#AZ} on {@link StackView#AZ_EDGE}) off it, the shape model's piece at the
  * thickness the activity measures ({@link Rest#azEdgeThicknessPx}). Its host stands in the
  * content column's edge stack, which no crossing moves: a bar both ends stand alike is a shared
@@ -91,7 +86,7 @@ import java.util.List;
  */
 public final class RestCards {
 
-    public enum CardId { STATUS, DOCK, PEEK, UNDER, KEYBOARD, FOOT,
+    public enum CardId { STATUS, DOCK, UNDER, KEYBOARD, FOOT,
         /** The A–Z bar standing alone off the dock, on its own edge host and glass sheet (#307). */
         AZ }
 
@@ -161,7 +156,7 @@ public final class RestCards {
 
     /** Where the layout stands the A–Z bar (ResolvedArrangement's azRowOnDock, azBarEdge, azTab). */
     public enum AzPlacement {
-        /** A row of the dock's stack: the dock's, the bands under the keyboard's or Peek's card. */
+        /** A row of the dock's stack: the dock's or the bands under the keyboard's. */
         DOCK_ROW,
         /** A bar of its own on the top or a side, in the content column's edge stack. */
         EDGE,
@@ -246,34 +241,23 @@ public final class RestCards {
      * every rest and the landing on Home re-dresses nothing.
      */
     public static final class HostLook {
-        /** Home's Dock design as its slab wears it (none where Home shows no apps row). */
-        @NonNull public final com.termux.app.dock.DockStyle design;
-        /** The Peek card stands: flush with the screen's edge, cut at the icons' centre line. */
-        public final boolean peek;
-        /** The dock is placed as the Floating card ({@link DockPlacement#floats}). */
+        /** The dock is placed as the Floating card (Floating Style). */
         public final boolean floats;
-        /** The dock's glass owns the foot under the gesture pill ({@link DockSpec#footExists}). */
+        /** The dock's glass owns the foot under the gesture pill ({@link DockPlacement#footExists}). */
         public final boolean foot;
         /**
          * The keyboard state the host is dressed for: the rest's, except under Home's keyboard
          * cover while the host is laid out from the answer, where it is the keyboard-down rest's.
          */
         public final boolean keyboardUp;
-        /** The Peek card cut in the host's coordinates, as the pass cuts it; null off Peek. */
-        @Nullable public final PeekGlassGeometry.Card peekCut;
         /** Where the host view is drawn at this rest, screen px (its card is cut from it). */
         @Nullable public final Box drawn;
 
-        HostLook(@NonNull com.termux.app.dock.DockStyle design, boolean peek, boolean floats,
-                 boolean foot, boolean keyboardUp, @Nullable PeekGlassGeometry.Card peekCut,
-                 @Nullable Box drawn) {
+        HostLook(boolean floats, boolean foot, boolean keyboardUp, @Nullable Box drawn) {
             this.drawn = drawn;
-            this.design = design;
-            this.peek = peek && peekCut != null;
             this.floats = floats;
             this.foot = foot;
             this.keyboardUp = keyboardUp;
-            this.peekCut = this.peek ? peekCut : null;
         }
     }
 
@@ -390,11 +374,6 @@ public final class RestCards {
         final DockGeometry.Half half = rest.pass.dock.rowsHalf();
         final Rest terminal = frontHome ? other : rest;
         final Rest home = frontHome ? rest : other;
-        // A Terminal whose own rest wears the Peek card (no keys row, its apps row alone with the
-        // keyboard down) stays on the one host only while that card is Home's card at Home's
-        // rect: a card both ends draw in one place stays put (ADR 0032 §3). Anywhere else the
-        // two cards stand apart like every other layout.
-        if (sharesHomesPeek(home, terminal)) return new RestCards(rest, 0, false);
         // Each side's own rest margin, worked out by the one helper; the container keeps the
         // Terminal's at both rests and Home's side is drawn the difference lower.
         final int mine = restMarginPx(rest);
@@ -417,7 +396,6 @@ public final class RestCards {
             answer.mHostLook = otherCards.mHostLook;
             answer.mHomeRowsDropPx = otherCards.mRowsDropPx;
         }
-        if (frontHome) answer.mTerminalPeekCut = otherCards.mTerminalPeekCut;
         splitAz(answer, otherCards, frontHome);
         splitKeyboard(answer, otherCards, frontHome);
         answer.mApart = true;
@@ -620,7 +598,7 @@ public final class RestCards {
         for (Card card : homeCards.mCards) {
             if (adopted.contains(card) || card.id == CardId.STATUS
                 || homeCards.mCovered.contains(card)) continue;
-            boolean drawnOver = card.id == CardId.DOCK || card.id == CardId.PEEK;
+            boolean drawnOver = card.id == CardId.DOCK;
             for (Card over : adopted) drawnOver |= overlaps(card.box, over.box);
             if (drawnOver) homeCards.mCovered.add(card);
         }
@@ -689,19 +667,6 @@ public final class RestCards {
     }
 
     /**
-     * Whether the Terminal's own rest wears the Peek card and Home's own rest draws that same
-     * card at the same rect with the same corners, each standing alone: the one card both ends
-     * draw in one place (ADR 0032 §3).
-     */
-    static boolean sharesHomesPeek(@NonNull Rest home, @NonNull Rest terminal) {
-        Card mine = new RestCards(terminal, 0, false).card(CardId.PEEK);
-        if (mine == null) return false;
-        Card homes = new RestCards(home, 0, false).card(CardId.PEEK);
-        return homes != null && homes.box.equals(mine.box)
-            && homes.corners.equals(mine.corners);
-    }
-
-    /**
      * The container's bottom padding this rest's stack pads while it stands alone: its
      * {@link BottomInsets#stackPaddingPx}, the one owner of that number. It is the pass's flush
      * inset, except while the dock wears the foot under the gesture pill, when the flush padding
@@ -742,19 +707,6 @@ public final class RestCards {
     public HostLook homeHostLook() {
         return mApart ? mHostLook : null;
     }
-
-    /**
-     * The Terminal's own Peek card while it stands apart from Home's (the two rests draw it at
-     * different rects, {@link #sharesHomesPeek}): its cut in the Terminal's host's coordinates, as
-     * the Terminal's rest cuts it, whichever page is in front. Null unless the Terminal's own host
-     * carries a Peek card.
-     */
-    @Nullable
-    public PeekGlassGeometry.Card terminalPeekCut() {
-        return mApart ? mTerminalPeekCut : null;
-    }
-
-    @Nullable private PeekGlassGeometry.Card mTerminalPeekCut;
 
     /** Where the host is drawn at Home's rest ({@link #homeHostLook}); null when it is not laid out. */
     @Nullable
@@ -820,7 +772,7 @@ public final class RestCards {
 
     /**
      * The cards the keyboard's card draws over: with Home's keyboard raised on demand and up, the
-     * dock's card or the Peek card (both stand at their keyboard-down rect under it) and the
+     * dock's card (it stands at its keyboard-down rect under it) and the
      * bands under the keyboard or the foot where they overlap it. Empty while the keyboard is
      * down, where the rows are lifted, and while no keyboard card is drawn.
      */
@@ -829,7 +781,7 @@ public final class RestCards {
         return Collections.unmodifiableList(mCovered);
     }
 
-    /** The cards in a stable order: STATUS, DOCK or PEEK, a foot it wears, UNDER, KEYBOARD, its foot. */
+    /** The cards in a stable order: STATUS, DOCK, a foot it wears, UNDER, KEYBOARD, its foot. */
     @NonNull
     public List<Card> cards() {
         return Collections.unmodifiableList(mCards);
@@ -948,17 +900,14 @@ public final class RestCards {
         final KeyboardForm form = layout.keyboardForm;
         final boolean capsule = floating || form == KeyboardForm.FLOATING;
 
-        // The bands under the keyboard and whether the dock's glass stands as the Peek card.
+        // The bands under the keyboard.
         final List<Element> under = EdgeStackPolicy.underKeyboard(layout);
-        final boolean peekStands = DockPlacement.peekCardStandsOn(pass.dock.rows.kind,
-            pass.homeKeyboardAlwaysOn, DockSurfaceSpec.forStyle(half.design).peek, pass.toolbarShown, layout, false, up,
-            pass.imeLiftPx > 0, dock.promptFieldBandPx > 0);
-        final boolean floats = DockPlacement.floats(floating, floating && peekStands);
+        final boolean floats = floating;
 
         // The kept band at the screen's bottom and who wears it: the dock's host while it owns
         // the foot, the Docked keyboard while it is laid out with nothing under it.
         final int kept = Math.max(0, rest.keptBandPx);
-        final boolean dockFoot = DockSpec.footExists(pass.toolbarShown, floats, up, false, kept);
+        final boolean dockFoot = DockPlacement.footExists(pass.toolbarShown, floats, up, false, kept);
         final boolean keyboardLaidOutInColumn = form != KeyboardForm.FLOATING
             && (up ? pass.keyboardHeightPx > 0 : rest.measuredKeyboardPx > 0);
         final boolean keyboardFoot = BottomInsets.keyboardWearsFoot(capsule,
@@ -1054,7 +1003,7 @@ public final class RestCards {
         final boolean keyboardCard = containerLaidOut && up && keyboardLaid > 0
             && form != KeyboardForm.FLOATING && !unified;
         final boolean azAlone = mAz == AzPlacement.EDGE;
-        final boolean wantsShape = statusOnTop || azAlone || hostLaidOut && !peekStands && !floats
+        final boolean wantsShape = statusOnTop || azAlone || hostLaidOut && !floats
             || keyboardCard && !floating;
         final ChromeShape shape = wantsShape ? shapeOf(rest, r, dock, half, layout, style,
             cornersPx) : null;
@@ -1071,8 +1020,7 @@ public final class RestCards {
             && HomeKeyboardCover.sideRailKeyboardPx(liftsRows, pass.keyboardHeightPx) == 0;
         if (azAlone) addAzEdge(railCovered
             ? shapeOf(rest, r, dock, half, layout, style, cornersPx, false) : shape);
-        // DOCK or PEEK: the host's glass.
-        PeekGlassGeometry.Card peekCut = null;
+        // DOCK: the host's glass.
         Box hostDrawn = null;
         if (held != null) {
             // Drawn where the rows are: this rest's drop below the one rect, which the keyboard's
@@ -1080,19 +1028,16 @@ public final class RestCards {
             float dy = hostShift - held.mHostShiftPx;
             for (Card card : held.mCards) if (card.view == hostView) mCards.add(movedBy(card, dy));
             HostLook look = held.mHostLook;
-            if (look != null) mHostLook = dy == 0f ? look : new HostLook(look.design, look.peek,
-                look.floats, look.foot, look.keyboardUp, look.peekCut, movedBy(look.drawn, dy));
+            if (look != null) mHostLook = dy == 0f ? look : new HostLook(look.floats,
+                look.foot, look.keyboardUp, movedBy(look.drawn, dy));
         } else if (hostLaidOut) {
             hostDrawn = new Box(sideMargin, hostTop + hostShift, w - sideMargin,
                 Math.min(hostBottom + hostShift, containerBottom));
             float drawnBottom = Math.min(hostBottom + hostShift, containerBottom);
-            boolean hostFoot = kept > 0 && drawnBottom >= h && !peekStands
+            boolean hostFoot = kept > 0 && drawnBottom >= h
                 && (insets.dockFootPx > 0 || unified && keyboardFootPx > 0);
             float cardBottom = hostFoot ? footTop : drawnBottom;
-            if (peekStands) {
-                peekCut = addPeek(hostView, rest, layout, dock, hostTop, hostBottom, columnTop, w, h,
-                    hostShift, density);
-            } else if (floats) {
+            if (floats) {
                 addFloatingDock(hostView, layout, pass, rest, dock, hostTop, cardBottom,
                     sideMargin, w, hostShift, cornersPx, unified);
             } else {
@@ -1101,13 +1046,10 @@ public final class RestCards {
             }
             if (hostFoot) addFoot(hostView, sideMargin, footTop, w - sideMargin, h);
         }
-        if (hostView != StackView.HOST) mTerminalPeekCut = peekCut;
         if (hostView == StackView.HOST && held == null)
-            mHostLook = new HostLook(half.design, peekStands, floats, dockFoot, up, peekCut,
-                hostDrawn);
-        // UNDER: the bands under the keyboard wear the dock's sheet unless the Peek card does.
-        if (underLaidOut && UnderKeyboardBand.wearsSheet(r.bandsUnderKeyboard, pass.toolbarShown,
-                peekStands)) {
+            mHostLook = new HostLook(floats, dockFoot, up, hostDrawn);
+        // UNDER: the bands under the keyboard wear the dock's sheet.
+        if (underLaidOut && UnderKeyboardBand.wearsSheet(r.bandsUnderKeyboard, pass.toolbarShown)) {
             addUnder(under, dock, underTop, underBottom, floating, w);
         }
         // KEYBOARD: the docked-form keyboard, unless the dock's glass carries it.
@@ -1133,7 +1075,7 @@ public final class RestCards {
             for (Card card : mCards) {
                 if (card.id == CardId.KEYBOARD || card.id == CardId.STATUS || card == footOfKeyboard)
                     continue;
-                if (card.id == CardId.DOCK || card.id == CardId.PEEK
+                if (card.id == CardId.DOCK
                     || overlaps(card.box, keyboardDrawn.box)
                     || footOfKeyboard != null && overlaps(card.box, footOfKeyboard.box))
                     mCovered.add(card);
@@ -1305,76 +1247,6 @@ public final class RestCards {
             footBelow ? EdgeKind.JOIN : outerKind(shape, ids, Edge.BOTTOM),
             outerKind(shape, ids, Edge.LEFT), outerKind(shape, ids, Edge.RIGHT), ids)
             .withRuns(outerRuns(shape, ids, Edge.TOP, shift)));
-    }
-
-    /**
-     * The Peek card: cut at the apps row's icon line, inset from the screen's sides, running on
-     * past the screen's bottom (this box ends at it). {@code rowsBottom} is where the rows stand:
-     * the keyboard column's top, even while the host runs on over the keyboard.
-     */
-    @Nullable
-    private PeekGlassGeometry.Card addPeek(@NonNull StackView hostView, @NonNull Rest rest,
-                         @NonNull PlaceLayout layout, @NonNull DockLayout dock,
-                         float hostTop, float hostBottom, float rowsBottom, int w, int h,
-                         float shift, float density) {
-        // The apps band's top: bands at and below the apps row, up from where the rows stand.
-        List<Element> over = EdgeStackPolicy.overKeyboard(layout);
-        float below = 0f;
-        float appsBand = 0f;
-        boolean found = false;
-        for (Element e : over) {
-            int band = bandPx(e, dock, rest.pass);
-            if (e == Element.APPS) {
-                appsBand = band;
-                found = true;
-                break;
-            }
-            below += band;
-        }
-        if (!found) {
-            // The apps row stands under the keyboard: its bands stand on the sheet's bottom.
-            List<Element> underBands = EdgeStackPolicy.underKeyboard(layout);
-            rowsBottom = mLaidOut[StackView.UNDER.ordinal()] != null
-                ? mLaidOut[StackView.UNDER.ordinal()].bottom : rowsBottom;
-            below = 0f;
-            for (Element e : underBands) {
-                int band = bandPx(e, dock, rest.pass);
-                if (e == Element.APPS) {
-                    appsBand = band;
-                    break;
-                }
-                below += band;
-            }
-        }
-        float appsTop = rowsBottom - below - appsBand;
-        int slots = Math.max(1, rest.pass.dock.pinnedSlotCount);
-        float[] boxes = new float[slots * 4];
-        // Centred where the dock's dress centres them in the band: under the ticks' strip and the
-        // row's padding when the ticks lead the row, as the shipped Home arrangement has them.
-        float iconSide = Math.max(1, dock.slotIconPx);
-        float iconTop = appsTop - hostTop + dock.appsIconCentreInBandPx(
-            com.termux.app.launcher.paging.PageTickStrip.ticksLeadRow(Edge.BOTTOM,
-                com.termux.app.dock.DockGeometry.appsRowNextToCanvas(layout)))
-            - iconSide / 2f;
-        for (int i = 0; i < slots; i++) {
-            boxes[i * 4] = i * iconSide;
-            boxes[i * 4 + 1] = iconTop;
-            boxes[i * 4 + 2] = (i + 1) * iconSide;
-            boxes[i * 4 + 3] = iconTop + iconSide;
-        }
-        float hostTopDrawn = hostTop + shift;
-        PeekGlassGeometry.Card card = PeekGlassGeometry.compute(boxes, slots, 0f, w,
-            Math.round(hostBottom - hostTop), w, PeekGlassGeometry.screenBottomInHost(h,
-                hostTop, shift), density);
-        if (card == null) return null;
-        Box box = new Box(card.left, hostTopDrawn + card.top, card.right, h);
-        List<PieceId> pieces = new ArrayList<>(2);
-        pieces.add(PieceId.APPS);
-        if (DockPlacement.peekCardCarriesAz(layout, false)) pieces.add(PieceId.AZ);
-        mCards.add(new Card(CardId.PEEK, hostView, box,
-            new Corners(card.radiusPx, card.radiusPx, 0f, 0f), EdgeKind.RIM, EdgeKind.SCREEN,
-            EdgeKind.RIM, EdgeKind.RIM, pieces));
-        return card;
     }
 
     /** Stands {@code rows} (outermost, the lowest, first) in {@code band} of {@link #mRows}. */
@@ -1582,7 +1454,7 @@ public final class RestCards {
         switch (element) {
             case APPS:
                 return dock.appsBarHeightPx > 0 ? dock.appsBarHeightPx + dock.promptFieldBandPx
-                    + dock.wallStripBandPx + dock.indicatorBandHeightPx : 0;
+                    + dock.indicatorBandHeightPx : 0;
             case AZ:
                 return dock.azRowHeightPx > 0 ? dock.azRowHeightPx : 0;
             case EXTRA_KEYS:

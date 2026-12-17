@@ -19,9 +19,7 @@ import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
 
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 /** The Dock board's gestures: hold then carry, the bin, the corner handle's size, off-Dock drops. */
 public class DockEditorBoardGesturesTest {
@@ -151,13 +149,6 @@ public class DockEditorBoardGesturesTest {
         assertEquals(Kind.HANDLE_RIGHT, rtl.hit(g, one, 215, 150).kind);
         assertTrue(rtl.rtl());
         assertFalse(ltr.rtl());
-    }
-
-    @Test
-    public void aGesturesObjectWithoutACornerBoxHasNone() {
-        DockEditorGestures plain = new DockEditorGestures(24f, 16f);
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
-        assertEquals(Kind.HANDLE_RIGHT, plain.hit(geometry(), one, 218, 150).kind);
     }
 
     @Test

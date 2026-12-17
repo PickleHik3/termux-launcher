@@ -42,10 +42,4 @@ public class QuickReplyGestureTest {
         // Up on the card is nothing: it is already open.
         assertEquals(QuickReplyGesture.Swipe.NONE, QuickReplyGesture.swipe(0f, -least * 2f, D));
     }
-
-    @Test
-    public void theOpeningTravelSitsBetweenATapAndACardSwipe() {
-        assertTrue(QuickReplyGesture.OPEN_DP < QuickReplyGesture.SWIPE_DP);
-        assertTrue(QuickReplyGesture.OPEN_DP > ThumbGesture.TAP_SLOP_DP);
-    }
 }

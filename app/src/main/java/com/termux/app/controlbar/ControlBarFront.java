@@ -94,8 +94,8 @@ public final class ControlBarFront {
     }
 
     /**
-     * A folded pane's tab (#487) while the keyboard is up with Fold into tabs: the bar shows the
-     * tabs in its row in place of its parts.
+     * A pane's tab (#487) while Fold panes into tabs folds the Workspace: the bar shows every
+     * pane's tab as a capsule above it, the focused pane's lit.
      */
     public static final class FoldTab {
         public final long paneId;
@@ -105,14 +105,22 @@ public final class ControlBarFront {
         /** The pane's header name; empty for none. */
         @NonNull public final String name;
         @NonNull public final WindowStateMark state;
+        /** The focused pane's tab: the pane shown, its capsule lit. */
+        public final boolean focused;
 
         public FoldTab(long paneId, int number, @NonNull PaneKind kind, @Nullable String name,
                        @NonNull WindowStateMark state) {
+            this(paneId, number, kind, name, state, false);
+        }
+
+        public FoldTab(long paneId, int number, @NonNull PaneKind kind, @Nullable String name,
+                       @NonNull WindowStateMark state, boolean focused) {
             this.paneId = paneId;
             this.number = number;
             this.kind = kind;
             this.name = name == null ? "" : name;
             this.state = state;
+            this.focused = focused;
         }
 
         @Override
@@ -120,12 +128,12 @@ public final class ControlBarFront {
             if (!(other instanceof FoldTab)) return false;
             FoldTab that = (FoldTab) other;
             return paneId == that.paneId && number == that.number && kind == that.kind
-                && name.equals(that.name) && state == that.state;
+                && name.equals(that.name) && state == that.state && focused == that.focused;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(paneId, number, kind, name, state);
+            return java.util.Objects.hash(paneId, number, kind, name, state, focused);
         }
     }
 

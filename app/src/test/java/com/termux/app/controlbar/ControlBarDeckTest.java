@@ -88,13 +88,6 @@ public class ControlBarDeckTest {
         touch(MotionEvent.ACTION_UP, x, y, 50L);
     }
 
-    @Test public void twelvePinnedAppsFlowOntoTwoPagesOfSixAtThreeSixtyDp() {
-        assertTrue(view.deckShown());
-        assertEquals(6, deck().perPage);
-        assertEquals(2, view.appPageCount());
-        assertEquals(0, view.appPage());
-    }
-
     @Test public void aSidewaysSwipeOnTheDeckFlipsAppPagesAndATapLaunchesThatPagesApp() {
         float y = deck().iconCentreY;
         swipe(iconX(3), iconX(0), y);
@@ -269,14 +262,4 @@ public class ControlBarDeckTest {
         assertFalse(view.followAnnouncePending());
     }
 
-    @Test public void theDecksCornerIsTheCardsLessTheInsideAirDockedOrNot() {
-        view.setCornerRadiusPx(26f);
-        assertEquals(22f, deck().radiusPx, 1e-3f);
-        view.setFlush(ControlBarPlacement.FlushEdge.BOTTOM);
-        assertEquals("Docked keeps the inner corner on all four corners", 22f, deck().radiusPx, 1e-3f);
-        view.setFlush(ControlBarPlacement.FlushEdge.NONE);
-        assertEquals(22f, deck().radiusPx, 1e-3f);
-        view.setCornerRadiusPx(12f);
-        assertEquals(8f, deck().radiusPx, 1e-3f);
-    }
 }

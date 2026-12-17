@@ -47,19 +47,8 @@ public class IconSizeCapTest {
     }
 
     @Test
-    public void onlyTheStyleTheDockWearsCapsTheStep() {
-        // Lens beads fits 7 at M docked but only at S floating (412 dp): a Terminal on beads
-        // caps Home at S only while the dock is Floating (developer, 2026-11-02).
-        java.util.Set<DockStyle> pong = EnumSet.of(DockStyle.WALL_STRIP, DockStyle.LENS_BEADS);
-        assertEquals(IconSize.M, cap(pong, 7, 412, false));
-        assertEquals(IconSize.S, cap(pong, 7, 412, true));
-        assertEquals(IconSize.M,
-            cap(EnumSet.of(DockStyle.GLASS_TRAY, DockStyle.PEEK_GLASS), 7, 412, true));
-    }
-
-    @Test
     public void aStepFitsOnlyWhereEveryShownDesignFitsItInTheStyleWorn() {
-        java.util.Set<DockStyle> both = EnumSet.of(DockStyle.GLASS_TRAY, DockStyle.LENS_BEADS);
+        java.util.Set<DockStyle> both = EnumSet.of(DockStyle.GLASS_TRAY);
         for (boolean floating : new boolean[] {false, true}) {
             for (IconSize step : IconSize.values()) {
                 for (int count = 4; count <= 8; count++) {

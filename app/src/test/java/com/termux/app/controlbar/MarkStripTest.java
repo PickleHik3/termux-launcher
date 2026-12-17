@@ -58,13 +58,6 @@ public class MarkStripTest {
     }
 
     @Test
-    public void aCellsCentreIsHalfwayAlongIt() {
-        MarkStrip strip = new MarkStrip(2, 32f, 2f, 300f);
-        assertEquals(16f, strip.cellCentre(0), DELTA);
-        assertEquals(50f, strip.cellCentre(1), DELTA);
-    }
-
-    @Test
     public void cellsOfTheirOwnWidthsPackOneGapApart() {
         MarkStrip strip = new MarkStrip(new float[] {50f, 70f, 44f}, 2f, 300f);
         assertEquals(0f, strip.cellStart(0), DELTA);

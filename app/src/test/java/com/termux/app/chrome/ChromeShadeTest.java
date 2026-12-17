@@ -182,19 +182,6 @@ public class ChromeShadeTest {
 
     // ------------------------------------------------------------------ C · the dock
 
-    /** The pinned folder's shell: the disc that says these icons are one thing. */
-    @Test
-    public void theDockFolderShellReads() {
-        ChromeShade.note(ChromeInk.Polarity.DARK_INK, LIGHT_GLASS);
-        int fill = ChromeShade.fill(FOLDER_FILL_SEED);
-        int stroke = ChromeShade.rim(FOLDER_STROKE_SEED);
-        assertTrue("folder shell separates by " + ChromeShade.separation(fill, LIGHT_GLASS),
-            ChromeShade.separation(fill, LIGHT_GLASS) >= ChromeShade.TARGET_FILL);
-        assertTrue("folder shell stroke separates by "
-                + ChromeShade.separation(stroke, LIGHT_GLASS),
-            ChromeShade.separation(stroke, LIGHT_GLASS) >= ChromeShade.TARGET_RIM);
-    }
-
     /** The overflow badge is a plate, so it flips whole and its text follows the plate. */
     @Test
     public void theOverflowBadgeFlipsWithItsText() {

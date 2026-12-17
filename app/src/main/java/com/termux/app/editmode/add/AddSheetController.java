@@ -587,7 +587,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         boolean onPicture = mHost.toDesktop(rawX, rawY, at);
         String placed = item == null || target == null || !onPicture ? null : target.dropAt(item, at[0], at[1]);
         endCarry();
-        if (placed != null) mHost.select(placed);
+        if (placed != null && target.picksDropped()) mHost.select(placed);
     }
 
     /** The carry is over, however: the target lets go of what it showed and the picture goes. */
@@ -637,22 +637,22 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     /** What the table's search field holds. */
     @NonNull private String mShelfQuery = "";
-    /** Where the folded sections are kept between visits: one small file of the table's own. */
+    /** Where the chosen section is kept between visits: one small file of the table's own. */
     private static final String TABLE_PREFS = "dock_table";
-    private static final String KEY_FOLDED = "folded";
+    private static final String KEY_SECTION = "section";
 
-    @NonNull
-    private java.util.Set<String> foldedSections() {
-        return new java.util.HashSet<>(mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE)
-            .getStringSet(KEY_FOLDED, Collections.<String>emptySet()));
+    @Nullable
+    private String keptSection() {
+        return mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE).getString(KEY_SECTION, null);
     }
 
-    /** Folds the section {@code group}, or opens it when it is folded; the table is drawn again. */
-    private void toggleFold(@NonNull String group) {
-        java.util.Set<String> folded = foldedSections();
-        if (!folded.remove(group)) folded.add(group);
-        mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE).edit()
-            .putStringSet(KEY_FOLDED, folded).apply();
+    /** Shows the section {@code group}, kept for the next visit; the table is drawn again. */
+    private void chooseSection(@NonNull String group) {
+        if (!group.equals(keptSection())) {
+            mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_SECTION, group).remove("folded").apply();
+        }
+        // Drawn again even when it was chosen already: a tap toggles a checkable chip off by itself.
         refreshShelf();
     }
 
@@ -695,7 +695,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
         DockShelf.Frame frame = new DockShelf.Frame(context);
         android.widget.LinearLayout column = new android.widget.LinearLayout(context);
         column.setOrientation(android.widget.LinearLayout.VERTICAL);
-        android.widget.EditText search = new android.widget.EditText(context);
+        // The editor's one search bar (SearchBar), the field inside it.
+        com.google.android.material.textfield.TextInputLayout bar = SearchBar.box(context);
+        android.widget.EditText search = new com.google.android.material.textfield.TextInputEditText(bar.getContext());
         search.setHint(R.string.edit_mode_list_search);
         search.setSingleLine(true);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -725,8 +727,25 @@ public final class AddSheetController implements EditModeController.AddSheet {
                 refreshShelf();
             }
         });
-        column.addView(search, new android.widget.LinearLayout.LayoutParams(
+        bar.addView(search, new android.widget.LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(bar, new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // A chip per section, one section shown at a time; the row scrolls sideways when they do not fit.
+        float density = context.getResources().getDisplayMetrics().density;
+        android.widget.HorizontalScrollView chipScroll = new android.widget.HorizontalScrollView(context);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        chipScroll.setClipToPadding(false);
+        android.widget.LinearLayout chips = new android.widget.LinearLayout(context);
+        chips.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        chipScroll.addView(chips, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.LinearLayout.LayoutParams chipsAt = new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chipsAt.topMargin = Math.round(SHELF_GAP_DP * density);
+        chipsAt.bottomMargin = Math.round(SHELF_GAP_DP * density);
+        column.addView(chipScroll, chipsAt);
         DockShelfFlow flow = new DockShelfFlow(context);
         column.addView(flow, new android.widget.LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -735,18 +754,70 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mShelfFrame = frame;
         mShelfFlow = flow;
         mShelfSearch = search;
+        mShelfChips = chips;
+        mShelfChipScroll = chipScroll;
+        mShelfChipsShown = null;
         mShelfQuery = "";
         refreshShelf();
         return frame;
     }
 
     @Nullable private android.widget.EditText mShelfSearch;
+    @Nullable private android.widget.LinearLayout mShelfChips;
+    @Nullable private View mShelfChipScroll;
+    /** The sections the chips stand for now: rebuilt only when they change. */
+    @Nullable private List<String> mShelfChipsShown;
+    /** The air above and below the chip row, dp. */
+    private static final int SHELF_GAP_DP = 8;
     @Nullable private DockShelf.Frame mShelfFrame;
     @Nullable private DockShelfFlow mShelfFlow;
     /** Where the finger went down on a tile, screen px: a hold carries from there. */
     private float mShelfDownX;
     private float mShelfDownY;
     private boolean mShelfMoved;
+
+    /**
+     * The chip row: a chip per section, {@code section} checked. Rebuilt only when the sections
+     * change; hidden while a search spans them all.
+     */
+    private void showChips(@NonNull Context context, @NonNull List<String> sections, @Nullable String section,
+                           boolean searching) {
+        android.widget.LinearLayout chips = mShelfChips;
+        View scroll = mShelfChipScroll;
+        if (chips == null || scroll == null) return;
+        int want = searching || sections.size() < 2 ? View.GONE : View.VISIBLE;
+        if (scroll.getVisibility() != want) scroll.setVisibility(want);
+        if (!sections.equals(mShelfChipsShown)) {
+            mShelfChipsShown = new ArrayList<>(sections);
+            chips.removeAllViews();
+            int gap = Math.round(CHIP_GAP_DP * context.getResources().getDisplayMetrics().density);
+            for (String group : sections) {
+                MaterialButton chip = new MaterialButton(context, null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                chip.setText(DockShelf.chipName(context, group));
+                chip.setCheckable(true);
+                chip.setMinWidth(0);
+                chip.setMinimumWidth(0);
+                int side = Math.round(CHIP_SIDE_PADDING_DP * 2 * context.getResources().getDisplayMetrics().density);
+                chip.setPaddingRelative(side, chip.getPaddingTop(), side, chip.getPaddingBottom());
+                chip.setTag(group);
+                chip.setOnClickListener(view -> chooseSection(group));
+                android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (chips.getChildCount() > 0) at.setMarginStart(gap);
+                chips.addView(chip, at);
+            }
+        }
+        for (int i = 0; i < chips.getChildCount(); i++) {
+            MaterialButton chip = (MaterialButton) chips.getChildAt(i);
+            boolean chosen = chip.getTag().equals(section);
+            if (chip.isChecked() != chosen) chip.setChecked(chosen);
+            chip.setAlpha(chosen ? 1f : 0.7f);
+        }
+    }
+
+    /** The air between two chips, dp. */
+    private static final int CHIP_GAP_DP = 8;
 
     /** The shelf's tiles again, for the Dock in front now (a page swiped, the keyboard preview, a change). */
     @Override
@@ -759,21 +830,21 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddTarget target = dockTarget(offered);
         List<AddItem> items = target == null ? Collections.<AddItem>emptyList() : target.shelfItems(context);
         if (items == null) items = offered;
-        java.util.Set<String> folded = foldedSections();
         // A sub-page (Replace, Tap, Swipe up): the target says what it offers and takes the tap.
         boolean picks = target != null && target.tablePicks();
-        List<DockTable.Cell> cells = DockShelf.cells(items, item -> target != null
-            && (picks ? target.tableOffers(item) : target.canPlace(item, null)), mShelfQuery, folded);
+        java.util.function.Predicate<AddItem> placeable = item -> target != null
+            && (picks ? target.tableOffers(item) : target.canPlace(item, null));
+        List<String> sections = DockShelf.sections(items, placeable);
+        String section = DockShelf.shown(sections, keptSection());
+        boolean searching = !mShelfQuery.trim().isEmpty();
+        showChips(context, sections, section, searching);
+        List<DockTable.Cell> cells = DockShelf.cells(items, placeable, mShelfQuery, section);
         flow.removeAllViews();
         for (DockTable.Cell cell : cells) {
             AddItem item = cell.item;
             if (item == null) {
                 String group = cell.group == null ? "" : cell.group;
-                boolean shut = folded.contains(group) && mShelfQuery.trim().isEmpty();
-                android.widget.TextView heading = DockShelfFlow.heading(context,
-                    DockShelf.groupName(context, group), shut);
-                heading.setOnClickListener(view -> toggleFold(group));
-                flow.addView(heading);
+                flow.addView(DockShelfFlow.heading(context, DockShelf.groupName(context, group)));
                 continue;
             }
             Drawable glyph = mHost.iconOf(item);

@@ -94,14 +94,14 @@ public class HomeKeyboardCoverTest {
      * Docked, Home's rest with the keyboard down and the cards apart: a keyboard that wears the
      * foot under the gesture pill is laid out keys and foot, and sinks the container by its keys
      * alone, so Home's cover drops its rows by nothing. The pins stand on the keyboard column's
-     * top as the rest's answer draws it, inside the dock's card (Tray) or over the Peek card,
+     * top as the rest's answer draws it, inside the dock's card,
      * and nothing of them is cut at the keyboard's top, on pong's height and the emulator's.
      */
     @Test
     public void dockedHomesPinsStandWholeOnTheirCardWithTheKeyboardDown() {
         for (LayoutFixtures.Fixture base : new LayoutFixtures.Fixture[] {LayoutFixtures.PONG,
                 LayoutFixtures.TL16}) {
-            for (DockStyle design : new DockStyle[] {DockStyle.PEEK_GLASS, DockStyle.GLASS_TRAY}) {
+            for (DockStyle design : new DockStyle[] {DockStyle.GLASS_TRAY}) {
                 LayoutFixtures.Fixture f = base.withFoot(LayoutFixtures.KEPT_BAND_PX,
                     LayoutFixtures.FLUSH_PX).withHomeDesign(design);
                 String at = f.name + " " + design + " h=" + f.heightPx;
@@ -123,8 +123,7 @@ public class HomeKeyboardCoverTest {
                 float keyboardTop = column.top + share;
                 float pinsBottom = column.top + share + drop;
                 assertEquals(at + " cut", 0, HomeKeyboardCover.coverCutPx(pinsBottom, keyboardTop));
-                RestCards.Card card = cards.card(design == DockStyle.PEEK_GLASS
-                    ? RestCards.CardId.PEEK : RestCards.CardId.DOCK);
+                RestCards.Card card = cards.card(RestCards.CardId.DOCK);
                 assertNotNull(at + " card", card);
                 float visibleBottom = Math.min(card.box.bottom, f.heightPx);
                 assertTrue(at + " pins " + pinsBottom + " inside " + card.box,

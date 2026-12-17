@@ -3024,6 +3024,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             case RIGHT: direction = Windows.RIGHT; break;
             default: return false;
         }
+        if (foldedStepsPlace(direction)) {
+            // Folded, up and down are the Workspaces' (moveFocus): promise only what it does.
+            int step = mAxis.stepOf(direction, level);
+            return step != 0 && canStepPlace(step);
+        }
         long to = state == null || state.windowOf(id) < 0 ? Windows.EDGE
             : Windows.neighbour(state, id, direction, metrics(), mAxis, level);
         if (to == Windows.EDGE) {
@@ -3358,8 +3363,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     @Override
+    public void onRoomChanging() {
+        // The pass resizing the desktop lays the panes out at the last render's size, and the
+        // render it posts at the new one: the shells hear only the second (full screen, 12-16).
+        TerminalPaneController panes = mHost.panes();
+        if (panes != null) panes.holdGridForRoom();
+    }
+
+    @Override
     public void onRoomChanged() {
-        render();
+        try {
+            render();
+        } finally {
+            TerminalPaneController panes = mHost.panes();
+            if (panes != null) panes.releaseGridForRoom();
+        }
     }
 
     @Override
@@ -3482,6 +3500,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     // ---- moves -----------------------------------------------------------------------------------
 
     /**
+     * Whether {@code direction} goes to the Workspace above or below because the one in front is
+     * folded: up and down never focus a hidden pane. One rule for {@link #moveFocus} and what a
+     * border hold promises ({@code canStep}), so a hold is accepted only where a move follows.
+     */
+    private boolean foldedStepsPlace(int direction) {
+        return (direction == Windows.UP || direction == Windows.DOWN) && !frontFoldTabs().isEmpty();
+    }
+
+    /**
      * Focus moves {@code direction} by the windows' shape ({@link Windows#neighbour}): inside the window,
      * left or right on to the next window, up or down past the window's top or bottom to the place above
      * or below (Home at the top). On Home, or on a Float, the stack's own order moves it.
@@ -3512,6 +3539,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 focusChanged();
             }
             return;
+        }
+        // Folded, left and right move between the capsules, in the Workspace's order; past the
+        // first or last the windows' shape takes over. Up and down stay the Workspaces': no hidden
+        // pane above or below is focused (spec dock-folders-workspace-view-2026-12-16).
+        List<KeyboardFold.Tab> tabs = frontFoldTabs();
+        if (foldedStepsPlace(direction)) {
+            stepPlaceAsked(mAxis.stepOf(direction, currentLevel()));
+            return;
+        }
+        if (direction == Windows.LEFT || direction == Windows.RIGHT) {
+            long tab = KeyboardFold.stepTab(tabs, direction == Windows.LEFT ? -1 : 1);
+            if (tab != KeyboardFold.NO_TAB) {
+                if (mStack.focusPane(tab)) focusChanged();
+                return;
+            }
         }
         long to = Windows.neighbour(state, id, direction, metrics(), mAxis, currentLevel());
         if (to == Windows.EDGE) {
@@ -3984,11 +4026,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
-            // Keyboard up (ADR 0048 §6): laid out for the room with it down. Folding (#487), the
-            // focused pane takes the room above it and the others fold into tabs, which the bar
-            // shows in its row; with the switch off every pane shortens to end above the keyboard
-            // (real resizes, nothing covered). Worked out per render and never stored, so keyboard
-            // down gives back the layout as laid out.
+            // Folding (#487, keyboard up or down), the focused pane takes the room and every pane
+            // is a tab, which the bar shows as capsules above it. With the switch off and the
+            // keyboard up (ADR 0048 §6: laid out for the room with it down) every pane shortens to
+            // end above the keyboard (real resizes, nothing covered). Worked out per render and
+            // never stored, so unfolded with the keyboard down the layout stands as laid out.
             KeyboardFold.Arranged covered = shownNow.covered;
             if (covered != null) shown = covered.layout;
             // Folded over the keyboard, a bare window's pane stands alone as at rest: edge to edge.
@@ -4023,7 +4065,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             page.setRowMode(fullScreen != null ? 3 : maxed != layout ? 2 : covered != null && covered.folded() ? 1 : 0);
             // Shortened above the keyboard every pane still shows whole: its edges drag as ever, where they show.
             boolean shortened = covered != null && covered.shortened();
-            page.setWindows(arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
+            // Shortened above the keyboard, the windows shorten with their panes: a pushed pane still dissolves at the edge.
+            page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
             // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
             Set<Long> bareIds = new HashSet<>();
@@ -4143,7 +4186,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private ShownLayout.Room shownRoom(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
         return new ShownLayout.Room(mLook.keyboardMode(), mRoom.width(), viewport.width, viewport.height,
             mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity, mLook.titleBarAtBottom(),
-            mView.fullRoomWidth(), mView.fullRoomHeight());
+            mView.fullRoomWidth(), mView.fullRoomHeight(), mFoldReserve);
+    }
+
+    /** The capsules' room a folded Workspace keeps; the bar's form sets it ({@link KeyboardFold.Reserve}). */
+    @NonNull private KeyboardFold.Reserve mFoldReserve = KeyboardFold.Reserve.NONE;
+
+    /**
+     * The bar's capsules now take {@code reserve} when a Workspace folds: its focused pane ends
+     * short of them. A Workspace that does not fold keeps its whole room, so only folded panes
+     * are laid out again.
+     */
+    public void setFoldReserve(@NonNull KeyboardFold.Reserve reserve) {
+        if (reserve.equals(mFoldReserve)) return;
+        mFoldReserve = reserve;
+        render();
     }
 
     /**
@@ -4499,8 +4556,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private Place mFrontFoldTabsPlace;
 
     /**
-     * The folded panes' tabs (#487) of the Workspace in front while the keyboard is up with Fold
-     * into tabs, in the Workspace's order; empty otherwise. The control bar shows them in its row.
+     * Every pane's tab (#487) of the Workspace in front while Fold panes into tabs folds it, in
+     * the Workspace's order, the focused pane's marked; empty otherwise. The control bar shows
+     * them as capsules above it.
      */
     @NonNull
     public List<KeyboardFold.Tab> frontFoldTabs() {
@@ -5285,20 +5343,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
-        // A bare window's ground reaches up to Android's status bar, behind that bar; its content
-        // starts right under the bar, without the bar's gap (the reach).
-        float barBottom = top;
+        // Where the air over the room ends: Android's status bar, or the top bar's bottom edge. A bare
+        // window's ground reaches up to Android's status bar, behind that bar; its content starts at
+        // this end, without the bar's gap (the reach).
+        float airEnd = top;
         if (mTopBarBandPx > 0) {
             int[] inWindow = new int[2];
             mView.getLocationInWindow(inWindow);
             roomTop = Math.max(roomTop, mTopBarBandPx - inWindow[1]);
-            barBottom = Math.max(top, mTopBarBandPx - inWindow[1]
-                - Math.round(com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity));
+            airEnd = Math.max(airEnd, mTopBarBandPx - inWindow[1]
+                - com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity);
         }
         mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
         float bareTop = Math.min(top, roomTop);
         mBareRoom.set(0f, bareTop, width, Math.max(roomTop, height - bottom));
-        mBareReachPx = Math.max(0, Math.round(Math.min(barBottom, roomTop) - bareTop));
+        mBareReachPx = Math.max(0, Math.round(Math.min(airEnd, roomTop) - bareTop));
         // The panes are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
@@ -5319,7 +5378,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // layout policies keep the viewport above, so the columns and splits under it do not move; each
         // page picks its own room.
         mFullRoom.set(0f, top, width, Math.max(top, height - bottom));
-        mView.setRoom(mRoom, mFullRoom, mBareRoom, top, bottom);
+        // A pushed pane goes on into the air over and under the room, to the bar's edge and the Dock's.
+        mView.setRoom(mRoom, mFullRoom, mBareRoom, top, bottom,
+            Math.round(mRoom.top - Math.min(airEnd, mRoom.top)),
+            Math.round(Math.max(0f, height - bottom - mRoom.bottom)));
         return viewport;
     }
 }

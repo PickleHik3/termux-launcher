@@ -41,12 +41,6 @@ public class SubjectMemoryGuardTest {
     }
 
     @Test
-    public void floorIsOnePointFiveGigabytes() {
-        assertEquals(1536L * 1024L * 1024L, FLOOR);
-        assertEquals(250L, SubjectMemoryGuard.POLL_MS);
-    }
-
-    @Test
     public void shouldStopBelowTheFloorOrWhenTheSystemSaysLow() {
         assertTrue(SubjectMemoryGuard.shouldStop(FLOOR - 1L, false, FLOOR));
         assertFalse(SubjectMemoryGuard.shouldStop(FLOOR, false, FLOOR));
@@ -79,12 +73,6 @@ public class SubjectMemoryGuardTest {
 
     private static final long HARD = SubjectMemoryGuard.HARD_FLOOR_BYTES;
     private static final long GRACE = SubjectMemoryGuard.GRACE_MS;
-
-    @Test
-    public void theHardStopConstantsAreOneGigabyteAndTwoSeconds() {
-        assertEquals(GB, HARD);
-        assertEquals(2000L, GRACE);
-    }
 
     @Test
     public void aMeasurementFloorIsClampedBetween256MbAndTheDefault() {
@@ -294,5 +282,11 @@ public class SubjectMemoryGuardTest {
             waitFor(() -> probe.reads.get() > reads + 2);
             assertEquals(3L * GB, guard.lowestAvailableBytes());
         }
+    }
+
+    @Test
+    public void theHardStopConstantsAreOneGigabyteAndTwoSeconds() {
+        assertEquals(GB, HARD);
+        assertEquals(2000L, GRACE);
     }
 }

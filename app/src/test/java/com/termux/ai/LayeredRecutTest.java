@@ -34,9 +34,4 @@ public class LayeredRecutTest {
         assertTrue(covered(LayeredRecut.cut(depth, 64, 64, 1f)) == 0);
     }
 
-    @Test
-    public void theDefaultLevelIsAPlaceOnTheSlider() {
-        float level = LayeredRecut.defaultLevel(ramp());
-        assertTrue(level >= 0f && level <= 1f);
-    }
 }

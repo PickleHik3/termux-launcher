@@ -125,7 +125,7 @@ public class EditorCardSectionsTest {
     @Test
     public void dock() {
         check(EditorCard.DOCK, expect(
-            CARD, Arrays.asList(Row.DOCK_TYPE, Row.DOCK_APP_ICONS, Row.DOCK_ICON_PACK,
+            CARD, Arrays.asList(Row.DOCK_APP_ICONS, Row.DOCK_ICON_PACK,
                 Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME, Row.DOCK_MOST_USED, Row.OPACITY, Row.FROST)));
     }
 

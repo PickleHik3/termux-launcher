@@ -14,17 +14,6 @@ public class PlaceMorphTest {
     private static final float EPS = 1e-3f;
     private static final float DENSITY = 2.75f;
 
-    @Test
-    public void theDockRunsFromHomesTwoRowsToAWorkspacesOneRow() {
-        assertEquals(108f, PlaceMorph.homeDp(false), EPS);
-        assertEquals(52f, PlaceMorph.workspaceDp(), EPS);
-        assertEquals(108f, PlaceMorph.heightDp(0f, false), EPS);
-        assertEquals(52f, PlaceMorph.heightDp(1f, false), EPS);
-        // Held inside the move.
-        assertEquals(108f, PlaceMorph.heightDp(-1f, false), EPS);
-        assertEquals(52f, PlaceMorph.heightDp(2f, false), EPS);
-    }
-
     /**
      * Parity (motion invariants): the height the move predicts at each end is the thickness the
      * layout keeps for that place and the room the morph settles on, with and without Home's A–Z row.

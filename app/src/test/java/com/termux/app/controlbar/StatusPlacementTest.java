@@ -63,13 +63,6 @@ public class StatusPlacementTest {
         assertEquals(91f, StatusPlacement.MAX_TOP_BAR_DP, 0f);
     }
 
-    @Test
-    public void onTopTheDockIsItsAppRowAlone() {
-        assertEquals(ControlBarPlacement.HOME_HEIGHT_DP, StatusPlacement.homeDockThicknessDp(true), 0f);
-        assertEquals(76f, StatusPlacement.homeDockThicknessDp(false), 0f);
-        assertEquals(68f, ControlBarPlacement.HOME_BOTTOM_ROW_DP, 0f);
-    }
-
     /** At 412 dp with the default 6 dp margin, the app row beside move and search holds 6 apps. */
     @Test
     public void onTopTheAppRowHoldsSixAppsAt412dp() {

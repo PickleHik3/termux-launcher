@@ -42,7 +42,7 @@ import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.PushedEdge;
-import com.termux.app.tiling.PushedEdgePainter;
+import com.termux.app.tiling.PushedEdgeFade;
 import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.StickyDrop;
 import com.termux.app.tiling.SidewaysPan;
@@ -146,6 +146,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The room the Workspaces have changed size; posted, never from inside a layout pass. */
         void onRoomChanged();
+
+        /**
+         * The room is changing size in the layout pass running now, before the panes are laid out
+         * in it: they are laid out at what the last render gave them, and {@link #onRoomChanged}
+         * gives them the new room in the next pass. Inside the pass: it may hold, never lay out.
+         */
+        default void onRoomChanging() {}
 
         /** A finger on gap {@code zone} (a column gap, a stack gap or a Dwindle split's) began to drag it. */
         void onGapDragBegin(@NonNull TilingInput.Zone zone);
@@ -376,6 +383,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final Rect mFullRoomPx = new Rect();
     /** The room a bare window fills, edge to edge (2026-12-16), as {@link #roomBounds} rounds it. */
     @NonNull private final Rect mBareRoomPx = new Rect();
+    /**
+     * The air over the room's top and under its bottom, px: up to the top bar's edge (or Android's
+     * status bar) and down to the Dock's (or the keyboard's). A pushed pane goes on into it and
+     * dissolves there ({@link PushedEdge#cuts}); nothing else of a page draws in it.
+     */
+    private int mAirTopPx;
+    private int mAirBottomPx;
     private float mHoldX;
     private float mHoldY;
     /** The zone the finger went down in; CONTENT when the view is not tracking a hold or a gap. */
@@ -558,11 +572,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /**
      * The room the panes stand in ({@code room}, in the view's coordinates) and how far
      * Android's bars reach over the view's top and bottom. The pages' viewports and the border
-     * hold both read it, as {@link #roomBounds} rounds it.
+     * hold both read it, as {@link #roomBounds} rounds it. {@code airTop} and {@code airBottom}
+     * are the room's air above and below, which a pushed pane goes on into ({@link #mAirTopPx}).
      */
-    void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, @NonNull RectF bareRoom, int top, int bottom) {
+    void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, @NonNull RectF bareRoom, int top, int bottom,
+                 int airTop, int airBottom) {
         mInsetTop = Math.max(0, top);
         mInsetBottom = Math.max(0, bottom);
+        mAirTopPx = Math.max(0, airTop);
+        mAirBottomPx = Math.max(0, airBottom);
         trackpadAreaChanged();
         roomBounds(room, mRoomPx);
         roomBounds(fullRoom, mFullRoomPx);
@@ -1090,6 +1108,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        mListener.onRoomChanging();
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
         placePinned();
         // Home's column is written after the pass, never from inside it (review of round 3).
@@ -3625,7 +3644,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // alone: a pane slab inside aims through both (GlassAnchor.place, its SlabAim).
             GlassAnchor.markCarrier(this);
             mViewport = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
-            mViewport.setClipChildren(true);
+            // The viewport clips its own drawing ({@link #setViewport}), to the room and the air a
+            // pushed pane dissolves into, not the strip to the room: the page lets it reach that air.
+            mViewport.setClipChildren(false);
+            setClipChildren(false);
             mStrip = new com.termux.app.chrome.LiveBackdropFrameLayout(context) {
                 @Override
                 protected void dispatchDraw(Canvas canvas) {
@@ -3701,10 +3723,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int height = room.height();
             int stripLeft = fullScreen ? 0 : mRoomPx.left - left;
             int stripTop = fullScreen ? 0 : mRoomPx.top - top;
-            // A bare window reaches past the strip's own bounds: the viewport lets it, and the page
-            // cuts everything at the viewport's edges, the bare room's, instead.
-            boolean clips = fullScreen || !bare;
-            if (mViewport.getClipChildren() != clips) mViewport.setClipChildren(clips);
+            // The panes draw in the room; a pushed one goes on into the air over and under it. A
+            // bare window reaches past the strip's own bounds, to the bare room's edges, and no further.
+            int airTop = fullScreen || bare ? 0 : Math.min(mAirTopPx, top);
+            int airBottom = fullScreen || bare ? 0 : mAirBottomPx;
+            if (mViewportClip.left != 0 || mViewportClip.top != -airTop || mViewportClip.right != width
+                || mViewportClip.bottom != height + airBottom) {
+                mViewportClip.set(0, -airTop, width, height + airBottom);
+                mViewport.setClipBounds(mViewportClip);
+            }
             LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
             if (strip.leftMargin != stripLeft || strip.topMargin != stripTop) {
                 strip.leftMargin = stripLeft;
@@ -3719,6 +3746,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             params.height = height;
             mViewport.setLayoutParams(params);
         }
+
+        /** The viewport's clip: the room, with the air over and under it ({@link #mAirTopPx}). */
+        @NonNull private final Rect mViewportClip = new Rect(0, 0, -1, -1);
 
         /**
          * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
@@ -3867,6 +3897,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void drawHalos(@NonNull Canvas canvas, @NonNull ViewGroup strip) {
             float ring = FocusHalo.ringPx(mDensity);
             float reach = FocusHalo.reachPx(mDensity);
+            // The rings stay in the room, as before the viewport let pushed panes into its air.
+            int room = canvas.save();
+            // The strip may stand inset in the viewport (a bare window's room): clip in its terms.
+            float shift = strip.getLeft() + strip.getTranslationX();
+            float down = strip.getTop();
+            canvas.clipRect(-shift, -down, mViewport.getWidth() - shift, mViewport.getHeight() - down);
+            try {
+                drawHaloRings(canvas, strip, ring, reach);
+            } finally {
+                canvas.restoreToCount(room);
+            }
+        }
+
+        private void drawHaloRings(@NonNull Canvas canvas, @NonNull ViewGroup strip, float ring, float reach) {
             for (int i = 0, n = strip.getChildCount(); i < n; i++) {
                 View child = strip.getChildAt(i);
                 if (!(child instanceof PaneFrame)) continue;
@@ -4122,7 +4166,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
             float width = roomOf(this).width();
             if (mRowFolded) {
-                // Keyboard up with Fold: the other windows are hidden, so the row only gives a little.
+                // Folded: the other panes are hidden, so the row only gives a little.
                 float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity,
                     mDragFoldShift);
                 if (mStrip.getTranslationX() != -shifted) mStrip.setTranslationX(-shifted);
@@ -4648,7 +4692,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * its backdrop is worn here.
          */
         private void wearGround() {
-            mSurfaceKnown = false;
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = PaneLook.glassAlpha(mLook.glassOpacity());
             mGlassBlur = lookBlurDp();
@@ -4794,6 +4837,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mClip.top > 0) out.top = mClip.top;
             if (mClip.right < w) out.right = mClip.right;
             if (mClip.bottom < h) out.bottom = mClip.bottom;
+            if (fadesCut()) {
+                // A side that dissolves takes the halo's rings on its neighbours back to where the
+                // fade starts, so no ring outlines what has faded to clear.
+                mHaloRoomSides[0] = out.left;
+                mHaloRoomSides[1] = out.top;
+                mHaloRoomSides[2] = out.right;
+                mHaloRoomSides[3] = out.bottom;
+                if (PushedEdge.haloRoom(mHaloRoomSides, mCutReach)) {
+                    out.set(mHaloRoomSides[0], mHaloRoomSides[1], mHaloRoomSides[2], mHaloRoomSides[3]);
+                } else {
+                    out.setEmpty();
+                }
+            }
         }
 
         /** The corner the halo follows: the drag box's while a gap drags, else the frame's. */
@@ -4831,6 +4887,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override public void setTranslationY(float y) {
             if (y == getTranslationY()) return;
             super.setTranslationY(y);
+            // A lift over the keyboard, or its end, moves the frame from outside ({@link #lifted}).
+            if (mWindow != null && (y != mOwnDy || mClipLifted)) applyClip();
             haloMoved();
         }
 
@@ -4865,6 +4923,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
+            // The clip and the fade were worked out before this layout, from where the frame stood
+            // and its size then: a pane moved or shortened (the keyboard rising) is cut where it is now.
+            if (changed && (mWindow != null || mCover != null)) applyClip();
             if (changed) haloMoved();
             for (int i = 0; i < getChildCount(); i++) {
                 com.termux.app.terminal.PaneContentFrame.squareEdgesOf(getChildAt(i),
@@ -5028,8 +5089,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         public void draw(Canvas canvas) {
             // The glass reads its place as it is drawn (GlassAnchor.screen): this is where it aimed.
             if (wearsBackdropGlass()) getLocationOnScreen(mAimedAt);
+            // A pushed pane dissolves at its window's edge: drawn whole into a layer of what shows
+            // of it, then taken away towards each cut side (glass, text and rim together). The
+            // layer lives for this draw only, and only while a push cuts the frame. A software
+            // canvas is a picture of the whole pane (PanePictures), never the cut sliver.
+            boolean fades = fadesCut() && canvas.isHardwareAccelerated();
+            int layer = fades
+                ? canvas.saveLayer(mClip.left, mClip.top, mClip.right, mClip.bottom, null)
+                : -1;
             super.draw(canvas);
             drawDragBox(canvas);
+            if (fades) {
+                mCutFade.erase(canvas, mCutReach, mClip.left, mClip.top, mClip.right, mClip.bottom);
+                canvas.restoreToCount(layer);
+            }
         }
 
         /** The border hold's sink veil, an alpha of black (PageSink.dim); 0 at rest. */
@@ -5091,7 +5164,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             drawStateMark(canvas);
-            drawPushedEdge(canvas);
         }
 
         /**
@@ -5255,6 +5327,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (cover == null) {
                 if (mCover == null) return;
                 mCover = null;
+                mOwnDy = 0f;
                 if (getTranslationX() != 0f) setTranslationX(0f);
                 if (getTranslationY() != 0f) setTranslationY(0f);
                 applyClip();
@@ -5262,6 +5335,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             mCover = new Rect(Math.round(cover.clipLeft), Math.round(cover.clipTop),
                 Math.round(cover.clipRight), Math.round(cover.clipBottom));
+            mOwnDy = cover.dy;
             if (getTranslationX() != cover.dx) setTranslationX(cover.dx);
             if (getTranslationY() != cover.dy) setTranslationY(cover.dy);
             applyClip();
@@ -5274,57 +5348,44 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The frame's window, in its parent's coordinates (the strip's); null for none (a Float). */
         @Nullable private Windows.Box mWindow;
+        /**
+         * The translation down the frame gives itself: a keyboard cover's move or a gap drag's. Any
+         * other is a lift over the keyboard ({@link #liftTarget}, the focused pane's cursor row
+         * rising clear of it), and a lifted frame rises whole: its window does not cut it.
+         */
+        private float mOwnDy;
+        /** Whether the clip was last worked out for a lifted frame. */
+        private boolean mClipLifted;
+
+        /** Whether the frame stands lifted over the keyboard ({@link #mOwnDy}). */
+        private boolean lifted() {
+            return getTranslationY() != mOwnDy;
+        }
         @NonNull private final Rect mClip = new Rect();
         private boolean mClipped;
 
         /** Which sides a push has cut under the window's edge ({@link PushedEdge}); read by the draw. */
         private int mCutSides = PushedEdge.NONE;
-        /** The clip the mark was last drawn against: a push that moves the edge redraws it there. */
+        /** How far past each side the push carried the frame, px ({@link PushedEdge#cuts} order). */
+        @NonNull private final float[] mCuts = new float[4];
+        /** Each cut side's fade reach, px, as the draw takes it ({@link PushedEdge#reaches}). */
+        @NonNull private final float[] mCutReach = new float[4];
+        @NonNull private final float[] mReachNow = new float[4];
+        /** The halo's room as {@link PushedEdge#haloRoom} takes it; reused, so a draw allocates nothing. */
+        @NonNull private final float[] mHaloRoomSides = new float[4];
+        private boolean mCutFades;
+        /** The clip the fade was last drawn against: a push that moves the edge redraws it there. */
         @NonNull private final Rect mCutClip = new Rect();
-        @NonNull private final PushedEdgePainter mCutPainter = new PushedEdgePainter();
-        /** The theme's surface colour, taken as the ground is worn so a draw looks nothing up. */
-        private int mSurfaceColour;
-        private boolean mSurfaceKnown;
+        @NonNull private final PushedEdgeFade mCutFade = new PushedEdgeFade();
 
-        /**
-         * The mark of a pane a push slid past its window's edge, over each cut side: a short fade
-         * of the pane's own ground into the cut and a chevron on it pointing the way the rest
-         * lies. Drawn with the frame, only when it draws; nothing runs for it at rest.
-         */
-        private void drawPushedEdge(@NonNull Canvas canvas) {
-            int sides = mCutSides;
-            if (sides == PushedEdge.NONE || !mClipped || mClip.isEmpty()) return;
-            int ground = cutGroundColour();
-            // The ink reads on the ground it sits on: a shell's palette, not the launcher's theme, decides it.
-            // 0.18 is where black and white read equally well against the ground.
-            int ink = androidx.core.graphics.ColorUtils.calculateLuminance(ground | 0xFF000000) > 0.18
-                ? Color.BLACK : Color.WHITE;
-            mCutPainter.draw(canvas, sides, mClip.left, mClip.top, mClip.right, mClip.bottom, ground, ink, mDensity);
+        /** Whether this draw dissolves cut sides: a push cuts the frame and some of it shows. */
+        private boolean fadesCut() {
+            return mCutFades && mCutSides != PushedEdge.NONE && mClipped && !mClip.isEmpty();
         }
 
-        /**
-         * The ground the cut mark fades into: a shell's own palette background, else the look's
-         * tinted surface. Reads no theme attribute (the surface is taken as the ground is worn).
-         */
-        private int cutGroundColour() {
-            if (mGround == GROUND_SHELL) {
-                View pane = getChildCount() > 0 ? getChildAt(0) : null;
-                Drawable ground = pane == null ? null : pane.getBackground();
-                if (ground instanceof android.graphics.drawable.ColorDrawable) {
-                    int colour = ((android.graphics.drawable.ColorDrawable) ground).getColor();
-                    if (Color.alpha(colour) != 0) return colour;
-                }
-            }
-            return mLook.groundColour(surfaceColour());
-        }
-
-        private int surfaceColour() {
-            if (!mSurfaceKnown) {
-                mSurfaceColour = com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurface, Color.BLACK);
-                mSurfaceKnown = true;
-            }
-            return mSurfaceColour;
+        /** The sides this frame dissolves now ({@link PushedEdge} bits); {@link PushedEdge#NONE} for none. */
+        int dissolvingSides() {
+            return fadesCut() ? mCutSides : PushedEdge.NONE;
         }
 
         /** The frame tucks under its window's edges ({@code window}), wherever a push moves it. */
@@ -5339,7 +5400,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Allocation-free: a drag calls it per move.
          */
         private void applyClip() {
-            Windows.Box window = mWindow;
+            // Lifted over the keyboard the focused pane shows whole, its cursor row clear: no cut, no fade.
+            mClipLifted = lifted();
+            Windows.Box window = mClipLifted ? null : mWindow;
             boolean any = false;
             LayoutParams params = getLayoutParams() instanceof LayoutParams ? (LayoutParams) getLayoutParams() : null;
             int w = Math.max(params == null ? getWidth() : params.width, Math.round(shownWidth()));
@@ -5349,11 +5412,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (window != null && params != null) {
                 float x = params.leftMargin + getTranslationX();
                 float y = params.topMargin + getTranslationY();
-                cut = PushedEdge.sides(x, x + w, window.left, window.right);
+                // A pushed pane goes on under the room's air and dissolves at the bar's or the Dock's edge.
+                cut = PushedEdge.cuts(x, y, x + w, y + h, window.left, window.top, window.right, window.bottom,
+                    mAirTopPx, mAirBottomPx, mCuts);
                 int l = Math.round(window.left - x);
-                int t = Math.round(window.top - y);
+                int t = Math.round(window.top - mAirTopPx - y);
                 int r = Math.round(window.right - x);
-                int b = Math.round(window.bottom - y);
+                int b = Math.round(window.bottom + mAirBottomPx - y);
                 if (l > 0 || t > 0 || r < w || b < h) {
                     mClip.set(Math.max(0, l), Math.max(0, t), Math.min(w, r), Math.min(h, b));
                     any = true;
@@ -5363,9 +5428,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (!mClip.intersect(mCover)) mClip.setEmpty();
                 any = true;
             }
-            // The mark stands at the clip's edge: redraw it when the side changes or a push moves the edge.
-            if (PushedEdge.redraws(mCutSides, cut, !mClip.equals(mCutClip))) {
+            // The fade stands at the clip's edge: redraw it when a side changes, or a push moves the
+            // edge or the reach.
+            boolean fades = cut != PushedEdge.NONE && PushedEdge.reaches(mCuts, mClip.width(), mClip.height(),
+                PushedEdge.REACH_DP * mDensity, mAirTopPx, mAirBottomPx, mReachNow);
+            if (cut == PushedEdge.NONE) java.util.Arrays.fill(mReachNow, 0f);
+            boolean reachMoved = !java.util.Arrays.equals(mReachNow, mCutReach);
+            if (PushedEdge.redraws(mCutSides, cut, reachMoved || !mClip.equals(mCutClip))) {
                 mCutSides = cut;
+                mCutFades = fades;
+                System.arraycopy(mReachNow, 0, mCutReach, 0, 4);
                 mCutClip.set(mClip);
                 invalidate();
             }
@@ -5474,6 +5546,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * left, until the drag's single layout.
          */
         void setDragBox(float dx, float dy, float width, float height) {
+            mOwnDy = dy;
             if (getTranslationX() != dx) setTranslationX(dx);
             if (getTranslationY() != dy) setTranslationY(dy);
             if (mDragWidth == width && mDragHeight == height) {
@@ -5510,6 +5583,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         void clearDragBox() {
+            mOwnDy = 0f;
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
             mLiveReach = 0;

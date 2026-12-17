@@ -56,8 +56,6 @@ public class ResolvedArrangementTest {
         PlaceLayoutStore store = KindFixtures.withHomePageLayout(
             KindFixtures.dockOnTheTerminal(new PlaceLayoutStore(launcher)));
         launcher.setLayoutStyle(style);
-        store.forVariant(LayoutVariant.NORMAL).setDockStyle(design);
-        store.forVariant(KindFixtures.HOME_PAGE).setDockStyle(design);
         return store;
     }
 
@@ -92,10 +90,9 @@ public class ResolvedArrangementTest {
                         assertEquals(cell, landscape, a.appsRailShown());
                         assertEquals(cell, !landscape, a.appsRowShown());
 
-                        // The Docked frame ends above Beads, with no glass under the pill;
-                        // Floating has no frame to run down at all.
-                        boolean runs = style == LayoutStyle.DOCKED
-                            && design != DockStyle.LENS_BEADS;
+                        // The Docked frame runs down under the pill; Floating has no frame
+                        // to run down at all.
+                        boolean runs = style == LayoutStyle.DOCKED;
                         assertEquals(cell, runs, a.frameRunsToBottom());
 
                         assertPredicatesArePlaceChromePolicys(cell, a);
@@ -108,40 +105,18 @@ public class ResolvedArrangementTest {
     }
 
     @Test
-    public void theFrameRunsToTheBottomOnlyDockedOffBeads() {
+    public void theFrameRunsToTheBottomOnlyDocked() {
         PlaceLayout layout = KindFixtures.dockOnTheTerminal(new PlaceLayoutStore(launcher)).resolve(PlaceOrientation.PORTRAIT);
         for (DockStyle design : DockStyle.CHOICES) {
             assertFalse(design.toString(), arranged(layout, LayoutStyle.FLOATING, design)
                 .frameRunsToBottom());
         }
-        assertFalse(arranged(layout, LayoutStyle.DOCKED, DockStyle.LENS_BEADS).frameRunsToBottom());
         assertTrue(arranged(layout, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY).frameRunsToBottom());
-        assertTrue(arranged(layout, LayoutStyle.DOCKED, DockStyle.WALL_STRIP).frameRunsToBottom());
-    }
-
-    @Test
-    public void aDesignPickedOnHomeIsTheTerminalsToo() {
-        PlaceLayoutStore store = dressed(LayoutStyle.DOCKED, DockStyle.GLASS_TRAY);
-        store.forVariant(KindFixtures.HOME_PAGE).setDockStyle(DockStyle.LENS_BEADS);
-        ResolvedArrangement home =
-            ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.HOME);
-        ResolvedArrangement terminal =
-            ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.TERMINAL);
-        assertEquals(KindFixtures.HOME_PAGE, home.variant());
-        assertEquals(DockStyle.LENS_BEADS, home.design());
-        assertFalse(home.frameRunsToBottom());
-        assertFalse("the Home layout has no extra keys", home.extraKeysShown());
-        assertEquals(LayoutVariant.NORMAL, terminal.variant());
-        assertEquals("one dock design for every page (ADR 0023 §1)", DockStyle.LENS_BEADS,
-            terminal.design());
-        assertTrue(terminal.extraKeysShown());
-        // One Style across the wall (#84).
-        assertEquals(home.floating(), terminal.floating());
     }
 
     @Test
     public void standingAnotherLayoutKeepsTheDressAndAnswersForThatLayout() {
-        PlaceLayoutStore store = dressed(LayoutStyle.FLOATING, DockStyle.WALL_STRIP);
+        PlaceLayoutStore store = dressed(LayoutStyle.FLOATING, DockStyle.GLASS_TRAY);
         ResolvedArrangement terminal =
             ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.TERMINAL);
         assertSame(terminal, terminal.standing(terminal.layout()));

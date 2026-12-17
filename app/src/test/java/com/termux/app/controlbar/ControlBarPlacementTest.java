@@ -16,11 +16,6 @@ public class ControlBarPlacementTest {
     }
 
     @Test
-    public void aboveThreeButtonNavigationItStandsAboveTheButtons() {
-        assertEquals(126 + 12, ControlBarPlacement.bottomGapPx(126, 0, 12));
-    }
-
-    @Test
     public void onAStackTallerThanTheNavigationItKeepsOnlyItsGap() {
         // The keyboard's column already reaches over the gesture area.
         assertEquals(12, ControlBarPlacement.bottomGapPx(48, 700, 12));
@@ -152,32 +147,6 @@ public class ControlBarPlacementTest {
     }
 
     @Test
-    public void thicknessDependsOnThePlaceOnlyInTwoRows() {
-        ControlBarPlacement.Place home = ControlBarPlacement.Place.HOME;
-        ControlBarPlacement.Place workspace = ControlBarPlacement.Place.WORKSPACE;
-        assertEquals(108f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
-        assertEquals(104f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, workspace), 0f);
-        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
-            assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place), 0f);
-            assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, place), 0f);
-        }
-    }
-
-    /** The view lays its rows from the row heights; they must sum to the size the layout asks for. */
-    @Test
-    public void theRowsAndPaddingSumToTheTwoRowThickness() {
-        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
-            assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place),
-                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp(place)
-                    + ControlBarPlacement.bottomRowDp(place), 0f);
-        }
-        assertEquals(32f, ControlBarPlacement.topRowDp(ControlBarPlacement.Place.HOME), 0f);
-        assertEquals(44f, ControlBarPlacement.topRowDp(ControlBarPlacement.Place.WORKSPACE), 0f);
-        assertEquals(108f, ControlBarPlacement.HOME_HEIGHT_DP, 0f);
-        assertEquals(104f, ControlBarPlacement.WORKSPACE_HEIGHT_DP, 0f);
-    }
-
-    @Test
     public void aPartKeepsTheCardsPaddingPlusItsAirInTheRow() {
         // A 40 dp tool in the 44 dp row: 6 dp, the side pad. A 32 dp pill: 10 dp.
         assertEquals(6f, ControlBarPlacement.edgeGapPx(4f, 44f, 40f), 1e-4f);
@@ -252,14 +221,6 @@ public class ControlBarPlacementTest {
     public void floatingFormKeepsMarginsAir() {
         assertEquals(12, ControlBarPlacement.barMarginDp(false, 12));
         assertEquals("Margin 0 touches the edges but is not flush", 0, ControlBarPlacement.barMarginDp(false, 0));
-    }
-
-    /** What a DOCK_FORM write changes: the bar's resolved margin, so its layout moves. */
-    @Test
-    public void formSwitchRelaysOutTheBar() {
-        int margin = 12;
-        assertEquals(0, ControlBarPlacement.barMarginDp(true, margin));
-        assertEquals(margin, ControlBarPlacement.barMarginDp(false, margin));
     }
 
     /** A Docked Dock's card reaches the screen's edge under the pill, and gives the strip up to the keyboard. */

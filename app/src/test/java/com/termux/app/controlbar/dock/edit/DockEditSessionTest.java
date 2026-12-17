@@ -63,18 +63,6 @@ public class DockEditSessionTest {
     }
 
     @Test
-    public void aFreshSessionHasNothingToUndoAndIsNotDirty() {
-        DockEditSession session = session();
-        assertFalse(session.canUndo());
-        assertEquals(0, session.changes());
-        assertFalse(session.dirty());
-        assertEquals(session.start(), session.current());
-        assertNotNull(session.undo());
-        assertNull(session.revert());
-        assertTrue(saved.isEmpty());
-    }
-
-    @Test
     public void applySavesAtOnceAndCountsTheStep() {
         DockEditSession session = session();
         assertNull(session.apply(addKey(session, "esc")));

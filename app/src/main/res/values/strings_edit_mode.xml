@@ -190,6 +190,7 @@
     <string name="edit_mode_title_bar_off">Off</string>
     <string name="edit_mode_frame_single_pane">Frame a single pane</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
+    <string name="edit_mode_fold_tabs">Fold panes into tabs</string>
     <string name="edit_mode_workspaces_below">Below Home</string>
     <string name="edit_mode_workspaces_beside">Beside Home</string>
     <string name="edit_mode_unfocused_dim">Dim other windows</string>

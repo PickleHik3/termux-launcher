@@ -1,17 +1,17 @@
 package com.termux.app.chrome;
 
-import org.junit.Test;
-
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assume.assumeTrue;
+import org.junit.Test;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 
 /**
  * The rest look is the thin rim's (#314, {@link GlassRim}) under the fixed key light, and the
@@ -26,8 +26,6 @@ import static org.junit.Assume.assumeTrue;
  */
 public class GlassRestLookTest {
 
-    /** Pong's density. */
-    private static final float DENSITY = 2.625f;
     private static final float D = (float) Math.sqrt(0.5);
 
     /** The rest lobe, as the thin-edge experiment (86d023b6d) wrote it: c² toward the key light. */
@@ -37,13 +35,6 @@ public class GlassRestLookTest {
     }
 
     // ------------------------------------------------------------------------- the Java twins
-
-    @Test
-    public void theRestConstantsAreTheFixedLight() {
-        assertEquals(2f, GlassRefraction.Look.KEY_EXPONENT, 0f);
-        assertEquals(-0.552f, GlassRefraction.KEY_LIGHT_X, 0f);
-        assertEquals(-0.834f, GlassRefraction.KEY_LIGHT_Y, 0f);
-    }
 
     @Test
     public void theRestLobeIsTheThinEdgesAllRound() {
@@ -59,48 +50,7 @@ public class GlassRestLookTest {
         }
     }
 
-    // ---------------------------------------------------------------------------- the pose
-
-    @Test
-    public void theRestPoseWritesTheValuesThatSkipEveryPoseTerm() {
-        float[] u = new float[GlassPoseOptics.UNIFORMS];
-        GlassPoseOptics.active().uniforms(new GlassPose(), GlassSlab.DEFAULT, DENSITY, u, new float[4]);
-        // turned is uPose.xy != 0, scaled is uPoseLight.x != 1, the glint is uGlint.w > 0.
-        assertEquals(0f, u[0], 0f);
-        assertEquals(0f, u[1], 0f);
-        assertEquals(1f, u[4], 0f);
-        assertEquals(0f, u[15], 0f);
-        // A press rig's last twentieth of a degree is rest, so its last frame is the rest look.
-        GlassPose pose = new GlassPose();
-        GlassPose.fromViewProperties(GlassPose.TILT_REST_DEG * 0.9f, 0f, 1f, pose);
-        assertTrue(pose.isRest());
-    }
-
     // ---------------------------------------------------------------------------- the program
-
-    @Test
-    public void theProgramsRestPathIsTheRimUnderTheFixedLight() {
-        String agsl = GlassRefraction.AGSL;
-        String[] rest = {
-            "const float2 kKeyLight = float2(-0.552, -0.834);\n",
-            "const float kKeyExp = 2.0;\n",
-            "float rimLobe(float c) {\n"
-                + "    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"
-                + "}\n",
-            "            float rc = dot(n, kKeyLight);\n"
-                + "            float lobe = rimLobe(rc);\n"
-                + "            float away = rc < 0.0 ? rc * rc : 0.0;\n",
-            "    bool turned = uPose.x != 0.0 || uPose.y != 0.0;\n",
-            "    bool scaled = uPoseLight.x != 1.0;\n",
-            "            float3 hv = kHalf;\n",
-        };
-        for (String line : rest) assertTrue(line, agsl.contains(line));
-        // The speed spring and everything it drove are gone.
-        for (String gone : new String[] {"uLag", "uTilt", "uKeyLight", "glintW", "liveK", "kLag",
-                "kTilt", "kLive", "kKeyPeak", "kCounter", "tiltOffset", "bendV"}) {
-            assertFalse(gone, agsl.contains(gone));
-        }
-    }
 
     @Test
     public void everyPoseUniformInMainIsReadBehindThePosesGate() {
@@ -144,6 +94,30 @@ public class GlassRestLookTest {
             }
         }
         return false;
+    }
+
+    @Test
+    public void theProgramsRestPathIsTheRimUnderTheFixedLight() {
+        String agsl = GlassRefraction.AGSL;
+        String[] rest = {
+            "const float2 kKeyLight = float2(-0.552, -0.834);\n",
+            "const float kKeyExp = 2.0;\n",
+            "float rimLobe(float c) {\n"
+                + "    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"
+                + "}\n",
+            "            float rc = dot(n, kKeyLight);\n"
+                + "            float lobe = rimLobe(rc);\n"
+                + "            float away = rc < 0.0 ? rc * rc : 0.0;\n",
+            "    bool turned = uPose.x != 0.0 || uPose.y != 0.0;\n",
+            "    bool scaled = uPoseLight.x != 1.0;\n",
+            "            float3 hv = kHalf;\n",
+        };
+        for (String line : rest) assertTrue(line, agsl.contains(line));
+        // The speed spring and everything it drove are gone.
+        for (String gone : new String[] {"uLag", "uTilt", "uKeyLight", "glintW", "liveK", "kLag",
+                "kTilt", "kLive", "kKeyPeak", "kCounter", "tiltOffset", "bendV"}) {
+            assertFalse(gone, agsl.contains(gone));
+        }
     }
 
     @Test

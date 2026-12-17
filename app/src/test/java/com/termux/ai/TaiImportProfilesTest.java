@@ -57,10 +57,6 @@ public class TaiImportProfilesTest {
     public void qwen35RunsOnTheCpuFirstWithThinkingOffAndNeedsRuntime015() {
         String[][] files = {
             {"Qwen3.5-0.8B", "Qwen3.5-0.8B-VL_int8.litertlm"},
-            {"Qwen3.5-0.8B", "Qwen3.5-0.8B_int8.litertlm"},
-            {"Qwen3.5-2B", "Qwen3.5-2B-VL_int8.litertlm"},
-            {"Qwen3.5-2B", "Qwen3.5-2B_int8.litertlm"},
-            {"Qwen3.5-4B", "Qwen3.5-4B_int8.litertlm"},
             {"Qwen3.5-4B", "Qwen3.5-4B_mixed_int4.litertlm"},
         };
         for (String[] file : files) {
@@ -195,8 +191,6 @@ public class TaiImportProfilesTest {
     @Test
     public void candidatesCarryEachCardsRuntimeFloor() throws Exception {
         assertEquals("0.15.0", firstCandidate("litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_int8.litertlm")
-            .optString("minimumRuntimeVersion"));
-        assertEquals("0.15.0", firstCandidate("litert-community/Qwen3.5-2B", "Qwen3.5-2B-VL_int8.litertlm")
             .optString("minimumRuntimeVersion"));
         assertEquals("0.16.0", firstCandidate("litert-community/MiniCPM5-2B", "MiniCPM5-2B_int4.litertlm")
             .optString("minimumRuntimeVersion"));

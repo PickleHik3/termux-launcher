@@ -118,10 +118,11 @@ public final class PaneLook {
         /** The app id of Linux window {@code linuxId}; empty while unknown. */
         @NonNull String appIdOf(long linuxId);
 
-        /** What the other panes do when the keyboard opens (#487): fold into tabs unless set. */
+        /** Fold panes into tabs or not (#487): the switch's default, off, unless set. */
         @NonNull
         default com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
-            return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
+            return com.termux.app.tiling.KeyboardFold.Mode.of(com.termux.shared.termux.settings.preferences
+                .TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS);
         }
     }
 

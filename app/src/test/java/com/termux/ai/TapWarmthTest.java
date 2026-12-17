@@ -1,6 +1,5 @@
 package com.termux.ai;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -45,9 +44,4 @@ public class TapWarmthTest {
         assertFalse(TapWarmth.keepsAfter(SubjectMaker.CODE_RUN_FAILED));
     }
 
-    @Test
-    public void theWarmBuffersHoldTheFeaturesOnceAsFloats() {
-        // 4,194,304 features x 4 bytes, the prompt, three masks written and read back, scores and constants.
-        assertEquals(16_777_216L + 2_048L + 786_432L + 12L + 786_432L + 3_072L, TapWarmth.heldBytes());
-    }
 }

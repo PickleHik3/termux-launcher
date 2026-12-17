@@ -25,14 +25,6 @@ public class FoldTabsTest {
     }
 
     @Test
-    public void aLoneTabTakesTheWholeRow() {
-        float[] out = new float[2];
-        FoldTabs.cell(0, 1, 6f, 406f, 6f, out);
-        assertEquals(6f, out[0], EPS);
-        assertEquals(406f, out[1], EPS);
-    }
-
-    @Test
     public void aTabReadsNumberThenName() {
         assertEquals("2 · ~", FoldTabs.label(2, "~", 1000f, TEN));
     }
@@ -96,5 +88,19 @@ public class FoldTabsTest {
         assertEquals(2, FoldTabs.anchor(new int[] {1, 2, 4, 5}, 4));
         assertEquals(0, FoldTabs.anchor(new int[] {2, 3}, 2));
         assertEquals(3, FoldTabs.anchor(new int[] {1, 2, 3}, 3));
+    }
+
+    @Test
+    public void aLoneTabTakesTheWholeRow() {
+        float[] out = new float[2];
+        FoldTabs.cell(0, 1, 6f, 406f, 6f, out);
+        assertEquals(6f, out[0], EPS);
+        assertEquals(406f, out[1], EPS);
+    }
+
+    @Test
+    public void theFocusedPanesOwnTabIsTheAnchorWhenItHasOne() {
+        assertEquals(1, FoldTabs.anchor(new int[] {1, 2, 3}, 3, 1));
+        assertEquals(2, FoldTabs.anchor(new int[] {1, 2, 4, 5}, 4, -1));
     }
 }

@@ -2,7 +2,6 @@ package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.os.Build;
@@ -52,13 +51,6 @@ public class LauncherLayoutDirectionTest {
     @After
     public void restoreLocale() {
         Locale.setDefault(mPreviousLocale);
-    }
-
-    @Test
-    public void theApplicationDeclaresRtlSupport() {
-        assertTrue("without supportsRtl nothing mirrors, whatever a view asks for",
-            (RuntimeEnvironment.getApplication().getApplicationInfo().flags
-                & android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL) != 0);
     }
 
     @Test

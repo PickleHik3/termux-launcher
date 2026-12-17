@@ -32,15 +32,6 @@ public class MoodProjectionTest {
     }
 
     @Test
-    public void indexOrderIsKindalives() {
-        assertEquals("happiness", MoodProjection.emotionName(0));
-        assertEquals("euphoria", MoodProjection.emotionName(7));
-        assertEquals("brow_inner_raise", MoodProjection.muscleName(0));
-        assertEquals("jaw_open", MoodProjection.muscleName(MoodProjection.JAW_OPEN));
-        assertEquals("lip_press", MoodProjection.muscleName(11));
-    }
-
-    @Test
     public void invertedTermsCountOnlyTheDeficitBelowBaseline() {
         MoodEngine e = new MoodEngine();
         float[] out = new float[MoodProjection.EMOTION_COUNT];

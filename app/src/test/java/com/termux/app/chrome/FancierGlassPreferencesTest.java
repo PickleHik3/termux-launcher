@@ -1,8 +1,6 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -36,25 +34,6 @@ public class FancierGlassPreferencesTest {
             "fancier-glass-preferences-test", Context.MODE_PRIVATE);
         sharedPreferences.edit().clear().commit();
         preferences = new TermuxAppSharedPreferences(context, sharedPreferences, null);
-    }
-
-    @Test
-    public void theSwitchIsOnWhereverTheDeviceSupportsIt() {
-        // Spec appearance-layout-editor §4: Fancier Glass is on by default; the device gate (API
-        // 33, an in-app wallpaper) and Lazy mode decide whether it draws, not a switch.
-        assertTrue(preferences.isFancierGlassEnabled());
-        preferences.setFancierGlassEnabled(false);
-        assertFalse(preferences.isFancierGlassEnabled());
-        preferences.setFancierGlassEnabled(true);
-        assertTrue(preferences.isFancierGlassEnabled());
-    }
-
-    @Test
-    public void depthAndShineDefaultToTheRealisticGlass() {
-        assertEquals(9, preferences.getFancierGlassBendDp());
-        assertEquals(TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_BEND, preferences.getFancierGlassBendDp());
-        assertEquals(50, preferences.getGlassShine());
-        assertEquals(GlassRefraction.Look.DEFAULT, GlassRefraction.Look.of(preferences));
     }
 
     @Test

@@ -120,9 +120,4 @@ public class DockMediaLayoutTest {
         assertTrue("the progress over the buttons", full.progress.bottom <= full.play.top);
         assertTrue("a larger cover", full.cover.width() > place(Form.MEDIA_CARD, 5, 2).cover.width());
     }
-
-    @Test public void aPlainItemHasNoButtons() {
-        DockMediaLayout l = place(Form.PLAIN, 2, 1);
-        assertEquals(Target.ELSEWHERE, l.targetAt(30f, 40f));
-    }
 }

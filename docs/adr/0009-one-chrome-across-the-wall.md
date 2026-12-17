@@ -6,6 +6,8 @@ supersedes: 0008's "Home wears no status bar" amendment (2026-10-19), and 0008's
 
 # One chrome across the wall: Home and the Workspace share one layout, bar and dock
 
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
+
 Home and the Workspace are meant to read as one launcher, but each half wore chrome of its own:
 Home had no launcher status bar, its own layout and a dock with five styles, while the Workspace
 had the bar, the extra keys and a dock with one fixed look. A swipe between the halves changed the

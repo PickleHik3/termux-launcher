@@ -9,11 +9,10 @@ import java.util.Collection;
 /**
  * The cap the pinned-app count puts on the one icon size (ADR 0020 §3, developer 2026-11-01).
  * Icons are one size everywhere, so a step is offered only where the dock's pinned apps fit at
- * it, with the least gap between them ({@link DockLayoutPolicy#MIN_ICON_GAP_DP}), on the dock
- * designs the user sees now (Home's and the Terminal's) in the style the dock wears (Docked or
+ * it, with the least gap between them ({@link DockLayoutPolicy#MIN_ICON_GAP_DP}), in the style the dock wears (Docked or
  * Floating; developer, 2026-11-02): no dock has to shrink or clip an icon and the step drawn is
- * the same on every page. Turning the dock floating can lower the step drawn (Lens beads floating
- * fits 7 pins only at S on a 412 dp phone, docked at M); turning it back brings the choice back.
+ * the same on every page. Turning the dock floating can lower the step drawn; turning it back
+ * brings the choice back.
  *
  * <p>The stored choice is kept as the user made it; what draws is {@link #effective}: the largest
  * step no bigger than the choice that fits. Unpinning apps brings the choice back.</p>

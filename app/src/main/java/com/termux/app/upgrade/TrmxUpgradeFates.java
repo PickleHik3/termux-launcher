@@ -240,8 +240,8 @@ public final class TrmxUpgradeFates {
         // font path, is carried below): in the Appearance editor's set, but Trmx keeps them.
         carry(m, TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, TERMUX_APP.KEY_IN_APP_KEYBOARD_THEME,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_COLOR_SCHEME);
-        // Fold windows into tabs, and the key it replaced (read once, for "stay").
-        carry(m, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS, TERMUX_APP.KEY_TRMX_WINDOWS_KEYBOARD_LEGACY);
+        // Fold panes into tabs.
+        carry(m, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS);
 
         carry(m,
             // The keyboard: on or off, layouts, extra keys, font, typing, voice input.

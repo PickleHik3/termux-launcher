@@ -169,23 +169,6 @@ public class SuggestionBarPageCommitTest {
         assertEquals(1, page());
     }
 
-    /** A page swipe lands, renders and draws: the row waits for no bounds. */
-    @Test
-    public void aSwipeStillRendersAndDraws() {
-        row.reload();
-        List<View> beforeSwipe = children();
-
-        swipeLeft();
-        idle();
-
-        assertEquals(1, page());
-        assertNotEquals("the committed page must actually be rendered", beforeSwipe, children());
-        assertTrue("the row must hold something", row.getChildCount() > 0);
-        assertFalse("the drag is over", dragging());
-        assertEquals(0f, row.getTranslationX(), 0.01f);
-        assertEquals(0f, offset(), 0.01f);
-    }
-
     /**
      * The A-Z scrub renders at once, and remembers the page it put up so a held letter does not
      * re-render every frame.

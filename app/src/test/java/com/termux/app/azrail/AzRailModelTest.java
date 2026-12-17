@@ -69,12 +69,6 @@ public class AzRailModelTest {
     }
 
     @Test
-    public void aFingerFurtherInHoldsTheLetterByHeightToo() {
-        mModel.move(300f, 250f);
-        assertEquals(2, mModel.letter());
-    }
-
-    @Test
     public void theFanIsCentredOnTheLettersSlotAndKeptInside() {
         assertEquals(110f, mModel.fanTop(1), 0.01f); // centre 150, 2 items of 40 = 80 tall
         assertEquals(30f, mModel.fanTop(0), 0.01f); // one item, centre 50

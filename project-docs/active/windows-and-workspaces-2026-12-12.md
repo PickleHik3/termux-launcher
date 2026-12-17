@@ -53,7 +53,9 @@ a bay, and a **pane** is one shell or app inside a window.
 - **Pushed-aside panes.** A resize can push a pane to one side of its window, and focusing back
   and forth slides between them. The pane pushed off the screen is cut flat at the screen's edge.
   It gets an edge that says "more this way". The developer left the choice to me: a short feather
-  into the edge plus a small chevron on it.
+  into the edge plus a small chevron on it. *Superseded 2026-12-16:* the pane dissolves to clear at
+  every cut edge over up to 28 dp, and the chevron is gone (`dock-folders-workspace-view-2026-12-16.md`
+  section 2, feat/pushed-pane-dissolve).
 - **AI page to Home 1** slides exactly as Home 1 to Home 2 does: the same motion, distance and
   timing.
 

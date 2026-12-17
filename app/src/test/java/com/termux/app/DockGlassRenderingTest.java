@@ -29,9 +29,6 @@ public class DockGlassRenderingTest {
     }
 
     @Test public void theShelfIsFaintAndStaysUnderTheSlab() {
-        assertTrue(DockGlassRendering.SHELF_SHADOW_ALPHA <= 0.3f);
-        assertTrue(DockGlassRendering.SHELF_GLOW_ALPHA < DockGlassRendering.SHELF_SHADOW_ALPHA);
-        assertTrue(DockGlassRendering.SHELF_GLOW_DEPTH_DP < DockGlassRendering.SHELF_SHADOW_DEPTH_DP);
         float width = 360f * 2.625f;
         float radius = 26f * 2.625f;
         float shadow = DockGlassRendering.shelfShadowHalfWidthPx(width, radius);

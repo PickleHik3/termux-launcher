@@ -89,7 +89,9 @@ _Avoid_: customise mode, widget editing (it is edit mode on a widget)
 The second tab of the **Dock**'s card (Appearance | Layout), and the one place the Dock is laid out:
 the **board** takes the **miniature**'s place with the **strip** still under it, a head on the dark
 ground over it switches Home | Terminal (and links Terminal's layout to Linux apps'), and the sheet
-holds the folded Grid row (Cells, Rows, Row height) and the **table**, or the selected item's form.
+holds the folded Grid row (Cells, Rows, Row height) and the **table**, or, while an item is picked,
+that item's card alone (decided 2026-12-16): its rows grouped (Size; the Pinned apps' Apps), with
+Replace, Remove and Close in its head. Close or Back lets the item go and the table stands again.
 Every door into Dock editing opens it: Settings › Dock layout, the setup wizard, the "extra keys
 moved" card, the Home pill's Edit keys, `extrakeys.edit`, and a tap on a Dock item. Back lets go of
 a selected item; with nothing selected it leaves edit mode. While an item is carried a bin stands in
@@ -139,9 +141,11 @@ _Avoid_: picking sheet, action sheet, replace mode (the Add sheet's, which widge
 
 **Table** (edit mode, decided 2026-12-08; the shelf of 2026-12-07):
 The sheet of the **Layout tab** while nothing on the **board** is selected: everything the Dock can
-hold, as tiles in four fixed columns under a search field. Its sections are Items (the blocks),
-Multiplexer, Launcher, Terminal, Extra keys and Macro; a tap on a section's heading folds it, and
-the fold is kept. A tap places a tile at the aimed cell or the first free place, where it flashes
+hold, as tiles in four fixed columns under a search bar. Its sections are Status and widgets (the
+blocks), Launcher, Windows and panes, Terminal, Extra keys and Macros, one chip each; one section's
+tiles show at a time and the chosen one is kept (decided 2026-12-16; folding headings retired). A
+search spans every section, a heading over each one's matches. Launcher's first tile is **App…**:
+any app of the drawer's index (Android, Linux or the launcher's own) as one button. A tap places a tile at the aimed cell or the first free place, where it flashes
 once and is not selected; a hold then drag carries it onto the board. The one place Dock items are
 added: the **Add sheet** has no Dock section. Its buttons come from the **catalogue**.
 _Avoid_: shelf, palette, add menu, quick add

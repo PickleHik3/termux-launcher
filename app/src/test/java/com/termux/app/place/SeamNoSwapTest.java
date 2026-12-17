@@ -200,7 +200,7 @@ public class SeamNoSwapTest {
             PageKind other = SeamTravel.otherHalfPage(frame, from);
             boolean beginsNow = other != null && !begun;
             if (beginsNow) {
-                crossing.begin(here, there, SeamCrossing.Stage.of(false, () -> false, false));
+                crossing.begin(here, there, SeamCrossing.Stage.of(false));
                 begun = true;
             }
             SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);

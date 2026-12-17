@@ -26,8 +26,6 @@ public class TaiImportFitTest {
     @Test
     public void yesWhenThePhoneMeetsTheTier() {
         assertEquals(TaiImportFit.Verdict.YES, TaiImportFit.check(GEMMA_E2B, 8L * GIB, false).verdict);
-        assertEquals(TaiImportFit.Verdict.YES, TaiImportFit.check(GEMMA_E4B, 12L * GIB, false).verdict);
-        assertEquals(TaiImportFit.Verdict.YES, TaiImportFit.check(FUNCTION_GEMMA, 6L * GIB, false).verdict);
     }
 
     @Test

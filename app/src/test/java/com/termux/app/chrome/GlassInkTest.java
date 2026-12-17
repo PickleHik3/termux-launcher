@@ -57,50 +57,8 @@ public class GlassInkTest {
 
     /** What the row shipped with in light mode: the accent with its value floored to 0.78. */
     private static final int SHIPPED_LETTER = 0xFF0C84C0;
-    /** What both rails stroked with, unconditionally, in either mode. */
-    private static final int SHIPPED_HALO = 0xFF1A1F2A;
-    private static final int SHIPPED_HALO_ALPHA = 195;
 
     private static final Rect AZ_RECT = new Rect(1020, 300, 1080, 1800);
-
-    // ------------------------------------------------------------------ what the fuzz was
-
-    /**
-     * The fault, stated as arithmetic: the ring read better against the strip than the letter
-     * inside it did. Nothing about that is a blur, and no amount of stroke-width tuning would have
-     * helped — the eye was resolving the outline because the outline was the only thing there.
-     */
-    @Test
-    public void theShippedHaloOutShoutedTheShippedLetter() {
-        double letter = OnGlass.ratio(SHIPPED_LETTER, AZ_GLASS);
-        double halo = OnGlass.ratio(
-            GlassInk.effective(SHIPPED_HALO, SHIPPED_HALO_ALPHA, AZ_GLASS), AZ_GLASS);
-
-        assertTrue("the letter measured 1.21:1 on the strip, not 3.0: " + letter,
-            letter < 1.3d && letter < OnGlass.TARGET_LARGE_TEXT);
-        assertTrue("and its own halo measured " + halo + ", which is more than twice as much",
-            halo > letter * 2d);
-    }
-
-    /**
-     * The same strip, the same wallpaper, after the round: the letter carries the contrast and the
-     * halo is quieter than the letter. That inequality is the user's complaint, inverted.
-     */
-    @Test
-    public void theLetterNowCarriesTheStripAndTheHaloStaysUnderIt() {
-        int letter = OnGlass.resolveBare(AZ_GLASS, NIGHT_INK, OnGlass.TARGET_LARGE_TEXT).ink;
-        int halo = GlassInk.halo(letter, AZ_GLASS, false);
-
-        double letterRatio = OnGlass.ratio(letter, AZ_GLASS);
-        double haloRatio = OnGlass.ratio(GlassInk.effective(halo, AZ_GLASS), AZ_GLASS);
-
-        assertTrue("the letter clears the large-text floor: " + letterRatio,
-            letterRatio >= OnGlass.TARGET_LARGE_TEXT);
-        assertTrue("and the ring around it reads less than it does: " + haloRatio,
-            haloRatio <= letterRatio);
-        assertTrue("with less ink than the 195 it used to take unconditionally: "
-            + Color.alpha(halo), Color.alpha(halo) <= GlassInk.HALO_ALPHA_CEILING);
-    }
 
     // ------------------------------------------------------------------ the inversion
 

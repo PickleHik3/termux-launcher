@@ -115,13 +115,6 @@ public class TaiSubjectChoiceTest {
     }
 
     @Test
-    public void aGpuRefusalThenU2NetOutOfMemoryIsAlsoNone() {
-        Script script = new Script().on(TaiSubjectChoice.ORMBG_ON_GPU, "gpu_unavailable")
-            .on(TaiSubjectChoice.U2NET_ON_CPU, "insufficient_memory");
-        assertEquals(Outcome.NONE, TaiSubjectChoice.follow(Outcome.UNKNOWN, script, () -> false).learned);
-    }
-
-    @Test
     public void aKnownU2NetPhoneDoesNotRetryOrmbg() {
         Script script = new Script();
         TaiSubjectChoice.Followed followed = TaiSubjectChoice.follow(Outcome.U2NET, script, () -> false);

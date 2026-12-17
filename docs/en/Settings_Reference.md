@@ -38,7 +38,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |
 | Dim other windows | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows you are not typing in are darkened, in percent. |
-| Fold windows into tabs | `windows.keyboard` | false, true | true | With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. |
+| Fold panes into tabs | `windows.keyboard` | false, true | false | The other panes wait as tabs above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
 | Terminal font size | `terminal.font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large the terminal's text is, in pixels. |
 | Compact font size | `terminal.compact_font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large text is in Compact windows; until you set one it follows the terminal's. |
@@ -158,10 +158,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dock height in portrait | `layout.sizes.portrait.dock_height` | 0.4 to 3.0 | 2.18 | How tall the dock is, as a multiple of the standard height. |
 | Keyboard height in portrait | `layout.sizes.portrait.keyboard_height` | 0.5 to 1.6 | The standard height | How tall the in-app keyboard is, as a multiple of the standard height. |
 | Keyboard bottom space in portrait | `layout.sizes.portrait.keyboard_chin` | 0 to 48 | 0 | The space under the in-app keyboard, in dp. |
-| Wall strip height in portrait | `layout.sizes.portrait.wall_strip_height` | 56 to 128 | 84 | How tall the strip of wall controls is, in dp. |
 | Dock height in landscape | `layout.sizes.landscape.dock_height` | 0.4 to 3.0 | 2.18 | How tall the dock is, as a multiple of the standard height. |
 | Keyboard height in landscape | `layout.sizes.landscape.keyboard_height` | 0.5 to 1.6 | The standard height | How tall the in-app keyboard is, as a multiple of the standard height. |
 | Keyboard bottom space in landscape | `layout.sizes.landscape.keyboard_chin` | 0 to 48 | 0 | The space under the in-app keyboard, in dp. |
-| Wall strip height in landscape | `layout.sizes.landscape.wall_strip_height` | 56 to 128 | 84 | How tall the strip of wall controls is, in dp. |
 
 The other layout fields, such as where a bar sits on a page, are listed by `launcherctl config list` and described under [layout](LauncherCtl.md#layout).

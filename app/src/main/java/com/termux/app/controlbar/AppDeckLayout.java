@@ -189,7 +189,7 @@ public final class AppDeckLayout {
      * Where the deck, the tools pill, the targets and the rail stand, in view pixels. The deck's
      * plane spans the row from its start to the divider before the tools pill; Home's leading
      * tools (the drawer) take its first cells and the pinned apps the rest, every cell an even
-     * share of the plane's inside (Peek's rule), so with few apps the gaps grow and a full page
+     * share of the plane's inside, so with few apps the gaps grow and a full page
      * stands at the target it was counted at. The leading cells stay put; the apps page.
      */
     public static final class Geometry {

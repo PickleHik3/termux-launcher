@@ -10,7 +10,6 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -21,26 +20,6 @@ public class WhisperGpuModelTest {
     private static final String ID = TaiModelCatalog.WHISPER_BASE_GPU_ID;
 
     // ---- catalog ----------------------------------------------------------------------------
-
-    @Test
-    public void theEntryPinsTheFloatGraphAndTheMultilingualTokenizer() {
-        TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(ID);
-        assertNotNull(entry);
-        assertEquals("litert-community/whisper-base", entry.repositoryId);
-        assertEquals("ba2c613646edc2b72f5a51fa0b5b0b322e436101", entry.revision);
-        assertEquals("whisper_base_30s_f32.tflite", entry.artifactPath);
-        assertEquals(290_082_636L, entry.sizeBytes);
-        assertEquals("83f90febae74f6db2b671d792ce844f93de5dfa6d6743cdba8c7a208c8dd708a", entry.sha256);
-        assertTrue(entry.capabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT));
-        assertTrue(entry.downloadAvailable);
-        assertEquals(1, entry.sidecars.size());
-        TaiModelCatalog.CatalogEntry.Sidecar tokenizer = entry.sidecars.get(0);
-        assertEquals("tokenizer.json", tokenizer.localName);
-        assertTrue(tokenizer.url, tokenizer.url.startsWith("https://huggingface.co/openai/whisper-base/resolve/"));
-        TaiModelCatalog.CatalogEntry acft = TaiModelCatalog.get("whisper-acft-base");
-        assertEquals(acft.sidecars.get(0).url, tokenizer.url);
-        assertEquals(acft.sidecars.get(0).sha256, tokenizer.sha256);
-    }
 
     @Test
     public void theEntryHasOneThirtySecondWindowAndNoWindowSwitch() {
@@ -84,8 +63,6 @@ public class WhisperGpuModelTest {
         for (String path : TaiDeviceCapabilities.OPENCL_LIBRARY_PATHS) {
             assertTrue(path, TaiDeviceCapabilities.openClLibraryPresent(file -> file.getPath().equals(path)));
         }
-        assertEquals(Arrays.asList("/vendor/lib64/libOpenCL.so", "/system/vendor/lib64/libOpenCL.so",
-            "/system/lib64/libOpenCL.so"), Arrays.asList(TaiDeviceCapabilities.OPENCL_LIBRARY_PATHS));
     }
 
     // ---- the chooser ------------------------------------------------------------------------

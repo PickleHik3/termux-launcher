@@ -863,18 +863,17 @@ public final class SettingDeclarations {
         .saidAs("make Linux windows see-through").notOffered();
 
     /**
-     * Whether the other windows of a tiled Workspace fold into tabs while the keyboard is up
-     * (#487); off keeps every window and shortens the tiling to end above the keyboard. Not offered
-     * by the Assistant.
+     * Fold panes into tabs (#487): the pane in front takes the room and the others wait as
+     * capsules above the Dock, keyboard up or down; off keeps every pane as laid out and the
+     * keyboard shortens them. Not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(
         "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
-        .described("Fold windows into tabs",
-            "With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar.")
+        .described("Fold panes into tabs", "The other panes wait as tabs above the Dock.")
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
-            "fold the other windows when typing").notOffered();
+            "fold the other windows when typing", "one pane at a time").notOffered();
 
     /** Where the Workspaces stand against Home: under Home's pages, or on one strip beside them. */
     @NonNull

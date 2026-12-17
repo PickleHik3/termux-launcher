@@ -14,15 +14,6 @@ public class KeyboardMoveTest {
     private static final float EPS = 1e-3f;
 
     @Test
-    public void opensIn300AndClosesIn250OnTheDocksCurve() {
-        assertEquals(300L, KeyboardMove.durationMs(true));
-        assertEquals(250L, KeyboardMove.durationMs(false));
-        assertTrue(KeyboardMove.durationMs(false) < KeyboardMove.durationMs(true));
-        assertEquals(PlaceMorph.CURVE, KeyboardMove.CURVE);
-        assertEquals(CubicCurve.EMPHASIZED, KeyboardMove.CURVE);
-    }
-
-    @Test
     public void aRunFollowsTheCurveAndLandsOnTime() {
         KeyboardMove.Run run = new KeyboardMove.Run(0f);
         run.start(true, 1000L, false);

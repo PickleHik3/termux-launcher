@@ -1,5 +1,7 @@
 # Live blur: blur what is really behind the glass (2026-11-03)
 
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
+
 Status: waves 0–4 delivered except 3b (2026-11-03); decision record is
 [ADR 0021](../../docs/adr/0021-glass-records-what-is-beneath-it.md).
 

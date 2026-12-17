@@ -53,12 +53,6 @@ abstract class DressSources implements KeysCardDress.Source {
     /** The foot's source. */
     static final class Foot extends DressSources implements FootDress.Source { }
 
-    /** The Terminal host's source, with its Peek cut. */
-    static final class Terminal extends DressSources implements TerminalHostDress.Source {
-        @Nullable PeekGlassGeometry.Card peek;
-
-        @Nullable @Override public PeekGlassGeometry.Card peekCut() { return peek; }
-        @Nullable @Override public PeekGlassReflection.Row peekRow() { return null; }
-        @Override public float peekReflectionAlpha() { return 0f; }
-    }
+    /** The Terminal host's source. */
+    static final class Terminal extends DressSources implements TerminalHostDress.Source { }
 }

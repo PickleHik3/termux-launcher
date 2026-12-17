@@ -427,6 +427,76 @@ public class TilingDesktopTest {
         };
     }
 
+    /** The same solid look with Fold panes into tabs on. */
+    @NonNull private static PaneLook.Source foldingLook() {
+        PaneLook.Source solid = shorteningLook();
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return solid.gapDp(); }
+            @Override public int cornerDp() { return solid.cornerDp(); }
+            @Override public int glassOpacity() { return solid.glassOpacity(); }
+            @Override public int glassBlurDp() { return solid.glassBlurDp(); }
+            @Override public boolean rimOn() { return solid.rimOn(); }
+            @NonNull @Override public String rimColour() { return solid.rimColour(); }
+            @Override public int unfocusedDimPercent() { return solid.unfocusedDimPercent(); }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+                return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
+            }
+        };
+    }
+
+    /** Review round 3: a border hold while folded promises only what a move does, on every axis. */
+    @Test public void foldedBesideAHoldOnTheTopBorderIsNotAcceptedWhereNothingFollows() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        assertFalse("no hidden pane above is promised", desktop.canStep(
+            TilingInput.withSide(TilingInput.zoneNone(), com.termux.app.wall.BorderDrag.Border.TOP)));
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: folded, up focused the hidden pane above in the same window
+     * and swapped the capsule. Up and down stay the Workspaces'.
+     */
+    @Test public void foldedUpGoesToThePlaceAboveNotToAHiddenPane() {
+        TilingDesktop desktop = twoRows();
+        assertEquals(2, desktop.stack().focusedPaneId());
+        desktop.setPaneLook(foldingLook());
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        assertNotEquals("up left Workspace 1", Place.workspace(1), desktop.stack().current());
+        assertEquals("its focused pane is still the one in front",
+            2L, desktop.stack().workspace(1).focusedPane().id());
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: the capsules' room was the Workspaces' shared bottom. It is
+     * a folded Workspace's own: its focused pane ends short of it and a one-pane Workspace keeps its
+     * whole room.
+     */
+    @Test public void theCapsulesReserveShortensOnlyAFoldedWorkspacesFocusedPane() {
+        TilingDesktop one = start();
+        one.setPaneLook(foldingLook());
+        idle();
+        int lone = bounds(frame(one, 1))[3];
+        one.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        assertEquals("a lone pane keeps the whole room", lone, bounds(frame(one, 1))[3]);
+
+        TilingDesktop two = twoRows();
+        two.setPaneLook(foldingLook());
+        idle();
+        int folded = bounds(frame(two, 2))[3];
+        two.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        assertEquals("the folded pane ends short of the capsules", folded - 100, bounds(frame(two, 2))[3], 2);
+    }
+
     /**
      * With the keyboard up and the panes shortened above it, the gap between them still drags,
      * from where it shows: the render once gave the page no edges while the keyboard was up, so
@@ -815,6 +885,112 @@ public class TilingDesktopTest {
         assertEquals("the bottom one keeps its size", bottomBefore[3], bounds(bottom)[3], 1);
         assertEquals(bottomBefore[1] + 100, bounds(bottom)[1], 1);
         assertFalse(top.hasDragBox());
+    }
+
+    /** The bottom pane of {@link #twoRows} pushed down as far as the top one's edge goes, under its window's bottom. */
+    private static void pushTheBottomPaneDown(@NonNull TilingDesktop desktop) {
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 0f, 3000f);
+        desktop.onGapDragEnd();
+        idle();
+    }
+
+    /**
+     * Pong, 12-16: a pushed pane dissolved at its window's bottom, a band of bare wallpaper short of
+     * the Dock. It goes on under the room's air and dissolves where the view ends, at the Dock.
+     */
+    @Test public void aPushedPaneGoesOnUnderTheAirDownToTheDock() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        pushTheBottomPaneDown(desktop);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        android.graphics.Rect clip = bottom.getClipBounds();
+        assertNotNull("pushed, it is clipped", clip);
+        assertEquals("it shows down to the view's bottom, past the room's",
+            inRoot(view)[1] + view.getHeight(), inRoot(bottom)[1] + clip.bottom, 1);
+        assertEquals(com.termux.app.tiling.PushedEdge.BOTTOM, bottom.dissolvingSides());
+    }
+
+    /**
+     * Pong, 12-17: a pane pushed up dissolved a gap short of the top bar. It goes on under the air
+     * over the room and dissolves at the top bar's bottom edge, where the bar's band less its gap ends.
+     */
+    @Test public void aPushedPaneGoesOnUnderTheAirUpToTheTopBar() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float density = view.getResources().getDisplayMetrics().density;
+        int band = inRoot(view)[1] + Math.round(120 * density);
+        desktop.setTopBarBandPx(band);
+        idle();
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 0f, -3000f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        android.graphics.Rect clip = top.getClipBounds();
+        assertNotNull("pushed up, it is clipped", clip);
+        assertEquals(com.termux.app.tiling.PushedEdge.TOP, top.dissolvingSides());
+        float barBottom = band - com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * density;
+        assertEquals("it shows up to the top bar's bottom edge, past the room's",
+            barBottom, inRoot(top)[1] + clip.top, 1.5f);
+    }
+
+    /**
+     * Pong, 12-16: with the keyboard up the pushed pane showed cut straight at the keyboard, not
+     * dissolving. The panes shortened above the keyboard while their windows kept the height they
+     * have with it down, so the pane no longer reached past its window's edge.
+     */
+    @Test public void aPushedPaneStillDissolvesWithTheKeyboardUp() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        pushTheBottomPaneDown(desktop);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        assertEquals("pushed, it dissolves at its bottom", com.termux.app.tiling.PushedEdge.BOTTOM,
+            bottom.dissolvingSides());
+
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+
+        assertTrue("the pane shortened above the keyboard", bounds(bottom)[1] < 1200);
+        assertEquals("and still dissolves where the keyboard cuts it", com.termux.app.tiling.PushedEdge.BOTTOM,
+            bottom.dissolvingSides());
+    }
+
+    /**
+     * Office, 12-17: the focused pushed pane, lifted over the keyboard so its cursor row shows,
+     * stood cut to the sliver its window left it, a header over the pane above. Lifted it shows
+     * whole; put back it dissolves again.
+     */
+    @Test public void aPushedPaneLiftedOverTheKeyboardShowsWhole() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        pushTheBottomPaneDown(desktop);
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+
+        bottom.liftTarget().setTranslationY(-300f);
+        assertEquals("lifted, it shows whole", com.termux.app.tiling.PushedEdge.NONE, bottom.dissolvingSides());
+
+        bottom.liftTarget().setTranslationY(0f);
+        assertEquals("put back, it dissolves again", com.termux.app.tiling.PushedEdge.BOTTOM,
+            bottom.dissolvingSides());
     }
 
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
@@ -5057,6 +5233,85 @@ public class TilingDesktopTest {
 
         idle();
         assertEquals("down to the handle", view.getHeight(), bounds(frame(desktop, focused))[3]);
+    }
+
+    /**
+     * 12-16: entering full screen resized the pane's shell two or three times. The render laid
+     * the panes out for the old room, and the pass that grew the desktop gave the pane that stale
+     * size before the render it posted gave the right one. The grid holds from the start of that
+     * pass to the layout of that render: the shell hears one size, the last.
+     */
+    @Test public void enteringFullScreenReachesTheShellAsOneSize() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        holdTheGridThroughAScheduler();
+        long focused = desktop.stack().focusedPaneId();
+        TerminalView view = host.panes.getViewForSession(host.live.get(desktop.handleOf(focused)));
+        assertNotNull(view);
+        List<Integer> heard = new ArrayList<>();
+        view.setSizeUpdateObserverForTests(v -> heard.add(v.getHeight()));
+
+        // The bar's room goes to the Workspaces in the same step as the pane goes full screen.
+        assertTrue(desktop.setFrontFullScreen(true));
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2240));
+        idle();
+
+        assertEquals("the shell hears one size, the full-screen one: " + heard,
+            java.util.Collections.singletonList(view.getHeight()), heard);
+        assertEquals(desktop.view().getHeight(), bounds(frame(desktop, focused))[3]);
+    }
+
+    /**
+     * Review of fix/full-screen-one-resize: the hold for a room change dropped the size of the
+     * panes laid out but not shown (the next Workspace, kept warm), so they slid in on the old
+     * grid and reflowed only on landing. They take the new room with the ones shown.
+     */
+    @Test public void aRoomChangeSizesTheHiddenNeighboursPanesToo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        long next = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        holdTheGridThroughAScheduler();
+        TerminalView view = host.panes.getViewForSession(host.live.get(desktop.handleOf(next)));
+        assertNotNull("the next Workspace's pane is kept warm", view);
+        assertFalse("and is not shown", view.isShown());
+        List<Integer> heard = new ArrayList<>();
+        view.setSizeUpdateObserverForTests(v -> heard.add(v.getHeight()));
+
+        // The keyboard comes up: the Workspaces' room gets shorter.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1400));
+        idle();
+
+        assertTrue("laid out shorter", view.getHeight() > 0 && view.getHeight() < 1400);
+        assertEquals("its shell hears the new room before it slides in: " + heard,
+            java.util.Collections.singletonList(view.getHeight()), heard);
+    }
+
+    /** The grid's holds go through a scheduler on the main looper, as the activity wires them. */
+    private void holdTheGridThroughAScheduler() {
+        android.os.Handler handler = new android.os.Handler(Looper.getMainLooper());
+        TerminalPaneController panes = host.panes;
+        panes.setGeometryScheduler(new com.termux.app.terminal.GeometryScheduler(
+            new com.termux.app.terminal.GeometryScheduler.Host() {
+                @Override public void postFrame(@NonNull Runnable frame) { handler.post(frame); }
+                @Override public void postAfterLayout(@NonNull Runnable afterLayout) { handler.post(afterLayout); }
+                @Override public void postDelayed(@NonNull Runnable runnable, long delayMs) {
+                    handler.postDelayed(runnable, delayMs);
+                }
+                @Override public void removeCallbacks(@NonNull Runnable runnable) { handler.removeCallbacks(runnable); }
+                @Override public void runPass(@NonNull com.termux.app.terminal.GeometryScheduler.Reason reason) { }
+                @Override public void beginGridHold() { panes.beginHostSurfaceResize(); }
+                @Override public void finishGridHold() { panes.finishHostSurfaceResizeKeepingBottom(); }
+                @Override public void beginDisplayHold() { }
+                @Override public void finishDisplayHold() { }
+                @Override public long layoutInputsKey() { return 0L; }
+                @Override public boolean isAlive() { return true; }
+            }));
     }
 
     @Test public void aTerminalResizedWhileHiddenUnderAHoldIsSizedWhenShownAgain() {

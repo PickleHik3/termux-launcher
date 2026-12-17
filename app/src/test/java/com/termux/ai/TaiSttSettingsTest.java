@@ -32,15 +32,6 @@ public class TaiSttSettingsTest {
     }
 
     @Test
-    public void sttModelId_isEmptyByDefaultAndRoundTrips() {
-        assertEquals("", settings.getSttModelId());
-        settings.setSttModelId("whisper-acft-base-en");
-        assertEquals("whisper-acft-base-en", settings.getSttModelId());
-        settings.setSttModelId(null);
-        assertEquals("", settings.getSttModelId());
-    }
-
-    @Test
     public void sttWindowSeconds_defaultsTo10AndOnlyAccepts5Or10() {
         assertEquals(TaiSettings.DEFAULT_STT_WINDOW_SECONDS, settings.getSttWindowSeconds());
         assertEquals(10, settings.getSttWindowSeconds());

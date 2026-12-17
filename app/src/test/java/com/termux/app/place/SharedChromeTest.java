@@ -75,12 +75,12 @@ public class SharedChromeTest {
     @Test
     public void homesValueWinsWhereHomeAndTheTerminalDiffer() {
         Layouts folded = SharedChromeFold.fold(layouts(
-            kind(DockStyle.LENS_BEADS.storageValue(), true, false, "bottom", true),
+            kind("lens_beads", true, false, "bottom", true),
             kind(DockStyle.GLASS_TRAY.storageValue(), false, true, "top", false)));
 
         KindLayout home = folded.kind(LayoutKind.HOME);
         KindLayout terminal = folded.kind(LayoutKind.TERMINAL);
-        assertEquals(DockStyle.LENS_BEADS.storageValue(), home.wide().string(LayoutsJson.DOCK_DESIGN));
+        assertEquals("lens_beads", home.wide().string(LayoutsJson.DOCK_DESIGN));
         assertTrue(home.wide().bool(LayoutsJson.SEARCH_FIELD, false));
         assertFalse(home.wide().bool(LayoutsJson.DRAWER_TILE, true));
         assertEquals("bottom", home.portrait().string(LayoutsJson.STATUS_EDGE));
@@ -115,7 +115,7 @@ public class SharedChromeTest {
     @Test
     public void foldingAgainChangesNothing() {
         Layouts once = SharedChromeFold.fold(layouts(
-            kind(DockStyle.LENS_BEADS.storageValue(), true, false, "bottom", true),
+            kind("lens_beads", true, false, "bottom", true),
             kind(DockStyle.GLASS_TRAY.storageValue(), false, true, "top", false)));
         assertEquals(once, SharedChromeFold.fold(once));
     }
@@ -124,7 +124,7 @@ public class SharedChromeTest {
     public void theStoreFoldsOnceBehindItsFlagAndEveryKindReadsHomes() {
         LayoutStore documents = LayoutStore.shared(app);
         documents.replaceAll(layouts(
-            kind(DockStyle.LENS_BEADS.storageValue(), true, false, "bottom", true),
+            kind("lens_beads", true, false, "bottom", true),
             kind(DockStyle.GLASS_TRAY.storageValue(), false, true, "top", false)));
         // Step 17 has already run for this install; the shared fold has not.
         prefs.edit().putInt(PlaceLayoutStore.KEY_MIGRATED, PlaceLayoutStore.MIGRATION_VERSION).commit();
@@ -135,7 +135,8 @@ public class SharedChromeTest {
         for (LayoutVariant variant : new LayoutVariant[]{LayoutVariant.HOME, LayoutVariant.NORMAL,
             LayoutVariant.MINIMAL}) {
             PlaceLayoutStore view = store.forVariant(variant);
-            assertEquals(variant.toString(), DockStyle.LENS_BEADS, view.dockStyle());
+            assertEquals("a retired design reads as the tray: " + variant, DockStyle.GLASS_TRAY,
+                view.dockStyle());
             assertTrue(view.searchField());
             assertFalse(view.drawerTile());
             // The slot edge: a put-away bar (Terminal-minimal) still names the shared one.
@@ -149,13 +150,11 @@ public class SharedChromeTest {
     public void aWriteFromAnyKindIsEveryKindsValue() {
         PlaceLayoutStore store = store();
         PlaceLayoutStore terminal = store.forVariant(LayoutVariant.NORMAL);
-        terminal.setDockStyle(DockStyle.LENS_BEADS);
         terminal.setSearchField(true);
         terminal.setStatusBarEdge(PlaceOrientation.PORTRAIT, Edge.BOTTOM);
         terminal.setStatusCompact(PlaceOrientation.PORTRAIT, true);
 
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
-        assertEquals(DockStyle.LENS_BEADS, home.dockStyle());
         assertTrue(home.searchField());
         assertEquals(Edge.BOTTOM, home.statusBarEdge(PlaceOrientation.PORTRAIT));
         assertTrue(home.isStatusCompact(PlaceOrientation.PORTRAIT));

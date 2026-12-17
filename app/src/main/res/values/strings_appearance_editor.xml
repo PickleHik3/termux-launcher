@@ -71,7 +71,6 @@
     <string name="appearance_row_opacity">Opacity</string>
     <string name="appearance_row_tint">Tint</string>
     <string name="appearance_row_tint_colour">Tint colour</string>
-    <string name="appearance_row_design">Design</string>
     <!-- Clear to frosted: how much the glass blurs what is behind it, and its grain with it. -->
     <string name="appearance_row_frost">Frost</string>
     <string name="appearance_row_depth">Depth</string>
