@@ -808,9 +808,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPills.getTranslationY() != ty) mPills.setTranslationY(ty);
     }
 
-    /** The pills hide with the Dock under the drawer's sheet, and under the palette standing on it. */
+    /** The pills hide with the Dock under the drawer's sheet, and under the palette above it. */
     private void syncPillsHidden() {
-        mPills.setHidden(mUnderSheet || mView.paletteOpen());
+        mPills.setHidden(mUnderSheet || mPaletteShown || mView.paletteOpen());
+    }
+
+    /** Whether the command palette is open above the Dock ({@link #setPaletteShown}). */
+    private boolean mPaletteShown;
+
+    /**
+     * The command palette opened above the Dock, or began to shut: the search tool is lit and the
+     * pills hide while it is open. The bar's form does not change for it.
+     */
+    public void setPaletteShown(boolean shown) {
+        if (mPaletteShown == shown) return;
+        mPaletteShown = shown;
+        syncPillsHidden();
+        mFeed.litTool.refresh();
     }
 
     /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
@@ -2277,7 +2291,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The tool drawn lit: the palette's search, else navigation mode's, else Trackpad mode's Mouse. */
     @Nullable private ControlBarTool litTool() {
-        if (mView.paletteOpen()) return ControlBarTool.SEARCH;
+        if (mPaletteShown || mView.paletteOpen()) return ControlBarTool.SEARCH;
         if (mNavigatingSeen) return ControlBarTool.NAVIGATION;
         return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
     }

@@ -38014,6 +38014,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
 
+        @Override public void paletteShown(boolean shown) {
+            if (mControlBar != null) mControlBar.setPaletteShown(shown);
+        }
+
         @Override public void lowerKeyboard() {
             if (mBarPaletteRaisedDisplayIme) {
                 // Down over the Display's view, which keeps its focus: nothing is handed away.

@@ -67,6 +67,9 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
     /** Puts away the keyboard {@link #raiseKeyboard} raised. */
     default void lowerKeyboard() { }
 
+    /** The palette opened ({@code true}) or began to shut: the Dock lights its search for it. */
+    default void paletteShown(boolean shown) { }
+
     /** The glass the palette wears under Trmx, or null for v1's (the keyboard's). */
     @Nullable
     default Material material() {

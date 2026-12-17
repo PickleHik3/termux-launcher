@@ -615,6 +615,7 @@ public final class TerminalCommandPaletteController
         aimHeight();
         applyFrame();
         mPaletteHost.setCommandPaletteInterceptorActive(true);
+        mTrmxHost.paletteShown(true);
         // The query line takes every key from here on, and a line with nothing blinking in it does
         // not look like one that does.
         mView.setCaretBlinking(true);
@@ -634,6 +635,7 @@ public final class TerminalCommandPaletteController
         mCrumb = "";
         stopGlance();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
+        mTrmxHost.paletteShown(false);
         // Nothing of the palette's may keep ticking behind a closed palette.
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.target = 0f;
@@ -658,6 +660,7 @@ public final class TerminalCommandPaletteController
         // source for the life of the process, and holds the activity with it.
         stopGlance();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
+        mTrmxHost.paletteShown(false);
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.reset(0f);
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
