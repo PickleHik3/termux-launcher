@@ -9329,7 +9329,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the frost layer under it blurs, so no wallpaper frame is drawn into it.
         Trace.beginSection("Chrome.kb.glass");
         try {
-            if (ChromePolicy.dockBlurEnabled(blurRadiusDp) && !inAppKeyboardSeesThroughToDisplay()) {
+            if (ChromePolicy.glassWearsFrame(blurRadiusDp, spec.tintAlpha, wallpaperSampleable())
+                    && !inAppKeyboardSeesThroughToDisplay()) {
                 Bitmap frame = obtainInAppKeyboardBackdropFrame(state, surfaceHost);
                 if (frame != null) {
                     // The shared frame, sampled at the host's own position on every draw — through

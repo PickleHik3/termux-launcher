@@ -39,6 +39,19 @@ public final class ChromePolicy {
     }
 
     /**
+     * Whether the keyboard's own glass draws the wallpaper frame under its fill. A blurred one
+     * always does; one with no blur that lets the wallpaper through ({@code fillAlpha} under 1)
+     * does too, where the wallpaper can be sampled, with the frame at 0 dp, which is the wallpaper
+     * itself: Prism's clear glass, bent at the rim as the dock's is. An opaque fill hides any
+     * frame. The blur-only paths (the RenderEffect blur, its heartbeat) stay on
+     * {@link #dockBlurEnabled}.
+     */
+    public static boolean glassWearsFrame(int blurRadiusDp, float fillAlpha, boolean sampleable) {
+        return dockBlurEnabled(blurRadiusDp)
+            || (blurRadiusDp == 0 && fillAlpha < 1f && sampleable);
+    }
+
+    /**
      * The default edge-to-edge dock and a glass-matched keyboard are one rectangular material.
      * Render one backdrop through both instead of placing two independently cropped glass layers
      * next to each other. Floating/capsule styling deliberately remains on its separate path.

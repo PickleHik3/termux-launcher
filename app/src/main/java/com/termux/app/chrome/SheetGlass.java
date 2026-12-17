@@ -39,19 +39,21 @@ public final class SheetGlass {
     }
 
     /**
-     * Whether a glass at {@code blurDp} and {@code opacityPercent} samples the wallpaper's blur:
-     * only when it blurs and its tint lets some of it through. An opaque Trmx sheet shows none of
-     * it, so none is sampled or held (round 5 review P3-1).
+     * Whether a glass at {@code blurDp} and {@code opacityPercent} samples the stored wallpaper
+     * frame: whenever its tint lets some of it through, at any Blur. At no Blur the frame is the
+     * wallpaper itself, the capture the cache already holds, so Prism's glass bends the wallpaper
+     * where no Live picture is granted instead of drawing only its rim. An opaque Trmx sheet shows
+     * none of it, so none is sampled or held (round 5 review P3-1).
      */
     public static boolean samplesBackdrop(int blurDp, int opacityPercent) {
-        return blurDp > 0 && opacityPercent < 100;
+        return blurDp >= 0 && opacityPercent < 100;
     }
 
     /**
      * Whether a glass at {@code opacityPercent} asks for the Live picture of what is beneath it:
      * whenever its tint lets anything through, at any Blur, as a Home widget card's does. At no
-     * Blur the picture is drawn sharp, and the slab's bend, edge and shine still show on it; only
-     * the stored frame ({@link #samplesBackdrop}) needs a Blur, as the cache holds blurred frames.
+     * Blur the picture is drawn sharp, and the slab's bend, edge and shine still show on it, as
+     * they do on the stored frame ({@link #samplesBackdrop}).
      */
     public static boolean asksLive(int opacityPercent) {
         return opacityPercent < 100;
