@@ -1997,7 +1997,8 @@ public final class AppDrawerContentView extends FrameLayout
         }
         mLayoutManager.setSpanCount(active ? 1 : mVerticalColumns);
         boolean empty = mVisibleResults.isEmpty();
-        mResultsLabel.setVisibility(active ? VISIBLE : GONE);
+        // Under a capsule its own no-results line is the empty state: no band over it.
+        mResultsLabel.setVisibility(active && !(empty && mCapsule) ? VISIBLE : GONE);
         applyNoResultsVisibility();
         if (active) {
             mResultsLabel.setText(empty

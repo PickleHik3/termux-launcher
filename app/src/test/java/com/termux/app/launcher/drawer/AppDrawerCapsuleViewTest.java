@@ -140,6 +140,19 @@ public class AppDrawerCapsuleViewTest {
         assertTrue(none.getBottom() <= content.getSearchPill().getTop());
     }
 
+    /** On top, Categories' rows: the capsule's own line is the empty state, never a second one. */
+    @Test public void noMatchOnTopShowsOneNoResultsState() {
+        content.setSearchAtBottom(false);
+        content.setSection(AppDrawerSection.CATEGORIES);
+        idle();
+        layout();
+        for (char c : "zzqx".toCharArray()) search.handleCodePoint(c, false);
+        layout();
+        assertEquals(View.VISIBLE, content.getNoResultsView().getVisibility());
+        assertEquals("no results band over the capsule's line", View.GONE,
+            content.getResultsLabel().getVisibility());
+    }
+
     @Test public void theKeyboardsTopIsTheCapsulesFloorAndItsFocusRing() {
         int keyboardTop = 420;
         content.setKeyboardTopPx(keyboardTop);
