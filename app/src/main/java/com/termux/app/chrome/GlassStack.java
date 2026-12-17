@@ -334,8 +334,12 @@ public final class GlassStack {
             layers.add(backdrop);
             // The page's ground over the frame and under the tint (#283), drawn where the stack's
             // view stands; the frame covers the ground strip otherwise.
-            if (spec.ground) layers.add(new GroundUnderGlass(spec.band == null ? "stack"
-                : spec.band.name().toLowerCase(java.util.Locale.ROOT)));
+            if (spec.ground) {
+                GroundUnderGlass ground = new GroundUnderGlass(spec.band == null ? "stack"
+                    : spec.band.name().toLowerCase(java.util.Locale.ROOT));
+                ground.setOwnBlurDp(spec.blurRadiusDp);
+                layers.add(ground);
+            }
         }
         boolean rim = wearsRim(spec.rim, programEdge);
         if (spec.tintColor != null) {

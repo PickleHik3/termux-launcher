@@ -692,11 +692,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mWornGroundListener = listener;
     }
 
-    /** The ground pane {@code paneId}'s terminal wears on page {@code level}, if it is bare there; 0 otherwise. */
-    int bareGround(int level, long paneId) {
-        if (!hasPage(level)) return 0;
+    /**
+     * What pane {@code paneId} wears on page {@code level}, which the layout makes bare there; null
+     * without the pane. Asked as the layout turns it bare, before a split's motion lets its frame
+     * take the look, so the screen around it changes with that motion rather than after it.
+     */
+    @Nullable
+    BareGround bareGround(int level, long paneId) {
+        if (!hasPage(level)) return null;
         PaneFrame frame = pageAt(level).frameOf(paneId);
-        return frame != null && frame.mBare ? frame.wornGround() : 0;
+        return frame != null ? frame.bareGround() : null;
     }
 
     /**
@@ -4470,6 +4475,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBare;
         }
 
+        /** Whether this pane wears a bare window's look now (a split's motion may hold it). */
+        boolean bare() {
+            return mBare;
+        }
+
         /** Where a title line stands over this bare pane; null when framed or none stands. */
         @Nullable private BareLine mBareLine;
         /** The chrome's line that draws this pane's bar while it is one ({@link #watchLine}). */
@@ -4715,6 +4725,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         private int mGlassAlpha = -1;
         private int mGlassBlur = -1;
+        /** The flat tint {@link #mGlass} wears when no glass picture is (ARGB). */
+        private int mFlatGround;
 
         /** The Blur this frame's glass wears: a Float's raised, a tile's the panes' own. */
         private int lookBlurDp() {
@@ -4727,6 +4739,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * its backdrop is worn here.
          */
         private void wearGround() {
+            wearGroundNow();
+            // A bare window's glass runs on to the screen's edges: the desktop hears it changed,
+            // once the frame wears what it reports.
+            if (mBare && mWornGroundListener != null) mWornGroundListener.run();
+        }
+
+        private void wearGroundNow() {
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = PaneLook.glassAlpha(mLook.glassOpacity());
             mGlassBlur = lookBlurDp();
@@ -4756,9 +4775,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mGlass == null) mGlass = new GradientDrawable();
             mGlass.setCornerRadius(radiusPx());
             if (getBackground() != mGlass) setBackground(mGlass);
-            mGlass.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
+            mFlatGround = androidx.core.graphics.ColorUtils.setAlphaComponent(
                 mLook.groundColour(com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurface, Color.BLACK)), mGlassAlpha));
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK)), mGlassAlpha);
+            mGlass.setColor(mFlatGround);
             applyRim();
         }
 
@@ -5963,9 +5983,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mBare && mWornGroundListener != null) mWornGroundListener.run();
         }
 
-        /** The terminal's ground as it last wore it (ARGB); 0 before it is dressed. */
-        int wornGround() {
-            return mWornGround;
+        /**
+         * What this pane wears, which the screen around it wears too while it stands bare in front
+         * (spec bare-window-glass 2026-12-17): a terminal's untinted glass under its worn ground, any
+         * other kind's glass tinted at the Windows Opacity, as {@link #wearGround} dresses them.
+         */
+        @NonNull
+        BareGround bareGround() {
+            if (mGround == GROUND_SHELL) return BareGround.shell(mWornGround, lookBlurDp());
+            // No glass picture (no wallpaper to sample, or Opacity whole): the flat tint it wears.
+            if (mGlass != null && getBackground() == mGlass) return BareGround.flat(mFlatGround);
+            return BareGround.tinted(lookBlurDp(), mLook.glassOpacity(), paneTint(this));
         }
     }
 

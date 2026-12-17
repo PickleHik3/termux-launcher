@@ -641,6 +641,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return !mStack.current().isHome();
     }
 
+    /** Whether a Float shows over the Workspace in front (its own, or one pinned to every place), not minimised. */
+    public boolean floatsInFront() {
+        com.termux.app.tiling.Place place = mStack.current();
+        if (place.isHome()) return false;
+        com.termux.app.tiling.TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        return (workspace != null && anyShown(workspace.floats())) || anyShown(mStack.pinnedFloats());
+    }
+
+    private static boolean anyShown(@NonNull List<com.termux.app.tiling.TilingPane> floats) {
+        for (com.termux.app.tiling.TilingPane pane : floats) if (!pane.isMinimised()) return true;
+        return false;
+    }
+
     /** Whether the place in front is a Workspace holding no panes (the waiting Workspace). */
     public boolean isEmptyWorkspaceInFront() {
         com.termux.app.tiling.Place place = mStack.current();
@@ -4090,9 +4103,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             // The window in front turning bare or split moves there as one motion (spec "Motion").
             Boolean wasBare = mPageBare.put(number, anyBare);
+            Set<Long> panesNow = new HashSet<>();
+            for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
+            Set<Long> panesBefore = mPagePanes.put(number, panesNow);
             if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
                 && Float.isNaN(slid) && !mView.isResizingGap()) {
-                mView.armSplitSlide(number, anyBare ? TilingStack.NO_PANE : state.focused);
+                mView.armSplitSlide(number, splitOpened(anyBare, panesBefore, state.focused));
             }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
@@ -5189,21 +5205,33 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
 
-    /** Takes the ground a bare window in front wears (ARGB), for the screen around it; 0 for none. */
+    /** Takes what a bare window in front wears, for the screen around it; null for none. */
     public interface BareGroundSink {
-        void wear(int argb);
+        void wear(@Nullable BareGround ground);
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
     /** Whether each page's window was bare at its last render, for the split motion. */
     @NonNull private final Map<Integer, Boolean> mPageBare = new HashMap<>();
+    /**
+     * The pane that opens out of an edge as a window turns bare ({@code bareNow}) or split: the
+     * focused one, only when it is new to the page ({@code before}, the panes it showed last). Frame
+     * a single pane turned on frames the window's one pane where it stands, margins and corners
+     * growing in, rather than opening it again from nothing.
+     */
+    static long splitOpened(boolean bareNow, @Nullable Set<Long> before, long focused) {
+        return !bareNow && before != null && !before.contains(focused) ? focused : TilingStack.NO_PANE;
+    }
+
+    /** The panes each page showed at its last render: a split's opened pane is the one new among them. */
+    @NonNull private final Map<Integer, Set<Long>> mPagePanes = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
-    private int mBareGroundTold;
+    @Nullable private BareGround mBareGroundTold;
 
     public void setBareGroundSink(@Nullable BareGroundSink sink) {
         mBareGroundSink = sink;
-        mBareGroundTold = 0;
+        mBareGroundTold = null;
         mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
         // A window that turned bare in a split's motion shows its line and ground once it lands.
         mView.setSplitLanded(() -> {
@@ -5211,7 +5239,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             tellTitleLineShare();
             tellBareGround();
         });
-        if (sink != null) sink.wear(0);
+        if (sink != null) sink.wear(null);
         tellBareGround();
     }
 
@@ -5219,8 +5247,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void tellBareGround() {
         BareGroundSink sink = mBareGroundSink;
         if (sink == null) return;
-        int ground = mBareFront == TilingStack.NO_PANE ? 0 : mView.bareGround(mBareFrontPage, mBareFront);
-        if (ground == mBareGroundTold) return;
+        BareGround ground = mBareFront == TilingStack.NO_PANE ? null
+            : mView.bareGround(mBareFrontPage, mBareFront);
+        if (BareGround.same(ground, mBareGroundTold)) return;
         mBareGroundTold = ground;
         sink.wear(ground);
     }

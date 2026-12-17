@@ -102,6 +102,18 @@ public class BarGlassView extends View {
         return mFrost;
     }
 
+    /** {@link #setFrostBlurDp}, kept for a ground made at the next attach. */
+    private int mFrostBlurDp;
+
+    /**
+     * The frost's Blur: the ground over it draws a bare window's glass in its place only when that
+     * is no less blurred ({@link GroundUnderGlass#setOwnBlurDp}).
+     */
+    public void setFrostBlurDp(int blurDp) {
+        mFrostBlurDp = blurDp;
+        if (mGround != null) mGround.setOwnBlurDp(blurDp);
+    }
+
     /** The filter the frost is drawn through, restated on the drawable now and on a new frost. */
     public void setFrostColorFilter(@Nullable ColorFilter filter) {
         if (filter == mFrostFilter) return;
@@ -152,6 +164,7 @@ public class BarGlassView extends View {
         if (GlassGround.ON) {
             if (mGround == null) mGround = new GroundUnderGlass(this, elementName());
             mGround.setBar(mGroundAsBar);
+            mGround.setOwnBlurDp(mFrostBlurDp);
             mGround.attach();
         }
     }

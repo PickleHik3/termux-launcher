@@ -5120,6 +5120,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPageBar != null) mPageBar.onGlassFramesMoved();
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
         if (mTrmxGlassWear != null) mTrmxGlassWear.refreshStored();
+        // So does the bare window's glass the screen around it wears.
+        if (mGroundStrip != null && mGroundStrip.getVisibility() == View.VISIBLE && mBareFade == null)
+            dressBareGlass(mGroundStrip);
         // The wallpaper under the bar may read anew (a new picture, its frame landed): its ink too.
         if (mControlBar != null) {
             mControlBar.reink();
@@ -5957,8 +5960,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.wall.PaneWallLayout wall = groundWall();
         if (strip == null) return;
         if (wall == null || !shouldUseWallpaperPassthroughMode()) {
+            // Hidden, it holds no glass: the blur frame it aims may be dropped meanwhile. A fade
+            // under way ends first, as its end would arm the holes again.
+            endBareFade();
             strip.setVisibility(View.GONE);
             armWorkspaceGround(false);
+            mBareGlassSpec = null;
+            mBareGlassFrame = null;
+            mBareGlassInk = 0;
+            mBareGlass = null;
+            strip.setBareGlass(null, 0, 0);
             return;
         }
         java.util.List<com.termux.app.page.PageKind> pages = groundKinds(wall);
@@ -5976,9 +5987,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Workspaces' Wallpaper tint stands behind the Workspaces only (WorkspaceGround); Home's
         // is its pages' ground above, which the stack's bands carry on Home's side once it moves.
         bindWorkspaceGround(strip);
-        // A bare window in front runs its own ground on to the screen's edges, the bars' too.
-        strip.setStackGround(mBareGround != 0 ? mBareGround : resolveWallpaperBackdropDimColor());
-        strip.setStackBare(mBareGround != 0);
+        // A bare window in front runs its own glass and ground on to the screen's edges, the bars' too.
+        // A fade under way sets them itself, to the same end.
+        if (mBareFade == null) wearBareGroundOn(strip);
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
         armWorkspaceGround(strip.followsHoles());
@@ -6011,8 +6022,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float share = strip.stackShare();
         if (share > 0f && share < 1f) return;
         int current = Math.min(mGroundScratch.length - 1, groundStop());
+        // The tint a bare window's glass lays counts too: its own ground may be none.
         int key = com.termux.app.chrome.WorkspaceGround.over(
-            share >= 1f ? strip.stackGround() : 0,
+            share >= 1f ? strip.inkGround() : 0,
             com.termux.app.chrome.GlassGround.faded(mGroundScratch[current], strip.pageAlpha()));
         if (key != mGroundInkKey) {
             mGroundInkKey = key;
@@ -6067,18 +6079,126 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.terminal.TerminalSurfacePolicy.dimColor(terminalWallpaperDimPercent());
     }
 
-    /** The ground a bare window in front wears, run on to the screen's edges; 0 for none. */
-    private int mBareGround;
+    /** What a bare window in front wears, run on to the screen's edges; null for none. */
+    @Nullable private com.termux.app.tiling.desktop.BareGround mBareGround;
+    /** The spec and frame {@link #mBareGlass} was built from, so it is built again only when they move. */
+    @Nullable private com.termux.app.chrome.GlassStack.Spec mBareGlassSpec;
+    @Nullable private Bitmap mBareGlassFrame;
+    /** The bare glass's tint as the ink reads it, kept beside the spec: the hue is not in it. */
+    private int mBareGlassInk;
+    @Nullable private Drawable mBareGlass;
 
     /** {@link com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink}: told only on a change. */
-    private void wearBareGround(int argb) {
-        if (mBareGround == argb) return;
-        mBareGround = argb;
+    private void wearBareGround(@Nullable com.termux.app.tiling.desktop.BareGround ground) {
+        if (com.termux.app.tiling.desktop.BareGround.same(mBareGround, ground)) return;
+        boolean wasBare = mBareGround != null;
+        mBareGround = ground;
+        boolean turned = wasBare != (ground != null);
+        // The Workspace card's rows for frames dim or light up as the window turns bare or framed.
+        if (turned) mEditMode.bareWindowChanged();
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip == null || strip.getVisibility() != View.VISIBLE) return;
-        strip.setStackGround(argb != 0 ? argb : resolveWallpaperBackdropDimColor());
-        strip.setStackBare(argb != 0);
+        if (turned && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            fadeBareGround(strip, ground != null);
+            return;
+        }
+        endBareFade();
+        wearBareGroundOn(strip);
         syncGroundInk();
+    }
+
+    @Nullable private android.animation.ValueAnimator mBareFade;
+
+    /**
+     * The screen around the window turning bare ({@code in}) or framed cross-fades between the
+     * Wallpaper tint and the window's glass and ground, over the window's own motion
+     * ({@link com.termux.app.tiling.desktop.StackMotion#MOVE_MS}); what stands at the end is
+     * {@link #wearBareGroundOn}'s.
+     */
+    private void fadeBareGround(@NonNull com.termux.app.chrome.GroundStripView strip, boolean in) {
+        endBareFade();
+        int from = strip.stackGround();
+        com.termux.app.tiling.desktop.BareGround bare = mBareGround;
+        int to = in && bare != null ? bare.ground : resolveWallpaperBackdropDimColor();
+        // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
+        if (in) dressBareGlass(strip);
+        strip.setBareGlassAlpha(in ? 0 : 255);
+        // The bars go on from where they stand: a fade cut short by the next does not flash them.
+        float barsFrom = strip.stackBareAmount();
+        float barsTo = in ? 1f : 0f;
+        // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
+        armWorkspaceGround(strip.followsHoles());
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        fade.setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+        fade.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
+            strip.setBareGlassAlpha(Math.round(255f * (in ? t : 1f - t)));
+            // The bars across the top lay the ground whole for a bare window, lighter otherwise.
+            strip.setStackBareAmount(barsFrom + (barsTo - barsFrom) * t);
+        });
+        fade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (mBareFade != animation) return;
+                mBareFade = null;
+                strip.setBareGlassAlpha(255);
+                wearBareGroundOn(strip);
+                syncGroundInk();
+            }
+        });
+        mBareFade = fade;
+        fade.start();
+    }
+
+    /** A fade still running stands at its end at once. */
+    private void endBareFade() {
+        android.animation.ValueAnimator fade = mBareFade;
+        if (fade != null) fade.end();
+    }
+
+    /**
+     * The strip wears what the bare window in front wears (spec bare-window-glass 2026-12-17): its
+     * ground in the Wallpaper tint's place and its glass under it, so the screen around the window
+     * and every glass over it read as the window does. Without one, the Wallpaper tint.
+     */
+    private void wearBareGroundOn(@NonNull com.termux.app.chrome.GroundStripView strip) {
+        com.termux.app.tiling.desktop.BareGround bare = mBareGround;
+        strip.setStackGround(bare != null ? bare.ground : resolveWallpaperBackdropDimColor());
+        strip.setStackBare(bare != null);
+        dressBareGlass(strip);
+        // The holes follow the windows on every frame while the strip draws around them: a bare
+        // window's glass is drawn even at no Wallpaper tint, so a split's frames moving show it.
+        armWorkspaceGround(strip.followsHoles());
+    }
+
+    /**
+     * The bare window's glass, as its pane wears it on the stored frame (the same spec and frame,
+     * aimed at the strip, edgeless), handed to the strip; built again only when the spec or the
+     * frame moved (a Look change, a frame landing). Null without a bare window or a wallpaper.
+     */
+    private void dressBareGlass(@NonNull com.termux.app.chrome.GroundStripView strip) {
+        com.termux.app.tiling.desktop.BareGround bare = mBareGround;
+        if (bare == null || !bare.wearsGlass() || mPreferences == null || mChrome == null
+                || !wallpaperSampleable()) {
+            mBareGlassSpec = null;
+            mBareGlassFrame = null;
+            mBareGlass = null;
+            mBareGlassInk = 0;
+            strip.setBareGlass(null, 0, 0);
+            return;
+        }
+        com.termux.app.chrome.GlassStack.Spec spec =
+            paneGlassSpec(0f, bare.blurDp, bare.glassTintPercent, false);
+        Bitmap frame = paneGlassFrame(bare.blurDp);
+        // The tint's hue is not in the spec: its ink, which carries it, keys the cache too.
+        if (mBareGlass == null || !spec.equals(mBareGlassSpec) || frame != mBareGlassFrame
+                || bare.glassInk != mBareGlassInk) {
+            mBareGlassSpec = spec;
+            mBareGlassFrame = frame;
+            mBareGlassInk = bare.glassInk;
+            mBareGlass = storedPaneGlass(0f, strip, bare.blurDp, bare.glassTintPercent, frame, false);
+        }
+        strip.setBareGlass(mBareGlass, bare.blurDp, bare.glassInk);
     }
 
     /** The Terminal card's Wallpaper dim, percent; read at rest, never per frame. */
@@ -10469,6 +10589,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // not carry the strip's dim: on pong (round 2) the dock and the keyboard rows it holds
         // kept Home's luma over a Terminal dimmed 50 while their ground was left to it.
         syncDockGround(backdrop, false);
+        // A bare window's glass takes the dock's frost's place only when no less blurred.
+        if (mDockGround != null) mDockGround.setOwnBlurDp(blurRadiusDp);
         installBackdropPicture(backdrop, installed, frame, frameRect, blurRadiusDp, live);
     }
 
@@ -16213,6 +16335,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean terminalGlassOn() {
             return isTerminalPaneGlassActive();
+        }
+
+        @Override public boolean bareWindowInFront() {
+            // A Float over it wears the corners and the border: the rows for them count then.
+            return mBareGround != null && (mTilingDesktop == null || !mTilingDesktop.floatsInFront());
         }
 
         // The Look tiles start from the least blurred frame the cache already holds: no capture.
@@ -36287,14 +36414,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override
                 public Drawable stored(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
                                        @Nullable Object frame) {
-                    com.termux.app.chrome.SharedFrameDrawable backdrop = !(frame instanceof Bitmap) ? null
-                        : new com.termux.app.chrome.SharedFrameDrawable((Bitmap) frame,
-                            new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
-                            // A window sinks under a border hold by its own scale.
-                            com.termux.app.chrome.GlassAnchor.screenScaled(anchor));
-                    return com.termux.app.chrome.GlassStack.build(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent,
-                            com.termux.app.chrome.TrmxPaneGlass.bentAt(anchor)), density, backdrop);
+                    return storedPaneGlass(radiusPx, anchor, blurDp, tintPercent,
+                        frame instanceof Bitmap ? (Bitmap) frame : null,
+                        com.termux.app.chrome.TrmxPaneGlass.bentAt(anchor));
                 }
 
                 @NonNull @Override
@@ -36317,6 +36439,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             }, density);
         return mTrmxPaneGlass;
+    }
+
+    /**
+     * A pane's glass on the stored frame {@code frame} (null while it bakes: the material alone),
+     * aimed at {@code anchor}: the pane's own, and the bare window's the strip wears around it.
+     */
+    @NonNull
+    private Drawable storedPaneGlass(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
+                                     @Nullable Bitmap frame, boolean bent) {
+        com.termux.app.chrome.SharedFrameDrawable backdrop = frame == null ? null
+            : new com.termux.app.chrome.SharedFrameDrawable(frame,
+                new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
+                // A window sinks under a border hold by its own scale.
+                com.termux.app.chrome.GlassAnchor.screenScaled(anchor));
+        return com.termux.app.chrome.GlassStack.build(paneGlassFactory(),
+            paneGlassSpec(radiusPx, blurDp, tintPercent, bent),
+            getResources().getDisplayMetrics().density, backdrop);
     }
 
     /** The one spec a pane's glass wears on either route: the parity route matches the effect route. */

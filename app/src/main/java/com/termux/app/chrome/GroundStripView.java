@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -34,6 +35,12 @@ import androidx.annotation.Nullable;
  * followed before each drawn frame while the tint is in sight ({@link #followHoles}). Glass that
  * draws the ground ({@link #drawUnder}) takes the tint whole, and so does its ink's reading
  * ({@link #groundUnder}); what stands inside a window reads it as drawn ({@link #groundAsDrawn}).
+ *
+ * <p>While a bare window stands in front, the tint is that window's own ground, and under it the
+ * strip draws the window's own glass ({@link #setBareGlass}), so the screen around the window
+ * (behind Android's bars, under and around the Dock and the keyboard) wears what the window wears,
+ * and every glass over it sees through it as it sees through the tint (spec bare-window-glass
+ * 2026-12-17).
  */
 public final class GroundStripView extends View implements LiveBackdrop.WallGround {
 
@@ -91,13 +98,24 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** The Wallpaper tint at full strength; transparent for none. */
     private int mStackColor;
     /** {@link #setStackBare}. */
-    private boolean mStackBare;
+    private float mStackBare;
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
     private float mStackShare;
     private boolean mStackSideways;
     private final GroundBands mStackBands = new GroundBands();
     @NonNull private final int[] mStackGrounds = new int[2];
     @NonNull private final int[] mStackAt = new int[2];
+    /** {@link #setBareGlass}: the bare window's glass, aimed at this view; null for none. */
+    @Nullable private Drawable mBareGlass;
+    private int mBareGlassBlurDp;
+    /** {@link #setBareGlassAlpha}: how much of the bare glass shows, 0..255. */
+    private int mBareGlassAlpha = 255;
+    /** {@link #setBareGlass}'s ink: the tint the bare glass lays, as the ink reads it. */
+    private int mBareGlassInk;
+    /** How much of the bare glass shows along the stack's axis: none on Home's side, all on the Workspace's. */
+    private final GroundBands mBareBands = new GroundBands();
+    @NonNull private final int[] mBareGrounds = new int[2];
+    @NonNull private final int[] mBareAt = new int[2];
 
     public GroundStripView(@NonNull Context context) {
         this(context, null);
@@ -168,19 +186,81 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * top then show it whole, as the window does, not lighter.
      */
     public void setStackBare(boolean bare) {
-        if (mStackBare == bare) return;
-        mStackBare = bare;
+        setStackBareAmount(bare ? 1f : 0f);
+    }
+
+    /** {@link #setStackBare} part way (0..1): a window turning bare or framed fades the bars with it. */
+    public void setStackBareAmount(float amount) {
+        float clamped = Math.max(0f, Math.min(1f, amount));
+        if (mStackBare == clamped) return;
+        mStackBare = clamped;
         stackChanged();
+    }
+
+    /**
+     * The glass of the bare window in front ({@code glass}, at {@code blurDp} of Blur, aimed at this
+     * view: its origin is this view's), drawn under the tint wherever the Workspace stands, the
+     * windows cut out; null takes it away. It holds no pixels of its own (the panes' stored frame).
+     * {@code ink} is the tint the glass itself lays (ARGB, its Opacity as alpha; 0 for none): what
+     * the chrome's ink reads there under the tint.
+     */
+    public void setBareGlass(@Nullable Drawable glass, int blurDp, int ink) {
+        mBareGlassInk = glass == null ? 0 : ink;
+        if (mBareGlass == glass && mBareGlassBlurDp == blurDp) return;
+        if (mBareGlass != null) mBareGlass.setCallback(null);
+        boolean was = tintInSight();
+        mBareGlass = glass;
+        mBareGlassBlurDp = blurDp;
+        if (glass != null) glass.setCallback(this);
+        if (was != tintInSight()) followHoles();
+        stackChanged();
+    }
+
+    /** How much of the bare glass shows (0..255): a window turning bare or framed fades it. */
+    public void setBareGlassAlpha(int alpha) {
+        int clamped = Math.max(0, Math.min(255, alpha));
+        if (clamped == mBareGlassAlpha) return;
+        mBareGlassAlpha = clamped;
+        if (mBareGlass != null) stackChanged();
+    }
+
+    @Override
+    protected boolean verifyDrawable(@NonNull Drawable who) {
+        return who == mBareGlass || super.verifyDrawable(who);
+    }
+
+    /** The bare glass moved its picture (a frame crossfading in): this view and its riders redraw. */
+    @Override
+    public void invalidateDrawable(@NonNull Drawable who) {
+        if (who == mBareGlass) {
+            stackChanged();
+            return;
+        }
+        super.invalidateDrawable(who);
     }
 
     /** The alpha the bars across the top lay the tint at ({@link WorkspaceGround#barAlpha}); whole for a bare window's. */
     private int barTintAlpha() {
-        return mStackBare ? 255 : WorkspaceGround.barAlpha(mStackShare);
+        int framed = WorkspaceGround.barAlpha(mStackShare);
+        return Math.round(framed + (255 - framed) * mStackBare);
     }
 
     /** The Wallpaper tint at full strength, as {@link #setStackGround} set it. */
     public int stackGround() {
         return mStackColor;
+    }
+
+    /**
+     * What the chrome's ink reads where the Workspace stands, at rest: the tint over the tint a
+     * bare window's glass lays. It keys the ink's answers, so they are worked out again when either moves.
+     */
+    public int inkGround() {
+        return WorkspaceGround.over(mStackColor, bareGlassInk());
+    }
+
+    /** How far the bars lay the ground as a bare window's ({@link #setStackBareAmount}), 0..1. */
+    public float stackBareAmount() {
+        return mStackBare;
     }
 
     /**
@@ -227,7 +307,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     private boolean tintInSight() {
         if (mStack == null || !(mStackShare > 0f)) return false;
-        return (mStackColor >>> 24) != 0 || (mStackShare < 1f && (homeGround() >>> 24) != 0);
+        return (mStackColor >>> 24) != 0 || mBareGlass != null
+            || (mStackShare < 1f && (homeGround() >>> 24) != 0);
     }
 
     /** Home's own ground: the wall's resting page's, which the stack's bands carry once it moves. */
@@ -336,6 +417,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
                            float right, float bottom, int alpha, boolean bar) {
+        return drawUnder(canvas, glass, left, top, right, bottom, alpha, bar, 0);
+    }
+
+    /**
+     * {@link #drawUnder} for a glass whose own frost is {@code ownBlurDp}: under a bare window's
+     * glass that is no blurrier, it draws the window's glass first, so it sees through the window
+     * and its own tint adds on top; a blurrier glass keeps its own frost under the window's ground.
+     */
+    public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
+                           float right, float bottom, int alpha, boolean bar, int ownBlurDp) {
         int count = mBands.count();
         if (getVisibility() != View.VISIBLE || (count == 0 && !tintInSight())) return Float.NaN;
         glass.getLocationOnScreen(mGlassAt);
@@ -360,7 +451,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             canvas.clipRect(left, top, right, bottom);
             int tintAlpha = bar ? alpha * barTintAlpha() / 255 : alpha;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
-                mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false);
+                mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false,
+                ownBlurDp <= mBareGlassBlurDp ? alpha * mBareGlassAlpha / 255 : 0);
             canvas.restore();
         }
         return glassLeftInWall;
@@ -445,11 +537,24 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
+        int tint;
         if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {
-            return WorkspaceGround.outside(homeGround(), mStackColor, mStackShare);
+            tint = WorkspaceGround.outside(homeGround(), mStackColor, mStackShare);
+        } else {
+            float extent = stackBands(stack);
+            tint = extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, mStackSideways ? x : y);
         }
-        float extent = stackBands(stack);
-        return extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, mStackSideways ? x : y);
+        return WorkspaceGround.over(tint, bareGlassInk());
+    }
+
+    /**
+     * The tint the bare window's glass lays, as far as it shows (its fade, and the Workspace's
+     * share of the screen): what the ink reads under the tint. Read at rest, never per frame.
+     */
+    private int bareGlassInk() {
+        if (mBareGlass == null || (mBareGlassInk >>> 24) == 0) return 0;
+        float share = Math.max(0f, Math.min(1f, mStackShare));
+        return GlassGround.faded(mBareGlassInk, Math.round(mBareGlassAlpha * share));
     }
 
     /** Cuts the tint's bands along the stack's axis; returns the view's length along it. */
@@ -492,7 +597,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         if (tintInSight()) {
             drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                bottom + mOwn[1], 255, true);
+                bottom + mOwn[1], 255, true, mBareGlassAlpha);
         }
     }
 
@@ -501,11 +606,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * into {@code canvas} whose origin stands at ({@code originX}, {@code originY}) on screen, at
      * {@code alpha} of its own: inside the Workspaces' view Home's where Home stands and the
      * Workspace's where the Workspace stands, outside it one turning into the other by the share,
-     * the windows cut out when {@code holes}. Allocates nothing.
+     * the windows cut out when {@code holes}. Under it, a bare window's glass at {@code glassAlpha}
+     * (0 for none) where the Workspace stands. Allocates nothing.
      */
     private void drawTint(@NonNull Canvas canvas, float originX, float originY, float coverLeft,
                           float coverTop, float coverRight, float coverBottom, int alpha,
-                          boolean holes) {
+                          boolean holes, int glassAlpha) {
         View stack = mStack;
         if (stack == null) return;
         float extent = stackBands(stack);
@@ -517,6 +623,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float sy1 = sy0 + stack.getHeight();
         canvas.save();
         canvas.translate(-originX, -originY);
+        if (mBareGlass != null && glassAlpha > 0) {
+            drawBareGlass(canvas, extent, sx0, sy0, sx1, sy1, coverLeft, coverTop, coverRight,
+                coverBottom, glassAlpha, holes);
+        }
         int outside = GlassGround.faded(
             WorkspaceGround.outside(homeGround(), mStackColor, mStackShare), alpha);
         if ((outside >>> 24) != 0) {
@@ -534,6 +644,60 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             else tintRect(canvas, sx0, sy0 + a, sx1, sy0 + b, color, holes);
         }
         canvas.restore();
+    }
+
+    /**
+     * The bare window's glass under the tint, in screen px ({@code canvas} is): where the Workspace
+     * stands in the stack's view, by the same seam as the tint, and outside the view by the share,
+     * at {@code alpha} of its own. Allocates nothing.
+     */
+    private void drawBareGlass(@NonNull Canvas canvas, float extent, float sx0, float sy0, float sx1,
+                               float sy1, float coverLeft, float coverTop, float coverRight,
+                               float coverBottom, int alpha, boolean holes) {
+        getLocationOnScreen(mBareAt);
+        int outside = Math.round(alpha * Math.max(0f, Math.min(1f, mStackShare)));
+        if (outside > 0) {
+            if (sy0 > coverTop) glassRect(canvas, coverLeft, coverTop, coverRight, sy0, outside, holes);
+            if (sy1 < coverBottom) glassRect(canvas, coverLeft, sy1, coverRight, coverBottom, outside, holes);
+            if (sx0 > coverLeft) glassRect(canvas, coverLeft, sy0, sx0, sy1, outside, holes);
+            if (sx1 < coverRight) glassRect(canvas, sx1, sy0, coverRight, sy1, outside, holes);
+        }
+        WorkspaceGround.bands(mBareBands, mBareGrounds, 0, 0xFF000000, mStackShare, extent, mFeatherPx);
+        for (int i = 0; i < mBareBands.count(); i++) {
+            int a = (mBareBands.color(i) >>> 24) * alpha / 255;
+            if (a == 0) continue;
+            float from = mBareBands.start(i);
+            float to = mBareBands.end(i);
+            if (mStackSideways) glassRect(canvas, sx0 + from, sy0, sx0 + to, sy1, a, holes);
+            else glassRect(canvas, sx0, sy0 + from, sx1, sy0 + to, a, holes);
+        }
+    }
+
+    /** One screen rect of the bare glass, the windows cut out when {@code holes}, at {@code alpha}. */
+    private void glassRect(@NonNull Canvas canvas, float left, float top, float right, float bottom,
+                           int alpha, boolean holes) {
+        Drawable glass = mBareGlass;
+        if (glass == null || right <= left || bottom <= top) return;
+        int save = canvas.save();
+        canvas.clipRect(left, top, right, bottom);
+        if (holes && mHoleCount > 0) {
+            tintPath();
+            canvas.clipPath(mTintPath);
+        }
+        // A seam or a share between: thinned in a layer, as the glass's layers cannot all take one alpha.
+        if (alpha < 255) canvas.saveLayerAlpha(left, top, right, bottom, alpha);
+        // The glass aims at this view: its origin is drawn at this view's place on screen. Its
+        // bounds are the whole cover, set only when that moves; the clips cut each rect.
+        canvas.translate(mBareAt[0], mBareAt[1]);
+        int l = mCover.isEmpty() ? 0 : Math.min(0, mCover.left - mBareAt[0]);
+        int t = mCover.isEmpty() ? 0 : Math.min(0, mCover.top - mBareAt[1]);
+        int r = mCover.isEmpty() ? getWidth() : Math.max(getWidth(), mCover.right - mBareAt[0]);
+        int b = mCover.isEmpty() ? getHeight() : Math.max(getHeight(), mCover.bottom - mBareAt[1]);
+        Rect bounds = glass.getBounds();
+        if (bounds.left != l || bounds.top != t || bounds.right != r || bounds.bottom != b)
+            glass.setBounds(l, t, r, b);
+        glass.draw(canvas);
+        canvas.restoreToCount(save);
     }
 
     /** One screen rect of the tint, the windows cut out of it when {@code holes}, edges smoothed. */
