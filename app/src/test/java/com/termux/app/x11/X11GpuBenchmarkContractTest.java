@@ -99,18 +99,21 @@ public class X11GpuBenchmarkContractTest {
     }
 
     @Test
-    public void aProofThatFramesReachTheScreenWithoutACopyIsReadBackForTheAdrenoDriver() throws Exception {
+    public void aProofThatFramesReachTheScreenWithoutACopyIsReadBackPerWay() throws Exception {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(mali("Mali-G78 MP14"));
         String run = "STATUSES[software]=ok; SCORES[software]=120; RENDERERS[software]=llvmpipe\n"
             + "write_results\n"
             + "cat \"$RESULTS_FILE\"\n";
-        X11GpuProfileStore.Results proven = X11GpuProfileStore.Results.parse(bash(gpu, "LENT_PROVEN=1\n" + run), 1L);
+        X11GpuProfileStore.Results proven = X11GpuProfileStore.Results.parse(bash(gpu, "LENT_PROVEN='turnip-zink virgl-angle'\n" + run), 1L);
         assertNotNull(proven);
         assertTrue(proven.provenForBattery("turnip-zink"));
+        assertTrue(proven.provenForBattery("virgl-angle"));
+        assertFalse("a way that was not proven is not marked", proven.provenForBattery("virgl"));
         assertFalse(proven.provenForBattery("software"));
         X11GpuProfileStore.Results unproven = X11GpuProfileStore.Results.parse(bash(gpu, run), 1L);
         assertNotNull(unproven);
         assertFalse(unproven.provenForBattery("turnip-zink"));
+        assertFalse(unproven.provenForBattery("virgl-angle"));
     }
 
     /** The benchmark's verdict on the window host's answer line, by its own functions. */

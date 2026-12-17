@@ -948,31 +948,38 @@ lent_field() {
   for w in $1; do case $w in "$2"=*) echo "${w#*=}"; return ;; esac; done
 }
 
-# lent_pass: does an app picked to the Adreno driver get lent frames on this phone, shown with no
-# copy, and is the picture right? Sets LENT_PROVEN=1 when yes (write_results records it). It runs
-# the add-on's test program in a window with exactly what an app picked to that profile gets, lets
-# the launcher promote it to its own layer, then asks the window host (launcherctl x11 gpu
-# --lent-check) what it posted and what the frame on screen looks like. Skipped without a
-# word of blame where it cannot run: older Android, the add-on without the program.
-lent_pass() {
-  local ready exports prog xnum="" out line posts lent pattern try
-  [ "$ROUTE" = windows ] || return 0
-  case " ${AVAILABLE[*]} " in *" turnip-zink "*) ;; *) return 0 ;; esac
+# lent_label WAY -> the name the page gives the way.
+lent_label() {
+  case $1 in
+    turnip-zink) echo "Adreno driver" ;;
+    virgl) echo "Phone's OpenGL" ;;
+    virgl-angle) echo "Phone's OpenGL, compatible" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# lent_check WAY: does an app picked to WAY get lent frames on this phone, shown with no copy,
+# and is the picture right? Adds WAY to LENT_PROVEN when yes (write_results records each). It
+# runs the add-on's test program in a window with exactly what an app picked to that way gets
+# (for virgl, with its render server running as in the windowed pass), lets the launcher promote
+# it to its own layer, then asks the window host (launcherctl x11 gpu --lent-check) what it
+# posted and what the frame on screen looks like.
+lent_check() {
+  local way=$1 label exports prog xnum="" out line posts lent pattern try proven=""
   # Only a way that ran in a window here: one that crashed or failed there is not offered as
   # the better choice for battery, whatever this check says.
-  [ "${W_STATUS[turnip-zink]:-}" = ok ] || return 0
-  case "${X_STATUS[turnip-zink]:-ok}" in ok) ;; *) return 0 ;; esac
-  [ -S "$WL_SOCKET" ] || return 0
-  ready=$(launcherctl x11 gpu --lent-ready 2>/dev/null) || return 0
-  if [ "$ready" != ready ]; then
-    detail "Not checking whether frames reach the screen without a copy here ($ready)."
-    return 0
-  fi
+  [ "${W_STATUS[$way]:-}" = ok ] || return 0
+  case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+  label=$(lent_label "$way")
   prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
   xnum=$(xwayland_number) || xnum=""
-  exports=$(wl_exports turnip-zink "$xnum") || return 0
-  detail "Checking that Linux apps using the Adreno driver reach the screen without a copy ..."
+  exports=$(wl_exports "$way" "$xnum") || return 0
+  detail "Checking that Linux apps using $label reach the screen without a copy ..."
   CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
+  if [ "${HELPER[$way]:--}" != "-" ]; then
+    # shellcheck disable=SC2086
+    ${HELPER[$way]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
+  fi
   ( unset DISPLAY; eval "$exports"; exec timeout 30 "$prog" --seconds 14 ) >"$CLIENT_OUT" 2>&1 &
   CLIENT_PID=$!
   line=""
@@ -980,17 +987,37 @@ lent_pass() {
     sleep $(( try == 1 ? 6 : 3 ))
     line=$(launcherctl x11 gpu --lent-check tl-gl-check 2>/dev/null | head -1)
     posts=$(lent_field "$line" posts); lent=$(lent_field "$line" lent); pattern=$(lent_field "$line" pattern)
-    [ "$(lent_verdict "$posts" "$lent" "$pattern")" = 1 ] && { LENT_PROVEN=1; break; }
+    [ "$(lent_verdict "$posts" "$lent" "$pattern")" = 1 ] && { proven=1; break; }
   done
   wait "$CLIENT_PID" 2>/dev/null
   CLIENT_PID=""
+  stop_virgl
   out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
-  printf '\n### lent-frames check with turnip-zink (answer: %s)\n%s\n' "$line" "$out" >>"$LOG"
-  if [ -n "$LENT_PROVEN" ]; then
-    result "Adreno driver: $lent of $posts frames reached the screen without a copy and the picture was right — less battery, same smoothness."
+  printf '\n### lent-frames check with %s (answer: %s)\n%s\n' "$way" "$line" "$out" >>"$LOG"
+  if [ -n "$proven" ]; then
+    LENT_PROVEN="${LENT_PROVEN:+$LENT_PROVEN }$way"
+    result "$label: $lent of $posts frames reached the screen without a copy and the picture was right — less battery, same smoothness."
   else
-    detail "Adreno driver: frames were not shown without a copy here (${line:-no answer}), so it is not marked for less battery."
+    detail "$label: frames were not shown without a copy here (${line:-no answer}), so it is not marked for less battery."
   fi
+}
+
+# lent_pass: lent_check for every way that can be lent (the Adreno driver and the two virgl
+# ways) and is available here. Skipped without a word of blame where it cannot run: older
+# Android, the add-on without the program.
+lent_pass() {
+  local ready way
+  [ "$ROUTE" = windows ] || return 0
+  [ -S "$WL_SOCKET" ] || return 0
+  ready=$(launcherctl x11 gpu --lent-ready 2>/dev/null) || return 0
+  if [ "$ready" != ready ]; then
+    detail "Not checking whether frames reach the screen without a copy here ($ready)."
+    return 0
+  fi
+  [ -x "$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check" ] || return 0
+  for way in turnip-zink virgl virgl-angle; do
+    case " ${AVAILABLE[*]} " in *" $way "*) lent_check "$way" ;; esac
+  done
 }
 
 # pick_winner -> WINNER, WINNER_SCORE: the fastest off-screen way that is at least twice software
@@ -1030,8 +1057,8 @@ write_results() {
       fi
       printf '\n'
     done
-    # A proof that this phone shows the profile's frames without a copy (lent_pass).
-    if [ -n "${LENT_PROVEN:-}" ]; then printf 'battery\tturnip-zink\tproven\n'; fi
+    # One line per way this phone shows without a copy of every frame (lent_pass).
+    for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
   } > "$RESULTS_FILE"
 }
 
