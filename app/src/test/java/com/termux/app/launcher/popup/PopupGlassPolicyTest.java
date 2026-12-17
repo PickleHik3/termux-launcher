@@ -64,4 +64,16 @@ public class PopupGlassPolicyTest {
         assertTrue(PopupGlassPolicy.Kind.LIVE.seesThrough());
         assertFalse(PopupGlassPolicy.Kind.SOLID.seesThrough());
     }
+
+    @Test
+    public void aPopupOnGlassIsAFillAndElsewhereWearsTheLook() {
+        assertTrue("from a sheet, on its glass", PopupGlassPolicy.standsOnGlass(WindowLayer.SHEETS, false));
+        assertTrue("glass under its middle", PopupGlassPolicy.standsOnGlass(WindowLayer.CHROME, true));
+        assertFalse("off the bar over the wallpaper", PopupGlassPolicy.standsOnGlass(WindowLayer.CHROME, false));
+        assertFalse(PopupGlassPolicy.standsOnGlass(WindowLayer.PAGES, false));
+
+        assertEquals(85, PopupGlassPolicy.fillFloorPercent(true, 20));
+        assertEquals("a denser Look is kept", 92, PopupGlassPolicy.fillFloorPercent(true, 92));
+        assertEquals("off glass the Look is worn", 20, PopupGlassPolicy.fillFloorPercent(false, 20));
+    }
 }

@@ -351,6 +351,34 @@ public final class GlassService {
         return mPolicyEvents;
     }
 
+    /**
+     * Whether a registered glass surface shown in {@code popup}'s window lies under the point
+     * {@code (x, y)} of that window, leaving out {@code popup} and what is in it (its own
+     * backdrop). Read when a popup is placed ({@code PopupGlassPolicy#standsOnGlass}).
+     */
+    public boolean holdsGlassAt(int x, int y, @NonNull View popup) {
+        int[] at = new int[2];
+        for (int i = 0; i < mRegistry.size(); i++) {
+            View surface = mRegistry.entryAt(i).view;
+            if (!surface.isShown() || surface.getRootView() != popup.getRootView()) continue;
+            if (isWithin(surface, popup)) continue;
+            surface.getLocationInWindow(at);
+            if (x >= at[0] && x < at[0] + surface.getWidth()
+                && y >= at[1] && y < at[1] + surface.getHeight()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWithin(@NonNull View view, @NonNull View ancestor) {
+        for (View at = view; at != null;
+             at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            if (at == ancestor) return true;
+        }
+        return false;
+    }
+
     /** How many surfaces are registered. */
     public int size() {
         return mRegistry.size();
