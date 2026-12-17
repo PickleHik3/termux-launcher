@@ -44,6 +44,31 @@ pub fn lent_format(fourcc: u32) -> Option<u32> {
     PUBLIC_AHB_FORMATS.contains(&format).then_some(format)
 }
 
+/// Who fills a lent buffer: a GPU driver (`allocate`) or the client's own CPU (`allocate_cpu`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Writer {
+    Gpu,
+    Cpu,
+}
+
+/// The `AHARDWAREBUFFER_USAGE_*` bits asked for a buffer of `writer`. Every buffer is shown by
+/// the display (`COMPOSER_OVERLAY`, `GPU_SAMPLED_IMAGE`) and CPU-readable, which keeps gralloc's
+/// layout linear and lets the host read it when its window is not on a layer. A CPU writer adds
+/// `CPU_WRITE_OFTEN`, which makes the dma-buf mappable for writing and linear too; it never
+/// draws on the GPU, so `GPU_COLOR_OUTPUT` is left out of its request.
+pub fn usage_for(writer: Writer) -> u64 {
+    const CPU_READ_RARELY: u64 = 0x2;
+    const CPU_WRITE_OFTEN: u64 = 0x30;
+    const GPU_SAMPLED_IMAGE: u64 = 0x100;
+    const GPU_COLOR_OUTPUT: u64 = 0x200;
+    const COMPOSER_OVERLAY: u64 = 0x800;
+    let shown = GPU_SAMPLED_IMAGE | COMPOSER_OVERLAY | CPU_READ_RARELY;
+    match writer {
+        Writer::Gpu => shown | GPU_COLOR_OUTPUT,
+        Writer::Cpu => shown | CPU_WRITE_OFTEN,
+    }
+}
+
 /// The most the buffers lent and the windows' own layer buffers may hold together: the same
 /// share of the device's memory as `LinuxLayerBudget.bytesFor` (1/64, within 32 and 128 MiB).
 pub fn budget_bytes(total_ram: u64) -> u64 {
@@ -354,6 +379,21 @@ mod tests {
                 assert!(PUBLIC_AHB_FORMATS.contains(&f), "fourcc {c:#x} lent as private format {f}");
                 assert_eq!(f, AHB_R8G8B8A8_UNORM);
             }
+        }
+    }
+
+    #[test]
+    fn a_cpu_writer_gets_write_usage_and_a_gpu_writer_does_not() {
+        let gpu = usage_for(Writer::Gpu);
+        let cpu = usage_for(Writer::Cpu);
+        assert_eq!(gpu & 0x30, 0, "a GPU writer is not CPU-writable");
+        assert_eq!(cpu & 0x30, 0x30);
+        assert_ne!(gpu & 0x200, 0);
+        assert_eq!(cpu & 0x200, 0);
+        for u in [gpu, cpu] {
+            assert_ne!(u & 0x800, 0, "composer overlay");
+            assert_ne!(u & 0x100, 0, "sampled");
+            assert_ne!(u & 0x2, 0, "cpu read");
         }
     }
 

@@ -22,7 +22,7 @@ use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::{Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New};
 use smithay::wayland::dmabuf::get_dmabuf;
 
-use crate::lent::{self, Loans};
+use crate::lent::{self, Loans, Writer};
 
 use super::host::State;
 use super::log::{linfo, lwarn};
@@ -48,7 +48,7 @@ use protocol::tl_pool_buffer_v1::{self, TlPoolBufferV1};
 /// which formats it can show (API 29).
 pub fn create_global(dh: &DisplayHandle) {
     if ndk::surface_ndk().is_some_and(|n| n.send_handle.is_some() && n.buffer_is_supported.is_some()) {
-        dh.create_global::<State, TlBufferPoolV1, ()>(1, ());
+        dh.create_global::<State, TlBufferPoolV1, ()>(2, ());
     } else {
         linfo!("host buffers: not offered on this system");
     }
@@ -141,7 +141,7 @@ impl HostBuffers {
     /// Allocates one buffer for a client that draws rows of at least `stride` bytes; its dma-buf,
     /// its own row length, the size of the dma-buf and its inode. `others` is what the windows'
     /// own layer buffers hold, which share the budget.
-    fn allocate(&mut self, width: u32, height: u32, fourcc: u32, stride: u32, others: u64) -> Result<(OwnedFd, u32, u32, u64), &'static str> {
+    fn allocate(&mut self, writer: Writer, width: u32, height: u32, fourcc: u32, stride: u32, others: u64) -> Result<(OwnedFd, u32, u32, u64), &'static str> {
         let n = ndk::surface_ndk().ok_or("no NDK")?;
         let send = n.send_handle.ok_or("no sendHandleToUnixSocket")?;
         let is_supported = n.buffer_is_supported.ok_or("no isSupported")?;
@@ -157,7 +157,7 @@ impl HostBuffers {
             height,
             layers: 1,
             format,
-            usage: ndk::USAGE_GPU_COLOR_OUTPUT | ndk::USAGE_GPU_SAMPLED_IMAGE | ndk::USAGE_COMPOSER_OVERLAY | ndk::USAGE_CPU_READ_RARELY,
+            usage: lent::usage_for(writer),
             ..Default::default()
         };
         // A format the display can scan out but SurfaceFlinger cannot draw with the GPU brings
@@ -306,16 +306,22 @@ impl Dispatch<TlBufferPoolV1, ()> for State {
         _dh: &DisplayHandle,
         data_init: &mut DataInit<'_, State>,
     ) {
-        if let tl_buffer_pool_v1::Request::Allocate { id, width, height, format, stride } = request {
+        let (id, width, height, format, stride, writer) = match request {
+            tl_buffer_pool_v1::Request::Allocate { id, width, height, format, stride } => (id, width, height, format, stride, Writer::Gpu),
+            tl_buffer_pool_v1::Request::AllocateCpu { id, width, height, format, stride } => (id, width, height, format, stride, Writer::Cpu),
+            _ => return,
+        };
+        {
             let others = state.own_layer_bytes();
-            match state.host_buffers.allocate(width, height, format, stride, others) {
+            match state.host_buffers.allocate(writer, width, height, format, stride, others) {
                 Ok((fd, stride, size, ino)) => {
                     if let Some((buffer, row, rows)) = state.host_buffers.lending(ino) {
                         state.maps.lend(ino, buffer, row, rows);
                     }
                     let lent = data_init.init(id, ino);
                     lent.ready(fd.as_fd(), stride, 0, size);
-                    linfo!("host buffers: lent {width}x{height} stride {stride} ({} lent)", state.host_buffers.count());
+                    let how = if writer == Writer::Cpu { " cpu" } else { "" };
+                    linfo!("host buffers: lent {width}x{height} stride {stride} ({} lent){how}", state.host_buffers.count());
                 }
                 Err(why) => {
                     let lent = data_init.init(id, 0);

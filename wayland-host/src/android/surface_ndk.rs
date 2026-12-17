@@ -48,7 +48,6 @@ pub type OnComplete = unsafe extern "C" fn(*mut c_void, TransactionStats);
 
 pub const FORMAT_R8G8B8A8_UNORM: u32 = 1;
 pub const USAGE_CPU_READ_RARELY: u64 = 0x2;
-pub const USAGE_GPU_COLOR_OUTPUT: u64 = 0x200;
 pub const USAGE_CPU_READ_OFTEN: u64 = 0x3;
 pub const USAGE_CPU_WRITE_OFTEN: u64 = 0x30;
 pub const USAGE_GPU_SAMPLED_IMAGE: u64 = 0x100;

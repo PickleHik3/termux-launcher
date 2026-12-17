@@ -4,7 +4,7 @@
     Termux Launcher. Private protocol between the launcher's compositor and its Mesa add-on.
   </copyright>
 
-  <interface name="tl_buffer_pool_v1" version="1">
+  <interface name="tl_buffer_pool_v1" version="2">
     <description summary="buffers the compositor allocates for a client to draw into">
       The compositor allocates buffers it can show directly, and lends them to the client as
       dma-bufs. The client draws into one, wraps it in a wl_buffer through zwp_linux_dmabuf_v1
@@ -32,9 +32,23 @@
       <arg name="format" type="uint" summary="DRM fourcc"/>
       <arg name="stride" type="uint" summary="the fewest bytes per row the client can take"/>
     </request>
+
+    <request name="allocate_cpu" since="2">
+      <description summary="ask for one buffer the client writes with the CPU">
+        As allocate, for a client that fills the buffer with the CPU: the client maps the dma-buf
+        (mmap, MAP_SHARED, offset 0, size bytes) and brackets each frame's writes with
+        DMA_BUF_IOCTL_SYNC (DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE, then DMA_BUF_SYNC_END |
+        DMA_BUF_SYNC_WRITE). The answer is the same ready or failed event.
+      </description>
+      <arg name="id" type="new_id" interface="tl_pool_buffer_v1"/>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
+      <arg name="format" type="uint" summary="DRM fourcc"/>
+      <arg name="stride" type="uint" summary="the fewest bytes per row the client can take"/>
+    </request>
   </interface>
 
-  <interface name="tl_pool_buffer_v1" version="1">
+  <interface name="tl_pool_buffer_v1" version="2">
     <description summary="one lent buffer">
       Destroying it ends the loan once the wl_buffer made from it is gone too.
     </description>
