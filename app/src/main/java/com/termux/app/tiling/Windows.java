@@ -1260,6 +1260,24 @@ public final class Windows {
         return withSplit(state, edge, split.withPush(split.share, 0f, 0f, false));
     }
 
+    /**
+     * Fit panes: in every window, each pushed split takes its parts' sizes as they stand and scales
+     * them to the room it has, home moving there and pushes undone, so nothing reaches past its
+     * window and a pane made bigger stays the bigger one. {@code state} itself when nothing is pushed.
+     */
+    @NonNull
+    public static State fit(@NonNull State state, @NonNull Metrics metrics) {
+        State out = state;
+        for (Edge edge : arrange(state, metrics).edges) {
+            if (edge.atHome) continue;
+            Split split = splitAt(out.windows.get(edge.window).root, edge.path);
+            float sizes = edge.size1 + edge.size2;
+            if (split == null || sizes <= 0f) continue;
+            out = withSplit(out, edge, split.withPush(edge.size1 / sizes, 0f, 0f, false));
+        }
+        return out;
+    }
+
     @NonNull
     private static State withSplit(@NonNull State state, @NonNull Edge edge, @NonNull Split split) {
         Window window = state.windows.get(edge.window);

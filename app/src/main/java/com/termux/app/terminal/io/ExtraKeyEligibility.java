@@ -196,6 +196,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_SIZE_NEXT, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_PANE_FIT, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_MAXIMISE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_FULLSCREEN, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_FLOAT, Band.MULTIPLEX);

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -407,6 +408,34 @@ public class WindowsTest {
         // A double tap undoes pushes only: the new home stays.
         Windows.Arranged after = Windows.arrange(Windows.unpush(shrunk, Windows.edgeBetween(shrunk, 2, 3, PHONE)), PHONE);
         assertRect(at(after, 2), 0, 404, 146, H);
+    }
+
+    @Test
+    public void fitPanesScalesEveryWindowsPushedPanesBackInsideKeepingTheirProportions() {
+        Windows.State state = Windows.beginDrag(open(1, 2, 3), Windows.edgeBetween(open(1, 2, 3), 2, 3, PHONE), 1,
+            PHONE).to(60f);
+        state = Windows.split(Windows.newWindow(state, 4), 4, 5, false, PHONE);
+        state = Windows.beginDrag(state, Windows.edgeBetween(state, 4, 5, PHONE), 1, PHONE).to(100f);
+        Windows.Arranged pushed = Windows.arrange(state, PHONE);
+        assertTrue("pushed past its window", at(pushed, 3).right > W);
+        assertTrue("pushed past its window", at(pushed, 5).bottom > H);
+
+        Windows.Arranged fit = Windows.arrange(Windows.fit(state, PHONE), PHONE);
+        // Bottom left was 256 and bottom right 196 (452 for 392 of room): both scaled by 392/452.
+        assertRect(at(fit, 2), 0, 404, 222.02f, H);
+        assertRect(at(fit, 3), 230.02f, 404, W, H);
+        // The second window: 4 above 5, 4 pushed 100 down. Both stay inside its box.
+        for (long id : new long[] {4, 5}) {
+            Windows.Placed p = at(fit, id);
+            Windows.Box box = fit.windows.get(1);
+            assertTrue(p.left >= box.left - EPS && p.right <= box.right + EPS);
+            assertTrue(p.top >= box.top - EPS && p.bottom <= box.bottom + EPS);
+        }
+        assertTrue("the grown pane stays the bigger one",
+            at(fit, 4).bottom - at(fit, 4).top > at(fit, 5).bottom - at(fit, 5).top);
+        // Nothing pushed: the same state back.
+        Windows.State home = open(1, 2, 3);
+        assertSame(home, Windows.fit(home, PHONE));
     }
 
     @Test

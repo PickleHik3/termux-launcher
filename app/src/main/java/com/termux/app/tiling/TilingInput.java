@@ -33,7 +33,7 @@ public final class TilingInput {
     public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_PANE, NEW_WINDOW, SPLIT, SPLIT_OTHER, CLOSE,
         WINDOW_NEXT, WINDOW_PREVIOUS, FLOAT, PIN, POP_OUT, TOGGLE_FULLSCREEN, MAXIMISE,
         MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, TAB,
-        WIDTH_INCREASE, WIDTH_DECREASE, HEIGHT_INCREASE, HEIGHT_DECREASE, SIZE_NEXT, SIZE_PREVIOUS,
+        WIDTH_INCREASE, WIDTH_DECREASE, HEIGHT_INCREASE, HEIGHT_DECREASE, SIZE_NEXT, SIZE_PREVIOUS, FIT,
         WORKSPACE_UP, WORKSPACE_DOWN, FOCUS_FIRST, FOCUS_LAST,
         // ADR 0050: the Workspace in front's Auto tile on or off.
         AUTO_TILE }
@@ -115,6 +115,8 @@ public final class TilingInput {
                 return workspaceInFront ? Command.SIZE_NEXT : Command.NONE;
             case LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS:
                 return workspaceInFront ? Command.SIZE_PREVIOUS : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_FIT:
+                return workspaceInFront ? Command.FIT : Command.NONE;
             case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE:
                 return workspaceInFront ? Command.AUTO_TILE : Command.NONE;
             default:

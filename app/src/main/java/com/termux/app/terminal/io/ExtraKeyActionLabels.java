@@ -157,6 +157,7 @@ public final class ExtraKeyActionLabels {
         {ExtraKeyIcons.PANE_MOVE_EDGE_RIGHT, R.drawable.ic_rl_pane_move_edge_right},
         {ExtraKeyIcons.PANE_MOVE_EDGE_UP, R.drawable.ic_rl_pane_move_edge_up},
         {ExtraKeyIcons.PANE_MOVE_EDGE_DOWN, R.drawable.ic_rl_pane_move_edge_down},
+        {ExtraKeyIcons.PANE_FIT, R.drawable.ic_rl_pane_fit},
     };
 
     /** Registers the code points that draw as drawables. Called once from the Application. */
@@ -206,6 +207,7 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_PANE_WIDTH_INCREASE: return icon(ExtraKeyIcons.PANE_RESIZE_RIGHT);
             case LauncherToolRegistry.TOOL_PANE_HEIGHT_DECREASE: return icon(ExtraKeyIcons.PANE_RESIZE_UP);
             case LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE: return icon(ExtraKeyIcons.PANE_RESIZE_DOWN);
+            case LauncherToolRegistry.TOOL_PANE_FIT: return icon(ExtraKeyIcons.PANE_FIT);
             case LauncherToolRegistry.TOOL_WINDOW_SELECT: return icon(ExtraKeyIcons.SWITCH_INDEX);
             case LauncherToolRegistry.TOOL_SESSION_ACTIVATE_BY_INDEX: return icon(ExtraKeyIcons.SWITCH_INDEX);
             case LauncherToolRegistry.TOOL_WORKSPACE_LOAD: return icon(ExtraKeyIcons.LOAD);

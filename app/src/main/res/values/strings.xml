@@ -2897,6 +2897,7 @@
     <string name="tool_pane_split_other">Split pane the other way</string>
     <string name="tool_pane_size_next">Next pane size</string>
     <string name="tool_pane_size_previous">Previous pane size</string>
+    <string name="tool_pane_fit">Fit panes</string>
     <string name="tool_pane_width_decrease">Decrease pane width</string>
     <string name="tool_pane_width_increase">Increase pane width</string>
     <string name="tool_pane_height_decrease">Decrease pane height</string>

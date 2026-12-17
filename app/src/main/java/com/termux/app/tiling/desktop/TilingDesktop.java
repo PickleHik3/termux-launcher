@@ -1677,6 +1677,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         scheduleSave();
     }
 
+    /**
+     * Fit panes: every window of the Workspace in front scales its pushed panes back inside its
+     * edges, keeping their proportions ({@link Windows#fit}).
+     */
+    private void fitPanes() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Windows.State state = workspace == null ? null : mWindows.get(workspace);
+        if (state == null) return;
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.State next = Windows.fit(state, metrics());
+        if (next == state) return;
+        mWindows.put(workspace, next);
+        render();
+        scheduleSave();
+    }
+
     /** The size step each pane's width keys last took ({@link #SIZE_STEPS}), by pane. */
     @NonNull private final Map<Long, Integer> mSizeStep = new HashMap<>();
 
@@ -2775,6 +2791,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             case SIZE_PREVIOUS:
             case MAXIMISE:
                 resizeFront(command);
+                return true;
+            case FIT:
+                fitPanes();
                 return true;
             case FOCUS_FIRST:
             case FOCUS_LAST:
