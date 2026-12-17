@@ -457,6 +457,22 @@ public class ChromeInkBandsTest {
             OnGlass.ratio(onLight, Color.WHITE) >= OnGlass.TARGET_BODY_TEXT);
     }
 
+    /**
+     * A framed raised card stands on the stored wallpaper frame and lays no ground: its ink is
+     * measured on the wallpaper, not on the Workspace tint the margins wear. White on a mid-tone
+     * wallpaper under a tint 50 measured as a dark face kept white, about 2.3:1 on what showed.
+     */
+    @Test
+    public void aFramedCardsInkLeavesTheTintItDoesNotShowOut() {
+        surfaces.frontGround = 0x80000000;
+        surfaces.windowGround = 0x80000000;
+        wallpaper.widgetA = 0xFFAAAAAA;
+        int white = Color.WHITE;
+        int text = ink.raisedInk(new Rect(WIDGET_A), 0f, Color.BLACK, white);
+        assertTrue("readable on the wallpaper it shows (" + Integer.toHexString(text) + ")",
+            OnGlass.ratio(text, 0xFFAAAAAA) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {

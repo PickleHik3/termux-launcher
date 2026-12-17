@@ -1281,9 +1281,10 @@ public final class ChromeInk {
     /**
      * The ink for text on raised glass whose card stands at {@code screenRect} (a popup, the
      * palette, a card, a Float's title bar), as the Dock's ink is chosen: {@code themeInk} where it
-     * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there,
-     * under the ground a raised glass shows, the Workspace tint whole, under its own tint at
-     * {@code opacity}), held to the user's Contrast. The wallpaper is read through the legibility
+     * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there
+     * under its own tint at {@code opacity}), held to the user's Contrast. No ground is mixed in:
+     * a framed card stands on the stored frame and lays none, a popup's glass has none, and a
+     * Float is a hole in the Workspace tint. The wallpaper is read through the legibility
      * scope (the whole picture's unless Adaptive legibility is on, then the rect's own) and
      * remembered per rect beside the windows' answers. {@code themeInk} while nothing can be read.
      */
@@ -1308,7 +1309,7 @@ public final class ChromeInk {
         WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
         if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(answer.wallpaper, dimUnder(root), tintBase, clamped);
+        return WallpaperInk.faceOf(answer.wallpaper, Color.TRANSPARENT, tintBase, clamped);
     }
 
     /**
