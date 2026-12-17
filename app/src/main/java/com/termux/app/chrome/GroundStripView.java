@@ -226,6 +226,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         stackChanged();
     }
 
+    /** The bare window's glass Blur, dp, as {@link #setBareGlass} set it; 0 without one. */
+    public int bareGlassBlurDp() {
+        return mBareGlass == null ? 0 : mBareGlassBlurDp;
+    }
+
     /** {@link #setBareGlassAlpha} as it stands. */
     public int bareGlassAlpha() {
         return mBareGlassAlpha;

@@ -5226,6 +5226,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (live != mLiveBlur) {
             mLiveBlur = live;
             syncTopRowShowsHistory();
+            // A Live picture sees a bare window's tint at any blur: the ink is read again.
+            syncGroundInk();
             // Off: every live layer goes now; the pass below puts the stored frames back up.
             if (!live && mLiveBackdrop != null) mLiveBackdrop.releaseAll();
         }
@@ -5914,6 +5916,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mGroundGlassPane;
     private int mGroundCanvasTint = Color.TRANSPARENT;
     private int mGroundInkKey;
+    /** What decides which glasses see a bare window's tint, as {@link #syncGroundInk} last keyed it. */
+    private int mGroundInkSeen;
 
     /**
      * The page kinds the ground strip reads, one per cell in cell order, through the wall's
@@ -6045,8 +6049,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int key = com.termux.app.chrome.WorkspaceGround.over(
             share >= 1f ? strip.inkGround() : 0,
             com.termux.app.chrome.GlassGround.faded(mGroundScratch[current], strip.pageAlpha()));
-        if (key != mGroundInkKey) {
+        // Which glasses see the bare window's tint moves with its Blur, the bars' and the Dock's,
+        // and the Live switch (a Live picture sees it at any blur): the answers go with any of them.
+        int seen = java.util.Objects.hash(strip.bareGlassBlurDp(), mLiveBlur,
+            statusBarBlurRadiusDp(), getEffectiveExtraKeysBlurRadius());
+        if (key != mGroundInkKey || seen != mGroundInkSeen) {
             mGroundInkKey = key;
+            mGroundInkSeen = seen;
             if (mChrome != null) mChrome.ink().invalidate();
         }
     }
