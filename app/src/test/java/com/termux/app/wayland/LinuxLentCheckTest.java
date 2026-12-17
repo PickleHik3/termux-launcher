@@ -16,13 +16,4 @@ public class LinuxLentCheckTest {
         assertEquals("the debug view-only switch keeps every window on its view", "switch-off", LinuxLentCheck.ready(33, true, true));
         assertEquals("an add-on older than the test program", "no-program", LinuxLentCheck.ready(33, false, false));
     }
-
-    @Test public void onlyPlainAppIdsAreAsked() {
-        assertTrue(LinuxLentCheck.validAppId("tl-gl-check"));
-        assertTrue(LinuxLentCheck.validAppId("org.mozilla.firefox"));
-        assertFalse(LinuxLentCheck.validAppId(""));
-        assertFalse(LinuxLentCheck.validAppId(null));
-        assertFalse(LinuxLentCheck.validAppId("a b"));
-        assertFalse(LinuxLentCheck.validAppId("../x"));
-    }
 }

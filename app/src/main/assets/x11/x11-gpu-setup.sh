@@ -958,6 +958,9 @@ lent_pass() {
   local ready exports prog xnum="" out line posts lent pattern try
   [ "$ROUTE" = windows ] || return 0
   case " ${AVAILABLE[*]} " in *" turnip-zink "*) ;; *) return 0 ;; esac
+  # Only a way that ran in a window here: one that crashed or failed there is not offered as
+  # the better choice for battery, whatever this check says.
+  [ "${W_STATUS[turnip-zink]:-}" = ok ] || return 0
   [ -S "$WL_SOCKET" ] || return 0
   ready=$(launcherctl x11 gpu --lent-ready 2>/dev/null) || return 0
   if [ "$ready" != ready ]; then
@@ -1027,7 +1030,7 @@ write_results() {
       printf '\n'
     done
     # A proof that this phone shows the profile's frames without a copy (lent_pass).
-    [ -n "${LENT_PROVEN:-}" ] && printf 'battery\tturnip-zink\tproven\n'
+    if [ -n "${LENT_PROVEN:-}" ]; then printf 'battery\tturnip-zink\tproven\n'; fi
   } > "$RESULTS_FILE"
 }
 

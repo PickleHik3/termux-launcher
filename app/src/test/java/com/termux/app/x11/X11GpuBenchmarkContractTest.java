@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -95,6 +96,21 @@ public class X11GpuBenchmarkContractTest {
             results.get("virgl-angle").renderer);
         assertEquals(X11GpuProfileStore.Outcome.TIMED_OUT, results.get("vulkan-wrapper").outcome);
         assertEquals(X11GpuProfileStore.Outcome.NOT_ACCELERATED, results.get("virgl").outcome);
+    }
+
+    @Test
+    public void aProofThatFramesReachTheScreenWithoutACopyIsReadBackForTheAdrenoDriver() throws Exception {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(mali("Mali-G78 MP14"));
+        String run = "STATUSES[software]=ok; SCORES[software]=120; RENDERERS[software]=llvmpipe\n"
+            + "write_results\n"
+            + "cat \"$RESULTS_FILE\"\n";
+        X11GpuProfileStore.Results proven = X11GpuProfileStore.Results.parse(bash(gpu, "LENT_PROVEN=1\n" + run), 1L);
+        assertNotNull(proven);
+        assertTrue(proven.provenForBattery("turnip-zink"));
+        assertFalse(proven.provenForBattery("software"));
+        X11GpuProfileStore.Results unproven = X11GpuProfileStore.Results.parse(bash(gpu, run), 1L);
+        assertNotNull(unproven);
+        assertFalse(unproven.provenForBattery("turnip-zink"));
     }
 
     @Test
