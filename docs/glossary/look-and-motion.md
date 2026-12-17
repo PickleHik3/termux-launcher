@@ -145,6 +145,13 @@ follow it, and it is exported to `~/.termux/material-colors.sh` and `.properties
 keyboard swatch is either dynamic (follows the palette) or pinned (an explicit colour).
 _Avoid_: theme colours, dynamic colours (the keyboard's word for an unpinned swatch)
 
+**Own layer**:
+The layer a **Linux window** stands on while it rests: a surface of its own under the launcher's
+window, which the compositor fills directly, so the launcher draws nothing for its frames. Anything
+that moves or composes the window brings it back to its view first (ADR 0058). Not a **Window
+layer**.
+_Avoid_: layer (on its own), overlay, promoted surface (in copy)
+
 **Own value**:
 A look value a surface holds for itself in place of **Global**'s: the Opacity or the Blur of the
 Dock, the keyboard or a window. A surface without one **follows** Global. Nothing set on Global
@@ -174,6 +181,11 @@ The dock's press reaction (`DockPlankController`) and the pages tipping under th
 (`PlankTilt`) are both planks. The off-dock apps sheet is also called a plank in the Fancier Glass
 spec.
 _Avoid_: card (a card is what departs or arrives during a pane change)
+
+**Promote** / **Demote**:
+To move a **Linux window** onto its **own layer**, after it has rested and posted for the dwell;
+and back to its view, at once for anything that moves or composes it.
+_Avoid_: swap, detach
 
 **Shared frame**:
 The one wallpaper picture, blurred once per radius into a frame wider than the screen (1.5 times),

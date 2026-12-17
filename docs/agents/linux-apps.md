@@ -73,6 +73,24 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   launches use it (`LinuxWindowsEnv.withMesaOverlay`). Check a client with `WAYLAND_DEBUG=client`:
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
 
+## Own layers (ADR 0058)
+
+A Linux window at rest stands on its own layer; in motion it is on its `TextureView`. Read the
+log with `logcat -s TLWayland`: `layer: own layers on, budget N MiB` at start-up, then per window
+`not promoted: <reason>` (the first "no" of `LinuxLayerPolicy.firstNo`, logged when it changes),
+`may promote; waiting out the dwell`, `promoted`, and from the host `layer: frame WxH fills WxH`
+and `layer: released after N frames`. SurfaceFlinger lists the layer as `TL linux window#N` under
+the window's `SurfaceView` (`dumpsys SurfaceFlinger --list`). A perfetto trace shows
+`Wl.promoted:<id>` (launcher) and the host's `Wl.copy` per frame; at rest the launcher's
+`Texture upload` slices stop. A debuggable build keeps every window on its view with
+`debug_linux_window_view_only` true in the default preferences (edit and force-stop in one adb
+command, `pong.md` memory).
+
+On pong (2026-12-17 spike): about 120 presents/s with no skipped frame, four buffers per layer
+(three ran dry at 120 Hz), the layer followed a keyboard resize, and no blank frame across a
+Workspace switch. A host-created child of a launcher `SurfaceView`'s surface works across
+processes (`ASurfaceControl_createFromWindow`).
+
 ## Things that start late
 
 After the launcher restarts in the background, the sound server and the files written into
