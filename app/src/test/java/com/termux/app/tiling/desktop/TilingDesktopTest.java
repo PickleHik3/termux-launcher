@@ -6090,6 +6090,26 @@ public class TilingDesktopTest {
         assertEquals(TilingStack.NO_PANE, desktop.stack().focusedPaneId());
     }
 
+    /** A press that gives focus with none to move from (a tap beside the Floats let it go) is no switch. */
+    @Test public void aPressThatOnlyGivesFocusIsNoSwitch() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
+        desktop.onTapBesideHomeFloats();
+        idle();
+        assertEquals(TilingStack.NO_PANE, desktop.stack().focusedPaneId());
+
+        desktop.onPanePressed(id, 100L);
+        idle();
+        assertEquals(id, desktop.stack().focusedPaneId());
+        assertFalse("nothing was focused to switch from", desktop.touchMovedFocus(100L));
+    }
+
     @Test public void withoutHomeNoFrameStaysInHomesFloatLayer() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));

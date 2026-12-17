@@ -433,6 +433,16 @@ public class WindowsTest {
         }
         assertTrue("the grown pane stays the bigger one",
             at(fit, 4).bottom - at(fit, 4).top > at(fit, 5).bottom - at(fit, 5).top);
+        // Nested: 1 pushed down over the bottom row, whose 2 is pushed right over 3, in one window.
+        Windows.State nested = Windows.beginDrag(open(1, 2, 3), Windows.edgeBetween(open(1, 2, 3), 2, 3, PHONE), 1,
+            PHONE).to(60f);
+        nested = Windows.beginDrag(nested, Windows.edgeBetween(nested, 1, 2, PHONE), 1, PHONE).to(100f);
+        Windows.Arranged both = Windows.arrange(Windows.fit(nested, PHONE), PHONE);
+        for (long id : new long[] {1, 2, 3}) {
+            Windows.Placed p = at(both, id);
+            assertTrue("inside: " + id, p.left >= -EPS && p.right <= W + EPS && p.top >= -EPS && p.bottom <= H + EPS);
+        }
+        assertTrue(at(both, 2).right - at(both, 2).left > at(both, 3).right - at(both, 3).left);
         // Nothing pushed: the same state back.
         Windows.State home = open(1, 2, 3);
         assertSame(home, Windows.fit(home, PHONE));

@@ -3069,11 +3069,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingPane pane = mStack.pane(paneId);
         Place place = mStack.placeOf(paneId);
         if (pane == null || place == null) return;
+        // Only a move from another pane is a switch; focus given with none before is not.
+        boolean switching = mStack.focusedPaneId() != TilingStack.NO_PANE;
         if (isWorkspaceInFront() && pane.isPinned() && !place.equals(mStack.current())) {
             // A pinned Float of another place, used here: it is this Workspace's now, focused.
             int before = currentLevel();
             if (!mStack.movePane(paneId, mStack.current())) return;
-            mFocusMovingTouch = downTime;
+            if (switching) mFocusMovingTouch = downTime;
             if (currentLevel() != before) placeChanged();
             else focusChanged();
             return;
@@ -3085,7 +3087,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return;
         }
         if (mStack.focusPane(paneId)) {
-            mFocusMovingTouch = downTime;
+            if (switching) mFocusMovingTouch = downTime;
             focusChanged();
         }
     }
