@@ -707,6 +707,7 @@ dependencies = [
  "rustix",
  "wayland-client",
  "wayland-protocols",
+ "wayland-scanner",
 ]
 
 [[package]]

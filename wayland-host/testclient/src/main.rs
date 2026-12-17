@@ -8,6 +8,9 @@
 //! `--globals` lists the globals the compositor offers and exits. `--cursor NAME` asks, through
 //! wp_cursor_shape_v1, for the named cursor (text, pointer, ew-resize, wait, hidden...) each time
 //! the pointer enters the window.
+//!
+//! With TL_LENT=1 it draws into buffers the compositor lends (`tl_buffer_pool_v1`, XBGR8888)
+//! instead: a red left half, a blue right half and the white bar, so swapped channels show.
 
 use std::os::fd::{AsFd, OwnedFd};
 use std::time::Instant;
@@ -19,15 +22,35 @@ use wayland_client::{delegate_noop, Connection, Dispatch, QueueHandle};
 use wayland_protocols::xdg::decoration::zv1::client::{zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1};
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
 
-const BUFFERS: usize = 2;
+const BUFFERS: usize = 3;
+
+#[allow(clippy::all, non_upper_case_globals, non_camel_case_types, unused_imports, dead_code)]
+pub mod tlpool {
+    use wayland_client;
+    use wayland_client::protocol::*;
+    pub mod __interfaces {
+        use wayland_client::backend as wayland_backend;
+        use wayland_client::protocol::__interfaces::*;
+        wayland_scanner::generate_interfaces!("../protocols/tl-buffer-pool-v1.xml");
+    }
+    use self::__interfaces::*;
+    wayland_scanner::generate_client_code!("../protocols/tl-buffer-pool-v1.xml");
+}
+use tlpool::{tl_buffer_pool_v1, tl_pool_buffer_v1};
+use wayland_protocols::wp::linux_dmabuf::zv1::client::{zwp_linux_buffer_params_v1, zwp_linux_dmabuf_v1};
+
+const DRM_XBGR8888: u32 = u32::from_le_bytes(*b"XB24");
 const BAR_WIDTH: i32 = 24;
 const BAR_STEP: i32 = 6;
 
 struct Pool {
-    _fd: OwnedFd,
-    map: *mut u8,
-    len: usize,
-    pool: wl_shm_pool::WlShmPool,
+    _fds: Vec<OwnedFd>,
+    /// Each buffer's mapping and length.
+    maps: Vec<(*mut u8, usize)>,
+    /// Bytes per row.
+    stride: i32,
+    pool: Option<wl_shm_pool::WlShmPool>,
+    lent: Vec<tl_pool_buffer_v1::TlPoolBufferV1>,
     buffers: Vec<wl_buffer::WlBuffer>,
     busy: [bool; BUFFERS],
     width: i32,
@@ -39,9 +62,19 @@ impl Drop for Pool {
         for b in &self.buffers {
             b.destroy();
         }
-        self.pool.destroy();
-        unsafe {
-            let _ = rustix::mm::munmap(self.map as *mut _, self.len);
+        for l in &self.lent {
+            l.destroy();
+        }
+        if let Some(p) = &self.pool {
+            p.destroy();
+        }
+        let mut unmapped = std::collections::HashSet::new();
+        for &(map, len) in &self.maps {
+            if unmapped.insert(map as usize) {
+                unsafe {
+                    let _ = rustix::mm::munmap(map as *mut _, len);
+                }
+            }
         }
     }
 }
@@ -54,9 +87,13 @@ struct App {
     configured: bool,
     pending_size: (i32, i32),
     pool: Option<Pool>,
+    lender: Option<(tl_buffer_pool_v1::TlBufferPoolV1, zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1)>,
+    /// Answers to `allocate`: (fd, stride, size), None for failed.
+    answers: Vec<Option<(OwnedFd, u32, u32)>>,
     frame: u32,
     waiting_frame: bool,
     want_draw: bool,
+    resize_to: Option<(i32, i32)>,
     running: bool,
     fps_frames: u32,
     fps_since: Instant,
@@ -80,6 +117,49 @@ fn shm_fd(size: usize) -> std::io::Result<OwnedFd> {
 }
 
 impl App {
+    /// Lent buffers: asks for BUFFERS, waits for the answers, maps them and wraps each in a
+    /// wl_buffer. False when the compositor lent none (the shm pool is used).
+    fn make_lent_pool(&mut self, conn: &Connection, queue: &mut wayland_client::EventQueue<App>, width: i32, height: i32) -> bool {
+        let Some((lender, dmabuf)) = self.lender.clone() else { return false };
+        let qh = queue.handle();
+        let min_stride = width * 4;
+        self.answers.clear();
+        let lent: Vec<_> = (0..BUFFERS).map(|_| lender.allocate(width as u32, height as u32, DRM_XBGR8888, min_stride as u32, &qh, ())).collect();
+        let _ = conn.flush();
+        while self.answers.len() < BUFFERS {
+            if queue.blocking_dispatch(self).is_err() {
+                return false;
+            }
+        }
+        let answers: Vec<_> = self.answers.drain(..).collect();
+        if answers.iter().any(|a| a.is_none()) {
+            eprintln!("the compositor lent no buffer; drawing into shared memory");
+            lent.iter().for_each(|l| l.destroy());
+            return false;
+        }
+        let stride = answers[0].as_ref().map_or(min_stride, |a| a.1 as i32);
+        let mut fds = Vec::new();
+        let mut maps = Vec::new();
+        let mut buffers = Vec::new();
+        for (i, a) in answers.into_iter().enumerate() {
+            let (fd, got_stride, size) = a.expect("checked");
+            assert_eq!(got_stride as i32, stride, "stride");
+            let map = unsafe {
+                rustix::mm::mmap(std::ptr::null_mut(), size as usize, rustix::mm::ProtFlags::READ | rustix::mm::ProtFlags::WRITE, rustix::mm::MapFlags::SHARED, &fd, 0)
+                    .expect("mmap lent")
+            } as *mut u8;
+            let params = dmabuf.create_params(&qh, ());
+            params.add(fd.as_fd(), 0, 0, stride as u32, 0, 0);
+            buffers.push(params.create_immed(width, height, DRM_XBGR8888, zwp_linux_buffer_params_v1::Flags::empty(), &qh, i));
+            params.destroy();
+            maps.push((map, size as usize));
+            fds.push(fd);
+        }
+        println!("lent {BUFFERS} buffers of {width}x{height}, stride {stride}");
+        self.pool = Some(Pool { _fds: fds, maps, stride, pool: None, lent, buffers, busy: [false; BUFFERS], width, height });
+        true
+    }
+
     fn make_pool(&mut self, qh: &QueueHandle<App>, width: i32, height: i32) {
         self.pool = None;
         let frame_len = (width * height * 4) as usize;
@@ -102,7 +182,8 @@ impl App {
                 pool.create_buffer((i * frame_len) as i32, width, height, width * 4, wl_shm::Format::Argb8888, qh, i)
             })
             .collect();
-        self.pool = Some(Pool { _fd: fd, map, len, pool, buffers, busy: [false; BUFFERS], width, height });
+        let maps = (0..BUFFERS).map(|i| (unsafe { map.add(i * frame_len) }, len)).collect();
+        self.pool = Some(Pool { _fds: vec![fd], maps, stride: width * 4, pool: Some(pool), lent: Vec::new(), buffers, busy: [false; BUFFERS], width, height });
     }
 
     fn draw(&mut self, qh: &QueueHandle<App>) {
@@ -114,12 +195,21 @@ impl App {
         };
         self.want_draw = false;
         let (w, h) = (pool.width, pool.height);
-        let frame_len = (w * h) as usize;
-        let pixels = unsafe { std::slice::from_raw_parts_mut((pool.map as *mut u32).add(index * frame_len), frame_len) };
+        let pitch = (pool.stride / 4) as usize;
+        let lent = pool.pool.is_none();
+        let pixels = unsafe { std::slice::from_raw_parts_mut(pool.maps[index].0 as *mut u32, pitch * h as usize) };
         let bar_x = (self.frame as i32 * BAR_STEP) % w.max(1);
         let (band_top, band_bottom) = (h * 2 / 5, h * 3 / 5);
         for y in 0..h {
-            let row = &mut pixels[(y * w) as usize..((y + 1) * w) as usize];
+            let row = &mut pixels[y as usize * pitch..y as usize * pitch + w as usize];
+            if lent {
+                // XBGR8888: red is the low byte. Red left, blue right, the white bar.
+                for (x, px) in row.iter_mut().enumerate() {
+                    let x = x as i32;
+                    *px = if x >= bar_x && x < bar_x + BAR_WIDTH { 0xFFFF_FFFF } else if x < w / 2 { 0xFF00_00FF } else { 0xFFFF_0000 };
+                }
+                continue;
+            }
             let in_band = y >= band_top && y < band_bottom;
             for (x, px) in row.iter_mut().enumerate() {
                 let x = x as i32;
@@ -198,6 +288,12 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for App {
             let (w, h) = app.pending_size;
             let (w, h) = (if w > 0 { w } else { 480 }, if h > 0 { h } else { 320 });
             let resize = app.pool.as_ref().map(|p| (p.width, p.height)) != Some((w, h));
+            if resize && app.lender.is_some() {
+                // Lent buffers need a round trip: made in the main loop.
+                app.pool = None;
+                app.resize_to = Some((w, h));
+                return;
+            }
             if resize {
                 app.make_pool(qh, w, h);
             }
@@ -259,6 +355,18 @@ delegate_noop!(App: ignore wl_compositor::WlCompositor);
 delegate_noop!(App: ignore wl_surface::WlSurface);
 delegate_noop!(App: ignore wl_shm::WlShm);
 delegate_noop!(App: ignore wl_shm_pool::WlShmPool);
+delegate_noop!(App: ignore tl_buffer_pool_v1::TlBufferPoolV1);
+delegate_noop!(App: ignore zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1);
+delegate_noop!(App: ignore zwp_linux_buffer_params_v1::ZwpLinuxBufferParamsV1);
+
+impl Dispatch<tl_pool_buffer_v1::TlPoolBufferV1, ()> for App {
+    fn event(app: &mut Self, _: &tl_pool_buffer_v1::TlPoolBufferV1, event: tl_pool_buffer_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            tl_pool_buffer_v1::Event::Ready { fd, stride, size, .. } => app.answers.push(Some((fd, stride, size))),
+            tl_pool_buffer_v1::Event::Failed => app.answers.push(None),
+        }
+    }
+}
 delegate_noop!(App: ignore zxdg_decoration_manager_v1::ZxdgDecorationManagerV1);
 delegate_noop!(App: ignore zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1);
 
@@ -314,16 +422,34 @@ fn main() {
         configured: false,
         pending_size: (0, 0),
         pool: None,
+        lender: None,
+        answers: Vec::new(),
         frame: 0,
         waiting_frame: false,
         want_draw: false,
+        resize_to: None,
         running: true,
         fps_frames: 0,
         fps_since: Instant::now(),
         cursor,
     };
+    if std::env::var("TL_LENT").is_ok_and(|v| v == "1") {
+        let lender: Option<tl_buffer_pool_v1::TlBufferPoolV1> = globals.bind(&qh, 1..=1, ()).ok();
+        let dmabuf: Option<zwp_linux_dmabuf_v1::ZwpLinuxDmabufV1> = globals.bind(&qh, 3..=3, ()).ok();
+        match (lender, dmabuf) {
+            (Some(l), Some(d)) => app.lender = Some((l, d)),
+            _ => eprintln!("the compositor lends no buffers"),
+        }
+    }
     println!("{title}: connected");
     while app.running {
+        if let Some((w, h)) = app.resize_to.take() {
+            if !app.make_lent_pool(&conn, &mut queue, w, h) {
+                app.lender = None;
+                app.make_pool(&qh, w, h);
+            }
+            app.draw(&qh);
+        }
         if let Err(e) = queue.blocking_dispatch(&mut app) {
             eprintln!("dispatch: {e}");
             break;
