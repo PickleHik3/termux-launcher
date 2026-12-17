@@ -846,6 +846,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final int[] mOutlineAt = new int[2];
     @NonNull private final Outline mOutlineScratch = new Outline();
     @NonNull private final android.graphics.Rect mOutlineRect = new android.graphics.Rect();
+    @NonNull private final android.graphics.Rect mOutlineClip = new android.graphics.Rect();
+    @NonNull private final android.graphics.Rect mOutlineWhole = new android.graphics.Rect();
 
     /**
      * Writes where each window shown on the Workspaces stands on screen, tiled and floating, as
@@ -883,6 +885,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             radius = Math.max(0f, mOutlineScratch.getRadius());
         } else {
             mOutlineRect.set(0, 0, frame.getWidth(), frame.getHeight());
+        }
+        // Only what shows is a hole: a frame folded into a capsule shows nothing, a covered or
+        // pushed one only its clip. Cut square there, the clip's corner is no longer round.
+        if (frame.getClipBounds(mOutlineClip)) {
+            mOutlineWhole.set(mOutlineRect);
+            if (!mOutlineRect.intersect(mOutlineClip) || mOutlineRect.isEmpty()) return false;
+            if (!mOutlineRect.equals(mOutlineWhole)) radius = 0f;
         }
         float scaleX = 1f;
         float scaleY = 1f;

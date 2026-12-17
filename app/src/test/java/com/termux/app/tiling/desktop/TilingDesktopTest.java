@@ -498,6 +498,27 @@ public class TilingDesktopTest {
     }
 
     /**
+     * 12-17, pong: the capsules showed the wallpaper bare, the Dock beside them the Workspace's tint.
+     * A pane folded into a capsule shows nothing, yet stood in the tint as a hole where its frame
+     * lay, under the capsules: only what shows is a window the tint leaves out.
+     */
+    @Test public void aPaneFoldedIntoACapsuleIsNoHoleInTheWorkspacesTint() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        assertTrue("pane 1 folded away", frame(desktop, 1).hiddenByCover());
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        int count = desktop.windowOutlinesOnScreen(outlines);
+        int[] at = new int[2];
+        TilingDesktopView.PaneFrame shown = frame(desktop, 2);
+        shown.getLocationOnScreen(at);
+        assertEquals("only the shown pane is a hole", 1, count);
+        assertEquals("the hole ends where the shown pane does, above the capsules",
+            at[1] + shown.getHeight(), outlines[3], 1f);
+    }
+
+    /**
      * With the keyboard up and the panes shortened above it, the gap between them still drags,
      * from where it shows: the render once gave the page no edges while the keyboard was up, so
      * a finger on the gap did nothing.
