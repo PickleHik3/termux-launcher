@@ -425,6 +425,13 @@ public class WorkspaceGroundTest {
         assertEquals("behind Android's status bar", 0xFF00FF00, drawn.getPixel(50, 10));
         assertEquals("behind the Dock", 0xFF00FF00, drawn.getPixel(50, 190));
         assertEquals("the window itself shows its own glass", 0, alphaAt(drawn, 50, 90));
+        // Part way through a fade the glass shows at its alpha, still never under the window.
+        strip.setBareGlassAlpha(128);
+        Bitmap fading = draw();
+        assertTrue("half of it behind the status bar", Math.abs(alphaAt(fading, 50, 10) - 128) <= 2);
+        assertEquals("green, not something else", 0xFF, (fading.getPixel(50, 10) >> 8) & 0xFF);
+        assertEquals("none under the window", 0, alphaAt(fading, 50, 90));
+        strip.setBareGlassAlpha(255);
         strip.setBareGlass(null, 0, 0);
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
     }
@@ -449,6 +456,21 @@ public class WorkspaceGroundTest {
         int dark = strip.inkGround();
         strip.setBareGlass(new android.graphics.drawable.ColorDrawable(darkAt70), 10, 0xB3F0F0F0);
         assertNotEquals("a new tint on the same ground", dark, strip.inkGround());
+    }
+
+    @Test
+    public void aFrostBlurrierThanTheBareWindowReadsNoneOfItsTint() {
+        // Over a frost blurrier than the bare window, the window's glass is not drawn (the frost
+        // keeps its own): the ink there reads none of the glass's tint, as a clearer frost does.
+        strip.setStackPosition(1f, false);
+        strip.setStackGround(0);
+        strip.setStackBare(true);
+        int darkAt70 = 0xB3101010;
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(darkAt70), 10, darkAt70);
+        Rect statusBar = new Rect(40, 0, 60, 20);
+        assertEquals("a frost as clear as the window", darkAt70, strip.groundUnder(statusBar, 10));
+        assertEquals("a blurrier frost", 0, strip.groundUnder(statusBar, 30));
+        assertEquals("a blurrier bar", 0, strip.barGroundUnder(statusBar, 30));
     }
 
     @Test

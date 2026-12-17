@@ -3421,16 +3421,37 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * reduced motion, nor while a drop slides.
      */
     void armSplitSlide(int level, long opened) {
-        if (mMotionKind == StackMotion.Kind.FADE || !mSlides.isEmpty()) return;
+        if (mMotionKind == StackMotion.Kind.FADE) return;
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen || !page.isShown()) return;
-        mSlides.add(new LandingSlide(page, opened, mSlideHost, true));
+        Map<PaneFrame, float[]> from = null;
+        if (!mSlides.isEmpty()) {
+            // A split slide on this page turned back mid-way (the switch flipped again): the next
+            // goes on from where its frames stand. Any other slide running keeps this one off.
+            for (LandingSlide slide : mSlides) {
+                if (!slide.split() || slide.page != page || slide.recording()) return;
+            }
+            from = new HashMap<>();
+            for (LandingSlide slide : mSlides) {
+                slide.boxesNow(from);
+                slide.interrupt();
+            }
+            mSlides.clear();
+            // Every frame stands at its place for this render, before the keyboard's covers go on;
+            // the next slide boxes again, from where they stood, the frames it moves.
+            for (PaneFrame frame : from.keySet()) {
+                frame.clearDragBox();
+                frame.setContentShift(0f, 0f);
+            }
+        }
+        mSlides.add(new LandingSlide(page, opened, mSlideHost, true, from));
     }
 
     /** Told when a frame held by a split's motion has taken its new look (bare or framed). */
-    @Nullable private Runnable mSplitLanded;
+    @Nullable private java.util.function.ObjLongConsumer<PaneFrame> mSplitLanded;
 
-    void setSplitLanded(@Nullable Runnable landed) {
+    /** {@code landed} hears each frame (and its pane) that took its new look at the end of the motion. */
+    void setSplitLanded(@Nullable java.util.function.ObjLongConsumer<PaneFrame> landed) {
         mSplitLanded = landed;
     }
 
@@ -3783,10 +3804,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // A pane folded into a capsule keeps its size: only the one in front reaches under them.
                 int below = e.getKey() == belowPane ? belowPx : 0;
                 // A frame turning bare or framed in a split's motion keeps its look until it lands.
+                long pane = e.getKey();
                 if (slide != null && frame.mBare != wears && slide.holdBare(frame, () -> {
                     frame.setBare(wears, reachPx, below, history, line);
-                    Runnable landed = mSplitLanded;
-                    if (landed != null) landed.run();
+                    java.util.function.ObjLongConsumer<PaneFrame> landed = mSplitLanded;
+                    if (landed != null) landed.accept(frame, pane);
                 })) continue;
                 frame.setBare(wears, reachPx, below, history, line);
             }
@@ -5692,6 +5714,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             invalidateOutline();
             invalidate();
             haloMoved();
+        }
+
+        /** How far what the frame holds is shifted now ({@link #setContentShift}), into {@code out} (x, y). */
+        void contentShift(@NonNull float[] out) {
+            View child = getChildCount() > 0 ? getChildAt(0) : null;
+            out[0] = child == null ? 0f : child.getTranslationX();
+            out[1] = child == null ? 0f : child.getTranslationY();
         }
 
         /** Shifts what the frame holds by ({@code dx}, {@code dy}), render only, nothing laid out; 0, 0 puts it back. */

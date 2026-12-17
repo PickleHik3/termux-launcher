@@ -92,10 +92,61 @@ final class LandingSlide {
     }
 
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split) {
+        this(page, carried, host, split, null);
+    }
+
+    /**
+     * {@code from}: where a split slide turned back mid-way left each frame ({@link #boxesNow}), so
+     * this one goes on from there; null starts every frame where it is laid out.
+     */
+    LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split,
+                 @Nullable Map<TilingDesktopView.PaneFrame, float[]> from) {
         this.page = page;
         mCarried = carried;
         mHost = host;
         mSplit = split;
+        mFrom = from;
+    }
+
+    /** {@link #LandingSlide(TilingDesktopView.Page, long, Host, boolean, Map)}'s {@code from}. */
+    @Nullable private final Map<TilingDesktopView.PaneFrame, float[]> mFrom;
+    /** How far the slide has gone, 0..1, as last stepped. */
+    private float mT;
+
+    /**
+     * Each sliding frame's box as it stands now (left, top, width, height, on the page) and its
+     * text's shift (x, y), into {@code into}: what a slide that turns this one back starts from.
+     */
+    void boxesNow(@NonNull Map<TilingDesktopView.PaneFrame, float[]> into) {
+        for (int i = 0; i < mFrames.size(); i++) {
+            TilingDesktopView.PaneFrame frame = mFrames.get(i);
+            float[] r = mRects.get(i);
+            float left = r[0] + (r[4] - r[0]) * mT;
+            float top = r[1] + (r[5] - r[1]) * mT;
+            float[] shift = new float[2];
+            frame.contentShift(shift);
+            into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
+                shift[0], shift[1]});
+        }
+    }
+
+    /**
+     * Turned back by the next split slide on the page: stops where it stands, every frame left in
+     * its box, laid out as it was and wearing its look; the next slide takes them from there, and
+     * the next render asks for each frame's look again.
+     */
+    void interrupt() {
+        if (mEnded) return;
+        mEnded = true;
+        page.removeCallbacks(mBackstop);
+        ValueAnimator slide = mAnimator;
+        mAnimator = null;
+        if (slide != null) {
+            slide.removeAllListeners();
+            slide.removeAllUpdateListeners();
+            slide.cancel();
+        }
+        mBareAtEnd.clear();
     }
 
     /** Whether this slide moves a window turning bare or split, not a drop. */
@@ -173,7 +224,7 @@ final class LandingSlide {
             return;
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
-        float[] r = new float[10];
+        float[] r = new float[12];
         // The carried pane starts where it is laid out until start() gives it the pill.
         r[0] = params.leftMargin;
         r[1] = params.topMargin;
@@ -185,9 +236,20 @@ final class LandingSlide {
         r[7] = target.bottom - target.top;
         r[8] = params.leftMargin;
         r[9] = params.topMargin;
+        // Turned back mid-way: from where the last slide left it, its text where it stood.
+        float[] from = mFrom == null ? null : mFrom.get(frame);
+        if (from != null) {
+            r[0] = from[0];
+            r[1] = from[1];
+            r[2] = from[2];
+            r[3] = from[3];
+            r[10] = from[4];
+            r[11] = from[5];
+        }
         if (!carried && Math.abs(r[0] - r[4]) < 0.5f && Math.abs(r[1] - r[5]) < 0.5f && Math.abs(r[2] - r[6]) < 0.5f
             && Math.abs(r[3] - r[7]) < 0.5f) {
             frame.place(target);
+            if (from != null) frame.setContentShift(0f, 0f);
             return;
         }
         mFrames.add(frame);
@@ -338,6 +400,7 @@ final class LandingSlide {
     }
 
     private void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
+        mT = t;
         float left = r[0] + (r[4] - r[0]) * t;
         float top = r[1] + (r[5] - r[1]) * t;
         float width = r[2] + (r[6] - r[2]) * t;
@@ -345,6 +408,8 @@ final class LandingSlide {
         frame.setDragBox(left - r[8], top - r[9], width, height);
         // A split holds the text where it stood while the window forms round it. A frame still
         // bare does not: its pane draws its glass, and held back it would leave the box's edge bare.
-        if (mSplit && frame != mCarriedFrame && !frame.bare()) frame.setContentShift(r[0] - left, r[1] - top);
+        if (mSplit && frame != mCarriedFrame && !frame.bare()) {
+            frame.setContentShift(r[0] - left + r[10], r[1] - top + r[11]);
+        }
     }
 }

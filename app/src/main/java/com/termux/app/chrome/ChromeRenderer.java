@@ -173,6 +173,20 @@ public final class ChromeRenderer {
         }
 
         /**
+         * {@link #groundUnder} as a glass blurred at {@code glassBlurDp} shows it: around a bare
+         * window, a stored glass blurrier than the window's keeps its own frost and lays none of
+         * the window's tint. The default is {@link #groundUnder}.
+         */
+        default int groundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+            return groundUnder(screenRect);
+        }
+
+        /** {@link #barGroundUnder} as a bar's glass blurred at {@code glassBlurDp} shows it. */
+        default int barGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+            return barGroundUnder(screenRect);
+        }
+
+        /**
          * {@link #groundUnder} as the ground strip itself draws it, each Workspace window a hole in
          * the Wallpaper tint: the ground under something that stands inside a window (a pane's
          * floor and veil) or straight on the wallpaper, not on a glass. The default is

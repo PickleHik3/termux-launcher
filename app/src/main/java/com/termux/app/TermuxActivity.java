@@ -2111,10 +2111,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int barGroundUnder(@NonNull Rect screenRect) {
+            return barGroundUnder(screenRect, 0);
+        }
+
+        @Override public int groundUnder(@NonNull Rect screenRect, int glassBlurDp) {
             com.termux.app.chrome.GroundStripView strip = mGroundStrip;
             if (strip == null || strip.getVisibility() != View.VISIBLE)
                 return groundUnderRect(screenRect, false);
-            return strip.barGroundUnder(screenRect);
+            return strip.groundUnder(screenRect, seenBlurDp(glassBlurDp));
+        }
+
+        @Override public int barGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
+            com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+            if (strip == null || strip.getVisibility() != View.VISIBLE)
+                return groundUnderRect(screenRect, false);
+            return strip.barGroundUnder(screenRect, seenBlurDp(glassBlurDp));
+        }
+
+        /**
+         * The blur a glass sees the ground strip through: a Live picture records the strip, a bare
+         * window's glass included, at any blur of its own; a stored one is blurred as it is.
+         */
+        private int seenBlurDp(int glassBlurDp) {
+            return mLiveBlur ? 0 : glassBlurDp;
         }
 
         @Override public boolean barShowsLighterTint() {
@@ -5214,6 +5233,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (live != mLiveBlur) {
             mLiveBlur = live;
             syncTopRowShowsHistory();
+            // A Live picture sees a bare window's tint at any blur: the ink is read again.
+            syncGroundInk();
             // Off: every live layer goes now; the pass below puts the stored frames back up.
             if (!live && mLiveBackdrop != null) mLiveBackdrop.releaseAll();
         }
@@ -5902,6 +5923,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mGroundGlassPane;
     private int mGroundCanvasTint = Color.TRANSPARENT;
     private int mGroundInkKey;
+    /** The bare window's glass Blur and the Live switch, as {@link #syncGroundInk} last keyed them. */
+    private int mGroundInkBareBlurDp;
+    private boolean mGroundInkLive;
 
     /**
      * The page kinds the ground strip reads, one per cell in cell order, through the wall's
@@ -6033,8 +6057,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int key = com.termux.app.chrome.WorkspaceGround.over(
             share >= 1f ? strip.inkGround() : 0,
             com.termux.app.chrome.GlassGround.faded(mGroundScratch[current], strip.pageAlpha()));
-        if (key != mGroundInkKey) {
+        // Which glasses see the bare window's tint moves with its Blur and the Live switch (a Live
+        // picture sees it at any blur); the bars' and the Dock's blur change in the editor, whose
+        // redress drops the ink's answers itself.
+        int bareBlur = strip.bareGlassBlurDp();
+        if (key != mGroundInkKey || bareBlur != mGroundInkBareBlurDp || mLiveBlur != mGroundInkLive) {
             mGroundInkKey = key;
+            mGroundInkBareBlurDp = bareBlur;
+            mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
         }
     }
@@ -6123,14 +6153,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #wearBareGroundOn}'s.
      */
     private void fadeBareGround(@NonNull com.termux.app.chrome.GroundStripView strip, boolean in) {
-        endBareFade();
+        // A fade still running is turned back where it stands: the next goes on from there, as
+        // the window's frames go on from where the turned-back slide left them.
+        boolean turnedBack = cancelBareFade();
         int from = strip.stackGround();
         com.termux.app.tiling.desktop.BareGround bare = mBareGround;
         int to = in && bare != null ? bare.ground : resolveWallpaperBackdropDimColor();
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
+        int glassFrom = turnedBack ? strip.bareGlassAlpha() : (in ? 0 : 255);
         if (in) dressBareGlass(strip);
-        strip.setBareGlassAlpha(in ? 0 : 255);
-        // The bars go on from where they stand: a fade cut short by the next does not flash them.
+        strip.setBareGlassAlpha(glassFrom);
+        int glassTo = in ? 255 : 0;
         float barsFrom = strip.stackBareAmount();
         float barsTo = in ? 1f : 0f;
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
@@ -6140,7 +6173,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
-            strip.setBareGlassAlpha(Math.round(255f * (in ? t : 1f - t)));
+            strip.setBareGlassAlpha(Math.round(glassFrom + (glassTo - glassFrom) * t));
             // The bars across the top lay the ground whole for a bare window, lighter otherwise.
             strip.setStackBareAmount(barsFrom + (barsTo - barsFrom) * t);
         });
@@ -6161,6 +6194,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void endBareFade() {
         android.animation.ValueAnimator fade = mBareFade;
         if (fade != null) fade.end();
+    }
+
+    /** A fade still running stops where it stands, its end not worn; true when one was. */
+    private boolean cancelBareFade() {
+        android.animation.ValueAnimator fade = mBareFade;
+        if (fade == null) return false;
+        mBareFade = null;
+        fade.cancel();
+        return true;
     }
 
     /**
