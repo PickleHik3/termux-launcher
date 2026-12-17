@@ -112,6 +112,14 @@ struct Buffers {
     frames: FramePool,
 }
 
+/// Whether the parent window's size must be asked again for the frame about to be shown: never
+/// asked yet (`dest` is 0x0), or the frame's size changed. The launcher demotes a window before it
+/// moves or resizes and every promotion makes a new SurfaceView and layer, so the parent's size is
+/// fixed for a layer's life; a new frame size is the cheap sign that the window changed anyway.
+fn must_read_dest(dest: (i32, i32), buffers: Option<(i32, i32)>, size: (i32, i32)) -> bool {
+    dest == (0, 0) || buffers != Some(size)
+}
+
 pub struct OwnLayer {
     /// The launcher's SurfaceView Surface: the layer's parent, and the size it fills.
     parent: NativeWindow,
@@ -205,6 +213,7 @@ impl OwnLayer {
     ) -> Result<PostTiming, LayerError> {
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
+        let reread = must_read_dest(self.dest, self.buffers.as_ref().map(|b| b.frames.size()), size);
         if !self.ensure_buffers(n, size) {
             return Err(LayerError::Alloc);
         }
@@ -236,8 +245,13 @@ impl OwnLayer {
         unsafe { (n.buffer_unlock)(b.handles[slot], &mut acquire) };
 
         let _span = TraceSection::begin(b"Wl.post\0");
-        // SAFETY: the parent window is live.
-        let dest = unsafe { ((n.window_width)(self.parent.ptr()).max(1), (n.window_height)(self.parent.ptr()).max(1)) };
+        // Each query is a round trip to the system: ask only when the answer can have changed.
+        let dest = if reread {
+            // SAFETY: the parent window is live.
+            unsafe { ((n.window_width)(self.parent.ptr()).max(1), (n.window_height)(self.parent.ptr()).max(1)) }
+        } else {
+            self.dest
+        };
         shared.slots[slot].free.store(false, Ordering::Release);
         let done = Box::new(Done { shared: shared.clone(), generation: shared.generation.load(Ordering::Acquire), previous });
         // SAFETY: a fresh transaction on this layer's live control and buffer; the completion
