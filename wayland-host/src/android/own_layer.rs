@@ -9,7 +9,7 @@
 //! that replaced it, with a fence the next write waits on.
 //!
 //! A window whose client draws into buffers the host lent it (`host_buffers`) shows those on the
-//! layer as they are (`present_lent`): no copy, and the layer's own buffers are freed. A lent
+//! layer as they are (`present_lent`): no copy, and the layer's own buffers are freed once lent frames run unbroken. A lent
 //! buffer goes back to the client only after the display's previous-release fence for it fires
 //! (`LentHolds`).
 //!
@@ -323,7 +323,7 @@ impl OwnLayer {
 impl OwnLayer {
     /// Shows a lent buffer as it is: no copy. `id` is its dma-buf inode and `bytes` what it
     /// weighs; the buffer stays the display's until `reap` hears it was let go. The layer's own
-    /// buffers are not needed while the client's are shown: they are freed.
+    /// buffers are not needed while the client's are shown: they are freed after  lent frames in a row.
     pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, size: (i32, i32), bytes: u64, opaque: bool, damage: Option<Rect>) -> Result<PostTiming, LayerError> {
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
