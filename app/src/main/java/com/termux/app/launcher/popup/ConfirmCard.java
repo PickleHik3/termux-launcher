@@ -86,30 +86,7 @@ public final class ConfirmCard {
         boolean layered = PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(mOwner));
         ViewGroup host = layered
             ? WindowLayers.host(mOwner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
-        View frame = host != null ? host : mOwner.getRootView();
-        Rect viewport = new Rect();
-        int[] origin = new int[2];
-        if (host != null) host.getLocationInWindow(origin);
-        else frame.getLocationOnScreen(origin);
-        viewport.set(origin[0], origin[1], origin[0] + frame.getWidth(), origin[1] + frame.getHeight());
-        if (viewport.isEmpty()) {
-            viewport.set(0, 0, context.getResources().getDisplayMetrics().widthPixels,
-                context.getResources().getDisplayMetrics().heightPixels);
-        }
-        // The system bars stay clear.
-        WindowInsets insets = mOwner.getRootWindowInsets();
-        if (insets != null) {
-            viewport.top = Math.max(viewport.top, insets.getStableInsetTop());
-            viewport.bottom = Math.min(viewport.bottom,
-                Math.max(viewport.top, viewport.bottom - insets.getStableInsetBottom()));
-        }
-        // The phone's keyboard covers the window without shrinking it: the card stands above it.
-        if (host != null) {
-            int imeTop = LayerPopups.imeTopInWindow(mOwner);
-            if (imeTop != Integer.MAX_VALUE) {
-                viewport.bottom = Math.max(viewport.top, Math.min(viewport.bottom, imeTop));
-            }
-        }
+        Rect viewport = viewport(host);
 
         int edge = Math.round(EDGE_DP * density);
         int width = Math.min(Math.round(MAX_WIDTH_DP * density), Math.max(0, viewport.width() - 2 * edge));
@@ -175,7 +152,49 @@ public final class ConfirmCard {
             }
         }
         int[] at = place(width, height, target, viewport, edge);
+        if (popup instanceof LayerPopupWindow) {
+            // The phone's keyboard rising or going while the card is up: it stands again against
+            // the frame the keyboard leaves, back over its window once the keyboard has gone.
+            final Rect over0 = target;
+            ((LayerPopupWindow) popup).setOnImeMoved(() -> {
+                if (mPopup != popup) return;
+                int[] again = place(width, height, over0, viewport(host), edge);
+                popup.update(again[0], again[1], -1, -1);
+            });
+        }
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.LEFT, at[0], at[1]);
+    }
+
+    /**
+     * The room a card has: {@code host} (the popups' layer, window coordinates) or the screen,
+     * less the system bars and, in the layer, the phone's keyboard, which covers the window
+     * without shrinking it.
+     */
+    @NonNull
+    private Rect viewport(@Nullable ViewGroup host) {
+        View frame = host != null ? host : mOwner.getRootView();
+        Rect viewport = new Rect();
+        int[] origin = new int[2];
+        if (host != null) host.getLocationInWindow(origin);
+        else frame.getLocationOnScreen(origin);
+        viewport.set(origin[0], origin[1], origin[0] + frame.getWidth(), origin[1] + frame.getHeight());
+        if (viewport.isEmpty()) {
+            viewport.set(0, 0, mOwner.getResources().getDisplayMetrics().widthPixels,
+                mOwner.getResources().getDisplayMetrics().heightPixels);
+        }
+        WindowInsets insets = mOwner.getRootWindowInsets();
+        if (insets != null) {
+            viewport.top = Math.max(viewport.top, insets.getStableInsetTop());
+            viewport.bottom = Math.min(viewport.bottom,
+                Math.max(viewport.top, viewport.bottom - insets.getStableInsetBottom()));
+        }
+        if (host != null) {
+            int imeTop = LayerPopups.imeTopInWindow(mOwner);
+            if (imeTop != Integer.MAX_VALUE) {
+                viewport.bottom = Math.max(viewport.top, Math.min(viewport.bottom, imeTop));
+            }
+        }
+        return viewport;
     }
 
     /**
