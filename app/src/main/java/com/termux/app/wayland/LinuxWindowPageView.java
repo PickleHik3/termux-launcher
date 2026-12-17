@@ -217,7 +217,8 @@ public final class LinuxWindowPageView extends PaneContentFrame
      * clipping to its shape meanwhile. Lays out on a change, so never called from a draw.
      */
     void setLayerCornerMask(boolean on) {
-        boolean want = on && cornerMaskReady();
+        // Square, there are no corners to paint: a mask of radius 0 would be a whole glass slab.
+        boolean want = on && cornerMaskReady() && layerCornerRadiusPx() > 0f;
         if (want == layerMask) return;
         layerMask = want;
         if (!embedded && !bare) setPaneShape(radiusPx, !want);

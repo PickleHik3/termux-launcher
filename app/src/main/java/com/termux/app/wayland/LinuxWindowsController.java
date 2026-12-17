@@ -1417,8 +1417,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             LinuxWindowPageView tp = w == null ? null : tilePage(w);
             LinuxLayerFrame frame = tp == null ? null : frameOf(tp);
             if (frame != null) {
-                // A tile: its frame paints the wall into its corners, when it can.
-                if (on && frame.layerCornerMaskRefusal() == null && tp.frameCornerMaskNo() == null) {
+                // A tile: its frame paints the wall into its corners, when it can. A square frame
+                // (a bare window) has none to paint: a mask of radius 0 is a whole glass slab.
+                if (on && frame.layerCornerRadiusPx() > 0f && frame.layerCornerMaskRefusal() == null
+                    && tp.frameCornerMaskNo() == null) {
                     maskedFrames.put(id, frame);
                     frame.setLayerCornerMask(tp.frameCornerMask(frame.layerCornerRadiusPx()));
                 }
