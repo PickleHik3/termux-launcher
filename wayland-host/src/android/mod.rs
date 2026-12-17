@@ -521,6 +521,22 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetCopyLog<
     host::COPY_LOG.store(on != JNI_FALSE, Ordering::Relaxed);
 }
 
+/// Debug: writes the lent-frames check line of the newest window of `app_id` to `path`. The
+/// service has checked that the path is inside the app's data directory.
+#[no_mangle]
+pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeLentCheck<'l>(
+    mut env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    app_id: JString<'l>,
+    path: JString<'l>,
+) {
+    guarded("nativeLentCheck", (), || {
+        if let (Some(app_id), Some(path)) = (java_string(&mut env, &app_id), java_string(&mut env, &path)) {
+            send(Command::LentCheck { app_id, path });
+        }
+    })
+}
+
 /// Debug: writes what window `id` shows as a PNG to `path`. The service has checked that the
 /// path is inside the app's data directory.
 #[no_mangle]

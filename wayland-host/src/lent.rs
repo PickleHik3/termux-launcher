@@ -251,6 +251,22 @@ const CHECK_QUADRANTS: [(&str, [u8; 3]); 4] = [
 /// How far a channel may be from the drawn value (a display path may dither).
 const CHECK_TOLERANCE: u8 = 16;
 
+/// The one line the launcher reads for a lent-frames check: `posts=N lent=M pattern=ok|bad:<why>`,
+/// or `window=none` when no window has the app id.
+pub fn check_line(window: Option<(u64, u64, Result<(), String>)>) -> String {
+    match window {
+        None => "window=none\n".to_string(),
+        Some((posts, lent, verdict)) => {
+            let pattern = match verdict {
+                Ok(()) => "ok".to_string(),
+                // One line, one word per field: the reader splits on spaces.
+                Err(e) => format!("bad:{}", e.split_whitespace().collect::<Vec<_>>().join("_")),
+            };
+            format!("posts={posts} lent={lent} pattern={pattern}\n")
+        }
+    }
+}
+
 /// Whether `rgba` (`w` x `h`, rows top down, 4 bytes a pixel, `stride` bytes a row) is the
 /// picture `tl-gl-check` draws; the error names the first place it is not.
 pub fn check_pattern(rgba: &[u8], stride: usize, w: usize, h: usize) -> Result<(), String> {
@@ -267,7 +283,7 @@ pub fn check_pattern(rgba: &[u8], stride: usize, w: usize, h: usize) -> Result<(
     };
     let near = |got: [u8; 3], want: [u8; 3]| got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= CHECK_TOLERANCE);
     let quadrant = |x: usize, y: usize| usize::from(x >= left) + 2 * usize::from(y >= top);
-    let mut check = |x: usize, y: usize| -> Result<(), String> {
+    let check = |x: usize, y: usize| -> Result<(), String> {
         let (name, want) = CHECK_QUADRANTS[quadrant(x, y)];
         let got = at(x, y);
         if near(got, want) {
@@ -465,6 +481,14 @@ mod tests {
             }
         }
         rgba
+    }
+
+    #[test]
+    fn the_check_line_is_one_line_of_words() {
+        assert_eq!(check_line(None), "window=none\n");
+        assert_eq!(check_line(Some((2143, 2100, Ok(())))), "posts=2143 lent=2100 pattern=ok\n");
+        let bad = check_line(Some((5, 0, Err("top left is\nwrong".to_string()))));
+        assert_eq!(bad, "posts=5 lent=0 pattern=bad:top_left_is_wrong\n");
     }
 
     #[test]
