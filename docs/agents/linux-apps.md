@@ -107,8 +107,11 @@ host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a w
 layer shows them without a copy. How to tell, in `logcat -s TLWayland`:
 
 - `host buffers: lent WxH stride S (N lent)`: one line per swapchain image;
-  `toplevel <id>: kind=lent ... (no copy)`: the window's frames are lent buffers. A lent window
-  off its layer logs `kind=lent` too (read through the lock) and has host copy lines.
+  `toplevel <id>: kind=lent ...`: the window's frames are lent buffers, logged once per window by
+  its first lent frame. That frame is copied (a window starts on its view and is promoted after
+  its dwell), so the line never says whether frames are shown with no copy: in a trace, lent
+  frames on the layer are `Wl.postLent`, copied ones `Wl.copy`. (The `(no copy)` form of the line
+  is written only when a window's first lent frame is already on its layer.)
 - `host buffers: no WxH buffer (<why>)`: the host refused and the client keeps its own buffers
   (`kind=dmabuf` or `shm`). The reasons: `format`, `size`, `unsupported`, `no dmabuf` (the
   emulators' gralloc), `stride`, `budget`.
@@ -140,7 +143,7 @@ with 18 lent). With no Linux window open the count is 0.
   the hardware buffer itself. Checked only by a tester's phone: there is no Mali device here.
 - **Never lent:** virgl (`wl_shm` frames), software (llvmpipe), X11 apps through Xwayland, and any
   app with `TL_NO_HOST_BUFFERS=1`.
-- **Lent but still copied** (read through the lock, logged `kind=lent` without `(no copy)`): a
+- **Lent but still copied** (read through the lock: `Wl.copy` in a trace, not `Wl.postLent`): a
   window off its layer or moving, one with subsurfaces or popups, a viewport or a crop, frames over
   the window's size limit, and every window below Android 12.
 - The Mali plan also needs the launcher to give **Phone's Vulkan** apps the add-on overlay and

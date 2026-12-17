@@ -37,9 +37,10 @@ Two things limit who gets it:
 
 - **Adreno: on for every Turnip Adreno, proven per phone.** No model list. The GPU benchmark's
   windowed pass checks, on the phone itself, that the **Adreno driver** profile's frames reach the
-  screen with no copy (the host's `(no copy)` line, `Wl.postLent`; not `kind=lent`, which a lent
-  window off its layer logs too while it is copied) and look right, and only then does the Graphics acceleration page recommend it as the
-  battery choice. A phone that fails keeps the copy path, as every refusal in ADR 0059 already
+  screen with no copy (frames the host posts with `Wl.postLent`, counted per window and read
+  through the launcher; not the log, whose `kind=lent` line is written once per window, by its
+  first lent frame, which is copied while the window waits to be promoted) and look right, and
+  only then does the Graphics acceleration page recommend it as the battery choice. A phone that fails keeps the copy path, as every refusal in ADR 0059 already
   does; nothing needs turning off.
 - **Mali: tlstore builds the wrapper.** tlstore builds `vulkan-wrapper-android` from source on
   the same Mesa as the add-on (26.3.1) with the WSI patch, and the wrapper imports a lent buffer
