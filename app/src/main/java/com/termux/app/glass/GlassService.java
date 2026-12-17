@@ -94,6 +94,29 @@ public final class GlassService {
     @Nullable private BroadcastReceiver mPowerSave;
     private boolean mLiveHeld;
 
+    /**
+     * The ink text on raised glass wears where it stands: {@code themeInk} where it reads on the
+     * face that glass shows at {@code screenRect} (the wallpaper there under a fill of
+     * {@code tintRgb} at {@code opacity}, 0..1), else the nearest tone that does, held to the
+     * user's Contrast.
+     */
+    public interface InkSource {
+        int inkAt(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb, int themeInk);
+    }
+
+    @Nullable private InkSource mInkSource;
+
+    /** Where popups in this window learn their ink ({@link InkSource}); null for none. */
+    public void setInkSource(@Nullable InkSource source) {
+        mInkSource = source;
+    }
+
+    /** The window's {@link InkSource}; null while none is set. */
+    @Nullable
+    public InkSource inkSource() {
+        return mInkSource;
+    }
+
     /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */
     public static void install(@NonNull View decor, @Nullable GlassService service) {
         decor.setTag(R.id.glass_service, service);

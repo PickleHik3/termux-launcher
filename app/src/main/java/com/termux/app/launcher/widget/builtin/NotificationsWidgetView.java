@@ -399,6 +399,9 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                 new com.termux.app.launcher.popup.PopupGlass(context, this, look,
                     com.termux.app.launcher.popup.PopupGlassPolicy.kind(layered,
                         look.blurDp));
+            // The widget's own tones are its theme's inks here.
+            glass.alsoInk(s.onSurface);
+            glass.alsoInk(s.onSurfaceVariant);
             row.setBackground(null);
             row.setElevation(0f);
             glass.root().setElevation(s.dp(6));

@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -151,6 +152,18 @@ public final class PopupGlass {
     private boolean mLive;
     /** Whether the fill stands over what is really beneath with no picture ({@link PopupGlassPolicy.Kind#CLEAR}). */
     private final boolean mClear;
+    /**
+     * The theme's inks the popup's text and monochrome glyphs are drawn in (the surface's and its
+     * variant's, and any {@link #alsoInk}), and what each is worn as where the popup stands now.
+     */
+    @NonNull private int[] mThemeInks;
+    @NonNull private int[] mInks;
+    @NonNull private int[] mNextInks;
+    /** Another view whose text stands on this glass, beside the slab ({@link #inkOver}). */
+    @Nullable private View mInkRoot;
+    @Nullable private Runnable mOnInk;
+    @NonNull private final int[] mInkAt = new int[2];
+    @NonNull private final android.graphics.Rect mInkRect = new android.graphics.Rect();
 
     /**
      * @param anchor   a view in the launcher's window, through which the slab finds the recorder
@@ -231,6 +244,42 @@ public final class PopupGlass {
                 M3.STATE_DRAGGED))));
         mRoot.setForeground(rim);
         mRoot.mLayers = mRoot.getChildCount();
+        mThemeInks = new int[] {M3.onSurface(context), M3.onSurfaceVariant(context)};
+        mInks = mThemeInks.clone();
+        mNextInks = new int[mThemeInks.length];
+    }
+
+    /**
+     * {@code themeInk} as the popup's text wears it where the popup stands: itself where it reads on
+     * the face the glass shows, else the nearest tone that does ({@link
+     * com.termux.app.glass.GlassService.InkSource}). Its own alpha kept.
+     */
+    public int ink(int themeInk) {
+        for (int i = 0; i < mThemeInks.length; i++) {
+            if (sameRgb(mThemeInks[i], themeInk)) return withAlphaOf(mInks[i], themeInk);
+        }
+        return themeInk;
+    }
+
+    /** Told when {@link #ink} changes its answer (the popup was placed, or its picture came or went). */
+    public void setOnInkChanged(@Nullable Runnable onInk) {
+        mOnInk = onInk;
+    }
+
+    /** {@code themeInk} too is the theme's ink here (a widget's own tones), re-inked as the others. */
+    public void alsoInk(int themeInk) {
+        if (indexOfRgb(themeInk) >= 0) return;
+        int n = mThemeInks.length;
+        mThemeInks = java.util.Arrays.copyOf(mThemeInks, n + 1);
+        mThemeInks[n] = themeInk;
+        mInks = java.util.Arrays.copyOf(mInks, n + 1);
+        mInks[n] = themeInk;
+        mNextInks = new int[n + 1];
+    }
+
+    /** {@code root}'s text stands on this glass too, though it is not in the slab (a card's content). */
+    public void inkOver(@Nullable View root) {
+        mInkRoot = root;
     }
 
     /** The slab: the caller's content goes in after its layers. */
@@ -258,6 +307,7 @@ public final class PopupGlass {
     private void setLive(boolean live) {
         mLive = live;
         refill();
+        reink();
     }
 
     private void refill() {
@@ -280,9 +330,164 @@ public final class PopupGlass {
         }
         int opacity = PopupGlassPolicy.fillFloorPercent(
             PopupGlassPolicy.standsOnGlass(mAnchorLayer, under), mLook.opacityPercent);
-        if (opacity == mOpacity) return;
-        mOpacity = opacity;
-        refill();
+        if (opacity != mOpacity) {
+            mOpacity = opacity;
+            refill();
+        }
+        reink();
+    }
+
+    /**
+     * Learns the inks where the slab stands, on the face its fill shows, and re-inks the text and
+     * monochrome glyphs drawn in the theme's inks: colours only, so nothing asks for a layout.
+     * Run when the slab is placed and when its picture comes or goes, never per frame.
+     */
+    private void reink() {
+        if (!mRoot.isAttachedToWindow() || mRoot.getWidth() <= 0 || mRoot.getHeight() <= 0) return;
+        com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mRoot);
+        com.termux.app.glass.GlassService.InkSource source = glass == null ? null : glass.inkSource();
+        // The solid card is the theme's own surface: its inks read there as they are.
+        boolean showsThrough = mLive || mClear;
+        if (source != null && showsThrough) {
+            mRoot.getLocationOnScreen(mInkAt);
+            mInkRect.set(mInkAt[0], mInkAt[1], mInkAt[0] + mRoot.getWidth(), mInkAt[1] + mRoot.getHeight());
+        }
+        boolean adapted = false;
+        for (int i = 0; i < mThemeInks.length; i++) {
+            int theme = mThemeInks[i];
+            mNextInks[i] = source == null || !showsThrough ? theme : withAlphaOf(source.inkAt(mInkRect,
+                mOpacity / 100f, mLook.tintRgb, theme | 0xFF000000), theme);
+            adapted |= mNextInks[i] != theme;
+        }
+        boolean changed = !java.util.Arrays.equals(mNextInks, mInks);
+        // Text added since keeps the theme's inks until the next pass, which these cover.
+        if (!changed && !adapted) return;
+        System.arraycopy(mNextInks, 0, mInks, 0, mInks.length);
+        for (int i = mRoot.mLayers; i < mRoot.getChildCount(); i++) reinkTree(mRoot.getChildAt(i));
+        if (mInkRoot != null) reinkTree(mInkRoot);
+        if (changed && mOnInk != null) mOnInk.run();
+    }
+
+    /** A view's colours as its owner set them, before this glass re-inked them. */
+    private static final class Original {
+        @Nullable ColorStateList text;
+        @Nullable ColorStateList hint;
+        @Nullable ColorStateList image;
+        /** What this glass last set, to tell the owner's own later change from it. */
+        @Nullable ColorStateList textSet;
+        @Nullable ColorStateList hintSet;
+        @Nullable ColorStateList imageSet;
+        boolean compoundSet;
+    }
+
+    private void reinkTree(@NonNull View view) {
+        if (view == mRoot) {
+            for (int i = mRoot.mLayers; i < mRoot.getChildCount(); i++) reinkTree(mRoot.getChildAt(i));
+            return;
+        }
+        if (view instanceof TextView) reinkText((TextView) view);
+        else if (view instanceof ImageView) reinkImage((ImageView) view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) reinkTree(group.getChildAt(i));
+        }
+    }
+
+    @NonNull
+    private static Original originalOf(@NonNull View view) {
+        Object tag = view.getTag(com.termux.R.id.popup_ink_original);
+        if (tag instanceof Original) return (Original) tag;
+        Original original = new Original();
+        view.setTag(com.termux.R.id.popup_ink_original, original);
+        return original;
+    }
+
+    private void reinkText(@NonNull TextView text) {
+        ColorStateList now = text.getTextColors();
+        Object tag = text.getTag(com.termux.R.id.popup_ink_original);
+        Original original = tag instanceof Original ? (Original) tag : null;
+        if (original == null && indexOfRgb(now.getDefaultColor()) < 0) return;
+        if (original == null) original = originalOf(text);
+        // The owner set a colour of its own since: that is the original now.
+        if (now != original.textSet) original.text = now;
+        ColorStateList want = worn(original.text);
+        if (want != original.text) {
+            text.setTextColor(want);
+            original.textSet = text.getTextColors();
+        } else if (original.textSet != null) {
+            text.setTextColor(original.text);
+            original.textSet = null;
+        }
+        // Monochrome glyphs beside the text (a menu row's icon, its check) wear its ink.
+        // Their tint can't be read back, so a glyph re-inked returns to the text's own ink.
+        if (hasCompound(text)) {
+            if (original.textSet != null) {
+                text.setCompoundDrawableTintList(original.textSet);
+                original.compoundSet = true;
+            } else if (original.compoundSet) {
+                text.setCompoundDrawableTintList(original.text);
+                original.compoundSet = false;
+            }
+        }
+        ColorStateList hint = text.getHintTextColors();
+        if (hint == null) return;
+        if (hint != original.hintSet) original.hint = hint;
+        ColorStateList wantHint = worn(original.hint);
+        if (wantHint != original.hint) {
+            text.setHintTextColor(wantHint);
+            original.hintSet = text.getHintTextColors();
+        } else if (original.hintSet != null) {
+            text.setHintTextColor(original.hint);
+            original.hintSet = null;
+        }
+    }
+
+    private void reinkImage(@NonNull ImageView image) {
+        ColorStateList now = image.getImageTintList();
+        Object tag = image.getTag(com.termux.R.id.popup_ink_original);
+        Original original = tag instanceof Original ? (Original) tag : null;
+        if (original == null && (now == null || indexOfRgb(now.getDefaultColor()) < 0)) return;
+        if (original == null) original = originalOf(image);
+        if (now != original.imageSet) original.image = now;
+        ColorStateList want = worn(original.image);
+        if (want != original.image) {
+            image.setImageTintList(want);
+            original.imageSet = want;
+        } else if (original.imageSet != null) {
+            image.setImageTintList(original.image);
+            original.imageSet = null;
+        }
+    }
+
+    /** {@code colors} as worn here: itself unless its colour is a theme's ink this glass re-inks. */
+    @Nullable
+    private ColorStateList worn(@Nullable ColorStateList colors) {
+        if (colors == null) return null;
+        int from = colors.getDefaultColor();
+        int to = ink(from);
+        return to == from ? colors : ColorStateList.valueOf(to);
+    }
+
+    private static boolean hasCompound(@NonNull TextView text) {
+        for (android.graphics.drawable.Drawable d : text.getCompoundDrawablesRelative()) {
+            if (d != null) return true;
+        }
+        return false;
+    }
+
+    private int indexOfRgb(int color) {
+        for (int i = 0; i < mThemeInks.length; i++) {
+            if (sameRgb(mThemeInks[i], color)) return i;
+        }
+        return -1;
+    }
+
+    private static boolean sameRgb(int a, int b) {
+        return (a & 0x00FFFFFF) == (b & 0x00FFFFFF);
+    }
+
+    private static int withAlphaOf(int color, int alphaFrom) {
+        return (alphaFrom & 0xFF000000) | (color & 0x00FFFFFF);
     }
 
     @NonNull
