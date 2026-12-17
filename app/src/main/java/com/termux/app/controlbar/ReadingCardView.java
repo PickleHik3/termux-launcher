@@ -1329,8 +1329,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     public boolean show(@NonNull View bar, @NonNull Rect cell, @NonNull ReadingKind tab) {
         if (isOpen()) return true;
         if (mClosing) {
-            // Reopened while it was leaving: it comes back from where it is.
-            animate().cancel();
+            // Reopened while it was leaving: the card's close stops here, before a new card
+            // takes its place (restyle), so its end can never take the reopened popover away.
+            mCard.animate().cancel();
             finishClose();
         }
         ViewGroup host = WindowLayers.host(id -> bar.getRootView().findViewById(id), WindowLayer.SHEETS);
@@ -1470,7 +1471,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         // The list stops now; the page stays as it is while the card shrinks, and opens on the overview.
         if (mMoreOpen) mListener.onProcesses(false);
         updateLive();
-        mCard.animate().alpha(0f)
+        final FrameLayout card = mCard;
+        card.animate().alpha(0f)
             .scaleX(StatusPopoverPlacement.START_SCALE).scaleY(StatusPopoverPlacement.START_SCALE)
             .setDuration(StatusPopoverPlacement.CLOSE_MS)
             .setInterpolator(new AccelerateInterpolator())
@@ -1482,7 +1484,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
                 }
 
                 @Override public void onAnimationEnd(Animator animation) {
-                    mCard.animate().setListener(null);
+                    card.animate().setListener(null);
                     if (!mCancelled) finishClose();
                 }
             })
