@@ -236,7 +236,7 @@ Notes:
   through Turnip's WSI and is lent.
 - Not this change: a second Linux window opened on its own page shows only the wallpaper when on
   its layer, also with lending off for both windows.
-- `tl-gl-check` (add-on build after +tl.4) on pong (Adreno 750): promoted to its own layer, 2143 lent
+- `tl-gl-check` (add-on build after +tl.4) on pong (Adreno 730): promoted to its own layer, 2143 lent
   frames in 25 s, the picture exact on the layer. It sets an opaque region because a window whose
   buffer has alpha and sets none is never promoted (`not promoted: opaque`) and so stays copied.
 - Firefox 162 (`MOZ_ENABLE_WAYLAND=1`, Adreno driver env, test add-on) gets lent buffers
