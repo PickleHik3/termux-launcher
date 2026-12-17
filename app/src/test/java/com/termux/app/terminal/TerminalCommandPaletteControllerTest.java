@@ -238,9 +238,9 @@ public class TerminalCommandPaletteControllerTest {
         android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
         float tall = frame.height();
 
-        // The keyboard rises: the bar rides it far up; the room left is shorter than the glass
-        // and than its old least height.
-        bar.offsetTo(8, at[1] + 100);
+        // The keyboard rises: the bar rides it far up; the room left (down to the bar's foot, its
+        // place the palette's while open) is shorter than the glass and than its old least height.
+        bar.offsetTo(8, at[1] + 40);
         palette.onBarMoved();
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         float roomTop = ReflectionHelpers.<Float>getField(palette, "mBarRoomTop");
@@ -299,7 +299,8 @@ public class TerminalCommandPaletteControllerTest {
         }
         assertTrue("the room starts in the window", ReflectionHelpers.<Float>getField(palette,
             "mBarRoomTop") >= 0f);
-        assertTrue("it stands above the bar", frame.bottom <= bar.top - at[1]);
+        assertTrue("it stands in the Dock's place, never below its foot",
+            frame.bottom <= bar.bottom - at[1]);
     }
 
     private static float anchorY(TerminalCommandPaletteController palette) {

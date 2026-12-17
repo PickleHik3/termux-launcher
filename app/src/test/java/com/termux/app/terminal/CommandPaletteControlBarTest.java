@@ -185,7 +185,7 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void itStandsAboveTheBarAndGrowsWithItsResults() {
+    public void itStandsInTheDocksPlaceAndGrowsWithItsResults() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         RecordingTrmxHost trmx = new RecordingTrmxHost();
@@ -199,8 +199,8 @@ public class CommandPaletteControlBarTest {
         palette.toggle();
 
         float anchor = ReflectionHelpers.<Float>getField(palette, "mAnchorY");
-        assertTrue("the glass ends on the bar's row, no strip under it",
-            anchor <= paletteHost.getHeight() - 300);
+        assertTrue("the glass stands in the Dock's place, never below its foot",
+            anchor <= paletteHost.getHeight() - 100);
         float height = target(palette);
         for (char c : "zzzz".toCharArray()) palette.handleSoftKeyboardCodePoint(c, false);
         // The empty query offers only a few most-used tiles; a query with no match shows its one

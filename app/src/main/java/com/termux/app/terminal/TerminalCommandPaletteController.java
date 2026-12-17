@@ -1038,7 +1038,7 @@ public final class TerminalCommandPaletteController
             read[2], read[4], dp(SIDE_INSET));
         // A card of its own across the room, standing the side gap clear of the Dock under it.
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
-            read[2], read[3], read[4], read[5], sideInset, dp(SIDE_INSET), sideInset,
+            read[2], read[3], read[4], read[6], read[5], sideInset, dp(SIDE_INSET), sideInset,
             mHost.getWidth());
         mOpenLeft = room.left;
         mOpenRight = room.right;
@@ -1067,9 +1067,9 @@ public final class TerminalCommandPaletteController
      * bottom, the bar's left, top and right, the keys' top and the place's rows' top, in host
      * coordinates (NaN for none).
      */
-    private final float[] mBarRoomRead = new float[6];
+    private final float[] mBarRoomRead = new float[7];
     /** {@link #mBarRoomRead} read again before a frame is drawn, to compare. */
-    private final float[] mBarRoomNow = new float[6];
+    private final float[] mBarRoomNow = new float[7];
 
     /**
      * Reads what the glass from the bar stands in ({@link CommandPaletteBarRoom}) into {@code out}:
@@ -1080,11 +1080,12 @@ public final class TerminalCommandPaletteController
         mHost.getLocationOnScreen(mLocation);
         int hostX = mLocation[0];
         int hostY = mLocation[1];
-        float barLeft = Float.NaN, barTop = Float.NaN, barRight = Float.NaN;
+        float barLeft = Float.NaN, barTop = Float.NaN, barRight = Float.NaN, barBottom = Float.NaN;
         if (mTrmxHost.barOnScreen(mScratchRect)) {
             barLeft = mScratchRect.left - hostX;
             barTop = mScratchRect.top - hostY;
             barRight = mScratchRect.right - hostX;
+            barBottom = mScratchRect.bottom - hostY;
         }
         float keysTop = Float.NaN;
         // With no bar shown the dock stands over the page's foot: the glass stays above it too.
@@ -1113,6 +1114,7 @@ public final class TerminalCommandPaletteController
         out[3] = barTop;
         out[4] = barRight;
         out[5] = keysTop;
+        out[6] = barBottom;
     }
 
     /**

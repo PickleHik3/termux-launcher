@@ -813,19 +813,30 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mPills.setHidden(mUnderSheet || mPaletteShown || mView.paletteOpen());
     }
 
-    /** Whether the command palette is open above the Dock ({@link #setPaletteShown}). */
+    /** Whether the command palette is open ({@link #setPaletteShown}). */
     private boolean mPaletteShown;
 
+    /** How long the Dock takes to step aside for the palette, and to come back. */
+    static final long PALETTE_ASIDE_MS = 150L;
+
     /**
-     * The command palette opened above the Dock, or began to shut: the search tool is lit and the
-     * pills hide while it is open. The bar's form does not change for it.
+     * The command palette opened, or began to shut. A Dock in a row steps aside while it is open
+     * (fades out, keeping its place), so the palette's card stands where it stood, on the keys,
+     * not stacked on it; it comes back as the palette shuts. A rail keeps its side, the palette
+     * beside it: its search tool is lit. The pills hide while it is open either way.
      */
     public void setPaletteShown(boolean shown) {
         if (mPaletteShown == shown) return;
         mPaletteShown = shown;
         syncPillsHidden();
         mFeed.litTool.refresh();
+        float alpha = shown && !mView.form().isRail() ? 0f : 1f;
+        mView.animate().cancel();
+        if (mView.getAlpha() != alpha) {
+            mView.animate().alpha(alpha).setDuration(PALETTE_ASIDE_MS).start();
+        }
     }
+
 
     /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
     private void syncPills(@NonNull ControlBarFront front) {
