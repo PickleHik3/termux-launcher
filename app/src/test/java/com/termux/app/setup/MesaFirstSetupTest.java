@@ -112,15 +112,19 @@ public class MesaFirstSetupTest {
     @Test public void theCommandIsTheInstallScriptsRouteForMesaThenTheAddOn() {
         String lock = "-o DPkg::Lock::Timeout=600";
         String expected = "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
-            + "if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then "
-            + "pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
+            + "tl_rc=0; if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then "
+            + InstallScript.carryOnIfFails("pacman -Syu --noconfirm") + " && "
+            + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa $turnip", "mesa $turnip")
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && command pkg install -y " + lock + " x11-repo"
             + " && command pkg update"
-            + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
-            + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip"
-            + "; fi && tlstore install mesa-wayland-egl";
+            + " && " + InstallScript.carryOnIfFails("command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES)
+            + " && " + InstallScript.sayWhichIfFails("command pkg install -y " + lock + " "
+                + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip", "mesa $turnip")
+            + "; fi || tl_rc=1\n"
+            + "if " + InstallScript.installedTest("mesa") + "; then tlstore install mesa-wayland-egl || tl_rc=1; fi\n"
+            + "[ \"$tl_rc\" = 0 ]";
         assertEquals(expected, MesaFirstSetup.command());
         // The prefix's package manager is told apart by the app's one rule, Termux's pkg's own
         // (PrefixPackageManagerTest), never by a pacman on the PATH.

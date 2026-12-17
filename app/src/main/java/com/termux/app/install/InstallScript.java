@@ -26,6 +26,52 @@ import androidx.annotation.NonNull;
  */
 public final class InstallScript {
 
+    /** What a flow says when its upgrade failed and it carries on. */
+    public static final String UPGRADE_FAILED_NOTE =
+        "Packages couldn't be updated right now, so installing what is needed on its own.";
+
+    /**
+     * {@code upgrade} as a step that never stops its flow: a repository can be mid-change, so an
+     * upgrade can fail for a while, and a flow whose packages are already installed (or that can
+     * still install them, as {@code pkg install} does) goes on. The flow's install says which
+     * package could not be installed. Pure.
+     */
+    @NonNull
+    public static String carryOnIfFails(@NonNull String upgrade) {
+        return "{ " + upgrade + " || echo \"" + UPGRADE_FAILED_NOTE + "\"; }";
+    }
+
+    /** A shell test: package {@code name} is installed, under apt or pacman. Pure. */
+    @NonNull
+    public static String installedTest(@NonNull String name) {
+        return "{ dpkg -s " + name + " 2>/dev/null | grep -q '^Status: install ok installed'"
+            + " || pacman -Qq " + name + " >/dev/null 2>&1; }";
+    }
+
+    /**
+     * A store add-on step that runs when package {@code needs} is installed, whatever the package
+     * steps before it did (the store does not need the package manager): a miss stops nothing. Pure.
+     */
+    @NonNull
+    public static String addOnIfInstalled(@NonNull String needs, @NonNull String item) {
+        return "if " + installedTest(needs) + "; then { tlstore install " + item + " || true; }; fi";
+    }
+
+    /**
+     * {@code packageSteps} then the {@code addOnSteps}, which run even when the package steps
+     * failed; the whole stays a failure when the package steps did. Pure.
+     */
+    @NonNull
+    public static String thenAddOns(@NonNull String packageSteps, @NonNull String addOnSteps) {
+        return "{ { " + packageSteps + "\n} ; tl_rc=$?; " + addOnSteps + "; [ \"$tl_rc\" = 0 ]; }";
+    }
+
+    /** {@code install} that, when it fails, says which {@code packages} could not be installed. Pure. */
+    @NonNull
+    public static String sayWhichIfFails(@NonNull String install, @NonNull String packages) {
+        return "{ " + install + " || { echo \"Could not install " + packages + ".\"; false; }; }";
+    }
+
     /** How long a package step waits for another holder of the package manager's lock. */
     public static final int LOCK_WAIT_SECONDS = 600;
 

@@ -74,9 +74,9 @@ public class LinuxAppsNeedsTest {
         LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND, installed,
             true, MesaWaylandOverlay.State.USE, true, true, true));
         assertEquals(Collections.singletonList("xkeyboard-config"), missing.packages);
-        assertEquals("pkg install x11-repo && pkg upgrade && pkg install xkeyboard-config",
+        assertEquals("pkg install x11-repo && " + upgrade() + " && " + install("xkeyboard-config"),
             LinuxAppsNeeds.command(missing, AppEdition.TERMUX));
-        assertEquals("VAJ has no x11-repo", "pkg upgrade && pkg install xkeyboard-config",
+        assertEquals("VAJ has no x11-repo", upgrade() + " && " + install("xkeyboard-config"),
             LinuxAppsNeeds.command(missing, AppEdition.VAJ));
     }
 
@@ -95,7 +95,8 @@ public class LinuxAppsNeedsTest {
         LinuxAppsNeeds.Missing behind = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND,
             TERMUX_WAYLAND_ADRENO, true, MesaWaylandOverlay.State.MISMATCH, true, true, true));
         assertTrue(behind.graphicsAddOn);
-        assertEquals("tlstore install mesa-wayland-egl", LinuxAppsNeeds.command(behind, AppEdition.TERMUX));
+        assertEquals(com.termux.app.install.InstallScript.addOnIfInstalled("mesa", "mesa-wayland-egl"),
+            LinuxAppsNeeds.command(behind, AppEdition.TERMUX));
         LinuxAppsNeeds.Missing notYet = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND,
             TERMUX_WAYLAND_ADRENO, true, MesaWaylandOverlay.State.MISMATCH, false, true, true));
         assertTrue("the store has none for this Mesa yet: nothing to offer", notYet.isEmpty());
@@ -105,7 +106,8 @@ public class LinuxAppsNeedsTest {
         assertFalse("the graphics add-on is for Wayland Display", x11.graphicsAddOn);
         LinuxAppsNeeds.Missing sound = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND,
             TERMUX_WAYLAND_ADRENO, true, MesaWaylandOverlay.State.USE, true, false, true));
-        assertEquals("{ tlstore install pulse-aaudio-sink || true; }", LinuxAppsNeeds.command(sound, AppEdition.TERMUX));
+        assertEquals(com.termux.app.install.InstallScript.addOnIfInstalled("pulseaudio", "pulse-aaudio-sink"),
+            LinuxAppsNeeds.command(sound, AppEdition.TERMUX));
     }
 
     @Test public void mesaArrivingInTheSameRunBringsItsAddOnAlongWithoutStoppingOnIt() {
@@ -113,7 +115,8 @@ public class LinuxAppsNeedsTest {
         installed.remove("mesa");
         LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND, installed,
             true, MesaWaylandOverlay.State.NO_MESA, false, true, true));
-        assertEquals("pkg install x11-repo && pkg upgrade && pkg install mesa && { tlstore install mesa-wayland-egl || true; }",
+        assertEquals(com.termux.app.install.InstallScript.thenAddOns("pkg install x11-repo && " + upgrade() + " && " + install("mesa"),
+                com.termux.app.install.InstallScript.addOnIfInstalled("mesa", "mesa-wayland-egl")),
             LinuxAppsNeeds.command(missing, AppEdition.TERMUX));
     }
 
@@ -124,7 +127,8 @@ public class LinuxAppsNeedsTest {
     }
 
     @Test public void setupsGraphicsStepIsMesaTurnipAndTheAddOn() {
-        assertEquals("pkg install mesa mesa-vulkan-icd-freedreno && { tlstore install mesa-wayland-egl || true; }",
+        assertEquals("{ pkg install mesa mesa-vulkan-icd-freedreno; "
+                + com.termux.app.install.InstallScript.addOnIfInstalled("mesa", "mesa-wayland-egl") + "; }",
             LinuxAppsNeeds.graphicsStep(AppEdition.TERMUX, WAYLAND, true));
         assertEquals("pkg install mesa", LinuxAppsNeeds.graphicsStep(AppEdition.TERMUX, X11, false));
         assertEquals("", LinuxAppsNeeds.graphicsStep(AppEdition.VAJ, WAYLAND, true));
@@ -148,11 +152,12 @@ public class LinuxAppsNeedsTest {
             LinuxAppsNeeds.setupJob("true", "hunter22", AppEdition.TERMUX, X11, false);
         assertEquals(com.termux.app.install.InstallJob.Kind.LINUX_APPS, job.kind);
         assertEquals("hunter22", job.secret);
-        assertTrue(job.command, job.command.endsWith("&& { pkg install mesa || true; }"));
-        // The graphics step's failure leaves the setup's answer; the setup's failure stops it.
+        assertTrue(job.command, job.command.contains("{ pkg install mesa || true; }"));
+        // The graphics step's failure leaves the setup's answer; the setup's failure stays the answer
+        // too, and the graphics step (the store's add-on needs no package manager) still runs.
         assertEquals(0, bash("pkg() { return 1; }\n" + job.command));
         String failed = LinuxAppsNeeds.setupJob("false", null, AppEdition.TERMUX, X11, false).command;
-        assertEquals(1, bash("pkg() { echo ran; exit 7; }\n" + failed));
+        assertEquals(1, bash("pkg() { return 0; }\n" + failed));
         // No graphics on other editions: the setup alone, no secret without a password.
         com.termux.app.install.InstallJob vaj = LinuxAppsNeeds.setupJob("true", "", AppEdition.VAJ, X11, true);
         assertEquals("true", vaj.command);
@@ -163,5 +168,13 @@ public class LinuxAppsNeedsTest {
         Process process = new ProcessBuilder("bash", "-c", script).redirectErrorStream(true).start();
         process.getInputStream().readAllBytes();
         return process.waitFor();
+    }
+
+    private static String upgrade() {
+        return com.termux.app.install.InstallScript.carryOnIfFails("pkg upgrade");
+    }
+
+    private static String install(String names) {
+        return com.termux.app.install.InstallScript.sayWhichIfFails("pkg install " + names, names);
     }
 }

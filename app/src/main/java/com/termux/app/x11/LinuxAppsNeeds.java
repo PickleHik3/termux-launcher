@@ -125,24 +125,31 @@ public final class LinuxAppsNeeds {
         return new Missing(packages, graphics, sound);
     }
 
-    /** The command that installs {@code missing} on {@code edition}; empty when nothing is missing. */
+    /**
+     * The command that installs {@code missing} on {@code edition}; empty when nothing is missing.
+     * The add-ons come from the store, which does not need the package manager, so they are
+     * tried after the packages whatever the packages did.
+     */
     @NonNull
     public static String command(@NonNull Missing missing, @NonNull AppEdition edition) {
-        List<String> steps = new ArrayList<>();
+        String packages = "";
         if (!missing.packages.isEmpty()) {
-            // Termux keeps the display's packages in its x11 repository; VAJ has one repository.
-            // The upgrade first: a package installed onto stale libraries is built against
-            // versions the phone does not have (pacman's own partial-upgrade rule says the same).
+            // The upgrade first, so a package is not installed onto stale libraries; when it fails
+            // (a repository mid-change) the install is still tried, and says which package failed.
             String repo = edition == AppEdition.TERMUX ? "pkg install x11-repo && " : "";
-            steps.add(repo + "pkg upgrade && pkg install " + String.join(" ", missing.packages));
+            String names = String.join(" ", missing.packages);
+            packages = repo + com.termux.app.install.InstallScript.carryOnIfFails("pkg upgrade") + " && "
+                + com.termux.app.install.InstallScript.sayWhichIfFails("pkg install " + names, names);
         }
+        List<String> addOns = new ArrayList<>();
         if (missing.graphicsAddOn) {
-            String addOn = "tlstore install " + MesaWaylandOverlay.ITEM_ID;
-            steps.add(missing.packages.contains("mesa") ? "{ " + addOn + " || true; }" : addOn);
+            addOns.add(com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID));
         }
         // The sound add-on is a fix on top: a store without it stops nothing.
-        if (missing.soundAddOn) steps.add("{ tlstore install " + SoundOverlay.ITEM_ID + " || true; }");
-        return String.join(" && ", steps);
+        if (missing.soundAddOn) addOns.add(com.termux.app.install.InstallScript.addOnIfInstalled("pulseaudio", SoundOverlay.ITEM_ID));
+        if (addOns.isEmpty()) return packages;
+        if (packages.isEmpty()) return String.join("; ", addOns);
+        return com.termux.app.install.InstallScript.thenAddOns(packages, String.join("; ", addOns));
     }
 
     /**
@@ -158,7 +165,7 @@ public final class LinuxAppsNeeds {
         if (packages.isEmpty()) return "";
         String step = "pkg install " + String.join(" ", packages);
         if (display == LinuxDisplayBackend.WAYLAND) {
-            step += " && { tlstore install " + MesaWaylandOverlay.ITEM_ID + " || true; }";
+            step = "{ " + step + "; " + com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID) + "; }";
         }
         return step;
     }
@@ -205,7 +212,7 @@ public final class LinuxAppsNeeds {
                                                              boolean adreno) {
         String graphics = graphicsStep(edition, display, adreno);
         String command = graphics.isEmpty() ? setupCommand
-            : "{ " + setupCommand + "\n} && { " + graphics + " || true; }";
+            : "{ " + setupCommand + "\n}; tl_setup_rc=$?; { " + graphics + " || true; }; [ \"$tl_setup_rc\" = 0 ]";
         return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.LINUX_APPS, command)
             .secret(password == null || password.isEmpty() ? null : password)
             .checkedBy(() -> GuiAppsSetup.markerFile().exists());
