@@ -198,6 +198,44 @@ What this settles:
   they arrive as `wl_shm`. The earlier `kind=dmabuf` for es2gears was not virgl. Only Turnip's own
   Vulkan swapchain hands dmabufs, allocated from the standard `system` dma-heap, which Termux can
   open (proot not checked).
-- **Zink GL presents through `wl_shm`** even with `sw` unset, so GL apps on Zink pay a CPU copy on
+- **Zink GL presents through `wl_shm`** (corrected in "M2 on pong" below: only without
+  `LIBGL_KOPPER_DRI2=1`) even with `sw` unset, so GL apps on Zink pay a CPU copy on
   the client side before the compositor's; the host-owned swapchain would remove both.
 - Turnip reports the GPU as "Adreno (TM) 725" (driver 26.3.1) on this Adreno 730 phone.
+
+## M2 on pong, 2026-12-17 (measured)
+
+Launcher `feat/host-buffers` ab80aba2b (debug), the `mesa-wayland-egl` add-on at 26.3.1+tl.3 in a
+test directory, clients started over `ssh termux` with `MESA_VK_WSI_DEBUG` unset and, for GL,
+`LIBGL_KOPPER_DRI2=1 MESA_LOADER_DRIVER_OVERRIDE=zink`.
+
+| Check | Result |
+|---|---|
+| Sizes | vkcube 500x500, 255x275 (odd width), 255x431 after a resize; glmark2 800x600 and 2400x2400; the test client 255x275: all `kind=lent` |
+| Picture | Test client red left, blue right, white bar; vkcube's texture and glmark2's scene as on the copy path |
+| Copies | 534 `Wl.postLent` in 6 s (90 Hz), no `Wl.copy`; no `query` slices in the host (window-size cache) |
+| Screenshots | About 15 with a lent window on its layer; `surfaceflinger` pid unchanged |
+| Motion | Keyboard down and up, Overview open and closed: no blank or stale frame in the recordings |
+| Pacing | glmark2 122 fps lent at 120 Hz, 273 fps with `TL_NO_HOST_BUFFERS=1` |
+| Leaks | 10 open and close cycles, resizes and two budget runs: the host back to 0 dma-buf fds and 131 fds |
+| Budget | Two 2400x2400 windows: `no 2400x2400 buffer (budget)`, the second part lent, drawn, one promotion |
+
+Host CPU from the spike's round 3 and M3 runs on the same phone, the same day (`/proc/<pid>/stat`
+over 6 s, phone clocks low): vkcube lent 27 % of a core against 32 % on the copy path, host work
+per frame 1.98 ms against 2.56 ms; es2gears on Zink lent 26 % against 32 %.
+
+Notes:
+
+- `dumpsys meminfo` reports 0 Graphics for `:linuxwindows` even with 18 buffers lent: count its
+  `dmabuf` fds and their `fdinfo` sizes instead.
+- A part-lent swapchain logged a `kind=` line every frame (495 in 10 s); fixed to once per kind.
+- Frames over the window's size limit (a 2900 px glmark2) never post lent: they are read through
+  the lock and copied, about 12 ms a host tick, 1.9 ms of it gralloc's `CleanBuffer` per unlock.
+- The `es2gears` rows of the table above presented through `wl_shm` because they ran without
+  `LIBGL_KOPPER_DRI2=1`; with it (what the launcher gives an Adreno-driver app) Zink presents
+  through Turnip's WSI and is lent.
+- Not this change: a second Linux window opened on its own page shows only the wallpaper when on
+  its layer, also with lending off for both windows.
+- Firefox over `ssh termux` fails with "Couldn't load XPCOM" because sshd runs in the `runas_app`
+  SELinux domain, where termux-exec starts programs through `linker64` and Firefox cannot find
+  its libraries; `TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable` fixes it. Not a package fault.

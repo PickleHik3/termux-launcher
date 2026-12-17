@@ -76,6 +76,12 @@ clock** and the subject in front. It is made on purpose, from the Depth effects 
 which replaced the Layered button of the wallpaper picker; ADR 0044, spec #464).
 _Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
 
+**Lent buffer**:
+A hardware buffer the Linux windows host allocates and lends to a **Linux app**, which draws its frames
+straight into it, so a **Linux window** on its **Own layer** shows them with no copy (ADR 0059). In
+user copy: "draws straight into the picture the screen shows", and "better for battery".
+_Avoid_: zero-copy (in copy), host buffer, shared buffer
+
 **Linux app**:
 An app installed in the prefix or in a `proot-distro` container, read from its desktop file and
 listed in the drawer under Linux Apps beside the Android apps. Under **X11 Display** a tap runs it on the
