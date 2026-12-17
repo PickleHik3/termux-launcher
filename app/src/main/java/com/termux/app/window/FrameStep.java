@@ -71,7 +71,7 @@ public enum FrameStep {
     ASSISTANT_FACE,
 
     /**
-     * A Linux window on its own layer ({@code LinuxLayerSwap}): armed while a window is promoted
+     * A Linux window on its own layer ({@code LinuxLayers}): armed while a window is promoted
      * or being promoted, it checks before every drawn frame whether the window may stay there, so
      * the first frame of any motion sends it back to its TextureView before it draws. Never asks
      * for a frame: at rest it costs nothing.

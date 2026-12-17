@@ -1,8 +1,10 @@
 //! The compositor: smithay's wayland frontend on its own calloop thread.
 //!
-//! Presentation is a CPU copy of each toplevel's view into that toplevel's ANativeWindow, paced
-//! by one frame tick (`paced.rs` has the rules): a commit only holds the buffer, the tick copies
-//! each shown dirty toplevel once and then releases replaced buffers and answers frame callbacks.
+//! Presentation is a CPU copy of each toplevel's view, paced by one frame tick (`paced.rs` has the
+//! rules): a commit only holds the buffer and adds its damage, the tick copies each shown dirty
+//! toplevel once (only the damaged rect where it can) and then releases replaced buffers and
+//! answers frame callbacks. The copy goes where the toplevel's `Presenter` points: its view's
+//! ANativeWindow, or at rest its own layer of host-owned buffers (`own_layer.rs`, ADR 0058).
 //! Hidden toplevels (not visible, or no Surface) copy nothing and are let go only on a slow
 //! keep-alive.
 //!
@@ -59,7 +61,7 @@ use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::compositor::{
     get_parent, send_surface_state, with_states, with_surface_tree_downward, with_surface_tree_upward, BufferAssignment,
-    CompositorClientState, CompositorHandler, CompositorState, RectangleKind, SubsurfaceCachedState, SurfaceAttributes,
+    CompositorClientState, CompositorHandler, CompositorState, Damage, RectangleKind, SubsurfaceCachedState, SurfaceAttributes,
     SurfaceData, TraversalAction,
 };
 use smithay::wayland::idle_inhibit::IdleInhibitManagerState;
@@ -97,7 +99,7 @@ use smithay::input::keyboard::{FilterResult, Keycode};
 use crate::compose::{self, HitLayer};
 use crate::edge_rows;
 use crate::geometry::{
-    clamp_to_limit, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
+    self, clamp_to_limit, DamageRect, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
 use crate::keymap::android_to_evdev;
 use crate::in_flight::InFlight;
@@ -117,6 +119,8 @@ use super::clipboard::ClipSource;
 use super::java::HostEvents;
 use super::log::{lerror, linfo, lwarn};
 use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
+use super::own_layer::OwnLayer;
+use super::presenter::{Failed, Posted, Presenter};
 use super::window::{trace_counter, NativeWindow, TraceSection};
 
 /// The vsync thread's nice value: Android's THREAD_PRIORITY_DISPLAY.
@@ -153,6 +157,11 @@ pub enum Command {
     IdleStop { announced_only: bool, signal: LoopSignal, stopping: Arc<AtomicBool>, reply: std::sync::mpsc::Sender<bool> },
     /// `token`: told back once the first frame reached the Surface (`HostEvents::surface_presented`); 0 for none.
     SetWindow { id: i64, window: Option<NativeWindow>, token: i32 },
+    /// The launcher's SurfaceView Surface to make the window's own layer under (`token` told back
+    /// once its first frame is on it), or None to let the layer go.
+    SetLayer { id: i64, parent: Option<NativeWindow>, token: i32 },
+    /// The window's frames go to its view again; its layer keeps its last frame until let go.
+    UseView { id: i64 },
     Configure { id: i64, width: i32, height: i32, scale: f64 },
     /// The size, in px, and scale a new full-page window gets: its first configure uses it
     /// while it has no view yet.
@@ -502,7 +511,10 @@ pub struct Toplevel {
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
     feedback: Vec<(WlSurface, PresentationFeedbackCallback)>,
-    window: Option<NativeWindow>,
+    /// Where its frames go: the launcher's view or its own layer.
+    presenter: Presenter,
+    /// The layer bytes the launcher was last told.
+    told_layer_bytes: u64,
     /// The launcher's setVisible; drawn only while visible and with a window.
     visible: bool,
     view_size: Option<(i32, i32)>,
@@ -589,7 +601,7 @@ impl Toplevel {
     }
 
     fn is_shown(&self) -> bool {
-        self.visible && self.window.is_some()
+        self.visible && self.presenter.has_target()
     }
 
     /// The buffer and placement of `surface` when it is part of this view and holds one.
@@ -1186,6 +1198,8 @@ impl State {
     fn handle_command(&mut self, cmd: Command) {
         match cmd {
             Command::SetWindow { id, window, token } => self.set_window(id, window, token),
+            Command::SetLayer { id, parent, token } => self.set_layer(id, parent, token),
+            Command::UseView { id } => self.use_view(id),
             Command::Configure { id, width, height, scale } => self.configure(id, width, height, scale),
             Command::PageSize { width, height, scale } => {
                 self.page = (width > 0 && height > 0).then_some(((width, height), scale));
@@ -1210,15 +1224,70 @@ impl State {
     fn set_window(&mut self, id: i64, window: Option<NativeWindow>, token: i32) {
         let Some(i) = self.toplevel_index(id) else { return };
         let has_window = window.is_some();
-        self.toplevels[i].window = window;
-        self.toplevels[i].handover.set_target(token, has_window);
-        if has_window {
-            // A fresh Surface is blank: show the held buffer on the next tick.
-            if !self.toplevels[i].paced.repaint() && self.toplevels[i].shell.is_initial_configure_sent() {
-                // Nothing held yet: a configure makes most clients draw.
-                self.toplevels[i].shell.send_configure();
+        let t = &mut self.toplevels[i];
+        // While the window is on its layer the view only waits: nothing is posted to it.
+        let on_layer = t.presenter.on_layer();
+        let fresh = t.presenter.set_view(window);
+        if !on_layer {
+            t.handover.set_target(token, has_window);
+        }
+        if fresh {
+            self.show_held(i);
+        }
+        self.schedule();
+    }
+
+    /// The window's frames go to a fresh, blank target: show the held buffer on the next tick.
+    fn show_held(&mut self, i: usize) {
+        if !self.toplevels[i].paced.repaint() && self.toplevels[i].shell.is_initial_configure_sent() {
+            // Nothing held yet: a configure makes most clients draw.
+            self.toplevels[i].shell.send_configure();
+        }
+    }
+
+    /// The launcher's layer for window `id`: made under `parent` and shown from the next tick (the
+    /// launcher hears `token` once its first frame is on it), or let go (None).
+    fn set_layer(&mut self, id: i64, parent: Option<NativeWindow>, token: i32) {
+        let Some(i) = self.toplevel_index(id) else { return };
+        match parent {
+            Some(parent) => match OwnLayer::create(parent) {
+                Some(layer) => {
+                    linfo!("toplevel {id}: on its own layer");
+                    let t = &mut self.toplevels[i];
+                    t.presenter.set_layer(Some(layer));
+                    t.handover.set_target(token, true);
+                    self.show_held(i);
+                }
+                None => self.events.layer_lost(id),
+            },
+            None => {
+                let t = &mut self.toplevels[i];
+                let was_on = t.presenter.on_layer();
+                t.presenter.set_layer(None);
+                if t.told_layer_bytes != 0 {
+                    t.told_layer_bytes = 0;
+                    self.events.layer_bytes(id, 0);
+                }
+                if was_on {
+                    let t = &mut self.toplevels[i];
+                    t.handover.set_target(0, t.presenter.has_target());
+                    self.show_held(i);
+                }
             }
         }
+        self.schedule();
+    }
+
+    /// Window `id`'s frames go to its view again; its layer keeps its last frame until let go.
+    fn use_view(&mut self, id: i64) {
+        let Some(i) = self.toplevel_index(id) else { return };
+        let t = &mut self.toplevels[i];
+        if !t.presenter.on_layer() {
+            return;
+        }
+        t.presenter.use_view();
+        t.handover.set_target(0, t.presenter.has_target());
+        self.show_held(i);
         self.schedule();
     }
 
@@ -1918,14 +1987,27 @@ impl State {
             return;
         }
         let frames_before = self.toplevels[i].stats.frames;
+        // A settle re-copy re-reads a buffer whose pixels changed without a commit: all of it.
+        let damage = if fresh { self.toplevels[i].paced.take_damage() } else { None };
         let posted = if self.toplevels[i].parts.is_empty() {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
             let output = self.output_size;
-            post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps)
+            post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps, damage)
         } else {
             self.post_tree(i)
         };
+        if matches!(posted, Ok(Posted::Busy)) {
+            // Every layer buffer is still the display's: the same frame goes on the next tick,
+            // its feedback waiting with it.
+            self.toplevels[i].paced.retry(damage);
+            self.schedule();
+            return;
+        }
+        if matches!(posted, Ok(Posted::Nowhere)) && fresh {
+            // Its damage was shown nowhere: the next frame copies the whole buffer.
+            self.toplevels[i].paced.damage_lost();
+        }
         // The frames waiting for feedback were posted just now, or never will be.
         if posted.is_ok() {
             let t = &mut self.toplevels[i];
@@ -1945,11 +2027,21 @@ impl State {
         } else {
             self.discard_feedback(i);
         }
-        let t = &mut self.toplevels[i];
-        if let Err(rc) = posted {
-            lwarn!("toplevel {}: post failed ({rc}); the Surface is dropped until a new one comes", t.id);
-            t.window = None;
+        match posted {
+            Err(Failed::View(rc)) => lwarn!("toplevel {}: post failed ({rc}); the Surface is dropped until a new one comes", self.toplevels[i].id),
+            Err(Failed::Layer(e)) => {
+                // Back to the view, and the launcher shows it again.
+                let id = self.toplevels[i].id;
+                lwarn!("toplevel {id}: its layer failed ({e:?}); back to its view");
+                let t = &mut self.toplevels[i];
+                t.handover.set_target(0, t.presenter.has_target());
+                t.told_layer_bytes = 0;
+                self.events.layer_lost(id);
+                self.show_held(i);
+            }
+            Ok(_) => self.tell_layer_bytes(i),
         }
+        let t = &mut self.toplevels[i];
         // A frame of an older configure is not reported: the launcher would lay the view out for
         // a size the client is about to leave.
         if !t.caught_up() {
@@ -1962,6 +2054,17 @@ impl State {
             let (title, app_id) = t.shell.names();
             let id = t.id;
             self.events.window_changed(id, &title, &app_id, size.0, size.1);
+        }
+    }
+
+    /// Tells the launcher what window `i`'s layer holds when that changed.
+    fn tell_layer_bytes(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        let bytes = t.presenter.layer_bytes();
+        if bytes != t.told_layer_bytes && t.announced {
+            t.told_layer_bytes = bytes;
+            let id = t.id;
+            self.events.layer_bytes(id, bytes);
         }
     }
 
@@ -2024,6 +2127,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
+        damage: Option<Rect>,
         frames: &mut Vec<WlCallback>,
     ) {
         // Window geometry, scale and viewport are double-buffered with the buffer; a fenced
@@ -2090,7 +2194,7 @@ impl State {
                     t.viewport_src = viewport.0;
                     t.viewport_dst = viewport.1;
                     t.root_draw = DrawState::of(&buffer, scale, viewport);
-                    t.paced.commit_buffer(buffer);
+                    t.paced.commit_damaged(buffer, damage);
                     if !t.announced {
                         self.announce_or_wait(i);
                     }
@@ -2450,10 +2554,10 @@ impl State {
 
     /// Composes toplevel `i`'s view of many surfaces into its window. Err with the platform's
     /// code when the post failed.
-    fn post_tree(&mut self, i: usize) -> Result<(), i32> {
+    fn post_tree(&mut self, i: usize) -> Result<Posted, Failed> {
         self.prune_parts(i);
         self.build_scene(i, false);
-        let Some((canvas, origin, k, full)) = self.canvas(i) else { return Ok(()) };
+        let Some((canvas, origin, k, full)) = self.canvas(i) else { return Ok(Posted::Nowhere) };
         let output = self.output_size;
         let scene = std::mem::take(&mut self.scene);
         let maps = &mut self.maps;
@@ -2474,21 +2578,18 @@ impl State {
         t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
         t.content = (origin.0, origin.1, canvas.0 as f64 / k.0, canvas.1 as f64 / k.1);
         t.shown = ((origin.0 * k.0).round() as i32, (origin.1 * k.1).round() as i32, canvas.0, canvas.1);
-        let result = match t.window.as_mut() {
-            Some(window) => window
-                .post_with(canvas.0, canvas.1, |dst, dst_stride, w, h| {
-                    compose_into(&scene, maps, dst, dst_stride, (w as i32, h as i32), origin, k)
-                })
-                .map(|timing| {
-                    let s = &mut t.stats;
-                    s.frames += 1;
-                    s.copy_us_sum += timing.copy_us;
-                    s.copy_us_max = s.copy_us_max.max(timing.copy_us);
-                    s.total_us_sum += timing.total_us;
-                    s.last_copy_us = timing.copy_us;
-                }),
-            None => Ok(()),
-        };
+        // A composed tree is drawn whole: its parts' damage is not tracked.
+        let result = t.presenter.present(canvas, false, None, |dst, dst_stride, (w, h), _| {
+            compose_into(&scene, maps, dst, dst_stride, (w as i32, h as i32), origin, k)
+        });
+        if let Ok(Posted::Shown(timing)) = &result {
+            let s = &mut t.stats;
+            s.frames += 1;
+            s.copy_us_sum += timing.copy_us;
+            s.copy_us_max = s.copy_us_max.max(timing.copy_us);
+            s.total_us_sum += timing.total_us;
+            s.last_copy_us = timing.copy_us;
+        }
         if COPY_LOG.load(Ordering::Relaxed) && t.last_log.elapsed() >= LOG_INTERVAL && t.stats.frames > 0 {
             let s = &t.stats;
             linfo!(
@@ -2864,7 +2965,8 @@ impl State {
             posted_opaque: false,
             posted_edges: (edge_rows::NONE, edge_rows::NONE),
             feedback: Vec::new(),
-            window: None,
+            presenter: Presenter::default(),
+            told_layer_bytes: 0,
             visible: true,
             view_size: None,
             class: WindowClass::Main,
@@ -2915,7 +3017,8 @@ impl State {
         t.inhibiting = false;
         t.urgent = false;
         t.id = 0;
-        t.window = None;
+        t.presenter = Presenter::default();
+        t.told_layer_bytes = 0;
         t.visible = true;
         t.view_size = None;
         t.clamp_logged = false;
@@ -3221,13 +3324,16 @@ fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
     })
 }
 
-/// Copies the shown part of `buffer` (shm or dmabuf) into the toplevel's window. Err with the
-/// platform's code when the post failed; Ok also when the buffer could not be read (logged,
-/// nothing posted, the window keeps its previous frame).
-fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut DmabufMaps) -> Result<(), i32> {
+/// Copies the shown part of `buffer` (shm or dmabuf) into the toplevel's view or layer, only
+/// where `damage` (buffer pixels, None for all) says it changed. Err when the target failed;
+/// Ok(Nowhere) also when the buffer could not be read (logged, nothing posted, the window keeps
+/// its previous frame).
+fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut DmabufMaps, damage: Option<Rect>) -> Result<Posted, Failed> {
     let id = t.id;
     let layout = Layout::of(t, output);
-    let Some(window) = t.window.as_mut() else { return Ok(()) };
+    let surface = t.shell.wl_surface();
+    let before = t.shown;
+    let presenter = &mut t.presenter;
     let stats = &mut t.stats;
     let result = source::with_pixels(buffer, maps, |ptr, len, desc| {
         let (shown, full, logical) = shown_rect(layout, desc)?;
@@ -3237,23 +3343,35 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
         let src = unsafe { std::slice::from_raw_parts(ptr.add(start), bytes) };
         // The rows the titlebar may wear, read from the pixels just copied and inside the same read.
         let edges = edge_rows::edge_rows(src, desc.stride as usize, shown.2 as usize, shown.3 as usize, desc.format);
-        let posted = window.post(src, desc.stride as usize, shown.2, shown.3, desc.format).map(|timing| {
+        // An alpha format counts as opaque when the client's opaque region covers the whole
+        // surface. Xwayland gives a depth-24 window an X format already.
+        let opaque = desc.format.opaque || surface.as_ref().is_some_and(|s| opaque_region_covers(s, (desc.width, desc.height)));
+        // Damage says what changed in the buffer; a moved shown part changes everything.
+        let damage = if shown == before { geometry::damage_in_shown(damage, shown) } else { None };
+        let (stride, format) = (desc.stride as usize, desc.format);
+        let posted = presenter.present((shown.2, shown.3), opaque, damage, |dst, dst_stride, _, copy| {
+            pixels::convert_rect(src, stride, dst, dst_stride, copy, format)
+        });
+        if let Ok(Posted::Shown(timing)) = &posted {
             stats.frames += 1;
             stats.copy_us_sum += timing.copy_us;
             stats.copy_us_max = stats.copy_us_max.max(timing.copy_us);
             stats.total_us_sum += timing.total_us;
             stats.last_copy_us = timing.copy_us;
-        });
-        Some((posted, *desc, shown, full, logical, edges))
+        }
+        Some((posted, *desc, shown, full, logical, edges, opaque))
     });
-    let (posted, desc, shown, full, logical, edges) = match result {
+    let (posted, desc, shown, full, logical, edges, opaque) = match result {
         Ok(Some(v)) => v,
-        Ok(None) => return Ok(()),
+        Ok(None) => return Ok(Posted::Nowhere),
         Err(e) => {
             lwarn!("toplevel {id}: unreadable buffer: {e}");
-            return Ok(());
+            return Ok(Posted::Nowhere);
         }
     };
+    if !matches!(posted, Ok(Posted::Shown(_))) {
+        return posted;
+    }
     if t.last_kind != Some(desc.kind) {
         t.last_kind = Some(desc.kind);
         linfo!(
@@ -3274,7 +3392,7 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
     t.buffer_size = (desc.width, desc.height);
     // An alpha format counts as opaque when the client's opaque region covers the whole surface.
     // Xwayland gives a depth-24 window an X format already, so the format answers for X windows.
-    t.posted_opaque = desc.format.opaque || t.shell.wl_surface().is_some_and(|surface| opaque_region_covers(&surface, (desc.width, desc.height)));
+    t.posted_opaque = opaque;
     t.posted_edges = edges;
     t.shown = shown;
     t.content = logical;
@@ -3345,20 +3463,29 @@ impl CompositorHandler for State {
 
         let mut frames = std::mem::take(&mut self.scratch_frames);
         let mut feedback = std::mem::take(&mut self.scratch_feedback);
-        let (assignment, scale, viewport, fence, release) = with_states(surface, |states| {
+        let (assignment, scale, viewport, fence, release, damage) = with_states(surface, |states| {
             feedback.append(&mut states.cached_state.get::<PresentationFeedbackCachedState>().current().callbacks);
-            let (assignment, scale) = {
-                let mut guard = states.cached_state.get::<SurfaceAttributes>();
-                let attrs = guard.current();
-                frames.append(&mut attrs.frame_callbacks);
-                (attrs.buffer.take(), attrs.buffer_scale)
-            };
             let mut guard = states.cached_state.get::<ViewportCachedState>();
             let v = guard.current();
             let viewport = (v.src.map(|r| (r.loc.x, r.loc.y, r.size.w, r.size.h)), v.dst.map(|d| (d.w, d.h)));
+            drop(guard);
+            let (assignment, scale, damage) = {
+                let mut guard = states.cached_state.get::<SurfaceAttributes>();
+                let attrs = guard.current();
+                frames.append(&mut attrs.frame_callbacks);
+                // Damage piles up from commit to commit until taken: taken with every commit.
+                let transformed = attrs.buffer_transform != smithay::reexports::wayland_server::protocol::wl_output::Transform::Normal;
+                let rects = attrs.damage.drain(..).map(|d| match d {
+                    Damage::Surface(r) => DamageRect::Surface((r.loc.x, r.loc.y, r.size.w, r.size.h)),
+                    Damage::Buffer(r) => DamageRect::Buffer((r.loc.x, r.loc.y, r.size.w, r.size.h)),
+                });
+                let has_viewport = viewport.0.is_some() || viewport.1.is_some();
+                let damage = geometry::buffer_damage(rects, attrs.buffer_scale, has_viewport, transformed);
+                (attrs.buffer.take(), attrs.buffer_scale, damage)
+            };
             let mut guard = states.cached_state.get::<super::acquire_fence::AcquireFence>();
             let sync = guard.current();
-            (assignment, scale, viewport, sync.fence.take(), sync.release.take())
+            (assignment, scale, viewport, sync.fence.take(), sync.release.take(), damage)
         });
         if let Some(release) = release {
             match &assignment {
@@ -3369,7 +3496,7 @@ impl CompositorHandler for State {
 
         let new_buffer = matches!(assignment, Some(BufferAssignment::NewBuffer(_)));
         let owner = if let Some(i) = root_index.filter(|_| root == *surface) {
-            self.commit_root(i, assignment, fence, scale, viewport, &mut frames);
+            self.commit_root(i, assignment, fence, scale, viewport, damage, &mut frames);
             Some(i)
         } else if let Some(i) = self.owner_of(surface) {
             self.commit_part(i, surface, assignment, fence, scale, viewport, &mut frames);
@@ -3424,7 +3551,13 @@ impl BufferHandler for State {
             for (_, q) in &mut t.part_flight {
                 q.forget(buffer);
             }
+            let parts = t.parts.len();
             t.parts.retain(|p| p.buffer != *buffer);
+            if t.parts.len() != parts {
+                // A part's pixels are gone from the tree: copy all of it again (as `destroyed` does),
+                // not the root's damage alone, or the part would stay on screen.
+                t.paced.repaint();
+            }
         }
         self.loose_releases.retain(|b| b != buffer);
         self.maps.forget(buffer);

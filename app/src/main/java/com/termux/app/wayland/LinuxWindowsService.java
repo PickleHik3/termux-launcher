@@ -149,6 +149,18 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         }
 
         @Override
+        public void setLayer(long id, Surface surface, int token) {
+            if (mRunning) WaylandHost.nativeSetLayer(id, surface, token);
+            // Native holds its own reference to the window now.
+            if (surface != null) surface.release();
+        }
+
+        @Override
+        public void useView(long id) {
+            if (mRunning) WaylandHost.nativeUseView(id);
+        }
+
+        @Override
         public void stopIfIdle(boolean announcedOnly) {
             mMain.post(() -> {
                 if (mRunning && !WaylandHost.stopIfIdle(announcedOnly)) {
@@ -423,10 +435,16 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         mWindows.clear();
     }
 
-    /** The last listener died: detach every Surface, so the host stops drawing into dead queues. */
+    /**
+     * The last listener died: detach every Surface and let every layer go, so the host stops
+     * drawing into dead queues and gives back the layers' buffers.
+     */
     private void detachIfNobodyListens() {
         if (!mRunning || mCallbacks.getRegisteredCallbackCount() > 0) return;
-        for (int i = 0; i < mWindows.size(); i++) WaylandHost.nativeSetSurface(mWindows.keyAt(i), null, 0);
+        for (int i = 0; i < mWindows.size(); i++) {
+            WaylandHost.nativeSetLayer(mWindows.keyAt(i), null, 0);
+            WaylandHost.nativeSetSurface(mWindows.keyAt(i), null, 0);
+        }
     }
 
     private void setState(int state, String message) {
@@ -569,6 +587,18 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     public void onSurfacePresented(long id, int token) {
         if (!mRunning || mWindows.get(id) == null) return;
         broadcast(cb -> cb.onSurfacePresented(id, token));
+    }
+
+    @Override
+    public void onLayerBytes(long id, long bytes) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onLayerBytes(id, bytes));
+    }
+
+    @Override
+    public void onLayerLost(long id) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onLayerLost(id));
     }
 
     @Override

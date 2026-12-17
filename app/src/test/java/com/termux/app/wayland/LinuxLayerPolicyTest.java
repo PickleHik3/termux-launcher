@@ -65,18 +65,26 @@ public class LinuxLayerPolicyTest {
         assertFalse(LinuxLayerPolicy.samePose(a, b));
     }
 
-    @Test
-    public void theFocusedWindowIsChosenFirstThenTheOneThatPostedLast() {
-        assertEquals(7L, LinuxLayerPolicy.choose(0, false, 7, true, 9, true));
-        assertEquals(9L, LinuxLayerPolicy.choose(0, false, 7, false, 9, true));
-        assertEquals(9L, LinuxLayerPolicy.choose(0, false, 0, false, 9, true));
-        assertEquals(0L, LinuxLayerPolicy.choose(0, false, 7, false, 9, false));
+    private static LinuxLayerPolicy.Candidate c(long id, boolean promoted, boolean focused, long lastFrameMs, long bytes) {
+        return new LinuxLayerPolicy.Candidate(id, promoted, focused, lastFrameMs, bytes);
     }
 
     @Test
-    public void aPromotedWindowStaysWhileItMayAndIsNeverDisplaced() {
-        assertEquals(5L, LinuxLayerPolicy.choose(5, true, 7, true, 9, true));
-        assertEquals(0L, LinuxLayerPolicy.choose(5, false, 7, true, 9, true));
+    public void everyWindowThatFitsTheBudgetGetsALayer() {
+        assertEquals(java.util.Arrays.asList(7L, 9L, 8L), LinuxLayerPolicy.chooseSet(java.util.Arrays.asList(
+            c(8, false, false, 100, 10), c(9, false, false, 200, 10), c(7, false, true, 50, 10)), 30));
+    }
+
+    @Test
+    public void promotedWindowsKeepTheirLayersBeforeTheFocusedOneComes() {
+        // 5 holds 20 of 25: the focused 7 (10) does not fit, the smaller 9 (5) does.
+        assertEquals(java.util.Arrays.asList(5L, 9L), LinuxLayerPolicy.chooseSet(java.util.Arrays.asList(
+            c(7, false, true, 300, 10), c(9, false, false, 100, 5), c(5, true, false, 0, 20)), 25));
+    }
+
+    @Test
+    public void aWindowOverTheWholeBudgetStaysOnItsView() {
+        assertTrue(LinuxLayerPolicy.chooseSet(java.util.Collections.singletonList(c(1, false, true, 0, 50)), 40).isEmpty());
     }
 
     @Test

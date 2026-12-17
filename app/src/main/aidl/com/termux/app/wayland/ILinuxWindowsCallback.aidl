@@ -111,4 +111,8 @@ oneway interface ILinuxWindowsCallback {
     void onWindowEdgeRows(long id, int top, int bottom);
     /** ILinuxWindows.stopIfIdle left the host running: a window is open or opening (since VERSION 15). */
     void onIdleStopRefused();
+    /** The window's own layer holds this many bytes of buffers now, 0 when none (since VERSION 17). */
+    void onLayerBytes(long id, long bytes);
+    /** The window's own layer could not be made or failed; its frames are on its view again (since VERSION 17). */
+    void onLayerLost(long id);
 }
