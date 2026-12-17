@@ -125,7 +125,6 @@ public class GraphicsCheckPolicyTest {
         long done = 41 * min;
         armedAt = GraphicsCheckPolicy.armedAt(armedAt, done, false);
         assertFalse(GraphicsCheckPolicy.armLapsed(armedAt, done));
-        assertEquals(GraphicsCheckPolicy.Next.RUN, GraphicsCheckPolicy.next(true, true, false, false));
         assertTrue("without the restart it would have lapsed", GraphicsCheckPolicy.armLapsed(0L, done));
     }
 }

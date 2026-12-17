@@ -155,8 +155,8 @@ with 18 lent). With no Linux window open the count is 0.
 - **Adreno:** every GPU Turnip drives, on Android 12 or later (own layers), through the
   `mesa-wayland-egl` add-on (26.3.1+tl.4 or later), the **Adreno driver** profile and the Wayland
   Display. Checked on pong (Adreno 730, which Turnip names 725): with `tl-gl-check` promoted, 2143
-  lent frames in 25 s, picture exact on the layer. Each phone proves it in the GPU benchmark
-  (`lent_pass` in `x11-gpu-setup.sh`, below); only a proven phone gets the **Less battery, same smoothness**
+  lent frames in 25 s, picture exact on the layer. Each phone proves it in the launcher's home-screen check
+  (`lent_pass` in `x11-gpu-setup.sh` via `--lent-only`, below; the benchmark runs with `--no-lent` and arms it); only a proven phone gets the **Less battery, same smoothness**
   mark on the page.
 - **Virgl (ADR 0061):** the two virgl profiles are lent too, through the same add-on: its
   Mesa EGL Wayland software path asks `tl_buffer_pool_v1` v2 `allocate_cpu` for CPU-writable
@@ -209,7 +209,7 @@ with 18 lent). With no Linux window open the count is 0.
   `battery` line.
 - The Mali plan also needs the launcher to give **Phone's Vulkan** apps the add-on overlay and
   `LIBGL_KOPPER_DRI2=1`, which today only `turnip-zink` gets (`waylandAppEnv`, `gpuEnv`).
-- Owed on a phone: the benchmark's `lent_pass` end to end (a window shown during it, the mark on
+- Owed on a phone: the home-screen check after a Graphics page benchmark (`--no-lent` keeps earlier proofs only for ways that still work in a window; `--lent-only` skips a way whose last window run failed) end to end (a window shown during it, the mark on
   the page); an app opened from the drawer (which gets `MESA_VK_WSI_DEBUG=sw`) arriving
   lent; Firefox (WebRender on Zink) on the lent path.
 
