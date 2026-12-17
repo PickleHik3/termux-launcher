@@ -342,9 +342,9 @@ longer on a charge.
 
 | Phones | Choose | Also needs | Status |
 |---|---|---|---|
-| Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, **Adreno driver** on the Graphics acceleration page is marked **Less battery, same smoothness** |
-| Any phone | **Phone's OpenGL** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, it is marked **Less battery, same smoothness** |
-| Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone; marked the same way where it works |
+| Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone, and a short check on the home screen afterwards marks **Adreno driver** on the Graphics acceleration page **Less battery, same smoothness** where it works |
+| Any phone | **Phone's OpenGL** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone, and a short check on the home screen afterwards marks it **Less battery, same smoothness** where it works |
+| Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone, then marked the same way by the home screen check where it works |
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
 **X11 Display**, and installs what the one you choose needs. When you tap **Done** on the last step you

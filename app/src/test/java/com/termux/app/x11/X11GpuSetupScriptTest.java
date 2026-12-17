@@ -99,4 +99,82 @@ public class X11GpuSetupScriptTest {
         }
         assertTrue(s.contains("sha256sum"));
     }
+
+    /** Runs the script's write_results over {@code results} (an earlier file) with NO_LENT set as given. */
+    private static String writeResults(String earlier, int noLent, String virglWindow) throws Exception {
+        String s = script();
+        int start = s.indexOf("write_results() {");
+        int end = s.indexOf("\n}\n", start) + 3;
+        File dir = Files.createTempDirectory("wr").toFile();
+        File results = new File(dir, "results.tsv");
+        Files.write(results.toPath(), earlier.getBytes(StandardCharsets.UTF_8));
+        File sh = new File(dir, "run.sh");
+        String body = "declare -A STATUSES=([software]=ok) SCORES=([software]=15) RENDERERS=([software]=llvmpipe)\n"
+            + "declare -A ROUTE_FAIL=() W_STATUS=([turnip-zink]=ok [virgl]=" + virglWindow + ")\n"
+            + "CANDIDATES=(); LENT_PROVEN=; NO_LENT=" + noLent + "; GPU_NAME=test; ROUTE=windows\n"
+            + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
+            + s.substring(start, end) + "\nwrite_results\n";
+        Files.write(sh.toPath(), body.getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
+        p.getInputStream().readAllBytes();
+        p.waitFor();
+        return new String(Files.readAllBytes(results.toPath()), StandardCharsets.UTF_8);
+    }
+
+    @Test public void aBenchmarkLeavingTheBatteryCheckToTheHomeScreenKeepsEarlierProofs() throws Exception {
+        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
+        String kept = writeResults(earlier, 1, "ok");
+        assertTrue(kept.contains("battery\tturnip-zink\tproven") && kept.contains("battery\tvirgl\tproven"));
+        assertFalse("a run that did check replaces them", writeResults(earlier, 0, "ok").contains("battery\t"));
+    }
+
+    @Test public void aWayThatFailsInAWindowThisRunLosesItsEarlierProof() throws Exception {
+        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
+        String kept = writeResults(earlier, 1, "crashed");
+        assertTrue(kept.contains("battery\tturnip-zink\tproven"));
+        assertFalse(kept.contains("battery\tvirgl"));
+    }
+
+    @Test public void aWayThatFailedInAWindowIsNotCheckedByTheLentOnlyRun() throws Exception {
+        String s = script();
+        int start = s.indexOf("last_window_failed() {");
+        int end = s.indexOf("\n}\n", start) + 3;
+        File dir = Files.createTempDirectory("lw").toFile();
+        File results = new File(dir, "r.tsv");
+        Files.write(results.toPath(), ("virgl\tok\t5\tx\tcrashed\t0\t\n"
+            + "turnip-zink\tok\t9\tx\tok\t8\tx\n" + "software\tok\t1\tx\n").getBytes(StandardCharsets.UTF_8));
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), ("RESULTS_FILE=" + results.getAbsolutePath() + "\n" + s.substring(start, end)
+            + "\nfor w in virgl turnip-zink software none; do last_window_failed $w && echo $w; done\n")
+            .getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        p.waitFor();
+        assertEquals("virgl", out);
+    }
+
+    private static String serverKind(String psLine) throws Exception {
+        String s = script();
+        int start = s.indexOf("virgl_server_kind() {");
+        int end = s.indexOf("\n}\n", start) + 3;
+        File dir = Files.createTempDirectory("vk").toFile();
+        File fake = new File(dir, "ps");
+        Files.write(fake.toPath(), ("#!/bin/sh\n# procps-ng refuses the uppercase name\ncase \"$*\" in *ARGS*) exit 1 ;; esac\n" + (psLine.isEmpty() ? "echo init\n" : "echo 'init'; echo '" + psLine + "'\n"))
+            .getBytes(StandardCharsets.UTF_8));
+        fake.setExecutable(true);
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), (s.substring(start, end) + "\nvirgl_server_kind\n").getBytes(StandardCharsets.UTF_8));
+        ProcessBuilder pb = new ProcessBuilder("bash", sh.getAbsolutePath());
+        pb.environment().put("PATH", dir.getAbsolutePath() + ":" + System.getenv("PATH"));
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        p.waitFor();
+        return out;
+    }
+
+    @Test public void theRunningRenderServerIsToldByItsAngleArgument() throws Exception {
+        assertEquals("", serverKind(""));
+        assertEquals("plain", serverKind("virgl_test_server_android"));
+        assertEquals("angle", serverKind("virgl_test_server_android --angle-gl"));
+    }
 }

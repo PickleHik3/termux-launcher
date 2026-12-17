@@ -43,6 +43,8 @@
 #                 reach the screen without a copy (Linux apps open in Windows, Android 12 or
 #                 newer, the graphics add-on installed). Replaces only the "less battery" lines of
 #                 the results file; the rest of it stays as the last full run left it.
+#   --no-lent     do not check whether frames reach the screen without a copy (that check
+#                 needs the launcher's home screen in front); earlier proofs stay in the results.
 #   --estimate    change nothing; work out how much a run would download and need, and print
 #                 four lines on stdout (progress goes to stderr), sizes in bytes:
 #                   download_bytes=N   to download: the upgrade plus the new packages
@@ -61,7 +63,7 @@
 
 set -uo pipefail
 
-KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0
+KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0; NO_LENT=0
 for arg in "$@"; do
   case "$arg" in
     --keep) KEEP=1 ;;
@@ -72,6 +74,7 @@ for arg in "$@"; do
     --install-wrapper) INSTALL_WRAPPER=1 ;;
     --estimate) ESTIMATE=1 ;;
     --lent-only) LENT_ONLY=1; KEEP=1 ;;
+    --no-lent) NO_LENT=1 ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 2 ;;
   esac
@@ -446,6 +449,14 @@ fi
 SERVER_PID=""; VIRGL_PID=""
 # A --lent-only run stops only the server it started: the launcher's own, which running apps share, stays.
 stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID=""; [ $LENT_ONLY = 1 ] || pkill -f virgl_test_server_android 2>/dev/null; true; }
+
+# virgl_server_kind: "angle" or "plain" for the virgl render server already running (told by its
+# --angle-gl argument), empty when none runs.
+virgl_server_kind() {
+  local cmd
+  cmd=$(ps -A -o args 2>/dev/null | grep '[v]irgl_test_server_android' | head -1)
+  case $cmd in '') echo "" ;; *--angle-gl*) echo angle ;; *) echo plain ;; esac
+}
 
 # Whether process PID is a termux-x11 server for display :N, read off its command line: the
 # server names itself "termux-x11 <package> <its arguments>", and until it has started it is the
@@ -979,26 +990,40 @@ lent_label() {
 # it to its own layer, then asks the window host (launcherctl x11 gpu --lent-check) what it
 # posted and what the frame on screen looks like.
 lent_check() {
-  local way=$1 label exports prog xnum="" out line posts lent pattern try proven=""
+  local way=$1 label exports prog xnum="" out line posts lent pattern try proven="" need USE_RUNNING
   # Only a way that ran in a window here: one that crashed or failed there is not offered as
   # the better choice for battery, whatever this check says.
   if [ $LENT_ONLY = 0 ]; then
     [ "${W_STATUS[$way]:-}" = ok ] || return 0
     case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+  else
+    # The last benchmark in a window found this way failing: it is not re-proven, nor picked.
+    last_window_failed "$way" && return 0
   fi
   label=$(lent_label "$way")
   prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
   xnum=$(xwayland_number) || xnum=""
   exports=$(wl_exports "$way" "$xnum") || return 0
-  # An app already draws through a render server: leave it, and keep what an earlier run proved.
-  if [ $LENT_ONLY = 1 ] && [ "${HELPER[$way]:--}" != "-" ] && pgrep -f virgl_test_server_android >/dev/null 2>&1; then
-    LENT_UNSURE="$LENT_UNSURE $way"
-    detail "$label: a Linux app is using the render server, so it is not checked now."
-    return 0
+  # A render server the launcher left running (apps share it, and it is never stopped) is used as
+  # it is when it is the kind this way needs, and left alone; the other kind is not started over
+  # it, so that way keeps what an earlier run proved. Looked at once, before the first way.
+  USE_RUNNING=0
+  if [ $LENT_ONLY = 1 ] && [ "${HELPER[$way]:--}" != "-" ]; then
+    [ -n "${LENT_SERVER_SEEN+x}" ] || { LENT_SERVER_SEEN=1; LENT_SERVER_KIND=$(virgl_server_kind); }
+    case "${HELPER[$way]}" in *--angle-gl*) need=angle ;; *) need=plain ;; esac
+    if [ -n "$LENT_SERVER_KIND" ]; then
+      if [ "$LENT_SERVER_KIND" = "$need" ]; then
+        USE_RUNNING=1
+      else
+        LENT_UNSURE="$LENT_UNSURE $way"
+        detail "$label: a Linux app is using the other render server, so it is not checked now."
+        return 0
+      fi
+    fi
   fi
   detail "Checking that Linux apps using $label reach the screen without a copy ..."
   CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
-  if [ "${HELPER[$way]:--}" != "-" ]; then
+  if [ "${HELPER[$way]:--}" != "-" ] && [ $USE_RUNNING = 0 ]; then
     # shellcheck disable=SC2086
     ${HELPER[$way]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
   fi
@@ -1013,7 +1038,7 @@ lent_check() {
   done
   wait "$CLIENT_PID" 2>/dev/null
   CLIENT_PID=""
-  stop_virgl
+  [ $USE_RUNNING = 1 ] || stop_virgl
   out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
   printf '\n### lent-frames check with %s (answer: %s)\n%s\n' "$way" "$line" "$out" >>"$LOG"
   if [ -n "$proven" ]; then
@@ -1067,8 +1092,17 @@ pick_winner() {
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r
+  local c tab=$'\t' cr=$'\r' s r old= line
   mkdir -p "$OUT_DIR"
+  # --no-lent leaves the less-battery proofs to the launcher's check on its home screen, so the
+  # ones an earlier run recorded stay as they were.
+  # Only for a way that still works in a window this run.
+  if [ $NO_LENT = 1 ] && [ -f "$RESULTS_FILE" ]; then
+    while IFS= read -r line; do
+      c=${line#battery"$tab"}; c=${c%%"$tab"*}
+      [ "${W_STATUS[$c]:-}" = ok ] && [ "${ROUTE_FAIL[$c]:-0}" != 1 ] && old="${old:+$old$'\n'}$line"
+    done < <(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
+  fi
   {
     echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
     for c in software "${CANDIDATES[@]}"; do
@@ -1085,7 +1119,16 @@ write_results() {
     done
     # One line per way this phone shows without a copy of every frame (lent_pass).
     for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
+    [ -n "$old" ] && printf '%s\n' "$old"
   } > "$RESULTS_FILE"
+}
+
+# last_window_failed WAY: the results file's last benchmark ran WAY in a window (columns 5 and 8)
+# and it did not work there. A way never run in a window is not held back.
+last_window_failed() {
+  [ -f "$RESULTS_FILE" ] || return 1
+  awk -F'\t' -v w="$1" '$1==w && NF>=5 { if ($5 != "" && $5 != "ok") f=1; if (NF>=8 && $8 != "" && $8 != "ok") f=1 }
+    END { exit f ? 0 : 1 }' "$RESULTS_FILE"
 }
 
 # lent_only: --lent-only's whole run. The ways whose packages are all installed are checked, and
@@ -1156,7 +1199,11 @@ for c in "${AVAILABLE[@]}"; do
   esac
 done
 windowed_pass
-lent_pass
+if [ $NO_LENT = 1 ]; then
+  [ "$ROUTE" = windows ] && detail "The less-battery check runs when you next go to the home screen."
+else
+  lent_pass
+fi
 pick_winner
 if [ "$WINDOWED" = yes ]; then
   for c in "${AVAILABLE[@]}"; do

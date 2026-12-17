@@ -61,7 +61,10 @@ public final class GuiAppsGraphicsCheck {
     private static volatile boolean sHomeInFront;
     private static final long RETRY_MS = 10_000L;
 
-    /** Done was tapped: the check runs once the home screen is in front and the install is done. */
+    /**
+     * Done was tapped, or the Graphics page's benchmark started: the check runs once the home screen
+     * is in front and the install or benchmark is done.
+     */
     @MainThread
     public static void arm(@NonNull Context context) {
         sArmed = true;
@@ -78,12 +81,13 @@ public final class GuiAppsGraphicsCheck {
 
     @MainThread
     private static void poke(@NonNull Context app) {
-        if (sArmed && GraphicsCheckPolicy.armLapsed(sArmedAt, android.os.SystemClock.elapsedRealtime())) {
-            sArmed = false;
-        }
         InstallRun run = InstallRun.get(app);
-        InstallJob job = run.job();
-        boolean installing = run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
+        // Running or waiting behind another job: the check waits for both.
+        boolean installing = run.holdsKind(InstallJob.Kind.LINUX_APPS)
+            || run.holdsKind(InstallJob.Kind.GRAPHICS_TEST);
+        long now = android.os.SystemClock.elapsedRealtime();
+        sArmedAt = GraphicsCheckPolicy.armedAt(sArmedAt, now, installing);
+        if (sArmed && GraphicsCheckPolicy.armLapsed(sArmedAt, now)) sArmed = false;
         switch (GraphicsCheckPolicy.next(sArmed, sHomeInFront, sRunning, installing)) {
             case RUN:
                 sArmed = false;
@@ -99,6 +103,8 @@ public final class GuiAppsGraphicsCheck {
                 MAIN.postDelayed(() -> poke(app), RETRY_MS);
                 break;
             default:
+                // Still installing with Settings in front: keep the window fresh until it is done.
+                if (sArmed && installing) MAIN.postDelayed(() -> poke(app), RETRY_MS);
                 break;
         }
     }
