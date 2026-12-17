@@ -277,6 +277,36 @@ public final class GuiAppsSetupGuide {
     }
 
     /**
+     * Whether a finished set-up lacks {@code missing} on the display Linux apps open in now: the
+     * case the row, the display switch and a desktop offer Install what's missing for. Before
+     * set-up has run there is nothing to offer, since the guide installs for the display chosen
+     * then. File work ({@link #finished}); off the main thread.
+     */
+    public static boolean lacksPieces(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                      @Nullable LinuxAppsNeeds.Missing missing) {
+        return missing != null && !missing.isEmpty() && !GuiAppsSetup.routesFor(edition).isEmpty()
+            && finished(prefs, edition);
+    }
+
+    /**
+     * {@link #rowSummary(Context, SharedPreferences, AppEdition)} once the look for what
+     * {@code display} lacks has answered ({@code missing}; null while it has not): a finished
+     * set-up that lacks pieces there says so, and a tap on the row installs them.
+     */
+    @NonNull
+    public static String rowSummary(@NonNull Context context, @NonNull SharedPreferences prefs,
+                                    @NonNull AppEdition edition,
+                                    @Nullable LinuxAppsNeeds.Missing missing,
+                                    @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        if (lacksPieces(prefs, edition, missing)) {
+            return context.getString(display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
+                ? R.string.settings_gui_apps_row_missing_wayland
+                : R.string.settings_gui_apps_row_missing_x11);
+        }
+        return rowSummary(context, prefs, edition);
+    }
+
+    /**
      * The Linux apps row's summary: "Debian with a browser and a file manager" once the command has
      * finished, "Command copied" until it has, "Not set up yet" before the copy.
      */
