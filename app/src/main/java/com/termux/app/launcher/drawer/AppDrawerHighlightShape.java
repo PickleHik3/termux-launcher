@@ -27,7 +27,8 @@ final class AppDrawerHighlightShape {
      * @param centerX the icon's centre line; used when {@code centerOnIcon}
      * @param centerOnIcon true for a stacked cell: the bead is symmetric about the icon's centre
      *     line, so a short name still gets an even ring; false for a row, which runs from the
- *     content's leading edge to the same inset from the row's other side, whatever the name
+     *     icon's outer edge to the same inset from the row's other side, whatever the name and
+     *     whichever side the icon stands on ({@code centerX} tells: right to left it is the right)
      */
     static void resolve(int cellWidth, int cellHeight, int[] content, int centerX,
                         boolean centerOnIcon, int paddingPx, int sparePx, int[] out) {
@@ -51,7 +52,9 @@ final class AppDrawerHighlightShape {
             left = centerX - half;
             right = centerX + half;
         } else {
-            left = Math.max(minX, content[0] - paddingPx);
+            // The icon's side holds still; the name's end moves with its length.
+            int inset = centerX <= cellWidth / 2 ? content[0] : cellWidth - content[2];
+            left = Math.max(minX, inset - paddingPx);
             right = Math.max(left, cellWidth - left);
         }
         out[0] = left;

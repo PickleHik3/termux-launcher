@@ -62,6 +62,13 @@ public class AppDrawerHighlightShapeTest {
         assertArrayEquals("one width for every row", longName, shortName);
     }
 
+    @Test public void rowLayoutSpansTheSameRowRightToLeft() {
+        // The same row mirrored: icon 744..876 on the right, a short name 380..732 before it.
+        int[] rtl = resolve(900, 150, new int[] {380, 27, 876, 123}, 810, false);
+        int[] ltr = resolve(900, 150, new int[] {24, 27, 520, 123}, 90, false);
+        assertArrayEquals("the bead spans the row from the icon's side", ltr, rtl);
+    }
+
     @Test public void largerFontTakesTheBeadTallerNotWider() {
         int[] normal = resolve(270, 400, new int[] {75, 40, 195, 300}, 135, true);
         int[] large = resolve(270, 400, new int[] {75, 40, 195, 340}, 135, true);
