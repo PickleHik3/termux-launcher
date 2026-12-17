@@ -34357,11 +34357,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
-            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
+            // A popup off the Dock: a sheet's glass held legible in every Look, as every popup's.
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
         @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        @Override public int ink() { return new ControlBarHost().ink(); }
+        // The theme's ink, as on every glass held legible: the bar's follows the wallpaper.
+        @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Override public void claimKeys(@NonNull EditText field, @NonNull Runnable send) {
             mQuickReplySend = send;
@@ -34414,11 +34415,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return desktopAppIcon(entry);
         }
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
-            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
+            // A popup off the Dock: a sheet's glass held legible in every Look, as every popup's.
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
         @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        @Override public int ink() { return new ControlBarHost().ink(); }
+        // The theme's ink, as on every glass held legible: the bar's follows the wallpaper.
+        @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Override public void closeSearch() {
             com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
@@ -37086,9 +37088,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
         });
         mControlBar.attachAzRail(this, new AzRailHost());
-        // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
+        // A held mark's menu is a sheet over the windows: a sheet's glass held legible in every Look.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
-            trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor));
+            trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true));
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mSuggestionBarView != null) {
@@ -38255,8 +38257,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces, the tip
-     * card, the command palette or the Trmx key's hint card, which wear
+     * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces or a surface
+     * a layer above the rest (the tip card, the command palette, the Trmx key's hint card, the
+     * Dock's quick reply, A-Z list and held mark's menu), which wear
      * {@link com.termux.app.look.TrmxGlass#resolveLegible}: the floors whole in every Look.
      */
     @Nullable
