@@ -146,6 +146,10 @@ its own settings:
 | `MESA_VK_WSI_PRESENT_MODE` | `mailbox` with the wrapper on Mali. |
 | `LD_LIBRARY_PATH` | The Mesa add-on's library first, when it matches the installed Mesa. |
 
+You can set `TL_NO_HOST_BUFFERS=1` for one app to keep it drawing into its own buffers instead of
+the ones the launcher lends it. That costs the app a copy on every frame; it is for finding out
+whether lending is behind a problem.
+
 ### Desktops
 <!-- asked: how do i set the desktop session type | sway will not start in the desktop world | desktop session variables -->
 

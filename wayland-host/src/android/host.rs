@@ -555,8 +555,8 @@ pub struct Toplevel {
     reported_size: (i32, i32),
     /// The size limit was hit; logged once per toplevel.
     clamp_logged: bool,
-    /// The kind of the last buffer copied, so a change is logged once.
-    last_kind: Option<Kind>,
+    /// The buffer kinds the log has named for this window.
+    kinds_named: crate::lent::KindsNamed<Kind>,
     paced: Paced<WlBuffer, WlCallback>,
     /// Fenced commits still being drawn, each with the state that takes effect with it.
     in_flight: InFlight<WlBuffer, std::os::fd::OwnedFd, Deferred>,
@@ -720,7 +720,7 @@ pub struct State {
     #[allow(dead_code)]
     dmabuf_global: DmabufGlobal,
     /// Read-only mappings of the dmabufs clients committed, per wl_buffer.
-    maps: DmabufMaps,
+    pub(super) maps: DmabufMaps,
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
     /// zwp_primary_selection_v1: select-to-copy, middle-click to paste, between Linux apps only.
@@ -752,6 +752,10 @@ pub struct State {
     /// Buffers and frame callbacks of surfaces that are not shown (subsurfaces, popups,
     /// cursors) and of removed toplevels, let go on the next frame tick.
     loose_releases: Vec<WlBuffer>,
+    /// Buffers lent to clients (`tl_buffer_pool_v1`).
+    pub(super) host_buffers: super::host_buffers::HostBuffers,
+    /// Lent buffers a client gave up while a layer's display may still read them.
+    lent_waiting: Vec<WlBuffer>,
     loose_frames: Vec<WlCallback>,
     /// Reused by every commit and tick so neither allocates once grown.
     scratch_frames: Vec<WlCallback>,
@@ -896,6 +900,7 @@ fn setup(
     let xwayland_shell_state = XWaylandShellState::new::<State>(&dh);
     super::text_input::create_global(&dh);
     super::acquire_fence::create_global(&dh);
+    super::host_buffers::create_global(&dh);
     let activation_state = XdgActivationState::new::<State>(&dh);
     let idle_inhibit_state = IdleInhibitManagerState::new::<State>(&dh);
     // Clock 1 is CLOCK_MONOTONIC, the one `now_ms` and the post times read.
@@ -1019,6 +1024,8 @@ fn setup(
         hit_layers: Vec::new(),
         hit_rects: Vec::new(),
         loose_releases: Vec::new(),
+        host_buffers: Default::default(),
+        lent_waiting: Vec::new(),
         loose_frames: Vec::new(),
         scratch_frames: Vec::new(),
         tick_releases: Vec::new(),
@@ -1715,8 +1722,9 @@ impl State {
     /// hidden toplevel) (`Paced::waits`).
     fn waiting(&self) -> (bool, bool) {
         let mut hidden_waits = false;
-        let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
+        let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty() || !self.lent_waiting.is_empty();
         for t in &self.toplevels {
+            frame_due |= t.presenter.lent_waiting();
             let (due, hidden) = t.paced.waits(t.is_shown(), t.announced);
             // A commit still being drawn is looked at again each frame, shown or not: a window's
             // first buffer may be one, and it is announced only once that takes effect.
@@ -1902,12 +1910,24 @@ impl State {
         }
         releases.append(&mut self.loose_releases);
         frames.append(&mut self.loose_frames);
+        // Lent buffers the display finished with; the ones a client gave up earlier retry below.
+        for t in &mut self.toplevels {
+            t.presenter.reap();
+        }
+        releases.append(&mut self.lent_waiting);
         // A client answered now usually commits again within the period: keep the timer armed
         // for one more tick, so a running animation re-arms instead of inserting a timer per frame.
         let worked = copied || !releases.is_empty() || !frames.is_empty();
         for b in releases.drain(..) {
             // A buffer another toplevel still shows is released when that one lets it go.
             if b.is_alive() && !self.toplevels.iter().any(|t| t.holds(&b)) {
+                // A lent buffer goes back only once the display has finished reading it.
+                if let Some(id) = super::host_buffers::inode_of(&b) {
+                    if self.toplevels.iter().any(|t| t.presenter.holds_lent(id)) {
+                        self.lent_waiting.push(b);
+                        continue;
+                    }
+                }
                 self.buffer_releases.let_go(&b);
                 b.release();
             }
@@ -2019,7 +2039,8 @@ impl State {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
             let output = self.output_size;
-            post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps, damage)
+            let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes()));
+            post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps, damage, lent)
         } else {
             self.post_tree(i)
         };
@@ -2081,6 +2102,11 @@ impl State {
             let id = t.id;
             self.events.window_changed(id, &title, &app_id, size.0, size.1);
         }
+    }
+
+    /// The bytes the windows' own layers hold together.
+    pub(super) fn own_layer_bytes(&self) -> u64 {
+        self.toplevels.iter().map(|t| t.presenter.own_layer_bytes()).sum()
     }
 
     /// Tells the launcher what window `i`'s layer holds when that changed.
@@ -3016,7 +3042,7 @@ impl State {
             shown: (0, 0, 0, 0),
             reported_size: (0, 0),
             clamp_logged: false,
-            last_kind: None,
+            kinds_named: Default::default(),
             paced: Paced::new(),
             in_flight: InFlight::new(),
             part_flight: Vec::new(),
@@ -3361,15 +3387,71 @@ fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
     })
 }
 
+/// A lent buffer: its hardware buffer, dma-buf inode, size in pixels and bytes.
+type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64);
+
+/// A lent buffer on a window that is on its layer: shown as it is, no copy. None when it has to
+/// be read like any other (the window is not on its layer, or a viewport or crop shows only part
+/// of the buffer).
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes): LentBuffer) -> Option<Result<Posted, Failed>> {
+    use smithay::backend::allocator::Buffer as _;
+    if !t.presenter.on_layer() {
+        return None;
+    }
+    let dmabuf = smithay::wayland::dmabuf::get_dmabuf(buffer).ok()?;
+    let format = pixels::drm_format(dmabuf.format().code as u32)?;
+    let desc = Desc {
+        kind: source::Kind::Lent,
+        width: size.0,
+        height: size.1,
+        stride: i32::try_from(dmabuf.strides().next()?).ok()?,
+        offset: 0,
+        fourcc: dmabuf.format().code as u32,
+        modifier: 0,
+        format,
+    };
+    let (shown, full, logical) = shown_rect(layout, &desc)?;
+    if shown != (0, 0, size.0, size.1) || full != shown {
+        return None;
+    }
+    let surface = t.shell.wl_surface();
+    let opaque = desc.format.opaque || surface.as_ref().is_some_and(|s| opaque_region_covers(s, size));
+    let damage = if shown == t.shown { geometry::damage_in_shown(damage, shown) } else { None };
+    let posted = t.presenter.present_lent(handle, lent_id, size, bytes, opaque, damage)?;
+    if let Ok(Posted::Shown(timing)) = &posted {
+        t.stats.frames += 1;
+        t.stats.total_us_sum += timing.total_us;
+        t.stats.last_copy_us = 0;
+        if t.kinds_named.first(source::Kind::Lent) {
+            linfo!("toplevel {}: kind=lent format={} size={}x{} (no copy)", t.id, fourcc_name(desc.fourcc), size.0, size.1);
+        }
+        t.buffer_size = size;
+        t.posted_opaque = opaque;
+        t.shown = shown;
+        t.content = logical;
+    }
+    Some(posted)
+}
+
 /// Copies the shown part of `buffer` (shm or dmabuf) into the toplevel's view or layer, only
 /// where `damage` (buffer pixels, None for all) says it changed. Err when the target failed;
 /// Ok(Nowhere) also when the buffer could not be read (logged, nothing posted, the window keeps
 /// its previous frame).
-fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut DmabufMaps, damage: Option<Rect>) -> Result<Posted, Failed> {
+fn post_buffer(
+    t: &mut Toplevel,
+    buffer: &WlBuffer,
+    output: (i32, i32),
+    maps: &mut DmabufMaps,
+    damage: Option<Rect>,
+    lent: Option<LentBuffer>,
+) -> Result<Posted, Failed> {
     let id = t.id;
     let layout = Layout::of(t, output);
     let surface = t.shell.wl_surface();
     let before = t.shown;
+    if let Some(posted) = lent.and_then(|l| post_lent(t, buffer, layout, damage, l)) {
+        return posted;
+    }
     let presenter = &mut t.presenter;
     let stats = &mut t.stats;
     let result = source::with_pixels(buffer, maps, |ptr, len, desc| {
@@ -3409,8 +3491,7 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
     if !matches!(posted, Ok(Posted::Shown(_))) {
         return posted;
     }
-    if t.last_kind != Some(desc.kind) {
-        t.last_kind = Some(desc.kind);
+    if t.kinds_named.first(desc.kind) {
         linfo!(
             "toplevel {id}: kind={} format={} modifier=0x{:x} stride={} size={}x{}",
             desc.kind.name(),

@@ -100,6 +100,34 @@ On pong (2026-12-17 spike): about 120 presents/s with no skipped frame, four buf
 Workspace switch. A host-created child of a launcher `SurfaceView`'s surface works across
 processes (`ASurfaceControl_createFromWindow`).
 
+## Buffers the host lends (ADR 0059)
+
+A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.3) asks the
+host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a window on its
+layer shows them without a copy. How to tell, in `logcat -s TLWayland`:
+
+- `host buffers: lent WxH stride S (N lent)`: one line per swapchain image;
+  `toplevel <id>: kind=lent ... (no copy)`: the window's frames are lent buffers. A lent window
+  off its layer logs `kind=lent` too (read through the lock) and has host copy lines.
+- `host buffers: no WxH buffer (<why>)`: the host refused and the client keeps its own buffers
+  (`kind=dmabuf` or `shm`). The reasons: `format`, `size`, `unsupported`, `no dmabuf` (the
+  emulators' gralloc), `stride`, `budget`.
+- `host buffers: not offered on this system`: no global (API below 29).
+- Perfetto: a lent frame has `Wl.postLent`, no `Wl.copy`.
+- `TL_NO_HOST_BUFFERS=1` in the client's environment turns lending off for that app (the stock
+  swapchain, the dma-buf copy path). `MESA_VK_WSI_DEBUG=sw` (the launcher's `SHM_PRESENT`) did not
+  change Wayland presents on pong; do not rely on it either way.
+- The test client: `TL_LENT=1 tlwayland-testclient` draws a red left half, a blue right half and
+  a white bar into lent buffers, and falls back to shm with one line when the host lends none.
+
+An app on lent buffers is paced by the display: glmark2 reads 124 fps at 120 Hz, 90 at 90 Hz,
+where unpaced it reported about 270 and the compositor dropped most. A buffer goes back only
+after the display releases it. Check a leak by counting the host's dma-bufs before and after
+closing an app, and after resizing a window (each resize reallocates the swapchain): as the app
+user (`ssh termux`), the `/proc/$(pidof com.termux:linuxwindows)/fd` links named `dmabuf`, with
+each one's `size:` in `fdinfo`. `dumpsys meminfo` Graphics does not count these buffers (0 on pong
+with 18 lent). With no Linux window open the count is 0.
+
 ## Things that start late
 
 After the launcher restarts in the background, the sound server and the files written into

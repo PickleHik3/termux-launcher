@@ -47,6 +47,8 @@ pub type TransactionStats = *mut c_void;
 pub type OnComplete = unsafe extern "C" fn(*mut c_void, TransactionStats);
 
 pub const FORMAT_R8G8B8A8_UNORM: u32 = 1;
+pub const USAGE_CPU_READ_RARELY: u64 = 0x2;
+pub const USAGE_GPU_COLOR_OUTPUT: u64 = 0x200;
 pub const USAGE_CPU_READ_OFTEN: u64 = 0x3;
 pub const USAGE_CPU_WRITE_OFTEN: u64 = 0x30;
 pub const USAGE_GPU_SAMPLED_IMAGE: u64 = 0x100;
@@ -70,12 +72,17 @@ pub struct SurfaceNdk {
     pub set_on_complete: unsafe extern "C" fn(Transaction, *mut c_void, OnComplete),
     pub previous_release_fence: unsafe extern "C" fn(TransactionStats, SurfaceControl) -> c_int,
     pub buffer_allocate: unsafe extern "C" fn(*const AHardwareBufferDesc, *mut HardwareBuffer) -> c_int,
+    pub buffer_acquire: unsafe extern "C" fn(HardwareBuffer),
     pub buffer_release: unsafe extern "C" fn(HardwareBuffer),
     pub buffer_describe: unsafe extern "C" fn(HardwareBuffer, *mut AHardwareBufferDesc),
     pub buffer_lock: unsafe extern "C" fn(HardwareBuffer, u64, c_int, *const ARect, *mut *mut c_void) -> c_int,
     pub buffer_unlock: unsafe extern "C" fn(HardwareBuffer, *mut c_int) -> c_int,
     pub window_width: unsafe extern "C" fn(*mut ANativeWindow) -> i32,
     pub window_height: unsafe extern "C" fn(*mut ANativeWindow) -> i32,
+    /// API 26; optional, for lending buffers (`host_buffers`).
+    pub send_handle: Option<unsafe extern "C" fn(HardwareBuffer, c_int) -> c_int>,
+    /// API 29; optional, for lending buffers.
+    pub buffer_is_supported: Option<unsafe extern "C" fn(*const AHardwareBufferDesc) -> c_int>,
 }
 
 /// # Safety
@@ -109,12 +116,15 @@ pub fn surface_ndk() -> Option<&'static SurfaceNdk> {
                 set_on_complete: sym(b"ASurfaceTransaction_setOnComplete\0")?,
                 previous_release_fence: sym(b"ASurfaceTransactionStats_getPreviousReleaseFenceFd\0")?,
                 buffer_allocate: sym(b"AHardwareBuffer_allocate\0")?,
+                buffer_acquire: sym(b"AHardwareBuffer_acquire\0")?,
                 buffer_release: sym(b"AHardwareBuffer_release\0")?,
                 buffer_describe: sym(b"AHardwareBuffer_describe\0")?,
                 buffer_lock: sym(b"AHardwareBuffer_lock\0")?,
                 buffer_unlock: sym(b"AHardwareBuffer_unlock\0")?,
                 window_width: sym(b"ANativeWindow_getWidth\0")?,
                 window_height: sym(b"ANativeWindow_getHeight\0")?,
+                send_handle: sym(b"AHardwareBuffer_sendHandleToUnixSocket\0"),
+                buffer_is_supported: sym(b"AHardwareBuffer_isSupported\0"),
             })
         }
     })

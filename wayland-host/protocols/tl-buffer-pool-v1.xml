@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="tl_buffer_pool_v1">
+  <copyright>
+    Termux Launcher. Private protocol between the launcher's compositor and its Mesa add-on.
+  </copyright>
+
+  <interface name="tl_buffer_pool_v1" version="1">
+    <description summary="buffers the compositor allocates for a client to draw into">
+      The compositor allocates buffers it can show directly, and lends them to the client as
+      dma-bufs. The client draws into one, wraps it in a wl_buffer through zwp_linux_dmabuf_v1
+      and attaches it as usual; the compositor recognises its own buffer and shows it without
+      copying. Everything after allocation (attach, damage, commit, fences, release) is the
+      standard protocol.
+
+      The compositor lends XBGR8888 and ABGR8888 buffers (bytes R, G, B, A in memory) only, and
+      refuses (failed) when it has no such buffer, the size is out of range or the memory budget
+      is spent. A client that gets failed keeps drawing into buffers of its own. A compositor
+      that does not offer this global is the same case.
+    </description>
+
+    <request name="destroy" type="destructor"/>
+
+    <request name="allocate">
+      <description summary="ask for one buffer">
+        Asks for a width x height buffer in the given DRM fourcc, with rows of at least stride
+        bytes. The answer is one ready or failed event on the new object; ready says the
+        buffer's own row length, which the client writes to.
+      </description>
+      <arg name="id" type="new_id" interface="tl_pool_buffer_v1"/>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
+      <arg name="format" type="uint" summary="DRM fourcc"/>
+      <arg name="stride" type="uint" summary="the fewest bytes per row the client can take"/>
+    </request>
+  </interface>
+
+  <interface name="tl_pool_buffer_v1" version="1">
+    <description summary="one lent buffer">
+      Destroying it ends the loan once the wl_buffer made from it is gone too.
+    </description>
+
+    <request name="destroy" type="destructor"/>
+
+    <event name="ready">
+      <arg name="fd" type="fd" summary="the dma-buf"/>
+      <arg name="stride" type="uint" summary="bytes per row, at least the stride asked for"/>
+      <arg name="offset" type="uint"/>
+      <arg name="size" type="uint" summary="bytes the dma-buf holds"/>
+    </event>
+
+    <event name="failed"/>
+  </interface>
+</protocol>

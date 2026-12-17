@@ -17,6 +17,7 @@ pub mod idle;
 pub mod in_flight;
 pub mod keymap;
 pub mod layer;
+pub mod lent;
 pub mod paced;
 pub mod pixel_clients;
 pub mod pixels;

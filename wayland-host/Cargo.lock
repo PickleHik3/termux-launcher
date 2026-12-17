@@ -697,6 +697,7 @@ dependencies = [
  "jni",
  "libc",
  "smithay",
+ "wayland-scanner",
 ]
 
 [[package]]
@@ -706,6 +707,7 @@ dependencies = [
  "rustix",
  "wayland-client",
  "wayland-protocols",
+ "wayland-scanner",
 ]
 
 [[package]]
