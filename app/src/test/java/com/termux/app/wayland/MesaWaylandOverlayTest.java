@@ -121,4 +121,27 @@ public class MesaWaylandOverlayTest {
         assertTrue(out.contains("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD));
         assertTrue(out.contains("LD_LIBRARY_PATH=" + LIB + "${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"));
     }
+
+    /** What an app picked to each way gets on a Wayland window, with the add-on in use. */
+    private static String exportsFor(com.termux.app.x11.X11GpuProbe.Profile profile) {
+        com.termux.app.x11.X11GpuProbe.Inputs in = new com.termux.app.x11.X11GpuProbe.Inputs();
+        in.eglVendor = "mali";
+        in.vulkanVendor = "mali";
+        in.glRenderer = "Mali-G78 MP14";
+        com.termux.app.x11.X11GpuProbe.Recommendation r = com.termux.app.x11.X11GpuProbe.evaluate(in).find(profile);
+        assertTrue(profile + " is offered", r != null);
+        MesaWaylandOverlay.Answer use = new MesaWaylandOverlay.Answer(MesaWaylandOverlay.State.USE,
+            "/overlay/lib", "26.3.1", "26.3.1", "/overlay/share/vulkan/icd.d/freedreno_icd.aarch64.json");
+        return com.termux.app.x11.X11LinuxAppRunner.waylandExports(r, "/prefix/tmp/wayland-0", ":1", use);
+    }
+
+    @Test public void virglAppsGetTheAddOnsLibraryButNotItsVulkanDriver() {
+        for (com.termux.app.x11.X11GpuProbe.Profile p : new com.termux.app.x11.X11GpuProbe.Profile[] {
+                com.termux.app.x11.X11GpuProbe.Profile.VIRGL, com.termux.app.x11.X11GpuProbe.Profile.VIRGL_ANGLE}) {
+            String exports = exportsFor(p);
+            assertTrue(p + ": " + exports, exports.contains("LD_LIBRARY_PATH=/overlay/lib"));
+            assertFalse(p + ": " + exports, exports.contains("/overlay/share/vulkan"));
+        }
+        assertFalse(exportsFor(com.termux.app.x11.X11GpuProbe.Profile.SOFTWARE).contains("/overlay/lib"));
+    }
 }

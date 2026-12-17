@@ -2064,7 +2064,9 @@ impl State {
     /// `Paced::copied`). None for shm, which is complete at commit, and for a window with
     /// subsurfaces or popups, whose copy is a tree the root alone does not describe.
     fn settle_hash(&mut self, i: usize, buffer: &WlBuffer) -> Option<u64> {
-        if !buffer.is_alive() || !self.toplevels[i].parts.is_empty() {
+        // A lent buffer is never hashed (content_hash reads dma-bufs only), so it is not locked to
+        // find that out: a lock per frame of a CPU-written buffer also cleans its cache.
+        if !buffer.is_alive() || !self.toplevels[i].parts.is_empty() || self.host_buffers.of(buffer).is_some() {
             return None;
         }
         let output = self.output_size;

@@ -42,5 +42,9 @@ The plan in ADR 0060 (a tlstore build of `vulkan-wrapper-android` importing lent
 
 ## Consequences
 
-Unmeasured on a phone when written: the saving is to be read from the benchmark and a trace
-(`Wl.postLent` replacing `Wl.copy`) on pong.
+Measured on pong (Adreno 730, 2026-12-17): tl-gl-check under virgl got `cpu` lent buffers, was
+promoted, and the launcher's check read `posts=1083 lent=953 pattern=ok`; the host's work per frame
+fell from 2.26 ms (copied) to 1.47 ms, most of it the display transaction. The first Mesa build
+read each previous frame back from the lent buffer before overwriting it, which cost the app
+more than the host saved (es2gears, % of a core: app 21.7 / host 25.2 lent, 13.4 / 29.5 copied);
+the fixed build skips that read.

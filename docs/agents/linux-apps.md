@@ -147,7 +147,8 @@ with 18 lent). With no Linux window open the count is 0.
   COMPOSER_OVERLAY | GPU_SAMPLED_IMAGE` (`lent::usage_for`), public R8G8B8A8 only, same budget.
   Before it, pong's virgl window was promoted but copied (`kind=shm`, 2.26 ms of host work per
   frame, 28 % of a core at 89 fps for 519x275). What stays copied is virgl's own read-back of
-  the render server's frame into the app. Unmeasured on a phone as of this writing.
+  the render server's frame into the app. On pong: `posts=1083 lent=953 pattern=ok`, host 1.47 ms
+  per frame lent (ADR 0061 has the app-side numbers).
 - **Mali and other non-Adreno GPUs:** the first choice there is `virgl-angle`, so a Mali tester
   proves lending by running the benchmark (it checks the virgl profiles, below). The vulkan-wrapper
   plan below is kept, behind that. The **Phone's Vulkan** profile is a Mesa wrapper

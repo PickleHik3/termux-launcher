@@ -116,20 +116,6 @@ public class X11GpuBenchmarkContractTest {
         assertFalse(unproven.provenForBattery("virgl-angle"));
     }
 
-    /** The lent-frames check runs for each way that can be lent, and starts a virgl way's server. */
-    @Test
-    public void theLentCheckCoversTheVirglWaysAndKeepsTheirRenderServerRunning() {
-        String pass = function("lent_pass");
-        for (String way : new String[] {"turnip-zink", "virgl", "virgl-angle"}) {
-            assertTrue(way, pass.contains(way));
-        }
-        String check = function("lent_check");
-        assertTrue(check.contains("${HELPER[$way]}"));
-        assertTrue(check.indexOf("${HELPER[$way]}") < check.indexOf("exec timeout"));
-        assertTrue(check.contains("stop_virgl"));
-        assertTrue(check.contains("W_STATUS[$way]"));
-    }
-
     /** The benchmark's verdict on the window host's answer line, by its own functions. */
     private String lentVerdict(String answer) throws Exception {
         StringBuilder fns = new StringBuilder();

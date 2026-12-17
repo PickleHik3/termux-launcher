@@ -345,7 +345,8 @@ longer on a charge.
 | Any phone | **Phone's OpenGL** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, it is marked **Less battery, same smoothness** |
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone; marked the same way where it works |
 
-It works for Vulkan apps and for OpenGL apps on these choices, while the window rests on
+It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
+OpenGL**, while the window rests on
 the screen; a window you are moving or resizing is copied until it settles. Apps on **Software**
 and X11 apps are copied as before. To run one app the old way, start
 it from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command
