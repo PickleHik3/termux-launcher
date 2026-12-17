@@ -774,6 +774,10 @@ pub struct State {
     pub events: Box<dyn HostEvents>,
     /// The pointer icon last told to the launcher, and for which window.
     pointer_told: crate::cursor::Told,
+    /// The window the pointer is over, set before each `pointer.motion`. `cursor_image` reads it
+    /// because smithay calls that from inside `motion` while it holds the pointer's lock, so asking
+    /// the pointer for its focus there would deadlock.
+    pointer_window: Option<i64>,
     #[allow(dead_code)]
     cursor_shape_state: CursorShapeManagerState,
     pub xwayland: Option<super::xwayland::XwaylandState>,
@@ -1029,6 +1033,7 @@ fn setup(
         last_keepalive: now,
         events,
         pointer_told: Default::default(),
+        pointer_window: None,
         cursor_shape_state,
         xwayland: None,
         clip: super::clipboard::ClipState::new(clip_tx),
@@ -1566,6 +1571,7 @@ impl State {
                     self.toplevels[i].pointer_at = (x, y);
                     let Some((surface, origin)) = self.input_target(i, (x, y)) else { continue };
                     let serial = SERIAL_COUNTER.next_serial();
+                    self.pointer_window = Some(self.toplevels[i].id);
                     pointer.motion(self, Some((surface, origin.into())), &PointerMotion { location: (x, y).into(), serial, time });
                 }
                 PointerOp::Button { pressed } => {
@@ -1635,6 +1641,7 @@ impl State {
                 let at = Self::surface_point(&self.toplevels[i], x, y);
                 self.toplevels[i].pointer_at = at;
                 let Some((surface, origin)) = self.input_target(i, at) else { return };
+                self.pointer_window = Some(id);
                 pointer.motion(self, Some((surface, origin.into())), &PointerMotion { location: at.into(), serial, time });
             }
             POINTER_BUTTON_DOWN | POINTER_BUTTON_UP => {
@@ -1695,7 +1702,9 @@ impl State {
                 pointer.axis(self, frame);
             }
             POINTER_LEAVE => {
+                // Cleared after the leave, so the window left behind wears the arrow again.
                 pointer.motion(self, None, &PointerMotion { location: (0.0, 0.0).into(), serial, time });
+                self.pointer_window = None;
             }
             _ => return,
         }
@@ -3029,6 +3038,9 @@ impl State {
         let id = t.id;
         let was_announced = t.announced;
         self.pointer_told.forget(id);
+        if self.pointer_window == Some(id) {
+            self.pointer_window = None;
+        }
         let t = &mut self.toplevels[i];
         t.announced = false;
         t.opening = opening_after(Lifecycle::Withdrawn);
@@ -3805,11 +3817,9 @@ impl SeatHandler for State {
 
     /// The app under the pointer set how its pointer looks: the view of the window it is over
     /// shows Android's matching icon.
-    fn cursor_image(&mut self, seat: &Seat<State>, image: CursorImageStatus) {
-        let Some(focus) = seat.get_pointer().and_then(|p| p.current_focus()) else { return };
-        let Some(i) = self.owner_of(&focus) else { return };
-        let (id, announced) = (self.toplevels[i].id, self.toplevels[i].announced);
-        if id <= 0 || !announced {
+    fn cursor_image(&mut self, _seat: &Seat<State>, image: CursorImageStatus) {
+        let Some(id) = self.pointer_window else { return };
+        if self.toplevel_index(id).is_none() {
             return;
         }
         let asked = match &image {
