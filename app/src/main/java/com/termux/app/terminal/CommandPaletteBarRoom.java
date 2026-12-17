@@ -62,7 +62,7 @@ final class CommandPaletteBarRoom {
         float freeRight = hostWidth;
         float freeBottom = roomBottom;
         if (!Float.isNaN(barLeft) && !Float.isNaN(barRight) && !Float.isNaN(barTop)) {
-            if (barRight - barLeft < hostWidth / 2f) {
+            if (!inARow(barRight - barLeft, hostWidth)) {
                 // A rail: the glass stands beside it.
                 if ((barLeft + barRight) / 2f < hostWidth / 2f) freeLeft = Math.max(freeLeft, barRight);
                 else freeRight = Math.min(freeRight, barLeft);
@@ -83,6 +83,14 @@ final class CommandPaletteBarRoom {
         float top = roomTop + topInsetPx;
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
+    }
+
+    /**
+     * Whether a bar {@code barWidthPx} wide stands in a row across the host, rather than a rail
+     * down its side: a row steps aside while the palette is open, its place the palette's.
+     */
+    static boolean inARow(float barWidthPx, float hostWidthPx) {
+        return barWidthPx >= hostWidthPx / 2f;
     }
 
     /**

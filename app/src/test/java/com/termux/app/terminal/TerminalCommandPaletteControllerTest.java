@@ -152,6 +152,43 @@ public class TerminalCommandPaletteControllerTest {
     }
 
     /**
+     * Office emulator, 12-17: with the keys up the palette grew from the space bar and shut back
+     * into it, its card sliding across the keys and the Dock fading back in its place. A Dock in a
+     * row is its seed: no frame, open or shutting, reaches below the Dock.
+     */
+    @Test
+    public void overTheKeysTheGlassGrowsFromTheDockAndShutsBackIntoIt() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette =
+            new TerminalCommandPaletteController(host, () -> "");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int[] at = new int[2];
+        host.viewRoot.getLocationOnScreen(at);
+        android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 600, 392, at[1] + 660);
+        host.spaceBar = new android.graphics.Rect(120, at[1] + 840, 280, at[1] + 880);
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
+            @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
+                out.set(bar);
+                return true;
+            }
+        });
+        palette.open();
+        long t = 1_000_000_000L;
+        float dockFoot = 660f;
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("opening, frame " + i + " foot " + frame.bottom, frame.bottom <= dockFoot + 0.5f);
+        }
+        palette.collapse();
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("shutting, frame " + i + " foot " + frame.bottom, frame.bottom <= dockFoot + 0.5f);
+        }
+    }
+
+    /**
      * 2026-12-12: with a Dock of two rows over the keyboard the bar's palette grew up over the
      * Dock's top row. Its room starts under the top row while that shows, and no frame of the
      * glass rises above it; with no top row the room reaches up as before.

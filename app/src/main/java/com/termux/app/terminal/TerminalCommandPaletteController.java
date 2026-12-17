@@ -977,8 +977,8 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Seed rect: the rendered space bar when the in-app keyboard is up, otherwise a space
-     * bar-sized rect at the bottom centre of the terminal area.
+     * Seed rect: a Dock in a row's middle; else the rendered space bar when the in-app keyboard is
+     * up; else a space bar-sized rect in a rail's middle, or at the bottom centre of the terminal area.
      */
     private void resolveSeed() {
         resolveSeed(false);
@@ -991,7 +991,13 @@ public final class TerminalCommandPaletteController
      */
     private void resolveSeed(boolean again) {
         mHost.getLocationOnScreen(mLocation);
-        if ((!again || mSeedFromSpaceBar) && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
+        // A Dock in a row steps aside and the palette stands in its place: it grows out of the
+        // Dock and shuts back into it, never across the keys from the space bar under them.
+        boolean barInARow = mTrmxHost.barOnScreen(mScratchRect)
+            && CommandPaletteBarRoom.inARow(mScratchRect.width(), mHost.getWidth());
+        if (barInARow) mSeedFromSpaceBar = false;
+        if (!barInARow && (!again || mSeedFromSpaceBar)
+            && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
             mSeedFromSpaceBar = true;
             mSeed.set(mScratchRect.left - mLocation[0], mScratchRect.top - mLocation[1],
                 mScratchRect.right - mLocation[0], mScratchRect.bottom - mLocation[1]);
