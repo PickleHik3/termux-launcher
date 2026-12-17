@@ -6135,14 +6135,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #wearBareGroundOn}'s.
      */
     private void fadeBareGround(@NonNull com.termux.app.chrome.GroundStripView strip, boolean in) {
-        endBareFade();
+        // A fade still running is turned back where it stands: the next goes on from there, as
+        // the window's frames go on from where the turned-back slide left them.
+        boolean turnedBack = cancelBareFade();
         int from = strip.stackGround();
         com.termux.app.tiling.desktop.BareGround bare = mBareGround;
         int to = in && bare != null ? bare.ground : resolveWallpaperBackdropDimColor();
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
+        int glassFrom = turnedBack ? strip.bareGlassAlpha() : (in ? 0 : 255);
         if (in) dressBareGlass(strip);
-        strip.setBareGlassAlpha(in ? 0 : 255);
-        // The bars go on from where they stand: a fade cut short by the next does not flash them.
+        strip.setBareGlassAlpha(glassFrom);
+        int glassTo = in ? 255 : 0;
         float barsFrom = strip.stackBareAmount();
         float barsTo = in ? 1f : 0f;
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
@@ -6152,7 +6155,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
-            strip.setBareGlassAlpha(Math.round(255f * (in ? t : 1f - t)));
+            strip.setBareGlassAlpha(Math.round(glassFrom + (glassTo - glassFrom) * t));
             // The bars across the top lay the ground whole for a bare window, lighter otherwise.
             strip.setStackBareAmount(barsFrom + (barsTo - barsFrom) * t);
         });
@@ -6173,6 +6176,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void endBareFade() {
         android.animation.ValueAnimator fade = mBareFade;
         if (fade != null) fade.end();
+    }
+
+    /** A fade still running stops where it stands, its end not worn; true when one was. */
+    private boolean cancelBareFade() {
+        android.animation.ValueAnimator fade = mBareFade;
+        if (fade == null) return false;
+        mBareFade = null;
+        fade.cancel();
+        return true;
     }
 
     /**

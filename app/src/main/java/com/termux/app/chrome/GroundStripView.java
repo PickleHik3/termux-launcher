@@ -226,6 +226,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         stackChanged();
     }
 
+    /** {@link #setBareGlassAlpha} as it stands. */
+    public int bareGlassAlpha() {
+        return mBareGlassAlpha;
+    }
+
     /** How much of the bare glass shows (0..255): a window turning bare or framed fades it. */
     public void setBareGlassAlpha(int alpha) {
         int clamped = Math.max(0, Math.min(255, alpha));

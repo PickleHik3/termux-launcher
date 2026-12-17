@@ -3421,10 +3421,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * reduced motion, nor while a drop slides.
      */
     void armSplitSlide(int level, long opened) {
-        if (mMotionKind == StackMotion.Kind.FADE || !mSlides.isEmpty()) return;
+        if (mMotionKind == StackMotion.Kind.FADE) return;
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen || !page.isShown()) return;
-        mSlides.add(new LandingSlide(page, opened, mSlideHost, true));
+        Map<PaneFrame, float[]> from = null;
+        if (!mSlides.isEmpty()) {
+            // A split slide on this page turned back mid-way (the switch flipped again): the next
+            // goes on from where its frames stand. Any other slide running keeps this one off.
+            for (LandingSlide slide : mSlides) {
+                if (!slide.split() || slide.page != page || slide.recording()) return;
+            }
+            from = new HashMap<>();
+            for (LandingSlide slide : mSlides) {
+                slide.boxesNow(from);
+                slide.interrupt();
+            }
+            mSlides.clear();
+        }
+        mSlides.add(new LandingSlide(page, opened, mSlideHost, true, from));
     }
 
     /** Told when a frame held by a split's motion has taken its new look (bare or framed). */
@@ -5678,6 +5692,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             invalidateOutline();
             invalidate();
             haloMoved();
+        }
+
+        /** How far what the frame holds is shifted now ({@link #setContentShift}), into {@code out} (x, y). */
+        void contentShift(@NonNull float[] out) {
+            View child = getChildCount() > 0 ? getChildAt(0) : null;
+            out[0] = child == null ? 0f : child.getTranslationX();
+            out[1] = child == null ? 0f : child.getTranslationY();
         }
 
         /** Shifts what the frame holds by ({@code dx}, {@code dy}), render only, nothing laid out; 0, 0 puts it back. */
