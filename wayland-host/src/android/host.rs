@@ -29,6 +29,7 @@ use smithay::delegate_idle_inhibit;
 use smithay::delegate_layer_shell;
 use smithay::delegate_output;
 use smithay::delegate_presentation;
+use smithay::delegate_primary_selection;
 use smithay::delegate_seat;
 use smithay::delegate_shm;
 use smithay::delegate_viewporter;
@@ -74,6 +75,7 @@ use smithay::wayland::presentation::{
 use smithay::wayland::selection::data_device::{
     ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
 };
+use smithay::wayland::selection::primary_selection::{PrimarySelectionHandler, PrimarySelectionState};
 use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 use std::os::fd::OwnedFd;
 use smithay::wayland::shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState};
@@ -718,6 +720,8 @@ pub struct State {
     maps: DmabufMaps,
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
+    /// zwp_primary_selection_v1: select-to-copy, middle-click to paste, between Linux apps only.
+    pub primary_selection_state: PrimarySelectionState,
     #[allow(dead_code)]
     pub decoration_state: XdgDecorationState,
     pub xwayland_shell_state: XWaylandShellState,
@@ -873,6 +877,7 @@ fn setup(
     let dmabuf_global = dmabuf_state.create_global::<State>(&dh, source::advertised_formats());
     let mut seat_state = SeatState::new();
     let data_device_state = DataDeviceState::new::<State>(&dh);
+    let primary_selection_state = PrimarySelectionState::new::<State>(&dh);
     let decoration_state = XdgDecorationState::new::<State>(&dh);
     // Only Xwayland's client sees this global.
     let xwayland_shell_state = XWaylandShellState::new::<State>(&dh);
@@ -983,6 +988,7 @@ fn setup(
         maps: DmabufMaps::default(),
         seat_state,
         data_device_state,
+        primary_selection_state,
         decoration_state,
         xwayland_shell_state,
         seat,
@@ -3789,15 +3795,23 @@ impl SelectionHandler for State {
     type SelectionUserData = ClipSource;
 
     fn new_selection(&mut self, ty: SelectionTarget, source: Option<SelectionSource>, _seat: Seat<State>) {
-        if ty == SelectionTarget::Clipboard {
-            self.wayland_selection_set(source.map(|s| s.mime_types()));
+        match ty {
+            SelectionTarget::Clipboard => self.wayland_selection_set(source.map(|s| s.mime_types())),
+            SelectionTarget::Primary => self.wayland_primary_set(source.map(|s| s.mime_types())),
         }
     }
 
     fn send_selection(&mut self, ty: SelectionTarget, mime_type: String, fd: OwnedFd, _seat: Seat<State>, source: &ClipSource) {
-        if ty == SelectionTarget::Clipboard {
-            self.serve_selection(*source, mime_type, fd);
+        match ty {
+            SelectionTarget::Clipboard => self.serve_selection(*source, mime_type, fd),
+            SelectionTarget::Primary => self.serve_primary(*source, mime_type, fd),
         }
+    }
+}
+
+impl PrimarySelectionHandler for State {
+    fn primary_selection_state(&self) -> &PrimarySelectionState {
+        &self.primary_selection_state
     }
 }
 
@@ -3817,6 +3831,7 @@ delegate_xdg_decoration!(State);
 delegate_output!(State);
 delegate_seat!(State);
 delegate_data_device!(State);
+delegate_primary_selection!(State);
 delegate_fractional_scale!(State);
 delegate_viewporter!(State);
 delegate_dmabuf!(State);

@@ -72,6 +72,8 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   one (tlstore patch `0002`, ICD at `opt/tl-mesa-wayland/share/vulkan/icd.d`), and only drawer
   launches use it (`LinuxWindowsEnv.withMesaOverlay`). Check a client with `WAYLAND_DEBUG=client`:
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
+- The primary selection (select, middle-click to paste) crosses between Wayland and X11 clients
+  only, never to Android's clipboard.
 
 ## Own layers (ADR 0058)
 

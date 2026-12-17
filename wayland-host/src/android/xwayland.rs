@@ -275,25 +275,28 @@ impl XwmHandler for State {
         self.xwayland.as_mut().and_then(|x| x.wm.as_mut()).expect("X11 window manager")
     }
 
-    fn allow_selection_access(&mut self, _xwm: XwmId, selection: SelectionTarget) -> bool {
-        selection == SelectionTarget::Clipboard
+    fn allow_selection_access(&mut self, _xwm: XwmId, _selection: SelectionTarget) -> bool {
+        true
     }
 
     fn send_selection(&mut self, _xwm: XwmId, selection: SelectionTarget, mime_type: String, fd: OwnedFd) {
-        if selection == SelectionTarget::Clipboard {
-            self.serve_x11_read(mime_type, fd);
+        match selection {
+            SelectionTarget::Clipboard => self.serve_x11_read(mime_type, fd),
+            SelectionTarget::Primary => self.serve_x11_primary_read(mime_type, fd),
         }
     }
 
     fn new_selection(&mut self, _xwm: XwmId, selection: SelectionTarget, mime_types: Vec<String>) {
-        if selection == SelectionTarget::Clipboard {
-            self.x11_selection_set(mime_types);
+        match selection {
+            SelectionTarget::Clipboard => self.x11_selection_set(mime_types),
+            SelectionTarget::Primary => self.x11_primary_set(mime_types),
         }
     }
 
     fn cleared_selection(&mut self, _xwm: XwmId, selection: SelectionTarget) {
-        if selection == SelectionTarget::Clipboard {
-            self.x11_selection_cleared();
+        match selection {
+            SelectionTarget::Clipboard => self.x11_selection_cleared(),
+            SelectionTarget::Primary => self.x11_primary_cleared(),
         }
     }
 
