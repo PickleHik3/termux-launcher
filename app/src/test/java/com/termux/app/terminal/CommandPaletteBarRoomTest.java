@@ -19,7 +19,7 @@ public class CommandPaletteBarRoomTest {
         // Drawn 300px low mid-slide, the keys settle at 1500: the room ends there, not at 1800.
         float settled = CommandPaletteBarRoom.settledTopPx(1800f, 300f, true);
         assertEquals(1500f, settled, 0f);
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 2400f, NONE, NONE, NONE,
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 2400f, NONE, NONE, NONE, NONE,
             settled, INSET, STRIP, MAX);
         assertEquals(1500f, room.freeBottom, 0f);
         assertEquals(1500f - STRIP, room.anchor, 0f);
@@ -32,9 +32,25 @@ public class CommandPaletteBarRoomTest {
         assertTrue(Float.isNaN(CommandPaletteBarRoom.settledTopPx(NONE, 300f, true)));
     }
 
+    /**
+     * A Dock in a row gives the palette its place: it steps aside while the palette is open, so the
+     * card stands where the Dock stood, not as a dark card stacked on it (the developer, 2026-12-17).
+     */
     @Test
-    public void aBarInARowLeavesTheRoomAboveIt() {
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
+    public void aBarInARowGivesThePaletteItsPlace() {
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, 880f, NONE,
+            INSET, STRIP, MAX);
+        assertEquals("down to the Dock's foot", 880f, room.freeBottom, 0f);
+        assertEquals(880f - STRIP, room.anchor, 0f);
+        // With the keys up under the Dock the card stands on them.
+        CommandPaletteBarRoom onKeys = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 600f, 392f, 700f,
+            720f, INSET, STRIP, MAX);
+        assertEquals(700f, onKeys.freeBottom, 0f);
+    }
+
+    @Test
+    public void aBarInARowWithNoFootKnownLeavesTheRoomAboveIt() {
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE, NONE,
             INSET, STRIP, MAX);
         assertEquals(780f, room.freeBottom, 0f);
         assertEquals("the strip hangs between the glass and the bar", 780f - STRIP, room.anchor, 0f);
@@ -47,7 +63,7 @@ public class CommandPaletteBarRoomTest {
 
     @Test
     public void theKeyboardOverTheBarLowersTheRoomToItsTop() {
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, 600f,
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE, 600f,
             INSET, STRIP, MAX);
         assertEquals(600f, room.freeBottom, 0f);
         assertEquals(600f - STRIP, room.anchor, 0f);
@@ -56,12 +72,12 @@ public class CommandPaletteBarRoomTest {
     @Test
     public void aRailKeepsItsSideAndTheGlassStandsBesideIt() {
         // A rail on the right: the room ends at its left side.
-        CommandPaletteBarRoom right = CommandPaletteBarRoom.of(900f, 0f, 400f, 820f, 10f, 890f, NONE,
+        CommandPaletteBarRoom right = CommandPaletteBarRoom.of(900f, 0f, 400f, 820f, 10f, 890f, NONE, NONE,
             INSET, STRIP, MAX);
         assertEquals(820f, right.freeRight, 0f);
         assertEquals(400f, right.freeBottom, 0f);
         // A rail on the left: the room starts at its right side.
-        CommandPaletteBarRoom left = CommandPaletteBarRoom.of(900f, 0f, 400f, 10f, 10f, 80f, NONE,
+        CommandPaletteBarRoom left = CommandPaletteBarRoom.of(900f, 0f, 400f, 10f, 10f, 80f, NONE, NONE,
             INSET, STRIP, MAX);
         assertEquals(80f, left.freeLeft, 0f);
         assertEquals(900f, left.freeRight, 0f);
@@ -69,7 +85,7 @@ public class CommandPaletteBarRoomTest {
 
     @Test
     public void aWideRoomCentresTheGlassAtTheSheetsMeasure() {
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(900f, 0f, 400f, 820f, 10f, 890f, NONE,
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(900f, 0f, 400f, 820f, 10f, 890f, NONE, NONE,
             INSET, STRIP, MAX);
         assertEquals(MAX, room.right - room.left, 0.01f);
         assertEquals(410f, (room.left + room.right) / 2f, 0.01f);
@@ -77,7 +93,7 @@ public class CommandPaletteBarRoomTest {
 
     @Test
     public void withNoBarTheRoomIsThePage() {
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 50f, 900f, NONE, NONE, NONE, NONE,
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 50f, 900f, NONE, NONE, NONE, NONE, NONE,
             INSET, STRIP, MAX);
         assertEquals(900f, room.freeBottom, 0f);
         assertEquals(50f + INSET, room.top, 0f);
@@ -85,7 +101,7 @@ public class CommandPaletteBarRoomTest {
 
     @Test
     public void underTheBarsGlassNoStripIsReserved() {
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE, NONE,
             INSET, 0f, MAX);
         assertEquals("the glass ends on the bar's row", 780f, room.anchor, 0f);
     }
@@ -118,7 +134,7 @@ public class CommandPaletteBarRoomTest {
         // Margin 0 beside a Dock still standing 8 in: the Dock's air.
         assertEquals(8f, CommandPaletteBarRoom.sideInsetPx(0f, 400f, 8f, 392f, INSET), 0f);
         // The sides follow it; the top keeps its own inset.
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE, NONE,
             24f, INSET, STRIP, 1000f);
         assertEquals(24f, room.left, 0f);
         assertEquals(376f, room.right, 0f);

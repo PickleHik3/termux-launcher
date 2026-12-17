@@ -4,9 +4,9 @@ import androidx.annotation.NonNull;
 
 /**
  * Where the palette stands when the Trmx control bar's search opens it: in what the bar and the
- * keyboards leave free. Above a bar in a row (and above the keyboard and the extra keys when they
- * stand over it); beside a rail, on the side it does not take. The card grows up from just above
- * them, inset from the sides by the sheets' gap.
+ * keyboards leave free. A bar in a row gives it its place (the Dock steps aside while it is open,
+ * so the card stands on the keys, not on the Dock); beside a rail, on the side it does not take.
+ * The card grows up from just above them, inset from the sides by the sheets' gap.
  * Pure: host coordinates in, the room out.
  */
 final class CommandPaletteBarRoom {
@@ -36,15 +36,16 @@ final class CommandPaletteBarRoom {
 
     /**
      * The room in a host {@code hostWidth} wide whose page runs from {@code roomTop} to
-     * {@code roomBottom}. The bar's {@code barLeft}, {@code barTop} and {@code barRight} are NaN when
-     * it is not shown, {@code keysTop} when no keyboard or extra keys stand up.
+     * {@code roomBottom}. The bar's {@code barLeft}, {@code barTop}, {@code barRight} and
+     * {@code barBottom} are NaN when it is not shown ({@code barBottom} alone when unknown: the room
+     * then ends on the bar's top), {@code keysTop} when no keyboard or extra keys stand up.
      */
     @NonNull
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
-                                    float barTop, float barRight, float keysTop, float insetPx,
-                                    float stripReservePx, float maxWidthPx) {
-        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, insetPx, insetPx,
-            stripReservePx, maxWidthPx);
+                                    float barTop, float barRight, float barBottom, float keysTop,
+                                    float insetPx, float stripReservePx, float maxWidthPx) {
+        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, barBottom, keysTop,
+            insetPx, insetPx, stripReservePx, maxWidthPx);
     }
 
     /**
@@ -53,7 +54,7 @@ final class CommandPaletteBarRoom {
      */
     @NonNull
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
-                                    float barTop, float barRight, float keysTop,
+                                    float barTop, float barRight, float barBottom, float keysTop,
                                     float sideInsetPx, float topInsetPx, float stripReservePx,
                                     float maxWidthPx) {
         float insetPx = sideInsetPx;
@@ -66,7 +67,8 @@ final class CommandPaletteBarRoom {
                 if ((barLeft + barRight) / 2f < hostWidth / 2f) freeLeft = Math.max(freeLeft, barRight);
                 else freeRight = Math.min(freeRight, barLeft);
             } else {
-                freeBottom = Math.min(freeBottom, barTop);
+                // A bar in a row steps aside while the palette is open: its place is the room's.
+                freeBottom = Math.min(freeBottom, Float.isNaN(barBottom) ? barTop : barBottom);
             }
         }
         if (!Float.isNaN(keysTop)) freeBottom = Math.min(freeBottom, keysTop);

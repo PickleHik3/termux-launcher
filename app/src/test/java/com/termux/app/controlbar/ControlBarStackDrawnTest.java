@@ -73,6 +73,8 @@ public class ControlBarStackDrawnTest {
     private int barMoves;
     private int barRides;
     private Place front = Place.workspace(1);
+    /** Docked, the launcher's keyboard wearing plain glass the bar's sheet can stand for. */
+    private boolean dockedOnSheet;
     private final List<Runnable> posted = new ArrayList<>();
 
     /**
@@ -92,6 +94,8 @@ public class ControlBarStackDrawnTest {
                 StackDrawnTop.keyboardTopPx(column, rest));
         }
         @Override public boolean held() { return held; }
+        @Override public boolean docked() { return dockedOnSheet; }
+        @Override public boolean keyboardOnSheet() { return dockedOnSheet; }
         // The drawer's band slide, as the launcher's host rides it: down to the down rest.
         @Override public float heldTranslationPx(float restPx) {
             return drawerSlide < 0f ? restPx : Math.min(drawerSlide, KEYBOARD);
@@ -193,6 +197,40 @@ public class ControlBarStackDrawnTest {
 
     private float rowsDrawnTop() {
         return stack.getTop() + stack.getTranslationY() + rows.getTop() + rows.getTranslationY();
+    }
+
+    /**
+     * Review P1, 12-17: Docked, the bar's glass is the sheet behind the keys. The palette opened
+     * from it fades it aside; the keys must not keep standing on that faded glass, so the sheet
+     * is no longer behind them while it is open (they dress their own), and is again after.
+     */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void theDockAsideForThePaletteIsNoSheetBehindTheKeys() {
+        dockedOnSheet = true;
+        restAt(true);
+        assertTrue("Docked, the bar's glass runs on behind the keys", layout.sheetBehindNow(false));
+        bar.setPaletteShown(true);
+        assertFalse("aside for the palette, it stands behind nothing", layout.sheetBehindNow(false));
+        bar.setPaletteShown(false);
+        assertTrue("back", layout.sheetBehindNow(false));
+    }
+
+    /**
+     * Review P2, 12-17: the letters' row joined to the Dock fades aside with it and comes back to
+     * its own opacity at rest: Faint letters come back faint, not full.
+     */
+    @Test public void faintLettersComeBackFaintAfterThePalette() {
+        com.termux.app.AzScrubRowView letters = new com.termux.app.AzScrubRowView(host.getContext());
+        letters.setRestingAlpha(0.3f);
+        bar.setAzRow(letters);
+        bar.setPaletteShown(true);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("aside with the Dock", 0f, letters.getAlpha(), 0.01f);
+        bar.setPaletteShown(false);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("back faint", 0.3f, letters.getAlpha(), 0.01f);
     }
 
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {

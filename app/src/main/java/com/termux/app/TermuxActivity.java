@@ -9104,7 +9104,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 bar.getWidth(), mRailEndProbe[0], keys.getWidth());
         }
         return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(isDockedForm(), rail,
-            isKeyboardFloating(), bar != null && bar.getVisibility() == View.VISIBLE, meets);
+            isKeyboardFloating(),
+            bar != null && bar.getVisibility() == View.VISIBLE && !mControlBar.steppedAside(), meets);
     }
 
     /** {@link #dockSquaresKeyboardTop}'s window positions, reused: it runs after each layout. */
@@ -38069,7 +38070,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void paletteShown(boolean shown) {
-            if (mControlBar != null) mControlBar.setPaletteShown(shown);
+            if (mControlBar == null) return;
+            boolean aside = mControlBar.steppedAside();
+            // The Dock stood on the keys as their sheet and squared their top: they take their own
+            // glass and corners as it steps aside, and give them back once it stands whole again.
+            Runnable redress = () -> {
+                if (mControlBar != null && isInAppKeyboardShown())
+                    applyInAppKeyboardSurfaceState(buildChromeSpec());
+            };
+            mControlBar.setPaletteShown(shown, aside ? redress : null);
+            if (!aside && mControlBar.steppedAside()) redress.run();
         }
 
         @Override public void lowerKeyboard() {

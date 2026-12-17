@@ -813,19 +813,64 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mPills.setHidden(mUnderSheet || mPaletteShown || mView.paletteOpen());
     }
 
-    /** Whether the command palette is open above the Dock ({@link #setPaletteShown}). */
+    /** Whether the command palette is open ({@link #setPaletteShown}). */
     private boolean mPaletteShown;
 
+    /** How long the Dock takes to step aside for the palette, and to come back. */
+    static final long PALETTE_ASIDE_MS = 150L;
+
     /**
-     * The command palette opened above the Dock, or began to shut: the search tool is lit and the
-     * pills hide while it is open. The bar's form does not change for it.
+     * The command palette opened, or began to shut. A Dock in a row steps aside while it is open
+     * (fades out, keeping its place), so the palette's card stands where it stood, on the keys,
+     * not stacked on it; it comes back as the palette shuts. The letters' row joined to it goes
+     * with it. A rail keeps its side, the palette beside it: its search tool is lit. The pills
+     * hide while it is open either way. The keyboard reads {@link #steppedAside} and dresses as
+     * if no Dock stood on it (its own glass, its own corners): the caller dresses it again.
      */
     public void setPaletteShown(boolean shown) {
+        setPaletteShown(shown, null);
+    }
+
+    /**
+     * {@link #setPaletteShown(boolean)}; {@code back} runs once the Dock stands whole again (at
+     * once when it never left), so what it stands for comes back as it does, not under it.
+     */
+    public void setPaletteShown(boolean shown, @Nullable Runnable back) {
         if (mPaletteShown == shown) return;
         mPaletteShown = shown;
         syncPillsHidden();
         mFeed.litTool.refresh();
+        boolean aside = steppedAside();
+        fadeAside(mView, aside ? 0f : 1f, aside ? null : back);
+        if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null);
     }
+
+    /** The letters' row's own opacity at rest (Faint keeps it low): what it comes back to. */
+    private static float azRestingAlpha(@NonNull View row) {
+        return row instanceof com.termux.app.AzScrubRowView
+            ? ((com.termux.app.AzScrubRowView) row).restingAlpha() : 1f;
+    }
+
+    /**
+     * Whether the Dock stepped aside for the palette: a row with the palette open. It is still laid
+     * out, at no alpha, so the palette reads its place; what stood on it reads it as gone.
+     */
+    public boolean steppedAside() {
+        return mPaletteShown && !mView.form().isRail();
+    }
+
+    private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then) {
+        view.animate().cancel();
+        if (view.getAlpha() == alpha) {
+            if (then != null) then.run();
+            return;
+        }
+        android.view.ViewPropertyAnimator fade = view.animate().alpha(alpha)
+            .setDuration(PALETTE_ASIDE_MS);
+        if (then != null) fade.withEndAction(then);
+        fade.start();
+    }
+
 
     /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
     private void syncPills(@NonNull ControlBarFront front) {
@@ -1044,7 +1089,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it with itself, as it does its handle.
      */
     public void setAzRow(@Nullable View row) {
+        if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(azRestingAlpha(mAzRow));
         mAzRow = row;
+        if (row != null) row.setAlpha(steppedAside() ? 0f : azRestingAlpha(row));
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
         mView.setAzLetters(row instanceof com.termux.app.AzScrubRowView
             ? ((com.termux.app.AzScrubRowView) row)::shownLetters : null);
