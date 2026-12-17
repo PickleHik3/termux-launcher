@@ -875,6 +875,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mToolLabels, mPinnedCells);
+        mTools.setPlates(mButtonPills);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);

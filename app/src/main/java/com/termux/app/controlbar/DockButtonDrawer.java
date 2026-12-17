@@ -210,12 +210,33 @@ final class DockButtonDrawer {
      * ({@link #pillShape}) across the cell's span; returns the capsule's corner, or -1 when the
      * cell stands in no pill. What {@link #drawPills} draws behind a key or a tool in a pill.
      */
+    /**
+     * The plate {@code cell} stands in, drawn ({@link #pillShape}), into {@code out}, and its
+     * corner; -1 when it stands in none.
+     */
+    static float plateOf(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                         @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (pill.contains(cell.centerX(), cell.centerY())) return pillShape(pill, plateHeightPx, out);
+        }
+        return -1f;
+    }
+
     static float pillPart(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
                           @NonNull RectF out) {
         for (int p = 0; p < pills.size(); p++) {
             RectF pill = pills.get(p);
             if (!pill.contains(cell.centerX(), cell.centerY())) continue;
             float radius = pillShape(pill, plateHeightPx, out);
+            if (pill instanceof DockPlate && ((DockPlate) pill).down) {
+                // Down a rail the cell's part runs along the plate and keeps its width.
+                out.top = Math.max(pill.top, cell.top);
+                out.bottom = Math.min(pill.bottom, cell.bottom);
+                out.left = Math.max(out.left, cell.left);
+                out.right = Math.min(out.right, cell.right);
+                return radius;
+            }
             out.left = Math.max(pill.left, cell.left);
             out.right = Math.min(pill.right, cell.right);
             // On a plate of several lines the cell's part is its own lines'.
