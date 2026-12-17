@@ -3434,12 +3434,12 @@ fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
     })
 }
 
-/// A lent buffer: its hardware buffer, dma-buf inode, size in pixels and bytes.
 /// A lent buffer: its hardware buffer, id, size, bytes and the row length it was lent with.
 type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64, u32);
 
 /// A lent buffer on a window that is on its layer: shown as it is, no copy. None when it has to
-/// be read like any other (the window is not on its layer, or a viewport or crop shows only part
+/// be read like any other (the window is not on its layer, the client declared a row length or
+/// offset other than the one it was lent with, or a viewport or crop shows only part
 /// of the buffer).
 fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes, lent_stride): LentBuffer) -> Option<Result<Posted, Failed>> {
     use smithay::backend::allocator::Buffer as _;

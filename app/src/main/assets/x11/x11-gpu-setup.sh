@@ -961,6 +961,7 @@ lent_pass() {
   # Only a way that ran in a window here: one that crashed or failed there is not offered as
   # the better choice for battery, whatever this check says.
   [ "${W_STATUS[turnip-zink]:-}" = ok ] || return 0
+  case "${X_STATUS[turnip-zink]:-ok}" in ok) ;; *) return 0 ;; esac
   [ -S "$WL_SOCKET" ] || return 0
   ready=$(launcherctl x11 gpu --lent-ready 2>/dev/null) || return 0
   if [ "$ready" != ready ]; then
