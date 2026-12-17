@@ -2111,10 +2111,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int barGroundUnder(@NonNull Rect screenRect) {
+            return barGroundUnder(screenRect, 0);
+        }
+
+        @Override public int groundUnder(@NonNull Rect screenRect, int glassBlurDp) {
             com.termux.app.chrome.GroundStripView strip = mGroundStrip;
             if (strip == null || strip.getVisibility() != View.VISIBLE)
                 return groundUnderRect(screenRect, false);
-            return strip.barGroundUnder(screenRect);
+            return strip.groundUnder(screenRect, seenBlurDp(glassBlurDp));
+        }
+
+        @Override public int barGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
+            com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+            if (strip == null || strip.getVisibility() != View.VISIBLE)
+                return groundUnderRect(screenRect, false);
+            return strip.barGroundUnder(screenRect, seenBlurDp(glassBlurDp));
+        }
+
+        /**
+         * The blur a glass sees the ground strip through: a Live picture records the strip, a bare
+         * window's glass included, at any blur of its own; a stored one is blurred as it is.
+         */
+        private int seenBlurDp(int glassBlurDp) {
+            return mLiveBlur ? 0 : glassBlurDp;
         }
 
         @Override public boolean barShowsLighterTint() {

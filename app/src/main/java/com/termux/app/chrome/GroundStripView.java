@@ -499,12 +499,25 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * strip has a position.
      */
     public int groundUnder(@NonNull Rect screenRect) {
-        return groundUnder(screenRect, false, false);
+        return groundUnder(screenRect, false, false, 0);
+    }
+
+    /**
+     * {@link #groundUnder} as a glass blurred at {@code glassBlurDp} shows it: a bare window's
+     * glass, and the tint it lays, only when that glass is no blurrier ({@link #drawUnder}).
+     */
+    public int groundUnder(@NonNull Rect screenRect, int glassBlurDp) {
+        return groundUnder(screenRect, false, false, glassBlurDp);
+    }
+
+    /** {@link #barGroundUnder} as a bar's glass blurred at {@code glassBlurDp} shows it. */
+    public int barGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
+        return groundUnder(screenRect, false, true, glassBlurDp);
     }
 
     /** {@link #groundUnder} for one of the bars across the top, whose glass lays the tint lighter. */
     public int barGroundUnder(@NonNull Rect screenRect) {
-        return groundUnder(screenRect, false, true);
+        return groundUnder(screenRect, false, true, 0);
     }
 
     /**
@@ -512,14 +525,15 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * tint: what a pane's own floor and veil, or text drawn straight on the wallpaper, stand on.
      */
     public int groundAsDrawn(@NonNull Rect screenRect) {
-        return groundUnder(screenRect, true, false);
+        return groundUnder(screenRect, true, false, 0);
     }
 
-    private int groundUnder(@NonNull Rect screenRect, boolean holes, boolean bar) {
+    private int groundUnder(@NonNull Rect screenRect, boolean holes, boolean bar, int glassBlurDp) {
         float wallLeft = wallLeftOnScreen();
         int band = mBands.count() == 0 ? 0 : GlassGround.faded(
             mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft), pageAlpha());
-        int tint = stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes);
+        int tint = stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes,
+            glassBlurDp <= mBareGlassBlurDp);
         if (bar) tint = GlassGround.faded(tint, barTintAlpha());
         return WorkspaceGround.over(tint, band);
     }
@@ -528,7 +542,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * The Workspaces' tint at a screen point: as {@link #onDraw} draws it, the windows cut out,
      * with {@code holes}; as {@link #drawUnder} draws it into a glass, whole, without.
      */
-    private int stackGroundAt(float screenX, float screenY, boolean holes) {
+    private int stackGroundAt(float screenX, float screenY, boolean holes, boolean seesGlass) {
         View stack = mStack;
         if (stack == null || !tintInSight()) return 0;
         stack.getLocationOnScreen(mStackAt);
@@ -544,7 +558,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             float extent = stackBands(stack);
             tint = extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, mStackSideways ? x : y);
         }
-        return WorkspaceGround.over(tint, bareGlassInk());
+        return seesGlass ? WorkspaceGround.over(tint, bareGlassInk()) : tint;
     }
 
     /**

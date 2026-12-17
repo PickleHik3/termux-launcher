@@ -452,6 +452,21 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void aFrostBlurrierThanTheBareWindowReadsNoneOfItsTint() {
+        // Over a frost blurrier than the bare window, the window's glass is not drawn (the frost
+        // keeps its own): the ink there reads none of the glass's tint, as a clearer frost does.
+        strip.setStackPosition(1f, false);
+        strip.setStackGround(0);
+        strip.setStackBare(true);
+        int darkAt70 = 0xB3101010;
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(darkAt70), 10, darkAt70);
+        Rect statusBar = new Rect(40, 0, 60, 20);
+        assertEquals("a frost as clear as the window", darkAt70, strip.groundUnder(statusBar, 10));
+        assertEquals("a blurrier frost", 0, strip.groundUnder(statusBar, 30));
+        assertEquals("a blurrier bar", 0, strip.barGroundUnder(statusBar, 30));
+    }
+
+    @Test
     public void aGlassNoBlurrierThanTheBareWindowSeesThroughIt() {
         Attached screen = new Attached();
         View dock = screen.add(0, 160, 100, 40);

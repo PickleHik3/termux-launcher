@@ -3164,8 +3164,10 @@ public final class ChromeInk {
     /** {@link #dimUnder} under {@code band}'s glass: lighter on a bar's ({@link #showsBarGround}). */
     @ColorInt
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
+        // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
+        int blur = Math.max(0, glassFor(band).blurRadiusDp);
         return showsBarGround(band, mSurfaces.barShowsLighterTint())
-            ? mSurfaces.barGroundUnder(rootRect) : mSurfaces.groundUnder(rootRect);
+            ? mSurfaces.barGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
     }
 
     /**
