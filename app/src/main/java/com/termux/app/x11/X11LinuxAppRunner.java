@@ -828,7 +828,11 @@ public final class X11LinuxAppRunner {
                     launchWaylandDesktop(app, waylandDisplay);
                     return;
                 }
-                if (xDisplay == null && WaylandAppRunner.xwaylandBinary() == null) noticeXwaylandOnce();
+                // A desktop without Xwayland cannot open at all and says so on every tap
+                // (launchDesktopOnWayland); an app may still open as a Wayland client.
+                if (!app.session && xDisplay == null && WaylandAppRunner.xwaylandBinary() == null) {
+                    noticeXwaylandOnce();
+                }
                 if (app.session) launchDesktopOnWayland(app, waylandDisplay, xDisplay);
                 else launchOnWayland(app, waylandDisplay, xDisplay);
             }
@@ -1017,8 +1021,17 @@ public final class X11LinuxAppRunner {
             if (xwayland == null || number == WaylandDesktopServer.NO_DISPLAY) {
                 Logger.logWarn(LOG_TAG, "No X server for " + app.id + ": "
                     + (xwayland == null ? "no Xwayland" : "no free display number"));
-                handler.post(() -> notice(context.getString(
-                    com.termux.R.string.linux_wayland_desktop_screen_failed)));
+                // No Xwayland is something to install (Linux apps open in changed after set-up),
+                // so the notice offers it rather than only saying the desktop failed.
+                if (xwayland == null) {
+                    handler.post(() -> offerMissing(com.termux.R.string.linux_desktop_xwayland_missing_title,
+                        com.termux.R.string.linux_desktop_xwayland_missing_sub,
+                        com.termux.R.string.linux_desktop_xwayland_missing_tap_sub,
+                        com.termux.R.string.linux_missing_nothing));
+                } else {
+                    handler.post(() -> notice(context.getString(
+                        com.termux.R.string.linux_wayland_desktop_screen_failed)));
+                }
                 return;
             }
             GpuChoice gpu = appGraphics(app);
@@ -1185,12 +1198,7 @@ public final class X11LinuxAppRunner {
                 context.getString(title), context.getString(sub), true);
             return;
         }
-        com.termux.app.notice.AppNotice.shell(context, context.getString(title), context.getString(tapSub),
-            null, true,
-            () -> com.termux.app.fragments.settings.termux.InstallRunFragment.runMissing(context,
-                LinuxDisplayBackend.WAYLAND, () -> com.termux.app.notice.AppNotice.show(context, nothing)),
-            // Long enough to read the offer and reach for it.
-            com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms);
+        LinuxAppsMissingOffer.offer(context, LinuxDisplayBackend.WAYLAND, title, tapSub, nothing);
     }
 
     private static final java.util.concurrent.atomic.AtomicBoolean PIECES_NOTICED =

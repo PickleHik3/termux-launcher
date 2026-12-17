@@ -449,6 +449,9 @@
     <string name="settings_gui_apps_row_with_both">%1$s with a browser and a file manager</string>
     <string name="settings_gui_apps_row_with_browser">%1$s with a browser</string>
     <string name="settings_gui_apps_row_with_files">%1$s with a file manager</string>
+    <!-- The row once set-up ran but the display Linux apps open in lacks pieces; a tap installs them. -->
+    <string name="settings_gui_apps_row_missing_wayland">A few pieces are missing for Wayland Display. Tap to install them.</string>
+    <string name="settings_gui_apps_row_missing_x11">A few pieces are missing for X11 Display. Tap to install them.</string>
     <string name="settings_gui_apps_starter_browser">Browser</string>
     <string name="settings_gui_apps_starter_files">File manager</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
@@ -631,6 +634,14 @@
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Tap to install it so this app opens under Wayland Display.</string>
     <string name="linux_missing_nothing">Nothing is missing now.</string>
+    <!-- After Linux apps open in changes, when that display lacks pieces set-up did not install. -->
+    <string name="linux_display_switch_missing_wayland_title">Wayland Display needs a few more pieces</string>
+    <string name="linux_display_switch_missing_x11_title">X11 Display needs a few more pieces</string>
+    <string name="linux_display_switch_missing_tap_sub">Tap to install them.</string>
+    <!-- A whole desktop under Wayland Display with no Xwayland: it cannot open. -->
+    <string name="linux_desktop_xwayland_missing_title">This desktop needs one more part</string>
+    <string name="linux_desktop_xwayland_missing_sub">Run Linux apps set-up to open this desktop under Wayland Display.</string>
+    <string name="linux_desktop_xwayland_missing_tap_sub">Tap to install it.</string>
     <string name="linux_keymap_missing_title">Keyboard layout missing</string>
     <string name="linux_keymap_missing_sub">Run Linux apps set-up so keys reach Linux apps.</string>
     <string name="linux_mesa_missing_title">Graphics add-on not installed</string>
