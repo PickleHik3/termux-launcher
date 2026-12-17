@@ -239,6 +239,21 @@ final class TitleBar {
         return Math.max(0f, Math.min(cornerPx, Math.max(0f, height) / 2f));
     }
 
+    /**
+     * A Float's buttons placed outside it: {@code inside} (as {@link #buttons} or
+     * {@link #tabControls} placed them) moved to the bar's far side, above a bar at the top and
+     * below one at the bottom, when they fit between {@code roomTop} and {@code roomBottom} (the
+     * room Floats stand in, the frame's coordinates); else {@code inside} as it is. NaN: no room
+     * given, as a tiled pane's, whose buttons stay inside it.
+     */
+    @NonNull
+    static Box outsideWhereRoom(@NonNull Box inside, @NonNull Box bar, float density, boolean atBottom,
+                                float roomTop, float roomBottom) {
+        if (Float.isNaN(roomTop) || Float.isNaN(roomBottom)) return inside;
+        Box outside = floating(inside.left, inside.right, bar, density, !atBottom);
+        return outside.top >= roomTop && outside.bottom <= roomBottom ? outside : inside;
+    }
+
     @NonNull
     private static Box floating(float left, float right, @NonNull Box bar, float density, boolean atBottom) {
         float b = BUTTON_DP * density;

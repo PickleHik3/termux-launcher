@@ -206,6 +206,31 @@ final class TilingTabStrip {
     private static final int ON_PILL = 3;
 
     @NonNull private final View mHost;
+
+    /**
+     * The room a Float stands in, read when its buttons float off the bar: {@code out} takes its
+     * top and bottom in the frame's coordinates. A tiled pane's bar has none.
+     */
+    interface OutsideRoom {
+        /** Fills {@code out} with the room's top and bottom, px; false when there is none now. */
+        boolean read(@NonNull float[] out);
+    }
+
+    @Nullable private OutsideRoom mOutsideRoom;
+    private final float[] mRoomRead = new float[2];
+
+    /** A Float's room: its buttons stand outside it where the room has space ({@link TitleBar#outsideWhereRoom}). */
+    void setOutsideRoom(@Nullable OutsideRoom room) {
+        mOutsideRoom = room;
+    }
+
+    /** {@code inside} moved outside the frame where the Float's room has space for it. */
+    @NonNull
+    private TitleBar.Box placed(@NonNull TitleBar.Box inside) {
+        OutsideRoom room = mOutsideRoom;
+        if (room == null || !room.read(mRoomRead)) return inside;
+        return TitleBar.outsideWhereRoom(inside, mBar, mDensity, mAtBottom, mRoomRead[0], mRoomRead[1]);
+    }
     @NonNull private final Listener mListener;
     private final float mDensity;
     private final float mFontScale;
@@ -1405,7 +1430,8 @@ final class TilingTabStrip {
         ensureLaidOut();
         if (mTabs.isEmpty()) return;
         final long shown = mShown;
-        TitleBar.Box box = TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom, mActions.length);
+        TitleBar.Box box = placed(TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom,
+            mActions.length));
         buttons().show(box, mPill, mActions, mMaximised, button -> {
             mHost.invalidate();
             press(shown, button, mPill);
@@ -1419,8 +1445,8 @@ final class TilingTabStrip {
         if (fit == null) return;
         final long pane = mTabs.get(index).paneId;
         float l = mLead + fit.lefts[index] - mScroll;
-        TitleBar.Box box = TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity, mAtBottom,
-            TAB_BUTTONS.length);
+        TitleBar.Box box = placed(TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity,
+            mAtBottom, TAB_BUTTONS.length));
         final TitleBar.Box anchor = new TitleBar.Box(l, mBar.top, l + fit.widths[index], mBar.bottom);
         buttons().show(box, anchor, TAB_BUTTONS, mMaximised,
             button -> press(pane, button == Button.CLOSE_TAB ? Button.CLOSE : button, anchor),
