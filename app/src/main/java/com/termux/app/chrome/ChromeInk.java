@@ -3165,9 +3165,30 @@ public final class ChromeInk {
     @ColorInt
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
-        int blur = Math.max(0, glassFor(band).blurRadiusDp);
+        int blur = groundBlurDp(band);
         return showsBarGround(band, mSurfaces.barShowsLighterTint())
             ? mSurfaces.barGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
+    }
+
+    /**
+     * The blur {@code band}'s frost is drawn at, as the ground under it is seen through: the blur
+     * its glass noted ({@link #noteBandBlur}), else its surface's own, the bars' for the bands on
+     * the bars, the Dock's for the bands on or off it; 0 for a band on no frost of the chrome's.
+     */
+    private int groundBlurDp(@NonNull GlassBackdropCache.Band band) {
+        int noted = glassFor(band).blurRadiusDp;
+        if (noted >= 0) return noted;
+        switch (band) {
+            case STATUS_BAR:
+            case WINDOW_BAR:
+            case SESSION_CHIP:
+                return Math.max(0, mSurfaces.effectiveStatusBarBlurRadiusDp());
+            case DOCK:
+            case AZ_STRIP:
+                return Math.max(0, mSurfaces.effectiveDockBlurRadiusDp());
+            default:
+                return 0;
+        }
     }
 
     /**

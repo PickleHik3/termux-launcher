@@ -107,6 +107,31 @@ public class ChromeInkTest {
     // ------------------------------------------------------------------ the coherence rule
 
     /**
+     * A bare window's dark glass tint lies around it, but the status bar's frost is blurrier than
+     * the window's and keeps its own, drawing none of that tint: its ink reads the bright
+     * wallpaper as it shows, not the tint. A frost as clear as the window's reads the tint.
+     */
+    @Test
+    public void aBarBlurrierThanTheBareWindowInksForTheWallpaperItShows() {
+        wallpaper.status = 0xFFEEEEEE;
+        surfaces.bareTint = 0xE6101010;
+        surfaces.bareTintBlurDp = 10;
+        surfaces.statusBlurRadiusDp = 25;
+        ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+            OnGlass.TARGET_BODY_TEXT);
+        assertEquals("a blurrier bar: dark ink on the bright wallpaper",
+            ChromeInk.Polarity.DARK_INK, ink.polarity());
+
+        surfaces.statusBlurRadiusDp = 5;
+        ChromeInk clear = new ChromeInk(surfaces, blurCache, null);
+        clear.backdrops().setSampler(wallpaper);
+        clear.onGlass(GlassBackdropCache.Band.STATUS_BAR, STATUS_RECT, LIGHT_INK, NIGHT_INK,
+            OnGlass.TARGET_BODY_TEXT);
+        assertEquals("a bar as clear as the window: pale ink on its dark tint",
+            ChromeInk.Polarity.PALE_INK, clear.polarity());
+    }
+
+    /**
      * The whole point of the rule: on the reporting device's wallpaper the status bar and the
      * A&ndash;Z strip are both dark, so both take the pale ink. Before the rule the arithmetic
      * resolved them apart and could put dark ink on one and pale ink on the other.

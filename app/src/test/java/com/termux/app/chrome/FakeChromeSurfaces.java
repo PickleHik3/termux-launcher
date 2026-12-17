@@ -143,6 +143,27 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     /**
+     * A bare window's glass tint (ARGB) and its Blur: a glass no blurrier sees the tint over the
+     * ground, as the ground strip draws it ({@link ChromeRenderer.Surfaces#groundUnder(android.graphics.Rect, int)}).
+     */
+    int bareTint;
+    int bareTintBlurDp;
+
+    @Override
+    public int groundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+        return seenThrough(groundUnder(screenRect), glassBlurDp);
+    }
+
+    @Override
+    public int barGroundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+        return seenThrough(barGroundUnder(screenRect), glassBlurDp);
+    }
+
+    private int seenThrough(int ground, int glassBlurDp) {
+        return glassBlurDp <= bareTintBlurDp ? WorkspaceGround.over(ground, bareTint) : ground;
+    }
+
+    /**
      * {@link ChromeRenderer.Surfaces#windowGroundUnder}: the ground as the strip draws it, windows
      * cut out of the tint; null leaves it at {@link #groundUnder}.
      */
