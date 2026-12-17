@@ -33243,27 +33243,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Asks before closing a window that is still working, on the terminal sheet plane so the
-     * question wears the Look's glass like the other terminal confirms. Where something stands over
-     * the plane (Overview, edit mode, the Appearance editor: a Close from Overview's hold menu or
-     * edit mode's Close workspace) or the plane is not laid out yet, it asks in a dialog instead.
+     * Asks before closing a window that is still working, on a card a layer above the rest
+     * ({@link com.termux.app.launcher.popup.ConfirmCard}): it stands over {@code over}, the window
+     * on screen (null: the screen's middle), on the glass every popup wears, and covers nothing
+     * else. Where something stands over the popups' layer (Overview, edit mode, the Appearance
+     * editor: a Close from Overview's hold menu or edit mode's Close workspace) or there is no
+     * view to stand it in yet, it asks in a dialog instead.
      */
-    void confirmCloseRunning(@NonNull String title, @NonNull Runnable close) {
-        com.termux.app.terminal.TerminalSheetController sheet = getTerminalSheetController();
-        if (sheet != null && askOnSheetPlane(mEditMode.isOpen(),
+    void confirmCloseRunning(@NonNull String title, @Nullable Rect over, @NonNull Runnable close) {
+        View owner = findViewById(R.id.activity_termux_root_relative_layout);
+        if (owner != null && owner.isAttachedToWindow() && askOnSheetPlane(mEditMode.isOpen(),
                 mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
-            LinearLayout body = com.termux.app.terminal.TerminalSheetViews.body(this);
-            com.termux.app.terminal.TerminalSheetViews.addMessage(body,
-                getString(R.string.termux_window_close_running_message));
-            LinearLayout actions = com.termux.app.terminal.TerminalSheetViews.addActionRow(body);
-            com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-                getString(android.R.string.cancel), sheet::dismiss);
-            com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-                getString(R.string.session_browser_close), () -> {
-                    sheet.dismiss();
-                    close.run();
-                });
-            if (sheet.show(title, body)) return;
+            if (mConfirmCard == null) mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner);
+            mConfirmCard.show(title, getString(R.string.termux_window_close_running_message),
+                getString(android.R.string.cancel), getString(R.string.session_browser_close), over, close);
+            return;
         }
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(title)
@@ -33273,7 +33267,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .show();
     }
 
-    /** Whether a Close question can stand on the terminal sheet plane: nothing over it is open. */
+    /** The card a Close question stands on ({@link #confirmCloseRunning}); made on the first. */
+    @Nullable private com.termux.app.launcher.popup.ConfirmCard mConfirmCard;
+
+    /** Whether a Close question can stand on the popups' layer: nothing over it is open. */
     static boolean askOnSheetPlane(boolean editModeOpen, boolean overviewOpen, boolean appearanceOpen) {
         return !editModeOpen && !overviewOpen && !appearanceOpen;
     }
@@ -37055,7 +37052,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 TerminalView active = getTerminalView();
                 TerminalSession session = active == null ? null : active.getCurrentSession();
                 if (session == null) return false;
-                confirmCloseShell(session, session::finishIfRunning);
+                confirmCloseShell(session, null, session::finishIfRunning);
                 return true;
             }
         });
@@ -39094,7 +39091,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close) {
-            confirmCloseShell(shell, close);
+            confirmCloseShell(shell, null, close);
+        }
+
+        @Override public void confirmClose(@NonNull TerminalSession shell, @Nullable Rect over,
+                                           @NonNull Runnable close) {
+            confirmCloseShell(shell, over, close);
         }
 
         @Override public boolean reducedMotion() {
@@ -39167,7 +39169,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * controller's close and the tiling desktop's (#418) both ask this way.
      */
     private void confirmCloseShell(@NonNull com.termux.terminal.TerminalSession session,
-                                   @NonNull Runnable close) {
+                                   @Nullable Rect over, @NonNull Runnable close) {
         com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             foregroundOf(session.getPid());
         if (info == null || info.idle) {
@@ -39178,7 +39180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             session.getTitle());
         confirmCloseRunning(title == null
             ? getString(R.string.session_browser_close_unnamed)
-            : getString(R.string.session_browser_close_title, title), close);
+            : getString(R.string.session_browser_close_title, title), over, close);
     }
 
     /** Bridges {@link com.termux.app.terminal.TerminalPaneController} back into the activity. */
@@ -39215,7 +39217,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void confirmClosePane(@NonNull com.termux.terminal.TerminalSession session,
                                                @NonNull Runnable close) {
-            confirmCloseShell(session, close);
+            confirmCloseShell(session, null, close);
         }
 
         @Override public void openSettings() {

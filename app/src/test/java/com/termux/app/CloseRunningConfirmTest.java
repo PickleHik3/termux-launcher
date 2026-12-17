@@ -15,7 +15,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.terminal.TerminalSheetController;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,55 +24,21 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 /**
- * Closing a window that is still working asks on the terminal sheet plane, which wears the Look's
- * glass; under Prism the dialog it used to ask in was a solid card (pong 2026-12-11).
+ * Closing a window that is still working asks on a card a layer above the rest
+ * ({@link com.termux.app.launcher.popup.ConfirmCard}, tested there); with nowhere to stand it, or
+ * under a layer that covers the popups, it asks in a dialog.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class CloseRunningConfirmTest {
 
-    @Test
-    public void closingARunningWindowAsksOnTheSheetAndCloseCloses() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        activity.setContentView(R.layout.activity_termux);
-        TerminalSheetController sheet = activity.getTerminalSheetController();
-        int[] closed = {0};
-
-        activity.confirmCloseRunning("Close top?", () -> closed[0]++);
-
-        assertTrue("the question stands on the sheet plane", sheet.isOpen());
-        View card = sheet.topCard();
-        assertNotNull(card);
-        assertNotNull(findByText(card, activity.getString(R.string.termux_window_close_running_message)));
-        View close = findByText(card, activity.getString(R.string.session_browser_close));
-        assertNotNull(close);
-        assertEquals("nothing closes before the answer", 0, closed[0]);
-
-        close.performClick();
-        assertEquals(1, closed[0]);
-        assertTrue("the sheet goes with the answer", !sheet.isOpen() || sheet.topCard() != card);
-    }
-
-    @Test
-    public void cancelClosesNothing() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        activity.setContentView(R.layout.activity_termux);
-        TerminalSheetController sheet = activity.getTerminalSheetController();
-        int[] closed = {0};
-        activity.confirmCloseRunning("Close top?", () -> closed[0]++);
-        View cancel = findByText(sheet.topCard(), activity.getString(android.R.string.cancel));
-        assertNotNull(cancel);
-        cancel.performClick();
-        assertEquals(0, closed[0]);
-    }
-
-    /** With no sheet plane laid out the question still comes, in a dialog. */
+    /** With no view to stand the card in, the question still comes, in a dialog. */
     @Test
     public void withNoPlaneItAsksInADialog() {
         TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
         int[] closed = {0};
-        activity.confirmCloseRunning("Close top?", () -> closed[0]++);
+        activity.confirmCloseRunning("Close top?", null, () -> closed[0]++);
         android.app.Dialog dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertNotNull(dialog);
         assertTrue(dialog.isShowing());

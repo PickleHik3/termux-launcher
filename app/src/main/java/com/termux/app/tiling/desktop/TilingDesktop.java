@@ -146,6 +146,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
          */
         void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close);
 
+        /** {@link #confirmClose(TerminalSession, Runnable)}, the question standing over {@code over} (the pane on screen). */
+        default void confirmClose(@NonNull TerminalSession shell, @Nullable android.graphics.Rect over,
+                                  @NonNull Runnable close) {
+            confirmClose(shell, close);
+        }
+
         /** Whether moves between places jump rather than slide. */
         boolean reducedMotion();
 
@@ -3738,7 +3744,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             closePane(id);
             return;
         }
-        mHost.confirmClose(shell, () -> {
+        mHost.confirmClose(shell, paneOnScreen(id), () -> {
             // The answer may come after the pane went another way, or its shell changed.
             if (mDestroyed || mStack.pane(id) == null || shellOf(id) != shell) return;
             TerminalPaneController panes = mHost.panes();
@@ -3747,6 +3753,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             closePane(id, hosted);
             mHost.killShell(shell);
         });
+    }
+
+    /** Pane {@code id}'s frame on screen, or null when it is not laid out. */
+    @Nullable
+    private android.graphics.Rect paneOnScreen(long id) {
+        View frame = mView.frameOf(id);
+        if (frame == null || !frame.isLaidOut() || frame.getWidth() <= 0) return null;
+        int[] at = new int[2];
+        frame.getLocationOnScreen(at);
+        return new android.graphics.Rect(at[0], at[1], at[0] + frame.getWidth(), at[1] + frame.getHeight());
     }
 
     /**
