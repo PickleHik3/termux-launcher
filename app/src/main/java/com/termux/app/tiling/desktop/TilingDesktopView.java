@@ -692,12 +692,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mWornGroundListener = listener;
     }
 
-    /** What pane {@code paneId} wears on page {@code level}, if it is bare there; null otherwise. */
+    /**
+     * What pane {@code paneId} wears on page {@code level}, which the layout makes bare there; null
+     * without the pane. Asked as the layout turns it bare, before a split's motion lets its frame
+     * take the look, so the screen around it changes with that motion rather than after it.
+     */
     @Nullable
     BareGround bareGround(int level, long paneId) {
         if (!hasPage(level)) return null;
         PaneFrame frame = pageAt(level).frameOf(paneId);
-        return frame != null && frame.mBare ? frame.bareGround() : null;
+        return frame != null ? frame.bareGround() : null;
     }
 
     /**

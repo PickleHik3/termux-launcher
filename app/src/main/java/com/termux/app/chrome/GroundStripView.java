@@ -108,6 +108,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** {@link #setBareGlass}: the bare window's glass, aimed at this view; null for none. */
     @Nullable private Drawable mBareGlass;
     private int mBareGlassBlurDp;
+    /** {@link #setBareGlassAlpha}: how much of the bare glass shows, 0..255. */
+    private int mBareGlassAlpha = 255;
     /** How much of the bare glass shows along the stack's axis: none on Home's side, all on the Workspace's. */
     private final GroundBands mBareBands = new GroundBands();
     @NonNull private final int[] mBareGrounds = new int[2];
@@ -201,6 +203,14 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (glass != null) glass.setCallback(this);
         if (was != tintInSight()) followHoles();
         stackChanged();
+    }
+
+    /** How much of the bare glass shows (0..255): a window turning bare or framed fades it. */
+    public void setBareGlassAlpha(int alpha) {
+        int clamped = Math.max(0, Math.min(255, alpha));
+        if (clamped == mBareGlassAlpha) return;
+        mBareGlassAlpha = clamped;
+        if (mBareGlass != null) stackChanged();
     }
 
     /** Whether the bare window's glass is drawn under the tint now. */
@@ -422,7 +432,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int tintAlpha = bar ? alpha * barTintAlpha() / 255 : alpha;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
                 mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false,
-                ownBlurDp <= mBareGlassBlurDp ? alpha : 0);
+                ownBlurDp <= mBareGlassBlurDp ? alpha * mBareGlassAlpha / 255 : 0);
             canvas.restore();
         }
         return glassLeftInWall;
@@ -554,7 +564,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         if (tintInSight()) {
             drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                bottom + mOwn[1], 255, true, 255);
+                bottom + mOwn[1], 255, true, mBareGlassAlpha);
         }
     }
 

@@ -4090,9 +4090,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             // The window in front turning bare or split moves there as one motion (spec "Motion").
             Boolean wasBare = mPageBare.put(number, anyBare);
+            Set<Long> panesNow = new HashSet<>();
+            for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
+            Set<Long> panesBefore = mPagePanes.put(number, panesNow);
             if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
                 && Float.isNaN(slid) && !mView.isResizingGap()) {
-                mView.armSplitSlide(number, anyBare ? TilingStack.NO_PANE : state.focused);
+                mView.armSplitSlide(number, splitOpened(anyBare, panesBefore, state.focused));
             }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
@@ -5197,6 +5200,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private BareGroundSink mBareGroundSink;
     /** Whether each page's window was bare at its last render, for the split motion. */
     @NonNull private final Map<Integer, Boolean> mPageBare = new HashMap<>();
+    /**
+     * The pane that opens out of an edge as a window turns bare ({@code bareNow}) or split: the
+     * focused one, only when it is new to the page ({@code before}, the panes it showed last). Frame
+     * a single pane turned on frames the window's one pane where it stands, margins and corners
+     * growing in, rather than opening it again from nothing.
+     */
+    static long splitOpened(boolean bareNow, @Nullable Set<Long> before, long focused) {
+        return !bareNow && before != null && !before.contains(focused) ? focused : TilingStack.NO_PANE;
+    }
+
+    /** The panes each page showed at its last render: a split's opened pane is the one new among them. */
+    @NonNull private final Map<Integer, Set<Long>> mPagePanes = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
     @Nullable private BareGround mBareGroundTold;

@@ -5121,7 +5121,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
         if (mTrmxGlassWear != null) mTrmxGlassWear.refreshStored();
         // So does the bare window's glass the screen around it wears.
-        if (mGroundStrip != null && mGroundStrip.getVisibility() == View.VISIBLE)
+        if (mGroundStrip != null && mGroundStrip.getVisibility() == View.VISIBLE && mBareFade == null)
             dressBareGlass(mGroundStrip);
         // The wallpaper under the bar may read anew (a new picture, its frame landed): its ink too.
         if (mControlBar != null) {
@@ -5980,7 +5980,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // is its pages' ground above, which the stack's bands carry on Home's side once it moves.
         bindWorkspaceGround(strip);
         // A bare window in front runs its own glass and ground on to the screen's edges, the bars' too.
-        wearBareGroundOn(strip);
+        // A fade under way sets them itself, to the same end.
+        if (mBareFade == null) wearBareGroundOn(strip);
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
         armWorkspaceGround(strip.followsHoles());
@@ -6081,12 +6082,63 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (com.termux.app.tiling.desktop.BareGround.same(mBareGround, ground)) return;
         boolean wasBare = mBareGround != null;
         mBareGround = ground;
+        boolean turned = wasBare != (ground != null);
         // The Workspace card's rows for frames dim or light up as the window turns bare or framed.
-        if (wasBare != (ground != null)) mEditMode.bareWindowChanged();
+        if (turned) mEditMode.bareWindowChanged();
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip == null || strip.getVisibility() != View.VISIBLE) return;
+        if (turned && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            fadeBareGround(strip, ground != null);
+            return;
+        }
+        endBareFade();
         wearBareGroundOn(strip);
         syncGroundInk();
+    }
+
+    @Nullable private android.animation.ValueAnimator mBareFade;
+
+    /**
+     * The screen around the window turning bare ({@code in}) or framed cross-fades between the
+     * Wallpaper tint and the window's glass and ground, over the window's own motion
+     * ({@link com.termux.app.tiling.desktop.StackMotion#MOVE_MS}); what stands at the end is
+     * {@link #wearBareGroundOn}'s.
+     */
+    private void fadeBareGround(@NonNull com.termux.app.chrome.GroundStripView strip, boolean in) {
+        endBareFade();
+        int from = strip.stackGround();
+        com.termux.app.tiling.desktop.BareGround bare = mBareGround;
+        int to = in && bare != null ? bare.ground : resolveWallpaperBackdropDimColor();
+        // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
+        if (in) {
+            strip.setStackBare(true);
+            dressBareGlass(strip);
+        }
+        strip.setBareGlassAlpha(in ? 0 : 255);
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        fade.setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
+        fade.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
+            strip.setBareGlassAlpha(Math.round(255f * (in ? t : 1f - t)));
+        });
+        fade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (mBareFade != animation) return;
+                mBareFade = null;
+                strip.setBareGlassAlpha(255);
+                wearBareGroundOn(strip);
+                syncGroundInk();
+            }
+        });
+        mBareFade = fade;
+        fade.start();
+    }
+
+    /** A fade still running stands at its end at once. */
+    private void endBareFade() {
+        android.animation.ValueAnimator fade = mBareFade;
+        if (fade != null) fade.end();
     }
 
     /**
