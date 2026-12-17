@@ -117,7 +117,7 @@ public final class ConfirmCard {
         LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lineParams.topMargin = Math.round(6f * density);
-        body.addView(line, lineParams);
+        if (message.length() > 0) body.addView(line, lineParams);
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.END);

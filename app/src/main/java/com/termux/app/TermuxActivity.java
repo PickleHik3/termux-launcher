@@ -22626,9 +22626,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTerminalSheetController().dismissAll();
         }
 
-        @NonNull @Override
-        public com.termux.app.terminal.TerminalSheetController terminalSheet() {
-            return getTerminalSheetController();
+        @Override public void confirm(@NonNull String title, @NonNull String message,
+                                      @NonNull String confirmLabel, @NonNull Runnable onConfirm) {
+            confirmOnCard(title, message, confirmLabel, null, onConfirm);
         }
 
         @Nullable @Override public TerminalSession currentSession() {
@@ -24280,26 +24280,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Confirms killing a session on the terminal sheet plane rather than in a dialog window, so the
-     * prompt costs no focus change over the terminal it is about. The pid rides in the title: it is
-     * the only thing distinguishing this prompt from the same one about another session.
+     * Confirms killing a session on a confirm card ({@link #confirmOnCard}) rather than in a
+     * dialog window, so the prompt costs no focus change over the terminal it is about. The pid
+     * rides in the title: it is the only thing distinguishing this prompt from the same one about
+     * another session.
      */
     private void showKillSessionDialog(TerminalSession session) {
         if (session == null)
             return;
-        com.termux.app.terminal.TerminalSheetController sheet = getTerminalSheetController();
-        LinearLayout body = com.termux.app.terminal.TerminalSheetViews.body(this);
-        com.termux.app.terminal.TerminalSheetViews.addMessage(body,
-            getString(R.string.title_confirm_kill_process));
-        LinearLayout actions = com.termux.app.terminal.TerminalSheetViews.addActionRow(body);
-        com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-            getString(android.R.string.cancel), sheet::dismiss);
-        com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-            getString(android.R.string.ok), () -> {
-                sheet.dismiss();
-                session.finishIfRunning();
-            });
-        sheet.show(getString(R.string.action_kill_process, session.getPid()), body);
+        confirmOnCard(getString(R.string.action_kill_process, session.getPid()),
+            getString(R.string.title_confirm_kill_process), getString(android.R.string.ok), null,
+            session::finishIfRunning);
     }
 
     private void onResetTerminalSession(TerminalSession session) {
@@ -33251,23 +33242,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * view to stand it in yet, it asks in a dialog instead.
      */
     void confirmCloseRunning(@NonNull String title, @Nullable Rect over, @NonNull Runnable close) {
+        confirmOnCard(title, getString(R.string.termux_window_close_running_message),
+            getString(R.string.session_browser_close), over, close);
+    }
+
+    /**
+     * Asks {@code title} (with {@code message}, which may be empty) on a confirm card standing over
+     * {@code over} (null: the screen's middle); {@code confirmLabel} runs {@code onConfirm}, Cancel,
+     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit mode,
+     * the Appearance editor) or there is no view to stand the card in yet, it asks in a dialog.
+     */
+    void confirmOnCard(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
+                       @Nullable Rect over, @NonNull Runnable onConfirm) {
         View owner = findViewById(R.id.activity_termux_root_relative_layout);
         if (owner != null && owner.isAttachedToWindow() && askOnSheetPlane(mEditMode.isOpen(),
                 mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
             if (mConfirmCard == null) mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner);
-            mConfirmCard.show(title, getString(R.string.termux_window_close_running_message),
-                getString(android.R.string.cancel), getString(R.string.session_browser_close), over, close);
+            mConfirmCard.show(title, message, getString(android.R.string.cancel), confirmLabel, over,
+                onConfirm);
             return;
         }
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(title)
-            .setMessage(R.string.termux_window_close_running_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.session_browser_close, (dialog, which) -> close.run())
+        com.google.android.material.dialog.MaterialAlertDialogBuilder dialog =
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title);
+        if (!message.isEmpty()) dialog.setMessage(message);
+        dialog.setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(confirmLabel, (d, which) -> onConfirm.run())
             .show();
     }
 
-    /** The card a Close question stands on ({@link #confirmCloseRunning}); made on the first. */
+    /** The card a confirm stands on ({@link #confirmOnCard}); made on the first. */
     @Nullable private com.termux.app.launcher.popup.ConfirmCard mConfirmCard;
 
     /** Whether a Close question can stand on the popups' layer: nothing over it is open. */

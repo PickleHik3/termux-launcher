@@ -102,8 +102,9 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         sheetDismissals++;
     }
 
-    @NonNull @Override public TerminalSheetController terminalSheet() {
-        throw new AssertionError("no sheet plane behind the fake host");
+    @Override public void confirm(@NonNull String title, @NonNull String message,
+                                  @NonNull String confirmLabel, @NonNull Runnable onConfirm) {
+        throw new AssertionError("no confirm card behind the fake host");
     }
 
     @Nullable @Override public TerminalSession currentSession() {
