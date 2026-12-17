@@ -822,18 +822,33 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * The command palette opened, or began to shut. A Dock in a row steps aside while it is open
      * (fades out, keeping its place), so the palette's card stands where it stood, on the keys,
-     * not stacked on it; it comes back as the palette shuts. A rail keeps its side, the palette
-     * beside it: its search tool is lit. The pills hide while it is open either way.
+     * not stacked on it; it comes back as the palette shuts. The letters' row joined to it goes
+     * with it. A rail keeps its side, the palette beside it: its search tool is lit. The pills
+     * hide while it is open either way. The keyboard reads {@link #steppedAside} and dresses as
+     * if no Dock stood on it (its own glass, its own corners): the caller dresses it again.
      */
     public void setPaletteShown(boolean shown) {
         if (mPaletteShown == shown) return;
         mPaletteShown = shown;
         syncPillsHidden();
         mFeed.litTool.refresh();
-        float alpha = shown && !mView.form().isRail() ? 0f : 1f;
-        mView.animate().cancel();
-        if (mView.getAlpha() != alpha) {
-            mView.animate().alpha(alpha).setDuration(PALETTE_ASIDE_MS).start();
+        float alpha = steppedAside() ? 0f : 1f;
+        fadeAside(mView, alpha);
+        if (mAzRow != null) fadeAside(mAzRow, alpha);
+    }
+
+    /**
+     * Whether the Dock stepped aside for the palette: a row with the palette open. It is still laid
+     * out, at no alpha, so the palette reads its place; what stood on it reads it as gone.
+     */
+    public boolean steppedAside() {
+        return mPaletteShown && !mView.form().isRail();
+    }
+
+    private static void fadeAside(@NonNull View view, float alpha) {
+        view.animate().cancel();
+        if (view.getAlpha() != alpha) {
+            view.animate().alpha(alpha).setDuration(PALETTE_ASIDE_MS).start();
         }
     }
 
@@ -1055,7 +1070,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it with itself, as it does its handle.
      */
     public void setAzRow(@Nullable View row) {
+        if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(1f);
         mAzRow = row;
+        if (row != null) row.setAlpha(steppedAside() ? 0f : 1f);
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
         mView.setAzLetters(row instanceof com.termux.app.AzScrubRowView
             ? ((com.termux.app.AzScrubRowView) row)::shownLetters : null);

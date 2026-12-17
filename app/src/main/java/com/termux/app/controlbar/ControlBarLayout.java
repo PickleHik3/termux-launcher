@@ -646,7 +646,8 @@ public final class ControlBarLayout {
     public boolean sheetBehindNow(boolean apply) {
         Stack stack = mLauncher.stack();
         boolean behind = DockedSheet.sheetBehindKeyboard(stack.docked(), mBar.form().isRail(),
-            mBar.view().getVisibility() == View.VISIBLE, stack.keyboardOnSheet(), stack.rowsDrawn(),
+            mBar.view().getVisibility() == View.VISIBLE && !mBar.steppedAside(),
+            stack.keyboardOnSheet(), stack.rowsDrawn(),
             android.os.Build.VERSION.SDK_INT);
         if (apply && behind != mSheetBehind) syncSheet();
         return behind;
