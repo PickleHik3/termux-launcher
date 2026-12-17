@@ -101,7 +101,7 @@ public class X11GpuSetupScriptTest {
     }
 
     /** Runs the script's write_results over {@code results} (an earlier file) with NO_LENT set as given. */
-    private static String writeResults(String earlier, int noLent) throws Exception {
+    private static String writeResults(String earlier, int noLent, String virglWindow) throws Exception {
         String s = script();
         int start = s.indexOf("write_results() {");
         int end = s.indexOf("\n}\n", start) + 3;
@@ -110,6 +110,7 @@ public class X11GpuSetupScriptTest {
         Files.write(results.toPath(), earlier.getBytes(StandardCharsets.UTF_8));
         File sh = new File(dir, "run.sh");
         String body = "declare -A STATUSES=([software]=ok) SCORES=([software]=15) RENDERERS=([software]=llvmpipe)\n"
+            + "declare -A ROUTE_FAIL=() W_STATUS=([turnip-zink]=ok [virgl]=" + virglWindow + ")\n"
             + "CANDIDATES=(); LENT_PROVEN=; NO_LENT=" + noLent + "; GPU_NAME=test; ROUTE=windows\n"
             + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
             + s.substring(start, end) + "\nwrite_results\n";
@@ -121,9 +122,35 @@ public class X11GpuSetupScriptTest {
     }
 
     @Test public void aBenchmarkLeavingTheBatteryCheckToTheHomeScreenKeepsEarlierProofs() throws Exception {
-        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\n";
-        assertTrue(writeResults(earlier, 1).contains("battery\tturnip-zink\tproven"));
-        assertFalse("a run that did check replaces them", writeResults(earlier, 0).contains("battery\t"));
+        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
+        String kept = writeResults(earlier, 1, "ok");
+        assertTrue(kept.contains("battery\tturnip-zink\tproven") && kept.contains("battery\tvirgl\tproven"));
+        assertFalse("a run that did check replaces them", writeResults(earlier, 0, "ok").contains("battery\t"));
+    }
+
+    @Test public void aWayThatFailsInAWindowThisRunLosesItsEarlierProof() throws Exception {
+        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
+        String kept = writeResults(earlier, 1, "crashed");
+        assertTrue(kept.contains("battery\tturnip-zink\tproven"));
+        assertFalse(kept.contains("battery\tvirgl"));
+    }
+
+    @Test public void aWayThatFailedInAWindowIsNotCheckedByTheLentOnlyRun() throws Exception {
+        String s = script();
+        int start = s.indexOf("last_window_failed() {");
+        int end = s.indexOf("\n}\n", start) + 3;
+        File dir = Files.createTempDirectory("lw").toFile();
+        File results = new File(dir, "r.tsv");
+        Files.write(results.toPath(), ("virgl\tok\t5\tx\tcrashed\t0\t\n"
+            + "turnip-zink\tok\t9\tx\tok\t8\tx\n" + "software\tok\t1\tx\n").getBytes(StandardCharsets.UTF_8));
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), ("RESULTS_FILE=" + results.getAbsolutePath() + "\n" + s.substring(start, end)
+            + "\nfor w in virgl turnip-zink software none; do last_window_failed $w && echo $w; done\n")
+            .getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        p.waitFor();
+        assertEquals("virgl", out);
     }
 
     private static String serverKind(String psLine) throws Exception {
@@ -131,8 +158,8 @@ public class X11GpuSetupScriptTest {
         int start = s.indexOf("virgl_server_kind() {");
         int end = s.indexOf("\n}\n", start) + 3;
         File dir = Files.createTempDirectory("vk").toFile();
-        File fake = new File(dir, "pgrep");
-        Files.write(fake.toPath(), ("#!/bin/sh\n" + (psLine.isEmpty() ? "exit 1\n" : "echo '" + psLine + "'\n"))
+        File fake = new File(dir, "ps");
+        Files.write(fake.toPath(), ("#!/bin/sh\n" + (psLine.isEmpty() ? "echo init\n" : "echo 'init'; echo '" + psLine + "'\n"))
             .getBytes(StandardCharsets.UTF_8));
         fake.setExecutable(true);
         File sh = new File(dir, "run.sh");
@@ -147,7 +174,7 @@ public class X11GpuSetupScriptTest {
 
     @Test public void theRunningRenderServerIsToldByItsAngleArgument() throws Exception {
         assertEquals("", serverKind(""));
-        assertEquals("plain", serverKind("4242 virgl_test_server_android"));
-        assertEquals("angle", serverKind("4242 virgl_test_server_android --angle-gl"));
+        assertEquals("plain", serverKind("virgl_test_server_android"));
+        assertEquals("angle", serverKind("virgl_test_server_android --angle-gl"));
     }
 }

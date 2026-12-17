@@ -454,7 +454,7 @@ stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID
 # --angle-gl argument), empty when none runs.
 virgl_server_kind() {
   local cmd
-  cmd=$(pgrep -af virgl_test_server_android 2>/dev/null | grep -v pgrep | head -1)
+  cmd=$(ps -A -o ARGS 2>/dev/null | grep '[v]irgl_test_server_android' | head -1)
   case $cmd in '') echo "" ;; *--angle-gl*) echo angle ;; *) echo plain ;; esac
 }
 
@@ -996,6 +996,9 @@ lent_check() {
   if [ $LENT_ONLY = 0 ]; then
     [ "${W_STATUS[$way]:-}" = ok ] || return 0
     case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+  else
+    # The last benchmark in a window found this way failing: it is not re-proven, nor picked.
+    last_window_failed "$way" && return 0
   fi
   label=$(lent_label "$way")
   prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
@@ -1089,11 +1092,17 @@ pick_winner() {
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r old=
+  local c tab=$'\t' cr=$'\r' s r old= line
   mkdir -p "$OUT_DIR"
   # --no-lent leaves the less-battery proofs to the launcher's check on its home screen, so the
   # ones an earlier run recorded stay as they were.
-  [ $NO_LENT = 1 ] && [ -f "$RESULTS_FILE" ] && old=$(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
+  # Only for a way that still works in a window this run.
+  if [ $NO_LENT = 1 ] && [ -f "$RESULTS_FILE" ]; then
+    while IFS= read -r line; do
+      c=${line#battery"$tab"}; c=${c%%"$tab"*}
+      [ "${W_STATUS[$c]:-}" = ok ] && [ "${ROUTE_FAIL[$c]:-0}" != 1 ] && old="${old:+$old$'\n'}$line"
+    done < <(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
+  fi
   {
     echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
     for c in software "${CANDIDATES[@]}"; do
@@ -1112,6 +1121,14 @@ write_results() {
     for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
     [ -n "$old" ] && printf '%s\n' "$old"
   } > "$RESULTS_FILE"
+}
+
+# last_window_failed WAY: the results file's last benchmark ran WAY in a window (columns 5 and 8)
+# and it did not work there. A way never run in a window is not held back.
+last_window_failed() {
+  [ -f "$RESULTS_FILE" ] || return 1
+  awk -F'\t' -v w="$1" '$1==w && NF>=5 { if ($5 != "" && $5 != "ok") f=1; if (NF>=8 && $8 != "" && $8 != "ok") f=1 }
+    END { exit f ? 0 : 1 }' "$RESULTS_FILE"
 }
 
 # lent_only: --lent-only's whole run. The ways whose packages are all installed are checked, and
@@ -1182,7 +1199,11 @@ for c in "${AVAILABLE[@]}"; do
   esac
 done
 windowed_pass
-[ $NO_LENT = 1 ] || lent_pass
+if [ $NO_LENT = 1 ]; then
+  [ "$ROUTE" = windows ] && detail "The less-battery check runs when you next go to the home screen."
+else
+  lent_pass
+fi
 pick_winner
 if [ "$WINDOWED" = yes ]; then
   for c in "${AVAILABLE[@]}"; do
