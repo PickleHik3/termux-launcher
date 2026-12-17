@@ -155,6 +155,12 @@ with 18 lent). With no Linux window open the count is 0.
   (`vulkan-wrapper-android`, today termux-desktop's 25.0.0-3 build); the plan is a tlstore build
   on the add-on's Mesa that takes lent buffers as `AHardwareBuffer`s, which needs the host to send
   the hardware buffer itself. Checked only by a tester's phone: there is no Mali device here.
+- **Firefox on virgl draws in software:** `X11VirglBrokenApps` (beside the per-app "Draw in software"
+  decision in `X11LinuxAppRunner.appGraphics`) sends `firefox`, `firefox-esr` and `org.mozilla.firefox`
+  to the software profile whenever their resolved profile is `virgl` or `virgl-angle`, on both
+  displays; WebRender draws black and white tiles on virgl (pong, Adreno 730, stock Mesa too). The
+  user's stored list is untouched, so dropping the entry is the whole fix. `launcherctl x11 gpu
+  --wayland-env` is unaffected.
 - **Never lent:** software (llvmpipe), X11 apps through Xwayland, and any
   app with `TL_NO_HOST_BUFFERS=1`.
 - **Lent but still copied** (read through the lock: `Wl.copy` in a trace, not `Wl.postLent`): a

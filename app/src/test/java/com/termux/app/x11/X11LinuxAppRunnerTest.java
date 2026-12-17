@@ -763,4 +763,42 @@ public class X11LinuxAppRunnerTest {
             assertTrue(pin, ProotDistro.FORWARDED_ENV.contains(pin));
         }
     }
+
+    private static LinuxAppCatalog.LinuxApp prefixApp(String desktopFile) {
+        return new LinuxAppCatalog.LinuxApp(desktopFile, "App", "app", "", "");
+    }
+
+    @Test
+    public void firefoxFollowingAVirglPickDrawsInSoftwareWithNoServer() {
+        X11GpuProbe.Inputs in = adrenoWithTurnipAndVirgl();
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(in);
+        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.appChoice(gpu, prefixApp("firefox"),
+            "virgl", null, false);
+        assertEquals(X11GpuProbe.Profile.SOFTWARE, choice.profile);
+        assertEquals(null, choice.server);
+    }
+
+    @Test
+    public void anExplicitPerAppVirglChoiceStaysVirgl() {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
+        assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu,
+            prefixApp("firefox"), "turnip-zink", "virgl", false).profile);
+    }
+
+    @Test
+    public void anAppNotOnTheListStaysOnVirgl() {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
+        assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu,
+            prefixApp("xterm"), "virgl", null, false).profile);
+    }
+
+    @Test
+    public void aDesktopSessionIsLeftAlone() {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
+        LinuxAppCatalog.LinuxApp desktop = new LinuxAppCatalog.LinuxApp(
+            ProotDistro.Container.PREFIX, "firefox", "Desk", "startx", "", "", "", false,
+            true, "");
+        assertEquals(X11GpuProbe.Profile.VIRGL,
+            X11LinuxAppRunner.appChoice(gpu, desktop, "virgl", null, false).profile);
+    }
 }

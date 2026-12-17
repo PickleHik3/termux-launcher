@@ -761,11 +761,28 @@ public final class X11LinuxAppRunner {
     /** The graphics {@code app} is launched with. Worker thread: the probe may build a GL context. */
     @NonNull
     private GpuChoice appGraphics(@NonNull LinuxAppCatalog.LinuxApp app) {
-        return installedEnv(X11GpuProbe.probe(context),
-            X11AppLaunchEnv.gpuPick(app.session, inContainer(app), profileStore.pick(),
-                appSettings.gpuProfile(app.id)),
-            X11AppLaunchEnv.drawsInSoftware(app.session, inContainer(app),
-                profileStore.drawsInSoftware(app.id)));
+        return appChoice(X11GpuProbe.probe(context), app, profileStore.pick(),
+            appSettings.gpuProfile(app.id), profileStore.drawsInSoftware(app.id));
+    }
+
+    /**
+     * The decision behind {@link #appGraphics}, pure. An app known to break on virgl
+     * ({@link X11VirglBrokenApps}) draws in software there, unless its own Graphics row names a
+     * profile: that choice is the user's. The user's stored list is never written.
+     */
+    @NonNull
+    static GpuChoice appChoice(@NonNull X11GpuProbe.Result probe, @NonNull LinuxAppCatalog.LinuxApp app,
+                               @NonNull String displayPick, @Nullable String ownProfile,
+                               boolean userSoftware) {
+        boolean container = inContainer(app);
+        String pick = X11AppLaunchEnv.gpuPick(app.session, container, displayPick, ownProfile);
+        boolean software = X11AppLaunchEnv.drawsInSoftware(app.session, container, userSoftware);
+        GpuChoice choice = installedEnv(probe, pick, software);
+        if (!software && !app.session && !X11AppSettings.isGpuProfile(ownProfile)
+                && X11VirglBrokenApps.drawsInSoftware(app.desktopFile, choice.profile)) {
+            return installedEnv(probe, pick, true);
+        }
+        return choice;
     }
 
     /** {@code gpu}'s exports, then {@code app}'s scale lines: what an app's script exports. */
