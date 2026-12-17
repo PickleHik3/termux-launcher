@@ -356,6 +356,9 @@ public final class WaylandAppRunner {
         public void onLayerLost(long id) {}
 
         @Override
+        public void onPointerIcon(long id, int icon) {}
+
+        @Override
         public void onIdleStopRefused() {
             main.post(WaylandAppRunner.this::idleStopRefused);
         }

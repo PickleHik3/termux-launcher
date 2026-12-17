@@ -36,6 +36,7 @@ struct Methods {
     edge_rows: JStaticMethodID,
     layer_bytes: JStaticMethodID,
     layer_lost: JStaticMethodID,
+    pointer_icon: JStaticMethodID,
 }
 
 pub struct JavaCallbacks {
@@ -88,6 +89,9 @@ pub trait HostEvents {
     fn layer_bytes(&mut self, id: i64, bytes: u64);
     /// The window's own layer could not be made or failed: its frames are on its view again.
     fn layer_lost(&mut self, id: i64);
+    /// The pointer over the window should look like Android's pointer icon `icon` (a
+    /// `PointerIcon.TYPE_*`, 0 for none); told on a change only.
+    fn pointer_icon(&mut self, id: i64, icon: i32);
 }
 
 impl JavaCallbacks {
@@ -115,6 +119,7 @@ impl JavaCallbacks {
             edge_rows: env.get_static_method_id(&local, "onWindowEdgeRows", "(JII)V")?,
             layer_bytes: env.get_static_method_id(&local, "onLayerBytes", "(JJ)V")?,
             layer_lost: env.get_static_method_id(&local, "onLayerLost", "(J)V")?,
+            pointer_icon: env.get_static_method_id(&local, "onPointerIcon", "(JI)V")?,
         };
         let class = env.new_global_ref(&local)?;
         Ok(JavaCallbacks { vm: env.get_java_vm()?, class, methods })
@@ -296,6 +301,11 @@ impl HostEvents for AttachedCallbacks {
     fn layer_lost(&mut self, id: i64) {
         let m = self.methods.layer_lost;
         call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }]));
+    }
+
+    fn pointer_icon(&mut self, id: i64, icon: i32) {
+        let m = self.methods.pointer_icon;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: icon }]));
     }
 }
 

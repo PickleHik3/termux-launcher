@@ -60,6 +60,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         /** The solid colours of the first and last row, as last told (0 for none), for replay. */
         int edgeTop;
         int edgeBottom;
+        /** The pointer icon the app last asked for (a {@code PointerIcon.TYPE_*}), for replay. */
+        int pointerIcon = android.view.PointerIcon.TYPE_ARROW;
     }
 
     private interface Call {
@@ -474,6 +476,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
                 if (w.note != null) callback.onWindowNote(id, w.note);
                 if (w.opaque) callback.onWindowOpaque(id, true);
                 if (w.edgeTop != 0 || w.edgeBottom != 0) callback.onWindowEdgeRows(id, w.edgeTop, w.edgeBottom);
+                if (w.pointerIcon != android.view.PointerIcon.TYPE_ARROW) callback.onPointerIcon(id, w.pointerIcon);
             }
             LongSparseArray<LinuxAppChildren.Child> live = mChildren.live();
             for (int i = 0; i < live.size(); i++) {
@@ -616,6 +619,14 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         w.edgeTop = top;
         w.edgeBottom = bottom;
         broadcast(cb -> cb.onWindowEdgeRows(id, top, bottom));
+    }
+
+    @Override
+    public void onPointerIcon(long id, int icon) {
+        Window w = mWindows.get(id);
+        if (!mRunning || w == null) return;
+        w.pointerIcon = icon;
+        broadcast(cb -> cb.onPointerIcon(id, icon));
     }
 
     @Override
