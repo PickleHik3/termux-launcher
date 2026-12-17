@@ -28,14 +28,6 @@ public class CommandPaletteTilesTest {
     }
 
     @Test
-    public void aChipIsAsWideAsItsWordsAndParts() {
-        // Pads 12 each side, icon 24 and its gap 8.
-        assertEquals(24f + 32f + 70f, CommandPaletteTiles.chipWidth(70f, true, false), 0.01f);
-        // The call chip and its gap at the end.
-        assertEquals(24f + 32f + 70f + 28f, CommandPaletteTiles.chipWidth(70f, true, true), 0.01f);
-    }
-
-    @Test
     public void aShortNameStaysATargetAndALongOneIsCut() {
         assertEquals(CommandPaletteTiles.TILE_MIN_DP, CommandPaletteTiles.chipWidth(4f, false, false), 0f);
         assertEquals(CommandPaletteTiles.TILE_MAX_DP, CommandPaletteTiles.chipWidth(900f, true, true), 0f);

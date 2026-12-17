@@ -950,7 +950,7 @@ public final class CommandPaletteView extends View {
 
         // One surface, no title bar: the filter row is the bottom edge, beside the keyboard, with
         // the crumb and result meta right-aligned inside it instead of on a row of their own. The
-        // best match stands on it and the rest stack upward.
+        // row of chips stands on it, the best match first.
         float filterTop = filterTop();
         drawHairline(canvas, filterTop, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
         t.setTextSize(sp(SIZE_FILTER));

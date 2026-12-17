@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 /**
  * Where the palette stands when the Trmx control bar's search opens it: in what the bar and the
  * keyboards leave free. Above a bar in a row (and above the keyboard and the extra keys when they
- * stand over it); beside a rail, on the side it does not take. The glass grows up from just above
- * them with its keycap strip under it, no wider than the sheets' measure and centred in the room.
+ * stand over it); beside a rail, on the side it does not take. The card grows up from just above
+ * them, inset from the sides by the sheets' gap.
  * Pure: host coordinates in, the room out.
  */
 final class CommandPaletteBarRoom {

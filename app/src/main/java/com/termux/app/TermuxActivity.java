@@ -37952,7 +37952,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Read on every placement of the palette: no allocation.
             int[] at = mBarOnScreenAt;
             bar.getLocationOnScreen(at);
-            // The row, not the grown bounds: the palette stands in what the morph adds above it.
+            // The row, not the bounds the bar's morph grows (unused by the palette since it floats).
             int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
             out.set(at[0], at[1] + rowTop, at[0] + bar.getWidth(), at[1] + bar.getHeight());
             // Beside a rail the folded tabs' column stands between it and the free room: the
