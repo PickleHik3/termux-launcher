@@ -1,15 +1,16 @@
 package com.termux.app.wayland;
 
 /**
- * Whether a Linux window may stand on its own SurfaceFlinger layer ("promote at rest",
- * docs/research/linux-window-surface-layer-2026-12-01.md, option B). Pure: the controller fills
- * {@link Inputs} from the facts' owners and {@link LinuxLayers} acts on the answer.
+ * Whether a Linux window may stand on its own SurfaceFlinger layer, and which ones do
+ * (docs/adr/0058-linux-windows-at-rest-own-a-layer.md). Pure: the controller fills {@link Inputs}
+ * from the facts' owners and {@link LinuxLayers} acts on the answer.
  *
- * <p>A promoted window shows every frame it posts without the launcher's UI thread, but its layer
- * takes no alpha, tilt, outline or glass, so it is allowed only while nothing composes it: one
- * opaque Main window, shown and at rest, whose rect meets no rounded corner or whose page paints
- * its corners over it (the corner mask). Any "no" demotes at
- * once; a "yes" promotes only after the window has rested and kept posting for {@link #DWELL_MS}.
+ * <p>A window on its layer shows every frame it posts without the launcher drawing, but the layer
+ * takes no alpha, tilt, outline or glass, so it is allowed only while nothing composes it: an
+ * opaque window, shown whole and at rest, alone, whose rect meets no rounded corner or whose frame
+ * or page paints its corners over it (the corner mask). Any "no" demotes at once; a "yes" promotes
+ * only after the window has rested and kept posting for {@link #DWELL_MS}, and only those
+ * {@link #chooseSet} picks within {@link LinuxLayerBudget}.
  */
 final class LinuxLayerPolicy {
 
@@ -26,7 +27,7 @@ final class LinuxLayerPolicy {
 
     /** The facts, filled in place by the controller (reused: no allocation per check). */
     static final class Inputs {
-        /** The debug switch is on, on a debuggable build. */
+        /** Own layers are on: not turned off by the debug view-only preference. */
         boolean switchOn;
         /** The platform is at least {@link #MIN_SDK}. */
         boolean sdkOk;

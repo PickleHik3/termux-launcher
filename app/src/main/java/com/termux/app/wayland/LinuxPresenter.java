@@ -337,8 +337,10 @@ final class LinuxPresenter implements SurfaceHolder.Callback, View.OnAttachState
 
     @Override
     public void onViewDetachedFromWindow(@NonNull View v) {
-        // Reparented or removed: the layer must not stay behind in the old place.
-        if (v == texture) hardDemote(false);
+        // Reparented or removed: the layer must not stay behind in the old place. The views change
+        // on the next turn: the parent is walking its children to detach them, and removing a
+        // sibling now would empty a slot it has yet to reach.
+        if (v == texture) hardDemote(true);
     }
 
     @Override

@@ -368,7 +368,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @NonNull private final Host host;
     @NonNull private LinuxPaneHost paneHost = new LinuxPaneHost() {};
     @NonNull private final LinuxWindowPageView page;
-    /** Promote at rest: the one settled window on its own layer, behind a debug switch. */
     /**
      * Keeps every Linux window drawn in its own view while {@code held} (edit mode's miniature: a
      * window on its own surface would not scale with the desktop); released, they may be promoted again.

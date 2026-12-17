@@ -76,8 +76,8 @@ final class LinuxLayers implements LinuxPresenter.Host {
     private final LinuxLayerPolicy.Inputs inputs = new LinuxLayerPolicy.Inputs();
     private final LongSparseArray<LinuxPresenter> presenters = new LongSparseArray<>();
     private final LongSparseArray<Rest> rests = new LongSparseArray<>();
-    /** What each window's layer holds, as the host told. */
-    private final LongSparseArray<Long> layerBytes = new LongSparseArray<>();
+    /** What each window's layer holds, or last held, as the host told: bytes, then its view's width and height then. */
+    private final LongSparseArray<long[]> layerBytes = new LongSparseArray<>();
     /** Windows whose layer failed: they stay on the TextureView while they live. */
     private final Set<Long> failed = new HashSet<>();
     /** The last answer logged per window ("" for may promote): logged again only when it changes. */
@@ -171,8 +171,10 @@ final class LinuxLayers implements LinuxPresenter.Host {
 
     /** The host's layer for {@code windowId} holds {@code bytes} now. */
     void onLayerBytes(long windowId, long bytes) {
-        if (bytes <= 0) layerBytes.remove(windowId);
-        else layerBytes.put(windowId, bytes);
+        // The last size a layer held is kept after it goes: a window whose layer outgrew the budget
+        // is weighed by it next time, not by its view's estimate, so it does not promote again.
+        TextureView t = host.textureOf(windowId);
+        if (bytes > 0 && t != null) layerBytes.put(windowId, new long[] {bytes, t.getWidth(), t.getHeight()});
     }
 
     /** The host could not make window {@code windowId}'s layer, or it failed. */
@@ -311,10 +313,12 @@ final class LinuxLayers implements LinuxPresenter.Host {
 
     /** What window {@code windowId}'s layer holds, or would. */
     private long bytesOf(long windowId) {
-        Long told = layerBytes.get(windowId);
-        if (told != null) return told;
         TextureView t = host.textureOf(windowId);
-        return t == null ? 0 : LinuxLayerBudget.estimate(t.getWidth(), t.getHeight());
+        if (t == null) return 0;
+        long[] told = layerBytes.get(windowId);
+        // What the host told while the view had this size; a resized view, its estimate.
+        if (told != null && told[1] == t.getWidth() && told[2] == t.getHeight()) return told[0];
+        return LinuxLayerBudget.estimate(t.getWidth(), t.getHeight());
     }
 
     private void promote(long windowId) {
@@ -387,7 +391,6 @@ final class LinuxLayers implements LinuxPresenter.Host {
     @Override
     public void setLayer(long id, @Nullable Surface surface, int token) {
         host.setLayer(id, surface, token);
-        if (surface == null) layerBytes.remove(id);
     }
 
     @Override
