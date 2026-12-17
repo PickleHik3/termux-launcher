@@ -1299,7 +1299,8 @@ public final class ChromeInk {
     /**
      * The ink for text on a popup at {@code screenRect} (a menu, a card off the status bar): as
      * {@link #raisedInk}, but a popup's glass shows what is beneath it, Home's band ground and the
-     * Workspace tint included, so its face is measured over the ground drawn there.
+     * Workspace tint included, so its face is measured over the ground as drawn there: none over a
+     * window, which is a hole in the tint.
      */
     @ColorInt
     public int popupInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
@@ -1328,7 +1329,7 @@ public final class ChromeInk {
         WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
         if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(answer.wallpaper, ground ? dimUnder(root) : Color.TRANSPARENT,
+        return WallpaperInk.faceOf(answer.wallpaper, ground ? windowDimUnder(root) : Color.TRANSPARENT,
             tintBase, clamped);
     }
 
