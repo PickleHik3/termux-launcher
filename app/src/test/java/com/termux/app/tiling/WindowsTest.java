@@ -911,4 +911,28 @@ public class WindowsTest {
         assertEquals(folded, Windows.bareOverFold(folded, 1L, new boolean[] {false}, BARE));
         assertEquals(folded, Windows.bareOverFold(folded, 1L, new boolean[] {true}, PHONE));
     }
+
+    /**
+     * Fold panes into tabs off (the default), the keyboard shortens every pane: a bare window's
+     * reach above the room was shortened with it, which took its grid and title line down from the
+     * top. It reaches up under the top row as at rest; its bottom ends where the keyboard's room ends.
+     */
+    @Test
+    public void aBarePaneShortenedOverTheKeyboardStillReachesUnderTheTopRow() {
+        float k = 0.6f;
+        // Laid out bare (reach 8, 40, 8, 8) over a 1000 px room, then every top and bottom times k.
+        ScrollingLayoutPolicy.Layout shortened = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
+            new ScrollingLayoutPolicy.Placement(1L, 0, 0, -8f, -40f * k, W + 8f, (1000f + 8f) * k),
+            new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, 1000f * k)), 2 * W + 16f);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverShorten(shortened, new boolean[] {true, false}, BARE, k);
+        ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
+        assertEquals(-8f, p.left, EPS);
+        assertEquals(-40f, p.top, EPS);
+        assertEquals(W + 8f, p.right, EPS);
+        assertEquals(1000f * k, p.bottom, EPS);
+        // A framed window's pane is left as shortened.
+        assertEquals(shortened.placements.get(1), shown.placements.get(1));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k));
+    }
 }

@@ -684,6 +684,59 @@ public class TilingDesktopTest {
             page.mStrip.getTranslationX(), 1f);
     }
 
+    /**
+     * Review 12-17, with Fold panes into tabs off (the default) and the keyboard up, the panes
+     * shorten: a bare window's pane kept its reach under the top row only folded, so its grid and
+     * title line came down from the top; and the shortened windows lost where a swipe stops at
+     * each, so a swipe back from the bare window was held at its own widened edge.
+     */
+    @Test public void aBareWindowShortenedOverTheKeyboardKeepsItsTopAndItsSwipeBack() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        PaneLook.Source shortening = shorteningLook();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return shortening.gapDp(); }
+            @Override public int cornerDp() { return shortening.cornerDp(); }
+            @Override public int glassOpacity() { return shortening.glassOpacity(); }
+            @Override public int glassBlurDp() { return shortening.glassBlurDp(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+                return shortening.keyboardMode();
+            }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.focusPane(2);
+        idle();
+        int[] downBounds = bounds(frame(desktop, 2));
+        assertTrue("bare, it reaches above the room", downBounds[1] < 0);
+
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        int[] upBounds = bounds(frame(desktop, 2));
+        assertTrue("the pane shortened above the keyboard", upBounds[3] < downBounds[3]);
+        assertEquals("its top still under the top row", downBounds[1], upBounds[1]);
+
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        float rest = page.mStrip.getTranslationX();
+        page.swipeBegin();
+        page.swipeTo(200f);
+        assertEquals("the row follows the finger back toward window 1", rest + 200f,
+            page.mStrip.getTranslationX(), 1f);
+    }
+
     @Test public void thePaneMenusSplitStackedSplitsThatPane() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

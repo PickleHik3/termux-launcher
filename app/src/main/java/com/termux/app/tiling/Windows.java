@@ -1071,6 +1071,33 @@ public final class Windows {
         return changed ? new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth) : layout;
     }
 
+    /**
+     * {@code layout} shortened over the keyboard ({@link KeyboardFold}, each top and bottom times
+     * {@code k}) with each bare window's pane ({@code bare}, by window index) reaching up under the
+     * top row as at rest: shortening scaled its reach above the room with the room, which took its
+     * grid and title line down from the top. Its bottom ends where the keyboard's room ends, as
+     * folded ({@link #bareOverFold}). A bare window holds one tile, so no pane in it is pushed.
+     */
+    @NonNull
+    public static ScrollingLayoutPolicy.Layout bareOverShorten(@NonNull ScrollingLayoutPolicy.Layout layout,
+                                                               @NonNull boolean[] bare, @NonNull Metrics metrics,
+                                                               float k) {
+        float[] bleed = metrics.bleed;
+        if (bleed == null) return layout;
+        List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
+        boolean changed = false;
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.column >= 0 && p.column < bare.length && bare[p.column]) {
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left,
+                    p.top + bleed[1] * k - bleed[1], p.right, p.bottom - bleed[3] * k));
+                changed = true;
+            } else {
+                placements.add(p);
+            }
+        }
+        return changed ? new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth) : layout;
+    }
+
     private static void lay(@NonNull Node node, int window, @NonNull int[] path, float l, float t, float r, float b,
                             boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
                             @NonNull List<Edge> edges) {

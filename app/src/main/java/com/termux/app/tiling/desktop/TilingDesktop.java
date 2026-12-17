@@ -4036,6 +4036,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Folded over the keyboard, a bare window's pane stands alone as at rest: edge to edge.
             if (covered != null && covered.folded() && anyBare)
                 shown = Windows.bareOverFold(shown, state.focused, bare, metrics);
+            // Shortened over it, a bare window's pane keeps its reach under the top row.
+            if (covered != null && covered.shortened() && anyBare)
+                shown = Windows.bareOverShorten(shown, bare, metrics, covered.scaleY);
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
