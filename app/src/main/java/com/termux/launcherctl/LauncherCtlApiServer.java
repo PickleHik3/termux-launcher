@@ -351,21 +351,34 @@ public class LauncherCtlApiServer {
         // which the loop does not hold, and a restart puts a new socket there that is not this loop's.
         final ServerSocket socket = serverSocket;
         acceptLoop = controlExecutor.submit(() -> {
-            while (running && !socket.isClosed()) {
+            AcceptLoop.End end = AcceptLoop.run(socket, () -> running, client -> {
                 try {
-                    Socket client = socket.accept();
-                    try {
-                        clientExecutor.submit(() -> handleClient(client, context));
-                    } catch (RejectedExecutionException rejected) {
-                        closeQuietly(client);
-                    }
-                } catch (IOException e) {
-                    if (running) {
-                        Logger.logErrorExtended(LOG_TAG, "Accept failed: " + e.getMessage());
-                    }
+                    clientExecutor.submit(() -> handleClient(client, context));
+                } catch (RejectedExecutionException rejected) {
+                    closeQuietly(client);
                 }
-            }
+            }, Thread::sleep, message -> Logger.logErrorExtended(LOG_TAG, message));
+            if (end == AcceptLoop.End.GAVE_UP) listenAgainAfter(socket);
         });
+    }
+
+    /**
+     * Binds a fresh listener in place of one {@link AcceptLoop} gave up on, unless the server has
+     * stopped or already moved to another socket meanwhile. Runs as its own task: the loop that
+     * gave up must have ended first, and {@link #stopListening()} cancels the loop's future.
+     */
+    private void listenAgainAfter(@NonNull ServerSocket deadSocket) {
+        try {
+            controlExecutor.execute(() -> {
+                synchronized (this) {
+                    if (!running || serverSocket != deadSocket || appContext == null) return;
+                    stopListening();
+                    start(appContext);
+                }
+            });
+        } catch (RejectedExecutionException stopped) {
+            // stop() shut the executors down: nothing is to listen any more.
+        }
     }
 
     private void handleClient(Socket socket, Context context) {
