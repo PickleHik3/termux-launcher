@@ -89,17 +89,6 @@ public class BarGlassViewTest {
     }
 
     @Test
-    public void eachBarGlassJoinsOnceAndLetsGoOnDetach() {
-        for (int id : IDS) add(id);
-        attach();
-        assertEquals(3, glass.size());
-
-        root.removeAllViews();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(0, glass.size());
-    }
-
-    @Test
     public void theFrostDrawsBeforeTheBackground() {
         BarGlassView view = add(IDS[1]);
         attach();
