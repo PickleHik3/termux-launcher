@@ -489,6 +489,11 @@ public final class PaneControlsView extends View implements com.termux.app.glass
         setPaneGlass(frame, frameRect, frostFilter, parallax, null);
     }
 
+    /** Whose glass this slab is, for the glass service's place: a window's until told otherwise. */
+    public void wearAs(@NonNull com.termux.app.look.Wearer wearer) {
+        mSlabAim.wearAs(wearer);
+    }
+
     /**
      * {@link #setPaneGlass(Bitmap, Rect, ColorFilter, com.termux.app.chrome.WallpaperParallax)}
      * under Fancier Glass: the blur is bent at the tab's rim and lit along it, through

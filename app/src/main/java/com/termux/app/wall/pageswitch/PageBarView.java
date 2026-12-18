@@ -180,6 +180,7 @@ public final class PageBarView extends ViewGroup implements PageSwitchHitArea {
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(mDensity);
         mGlass = new PaneGlassBackdropView(context);
+        mGlass.wearAs(com.termux.app.look.Wearer.SHEET);
         mGlass.setClipToOutline(true);
         mGlass.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline out) {

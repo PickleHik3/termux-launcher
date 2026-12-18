@@ -928,6 +928,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
         }
         if (slab == null) {
             slab = new com.termux.app.terminal.PaneGlassBackdropView(getContext());
+            slab.wearAs(com.termux.app.look.Wearer.HOME_WIDGET);
             slab.setClipToOutline(true);
             slab.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline out) {

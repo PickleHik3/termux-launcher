@@ -6,9 +6,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.glass.GlassEntry;
-import com.termux.app.glass.GlassKind;
+import com.termux.app.glass.GlassHandle;
 import com.termux.app.glass.GlassService;
-import com.termux.app.window.WindowLayer;
+import com.termux.app.look.Wearer;
 
 /**
  * Keeps the panes' glass aimed where the panes are (ADR 0029 section 10), the one owner of it,
@@ -29,33 +29,28 @@ final class PaneGlassAim implements GlassEntry.Frame {
 
     @NonNull private final View mView;
     @NonNull private final Panes mPanes;
-    @Nullable private GlassService mGlass;
-    @Nullable private String mElement;
+    @Nullable private GlassHandle mHandle;
 
     PaneGlassAim(@NonNull View view, @NonNull Panes panes) {
         mView = view;
         mPanes = panes;
     }
 
-    /** Registers with the pane's glass service; nothing when the pane has none (a test, a preview). */
+    /**
+     * Joins the pane's glass service as the windows' frame follower; nothing when the pane has
+     * none (a test, a preview).
+     */
     void attach() {
-        if (mGlass != null) return;
+        if (mHandle != null) return;
         GlassService glass = GlassService.of(mView);
         if (glass == null) return;
-        String element = "terl-windows@" + Integer.toHexString(System.identityHashCode(mView));
-        // Wallpaper, behind widgets and Floats: it never takes a Live slot, it only asks each frame.
-        if (glass.register(new GlassEntry(element, mView, GlassKind.WALLPAPER,
-            GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, this), null) == null) return;
-        mGlass = glass;
-        mElement = element;
+        mHandle = glass.join(mView, Wearer.TILED_WINDOW, this);
     }
 
     void detach() {
-        GlassService glass = mGlass;
-        String element = mElement;
-        mGlass = null;
-        mElement = null;
-        if (glass != null && element != null) glass.unregister(element);
+        GlassHandle handle = mHandle;
+        mHandle = null;
+        if (handle != null) handle.release();
     }
 
     @Override

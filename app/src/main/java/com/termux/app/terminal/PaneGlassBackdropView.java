@@ -1190,6 +1190,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
+    /** Whose glass this slab is, for the glass service's place: a window's until told otherwise. */
+    public void wearAs(@NonNull com.termux.app.look.Wearer wearer) {
+        mSlabAim.wearAs(wearer);
+    }
+
     /**
      * Follow the wallpaper's parallax: the frame is sampled {@code parallax.offsetPx()} further
      * along on every draw. Null stops following. Whoever moves the offset invalidates this view;
