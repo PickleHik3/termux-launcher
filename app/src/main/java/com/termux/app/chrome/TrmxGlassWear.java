@@ -207,12 +207,15 @@ public final class TrmxGlassWear {
         // A glass standing on the scene's frame is dressed again as the scene comes and goes.
         com.termux.app.chrome.scene.LiveSceneFrame.setPresenceListener(mScenePresence);
         Worn worn = mWorn.get(anchor);
-        // The same name, or a wearer of the same surface (the keyboard turning Floating, a sheet
-        // worn as the drawer), is the same glass worn another way: it keeps its place and its Live
-        // picture, as it kept its surface's name, and never pops to the stored frame and back.
+        // The same name, or a wearer of the same surface that stands where it stood (the keyboard
+        // turning Floating), is the same glass worn another way: it keeps its place and its Live
+        // picture, as it kept its surface's name, and never pops to the stored frame and back. A
+        // sheet worn as the floored drawer stands on the stored frame instead: it joins again, so
+        // it never keeps a Live slot it no longer draws.
         boolean same = worn != null && java.util.Objects.equals(worn.element, element)
             && (worn.wearer == null) == (wearer == null)
-            && (wearer == null || worn.wearer.surface == wearer.surface);
+            && (wearer == null || (worn.wearer.surface == wearer.surface
+                && worn.wearer.standsOnFrame() == wearer.standsOnFrame()));
         if (worn != null && !same) {
             release(anchor);
             worn = null;

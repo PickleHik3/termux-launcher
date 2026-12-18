@@ -34,7 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Trmx's glass in the glass service (ADR 0029, pong 11-28): the control bar is the dock's entry,
+ * Trmx's glass in the glass service (ADR 0029, pong 11-28): the control bar joins as the Dock,
  * a sheet a panel that holds its entry while it is in the window, and a policy event or a landed
  * stored frame dresses the glass again in the drawable its view already wears.
  */
