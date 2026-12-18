@@ -103,6 +103,37 @@ public class AppDrawerLaidOutKeyboardTest {
         assertEquals(writerClip, clip);
     }
 
+    /**
+     * Pong 12-19: Back put the drawer's search keyboard down, a second Back closed the drawer, and
+     * the close went on moving the band it had captured with the keyboard up: the keyboard's empty
+     * glass slid down over Home as a dark block. A keyboard put down since the pull is the stack's
+     * again, for the close's frames and for the hand-back after them.
+     */
+    @Test public void aKeyboardPutDownWhileTheDrawerIsOpenIsLeftAloneByTheClose() {
+        host.inAppKeyboardShown = true;
+        capture();
+        assertTrue("captured while up", hasKeyboardBand());
+
+        // Back: the keyboard goes down; the stack's writer cuts it away.
+        host.inAppKeyboardShown = false;
+        keyboard.setClipBounds(new Rect(writerClip));
+        keyboard.setTranslationY(0f);
+        applyBands(0.5f);
+        applyBands(0f);
+        ReflectionHelpers.callInstanceMethod(controller, "applyBand",
+            ReflectionHelpers.ClassParameter.from(View.class,
+                ReflectionHelpers.callInstanceMethod(controller, "keyboardBandView")),
+            ReflectionHelpers.ClassParameter.from(float.class, 0f),
+            ReflectionHelpers.ClassParameter.from(float.class, 0f),
+            ReflectionHelpers.ClassParameter.from(float.class, 1f));
+
+        Rect clip = new Rect();
+        assertTrue("the writer's clip stands", keyboard.getClipBounds(clip));
+        assertEquals(writerClip, clip);
+        assertEquals(0f, keyboard.getTranslationY(), 0f);
+        assertEquals(1f, keyboard.getAlpha(), 0f);
+    }
+
     @Test public void aKeyboardThatIsUpIsStillTheDrawersToMove() {
         host.inAppKeyboardShown = true;
 
