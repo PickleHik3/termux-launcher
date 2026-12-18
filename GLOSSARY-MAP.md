@@ -21,7 +21,7 @@ across, a window holds **panes**. The app is shown as **Trmx Launcher**.
 | [dock](docs/glossary/dock.md) | App deck, App page, Control bar, Divider, Dock, Dock button, Dock editor, Dock folder, Dock layout, Folded tabs, Group, Kept down, Keyboard handle, Peek card, Quick reply, Reflection and Outline, control bar, Status item, Status look, Status popover, Swipe on the Dock to move, Top row |
 | [panes-and-windows](docs/glossary/panes-and-windows.md) | Pane card, Pane pill, Pane colour, Minimised pill, pane colour, Pane state mark, Shell watch, Titlebar, Window pip |
 | [edit-mode](docs/glossary/edit-mode.md) | Add sheet, Board, Card, Catalogue, Edit journal, Edit mode, Float, Layout tab, Miniature, Number button, Own-value dot, Pages view, Quick add, Status, status item, Strip, Sub-page, Table, Thing, Dock, Workspaces capsule, Workspaces reel |
-| [keys-and-settings](docs/glossary/keys-and-settings.md) | Edit keys, Hint card, Overview, Leader, Trmx key, terl.conf |
+| [keys-and-settings](docs/glossary/keys-and-settings.md) | Edit keys, Field intake, Hint card, Overview, Leader, Trmx key, terl.conf |
 | [project-and-process](docs/glossary/project-and-process.md) | Baseline, Budget, Companion apps, Edition, Hotfix, Integ branch, Janky, Lane, Nightly, Pong, Pre-release, Release, Seams, Staging build, Tag, VAJ edition, You and the developer, You |
 
 Decisions are in [`docs/adr/`](docs/adr/).
