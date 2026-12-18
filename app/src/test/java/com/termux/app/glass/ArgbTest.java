@@ -2,7 +2,7 @@ package com.termux.app.glass;
 
 import static org.junit.Assert.assertEquals;
 
-import com.termux.app.DockGlassRendering;
+import com.termux.app.chrome.GlassLightModel;
 import com.termux.app.chrome.StackMaterial;
 
 import org.junit.Test;
@@ -56,7 +56,7 @@ public class ArgbTest {
     @Test
     public void dockGlassMatchesTheOneLerp() {
         for (float t : new float[] {0f, 0.2f, 0.5f, 0.83f, 1f}) {
-            assertEquals(Argb.lerp(A, B, t), DockGlassRendering.lerpArgb(A, B, t));
+            assertEquals(Argb.lerp(A, B, t), GlassLightModel.lerpArgb(A, B, t));
         }
     }
 }

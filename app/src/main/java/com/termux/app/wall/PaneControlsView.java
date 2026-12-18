@@ -982,7 +982,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
         if (clamped == mGrainPercent) return;
         mGrainPercent = clamped;
         mGrain = clamped > 0
-            ? com.termux.app.DockGlassRendering.createGrainLayer(getResources(), clamped) : null;
+            ? com.termux.app.chrome.GlassLightModel.createGrainLayer(getResources(), clamped) : null;
         invalidate();
     }
 

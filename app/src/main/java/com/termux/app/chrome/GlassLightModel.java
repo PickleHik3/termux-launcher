@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.chrome;
 
 import android.content.res.Resources;
 import android.graphics.Bitmap;
@@ -12,17 +12,20 @@ import android.graphics.drawable.LayerDrawable;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 
-import com.termux.app.chrome.OnGlass;
 import com.termux.app.glass.Argb;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Shared dock-glass math and texture generation used by both launcher and Settings preview. */
-public final class DockGlassRendering {
+/**
+ * The glass's light model: the vertical sheen-to-foot gradient, the tint it combines into, and
+ * the grain layer, shared by every surface that draws it (the Dock, sheets, popups, panes, the
+ * drawer plane) and the Settings preview.
+ */
+public final class GlassLightModel {
     private static Bitmap grainBitmap;
-    private DockGlassRendering() {}
+    private GlassLightModel() {}
 
     public static int grainAlpha(int percent) {
         return Math.round(Math.max(0, Math.min(100, percent)) / 100f * 60f);

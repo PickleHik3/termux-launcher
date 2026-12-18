@@ -8,7 +8,6 @@ import android.graphics.drawable.LayerDrawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.DockGlassRendering;
 import com.termux.app.theme.SchemeTone;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -352,9 +351,9 @@ public final class GlassSurfaceFactory {
         // grain are independent physical layers: reducing tint should reveal more frost/texture,
         // not cross-fade back to sharp wallpaper.
         int baseAlpha = ChromePolicy.dockGlassBaseAlpha(clamped);
-        int topSheenAlpha = DockGlassRendering.topSheenAlpha(clamped);
-        int midSheenAlpha = DockGlassRendering.midSheenAlpha(clamped);
-        int bottomFootAlpha = DockGlassRendering.footAlpha(clamped, withFoot);
+        int topSheenAlpha = GlassLightModel.topSheenAlpha(clamped);
+        int midSheenAlpha = GlassLightModel.midSheenAlpha(clamped);
+        int bottomFootAlpha = GlassLightModel.footAlpha(clamped, withFoot);
         if (glassBand != null && mInk != null) {
             mInk.noteBandGlass(glassBand, clamped, withFoot, sliceStart, sliceEnd, base);
         }
@@ -365,7 +364,7 @@ public final class GlassSurfaceFactory {
         // Obsidian glass has no sheen and no foot: one white wash over the tint, flat.
         int[] sliceColors = look.obsidianTint
             ? new int[] {GlassLook.wash(), GlassLook.wash()}
-            : DockGlassRendering.lightModelSlice(accent, topSheenAlpha, midSheenAlpha,
+            : GlassLightModel.lightModelSlice(accent, topSheenAlpha, midSheenAlpha,
                 bottomFootAlpha, sliceStart, sliceEnd);
         GradientDrawable lightLayer = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, sliceColors);
@@ -604,7 +603,7 @@ public final class GlassSurfaceFactory {
     /** A tiled grain layer whose strength is controlled only by the grain preference. */
     @NonNull
     public Drawable grainLayer(int grainPercent) {
-        return DockGlassRendering.createGrainLayer(mSurfaces.context().getResources(), grainPercent);
+        return GlassLightModel.createGrainLayer(mSurfaces.context().getResources(), grainPercent);
     }
 
 }
