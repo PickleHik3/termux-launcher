@@ -69,6 +69,9 @@ public class StackOverviewTest {
     private int mHomePage;
     private int mFullPage = -1;
     private boolean mRefuseRemoval;
+    /** Closing goes in its own time, run by {@link #mClosing}, as a Linux app's does. */
+    private boolean mClosesLater;
+    @Nullable private Runnable mClosing;
     private final java.util.Map<Integer, String> mPageNames = new java.util.HashMap<>();
     private long mFirst;
     private long mSecond;
@@ -132,6 +135,14 @@ public class StackOverviewTest {
             }
             @Override public void closePane(long paneId, boolean whole, @NonNull Runnable closed) {
                 mAsked.add((whole ? "close window " : "close ") + paneId);
+                if (mClosesLater) {
+                    // A Linux app: asked now, gone in its own time.
+                    mClosing = () -> {
+                        mStack.close(paneId);
+                        closed.run();
+                    };
+                    return;
+                }
                 mStack.close(paneId);
                 closed.run();
             }
@@ -588,6 +599,85 @@ public class StackOverviewTest {
         collect(mSheets, v -> "Terminal in Workspace 2".contentEquals(String.valueOf(v.getContentDescription())), left);
         assertTrue("its card is gone", left.isEmpty());
         assertFalse("the trash goes with the hold", cardLabelled("Drop here to close", 0).isShown());
+    }
+
+    @Test public void anAppThatClosesLaterLeavesTheCardHeldThenAlonePutDownFirst() {
+        mClosesLater = true;
+        mController.open();
+        idle();
+        dragToTrash(card(mThird));
+        assertNotNull("asked to close", mClosing);
+        // Another card is held when the app has gone.
+        View held = card(mFirst);
+        int[] from = new int[2];
+        held.getLocationOnScreen(from);
+        long t = SystemClock.uptimeMillis();
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, from[0] + 10f, from[1] + 10f, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        mClosing.run();
+        idle();
+
+        assertTrue("the held card stays held", cardLabelled("Drop here to close", 0).isShown());
+        // Put down without a drop, so only the read put off brings the change.
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, from[0] + 10f, from[1] + 10f, 0));
+        idle();
+        List<View> left = new ArrayList<>();
+        collect(mSheets, v -> "Terminal in Workspace 2".contentEquals(String.valueOf(v.getContentDescription())), left);
+        assertTrue("once it is put down, the gone app's card goes", left.isEmpty());
+    }
+
+    @Test public void anAppGoneWhileACardIsPressedLetsTheCardLift() {
+        mClosesLater = true;
+        mController.open();
+        idle();
+        dragToTrash(card(mThird));
+        View pressed = card(mFirst);
+        int[] from = new int[2];
+        pressed.getLocationOnScreen(from);
+        long t = SystemClock.uptimeMillis();
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, from[0] + 10f, from[1] + 10f, 0));
+
+        mClosing.run();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        idle();
+
+        assertTrue("the card lifted and stays held", cardLabelled("Drop here to close", 0).isShown());
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, from[0] + 10f, from[1] + 10f, 0));
+        idle();
+    }
+
+    @Test public void overTheTrashTheHeldCardGoesIntoItAndComesBackOff() {
+        mController.open();
+        idle();
+        View card = card(mThird);
+        int[] from = new int[2];
+        card.getLocationOnScreen(from);
+        float downX = from[0] + 10f;
+        float downY = from[1] + 10f;
+        long t = SystemClock.uptimeMillis();
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        View ghost = ((ViewGroup) mSheets.getChildAt(0)).getChildAt(1);
+        View trash = cardLabelled("Drop here to close", 0);
+        int[] to = new int[2];
+        trash.getLocationOnScreen(to);
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, downX, downY, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE,
+            to[0] + trash.getWidth() / 2f, to[1] + trash.getHeight() / 2f, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        assertEquals("the card leaves the trash uncovered", 0f, ghost.getAlpha(), 0f);
+
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, downX, downY, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        assertEquals("off the trash the card shows again", 1f, ghost.getAlpha(), 0f);
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, downX, downY, 0));
+        idle();
     }
 
     @Test public void theEditButtonClosesOverviewAndOpensEditMode() {
@@ -1419,6 +1509,28 @@ public class StackOverviewTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
             android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertEquals("the hold lifted a copy of the card", 2, ((ViewGroup) mSheets.getChildAt(0)).getChildCount());
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, downX, downY, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
+        idle();
+    }
+
+    /** A hold on {@code card}, then a drag to the trash the hold shows, letting go there. */
+    private void dragToTrash(@NonNull View card) {
+        int[] from = new int[2];
+        card.getLocationOnScreen(from);
+        float downX = from[0] + 10f;
+        float downY = from[1] + 10f;
+        long t = SystemClock.uptimeMillis();
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        idle();
+        View trash = cardLabelled("Drop here to close", 0);
+        int[] to = new int[2];
+        trash.getLocationOnScreen(to);
+        float x = to[0] + trash.getWidth() / 2f;
+        float y = to[1] + trash.getHeight() / 2f;
         card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, downX, downY, 0));
         card.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y, 0));
         card.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));

@@ -734,8 +734,12 @@ public final class StackOverview {
         }
 
         @Override public void onTrash(long paneId, boolean whole) {
-            // Read again once it is gone: a shell running a program goes only once the user agrees.
-            mHost.closePane(paneId, whole, StackOverview.this::rebuild);
+            // Read again once it is gone: a shell running a program goes only once the user agrees,
+            // a Linux app when it closes, perhaps under another card held by then.
+            mHost.closePane(paneId, whole, () -> {
+                StackOverviewView view = mView;
+                if (view != null) view.whenFree(StackOverview.this::rebuild);
+            });
             rebuild();
         }
 

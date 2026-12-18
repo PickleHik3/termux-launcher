@@ -1121,9 +1121,21 @@ final class StackOverviewView extends FrameLayout {
         if (!shown) litTrash(false);
     }
 
-    /** The trash lit red while the held card is over it: letting go there closes it. */
+    /**
+     * The trash lit red while the held card is over it: letting go there closes it. The card goes
+     * into it (shrinks and fades) so the trash shows, and comes back when the finger leaves.
+     */
     private void litTrash(boolean lit) {
+        boolean changed = lit != mOverTrash;
         mOverTrash = lit;
+        View ghost = mGhost;
+        // Only while a card is held over a shown trash: a drag ending takes the card away as it is.
+        if (changed && ghost != null && mTrash != null && mTrash.getVisibility() == VISIBLE) {
+            float scale = lit ? GHOST_LIFT_SCALE * GHOST_IN_TRASH_SCALE : GHOST_LIFT_SCALE;
+            ghost.animate().cancel();
+            ghost.animate().alpha(lit ? 0f : 1f).scaleX(scale).scaleY(scale)
+                .setDuration(GHOST_TRASH_MS).start();
+        }
         android.widget.ImageView trash = mTrash;
         GradientDrawable face = mTrashFace;
         if (trash == null || face == null) return;
@@ -1333,8 +1345,8 @@ final class StackOverviewView extends FrameLayout {
         int w = res(R.dimen.overview_stack_card_width);
         int h = res(R.dimen.overview_stack_picture_height);
         addView(ghost, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
-        ghost.setScaleX(1.06f);
-        ghost.setScaleY(1.06f);
+        ghost.setScaleX(GHOST_LIFT_SCALE);
+        ghost.setScaleY(GHOST_LIFT_SCALE);
         mGrabX = w / 2f;
         mGrabY = h / 2f;
         mGhost = ghost;
@@ -1527,12 +1539,18 @@ final class StackOverviewView extends FrameLayout {
             mGrabX = -1f;
         }
         ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        ghost.setScaleX(1.06f);
-        ghost.setScaleY(1.06f);
+        ghost.setScaleX(GHOST_LIFT_SCALE);
+        ghost.setScaleY(GHOST_LIFT_SCALE);
         mGhost = ghost;
         showTrash(true);
         return true;
     }
+
+    /** A lifted card's size against the card it was taken from. */
+    private static final float GHOST_LIFT_SCALE = 1.06f;
+    /** Over the trash the lifted card shrinks to this share of its lifted size as it fades. */
+    private static final float GHOST_IN_TRASH_SCALE = 0.4f;
+    private static final long GHOST_TRASH_MS = 120L;
 
     /** A pane's lifted copy, against its window's card. */
     private static final float PANE_GHOST_SCALE = 0.6f;
@@ -1583,11 +1601,17 @@ final class StackOverviewView extends FrameLayout {
                     if (mPressedId != TilingStack.NO_PANE) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (mPressed == v && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) unpress();
+                    if (mPressed == v && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
+                        unpress();
+                        runOwedWhenFree();
+                    }
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (mPressed == v) unpress();
+                    if (mPressed == v) {
+                        unpress();
+                        runOwedWhenFree();
+                    }
                     break;
                 default:
                     break;
@@ -1624,6 +1648,30 @@ final class StackOverviewView extends FrameLayout {
         mPressed = null;
         mPressedId = TilingStack.NO_PANE;
         mPressedWhole = false;
+    }
+
+    /** What {@link #whenFree} put off while a card was pressed or held. */
+    @Nullable private Runnable mOwedWhenFree;
+
+    /**
+     * Runs {@code run} now, or once no card is pressed or held: a read that comes in its own time
+     * (a Linux app gone from the trash) must not drop the card under the finger.
+     */
+    void whenFree(@NonNull Runnable run) {
+        if (mPressed == null && mGhost == null) {
+            run.run();
+            return;
+        }
+        mOwedWhenFree = run;
+    }
+
+    private void runOwedWhenFree() {
+        Runnable owed = mOwedWhenFree;
+        if (owed == null || mPressed != null || mGhost != null) return;
+        mOwedWhenFree = null;
+        // After the touch that freed it has been handled, its tap included (the click a lift
+        // posts): the read rebuilds the rows it ran in.
+        post(() -> post(owed));
     }
 
     /** The finger stayed still on a card: it lifts, and the tap that would follow is spent. */
@@ -1757,6 +1805,7 @@ final class StackOverviewView extends FrameLayout {
         mHeldItem = null;
         mHeldId = TilingStack.NO_PANE;
         mHeldWhole = false;
+        runOwedWhenFree();
     }
 
     private boolean contains(@NonNull View view, float rawX, float rawY) {
