@@ -33,13 +33,49 @@ public final class KeyEditSteps implements EditJournal.Domain {
         mStore = store;
     }
 
+    /** Where the edits are kept. */
+    @NonNull
+    Store store() {
+        return mStore;
+    }
+
+    /**
+     * The visit's steps and opening edits, kept over a rebuild of the window for the steps the
+     * rebuilt window makes ({@link #park}, taken back in {@link #attach}).
+     */
+    @Nullable private static Parked sParked;
+
+    private static final class Parked {
+        @NonNull final KeyEdits opened;
+        @NonNull final StepStack<KeyEdits> steps;
+
+        Parked(@NonNull KeyEdits opened, @NonNull StepStack<KeyEdits> steps) {
+            this.opened = opened;
+            this.steps = steps;
+        }
+    }
+
+    /** Edit mode is carried over a rebuild of the window: keep this visit for the next window's steps. */
+    public void park() {
+        sParked = mJournal == null ? null : new Parked(mOpened, mSteps.copy());
+    }
+
     /** Edit mode opened ({@code journal}) or closed (null). */
     public void attach(@Nullable EditJournal journal) {
         if (mJournal != null) mJournal.unregister(this);
         mJournal = journal;
         mSteps.clear();
         if (journal != null) {
-            mOpened = mStore.read();
+            // Taken only by a window that opens edit mode: the old window's leaving keeps it.
+            Parked parked = sParked;
+            sParked = null;
+            // A rebuilt window's visit: what was parked over the rebuild is this visit's.
+            if (parked != null && journal.awaits(DOMAIN)) {
+                mOpened = parked.opened;
+                mSteps.copyFrom(parked.steps);
+            } else {
+                mOpened = mStore.read();
+            }
             journal.register(this);
         }
     }
@@ -85,6 +121,7 @@ public final class KeyEditSteps implements EditJournal.Domain {
     }
 
     @Override public boolean survivesRebuild() {
-        return false;
+        // Under edit mode the visit's steps are parked over the rebuild (park, then attach).
+        return true;
     }
 }

@@ -43,6 +43,30 @@ public class KeyEditStepsTest {
     }
 
     @Test
+    public void undoAndRevertReachAcrossARebuiltWindow() {
+        EditJournal journal = new EditJournal();
+        mSteps.attach(journal);
+        KeyEdits opened = mStored;
+        KeyEdits first = opened.with("Char:r", 0, "esc");
+        mSteps.change(first);
+        mSteps.change(first.with("Char:r", 8, KeyEdits.NOTHING));
+
+        // The window is rebuilt: the journal goes as text, the steps are parked, and the new
+        // window's own steps attach to the restored journal.
+        String saved = journal.save();
+        mSteps.park();
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        KeyEditSteps after = new KeyEditSteps(mSteps.store());
+        after.attach(rebuilt);
+
+        assertTrue(rebuilt.undo());
+        assertEquals(first, mStored);
+        rebuilt.revert();
+        assertEquals(opened, mStored);
+    }
+
+    @Test
     public void aChangeThatChangesNothingIsNoStep() {
         EditJournal journal = new EditJournal();
         mSteps.attach(journal);

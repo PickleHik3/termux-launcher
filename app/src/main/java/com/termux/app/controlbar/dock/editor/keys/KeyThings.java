@@ -152,6 +152,10 @@ public final class KeyThings implements ThingProvider {
         mChanged = changed;
     }
 
+    @Override public void park() {
+        mSteps.park();
+    }
+
     @Override public void attach(@Nullable EditJournal journal) {
         mSteps.attach(journal);
         if (journal == null) {
