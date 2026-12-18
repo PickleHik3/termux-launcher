@@ -59,20 +59,25 @@ public enum Wearer {
         this.floors = floors;
     }
 
-    /** Where its glass sits in the Glass service: its fallback layer and its place in the Live budget. */
+    /**
+     * Where its glass sits in the Glass service, by its surface: the Dock and the keyboard (raised
+     * or not) with the chrome, the sheets with theirs, a window as a Float or a tile, a widget last.
+     */
     @NonNull
     public com.termux.app.glass.GlassSeat seat() {
-        switch (this) {
-            case FLOAT:
-                return com.termux.app.glass.GlassSeat.FLOAT;
-            case TILED_WINDOW:
-                return com.termux.app.glass.GlassSeat.TILE;
-            case HOME_WIDGET:
+        switch (surface) {
+            case CONTROL_BAR:
+            case KEYBOARD:
+                return com.termux.app.glass.GlassSeat.CHROME;
+            case SHEETS:
+                return com.termux.app.glass.GlassSeat.SHEETS;
+            case WINDOWS:
+                return stand == TrmxGlass.Stand.OVER ? com.termux.app.glass.GlassSeat.FLOAT
+                    : com.termux.app.glass.GlassSeat.TILE;
+            case HOME_WIDGETS:
                 return com.termux.app.glass.GlassSeat.WIDGET;
-            default:
-                return surface == TrmxSurface.SHEETS ? com.termux.app.glass.GlassSeat.SHEETS
-                    : com.termux.app.glass.GlassSeat.CHROME;
         }
+        throw new IllegalStateException("no seat for " + surface);
     }
 
     /** Whether it stands on the stored wallpaper frame, never a Live picture: the floored sheets. */

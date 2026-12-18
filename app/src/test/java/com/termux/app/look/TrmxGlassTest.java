@@ -535,4 +535,26 @@ public class TrmxGlassTest {
         assertEquals(true, Wearer.EDIT_MODE.standsOnFrame());
         assertEquals(false, Wearer.SHEET.standsOnFrame());
     }
+
+    /**
+     * A glass sits in the Glass service by its surface, not its tier: the Floating keyboard is raised
+     * but stays with the Dock in the chrome and its budget place, and the drawer and edit mode sit
+     * with the sheets. Only a window's tier picks its seat (a Float over the tiles).
+     */
+    @Test
+    public void everyWearerSitsWithItsSurface() {
+        java.util.Map<Wearer, com.termux.app.glass.GlassSeat> seats = new java.util.EnumMap<>(Wearer.class);
+        for (Wearer wearer : Wearer.values()) seats.put(wearer, wearer.seat());
+        java.util.Map<Wearer, com.termux.app.glass.GlassSeat> expected = new java.util.EnumMap<>(Wearer.class);
+        expected.put(Wearer.TILED_WINDOW, com.termux.app.glass.GlassSeat.TILE);
+        expected.put(Wearer.FLOAT, com.termux.app.glass.GlassSeat.FLOAT);
+        expected.put(Wearer.HOME_WIDGET, com.termux.app.glass.GlassSeat.WIDGET);
+        expected.put(Wearer.DOCK, com.termux.app.glass.GlassSeat.CHROME);
+        expected.put(Wearer.DOCKED_KEYBOARD, com.termux.app.glass.GlassSeat.CHROME);
+        expected.put(Wearer.FLOATING_KEYBOARD, com.termux.app.glass.GlassSeat.CHROME);
+        expected.put(Wearer.SHEET, com.termux.app.glass.GlassSeat.SHEETS);
+        expected.put(Wearer.DRAWER, com.termux.app.glass.GlassSeat.SHEETS);
+        expected.put(Wearer.EDIT_MODE, com.termux.app.glass.GlassSeat.SHEETS);
+        assertEquals(expected, seats);
+    }
 }
