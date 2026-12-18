@@ -1031,6 +1031,33 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return true;
     }
 
+    /**
+     * Whether recording {@code surface} draws {@code view}'s place: the view, or a container that
+     * holds it, is among the views {@link #recordBelow} draws beneath the surface. A surface in a
+     * window of its own (a popup menu) records the whole root ({@link #recordWindowBeneath}), so
+     * every view in it.
+     */
+    @Override
+    public boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+        if (!isWithin(view, mRoot)) return false;
+        if (surface.getRootView() != mRoot.getRootView()) return canDrawWindowBeneath(surface);
+        if (!collect(surface)) return false;
+        for (int i = 0; i < mBeneath.size(); i++) {
+            View below = mBeneath.get(i);
+            if (below != null && isWithin(view, below)) return true;
+        }
+        return false;
+    }
+
+    /** Whether {@code view} is {@code ancestor} or inside it. */
+    private static boolean isWithin(@NonNull View view, @NonNull View ancestor) {
+        for (View at = view; at != null;
+             at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            if (at == ancestor) return true;
+        }
+        return false;
+    }
+
     private boolean canDrawWindowBeneath(@NonNull View surface) {
         return mRoot instanceof Container && mRoot.isAttachedToWindow() && surface.isAttachedToWindow();
     }

@@ -7,7 +7,8 @@ package com.termux.app.wayland;
  *
  * <p>A window on its layer shows every frame it posts without the launcher drawing, but the layer
  * takes no alpha, tilt, outline or glass, so it is allowed only while nothing composes it: an
- * opaque window, shown whole and at rest, alone, whose rect meets no rounded corner or whose frame
+ * opaque window, shown whole and at rest, alone, under no glass that records it (a recording
+ * cannot draw a layer, so the glass would show it sharp), whose rect meets no rounded corner or whose frame
  * or page paints its corners over it (the corner mask). "Opaque" lets a client's own rounded
  * corners through ({@link Inputs#clearCornerPx}) only where that mask paints them over
  * (docs/adr/0062-windows-with-shadows-rounded-corners-or-a-content-subsurface-stand-on-their-own-layers.md). Any "no" demotes at once; a "yes" promotes
@@ -39,6 +40,12 @@ final class LinuxLayerPolicy {
         boolean mainWindow;
         /** No dialog, floating window or layer surface of the host shows over it. */
         boolean alone;
+        /**
+         * Launcher glass that records what is beneath it (Live, or a Snapshot) stands over it: the
+         * palette, a sheet, a menu, a Float. A recording cannot draw a layer, so on one the window
+         * would show through that glass sharp; on its view the glass blurs it.
+         */
+        boolean underGlass;
         /** The host told that its posted pixels are all opaque, but for the corner squares {@link #clearCornerPx} names. */
         boolean opaque;
         /** The side of the corner squares the window itself leaves see-through (a client's rounded corners), px; 0 for none. */
@@ -93,6 +100,7 @@ final class LinuxLayerPolicy {
         if (!in.onScreen) return "onScreen";
         if (!in.mainWindow) return "mainWindow";
         if (!in.alone) return "alone";
+        if (in.underGlass) return "glass";
         if (!in.opaque) return "opaque";
         if (!clearCornersCovered(in)) return "clearCorners";
         if (!in.plainTransform) return "plainTransform";
