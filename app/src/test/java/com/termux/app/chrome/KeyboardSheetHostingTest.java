@@ -97,8 +97,10 @@ public class KeyboardSheetHostingTest {
      */
     @Test
     public void onlyADockedSliceRunsOnBelowTheHost() {
-        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(true, 26f));
-        assertEquals(27, KeyboardMaterialHost.sheetExtendBelowPx(false, 26.3f));
-        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(false, -1f));
+        // The Floating Style's keyboard: a card on the keys' host, not the floating frame.
+        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(false, true, 26f));
+        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(true, false, 26f));
+        assertEquals(27, KeyboardMaterialHost.sheetExtendBelowPx(false, false, 26.3f));
+        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(false, false, -1f));
     }
 }

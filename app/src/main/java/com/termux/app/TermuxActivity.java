@@ -9491,6 +9491,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * How far the sheet's glass runs on below {@code host}; see
+     * {@link com.termux.app.chrome.KeyboardMaterialHost#sheetExtendBelowPx}. Read off the shape the
+     * keys' host was last dressed as, as its outline and the top radius are.
+     */
+    private int sheetExtendBelowPx(@Nullable View host, float topRadiusPx) {
+        View frame = mFloatingKeyboardFrame;
+        return com.termux.app.chrome.KeyboardMaterialHost.sheetExtendBelowPx(
+            frame != null && host == frame, mKeyboardSurfaceDressedAsCard, topRadiusPx);
+    }
+
+    /**
      * The radius of the keyboard card's top corners, px: a Floating card's, or the top of Docked's
      * slice of the frame. Read off the clip the host's outline was given, so it is the shape
      * already on screen.
@@ -9499,13 +9510,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The sheet's top corner radius on {@code host}: the Floating card's own when the frame wears
      * it (the stack's clip is not what is on screen there), else {@link #keyboardTopRadiusPx}.
      */
-    /** How far the sheet's glass runs on below {@code host}; see {@link com.termux.app.chrome.KeyboardMaterialHost#sheetExtendBelowPx}. */
-    private int sheetExtendBelowPx(@Nullable View host, float topRadiusPx) {
-        View frame = mFloatingKeyboardFrame;
-        return com.termux.app.chrome.KeyboardMaterialHost.sheetExtendBelowPx(
-            (frame != null && host == frame) || isInAppKeyboardCapsule(), topRadiusPx);
-    }
-
     private float sheetTopRadiusPx(@Nullable View host) {
         com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
         View frame = mFloatingKeyboardFrame;

@@ -56,8 +56,12 @@ public final class KeyboardMaterialHost {
      * top corners show. A keyboard that is a card of its own (the Floating Style, a floating
      * keyboard, a split half) is clipped to its own outline: its glass stops at its bottom, rim
      * and all.
+     *
+     * @param onFloatingFrame whether the sheet is on the floating keyboard's card frame
+     * @param keysHostIsCard  whether the keys' host is dressed as a card of its own
      */
-    public static int sheetExtendBelowPx(boolean ownCard, float topRadiusPx) {
-        return ownCard ? 0 : (int) Math.ceil(Math.max(0f, topRadiusPx));
+    public static int sheetExtendBelowPx(boolean onFloatingFrame, boolean keysHostIsCard,
+                                         float topRadiusPx) {
+        return onFloatingFrame || keysHostIsCard ? 0 : (int) Math.ceil(Math.max(0f, topRadiusPx));
     }
 }
