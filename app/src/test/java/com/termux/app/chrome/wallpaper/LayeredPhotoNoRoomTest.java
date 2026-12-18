@@ -67,10 +67,8 @@ public class LayeredPhotoNoRoomTest {
         png(new File(dir, LayeredStore.BACKGROUND_FILE), PHOTO_W, PHOTO_H, false);
         png(new File(dir, LayeredStore.SUBJECT_FILE), PHOTO_W, PHOTO_H, true);
         png(new File(dir, LayeredStore.DEPTH_FILE), PHOTO_W, PHOTO_H, true);
-        LayeredStore.Clock clock = new LayeredStore.Clock(true, "slab", 0.832f, 0.277f, -8062, 0,
-            false);
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(
-            LayeredStore.Front.parse("subject"), "ormbg", 0.5f, false, true, 1L, false, clock));
+            LayeredStore.Front.parse("subject"), "ormbg", 0.5f, false, true, 1L, false));
         assertTrue(WallCanvasRecord.write(new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME),
             new WallCanvasRecord(PHOTO_W, PHOTO_H, new int[] {0, 0, 735, 1641}, PHOTO_W, PHOTO_H,
                 new int[] {0, 0, PHOTO_W, PHOTO_H})));
@@ -119,7 +117,8 @@ public class LayeredPhotoNoRoomTest {
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lnoroom", dir, placement,
             LayeredPhotoPictureStore.BUDGET_BYTES);
         assertEquals(LayeredPhotoPictures.Status.MADE, load.status);
-        assertNotNull(WallpaperClockScene.load(dir, placement));
+        assertNotNull(WallpaperClockScene.load(dir, placement,
+            new WallpaperClock(true, "slab", 0.832f, 0.277f, WallpaperClock.DEFAULT_ACROSS, -8062, false)));
         load.pictures.recycle();
     }
 }

@@ -30,8 +30,8 @@ import java.util.Locale;
  * Draws a Layered photo's wallpaper clock into the boxes {@link WallpaperClockPolicy} places: one
  * of the Home Clock widget's eight faces through the widget's own drawing seam
  * ({@link ClockFaceDrawer}), so the two cannot drift, and an optional date line under it. One per
- * drawer and per thread: the wallpaper's own view, glass's composer on the blur worker, the shader
- * front view, the making screen's preview.
+ * drawer and per thread: the wallpaper's own view, glass's composer on the blur worker and the
+ * shader front view.
  *
  * <p>The face is the widget's, centred as on a 1×1, Minimal at the widget's default weight, with
  * no seconds and no animation: it changes in place on the minute. It stands on the ground measured
@@ -57,13 +57,12 @@ public final class WallpaperClockArt {
 
     /**
      * The ink a clock is drawn in: the colour the user picked, else the one measured from the photo
-     * ({@code measuredNow}, or the saved measure when that is 0), else near white.
+     * ({@code measuredNow}), else near white.
      */
     @ColorInt
-    public static int inkOf(@NonNull LayeredStore.Clock clock, @ColorInt int measuredNow) {
+    public static int inkOf(@NonNull WallpaperClock clock, @ColorInt int measuredNow) {
         if (!clock.fromPhoto()) return clock.colour;
-        if (measuredNow != 0) return measuredNow;
-        return clock.measured != 0 ? clock.measured : WallpaperClockPolicy.FALLBACK_INK;
+        return measuredNow != 0 ? measuredNow : WallpaperClockPolicy.FALLBACK_INK;
     }
 
     /** The date line's text height as a share of its line, and the most of the box's width it takes. */
@@ -100,7 +99,7 @@ public final class WallpaperClockArt {
      * What the clock is: its face, its ink, the ground it stands on, the date line, the hour
      * format. Returns true when the drawing changed.
      */
-    public boolean configure(@NonNull LayeredStore.Clock clock, @ColorInt int ink,
+    public boolean configure(@NonNull WallpaperClock clock, @ColorInt int ink,
                              @ColorInt int ground, boolean is24) {
         ClockFace face = faceOf(clock.face);
         int opaque = ink | 0xFF000000;

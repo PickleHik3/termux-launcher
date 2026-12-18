@@ -9,6 +9,7 @@ import android.os.Build;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.ai.MakeFailure;
 import androidx.core.app.NotificationCompat;
@@ -19,14 +20,15 @@ import com.termux.app.notice.AppNotice;
 import com.termux.shared.logger.Logger;
 
 /**
- * Says when a Layered photo the user left is ready, or was not made: a notification that opens the
- * making screen on it ({@link LayeredPhotoActivity#openIntent}), or the launcher's notice pill when
- * notifications are off. Nothing is said while the making screen shows that make; it says it
- * itself.
+ * Says when a Layered photo the user left is ready, or was not made: a notification that opens
+ * edit mode on the Depth card ({@link #intentFor}), or the launcher's notice pill when
+ * notifications are off. Nothing is said while the Depth card shows that make; it says it itself.
  *
- * <p>One listener on the {@link LayeredMaker} for the process, attached by the making screen when
- * it starts a make; it holds the application context only. It speaks only for a make it saw
- * running, so attaching after an end (the maker hands the current state at once) says nothing.</p>
+ * <p>One listener on the {@link LayeredMaker} for the process, attached by Depth effects when it
+ * starts a make; it holds the application context only. It speaks only for the make Depth effects
+ * started, and only once it saw it running, so attaching after an end (the maker hands the
+ * current state at once) says nothing. A make asked for from the command line answers its caller
+ * itself: the Depth card would not open on it.</p>
  */
 public final class LayeredPhotoNotice {
 
@@ -35,29 +37,21 @@ public final class LayeredPhotoNotice {
     private static final int NOTIFICATION_ID = 24115;
 
     @Nullable private static LayeredMaker.Listener sListener;
-    /** The make the screen in front shows, or null; main thread. */
+    /** The make the Depth card in front shows, or null; main thread. */
     @Nullable private static String sShownId;
-    /** The make last seen running; main thread. */
+    /** The make Depth effects started last, the only one the notice speaks for; main thread. */
+    @Nullable private static String sOwnId;
+    /** That make, once seen running; main thread. */
     @Nullable private static String sRunningId;
-
-    /** Makes started in edit mode: their notice reopens edit mode on the Depth card. Main thread. */
-    @NonNull private static final java.util.Set<String> sEditModeIds = new java.util.HashSet<>();
 
     private LayeredPhotoNotice() {}
 
-    /** Make {@code id} was started from edit mode's Depth effects row. Main thread. */
-    @MainThread
-    public static void editModeMake(@NonNull String id) {
-        sEditModeIds.add(id);
-    }
-
     /**
      * What the notice opens for make {@code id}: edit mode on its Depth card, carrying the make so
-     * it comes back finished, not made again; the making screen for any other.
+     * it comes back finished, not made again.
      */
     @NonNull
     static android.content.Intent intentFor(@NonNull Context app, @NonNull String id) {
-        if (!sEditModeIds.contains(id)) return LayeredPhotoActivity.openIntent(app, id);
         // By name: the launcher's activity is not imported here, and the class keeps its name in every edition.
         return new android.content.Intent().setClassName(app, "com.termux.app.TermuxActivity")
             .putExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD, com.termux.app.things.ThingIds.DEPTH)
@@ -74,24 +68,27 @@ public final class LayeredPhotoNotice {
         return PendingIntent.getActivity(app, com.termux.app.notice.NotificationTap.LAYERED_PHOTO.code(), intentFor(app, id), flags);
     }
 
-    /** Starts listening, once per process. Main thread. */
+    /** Speaks for make {@code id}, which Depth effects started; listens from the first call on. Main thread. */
     @MainThread
-    public static void watch(@NonNull Context context) {
+    public static void watch(@NonNull Context context, @NonNull String id) {
+        sOwnId = id;
         if (sListener != null) return;
         Context app = context.getApplicationContext();
         sListener = state -> onState(app, state);
         LayeredMaker.get(app).addListener(sListener);
     }
 
-    /** The making screen shows make {@code id} (null: it left); its notification goes. Main thread. */
+    /** The Depth card shows make {@code id} (null: it left); its notification goes. Main thread. */
     @MainThread
     public static void showing(@NonNull Context context, @Nullable String id) {
         sShownId = id;
         if (id != null) cancel(context.getApplicationContext());
     }
 
+    @VisibleForTesting
     @MainThread
-    private static void onState(@NonNull Context app, @NonNull LayeredMaker.State state) {
+    static void onState(@NonNull Context app, @NonNull LayeredMaker.State state) {
+        if (!state.id.equals(sOwnId)) return;
         if (state.phase == LayeredMaker.Phase.RUNNING) {
             sRunningId = state.id;
             return;

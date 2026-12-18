@@ -736,13 +736,13 @@ public class LayeredPhotoWallpaperTest {
 
     // ---- the wallpaper clock (ticket 471) ----
 
-    private static final LayeredStore.Clock CLOCK =
-        new LayeredStore.Clock(true, "slab", 0.6f, 0.3f, 0xFFFFFFFF, 0, true);
+    private static final WallpaperClock CLOCK =
+        new WallpaperClock(true, "slab", 0.6f, 0.3f, WallpaperClock.DEFAULT_ACROSS, 0xFFFFFFFF, true);
 
     private LayeredPhotoWallpaper clockModule(FakeGlass glass, LayeredPhotoWallpaper.Loader loader,
                                               long[] wall) throws IOException {
         File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(CLOCK)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         LayeredPhotoWallpaper module = module(loader, LayeredPhotoPictureStore.BUDGET_BYTES);
         module.mWallClock = () -> wall[0];
@@ -759,7 +759,7 @@ public class LayeredPhotoWallpaperTest {
     @Test
     public void theClockSettingHoldsWhileTheWallpaperReloads() throws IOException {
         File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(CLOCK)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         List<Runnable> worker = new ArrayList<>();
         LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
@@ -783,7 +783,7 @@ public class LayeredPhotoWallpaperTest {
     @Test
     public void aClockSwitchedOnInTheEditorHoldsThroughTheReloadAfterDone() throws IOException {
         File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(WallpaperClock.OFF)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         List<Runnable> worker = new ArrayList<>();
         LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
@@ -799,7 +799,7 @@ public class LayeredPhotoWallpaperTest {
         module.setClockPreview(module.clockBase());
         assertTrue("the preview draws the clock", module.clockSet());
 
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(CLOCK)));
         LayeredPhotoWallpaper.endPreviewAfter(LayeredPhotoWallpaper.previewEpoch());
         assertFalse(module.previewing());
         assertEquals("the stored photo reloads", 1, worker.size());
@@ -811,7 +811,7 @@ public class LayeredPhotoWallpaperTest {
     @Test
     public void noClockSettingWithTheClockOffOrAnotherWallpaperOnScreen() throws IOException {
         File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(CLOCK)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
         sync(module);
@@ -820,7 +820,7 @@ public class LayeredPhotoWallpaperTest {
         assertFalse("a wallpaper set elsewhere shows no clock", module.clockSet());
 
         LayeredPhotoWallpaper off = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
-        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(WallpaperClock.OFF)));
         sync(off);
         assertNull(off.clock());
         assertFalse(off.clockSet());
@@ -829,7 +829,7 @@ public class LayeredPhotoWallpaperTest {
     @Test
     public void picturesOverTheBudgetStillShowTheClockOnThePlainPhoto() throws IOException {
         File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(CLOCK)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         LayeredPhotoWallpaper module = module(madeLoader(), 1024L);
         sync(module);
@@ -844,7 +844,7 @@ public class LayeredPhotoWallpaperTest {
             LayeredPhotoPictures.Status.OVER_BUDGET, LayeredPhotoPictures.Status.FAILED,
             LayeredPhotoPictures.Status.UNREGISTERED, LayeredPhotoPictures.Status.NO_SUBJECT}) {
             File dir = madeFolder(ID);
-            assertTrue(LayeredStore.writeClock(dir, CLOCK));
+            assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(CLOCK)));
             LayeredPhotoWallpaper.remember(prefs, ID);
             LayeredPhotoWallpaper module = module((id, d, placement, budget) ->
                 new LayeredPhotoPictures.Load(status, null), LayeredPhotoPictureStore.BUDGET_BYTES);
@@ -1087,7 +1087,7 @@ public class LayeredPhotoWallpaperTest {
         module.setStrength(0.5f);
         assertEquals(full / 2f, module.offsets()[LayeredPhotoLayers.OUT_SUBJECT_X], 1e-3f);
         module.setStrength(Float.NaN);
-        assertEquals(LayeredStore.Choices.DEFAULT_PARALLAX, module.strength(), 0f);
+        assertEquals(DepthLook.DEFAULT_STRENGTH, module.strength(), 0f);
     }
 
     /** A preview's strength is the draft's, read as it stands when the load lands. */
@@ -1256,24 +1256,6 @@ public class LayeredPhotoWallpaperTest {
         module.setInFront(false);
         assertFalse(module.entranceRunning());
         assertFalse(entrance.running);
-    }
-
-    @Test
-    public void theLockOptionIsOffForANewMakeAndSavedWithTheWallpaper() throws IOException {
-        File dir = madeFolder(ID);
-        assertFalse("a new make leaves the lock screen alone", LayeredPhotoWallpaper.lockOptionOn(app, ID));
-        // A file from before the option was saved keeps the lock screen it always had.
-        File choices = new File(dir, LayeredStore.CHOICES_FILE);
-        String text = new String(Files.readAllBytes(choices.toPath()), StandardCharsets.UTF_8);
-        Files.write(choices.toPath(), text.replace(",\"lock\":false", "").getBytes(StandardCharsets.UTF_8));
-        assertTrue("an old file has the option on", LayeredPhotoWallpaper.lockOptionOn(app, ID));
-        assertTrue(LayeredStore.writeLock(dir, false));
-        assertFalse(LayeredStore.readChoices(dir).lock);
-        assertFalse(LayeredPhotoWallpaper.lockOptionOn(app, ID));
-        assertTrue(LayeredStore.writeTilt(dir, true));
-        assertFalse("other writes keep it", LayeredStore.readChoices(dir).lock);
-        assertTrue(LayeredStore.writeLock(dir, true));
-        assertTrue(LayeredPhotoWallpaper.lockOptionOn(app, ID));
     }
 
     /** A made Layered photo of its own photo, its choices last written at {@code at}. */

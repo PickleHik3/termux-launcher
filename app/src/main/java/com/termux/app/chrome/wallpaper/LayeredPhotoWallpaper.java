@@ -189,7 +189,7 @@ public final class LayeredPhotoWallpaper {
     @Nullable
     public static String applyNow(@NonNull Context context, @NonNull String id) {
         return applyNow(context, id, (app, photo, recentAs) -> {
-            if (lockOptionOn(app, id)) {
+            if (DepthLookStore.seeded(app).lock) {
                 // The same flat photo on the lock screen too, through the managed path.
                 return WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_BOTH, true,
                     TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.LAYERED, recentAs);
@@ -199,17 +199,6 @@ public final class LayeredPhotoWallpaper {
                     HomeWallpaper.SetKind.LAYERED, recentAs)
                 : WallpaperSlots.applyAppOnlyNow(app, photo, HomeWallpaper.SetKind.LAYERED, recentAs);
         });
-    }
-
-    /** The saved lock screen option of Layered photo {@code id}; on for a file without one. */
-    @VisibleForTesting
-    static boolean lockOptionOn(@NonNull Context app, @NonNull String id) {
-        try {
-            LayeredStore.Choices choices = LayeredStore.readChoices(LayeredStore.dir(app, id.trim()));
-            return choices == null || choices.lock;
-        } catch (IllegalArgumentException e) {
-            return true;
-        }
     }
 
     /**
@@ -271,7 +260,7 @@ public final class LayeredPhotoWallpaper {
             FramedPicture.delete(framed);
         }
         prune(app, java.util.Collections.<String>emptySet());
-        // Applied again after the making screen changed its front: the held pictures are stale.
+        // Applied again after Depth effects changed its front: the held pictures are stale.
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;
@@ -505,7 +494,7 @@ public final class LayeredPhotoWallpaper {
     /** The rig's weight: follows the sensor's reading as a damped spring, stepped per frame while moving. */
     @NonNull private final LayeredTiltMotion mMotion = new LayeredTiltMotion();
     /** The parallax strength of the active Layered photo, 0..1 ({@link LayeredStore.Choices#parallax}). */
-    private float mStrength = LayeredStore.Choices.DEFAULT_PARALLAX;
+    private float mStrength = DepthLook.DEFAULT_STRENGTH;
     /**
      * Where the motion's frames come from: the window's frame pipeline once the activity hands it
      * over ({@link #pipelineFrames}), the main looper at the display's pace before that.
@@ -723,8 +712,12 @@ public final class LayeredPhotoWallpaper {
         final boolean wantPreview = mWantPreview;
         final LayeredPhotoPictures.Front front = wantPreview ? mPreviewFront : null;
         final FrontLoader frontLoader = mFrontLoader;
+        final SharedPreferences lookPrefs = prefs;
+        final File layeredRoot = LayeredStore.rootIn(mFilesDir);
         try {
             mWorker.execute(() -> {
+                // First, before anything rewrites a choices file: the look a photo once kept.
+                DepthLook look = DepthLookStore.seeded(layeredRoot, lookPrefs);
                 LayeredPhotoPictures.Load load;
                 try {
                     load = front != null ? frontLoader.load(loadId, dir, placement, budget, front)
@@ -738,16 +731,15 @@ public final class LayeredPhotoWallpaper {
                 WallpaperClockScene clock = null;
                 if (load.status != LayeredPhotoPictures.Status.MISSING) {
                     try {
-                        clock = WallpaperClockScene.load(dir, placement, wantPreview);
+                        clock = WallpaperClockScene.load(dir, placement, look.clock, wantPreview);
                     } catch (RuntimeException | OutOfMemoryError failed) {
                         clock = null;
                     }
                 }
                 final LayeredPhotoPictures.Load landed = load;
                 final WallpaperClockScene landedClock = clock;
-                LayeredStore.Choices saved = LayeredStore.readChoices(dir);
-                final boolean savedTilt = saved != null && saved.tilt;
-                final float savedStrength = saved != null ? saved.parallax : LayeredStore.Choices.DEFAULT_PARALLAX;
+                final boolean savedTilt = look.tilt;
+                final float savedStrength = look.strength;
                 mMainThread.execute(() -> {
                     onLoaded(generation, landed, landedClock);
                     if (generation == mGeneration) {
@@ -969,7 +961,7 @@ public final class LayeredPhotoWallpaper {
     /** The id edit mode shows in place of the stored one; null for none, empty for no Layered photo. */
     @Nullable private String mPreview;
     private boolean mPreviewTilt;
-    private float mPreviewStrength = LayeredStore.Choices.DEFAULT_PARALLAX;
+    private float mPreviewStrength = DepthLook.DEFAULT_STRENGTH;
     private boolean mWantPreview;
     /** The clock edit mode draws in preview mode; null draws none. */
     @Nullable private WallpaperClockScene mClockPreview;
@@ -982,7 +974,7 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void setPreview(@Nullable String id, boolean tilt) {
-        setPreview(id, tilt, LayeredStore.Choices.DEFAULT_PARALLAX);
+        setPreview(id, tilt, DepthLook.DEFAULT_STRENGTH);
     }
 
     /** {@link #setPreview(String, boolean)} with the draft's parallax strength, 0..1. */
@@ -1447,7 +1439,7 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void setStrength(float strength) {
-        float held = Float.isNaN(strength) ? LayeredStore.Choices.DEFAULT_PARALLAX
+        float held = Float.isNaN(strength) ? DepthLook.DEFAULT_STRENGTH
             : Math.max(0f, Math.min(1f, strength));
         if (held == mStrength) return;
         mStrength = held;

@@ -24,7 +24,7 @@ import java.io.File;
  */
 public final class WallpaperClockScene {
 
-    @NonNull public final LayeredStore.Clock clock;
+    @NonNull public final WallpaperClock clock;
     @ColorInt public final int ink;
     /** What the face stands on over the photo ({@link WallpaperClockPolicy#groundFor}), opaque. */
     @ColorInt public final int ground;
@@ -33,13 +33,13 @@ public final class WallpaperClockScene {
     public final int frameWidth;
     public final int frameHeight;
 
-    public WallpaperClockScene(@NonNull LayeredStore.Clock clock, @ColorInt int ink,
+    public WallpaperClockScene(@NonNull WallpaperClock clock, @ColorInt int ink,
                                @NonNull float[] homeInFrame, int frameWidth, int frameHeight) {
         this(clock, ink, WallpaperClockPolicy.groundFor(0, ink), homeInFrame, frameWidth,
             frameHeight);
     }
 
-    public WallpaperClockScene(@NonNull LayeredStore.Clock clock, @ColorInt int ink,
+    public WallpaperClockScene(@NonNull WallpaperClock clock, @ColorInt int ink,
                                @ColorInt int ground, @NonNull float[] homeInFrame, int frameWidth,
                                int frameHeight) {
         this.clock = clock;
@@ -56,7 +56,7 @@ public final class WallpaperClockScene {
      * ink measured for this scene.
      */
     @NonNull
-    public WallpaperClockScene withClock(@NonNull LayeredStore.Clock next) {
+    public WallpaperClockScene withClock(@NonNull WallpaperClock next) {
         int ink = next.fromPhoto() ? this.ink : WallpaperClockArt.inkOf(next, 0);
         return new WallpaperClockScene(next, ink, ground, mHome, frameWidth, frameHeight);
     }
@@ -112,35 +112,32 @@ public final class WallpaperClockScene {
     }
 
     /**
-     * The clock the Layered photo in {@code dir} carries for the frame {@code placement} describes,
-     * or null when it has none, it is off, or its choices cannot be read. The photo under its box
-     * is measured here, once: its average gives the face's ground, and the ink of a clock coloured
-     * from the photo with no saved measure. Never on the main thread.
+     * {@code clock} over the Layered photo in {@code dir}, for the frame {@code placement}
+     * describes; null when it is off. The photo under its box is measured here, once: its average
+     * gives the face's ground, and the ink of a clock coloured from the photo. Never on the main
+     * thread.
      */
     @WorkerThread
     @Nullable
-    public static WallpaperClockScene load(@NonNull File dir,
-                                           @NonNull LayeredPhotoPictures.Placement placement) {
-        return load(dir, placement, false);
+    public static WallpaperClockScene load(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
+                                           @NonNull WallpaperClock clock) {
+        return load(dir, placement, clock, false);
     }
 
     /**
-     * As {@link #load(File, LayeredPhotoPictures.Placement)}; with {@code evenOff} a clock saved
-     * off still gets its scene (its place and ink), which edit mode's preview needs to turn it on.
+     * As {@link #load(File, LayeredPhotoPictures.Placement, WallpaperClock)}; with {@code evenOff}
+     * a clock that is off still gets its scene (its place and ink), which edit mode's preview needs
+     * to turn it on.
      */
     @WorkerThread
     @Nullable
-    public static WallpaperClockScene load(@NonNull File dir,
-                                           @NonNull LayeredPhotoPictures.Placement placement,
-                                           boolean evenOff) {
-        LayeredStore.Choices choices = LayeredStore.readChoices(dir);
-        if (choices == null || (!choices.clock.on && !evenOff)) return null;
-        LayeredStore.Clock clock = choices.clock;
+    public static WallpaperClockScene load(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
+                                           @NonNull WallpaperClock clock, boolean evenOff) {
+        if (!clock.on && !evenOff) return null;
         float[] home = homeOf(placement);
         int[] under = measure(dir, placement, clock, home);
         int average = under[0];
-        // Measured again on every load: a saved measure belongs to the place it was taken at, and
-        // the clock may have moved or grown since. The saved one stands in when the photo is gone.
+        // Measured on every load: the clock may have moved or grown, or stand over another photo.
         int measured = clock.fromPhoto() ? under[1] : 0;
         int ink = WallpaperClockArt.inkOf(clock, measured);
         return new WallpaperClockScene(clock, ink, WallpaperClockPolicy.groundFor(average, ink),
@@ -154,7 +151,7 @@ public final class WallpaperClockScene {
      */
     @WorkerThread
     public static float leastHiddenHeight(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
-                                          @NonNull LayeredStore.Clock clock) {
+                                          @NonNull WallpaperClock clock) {
         File photo = LayeredStore.photoIn(dir);
         File subject = new File(dir, LayeredStore.SUBJECT_FILE);
         if (photo == null || !subject.isFile()) return clock.height;
@@ -210,7 +207,7 @@ public final class WallpaperClockScene {
     @WorkerThread
     @NonNull
     private static int[] measure(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
-                               @NonNull LayeredStore.Clock clock, @NonNull float[] home) {
+                               @NonNull WallpaperClock clock, @NonNull float[] home) {
         int[] none = new int[2];
         File photo = LayeredStore.photoIn(dir);
         if (photo == null) return none;
@@ -257,8 +254,7 @@ public final class WallpaperClockScene {
 
     /**
      * The ink {@link WallpaperClockPolicy#inkFrom} gives for {@code bitmap}'s pixels at
-     * {@code points} (x, y pairs in its pixels; those outside it are skipped). The making screen's
-     * preview measures its photo the same way.
+     * {@code points} (x, y pairs in its pixels; those outside it are skipped).
      */
     @VisibleForTesting
     public static int sample(@NonNull Bitmap bitmap, @NonNull float[] points) {

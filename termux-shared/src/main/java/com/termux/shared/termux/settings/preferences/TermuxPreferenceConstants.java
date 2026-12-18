@@ -2380,6 +2380,13 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_WALLPAPER_LAYERED_PHOTO = "";
 
         /**
+         * Depth effects' look, the launcher's and not one photo's: what stands behind the subject
+         * and where, Tilt, its strength and Lock screen, as JSON. Absent until it is first seeded
+         * or set. Written and read only by {@code DepthLookStore}.
+         */
+        public static final String KEY_WALLPAPER_DEPTH_LOOK = "wallpaper_depth_look";
+
+        /**
          * Retired with the AGSL scenes: read once at start by {@code WallpaperMotion.Migration},
          * which clears it and the four keys below.
          * The live wallpaper scene the launcher drew behind everything: {@code aurora},

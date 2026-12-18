@@ -31,6 +31,13 @@ final class LayeredMath {
     /** A region of the hardened mask, or a hole in it, smaller than this share of the picture is dropped or closed. */
     static final float SPECK_FRACTION = 0.002f;
     /**
+     * A region of the front smaller than this share of its largest goes behind: the main subject
+     * keeps a peer of its size (two people, a rider and the horse apart), and the floating
+     * particles, sparks and bokeh round it stay with the background (spec
+     * {@code depth-redesign-2026-12-19}: they smeared the front of busy photos).
+     */
+    static final float MAIN_SHARE = 0.25f;
+    /**
      * A subject model's mask is undecided when hardening would leave more than this share of the
      * picture partly transparent ({@link #undecidedShare}): the model found no subject it is sure
      * of, and its hardened mask is a patchwork the wallpaper clock shows through. Measured on pong,
@@ -47,10 +54,11 @@ final class LayeredMath {
      * A decisive copy of a soft mask: 0 up to {@link #HARDEN_LOW}, 255 from {@link #HARDEN_HIGH}, a
      * straight ramp between, then the specks removed (regions of non-zero mask smaller than
      * {@link #SPECK_FRACTION} of the picture become 0) and the small holes closed (regions of
-     * not-solid mask smaller than that share and not touching the picture's edge become 255). An
-     * all-zero result is an empty front. Cost: linear, each pixel is visited a constant number of
-     * times (one flood fill per region over an {@code int[n]} queue); memory beyond the input is
-     * the output {@code byte[n]}, a {@code byte[n]} of visited flags and the queue, 9 bytes per pixel.
+     * not-solid mask smaller than that share and not touching the picture's edge become 255), and
+     * only the main subject left in front ({@link #MAIN_SHARE}). An all-zero result is an empty
+     * front. Cost: linear, each pixel is visited a constant number of times (flood fills over an
+     * {@code int[n]} queue); memory beyond the input is the output {@code byte[n]}, a {@code byte[n]}
+     * of visited flags and the queue, 9 bytes per pixel.
      */
     @NonNull
     static byte[] harden(@NonNull byte[] mask, int w, int h) {
@@ -66,7 +74,56 @@ final class LayeredMath {
         int[] queue = new int[n];
         regions(out, w, h, SPECKS, limit, queue);
         regions(out, w, h, HOLES, limit, queue);
+        keepMainSubject(out, w, h, queue);
         return out;
+    }
+
+    /**
+     * Leaves in front of {@code m} only the regions (4-connected, non-zero) at least
+     * {@link #MAIN_SHARE} the size of the largest; the rest become 0. Two flood-fill passes in the
+     * same scan order: the first measures each region, the second clears the small ones.
+     */
+    static void keepMainSubject(@NonNull byte[] m, int w, int h, @NonNull int[] queue) {
+        int[] sizes = new int[16];
+        int count = 0;
+        int largest = 0;
+        byte[] seen = new byte[m.length];
+        for (int start = 0; start < m.length; start++) {
+            if (seen[start] != 0 || !inRegion(m[start], SPECKS)) continue;
+            int size = fill(m, w, h, start, seen, queue);
+            if (count == sizes.length) sizes = java.util.Arrays.copyOf(sizes, count * 2);
+            sizes[count++] = size;
+            largest = Math.max(largest, size);
+        }
+        if (count < 2) return;
+        float keep = MAIN_SHARE * largest;
+        java.util.Arrays.fill(seen, (byte) 0);
+        int region = 0;
+        for (int start = 0; start < m.length; start++) {
+            if (seen[start] != 0 || !inRegion(m[start], SPECKS)) continue;
+            int size = fill(m, w, h, start, seen, queue);
+            if (sizes[region++] < keep) {
+                for (int q = 0; q < size; q++) m[queue[q]] = 0;
+            }
+        }
+    }
+
+    /** Flood-fills the non-zero region of {@code m} from {@code start} into {@code queue}; returns its size. */
+    private static int fill(byte[] m, int w, int h, int start, byte[] seen, int[] queue) {
+        int head = 0;
+        int tail = 0;
+        queue[tail++] = start;
+        seen[start] = 1;
+        while (head < tail) {
+            int i = queue[head++];
+            int x = i % w;
+            int y = i / w;
+            if (x > 0) tail = push(m, seen, queue, tail, i - 1, SPECKS);
+            if (x < w - 1) tail = push(m, seen, queue, tail, i + 1, SPECKS);
+            if (y > 0) tail = push(m, seen, queue, tail, i - w, SPECKS);
+            if (y < h - 1) tail = push(m, seen, queue, tail, i + w, SPECKS);
+        }
+        return tail;
     }
 
     /**

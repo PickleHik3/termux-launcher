@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 import com.termux.app.wall.WallCanvas;
 
 /**
- * A point on the wallpaper frame as a place in the Layered photo (0..1 across it), the way the
- * making screen's preview hands its taps over ({@link LayeredPhotoPreviewView}): the frame is cut
+ * A point on the wallpaper frame as a place in the Layered photo (0..1 across it), as a tap on the
+ * picture reaches the tap tool: the frame is cut
  * from the stored picture ({@link LayeredPhotoPictures.Placement#frameSource}), the stored picture
  * from the photo ({@link LayeredPhotoPictures.Placement#source}). Pure.
  */

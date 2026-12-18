@@ -116,7 +116,7 @@ the subject in front of it, so the clock sits behind the subject. The subject is
 home view (`tlPhotoHome`) cut out by the mask. It lines up with a shader that draws the photo there,
 as the example above does with no pan. A shader that moves, warps or recolours the photo does not
 line up with it: the subject then shows over the shader as a flat copy of the photo. To avoid that,
-switch the clock off on the Layered photo's making screen. The subject is left out too, and the
+switch the clock off on the Depth effects card in edit mode. The subject is left out too, and the
 shader draws alone. A photo with no subject shows the clock on top.
 
 ## Without depth

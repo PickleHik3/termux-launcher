@@ -23,6 +23,7 @@ import androidx.annotation.Nullable;
 import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.wallpaper.LayeredFrameComposer;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
+import com.termux.app.chrome.wallpaper.WallpaperClock;
 import com.termux.app.chrome.wallpaper.WallpaperClockArt;
 import com.termux.app.chrome.wallpaper.WallpaperClockScene;
 import com.termux.app.wall.LayeredGlassFrame;
@@ -53,8 +54,8 @@ public class WallpaperClockLayersTest {
     private static final Rect FRAME = new Rect(0, 0, 300, 400);
     /** The home view inside the frame: the frame less 60 px of reach to its right. */
     private static final float[] HOME = {0f, 0f, 240f, 400f};
-    private static final LayeredStore.Clock CLOCK =
-        new LayeredStore.Clock(true, "minimal", 0.8f, 0.3f, 0xFFFFFFFF, 0, true);
+    private static final WallpaperClock CLOCK =
+        new WallpaperClock(true, "minimal", 0.8f, 0.3f, WallpaperClock.DEFAULT_ACROSS, 0xFFFFFFFF, true);
     private static final long WALL = 1_784_779_506_000L;
 
     private Application app;
@@ -209,7 +210,7 @@ public class WallpaperClockLayersTest {
         WallpaperClockPolicy.boxesInto(0f, 0f, 1080f, 2412f, 0.8f, 0.3f, false, boxes);
         for (com.termux.app.launcher.widget.builtin.ClockFace face : WallpaperClockArt.FACES) {
             WallpaperClockArt art = new WallpaperClockArt(app);
-            art.configure(new LayeredStore.Clock(true, face.key, 0.8f, 0.3f, Color.WHITE, 0, false),
+            art.configure(new WallpaperClock(true, face.key, 0.8f, 0.3f, WallpaperClock.DEFAULT_ACROSS, Color.WHITE, false),
                 Color.WHITE, Color.rgb(30, 40, 60), true);
             art.setTime(WALL);
             art.setBoxes(boxes);
