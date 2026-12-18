@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config;
 import java.io.ByteArrayInputStream;
 import java.util.TimeZone;
 
-/** The Recent exits section: line format, the main thread's block of a trace, and the end-to-end read. */
+/** The Recent exits section: line format, the main and render threads' blocks of a trace, and the end-to-end read. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33, application = Application.class)
 public class ExitRecordsTest {
@@ -66,7 +66,7 @@ public class ExitRecordsTest {
     }
 
     @Test
-    public void aTraceKeepsItsHeaderAndTheMainBlockOnly() {
+    public void aTraceKeepsItsHeaderAndTheMainBlock_butNoOtherThread() {
         String s = ExitRecords.traceSummary(ANR_TRACE);
         assertTrue(s.contains("----- pid 4242"));
         assertTrue(s.contains("Cmd line: com.example.app"));
@@ -75,8 +75,49 @@ public class ExitRecordsTest {
         assertTrue(s.contains("at com.example.Foo.bar(Foo.java:42)"));
         assertTrue(s.contains("held by thread 7"));
         assertFalse(s.contains("Signal Catcher"));
-        assertFalse(s.contains("RenderThread"));
         assertFalse(s.contains("Build fingerprint"));
+    }
+
+    @Test
+    public void theRenderThreadBlockFollowsTheMainOne_soAMainThreadWaitingOnItShowsWhy() {
+        String s = ExitRecords.traceSummary(ANR_TRACE);
+        assertTrue(s, s.contains("\"RenderThread\" daemon prio=7 tid=9 Native\n  at com.example.Render.run(Render.java:1)\n"));
+        assertTrue(s, s.indexOf("\"main\"") < s.indexOf("\"RenderThread\""));
+    }
+
+    @Test
+    public void aRenderThreadListedBeforeMainIsStillKept_afterIt() {
+        String trace = "----- pid 7 at x -----\nCmd line: com.example.app\n\n"
+            + "\"RenderThread\" daemon prio=7 tid=12 Native\n  native: #00 pc 0001 libhwui.so (DrawFrame)\n\n"
+            + "\"main\" prio=5 tid=1 Native\n  at android.graphics.HardwareRenderer.nSyncAndDrawFrame(Native method)\n\n"
+            + "----- end 7 -----\n";
+        String s = ExitRecords.traceSummary(trace);
+        assertTrue(s, s.contains("libhwui.so (DrawFrame)"));
+        assertTrue(s, s.indexOf("nSyncAndDrawFrame") < s.indexOf("libhwui.so (DrawFrame)"));
+    }
+
+    @Test
+    public void aTraceWithNoLeadingPidLineStopsAtTheNextProcess() {
+        String trace = "\"main\" prio=5 tid=1 Native\n  at a.B.c(B.java:1)\n\n"
+            + "----- pid 11 at x -----\nCmd line: system_server\n"
+            + "\"RenderThread\" daemon prio=7 tid=9 Native\n  at other.Process.render(Process.java:9)\n\n";
+        String s = ExitRecords.traceSummary(trace);
+        assertTrue(s, s.contains("at a.B.c(B.java:1)"));
+        assertFalse(s, s.contains("pid 11"));
+        assertFalse(s, s.contains("other.Process.render"));
+    }
+
+    @Test
+    public void anotherProcessesRenderThreadIsNeverTaken() {
+        String trace = "----- pid 10 at x -----\nCmd line: com.example.app\n"
+            + "\"main\" prio=5 tid=1 Native\n  at a.B.c(B.java:1)\n\n"
+            + "----- end 10 -----\n"
+            + "----- pid 11 at x -----\nCmd line: system_server\n"
+            + "\"RenderThread\" daemon prio=7 tid=9 Native\n  at other.Process.render(Process.java:9)\n\n"
+            + "----- end 11 -----\n";
+        String s = ExitRecords.traceSummary(trace);
+        assertTrue(s, s.contains("at a.B.c(B.java:1)"));
+        assertFalse(s, s.contains("other.Process.render"));
     }
 
     @Test
