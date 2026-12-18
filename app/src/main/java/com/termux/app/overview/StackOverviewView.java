@@ -1642,6 +1642,30 @@ final class StackOverviewView extends FrameLayout {
         mPressed = null;
         mPressedId = TilingStack.NO_PANE;
         mPressedWhole = false;
+        runOwedWhenFree();
+    }
+
+    /** What {@link #whenFree} put off while a card was pressed or held. */
+    @Nullable private Runnable mOwedWhenFree;
+
+    /**
+     * Runs {@code run} now, or once no card is pressed or held: a read that comes in its own time
+     * (a Linux app gone from the trash) must not drop the card under the finger.
+     */
+    void whenFree(@NonNull Runnable run) {
+        if (mPressed == null && mGhost == null) {
+            run.run();
+            return;
+        }
+        mOwedWhenFree = run;
+    }
+
+    private void runOwedWhenFree() {
+        Runnable owed = mOwedWhenFree;
+        if (owed == null || mPressed != null || mGhost != null) return;
+        mOwedWhenFree = null;
+        // After the touch that freed it has been handled: the read rebuilds the rows it ran in.
+        post(owed);
     }
 
     /** The finger stayed still on a card: it lifts, and the tap that would follow is spent. */
@@ -1775,6 +1799,7 @@ final class StackOverviewView extends FrameLayout {
         mHeldItem = null;
         mHeldId = TilingStack.NO_PANE;
         mHeldWhole = false;
+        runOwedWhenFree();
     }
 
     private boolean contains(@NonNull View view, float rawX, float rawY) {

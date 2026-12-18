@@ -4021,10 +4021,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     // ---- rendering -------------------------------------------------------------------------------
 
     /**
-     * Lays the live Workspaces' panes into their pages, gives each live pane its shell and
-     * parks the rest, then hands the keyboard to the focused pane of the place in front.
-     */
-    /**
      * What waits on a pane asked to close that goes in its own time (a Linux app): each runs once
      * its pane has left the stack, read on the render the leaving brings. One per pane, the latest.
      */
@@ -4043,6 +4039,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         for (Runnable closed : gone) closed.run();
     }
 
+    /**
+     * Lays the live Workspaces' panes into their pages, gives each live pane its shell and
+     * parks the rest, then hands the keyboard to the focused pane of the place in front.
+     */
     private void render() {
         if (mDestroyed) return;
         runClosingWatches();
