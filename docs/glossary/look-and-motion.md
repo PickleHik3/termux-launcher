@@ -260,3 +260,18 @@ _Avoid_: tint strength (the old meaning, a share of the Look's tint family)
 Look › Custom's saturation of what the glass shows, 0.7x to 1.5x: baked once into the shared frame
 the glass samples, never into the bare wallpaper. 1.0x in every Look.
 _Avoid_: saturation of the wallpaper
+
+**Wearer**:
+Where a piece of glass is worn, as far as deciding what it wears goes. There are nine:
+- the tiled window;
+- the Float;
+- the Home widget;
+- the Dock (with the top bar and the strip behind Android's status bar);
+- the docked keyboard;
+- the floating keyboard;
+- the sheet or popup (menus, cards and the Marks title capsule too);
+- the drawer;
+- edit mode.
+
+Each wearer stands in one tier (**Content layer**, **Base chrome** or **Raised**) and reads its values from one **surface**. Its answer is all of it: Opacity, Blur, grain, tint, corners and the fills that follow from them (an **Element on glass** standing on it, a bare window's cover). A wearer is finer than a surface: a Float and a tiled window are both the Windows surface, but one is Raised and the other is not. Decided 2026-12-18; not yet in the code.
+_Avoid_: place (a Display or Workspace place), site, surface (the editor's holder of **own values**)
