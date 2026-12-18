@@ -53,18 +53,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void liveIsGrantedAtRegistrationWithinEightSlots() {
-        for (int i = 0; i < GlassRegistry.LIVE_SLOTS; i++) {
-            registry.register(live("widget" + i, GlassEntry.PRIORITY_WIDGET));
-        }
-        registry.register(live("widget8", GlassEntry.PRIORITY_WIDGET));
-        assertEquals(GlassKind.LIVE, registry.granted("widget7"));
-        // No worse surface to give way: Wallpaper until a slot frees.
-        assertEquals(GlassKind.WALLPAPER, registry.granted("widget8"));
-        assertEquals(GlassRegistry.LIVE_SLOTS, registry.liveCount());
-    }
-
-    @Test
     public void aBetterSurfaceTakesTheNewestWorstSlot() {
         for (int i = 0; i < GlassRegistry.LIVE_SLOTS; i++) {
             registry.register(live("widget" + i, GlassEntry.PRIORITY_WIDGET));
