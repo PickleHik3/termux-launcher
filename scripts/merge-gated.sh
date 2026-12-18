@@ -24,7 +24,7 @@
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-[ $# -ge 1 ] || { sed -n '2,22p' "$0"; exit 64; }
+[ $# -ge 1 ] || { sed -n '2,23p' "$0"; exit 64; }
 branch=$1; shift
 message="Merge $branch"
 push=1

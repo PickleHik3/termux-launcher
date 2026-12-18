@@ -163,7 +163,7 @@ case "$SUITE" in
         [ "$SUITE_RED_OK" -eq 1 ] || die "unit tests are red on $BASE ($(git rev-parse --short "$BASE")): $SUITE_URL. Fix them first; --suite-red-ok cuts anyway, on the developer's word"
         echo "cut-prerelease: warning: unit tests are red on $BASE ($SUITE_URL); cutting anyway (--suite-red-ok)" >&2 ;;
     running) echo "cut-prerelease: warning: unit tests are still running on $BASE ($SUITE_URL); wait for them before --publish" >&2 ;;
-    *) echo "cut-prerelease: warning: no unit-test result for $BASE at $(git rev-parse --short "$BASE") (not pushed, or not a branch CI tests); run scripts/full-suite.sh before --publish" >&2 ;;
+    *) echo "cut-prerelease: warning: no unit-test result for $BASE at $(git rev-parse --short "$BASE") (CI runs nightly, so a base merged since then has none; or not pushed); start one with gh workflow run unit_tests.yml --repo PickleHik3/termux-launcher --ref v2-redesign, or run scripts/full-suite.sh, before --publish" >&2 ;;
 esac
 # What pong runs: the base's commit as a shrunk build, or --publish stops.
 PONG_DEVICE="${PONG_DEVICE:-pong}"
