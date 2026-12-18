@@ -2367,6 +2367,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.each(ControlBarView::paneIconsChanged);
     }
 
+    /**
+     * Runs {@code change}, in which Home's page changes without travelling: the pages pill's thumb
+     * lands with it.
+     */
+    public void landPagesAtOnce(@NonNull Runnable change) {
+        mView.setThumbLandsAtOnce(true);
+        try {
+            change.run();
+        } finally {
+            mView.setThumbLandsAtOnce(false);
+        }
+    }
+
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {

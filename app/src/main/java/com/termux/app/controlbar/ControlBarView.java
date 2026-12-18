@@ -1125,7 +1125,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean samePill = before != null && before.home && after.home
             && before.marks.size() == after.marks.size()
             && before.homePageMarks() == after.homePageMarks();
-        if (!samePill || !isAttachedToWindow() || getHeight() <= 0) {
+        if (!samePill || mThumbLandsAtOnce || !isAttachedToWindow() || getHeight() <= 0) {
             mPillThumb.snap(lit);
             return;
         }
@@ -1137,6 +1137,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 fade, duration)) {
             postInvalidateOnAnimation();
         }
+    }
+
+    /** Whether a pip change lands at once: the page it follows does not travel. */
+    private boolean mThumbLandsAtOnce;
+
+    /**
+     * Whether Home's page changes without travelling until this is called again: a home press the
+     * system animates lands the wall at once (ADR 0056), and the thumb lands with it rather than
+     * glide after a page that has already cut (pong 12-19).
+     */
+    void setThumbLandsAtOnce(boolean atOnce) {
+        mThumbLandsAtOnce = atOnce;
     }
 
     /** Home's pill thumb, for tests. */
