@@ -57,7 +57,7 @@ public final class GlassRimDrawable extends Drawable {
         float radiusPx = com.termux.app.terminal.PaneShape.radiusForBounds(mRadiusPx,
             bounds.width(), bounds.height());
         mRim.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom, radiusPx,
-            -1f, mAlpha / 255f);
+            mAlpha / 255f);
     }
 
     @Override

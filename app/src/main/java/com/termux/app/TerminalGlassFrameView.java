@@ -75,7 +75,7 @@ public final class TerminalGlassFrameView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (mRimEnabled) {
-            mRim.draw(canvas, 0f, 0f, getWidth(), getHeight(), mRadiusPx, -1f, 1f);
+            mRim.draw(canvas, 0f, 0f, getWidth(), getHeight(), mRadiusPx, 1f);
         }
     }
 }

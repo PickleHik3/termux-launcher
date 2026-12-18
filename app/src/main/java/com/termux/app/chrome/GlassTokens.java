@@ -22,7 +22,6 @@ public final class GlassTokens {
 
     @ColorInt public static final int RIM_BASE = 0x3DFFFFFF;
     @ColorInt public static final int RIM_LIGHT_TOP = 0x7DFFFFFF;
-    @ColorInt public static final int RIM_SHIMMER = 0xC8FFFFFF;
 
     /** The glass look's light and dark ends: highlights, specular passes and shadows. */
     @ColorInt public static final int HIGHLIGHT = 0xFFFFFFFF;
