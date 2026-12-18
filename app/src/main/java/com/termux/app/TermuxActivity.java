@@ -9482,8 +9482,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (host == null || mPreferences == null) return null;
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
+        // It lays the ground as the drawer's frost does (the Workspace tint whole, raised glass):
+        // without it the keyboard read as bare wallpaper beside the tinted drawer (pong 2026-12-18).
         return buildInAppKeyboardGlass(com.termux.app.chrome.TrmxGlassSpecs.surface(global,
-            radiusPx, mFancierGlassLook, com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks())),
+            radiusPx, mFancierGlassLook, com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks()))
+                .withGround(true),
             buildChromeSpec(), host, false);
     }
 
