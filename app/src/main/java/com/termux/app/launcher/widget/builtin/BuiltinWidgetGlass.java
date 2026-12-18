@@ -31,8 +31,8 @@ public final class BuiltinWidgetGlass {
     public static final String OFF = "off";
 
     /**
-     * The opt-in Bare appearance (glossary: Bare), offered on Clock and Weather as a fourth
-     * choice of the same row. Glass is off while it holds; the Look's Clear stop never sets it.
+     * The opt-in Bare appearance (glossary: Bare), offered on every widget with a Glass row as a
+     * fourth choice of that row. Glass is off while it holds; the Look's Clear stop never sets it.
      */
     public static final String BARE = "bare";
 
@@ -69,15 +69,14 @@ public final class BuiltinWidgetGlass {
     public static boolean choseBare(@Nullable String stored) { return BARE.equals(stored); }
 
     /**
-     * The values the Glass row offers a kind, in order ("" follows the page): Page, On, Off, and
-     * Bare for Clock and Weather. Glance is always Bare, so it has no row: empty. A null kind
-     * (unknown) gets the three every widget has.
+     * The values the Glass row offers a kind, in order ("" follows the page): Page, On, Off and
+     * Bare. Glance is always Bare, so it has no row: empty. A null kind (unknown) gets the three
+     * that need nothing of the view.
      */
     @NonNull public static String[] choices(@Nullable BuiltinWidgetKind kind) {
         if (kind == BuiltinWidgetKind.GLANCE) return new String[0];
-        if (kind == BuiltinWidgetKind.CLOCK || kind == BuiltinWidgetKind.WEATHER)
-            return new String[] {"", ON, OFF, BARE};
-        return new String[] {"", ON, OFF};
+        if (kind == null) return new String[] {"", ON, OFF};
+        return new String[] {"", ON, OFF, BARE};
     }
 
     /**

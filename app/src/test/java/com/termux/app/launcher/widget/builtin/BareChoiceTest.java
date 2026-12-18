@@ -204,20 +204,34 @@ public class BareChoiceTest {
     }
 
     @Test
-    public void theGlassRowOffersBareOnClockAndWeatherAndNothingOnGlance() {
+    public void theGlassRowOffersBareOnEveryWidgetAndNothingOnGlance() {
         List<String> four = Arrays.asList("", "on", "off", "bare");
-        assertEquals(four, Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.CLOCK)));
-        assertEquals(four, Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.WEATHER)));
+        for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
+            if (kind == BuiltinWidgetKind.GLANCE) continue;
+            assertEquals(kind + " offers Page, On, Off and Bare", four,
+                Arrays.asList(BuiltinWidgetGlass.choices(kind)));
+        }
         assertEquals("Glance is always Bare: no Glass row", 0,
             BuiltinWidgetGlass.choices(BuiltinWidgetKind.GLANCE).length);
-        for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
-            if (kind == BuiltinWidgetKind.CLOCK || kind == BuiltinWidgetKind.WEATHER
-                || kind == BuiltinWidgetKind.GLANCE) continue;
-            assertEquals(kind + " keeps Page, On, Off", 3,
-                BuiltinWidgetGlass.choices(kind).length);
-        }
         java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
         BuiltinWidgetGlass.write(values, BuiltinWidgetGlass.BARE);
         assertEquals("bare", values.get(BuiltinWidgetGlass.CONFIG_KEY));
+    }
+
+    /** What the row offers, the widget wears: Bare chosen on any kind draws it with no card. */
+    @Test
+    public void everyWidgetChosenBareIsDrawnBare() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
+            if (kind == BuiltinWidgetKind.GLANCE) continue;
+            BuiltinWidgetView view = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
+            live(activity, new InkLook(), view, bare());
+            assertTrue(kind + " is drawn Bare", view.isBare());
+            assertFalse(kind + " wears no glass while Bare", view.isGlassOn());
+
+            BuiltinWidgetView card = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
+            live(activity, new InkLook(), card, null);
+            assertFalse(kind + " is not Bare until chosen", card.isBare());
+        }
     }
 }

@@ -622,10 +622,10 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * straight on the wallpaper behind it, measured there on the widget band, and nothing drawn
      * behind it: only the ink adapts ({@link com.termux.app.chrome.OnGlass#resolveBareWidget};
      * {@link com.termux.app.chrome.OnGlass#BARE_MAX_DIM} is none).
-     * A kind that is always Bare says yes; one that offers it reads its own setting, which a bind
-     * re-dresses. The Look never answers this: its Clear stop is glass, not Bare.
+     * Every kind with a Glass row reads its own setting, which a bind re-dresses; a kind that is
+     * always Bare says yes. The Look never answers this: its Clear stop is glass, not Bare.
      */
-    protected boolean asksBare() { return false; }
+    protected boolean asksBare() { return bareChosen(); }
 
     /** Whether this widget's own Glass row says Bare (a kind that offers it asks through here). */
     protected final boolean bareChosen() {
