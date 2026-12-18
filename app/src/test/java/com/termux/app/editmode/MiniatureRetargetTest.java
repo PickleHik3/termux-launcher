@@ -37,7 +37,11 @@ public class MiniatureRetargetTest {
         BottomInsetFrameLayout shell = new BottomInsetFrameLayout(activity);
         shell.layout(0, 63, 1080, 2337);
         final MiniatureGeometry.Pose[] last = new MiniatureGeometry.Pose[1];
-        Miniature miniature = new Miniature(shell, (from, to, t) -> last[0] = to);
+        Miniature miniature = new Miniature(shell, (from, to, t) -> last[0] = to,
+            new BottomInsetFrameLayout.MiniaturePresses() {
+                @Override public boolean holds() { return false; }
+                @Override public void tapped(float rawX, float rawY) { }
+            });
         MiniatureGeometry.Pose rest = MiniatureGeometry.pose(room(), false);
         // Arrange's pose for the Dock before it grew, then for the taller Dock it reports a frame later.
         MiniatureGeometry.Pose raised = MiniatureGeometry.board(room(), 40, 1900, 1040, 2200, 120);

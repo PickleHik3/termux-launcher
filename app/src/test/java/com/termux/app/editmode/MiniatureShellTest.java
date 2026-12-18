@@ -331,6 +331,43 @@ public class MiniatureShellTest {
         assertFalse(controller.touchTarget().hit(at[0] + 200f, below) != null);
     }
 
+    @Test public void aTapOnTheMiniatureSelectsItsSurfaceAndNeverReachesTheDesktop() {
+        boolean[] opened = {false};
+        int[] moves = {0};
+        // An app icon at full size under the whole desktop.
+        View app = new View(shell.getContext());
+        app.setOnClickListener(v -> opened[0] = true);
+        app.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE) moves[0]++;
+            return false;
+        });
+        shell.addView(app, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        openAndLayOut();
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        ViewGroup root = (ViewGroup) shell.getParent();
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        // Desktop (200, 700), where no thing stands, as the miniature draws it.
+        float x = at[0] + pose.pivotX + (200 - at[0] - pose.pivotX) * pose.scale + pose.translationX;
+        float y = at[1] + pose.pivotY + (700 - at[1] - pose.pivotY) * pose.scale + pose.translationY;
+        long t = SystemClock.uptimeMillis();
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertFalse("the app under the finger is not opened", opened[0]);
+        assertEquals("the surface under it is selected instead", ThingIds.WALLPAPER, controller.selectedThing());
+        // A swipe still reaches the desktop, whose pages turn under it.
+        t = SystemClock.uptimeMillis();
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x + 80f, y, 0));
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 80f, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertTrue("the swipe reached the desktop", moves[0] > 0);
+        controller.leave();
+    }
+
     @Test public void aSlimKeyboardTargetReachesPastTheMiniaturesEdge() {
         openAndLayOut();
         MiniatureGeometry.Pose pose = controller.pose();

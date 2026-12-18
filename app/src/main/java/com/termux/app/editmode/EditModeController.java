@@ -1527,7 +1527,7 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
         mMiniature = new Miniature(mHost instanceof MiniatureHost ? ((MiniatureHost) mHost).shell() : null,
-            this::stand);
+            this::stand, mMiniaturePresses);
         holdDesktop(true);
         overlay.addOnAttachStateChangeListener(mOverlayAttach);
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
@@ -3165,6 +3165,44 @@ public final class EditModeController {
      * A tap on the miniature's empty space: bare Home selects Home, bare wallpaper (where no Home page
      * covers it) the Wallpaper, in one tap whatever was selected (spec "Touch on the miniature").
      */
+    /**
+     * The miniature's presses that reach no thing: a tap selects the surface under it and the
+     * desktop never hears it; a swipe goes on to the desktop. Arrange's board takes every press.
+     */
+    private final com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses mMiniaturePresses =
+        new com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses() {
+            @Override public boolean holds() {
+                return isOpen() && !mArranging;
+            }
+
+            @Override public void tapped(float rawX, float rawY) {
+                // Under the palette preview a press on the miniature goes nowhere.
+                if (!isOpen() || mArranging || mPaletteCovers) return;
+                MiniatureMapper map = mapper();
+                String surface = surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY));
+                if (ThingIds.WORKSPACE.equals(surface)) tapThing(ThingIds.WORKSPACE);
+                else emptyTapOn(surface);
+            }
+        };
+
+    /** The surface at a desktop point that no thing claims: a pane's Workspace, Home, else the wallpaper. */
+    @NonNull
+    private String surfaceAt(float x, float y) {
+        if (!(mHost instanceof OutlineHost)) return ThingIds.WALLPAPER;
+        OutlineHost host = (OutlineHost) mHost;
+        if (mHost instanceof PanesHost && paneSettings() != null) {
+            for (EditOutlines.Pane pane : host.panesOnScreen()) {
+                if (contains(pane.box, x, y)) return ThingIds.WORKSPACE;
+            }
+        }
+        EditOutlines.Box home = host.homeOnScreen();
+        return home != null && contains(home, x, y) ? ThingIds.HOME : ThingIds.WALLPAPER;
+    }
+
+    private static boolean contains(@NonNull EditOutlines.Box box, float x, float y) {
+        return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+    }
+
     private void emptyTapOn(@NonNull String thing) {
         if (!isOpen()) return;
         if (mListShown) hideList();
