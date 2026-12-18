@@ -437,7 +437,8 @@ public final class GlassService {
         setRoutes(owner, byElement);
     }
 
-    /** The kind granted to {@code view}'s entry; null when it holds none. */
+    /** The kind granted to {@code view}'s entry; null when it holds none. A scan: for tests. */
+    @androidx.annotation.VisibleForTesting
     @Nullable
     public GlassKind grantedOf(@NonNull View view) {
         for (int i = 0; i < mRegistry.size(); i++) {

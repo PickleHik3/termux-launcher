@@ -30,14 +30,17 @@ public final class DeclaredSlabs {
             this.redress = redress;
         }
     }
+
     @NonNull private final GlassService mGlass;
     @NonNull private final Runnable mRedeclare;
     @NonNull private final Map<View, Surface> mSurfaces = new LinkedHashMap<>();
+
     /** {@code redeclare} makes the page registry declare every page's glass again. */
     public DeclaredSlabs(@NonNull GlassService glass, @NonNull Runnable redeclare) {
         mGlass = glass;
         mRedeclare = redeclare;
     }
+
     /**
      * {@code slab}'s live picture at {@code blurDp}, sitting at {@code seat} (a widget's or a
      * Float's); null while the glass service grants another kind. {@code redress} runs when that
@@ -56,14 +59,17 @@ public final class DeclaredSlabs {
         return surface.place.livePicture(blurDp * slab.getResources().getDisplayMetrics().density,
             LivePicture.class);
     }
+
     /** The slab gave its glass back: the next declaration leaves it out and the service lets go. */
     public void drop(@NonNull View slab) {
         if (mSurfaces.remove(slab) != null) mRedeclare.run();
     }
+
     /** Every slab that wears glass, with its place, in the order they were first worn. */
     public void each(@NonNull java.util.function.BiConsumer<View, GlassHandle> out) {
         for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) out.accept(held.getKey(), held.getValue().place);
     }
+
     /** Adds one Live entry per slab that wears glass, at the place the service gave it. */
     public void declare(@NonNull List<GlassEntry> out) {
         for (Surface surface : mSurfaces.values()) out.add(surface.place.entry(GlassKind.LIVE, surface.redress));

@@ -133,7 +133,7 @@ public final class GlassHandle {
         // A declared place lets go of only what it declared: refused as a twin of an entry another
         // view registered, it holds nothing. Two named places on one name share one declaration,
         // so either one's release takes the other's entry (as before handles); only window glass
-        // is still named, until slice 3 keys it by its handle.
+        // is named, by its pane, and a pane has one glass.
         if (mDeclares) mService.undeclare(mElement);
         else mService.unregister(mElement);
     }
