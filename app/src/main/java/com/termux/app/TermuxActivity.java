@@ -18907,6 +18907,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void runLauncherTool(String toolId) {
+            // A Dock tool a key holds (Search, Drawer, Window menu…) runs as its Dock button does.
+            if (mControlBar != null && toolId != null && toolId.indexOf('?') < 0
+                && com.termux.app.controlbar.ControlBarToolOrder.tool(toolId) != null) {
+                mControlBar.onDockAct(com.termux.app.controlbar.dock.DockAct.action(toolId), false);
+                return;
+            }
             if (mTermuxTerminalViewClient != null)
                 mTermuxTerminalViewClient.runLauncherTool(toolId);
         }

@@ -44,6 +44,7 @@ import com.termux.shared.data.DataUtils;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import juloo.keyboard2.KeyValue;
@@ -687,7 +688,21 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * dispatcher a keybind and a palette row do — there is no keyboard-side table of
      * supported actions to extend.
      */
-    public void runLauncherTool(@NonNull String toolId) {
+    public void runLauncherTool(@NonNull String toolKeyId) {
+        // A key set from the key card carries its action's arguments: id?name=value&name=value.
+        int mark = toolKeyId.indexOf('?');
+        String toolId = mark < 0 ? toolKeyId : toolKeyId.substring(0, mark);
+        JSONObject arguments = new JSONObject();
+        if (mark >= 0) {
+            for (String pair : toolKeyId.substring(mark + 1).split("&")) {
+                int equals = pair.indexOf('=');
+                if (equals <= 0) continue;
+                try {
+                    arguments.put(pair.substring(0, equals), pair.substring(equals + 1));
+                } catch (JSONException ignored) {
+                }
+            }
+        }
         if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(toolId)) {
             Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " is palette-only");
             return;
@@ -695,8 +710,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
         TerminalKeyInspector inspector = TerminalKeyInspector.active();
         if (inspector != null)
-            inspector.recordBinding(KeyValue.LAUNCHER_TOOL_PREFIX + toolId, toolId);
-        JSONObject result = dispatcher.execute(toolId, new JSONObject());
+            inspector.recordBinding(KeyValue.LAUNCHER_TOOL_PREFIX + toolKeyId, toolId);
+        JSONObject result = dispatcher.execute(toolId, arguments);
         if (!result.optBoolean("ok", false))
             Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " failed: "
                 + result.optString("message"));
