@@ -86,6 +86,15 @@ public class GlassServiceTest {
     }
 
     @Test
+    public void aCompositorGlassStandsOnTheGroundWhoeverWearsIt() {
+        glass.setCompositorOn(true);
+        GlassHandle bed = glass.join(view(), com.termux.app.look.Wearer.DOCKED_KEYBOARD,
+            GlassKind.COMPOSITOR, null, null);
+        assertEquals(GlassKind.COMPOSITOR, bed.kind());
+        assertEquals(WindowLayer.GROUND, glass.entry(bed.element()).layer);
+    }
+
+    @Test
     public void flippingLiveReDressesEverySurfaceInTheNextFrameBackToFront() {
         register("dock", GlassEntry.PRIORITY_DOCK);
         register("float", GlassEntry.PRIORITY_FLOAT);

@@ -240,17 +240,62 @@ public final class GlassService {
     /**
      * {@code view} joins as the glass {@code wearer} wears, as a frame follower: it stands on the
      * stored wallpaper frame, never takes a Live slot, and {@code frame} is asked on every drawn
-     * frame whether its place or the wallpaper's pan moved. The service places it from the wearer
-     * ({@link #layerOf}, {@link #followerPriority}) and names it itself, so two joins never meet
-     * under one name. Each call is a new place: the caller holds one handle at a time.
+     * frame whether its place or the wallpaper's pan moved. It stands behind the widgets of its
+     * layer ({@link #followerPriority}). Each call is a new place: the caller holds one handle at
+     * a time.
      */
     @NonNull
     public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
                             @NonNull GlassEntry.Frame frame) {
+        return join(view, wearer, GlassKind.WALLPAPER, followerPriority(view, wearer), frame, null);
+    }
+
+    /**
+     * {@code view} joins as the glass {@code wearer} wears, asking for {@code wants}: the kind it
+     * is granted now is {@link GlassHandle#kind}, and {@code redress} hears each move after.
+     * {@code frame}, when given, is asked on every drawn frame. The service names and places it:
+     * in the layer the view stands in, else its wearer's ({@link #layerOf}); a Compositor glass
+     * on the ground, under the window, where the system draws it.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
+                            @NonNull GlassKind wants, @Nullable GlassEntry.Frame frame,
+                            @Nullable Redress redress) {
+        return join(view, wearer, wants, priorityOf(wearer), frame, redress);
+    }
+
+    @NonNull
+    private GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
+                             @NonNull GlassKind wants, int priority,
+                             @Nullable GlassEntry.Frame frame, @Nullable Redress redress) {
         String element = wearer.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
-        register(new GlassEntry(element, view, GlassKind.WALLPAPER, followerPriority(wearer),
-            layerOf(wearer), frame), null);
+        WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, wearer);
+        register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
         return new GlassHandle(this, element);
+    }
+
+    /** The layer {@code view} stands in; while it stands in none, {@code wearer}'s. */
+    @NonNull
+    static WindowLayer layerOf(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer) {
+        WindowLayer actual = com.termux.app.window.WindowLayers.layerOf(view);
+        return actual != null ? actual : layerOf(wearer);
+    }
+
+    /**
+     * A Live-capable glass's place in the budget: the Dock, the keyboard and the sheets first,
+     * then Floats, tiles, and Home's widgets last.
+     */
+    static int priorityOf(@NonNull com.termux.app.look.Wearer wearer) {
+        switch (wearer) {
+            case FLOAT:
+                return GlassEntry.PRIORITY_FLOAT;
+            case TILED_WINDOW:
+                return GlassEntry.PRIORITY_TILE;
+            case HOME_WIDGET:
+                return GlassEntry.PRIORITY_WIDGET;
+            default:
+                return GlassEntry.PRIORITY_DOCK;
+        }
     }
 
     /**
@@ -274,8 +319,8 @@ public final class GlassService {
      * A frame follower's place in the commit within its layer: on the chrome with the Dock's own
      * glass, else behind widgets and Floats, the worst, as it never takes a Live slot.
      */
-    static int followerPriority(@NonNull com.termux.app.look.Wearer wearer) {
-        return layerOf(wearer) == WindowLayer.CHROME ? GlassEntry.PRIORITY_DOCK
+    static int followerPriority(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer) {
+        return layerOf(view, wearer) == WindowLayer.CHROME ? GlassEntry.PRIORITY_DOCK
             : GlassEntry.PRIORITY_WIDGET;
     }
 
