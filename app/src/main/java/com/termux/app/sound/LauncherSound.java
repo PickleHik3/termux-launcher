@@ -275,6 +275,18 @@ public final class LauncherSound {
                 status = Status.RUNNING;
                 refreshDistros();
             } else {
+                // Decided at every need, not only at a start: files the user has added since win,
+                // as they do for a new shell (environmentForNewShell), so no server of ours runs
+                // that nothing is handed.
+                List<String> appeared = userFilesNow();
+                if (!appeared.isEmpty()) {
+                    Logger.logInfo(LOG_TAG, "The user's own sound setup appeared (" + appeared
+                        + "); stopping the launcher's server");
+                    shutDown();
+                    userSetup = true;
+                    status = Status.USER_SETUP;
+                    return;
+                }
                 String broken = brokenReason();
                 if (broken != null) {
                     Logger.logWarn(LOG_TAG, "pulseaudio is broken (" + broken + "); starting it again");
@@ -342,6 +354,11 @@ public final class LauncherSound {
             userSetup = true;
             synchronized (files) {
                 removeDropIns();
+            }
+            // A server of ours left by an earlier life of this process is handed to nobody now.
+            for (int pid : orphans) {
+                android.os.Process.sendSignal(pid, SIGKILL);
+                awaitGone(pid);
             }
             status = Status.USER_SETUP;
             return false;
