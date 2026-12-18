@@ -6203,12 +6203,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
         int glassFrom = turnedBack ? strip.bareGlassAlpha() : (in ? 0 : 255);
         // The window's glass stays dressed through a split, under the chrome; one that goes keeps
-        // its glass while the fade thins it, and the end takes it away.
+        // its glass while the fade thins it, and the end takes it away. The chrome stands on the
+        // window throughout only where the far side is a split (or it already did): to or from no
+        // window at all it fades with the margins, and lands on the same picture either way.
         com.termux.app.tiling.desktop.BareGround window = mWindowGround;
-        if (window != null) {
-            dressBareGlass(strip);
-            strip.setChromeSeesWindow(true, window.ground);
-        }
+        if (window != null) dressBareGlass(strip);
+        boolean onWindow = window != null && (!in || strip.chromeSeesWindow());
+        strip.setChromeSeesWindow(onWindow, onWindow ? window.ground : 0);
         strip.setBareGlassAlpha(glassFrom);
         int glassTo = in ? 255 : 0;
         float barsFrom = strip.stackBareAmount();

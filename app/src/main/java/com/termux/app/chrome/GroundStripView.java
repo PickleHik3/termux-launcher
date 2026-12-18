@@ -353,6 +353,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         stackChanged();
     }
 
+    /** {@link #setChromeSeesWindow} as it stands. */
+    public boolean chromeSeesWindow() {
+        return mChromeSeesWindow;
+    }
+
     /**
      * What the Floating chrome's ink reads where the Workspace stands, at rest, while it stands on
      * the front window ({@link #setChromeSeesWindow}): that window's ground over its glass's tint;

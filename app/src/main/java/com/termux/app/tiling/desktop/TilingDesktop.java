@@ -4208,8 +4208,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
                 frontLined = state.focused;
             }
-            // The Floating chrome stands on the front window's glass, bare or split (2026-12-18).
-            if (number == current && fullScreen == null && !fills) frontWindow = state.focused;
+            // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
+            // the focused tile's, or with a Float focused the first tile shown, as every tile
+            // wears the same glass then.
+            if (number == current && fullScreen == null && !fills) {
+                frontWindow = state.focused != TilingStack.NO_PANE || shown.placements.isEmpty()
+                    ? state.focused : shown.placements.get(0).paneId;
+            }
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
