@@ -29,17 +29,17 @@ final class AcceptLoop {
 
     /** Failures in a row after which the socket is taken for dead. */
     static final int GIVE_UP_AFTER = 5;
+    /** The wait after the first failure; it doubles after each one, so 50, 100, 200 and 400 ms. */
     static final long FIRST_WAIT_MS = 50L;
-    static final long LONGEST_WAIT_MS = 2_000L;
 
     private AcceptLoop() {
     }
 
     /**
      * Accepts until {@code serving} turns false or the socket is closed. A failed accept waits
-     * before the next try, longer each time, and {@link #GIVE_UP_AFTER} failures in a row close the
-     * socket and end the loop with {@link End#GAVE_UP}, so the caller can listen again on a fresh
-     * one. A socket whose descriptor died under it fails every accept at once while
+     * before the next try, twice as long each time, and {@link #GIVE_UP_AFTER} failures in a row
+     * close the socket and end the loop with {@link End#GAVE_UP}, so the caller can listen again
+     * on a fresh one. A socket whose descriptor died under it fails every accept at once while
      * {@link ServerSocket#isClosed()} still reads false: retrying it without a wait held a core at
      * 100% and flooded the log for as long as the app lived.
      */
@@ -56,7 +56,7 @@ final class AcceptLoop {
                 failures++;
                 if (failures == 1) log.error("Accept failed: " + e.getMessage());
                 if (failures >= GIVE_UP_AFTER) {
-                    log.error("Accept failed " + failures + " times in a row; listening again on a new socket");
+                    log.error("Accept failed " + failures + " times in a row; giving this socket up");
                     closeQuietly(socket);
                     return End.GAVE_UP;
                 }
@@ -66,7 +66,7 @@ final class AcceptLoop {
                     Thread.currentThread().interrupt();
                     break;
                 }
-                waitMs = Math.min(LONGEST_WAIT_MS, waitMs * 2);
+                waitMs *= 2;
                 continue;
             }
             failures = 0;
