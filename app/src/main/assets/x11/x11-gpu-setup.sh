@@ -1050,11 +1050,13 @@ lent_label() {
 # posted and what the frame on screen looks like.
 lent_check() {
   local way=$1 label exports prog xnum="" out line posts lent pattern try proven="" need USE_RUNNING
-  # Only a way that ran in a window here: one that crashed or failed there is not offered as
-  # the better choice for battery, whatever this check says.
+  # Only a way that ran well in a window here: one that crashed, failed or was too slow there is
+  # not offered as the better choice for battery, whatever this check says.
   if [ $LENT_ONLY = 0 ]; then
     [ "${W_STATUS[$way]:-}" = ok ] || return 0
     case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+    # Nor one too slow there (window_fails): the run does not choose it, so it is not marked either.
+    [ "${ROUTE_FAIL[$way]:-0}" = 1 ] && return 0
   else
     # The last benchmark in a window found this way failing: it is not re-proven, nor picked.
     last_window_failed "$way" && return 0
