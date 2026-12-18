@@ -165,9 +165,16 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
      * Offer a value to whatever is intercepting typing — the Display place, an overlay — and
      * say whether it was claimed. Nothing reaches the terminal from here: a caller with its own
      * terminal path (the extra-keys column, voice typing) keeps it for the unclaimed case.
+     *
+     * <p>The keyboard's own keys ({@link FieldKeys#isKeyboardOwned}) are never offered: they act on
+     * the keyboard here, as from its own keys, and count as taken.
      */
     public boolean offerToInterceptor(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                       boolean shift) {
+        if (FieldKeys.isKeyboardOwned(value)) {
+            dispatch(value, mModifiers);
+            return true;
+        }
         KeyValueInterceptor interceptor = mInterceptor;
         return interceptor != null && interceptor.interceptKeyValue(value, ctrl, alt, shift);
     }

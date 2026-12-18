@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.notice.TerminalDress;
+import com.termux.app.terminal.inappkeyboard.FieldIntake;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 
 import java.util.ArrayList;
@@ -188,6 +189,9 @@ public final class TerminalSheetController
         default boolean onArrow(int delta) {
             return false;
         }
+
+        /** A cursor swipe or arrow along this sheet's field: negative for left. Nothing by default. */
+        default void onCursor(int delta) {}
     }
 
     /** Where a card sits on the plane. */
@@ -296,6 +300,8 @@ public final class TerminalSheetController
         @Nullable private final OnChanged mOnChanged;
         @Nullable private final Runnable mOnCommit;
         @NonNull private String mValue = "";
+        /** Where the next keystroke lands, in chars; always on a code point boundary. */
+        private int mCaret;
         /** The blink's phase. The glyph is always in the text; only its colour comes and goes. */
         private boolean mCaretVisible = true;
         /**
@@ -355,18 +361,34 @@ public final class TerminalSheetController
         @Override
         public void onText(@NonNull String text) {
             if (text.isEmpty()) return;
-            mValue = mValue + text;
+            mValue = mValue.substring(0, mCaret) + text + mValue.substring(mCaret);
+            mCaret += text.length();
             render(true);
             restartBlink();
         }
 
         @Override
         public void onBackspace() {
-            if (mValue.isEmpty()) return;
+            if (mCaret == 0) return;
             // By code point, not by char: a name can carry an emoji, and halving a surrogate pair
             // would leave the field holding an unpaired one.
-            mValue = mValue.substring(0, mValue.offsetByCodePoints(mValue.length(), -1));
+            int start = mValue.offsetByCodePoints(mCaret, -1);
+            mValue = mValue.substring(0, start) + mValue.substring(mCaret);
+            mCaret = start;
             render(true);
+            restartBlink();
+        }
+
+        @Override
+        public void onCursor(int delta) {
+            int moved = mCaret;
+            for (int i = Math.abs(delta); i > 0; i--) {
+                if (delta < 0 ? moved == 0 : moved == mValue.length()) break;
+                moved = mValue.offsetByCodePoints(moved, delta < 0 ? -1 : 1);
+            }
+            if (moved == mCaret) return;
+            mCaret = moved;
+            render(false);
             restartBlink();
         }
 
@@ -387,9 +409,9 @@ public final class TerminalSheetController
         private void render(boolean notify) {
             mView.setAlpha(1f);
             int color = mView.getCurrentTextColor();
+            int caretStart = mCaret;
             android.text.SpannableStringBuilder text =
-                new android.text.SpannableStringBuilder(mValue).append(CARET);
-            int caretStart = mValue.length();
+                new android.text.SpannableStringBuilder(mValue).insert(caretStart, CARET);
             if (!mCaretVisible) {
                 text.setSpan(new android.text.style.ForegroundColorSpan(
                         androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0)),
@@ -464,15 +486,15 @@ public final class TerminalSheetController
     public TerminalSheetController(@NonNull Host host) {
         mHost = host;
         mDensity = host.context().getResources().getDisplayMetrics().density;
-        mFieldEditor = new com.termux.app.terminal.inappkeyboard.FieldEditor(
-            ClipboardText.forContext(host.context()));
+        mKeys = new FieldIntake(new Keys(), ClipboardText.forContext(host.context()));
     }
 
+    @NonNull private final FieldIntake mKeys;
+
     /**
-     * The in-app keyboard's editing keys on the top sheet (FieldKeys' rule). A sheet's text lives
-     * in its own view, out of reach, so only paste acts; the other edits do nothing.
+     * The edit keys on the top sheet (FieldKeys' rule). A sheet's text lives in its own view, out
+     * of reach, so only paste acts; the other edits do nothing.
      */
-    private final com.termux.app.terminal.inappkeyboard.FieldEditor mFieldEditor;
     private final com.termux.app.terminal.inappkeyboard.FieldEditor.Field mSheetField =
         new com.termux.app.terminal.inappkeyboard.FieldEditor.Field() {
             @Nullable @Override public String fieldText() { return null; }
@@ -1363,42 +1385,12 @@ public final class TerminalSheetController
     @Override
     public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                      boolean shift) {
-        if (mStack.isEmpty()) return false;
-        if (mFieldEditor.handle(mSheetField, value, ctrl, alt, shift)) return true;
-        switch (value.getKind()) {
-            case Char:
-                if (!ctrl && !alt) text(String.valueOf(value.getChar()));
-                return true;
-            case String:
-                if (!ctrl && !alt) text(value.getString());
-                return true;
-            case Editing:
-                switch (value.getEditing()) {
-                    case SPACE_BAR: text(" "); break;
-                    case BACKSPACE: backspace(); break;
-                    default: break;
-                }
-                return true;
-            case Keyevent:
-                handleKeyCode(value.getKeyevent());
-                return true;
-            case Event:
-                if (value.getEvent() == KeyValue.Event.ACTION) commit();
-                return true;
-            default:
-                return true;
-        }
+        return mKeys.interceptKeyValue(value, ctrl, alt, shift);
     }
 
     /** Hardware and external-keyboard strokes, claimed before the terminal writes them. */
     public boolean handleHardwareKey(int keyCode, @NonNull KeyEvent event) {
-        if (mStack.isEmpty()) return false;
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (handleKeyCode(keyCode)) return true;
-        if (event.isCtrlPressed() || event.isAltPressed()) return true;
-        int unicode = event.getUnicodeChar();
-        if (unicode >= ' ') text(String.valueOf((char) unicode));
-        return true;
+        return mKeys.handleKeyDown(keyCode, event);
     }
 
     /**
@@ -1406,22 +1398,25 @@ public final class TerminalSheetController
      * characters, so without this a sheet looks dead on most people's keyboards.
      */
     public boolean handleSoftKeyboardCodePoint(int codePoint, boolean ctrlDown) {
-        if (mStack.isEmpty()) return false;
-        if (ctrlDown) return true;
-        if (codePoint == '\r' || codePoint == '\n') {
-            commit();
-            return true;
+        return mKeys.handleCodePoint(codePoint, ctrlDown);
+    }
+
+    /** The keys aimed at the top sheet. While a sheet is up the plane is modal: all are spent. */
+    private final class Keys implements FieldIntake.Editor {
+        @Override public boolean isActive() { return !mStack.isEmpty(); }
+
+        @Nullable
+        @Override
+        public com.termux.app.terminal.inappkeyboard.FieldEditor.Field editableField() {
+            return mSheetField;
         }
-        if (codePoint == '\b') {
-            backspace();
-            return true;
-        }
-        if (codePoint == 0x1b) {
-            dismiss();
-            return true;
-        }
-        if (codePoint >= ' ') text(new String(Character.toChars(codePoint)));
-        return true;
+
+        @Override public void onText(@NonNull String text, boolean ctrl, boolean alt) { text(text); }
+        @Override public void onBackspace() { backspace(); }
+        @Override public void onCommit() { commit(); }
+        @Override public void onCursor(int delta) { cursor(delta); }
+        @Override public void onLine(int delta) { arrow(delta); }
+        @Override public boolean onKeyCode(int keyCode) { return handleKeyCode(keyCode); }
     }
 
     private boolean handleKeyCode(int keyCode) {
@@ -1430,6 +1425,8 @@ public final class TerminalSheetController
             case KeyEvent.KEYCODE_DPAD_DOWN: return arrow(1);
             case KeyEvent.KEYCODE_PAGE_UP: return arrow(-PAGE_ARROW_ROWS);
             case KeyEvent.KEYCODE_PAGE_DOWN: return arrow(PAGE_ARROW_ROWS);
+            case KeyEvent.KEYCODE_DPAD_LEFT: cursor(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: cursor(1); return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;
@@ -1447,6 +1444,11 @@ public final class TerminalSheetController
     private void backspace() {
         TextSink sink = topSink();
         if (sink != null) sink.onBackspace();
+    }
+
+    private void cursor(int delta) {
+        TextSink sink = topSink();
+        if (sink != null) sink.onCursor(delta);
     }
 
     /**

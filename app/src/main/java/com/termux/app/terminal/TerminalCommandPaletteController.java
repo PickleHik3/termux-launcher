@@ -217,8 +217,8 @@ public final class TerminalCommandPaletteController
     private final LauncherUsageStatsStore mAppUsageStats;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final float mDensity;
-    /** The in-app keyboard's editing keys on the query (FieldKeys' rule). */
-    private final com.termux.app.terminal.inappkeyboard.FieldEditor mFieldEditor;
+    /** The query's keys, from every keyboard (FieldKeys' rule); capture is routed ahead of it. */
+    @NonNull private final com.termux.app.terminal.inappkeyboard.FieldIntake mKeys;
     private final com.termux.app.terminal.inappkeyboard.FieldEditor.Field mQueryField =
         new com.termux.app.terminal.inappkeyboard.FieldEditor.Field() {
             @NonNull @Override public String fieldText() { return mQuery; }
@@ -392,7 +392,7 @@ public final class TerminalCommandPaletteController
         mAppProvider = LauncherAppDataProvider.getInstance(activity);
         mAppUsageStats = LauncherUsageStatsStore.getInstance(activity);
         mDensity = activity.getResources().getDisplayMetrics().density;
-        mFieldEditor = new com.termux.app.terminal.inappkeyboard.FieldEditor(clipboardSource);
+        mKeys = new com.termux.app.terminal.inappkeyboard.FieldIntake(new Keys(), clipboardSource);
     }
 
     public boolean isOpen() {
@@ -547,7 +547,7 @@ public final class TerminalCommandPaletteController
         mMode = Mode.LIST;
         mQuery = "";
         mQueryCursor = 0;
-        mFieldEditor.reset();
+        mKeys.reset();
         mCrumb = "";
         mPendingEntry = null;
         mCaptureStroke = "";
@@ -1686,44 +1686,7 @@ public final class TerminalCommandPaletteController
                                      boolean shift) {
         if (!mOpen) return false;
         if (mMode == Mode.CAPTURE) return interceptCaptureKeyValue(value, ctrl, alt, shift);
-        // Edits, chords and tool keys follow the one field rule (FieldKeys); the keyboard's own
-        // keys never get here. What is left is the query's and the list's.
-        if (mFieldEditor.handle(mQueryField, value, ctrl, alt, shift)) return true;
-        switch (value.getKind()) {
-            case Char:
-                if (!ctrl && !alt) appendText(String.valueOf(value.getChar()));
-                return true;
-            case String:
-                if (!ctrl && !alt) appendText(value.getString());
-                return true;
-            case Editing:
-                switch (value.getEditing()) {
-                    case SPACE_BAR: appendText(" "); break;
-                    case BACKSPACE: backspace(); break;
-                    default: break;
-                }
-                return true;
-            case Keyevent:
-                handleKeyCode(value.getKeyevent());
-                return true;
-            case Event:
-                if (value.getEvent() == KeyValue.Event.ACTION) commit();
-                return true;
-            case Slider:
-                switch (value.getSlider()) {
-                    case Cursor_up: moveFocus(false); break;
-                    case Cursor_down: moveFocus(true); break;
-                    // Space-bar slider swipes walk the caret through the query.
-                    case Cursor_left: moveQueryCursor(-Math.max(1, value.getSliderRepeat())); break;
-                    case Cursor_right: moveQueryCursor(Math.max(1, value.getSliderRepeat())); break;
-                    default: break;
-                }
-                return true;
-            default:
-                // Everything else is swallowed: while the palette owns the keyboard nothing
-                // may leak into the shell.
-                return true;
-        }
+        return mKeys.interceptKeyValue(value, ctrl, alt, shift);
     }
 
     /** Hardware and external-keyboard strokes, claimed before the terminal writes them. */
@@ -1740,35 +1703,50 @@ public final class TerminalCommandPaletteController
             beginCaptureFocused();
             return true;
         }
-        if (handleKeyCode(keyCode)) return true;
-        if (event.isCtrlPressed() || event.isAltPressed()) return true;
-        int unicode = event.getUnicodeChar();
-        if (unicode >= ' ') appendText(String.valueOf((char) unicode));
-        return true;
+        return mKeys.handleKeyDown(keyCode, event);
     }
 
     /**
      * Text committed by a system IME, claimed before the terminal writes it. The twin of
      * {@link #handleHardwareKey}: a third-party keyboard sends the overlay no key events at all, so
      * without this the palette opens on a modifier chord and then ignores everything typed into it.
-     *
-     * <p>The decision itself is in {@link CommandPaletteSoftKeyDecision}; only routing is here.
      */
     public boolean handleSoftKeyboardCodePoint(int codePoint, boolean ctrlDown) {
-        CommandPaletteSoftKeyDecision.Action action = CommandPaletteSoftKeyDecision.decide(
-            mOpen, mMode == Mode.CAPTURE, codePoint, ctrlDown);
-        switch (action) {
-            case IGNORE: return false;
-            case APPEND: appendText(new String(Character.toChars(codePoint))); return true;
-            case COMMIT: commit(); return true;
-            case BACKSPACE: backspace(); return true;
-            case COLLAPSE: collapse(); return true;
-            case SWALLOW:
-            default:
-                // Capture is the one mode where swallowing silently would read as a broken palette.
-                if (mMode == Mode.CAPTURE) noteCaptureNeedsKeyEvent();
-                return true;
+        if (!mOpen) return false;
+        if (mMode == Mode.CAPTURE) {
+            // Committed text is a dead end for a capture: a binding needs a key code and a
+            // modifier state, and neither survives the trip through the InputConnection. Swallowed
+            // silently it would read as a broken palette, so the capture says so.
+            noteCaptureNeedsKeyEvent();
+            return true;
         }
+        // Ctrl+⏎ starts a capture, as from a hardware keyboard, rather than running the row.
+        if (ctrlDown && (codePoint == '\r' || codePoint == '\n')) {
+            beginCaptureFocused();
+            return true;
+        }
+        return mKeys.handleCodePoint(codePoint, ctrlDown);
+    }
+
+    /** What the query's keys do. Up and down walk the list; left and right walk the query. */
+    private final class Keys implements com.termux.app.terminal.inappkeyboard.FieldIntake.Editor {
+        @Override public boolean isActive() { return mOpen; }
+
+        @Nullable
+        @Override
+        public com.termux.app.terminal.inappkeyboard.FieldEditor.Field editableField() {
+            return mQueryField;
+        }
+
+        @Override public void onText(@NonNull String text, boolean ctrl, boolean alt) {
+            appendText(text);
+        }
+
+        @Override public void onBackspace() { backspace(); }
+        @Override public void onCommit() { commit(); }
+        @Override public void onCursor(int delta) { moveQueryCursor(delta); }
+        @Override public void onLine(int delta) { moveFocus(delta > 0); }
+        @Override public boolean onKeyCode(int keyCode) { return handleKeyCode(keyCode); }
     }
 
     private boolean handleKeyCode(int keyCode) {

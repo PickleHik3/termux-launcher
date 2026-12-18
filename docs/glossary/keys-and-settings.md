@@ -9,6 +9,14 @@ Linux window gets the app's own chord (its paste following the app's Paste short
 edits as Android does. Only the QWERTY layout carries them so far.
 _Avoid_: Ctrl+C keys (in a terminal Ctrl+C stops the program), clipboard keys (the clipboard history is Alt's swipe)
 
+**Field intake**:
+The one place a launcher text field (the drawer search, the command palette, find, a rename, the
+dictation editor, a sheet's field) takes its keys, from the launcher keyboard, a hardware keyboard or
+a system keyboard alike. The **edit keys** and the Ctrl chords act on the field the same way whichever
+keyboard struck them, and nothing typed at the field reaches the terminal behind it. The Assistant's
+field types as a window does and is not one. In code, `FieldIntake`.
+_Avoid_: interceptor (the keyboard's slot a field intake fills), focusless intake
+
 **Hint card**:
 A small glass card on the first Home that teaches one gesture where it is done (hold the bar for
 **Overview**, slide along the marks, hold empty Home for **edit mode**) and leaves once the user has
