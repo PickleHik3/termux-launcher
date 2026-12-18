@@ -8,8 +8,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.data.LauncherRankingEngine;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.terminal.ClipboardText;
-import com.termux.app.terminal.CommandPaletteSoftKeyDecision;
 import com.termux.app.terminal.inappkeyboard.FieldEditor;
+import com.termux.app.terminal.inappkeyboard.FieldIntake;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 
 import java.util.ArrayList;
@@ -19,27 +19,14 @@ import java.util.List;
 import juloo.keyboard2.KeyValue;
 
 /**
- * The drawer's search: one {@link AppDrawerSearchModel}, three intake channels and the ranking that
- * turns a query into the grid's contents.
+ * The drawer's search: one {@link AppDrawerSearchModel}, its keys and the ranking that turns a
+ * query into the grid's contents.
  *
- * <p>The three channels are the palette's, wired the same way and for the same reason — the drawer
- * has no focused text field, so nothing arrives here by itself:
- *
- * <ul>
- *   <li><b>The in-app keyboard</b>, through {@link TerminalKeyEventHandler.KeyValueInterceptor}.
- *       That slot holds exactly one interceptor; sharing it with the palette is safe because
- *       {@code TerminalCommandPaletteController.show()} closes the drawer before installing its own.
- *   <li><b>Hardware keys</b>, through {@link #handleKeyDown} on the view client's key path.
- *   <li><b>System-IME text</b>, through {@link #handleCodePoint}. A third-party keyboard sends an
- *       unfocused overlay no key events at all — only committed text — so without this channel the
- *       drawer would open and then ignore everything typed into it.
- * </ul>
- *
- * <p>The IME decision table is {@link CommandPaletteSoftKeyDecision#decide} <em>verbatim</em>, not a
- * twin: which code points are text, which are Enter, which are a backspace an IME chose to commit
- * rather than send, and the rule that nothing leaks to the shell behind an open overlay are one set
- * of answers for this app. {@code capturing} is passed {@code false} — the drawer has no capture
- * mode — and that is the only difference from the palette's call.
+ * <p>The drawer has no focused text field, so nothing arrives here by itself: the in-app keyboard,
+ * hardware keys and system-IME text all come through its {@link FieldIntake}, by the rule every
+ * launcher field shares. The interceptor slot holds exactly one interceptor; sharing it with the
+ * palette is safe because {@code TerminalCommandPaletteController.show()} closes the drawer before
+ * installing its own.
  *
  * <p>Ranking runs on the calling (main) thread. {@link LauncherRankingEngine#filterAndRank} is pure
  * and already run per keystroke by the dock's own search over the same catalogue, so the work is
@@ -109,10 +96,10 @@ public final class AppDrawerSearchController
     }
 
     public AppDrawerSearchController(@NonNull ClipboardText clipboardSource) {
-        mFieldEditor = new FieldEditor(clipboardSource);
+        mKeys = new FieldIntake(new Keys(), clipboardSource);
     }
 
-    private final FieldEditor mFieldEditor;
+    @NonNull private final FieldIntake mKeys;
 
     /** The query, as the in-app keyboard's editing keys see it. */
     private final FieldEditor.Field mField = new FieldEditor.Field() {
@@ -284,7 +271,7 @@ public final class AppDrawerSearchController
      */
     public void reset() {
         mModel.clear();
-        mFieldEditor.reset();
+        mKeys.reset();
         rank(true);
     }
 
@@ -316,47 +303,7 @@ public final class AppDrawerSearchController
     @Override
     public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                      boolean shift) {
-        if (!isActive()) return false;
-        // Edits, chords and tool keys follow the one field rule (FieldKeys); the keyboard's own
-        // keys never get here. What is left is the query's.
-        if (mFieldEditor.handle(mField, value, ctrl, alt, shift)) return true;
-        switch (value.getKind()) {
-            case Char:
-                if (!ctrl && !alt) insert(String.valueOf(value.getChar()));
-                return true;
-            case String:
-                if (!ctrl && !alt) insert(value.getString());
-                return true;
-            case Editing:
-                switch (value.getEditing()) {
-                    case SPACE_BAR: insert(" "); break;
-                    case BACKSPACE: backspace(); break;
-                    default: break;
-                }
-                return true;
-            case Keyevent:
-                handleKeyCode(value.getKeyevent());
-                return true;
-            case Event:
-                if (value.getEvent() == KeyValue.Event.ACTION) commit();
-                return true;
-            case Slider:
-                switch (value.getSlider()) {
-                    case Cursor_left:
-                        moveCaret(-Math.max(1, value.getSliderRepeat()));
-                        break;
-                    case Cursor_right:
-                        moveCaret(Math.max(1, value.getSliderRepeat()));
-                        break;
-                    default:
-                        break;
-                }
-                return true;
-            default:
-                // Everything else is swallowed: while a full-screen drawer is up nothing typed may
-                // reach the shell behind it.
-                return true;
-        }
+        return mKeys.interceptKeyValue(value, ctrl, alt, shift);
     }
 
     /** Whether typed text reaches the query; off while the drawer's edit mode is on. */
@@ -366,66 +313,53 @@ public final class AppDrawerSearchController
         if (!enabled) clearHighlight();
     }
 
-    // ------------------------------------------------------------------ hardware keys
-
     /**
-     * A hardware or external-keyboard stroke, claimed before the terminal writes it.
+     * A hardware or external-keyboard stroke, claimed before the terminal writes it. Whichever
+     * keyboard the search uses, a stroke that reaches this channel was sent to the terminal, never
+     * to the drawer's text field (a focused field takes its own keys), so it is typed into the
+     * query here: declining it would hand it to the shell behind a full-screen plane.
      *
      * @return true when the drawer consumed the stroke
      */
     public boolean handleKeyDown(int keyCode, @NonNull KeyEvent event) {
-        if (!isActive()) return false;
-        if (!mInputEnabled) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN
-                && (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE)) {
-                dismiss();
-            }
-            return true;
-        }
-        // Whichever keyboard the search uses, a stroke that reaches this channel was sent to the
-        // terminal, never to the drawer's text field: a focused field takes its own keys. So it is
-        // typed into the query here, in either mode — declining it would hand it to the shell
-        // behind a full-screen plane (a hardware key before the pill is tapped, or a field that has
-        // not taken focus yet). The field is written back from the query it settles on.
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (handleKeyCode(keyCode)) return true;
-        // A chord is a shortcut, not a letter; swallowed rather than typed, as the palette does.
-        if (event.isCtrlPressed() || event.isAltPressed()) return true;
-        int unicode = event.getUnicodeChar();
-        if (unicode >= ' ') insert(new String(Character.toChars(unicode)));
-        return true;
+        return mKeys.handleKeyDown(keyCode, event);
     }
-
-    // ------------------------------------------------------------------ system IME
 
     /**
      * Text committed by a system IME, claimed before the terminal writes it.
      *
-     * @param ctrlDown a latched or held Ctrl already applied to the code point
+     * @param ctrlDown a latched or held Ctrl
      * @return true when the drawer consumed the code point
      */
     public boolean handleCodePoint(int codePoint, boolean ctrlDown) {
-        if (!mInputEnabled) return isActive();
-        CommandPaletteSoftKeyDecision.Action action =
-            CommandPaletteSoftKeyDecision.decide(isActive(), false, codePoint, ctrlDown);
-        switch (action) {
-            case IGNORE:
-                return false;
-            case APPEND:
-                insert(new String(Character.toChars(codePoint)));
-                return true;
-            case COMMIT:
-                commit();
-                return true;
-            case BACKSPACE:
-                backspace();
-                return true;
-            case COLLAPSE:
-                dismiss();
-                return true;
-            case SWALLOW:
-            default:
-                return true;
+        return mKeys.handleCodePoint(codePoint, ctrlDown);
+    }
+
+    /**
+     * What the search's keys do to the query. While the drawer is being edited typing is inert and
+     * only Back and Esc act: they put the drawer away.
+     */
+    private final class Keys implements FieldIntake.Editor {
+        @Override public boolean isActive() { return AppDrawerSearchController.this.isActive(); }
+
+        @Nullable
+        @Override
+        public FieldEditor.Field editableField() { return mInputEnabled ? mField : null; }
+
+        @Override public void onText(@NonNull String text, boolean ctrl, boolean alt) {
+            if (mInputEnabled) insert(text);
+        }
+
+        @Override public void onBackspace() { if (mInputEnabled) backspace(); }
+        @Override public void onCommit() { if (mInputEnabled) commit(); }
+        @Override public void onCursor(int delta) { if (mInputEnabled) moveCaret(delta); }
+
+        @Override
+        public boolean onKeyCode(int keyCode) {
+            if (mInputEnabled) return handleKeyCode(keyCode);
+            if (keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_ESCAPE) return false;
+            dismiss();
+            return true;
         }
     }
 
