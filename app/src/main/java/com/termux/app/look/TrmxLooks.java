@@ -60,7 +60,9 @@ public final class TrmxLooks {
     static final int PRISM_SHINE = 80;
     static final int PRISM_EDGE_WIDTH = 40;
 
-    private static final TrmxLookSource SHIPPED = () -> Collections.unmodifiableList(Arrays.asList(
+    // Built once: every glass resolves its Look on each frame, and rebuilding these five (with their
+    // blur curves) on every find was a tenth of the main thread during a swipe.
+    private static final List<TrmxLookSource.Look> SHIPPED_LOOKS = Collections.unmodifiableList(Arrays.asList(
         new TrmxLookSource.Look(CLEAR, CLEAR_OPACITY, TrmxBlurStops.blurDpOf(CLEAR_BLUR_STOP),
             GlassMaterial.bendForDepth(CLEAR_DEPTH), CLEAR_SHINE, 0, CLEAR_FLOOR_SHARE, CLEAR_EDGE_WIDTH),
         new TrmxLookSource.Look(FROSTED, 60, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.MIST)),
@@ -71,6 +73,8 @@ public final class TrmxLooks {
         new TrmxLookSource.Look(SOLID, 100, 0, 0, 30, 0),
         new TrmxLookSource.Look(PRISM, PRISM_OPACITY, TrmxBlurStops.blurDpOf(PRISM_BLUR_STOP),
             GlassMaterial.bendForDepth(PRISM_DEPTH), PRISM_SHINE, 0, PRISM_FLOOR_SHARE, PRISM_EDGE_WIDTH)));
+
+    private static final TrmxLookSource SHIPPED = () -> SHIPPED_LOOKS;
 
     @NonNull
     public static TrmxLookSource shipped() {
