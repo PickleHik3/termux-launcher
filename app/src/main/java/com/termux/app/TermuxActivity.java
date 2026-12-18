@@ -2276,6 +2276,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // keyboard crashes its next draw exactly like recycling it under a frost would.
             return frame != null
                 && (frame == mInAppKeyboardBackdropBitmap || frame == mUnderKeyboardBackdropBitmap
+                    || frame == mKeyboardSheetBackdropBitmap
                     || frame == mFrameGutterBackdropBitmap
                     || (mTrmxGlassWear != null && mTrmxGlassWear.holds(frame))
                     || (mLookGlass != null && mLookGlass.holds(frame))
@@ -2286,6 +2287,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onCacheCleared() {
             mPaneGlassFrame = null;
+            // The sheet's frame went with the cache: the next dressing pass builds it on the new one.
+            int sheetWant = mKeyboardSheetWantBlurDp;
+            releaseKeyboardSheetBackdrop();
+            mKeyboardSheetWantBlurDp = sheetWant;
             mPaneGlassClearFrame = null;
             mHomeFloatClearFrame = null;
             mWallBehindFrame = null;
@@ -9004,6 +9009,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mDrawerSheetFraction > 0f)
                 onKeyboardSheetFraction(mDrawerSheetFraction, mDrawerSheetProgress);
         }
+        // The pass that follows a frame landing or a new wallpaper: the sheet follows it too.
+        syncKeyboardSheetFrame();
         return frosts;
     }
 
@@ -9505,26 +9512,87 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The sheet's own backdrop: the shared wallpaper frame at the sheet's Blur, sampled at
      * {@code host}'s place. Its own, never the keyboard's held one, so the keyboard's glass is
-     * still on its own frame when the drawer lets go. Null where the sheet wears no frame or the
-     * frame at that Blur is not baked yet; the sheet then stands on the keyboard's.
+     * still on its own frame when the drawer lets go. Kept for the same host and parallax across
+     * opens, as the keyboard's is ({@link com.termux.app.chrome.SharedFrameReuse}): a new one
+     * compiles its own refraction program on the main thread. Null where the sheet wears no frame
+     * or the frame at that Blur is not baked yet; the sheet then stands on the keyboard's until
+     * {@link #syncKeyboardSheetFrame} finds it.
      */
     @Nullable
     private com.termux.app.chrome.SharedFrameDrawable keyboardSheetBackdrop(
             @NonNull com.termux.app.chrome.GlassStack.Spec spec, @NonNull View host) {
         int blurDp = spec.blurRadiusDp;
+        mKeyboardSheetBlurDp = -1;
+        mKeyboardSheetWantBlurDp = -1;
+        mKeyboardSheetBackdropBitmap = null;
         if (!ChromePolicy.glassWearsFrame(blurDp, spec.tintAlpha, wallpaperSampleable())
             || inAppKeyboardSeesThroughToDisplay()) return null;
+        mKeyboardSheetWantBlurDp = blurDp;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (wallpaperFrame == null) return null;
         Bitmap frame = mChrome.blurCache().obtain(blurDp, wallpaperFrame);
         if (frame == null) return null;
-        com.termux.app.chrome.SharedFrameDrawable backdrop =
-            new com.termux.app.chrome.SharedFrameDrawable(frame, mChrome.blurCache().frameRectRef(),
-                mWallpaperParallax, host == mFloatingKeyboardFrame
+        com.termux.app.chrome.SharedFrameDrawable backdrop = mKeyboardSheetBackdrop;
+        if (com.termux.app.chrome.SharedFrameReuse.reuses(backdrop, mKeyboardSheetBackdropHost,
+                host, mKeyboardSheetBackdropParallax, mWallpaperParallax)) {
+            backdrop.setFrame(frame, mChrome.blurCache().frameRectRef(), false);
+        } else {
+            backdrop = new com.termux.app.chrome.SharedFrameDrawable(frame,
+                mChrome.blurCache().frameRectRef(), mWallpaperParallax,
+                host == mFloatingKeyboardFrame
                     ? com.termux.app.chrome.GlassAnchor.screen(host)
                     : com.termux.app.chrome.GlassAnchor.layout(host, mAccessoryStackLift));
+            mKeyboardSheetBackdrop = backdrop;
+            mKeyboardSheetBackdropHost = host;
+            mKeyboardSheetBackdropParallax = mWallpaperParallax;
+        }
         backdrop.setClearFrame(glassClearFrame(blurDp));
+        mKeyboardSheetBlurDp = blurDp;
+        mKeyboardSheetBackdropBitmap = frame;
         return backdrop;
+    }
+
+    /** The sheet's backdrop as last built, its view and parallax; see {@link #keyboardSheetBackdrop}. */
+    @Nullable private com.termux.app.chrome.SharedFrameDrawable mKeyboardSheetBackdrop;
+    @Nullable private View mKeyboardSheetBackdropHost;
+    @Nullable private Object mKeyboardSheetBackdropParallax;
+    /** The frame the sheet draws, for the blur cache's in-use scan; null while it has none of its own. */
+    @Nullable private Bitmap mKeyboardSheetBackdropBitmap;
+    /** The Blur the sheet's own frame was taken at; -1 while it stands on the keyboard's. */
+    private int mKeyboardSheetBlurDp = -1;
+    /** The Blur the sheet's frame is wanted at; -1 where the sheet wears no frame. */
+    private int mKeyboardSheetWantBlurDp = -1;
+
+    /**
+     * After a keyboard dressing pass (a frame landed, the wallpaper changed): the sheet on screen
+     * follows the frame its Blur now has. One that stood on the keyboard's frame because its own
+     * was not baked yet is built again on it; one of its own is pointed at the new frame.
+     */
+    private void syncKeyboardSheetFrame() {
+        View host = mKeyboardSheetView;
+        int want = mKeyboardSheetWantBlurDp;
+        if (host == null || mKeyboardSheet.sheet() == null || want < 0) return;
+        View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
+        if (wallpaperFrame == null) return;
+        Bitmap frame = mChrome.blurCache().obtain(want, wallpaperFrame);
+        if (frame == null || frame == mKeyboardSheetBackdropBitmap) return;
+        com.termux.app.chrome.SharedFrameDrawable own = mKeyboardSheetBackdrop;
+        if (mKeyboardSheetBlurDp == want && own != null) {
+            own.setFrame(frame, mChrome.blurCache().frameRectRef(), false);
+            mKeyboardSheetBackdropBitmap = frame;
+            return;
+        }
+        float top = sheetTopRadiusPx(host);
+        mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
+    }
+
+    private void releaseKeyboardSheetBackdrop() {
+        mKeyboardSheetBackdrop = null;
+        mKeyboardSheetBackdropHost = null;
+        mKeyboardSheetBackdropParallax = null;
+        mKeyboardSheetBackdropBitmap = null;
+        mKeyboardSheetBlurDp = -1;
+        mKeyboardSheetWantBlurDp = -1;
     }
 
     private void applyInAppKeyboardSurfaceClip(@NonNull View surfaceHost, boolean capsule,
