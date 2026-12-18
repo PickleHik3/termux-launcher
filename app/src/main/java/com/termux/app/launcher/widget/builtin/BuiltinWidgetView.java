@@ -604,7 +604,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
      */
     public final boolean isGlassOn() {
         if (asksBare()) return false;
-        return BuiltinWidgetGlass.resolve(glassChoice,
+        return BuiltinWidgetGlass.resolve(BuiltinWidgetGlass.offeredChoice(kind, glassChoice),
             glassSource != null && glassSource.widgetsOnGlass());
     }
 

@@ -90,6 +90,15 @@ public final class TaiFeaturePlan {
         @Nullable
         Boolean speculative(@NonNull String modelId, @NonNull String backend);
 
+        /**
+         * Voice input's Runs on pick for voice typing's model {@code modelId}: {@code gpu} or {@code cpu};
+         * {@code null} for Auto.
+         */
+        @Nullable
+        default String speechAccelerator(@NonNull String modelId) {
+            return null;
+        }
+
         /** Nothing stored. */
         Parameters NONE = new Parameters() {
             @Nullable @Override public String accelerator(@NonNull String modelId, @NonNull String backend) { return null; }
@@ -220,9 +229,14 @@ public final class TaiFeaturePlan {
 
         TaiFunctionModels.ModelInfo info = resolution.info;
         if (!feature.usesChatModel()) {
-            // Voice typing, read aloud and Dawn search run their models on the CPU, always.
+            // Read aloud and Dawn search run their models on the CPU, always. Voice typing runs where its
+            // Runs on pick says; on Auto, a model built for the GPU runs there and any other on the CPU
+            // (SttGraphChooser). The GPU's own checks stay with the Runs on pill.
+            String speech = feature == TaiFunction.VOICE_TYPING ? parameters.speechAccelerator(info.id) : null;
+            boolean speechGpu = speech != null ? TaiTierPolicy.ACCEL_GPU.equals(speech)
+                : feature == TaiFunction.VOICE_TYPING && TaiSpeechModels.needsGpuFp32(info.id);
             return new TaiFeaturePlan(feature, Where.ON_DEVICE, Reason.DEFAULT, info.id, modelReason, info.backend,
-                TaiTierPolicy.ACCEL_CPU, Reason.DEFAULT, null, Reason.DEFAULT, 0, Reason.DEFAULT,
+                speechGpu ? TaiTierPolicy.ACCEL_GPU : TaiTierPolicy.ACCEL_CPU, speech != null ? Reason.PICK : Reason.DEFAULT, null, Reason.DEFAULT, 0, Reason.DEFAULT,
                 residency, Reason.DEFAULT, TaiTierPolicy.WithoutModel.NONE, null, resolution.warnBackground, 0.0, null);
         }
         TaiPlatformCaps.GpuPath path = TaiGpuVerdict.apply(models.env().gpuPath, evidence.gpuVerdict());
