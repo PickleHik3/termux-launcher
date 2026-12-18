@@ -237,6 +237,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          */
         default void onDrawerSheetFraction(float fraction, float progress) {}
 
+        /**
+         * The drawer's glass changed kind while open (Live granted or lost, a memory trim): what
+         * the keyboard under it wears follows ({@link #drawerPictureCarriesDim}).
+         */
+        default void onDrawerGlassKindChanged() {}
+
         /** Re-applies the accessory geometry the engaged plane suppressed. Runs from a finally. */
         void flushPendingAccessoryGeometry();
 
@@ -541,6 +547,14 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     // ------------------------------------------------------------------ state
+
+    /**
+     * Whether the drawer's glass is a recorded picture (Live or Snapshot) now, which carries the
+     * scene's dim as its veil; its stored frost hides the dim instead.
+     */
+    public boolean drawerPictureCarriesDim() {
+        return mBackdrop != null && mBackdrop.isOpen();
+    }
 
     /** True while the drawer is the target state — what the back press consumer asks. */
     public boolean isOpen() {
@@ -2448,6 +2462,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             // The scene dim is the host's background: beneath the glass on screen, but a recording
             // holds only the views beneath, so the picture wears the settled dim itself.
             mBackdrop.setVeil(com.termux.app.GlassBackdropTint.colorFor(1f));
+            mBackdrop.setKindListener(kind -> mHost.onDrawerGlassKindChanged());
         }
         TermuxAppSharedPreferences preferences = mHost.preferences();
         boolean wallpaperMode = preferences != null && preferences.isUseSystemWallpaperEnabled();

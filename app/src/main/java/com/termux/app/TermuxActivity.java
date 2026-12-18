@@ -9439,9 +9439,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mKeyboardSheet.setFraction(f);
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
-        // A Live drawer's picture carries its dim; the keyboard's stored sheet would hide one laid
-        // beneath it, so it lays the dim over its glass then.
-        mKeyboardSheet.setDimOverGlass(mLiveBlur);
+        // A drawer whose glass is a recorded picture carries its dim; the keyboard's stored sheet
+        // would hide one laid beneath it, so it lays the dim over its glass then.
+        com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
+        mKeyboardSheet.setDimOverGlass(drawer != null && drawer.drawerPictureCarriesDim());
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
             dressKeyboardSheetHost(host);
             if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
@@ -23135,6 +23136,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mControlBar != null) mControlBar.setUnderSheet(
                 com.termux.app.controlbar.ControlBar.underSheetAt(progress));
             onKeyboardSheetFraction(fraction, progress);
+        }
+
+        @Override public void onDrawerGlassKindChanged() {
+            if (mDrawerSheetFraction > 0f) onKeyboardSheetFraction(mDrawerSheetFraction, mDrawerSheetProgress);
         }
 
         @Override public boolean inAppKeyboardShown() {

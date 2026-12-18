@@ -4209,11 +4209,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 frontLined = state.focused;
             }
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
-            // the focused tile's, or with a Float focused the first tile shown, as every tile
-            // wears the same glass then.
+            // the focused tile's, or with a Float focused the tile focused last, while it is shown.
+            if (state.focused != TilingStack.NO_PANE) mLastFocusedTile.put(number, state.focused);
             if (number == current && fullScreen == null && !fills) {
-                frontWindow = state.focused != TilingStack.NO_PANE || shown.placements.isEmpty()
-                    ? state.focused : shown.placements.get(0).paneId;
+                frontWindow = state.focused;
+                Long last = mLastFocusedTile.get(number);
+                if (frontWindow == TilingStack.NO_PANE && last != null) {
+                    for (ScrollingLayoutPolicy.Placement p : shown.placements) {
+                        if (p.paneId == last) frontWindow = last;
+                    }
+                }
             }
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
@@ -5301,6 +5306,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Integer, Set<Long>> mPagePanes = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
+    /** Each page's tile focused last: the chrome's window while a Float holds the focus. */
+    @NonNull private final Map<Integer, Long> mLastFocusedTile = new HashMap<>();
     /** The focused pane of the window in front, bare or split; none in full screen or on a Display. */
     private long mWindowFront = TilingStack.NO_PANE;
     @Nullable private BareGround mBareGroundTold;
