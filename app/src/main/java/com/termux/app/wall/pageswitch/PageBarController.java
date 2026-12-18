@@ -26,7 +26,7 @@ import java.util.ArrayList;
  * <p>It owns both entries. Home's bar lives in the wall. The extra-keys page switcher key pops up
  * a second bar in the overlay layer, made on the first touch of the key: one more card of the stack
  * over the extra-keys card, in raised glass ({@link PageBarPopupFrame},
- * {@link com.termux.app.chrome.ElevatedGlass}). The key feeds it the finger in raw screen
+ * the sheets' glass). The key feeds it the finger in raw screen
  * coordinates ({@link #keyDown}, {@link #keyMove}, {@link #keyUp}); a slide and release commit as on
  * Home and put it away, a release without a slide leaves it up for one use ({@link PageBarPopup}).</p>
  */
@@ -45,7 +45,7 @@ public final class PageBarController implements PageBarView.Entry {
         /** The ink sheets and menus draw their labels in: the popup's glyphs and outline. */
         @ColorInt int ink();
         /**
-         * The raised glass the popup wears ({@link com.termux.app.chrome.ElevatedGlass}), worn
+         * The raised glass the popup wears (the sheets' glass), worn
          * only while the popup is shown; null leaves it on its solid card.
          */
         @Nullable default LookGlassStyle raisedGlass() { return null; }
