@@ -27,7 +27,10 @@ public final class GlassHandle {
     @NonNull private final View mView;
     /** Where it sits; null for a place still named by its caller ({@link GlassService#named}). */
     @Nullable private final GlassSeat mSeat;
-    /** A named place's layer and budget place, as its caller last said; a seat's are the service's. */
+    /**
+     * A named place's layer and budget place, as its caller last said; a seat's are the service's
+     * (its layer the one given at join, if any).
+     */
     @NonNull private WindowLayer mLayer;
     /** A seated place joined at a layer of its own stands there, not in its view's host. */
     private final boolean mLayerGiven;
@@ -64,8 +67,8 @@ public final class GlassHandle {
     }
 
     /**
-     * Asks for {@code wants} in the layer the view stands in now, {@code redress} told of each move;
-     * null registers nothing, and lets go of what was. Asking again as the glass is dressed again
+     * Asks for {@code wants} in the layer it was joined at, else the one its view stands in now,
+     * {@code redress} told of each move; null registers nothing, and lets go of what was. Asking again as the glass is dressed again
      * keeps the entry (and the kind it first asked for) and takes the new redress.
      */
     public void want(@Nullable GlassKind wants, @Nullable GlassService.Redress redress) {
