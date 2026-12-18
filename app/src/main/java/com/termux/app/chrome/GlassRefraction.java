@@ -1922,6 +1922,8 @@ public final class GlassRefraction {
          */
         @Nullable
         public static Program create(float density) {
+            Factory factory = sFactoryForTest;
+            if (factory != null) return factory.create(density);
             try {
                 RuntimeShader shader = new RuntimeShader(source());
                 return new Program(density, shader, new ShaderUniforms(shader));
@@ -1929,6 +1931,24 @@ public final class GlassRefraction {
                 Logger.logStackTraceWithMessage("GlassRefraction", "Glass refraction shader failed; drawing plain", t);
                 return null;
             }
+        }
+
+        /** Makes the programs {@link #create} hands out, in a test. */
+        @androidx.annotation.VisibleForTesting
+        interface Factory {
+            @Nullable Program create(float density);
+        }
+
+        /** A test's factory; null, always on a phone, compiles the shader. */
+        @Nullable private static Factory sFactoryForTest;
+
+        /**
+         * Makes {@link #create} hand out {@code factory}'s programs (recording ones, on the JVM),
+         * so a test reads what a drawer writes; null puts the compiler back.
+         */
+        @androidx.annotation.VisibleForTesting
+        static void setFactoryForTest(@Nullable Factory factory) {
+            sFactoryForTest = factory;
         }
 
         /**
@@ -1952,7 +1972,9 @@ public final class GlassRefraction {
          * drawable that runs from API 26 never names {@code RuntimeShader} in its own code.
          */
         public void applyTo(@NonNull Paint paint) {
-            paint.setShader(shader());
+            // A recording program has no shader: the paint keeps what it held.
+            if (mShader == null) return;
+            paint.setShader(mShader);
         }
 
         public float density() {

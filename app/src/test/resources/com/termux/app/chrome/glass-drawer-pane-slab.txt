@@ -1,0 +1,109 @@
+== dressed and drawn
+-- program 0
+uAzBead = 0.00000 0.00000 0.00000 0.00000
+uAzLift = 0.00000 0.00000 0.00000 0.00000
+uBead = 0.00000 0.00000 0.00000 0.00000
+uBeadCap = 0.00000 0.00000 0.00000 0.00000
+uBeadXA = 0.00000 0.00000 0.00000 0.00000
+uBeadXB = 0.00000 0.00000 0.00000 0.00000
+uBeadXC = 0.00000 0.00000 0.00000 0.00000
+uColourOn = 0.00000
+uConcave = 0.00000 12.0000
+uDensity = 1.00000
+uDepth = 9.00000
+uDim = 0.00000
+uDisp = 0.00000
+uEnvHold = 0.00000
+uFaceClarity = 0.00000
+uFrameBox = 0.00000 0.00000 270.000 600.000
+uFrameOffset = -40.0000 -100.000
+uFrameScale = 4.00000 4.00000
+uGlint = 0.00000 0.00000 36.0000 0.00000
+uLensActive = 0.00000
+uLensCenter = 0.00000 0.00000
+uLensFeather = 10.0000
+uLensHalf = 1.00000 1.00000
+uLensRadius = 0.00000
+uLensShare = 0.250000
+uLensStrength = 0.200000
+uLocalW = 0.00000 0.00000 1.00000
+uLocalX = 1.00000 0.00000 0.00000
+uLocalY = 0.00000 1.00000 0.00000
+uPose = 0.00000 0.00000 1.00000 0.00000
+uPoseHalf = -0.211230 -0.319142 0.923867 0.00000
+uPoseLight = 1.00000 0.00000 0.00000 24.0000
+uRadius = 36.0000
+uRectMax = 1000.00 1800.00
+uRectMin = 0.00000 0.00000
+uSharpEdge = 0.00000
+uShelf = 0.00000
+uShine = 1.00000
+uSizeLens = 0.00000
+uSoftRim = 0.00000
+uStarRing = 0.00000
+uStarSmooth = 0.00000
+uTouch = 0.00000 0.00000
+uTouchActive = 0.00000
+uTouchLens = 0.100000
+uTouchRadius = 1.00000
+uUnder = 0.00000 0.00000 0.00000 0.00000
+input content bound 1
+input sharp bound 1
+== a clearer frame
+-- program 0, what moved
+uSharpEdge = 1.00000
+input sharp bound 2
+== crossfading to a new frame
+-- program 0, what moved
+input content bound 2
+input sharp bound 4
+-- program 1
+uAzBead = 0.00000 0.00000 0.00000 0.00000
+uAzLift = 0.00000 0.00000 0.00000 0.00000
+uBead = 0.00000 0.00000 0.00000 0.00000
+uBeadCap = 0.00000 0.00000 0.00000 0.00000
+uBeadXA = 0.00000 0.00000 0.00000 0.00000
+uBeadXB = 0.00000 0.00000 0.00000 0.00000
+uBeadXC = 0.00000 0.00000 0.00000 0.00000
+uColourOn = 0.00000
+uConcave = 0.00000 12.0000
+uDensity = 1.00000
+uDepth = 9.00000
+uDim = 0.00000
+uDisp = 0.00000
+uEnvHold = 0.00000
+uFaceClarity = 0.00000
+uFrameBox = 0.00000 0.00000 270.000 600.000
+uFrameOffset = -40.0000 -100.000
+uFrameScale = 4.00000 4.00000
+uGlint = 0.00000 0.00000 36.0000 0.00000
+uLensActive = 0.00000
+uLensCenter = 0.00000 0.00000
+uLensFeather = 10.0000
+uLensHalf = 1.00000 1.00000
+uLensRadius = 0.00000
+uLensShare = 0.250000
+uLensStrength = 0.200000
+uLocalW = 0.00000 0.00000 1.00000
+uLocalX = 1.00000 0.00000 0.00000
+uLocalY = 0.00000 1.00000 0.00000
+uPose = 0.00000 0.00000 1.00000 0.00000
+uPoseHalf = -0.211230 -0.319142 0.923867 0.00000
+uPoseLight = 1.00000 0.00000 0.00000 24.0000
+uRadius = 36.0000
+uRectMax = 1000.00 1800.00
+uRectMin = 0.00000 0.00000
+uSharpEdge = 0.00000
+uShelf = 0.00000
+uShine = 1.00000
+uSizeLens = 0.00000
+uSoftRim = 0.00000
+uStarRing = 0.00000
+uStarSmooth = 0.00000
+uTouch = 0.00000 0.00000
+uTouchActive = 0.00000
+uTouchLens = 0.100000
+uTouchRadius = 1.00000
+uUnder = 0.00000 0.00000 0.00000 0.00000
+input content bound 1
+input sharp bound 1
