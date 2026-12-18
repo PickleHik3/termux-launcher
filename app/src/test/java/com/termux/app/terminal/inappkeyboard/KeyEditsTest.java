@@ -76,6 +76,17 @@ public class KeyEditsTest {
     }
 
     @Test
+    public void aKeyWithAnEditedTapIsStillFoundInTheSplitKeyboard() {
+        KeyboardData shipped = layout("qwerty", KeyEdits.NONE);
+        String q = identity(shipped, "q");
+        String r = identity(shipped, "r");
+        KeyEdits edits = KeyEdits.NONE.with(q, 0, "esc").with(r, 0, KeyEdits.NOTHING);
+        KeyboardData split = juloo.keyboard2.LayoutModifier.split(layout("qwerty", edits), 2f);
+        assertEquals(KeyValue.getKeyByName("esc"), keyNamed(split, q).keys[0]);
+        assertNull(keyNamed(split, r).keys[0]);
+    }
+
+    @Test
     public void aClearedSlotIsEmptyAndAResetKeyIsAsShipped() {
         KeyboardData shipped = layout("qwerty", KeyEdits.NONE);
         String q = identity(shipped, "q");

@@ -197,7 +197,9 @@ fails when the catalogue has gone stale.
   not carry the named key answers false, which is a normal answer.
 - Key edits (local addition, 2026-12-19): `LayoutModifier.LayoutOptions.keyEdits`, a
   `KeyboardData.MapKey` that `modify` applies to every key last, over the layout as composed,
-  and `Keyboard2View.keyAt`, the key under a point. The launcher keeps the user's own edits to
+  and `Keyboard2View.keyAt`, the key under a point. `KeyboardData.Key.origin` (with
+  `withOrigin`) remembers what an edited key's centre was; every copy of a key carries it, so the
+  split halves still say which key they are. The launcher keeps the user's own edits to
   keys (any key's tap or swipes, set from edit mode's key card) outside the layout files and
   lays them over whichever layout shows, so this module only needs the hook and the lookup.
   `KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL` names the symbol a `tool:` key with none gets, so the

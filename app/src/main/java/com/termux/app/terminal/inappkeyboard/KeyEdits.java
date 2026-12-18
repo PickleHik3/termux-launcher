@@ -10,7 +10,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.KeyboardData;
@@ -36,12 +35,6 @@ public final class KeyEdits implements KeyboardData.MapKey {
 
     public static final KeyEdits NONE = new KeyEdits(Collections.<String, String[]>emptyMap());
 
-    /**
-     * The key each edited key was made from, by object: a key whose tap was edited no longer
-     * says at its centre which key it was. Weak, so a layout let go of lets its keys go too.
-     */
-    private static final Map<KeyboardData.Key, KeyValue> ORIGINS =
-        Collections.synchronizedMap(new WeakHashMap<KeyboardData.Key, KeyValue>());
 
     /** By key, its nine slots; a null slot is the layout's own. Never an all-null array. */
     @NonNull private final Map<String, String[]> mEdits;
@@ -137,13 +130,14 @@ public final class KeyEdits implements KeyboardData.MapKey {
         String identity = centreIdentity(key);
         String[] slots = identity == null ? null : mEdits.get(identity);
         if (slots == null) return key;
-        KeyboardData.Key edited = key;
+        // A key whose tap is edited no longer says at its centre which key it was: it carries
+        // that on itself, through every copy (the split keyboard's halves included).
+        KeyboardData.Key edited = key.withOrigin(key.keys[0]);
         for (int slot = 0; slot < SLOTS && slot < key.keys.length; slot++) {
             String value = slots[slot];
             if (value == null) continue;
             edited = edited.withKeyValue(slot, NOTHING.equals(value) ? null : KeyValue.getKeyByName(value));
         }
-        ORIGINS.put(edited, key.keys[0]);
         return edited;
     }
 
@@ -162,7 +156,7 @@ public final class KeyEdits implements KeyboardData.MapKey {
     @Nullable
     public static KeyValue shippedCentre(@Nullable KeyboardData.Key key) {
         if (key == null) return null;
-        KeyValue origin = ORIGINS.get(key);
+        KeyValue origin = key.origin;
         return origin != null ? origin : key.keys.length > 0 ? key.keys[0] : null;
     }
 
