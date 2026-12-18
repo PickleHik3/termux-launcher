@@ -13,12 +13,12 @@ import com.termux.ai.LayeredMaker;
  * the photo is already made, what a first download would fetch and whether the user agreed to it.
  * Pure; Depth effects applies the answer.
  *
- * <p>The screen and the notice can come and go while the make runs: a screen opened again on the
+ * <p>The card and the notice can come and go while the make runs: a card opened again on the
  * same make is fed the maker's current state and lands where the make is.</p>
  */
 public final class LayeredMaking {
 
-    /** The screen's states. */
+    /** Where the make stands. */
     public enum Kind {
         /** No photo yet: the photo picker and the framing step are up. */
         PICKING,
@@ -32,10 +32,10 @@ public final class LayeredMaking {
         CANCELLED
     }
 
-    /** The named steps the preview shows. */
+    /** The make's named steps. */
     public enum Step { STARTING, DOWNLOAD, DEPTH, SUBJECT, OBJECTS, FILL, SAVE }
 
-    /** The make of this screen's photo as the engine reports it. */
+    /** The make of the card's photo as the engine reports it. */
     public static final class Make {
         @NonNull final LayeredMaker.Phase phase;
         @NonNull final String step;
@@ -63,27 +63,7 @@ public final class LayeredMaking {
         }
     }
 
-    /** A made Layered photo as its folder holds it. */
-    public static final class Made {
-        /** The front is the depth map cut at a level: the phone runs no subject model. */
-        final boolean depthCut;
-        /** No usable front: the clock goes on top. */
-        final boolean empty;
-        /** The front is the subject model's: tap-to-choose edits it. */
-        final boolean tappable;
-
-        public Made(boolean depthCut, boolean empty) {
-            this(depthCut, empty, false);
-        }
-
-        public Made(boolean depthCut, boolean empty, boolean tappable) {
-            this.depthCut = depthCut;
-            this.empty = empty;
-            this.tappable = tappable;
-        }
-    }
-
-    /** What the screen shows. */
+    /** What the Depth card's row shows of the make. */
     public static final class Shown {
         @NonNull public final Kind kind;
         @NonNull public final Step step;
@@ -93,129 +73,47 @@ public final class LayeredMaking {
         public final long downloadBytes;
         /** Why the make did not finish, in {@link Kind#FAILED}. */
         @Nullable public final MakeFailure failure;
-        /** The depth map is found: the preview shows it. */
-        public final boolean showDepth;
-        /** The front is found: the preview highlights it. */
-        public final boolean showFront;
-        /** The made front is empty: the screen says the clock goes on top. */
-        public final boolean frontEmpty;
-        /** The "more / less in front" slider. */
-        public final boolean slider;
-        public final boolean canApply;
-        public final boolean canStop;
-        public final boolean canRetry;
-        /** Tap-to-choose: tapping the preview adds or removes what is in front. */
-        public final boolean tapTool;
 
-        Shown(@NonNull Kind kind, @NonNull Step step, int percent, long downloadBytes, @Nullable MakeFailure failure,
-              boolean showDepth, boolean showFront, boolean frontEmpty, boolean slider, boolean canApply,
-              boolean canStop, boolean canRetry) {
+        Shown(@NonNull Kind kind, @NonNull Step step, int percent, long downloadBytes, @Nullable MakeFailure failure) {
             this.kind = kind;
             this.step = step;
             this.percent = percent;
             this.downloadBytes = downloadBytes;
             this.failure = failure;
-            this.showDepth = showDepth;
-            this.showFront = showFront;
-            this.frontEmpty = frontEmpty;
-            this.slider = slider;
-            this.canApply = canApply;
-            this.canStop = canStop;
-            this.canRetry = canRetry;
-            this.tapTool = false;
-        }
-
-        Shown(@NonNull Shown base, boolean tapTool) {
-            this.kind = base.kind;
-            this.step = base.step;
-            this.percent = base.percent;
-            this.downloadBytes = base.downloadBytes;
-            this.failure = base.failure;
-            this.showDepth = base.showDepth;
-            this.showFront = base.showFront || tapTool;
-            this.frontEmpty = base.frontEmpty;
-            this.slider = base.slider;
-            this.canApply = base.canApply;
-            this.canStop = base.canStop;
-            this.canRetry = base.canRetry;
-            this.tapTool = tapTool;
-        }
-
-        /**
-         * The wallpaper clock's controls show: only once the photo is made, where its front can
-         * cut the clock in the preview and Apply saves the choice with it.
-         */
-        public boolean clockControls() {
-            return kind == Kind.READY;
         }
     }
 
     private LayeredMaking() {}
 
     /**
-     * @param make          this screen's make as the engine reports it, or null when none ran for it
-     * @param made          the made Layered photo when its folder holds one, else null
+     * @param make          the make as the engine reports it, or null when none ran for this photo
      * @param hasPhoto      a framed photo is waiting to be made (or one is being made)
      * @param missingBytes  what the first download would fetch; 0 when everything is on the phone,
      *                      negative when not known yet
      * @param agreed        the user agreed to the download
      */
     @NonNull
-    public static Shown of(@Nullable Make make, @Nullable Made made, boolean hasPhoto, long missingBytes,
-                           boolean agreed) {
+    public static Shown of(@Nullable Make make, boolean hasPhoto, long missingBytes, boolean agreed) {
         if (make != null) {
             switch (make.phase) {
                 case RUNNING:
-                    return running(make);
+                    Step step = stepOf(make.step);
+                    return new Shown(step == Step.DOWNLOAD ? Kind.DOWNLOADING : Kind.MAKING, step,
+                        clamp(make.stepPercent), 0L, null);
                 case DONE:
-                    boolean depthCut = made != null ? made.depthCut : "depth".equals(make.front);
-                    boolean empty = made != null ? made.empty : make.empty;
-                    return withTaps(ready(depthCut, empty), made);
+                    return new Shown(Kind.READY, Step.SAVE, 100, 0L, null);
                 case FAILED:
-                    MakeFailure failure = MakeFailure.of(make.code);
-                    // Try again only where it can help: an unreadable photo fails the same way again.
-                    return new Shown(Kind.FAILED, stepOf(make.step), make.stepPercent, 0L, failure,
-                        false, false, false, false, false, false, failure.retryable());
+                    return new Shown(Kind.FAILED, stepOf(make.step), make.stepPercent, 0L, MakeFailure.of(make.code));
                 case CANCELLED:
-                    return new Shown(Kind.CANCELLED, Step.STARTING, 0, 0L, null, false, false, false, false,
-                        false, false, hasPhoto);
+                    return new Shown(Kind.CANCELLED, Step.STARTING, 0, 0L, null);
                 default:
                     break;
             }
         }
-        if (made != null) return withTaps(ready(made.depthCut, made.empty), made);
-        if (!hasPhoto) {
-            return new Shown(Kind.PICKING, Step.STARTING, 0, 0L, null, false, false, false, false, false, false,
-                false);
-        }
-        if (missingBytes > 0L && !agreed) {
-            return new Shown(Kind.ASK_DOWNLOAD, Step.DOWNLOAD, 0, missingBytes, null, false, false, false, false,
-                false, false, false);
-        }
+        if (!hasPhoto) return new Shown(Kind.PICKING, Step.STARTING, 0, 0L, null);
+        if (missingBytes > 0L && !agreed) return new Shown(Kind.ASK_DOWNLOAD, Step.DOWNLOAD, 0, missingBytes, null);
         // About to start: the make's first report replaces this.
-        return new Shown(Kind.MAKING, Step.STARTING, 0, 0L, null, false, false, false, false, false, true, false);
-    }
-
-    @NonNull
-    private static Shown running(@NonNull Make make) {
-        Step step = stepOf(make.step);
-        // The depth map is drawn once its step is behind; the front once the subject's is.
-        boolean depth = step == Step.SUBJECT || step == Step.OBJECTS || step == Step.FILL || step == Step.SAVE;
-        boolean front = step == Step.OBJECTS || step == Step.FILL || step == Step.SAVE;
-        Kind kind = step == Step.DOWNLOAD ? Kind.DOWNLOADING : Kind.MAKING;
-        return new Shown(kind, step, clamp(make.stepPercent), 0L, null, depth, front, false, false, false, true,
-            false);
-    }
-
-    @NonNull
-    private static Shown ready(boolean depthCut, boolean empty) {
-        return new Shown(Kind.READY, Step.SAVE, 100, 0L, null, true, !empty, empty, depthCut, true, false, false);
-    }
-
-    /** A ready photo with the tap tool when its folder says its front is the subject model's; it then always highlights the front. */
-    @NonNull
-    private static Shown withTaps(@NonNull Shown ready, @Nullable Made made) {
-        return made != null && made.tappable && !made.depthCut ? new Shown(ready, true) : ready;
+        return new Shown(Kind.MAKING, Step.STARTING, 0, 0L, null);
     }
 
     /** The engine's step label as a named step; an unknown or empty one is the start. */
