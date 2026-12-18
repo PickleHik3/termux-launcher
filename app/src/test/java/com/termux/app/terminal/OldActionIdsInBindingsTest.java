@@ -9,7 +9,6 @@ import android.app.Application;
 import android.view.KeyEvent;
 
 import com.termux.app.leader.Leader;
-import com.termux.app.terminal.keybind.LeaderSetting;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 
@@ -54,7 +53,7 @@ public class OldActionIdsInBindingsTest {
         return new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, meta);
     }
 
-    private static TerminalKeyBindingResolver install(String file, boolean trmx) {
+    private static TerminalKeyBindingResolver install(String file) {
         TerminalKeyBindingResolver.getInstance();
         if (file != null) {
             TerminalBindingConfig.Result config = TerminalBindingConfig.parse(file,
@@ -62,7 +61,7 @@ public class OldActionIdsInBindingsTest {
             assertTrue(config.errors.toString(), config.errors.isEmpty());
             TerminalKeyBindingResolver.installConfigForTesting(config);
         }
-        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, trmx);
+        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY);
         return TerminalKeyBindingResolver.getInstance();
     }
 
@@ -80,7 +79,7 @@ public class OldActionIdsInBindingsTest {
 
     @Test
     public void aFreshInstallUnderTrmxOpensAPaneOnLeaderEnterAndAWindowOnShiftEnter() {
-        TerminalKeyBindingResolver resolver = install(null, true);
+        TerminalKeyBindingResolver resolver = install(null);
         assertEquals("pane.new", hardware(resolver, KeyEvent.KEYCODE_ENTER));
         assertEquals("pane.new", trmxKey(resolver, KeyEvent.KEYCODE_ENTER));
         TerminalKeyBindingResolver.Match shifted = resolver.resolve(
@@ -92,7 +91,7 @@ public class OldActionIdsInBindingsTest {
 
     @Test
     public void anOldFilesIdsResolveToTheirSuccessorsUnderTrmx() {
-        TerminalKeyBindingResolver resolver = install(OLD_FILE, true);
+        TerminalKeyBindingResolver resolver = install(OLD_FILE);
         // The classic wall's Ctrl+Alt+V split gives way to Trmx's own V (Float).
         assertEquals("pane.float", hardware(resolver, KeyEvent.KEYCODE_V));
         assertEquals("pane.width_increase", hardware(resolver, KeyEvent.KEYCODE_H));
@@ -103,18 +102,10 @@ public class OldActionIdsInBindingsTest {
     }
 
     @Test
-    public void anOldFilesIdsResolveToTheirSuccessorsWithTheSwitchOff() {
-        TerminalKeyBindingResolver resolver = install(OLD_FILE, false);
-        assertEquals("pane.split", hardware(resolver, KeyEvent.KEYCODE_V));
-        assertEquals("workspace.next", hardware(resolver, KeyEvent.KEYCODE_B));
-        assertEquals("pane.focus_left", hardware(resolver, KeyEvent.KEYCODE_X));
-    }
-
-    @Test
     public void aLineNamingTheOldNewLeftOpensAWindow() {
         int shiftCtrlAlt = CTRL_ALT | KeyEvent.META_SHIFT_ON;
         TerminalKeyBindingResolver resolver = install(
-            "map ctrl+alt+shift+enter window.new_left\n", true);
+            "map ctrl+alt+shift+enter window.new_left\n");
         TerminalKeyBindingResolver.Match match = resolver.resolve(
             key(KeyEvent.KEYCODE_ENTER, shiftCtrlAlt), SPLITS_ON);
         resolver.cancelPendingSequence();
@@ -123,7 +114,7 @@ public class OldActionIdsInBindingsTest {
 
     @Test
     public void theHintCardNamesNoOldId() {
-        TerminalKeyBindingResolver resolver = install(OLD_FILE, true);
+        TerminalKeyBindingResolver resolver = install(OLD_FILE);
         Map<String, TerminalKeyBindingResolver.Hint> hints = resolver.hintsForPrefix(
             TerminalKeyBindingResolver.LEADER_HINT_PREFIX, SPLITS_ON);
         assertEquals("pane.new", hints.get("enter").toolName);
@@ -133,47 +124,14 @@ public class OldActionIdsInBindingsTest {
     }
 
     @Test
-    public void withTheSwitchOffTheClassicWallStillSplits() {
-        TerminalKeyBindingResolver fresh = install(null, false);
-        assertEquals("pane.split", hardware(fresh, KeyEvent.KEYCODE_ENTER));
-    }
-
-    @Test
-    public void thePaletteOffersSplitEitherWayAndNoOldId() {
+    public void thePaletteOffersSplitAndNoOldId() {
         LauncherToolRegistry registry = LauncherToolRegistry.getInstance();
-        for (boolean trmx : new boolean[] {true, false}) {
-            boolean split = false;
-            for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(trmx)) {
-                split |= LauncherToolRegistry.TOOL_PANE_SPLIT.equals(tool.name);
-                assertFalse(tool.name, ToolAliases.isRetired(tool.name));
-            }
-            assertTrue("pane.split is listed, Trmx " + trmx, split);
+        boolean split = false;
+        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools()) {
+            split |= LauncherToolRegistry.TOOL_PANE_SPLIT.equals(tool.name);
+            assertFalse(tool.name, ToolAliases.isRetired(tool.name));
         }
+        assertTrue("pane.split is listed", split);
     }
 
-    @Test
-    public void aLateDestroyOfTheOldActivityKeepsTheNewDesktopsTable() {
-        LeaderSetting.Owner old = new LeaderSetting.Owner();
-        LeaderSetting.Owner fresh = new LeaderSetting.Owner();
-        LeaderSetting.desktopRunning(old, true);
-        LeaderSetting.desktopRunning(fresh, true);
-        // A finished activity is destroyed after the next one started its desktop.
-        LeaderSetting.desktopRunning(old, false);
-        assertTrue(LeaderSetting.isDesktopRunning());
-        LeaderSetting.desktopRunning(fresh, false);
-        assertFalse(LeaderSetting.isDesktopRunning());
-    }
-
-    /**
-     * With the switch just flipped and the desktop not yet running, v1's table is still in force;
-     * once the desktop runs, Trmx's. The palette lists Split either way.
-     */
-    @Test
-    public void leaderEnterFollowsTheTableInForce() {
-        TerminalKeyBindingResolver.getInstance();
-        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, true, false);
-        assertEquals("pane.split", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
-        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, true, true);
-        assertEquals("pane.new", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
-    }
 }

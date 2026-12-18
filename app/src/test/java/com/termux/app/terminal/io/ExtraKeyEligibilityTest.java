@@ -26,18 +26,11 @@ public class ExtraKeyEligibilityTest {
 
     @Test
     public void thePickerListsNoRetiredId() {
-        for (boolean trmx : new boolean[] {true, false}) {
-            LauncherToolRegistry.setTrmxDesktop(trmx);
-            try {
-                for (List<LauncherToolRegistry.ToolMetadata> group
-                    : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
-                    for (LauncherToolRegistry.ToolMetadata tool : group)
-                        assertFalse(tool.name + " is retired",
-                            com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
-                }
-            } finally {
-                LauncherToolRegistry.setTrmxDesktop(false);
-            }
+        for (List<LauncherToolRegistry.ToolMetadata> group
+            : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
+            for (LauncherToolRegistry.ToolMetadata tool : group)
+                assertFalse(tool.name + " is retired",
+                    com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         }
     }
 

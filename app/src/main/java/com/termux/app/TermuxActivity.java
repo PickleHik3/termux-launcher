@@ -2460,6 +2460,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
             new DepthEffectsHost(), mEditWallpaper);
         mEditMode.registerProvider(mDepthEffects);
+        // The keyboard's keys: with the keyboard selected, a tap on a key opens its card.
+        mEditMode.registerProvider(new com.termux.app.controlbar.dock.editor.keys.KeyThings(new KeyThingsHost()));
         // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
         mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
             mEditWallpaper, mEditMode::wallpaperLooks);
@@ -12823,7 +12825,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mBlurReleaseHandler.removeCallbacks(mBlurRelease);
         if (mTilingDesktop != null) {
             mTilingDesktop.onDestroy();
-            com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, false);
             if (mTrmxHintCard != null) mTrmxHintCard.reset();
         }
         if (mSavedWorkspaces != null) mSavedWorkspaces.release();
@@ -18908,6 +18909,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void runLauncherTool(String toolId) {
+            // A Dock tool a key holds (Search, Drawer, Window menu…) runs as its Dock button does.
+            if (mControlBar != null && toolId != null && toolId.indexOf('?') < 0
+                && com.termux.app.controlbar.ControlBarToolOrder.tool(toolId) != null) {
+                mControlBar.onDockAct(com.termux.app.controlbar.dock.DockAct.action(toolId), false);
+                return;
+            }
+            // Close pane asks first while a program runs, as the Dock's Close pane does.
+            if (toolId != null && com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
+                com.termux.shared.termux.tools.ToolAliases.canonical(toolId))
+                && closeFocusedPaneAsking()) {
+                return;
+            }
             if (mTermuxTerminalViewClient != null)
                 mTermuxTerminalViewClient.runLauncherTool(toolId);
         }
@@ -18915,6 +18928,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void debugLog(String message) {
             Logger.logDebug(LOG_TAG, message);
+        }
+    }
+
+    /**
+     * Closes the focused pane, asking first while a program runs: the Dock's Close pane and a
+     * keyboard key's. False when no terminal is focused.
+     */
+    private boolean closeFocusedPaneAsking() {
+        TerminalView active = getTerminalView();
+        TerminalSession session = active == null ? null : active.getCurrentSession();
+        if (session == null) return false;
+        confirmCloseShell(session, null, session::finishIfRunning);
+        return true;
+    }
+
+    /** What edit mode's key card needs: the keyboard as it shows, and the stored key edits. */
+    private final class KeyThingsHost implements com.termux.app.controlbar.dock.editor.keys.KeyThings.Host {
+        @Nullable @Override public Keyboard2View keyboard() {
+            View view = mAttachedInAppKeyboardView;
+            return view instanceof Keyboard2View && view.isShown() ? (Keyboard2View) view : null;
+        }
+
+        @NonNull @Override public com.termux.app.terminal.inappkeyboard.KeyEdits storedEdits() {
+            return com.termux.app.terminal.inappkeyboard.KeyEdits.parse(
+                mPreferences == null ? null : mPreferences.getInAppKeyboardKeyEdits());
+        }
+
+        @Override public void storeEdits(@NonNull com.termux.app.terminal.inappkeyboard.KeyEdits edits) {
+            if (mPreferences == null) return;
+            mPreferences.setInAppKeyboardKeyEdits(edits.stored());
+            if (mInAppKeyboard != null) mInAppKeyboard.onKeyEditsChanged();
         }
     }
 
@@ -31286,8 +31330,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * them unchanged.
      */
     private boolean offerLeaderGate(@NonNull KeyEvent event) {
-        if (com.termux.app.terminal.TerminalKeyBindingResolver.swallowsUnboundLeaderChords()
-            || mTermuxTerminalViewClient == null) return false;
+        if (mTermuxTerminalViewClient == null) return false;
         // The Display's view may read a key before the activity does (its scancode workaround
         // off) and ask here first: the activity's own pass over that same key asks nothing again.
         if (mLeaderGateSeen.sameAs(event)) return false;
@@ -36585,10 +36628,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable private com.termux.app.tiling.desktop.TilingDesktop mTilingDesktop;
 
-    /** This activity's identity for LeaderSetting's running desktop: a token, never the activity. */
-    @NonNull private final com.termux.app.terminal.keybind.LeaderSetting.Owner mDesktopToken =
-        new com.termux.app.terminal.keybind.LeaderSetting.Owner();
-
     @Nullable private com.termux.app.tiling.desktop.PaneLookSettings mPaneLook;
 
     /** Gives the tiling desktop its pane look (#423), made on first use, and again after a change. */
@@ -36885,8 +36924,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 -1, null, -1, null, null);
         });
         applyPaneLook();
-        // Trmx's default bindings (#439) belong to the running desktop.
-        com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, true);
         // With no Linux windows host running nothing will replay: saved Linux windows close.
         if (!com.termux.BuildConfig.WAYLAND_DISPLAY || !isLinuxWindowsHostRunning()) {
             mTilingDesktop.linuxReplayEnded();
@@ -37514,11 +37551,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override
             public boolean closeFocusedPaneAsking() {
-                TerminalView active = getTerminalView();
-                TerminalSession session = active == null ? null : active.getCurrentSession();
-                if (session == null) return false;
-                confirmCloseShell(session, null, session::finishIfRunning);
-                return true;
+                return TermuxActivity.this.closeFocusedPaneAsking();
             }
         });
         mControlBar.setModifiers(mExtraKeyModifiers);

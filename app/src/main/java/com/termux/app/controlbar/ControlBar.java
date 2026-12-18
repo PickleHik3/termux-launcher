@@ -1797,6 +1797,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mEditorStage;
     }
 
+    /** The glyph {@code act} wears on the Dock, as a drawable resource; 0 for none. */
+    @androidx.annotation.DrawableRes
+    public static int toolGlyphRes(@NonNull DockAct act) {
+        return DockActionFace.icon(act);
+    }
+
     /**
      * The icon the Dock draws for {@code act}: a bar tool's glyph (Search, Navigation, the Text
      * field's keyboard...) or the icon of any other launcher action that has one; null for an act

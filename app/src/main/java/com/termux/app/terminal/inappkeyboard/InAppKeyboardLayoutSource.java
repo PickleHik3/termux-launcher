@@ -28,9 +28,10 @@ public final class InAppKeyboardLayoutSource {
     /** The options every text layout is modified with, for the stored extra-keys value. */
     @NonNull
     public static LayoutModifier.LayoutOptions textLayoutOptions(
-        @Nullable String extraKeysStoredValue) {
+        @Nullable String extraKeysStoredValue, @Nullable String keyEditsStoredValue) {
+        KeyEdits edits = KeyEdits.parse(keyEditsStoredValue);
         return new LayoutModifier.LayoutOptions(true, false, true,
-            InAppKeyboardExtraKeys.resolve(extraKeysStoredValue));
+            InAppKeyboardExtraKeys.resolve(extraKeysStoredValue), edits.isEmpty() ? null : edits);
     }
 
     /** The stored active id when the ring still carries it, else the ring's first entry. */
@@ -81,37 +82,29 @@ public final class InAppKeyboardLayoutSource {
     public static KeyboardData load(@NonNull Context context, @NonNull File home,
                                     @Nullable String id,
                                     @NonNull LayoutModifier.LayoutOptions options) {
-        return load(context.getResources(), home, id, options, true,
+        return load(context.getResources(), home, id, options,
             TrmxKeyboardLayout.choice(context), TrmxKeyboardLayout.base(context));
     }
 
-    /** {@link #load(Context, File, String, LayoutModifier.LayoutOptions)} with today's layout. */
+    /** {@link #load(Context, File, String, LayoutModifier.LayoutOptions)} in QWERTY. */
     @Nullable
     public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
                                     @Nullable String id,
                                     @NonNull LayoutModifier.LayoutOptions options) {
-        return load(resources, home, id, options, false);
-    }
-
-    /** As above, with Trmx's launcher layout in place of today's when {@code trmx}. */
-    @Nullable
-    public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
-                                    @Nullable String id,
-                                    @NonNull LayoutModifier.LayoutOptions options, boolean trmx) {
-        return load(resources, home, id, options, trmx, TrmxKeyboardLayout.QWERTY,
+        return load(resources, home, id, options, TrmxKeyboardLayout.QWERTY,
             TrmxKeyboardLayout.QWERTY);
     }
 
     /**
-     * As above, in the Trmx layout {@code choice} (with {@code base} behind Custom). Under Trmx
-     * the user's {@code layout.xml} is the launcher layout only when Custom is chosen.
+     * As above, in the launcher layout {@code choice} (with {@code base} behind Custom). The
+     * user's {@code layout.xml} is the launcher layout only when Custom is chosen.
      */
     @Nullable
     public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
                                     @Nullable String id,
-                                    @NonNull LayoutModifier.LayoutOptions options, boolean trmx,
+                                    @NonNull LayoutModifier.LayoutOptions options,
                                     @Nullable String choice, @Nullable String base) {
-        boolean skipFile = trmx && LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id)
+        boolean skipFile = LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id)
             && !TrmxKeyboardLayout.CUSTOM.equals(TrmxKeyboardLayout.normalize(choice));
         File file = skipFile ? null : KeyboardLayoutFiles.overrideFile(home, id);
         if (file != null && file.isFile()
@@ -124,6 +117,6 @@ public final class InAppKeyboardLayoutSource {
             }
         }
         return loadBundled(resources,
-            TrmxKeyboardLayout.forTrmx(bundledResId(resources, id), trmx, choice, base), options);
+            TrmxKeyboardLayout.forTrmx(bundledResId(resources, id), choice, base), options);
     }
 }

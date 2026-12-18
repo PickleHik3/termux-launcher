@@ -128,14 +128,8 @@ public class ExtraKeyActionPickerRowsTest {
             {LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE, ExtraKeyIcons.string(ExtraKeyIcons.PANE_RESIZE_DOWN)},
             {LauncherToolRegistry.TOOL_PANE_MOVE_RIGHT, ExtraKeyIcons.string(ExtraKeyIcons.PANE_MOVE_EDGE_RIGHT)},
         };
-        // Resize and move are the Trmx desktop's: listed only with it on.
-        LauncherToolRegistry.setTrmxDesktop(true);
-        try {
-            for (String[] mark : marks)
-                assertEquals(mark[0], mark[1], cellFor(search(mark[0]), "tool:" + mark[0]).mark);
-        } finally {
-            LauncherToolRegistry.setTrmxDesktop(false);
-        }
+        for (String[] mark : marks)
+            assertEquals(mark[0], mark[1], cellFor(search(mark[0]), "tool:" + mark[0]).mark);
         String next = LauncherToolRegistry.TOOL_TERMINAL_JUMP_NEXT_PROMPT;
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PROMPT_NEXT),
             cellFor(search(next), "tool:" + next).mark);

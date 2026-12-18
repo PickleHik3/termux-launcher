@@ -149,6 +149,16 @@ public class KeyboardSymbolIconsTest {
         assertNotNull(icons.iconFor(dictate, false));
     }
 
+    /** A key the key card set (a tool key with no glyph of its own) draws its Dock tile's glyph. */
+    @Test
+    public void aToolKeyWithNoGlyphWearsItsDockGlyph() {
+        String split = icons.toolLabel("pane.split", KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL);
+        assertEquals(Integer.valueOf(com.termux.R.drawable.ic_dk_window_split_here),
+            Integer.valueOf(KeyboardSymbolIcons.drawableFor(split.codePointAt(0), false)));
+        String form = icons.toolLabel("keyboard.set_form?form=split", KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL);
+        assertNotNull(icons.iconFor(form, false));
+    }
+
     @Test
     public void windowAndSessionMarksAndUsersOwnGlyphsKeepTheirSymbol() {
         for (String[] mark : new String[][] {

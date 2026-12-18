@@ -244,9 +244,10 @@ public final class TrmxUpgradeFates {
         carry(m, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS);
 
         carry(m,
-            // The keyboard: on or off, layouts, extra keys, font, typing, voice input.
+            // The keyboard: on or off, layouts, extra keys, key edits, font, typing, voice input.
             TERMUX_APP.KEY_IN_APP_KEYBOARD_ENABLED, TERMUX_APP.KEY_IN_APP_KEYBOARD_ACTIVE_LAYOUT,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_LAYOUTS, TERMUX_APP.KEY_IN_APP_KEYBOARD_EXTRA_KEYS,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_EDITS,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_FONT_PATH, TERMUX_APP.KEY_IN_APP_KEYBOARD_TAP_CORRECTION,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_BOTTOM_PADDING, TERMUX_APP.KEY_KEYBOARD_TURNED_OFF,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE, TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_LANGUAGE,

@@ -515,7 +515,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             && resolver.userBinds(e, TerminalActionDispatcher.getInstance().actionContext());
         if (!com.termux.app.leader.AppWindowStrokes.offeredToLauncher(leader, overAppWindow, userBound))
             return false;
-        return handleRegistryKeybinds(e, false);
+        return handleRegistryKeybinds(e);
     }
 
     /**
@@ -551,28 +551,21 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mHost.onKeybindHintConsumed();
             return false;
         }
-        handleStep(resolver, dispatcher, step, e, false);
+        handleStep(resolver, dispatcher, step, e);
         return true;
     }
 
     /**
      * A chord from the in-app keyboard, offered to the user's bindings before whatever surface
-     * is typing gets it. Unlike a terminal stroke an unbound chord is never swallowed here: it
-     * goes on to the field or the shell exactly as it would have.
+     * is typing gets it. An unbound chord goes on to the field or the shell exactly as it would
+     * have.
      */
     public boolean consumeInAppKeyboardChord(@NonNull KeyEvent e) {
-        return handleRegistryKeybinds(e, false);
+        return handleRegistryKeybinds(e);
     }
 
+    /** Offers {@code e} to the binding table; an unbound chord goes on to whoever is in front. */
     private boolean handleRegistryKeybinds(KeyEvent e) {
-        return handleRegistryKeybinds(e, true);
-    }
-
-    /**
-     * @param swallowUnbound whether an unbound Ctrl+Alt stroke is consumed anyway — the terminal's
-     *                       historical contract — or left to whoever is behind the launcher
-     */
-    private boolean handleRegistryKeybinds(KeyEvent e, boolean swallowUnbound) {
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         if (mHost.properties().areHardwareKeyboardShortcutsDisabled()) {
             if (resolver.cancelPendingSequence()) clearPendingKeyChordNotice();
@@ -618,8 +611,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
 
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
-        return handleStep(resolver, dispatcher, resolver.advance(e, dispatcher.actionContext()), e,
-            swallowUnbound);
+        return handleStep(resolver, dispatcher, resolver.advance(e, dispatcher.actionContext()), e);
     }
 
     /** Whether {@code e} holds the leader down (Ctrl+Alt unless a Custom leader says otherwise). */
@@ -632,14 +624,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /** Acts on one step of the binding state machine; true when the stroke was the launcher's. */
     private boolean handleStep(@NonNull TerminalKeyBindingResolver resolver,
                                @NonNull TerminalActionDispatcher dispatcher,
-                               @NonNull TerminalKeyBindingResolver.Step step, @NonNull KeyEvent e,
-                               boolean swallowUnbound) {
-        if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) {
-            // v1's contract: unmatched Ctrl+Alt strokes are swallowed while hardware shortcuts are
-            // enabled. Under Trmx an unbound leader chord goes to whatever is in front (ADR 0042).
-            return swallowUnbound && holdsLeader(resolver, e)
-                && TerminalKeyBindingResolver.swallowsUnboundLeaderChords();
-        }
+                               @NonNull TerminalKeyBindingResolver.Step step, @NonNull KeyEvent e) {
+        // An unbound leader chord goes to whatever is in front (ADR 0042).
+        if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) return false;
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.PASSTHROUGH)
             return false;
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.IGNORED) {
@@ -678,9 +665,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (match == null) return true;
         TerminalKeyInspector inspector = TerminalKeyInspector.active();
         if (inspector != null)
-            inspector.recordBinding(match == null ? null : match.stroke, match == null ? null : match.toolName);
-        if (match == null)
-            return swallowUnbound; // unbound Ctrl+Alt stroke: swallowed, as before
+            inspector.recordBinding(match.stroke, match.toolName);
 
         boolean handled = runMatch(resolver, dispatcher, match);
         // Several actions change nothing visible on their own - a rename prompt on a pane already
@@ -702,7 +687,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * dispatcher a keybind and a palette row do — there is no keyboard-side table of
      * supported actions to extend.
      */
-    public void runLauncherTool(@NonNull String toolId) {
+    public void runLauncherTool(@NonNull String toolKeyId) {
+        // A key set from the key card carries its action's arguments: id?name=value&name=value.
+        String toolId = com.termux.app.terminal.inappkeyboard.KeyEdits.toolIdOf(toolKeyId);
+        JSONObject arguments = new JSONObject(
+            com.termux.app.terminal.inappkeyboard.KeyEdits.toolArguments(toolKeyId));
         if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(toolId)) {
             Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " is palette-only");
             return;
@@ -710,8 +699,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
         TerminalKeyInspector inspector = TerminalKeyInspector.active();
         if (inspector != null)
-            inspector.recordBinding(KeyValue.LAUNCHER_TOOL_PREFIX + toolId, toolId);
-        JSONObject result = dispatcher.execute(toolId, new JSONObject());
+            inspector.recordBinding(KeyValue.LAUNCHER_TOOL_PREFIX + toolKeyId, toolId);
+        JSONObject result = dispatcher.execute(toolId, arguments);
         if (!result.optBoolean("ok", false))
             Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " failed: "
                 + result.optString("message"));

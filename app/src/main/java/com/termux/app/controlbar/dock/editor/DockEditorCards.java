@@ -138,7 +138,7 @@ public final class DockEditorCards {
                 () -> controller.setNumber(number - 1), () -> controller.setNumber(number + 1));
         }
         com.termux.app.controlbar.dock.DockCatalogue.Button valued = controller.selectedValued();
-        if (valued != null) valueChoices(context, column, controller, valued);
+        if (valued != null) valueChoices(context, column, valued, controller.selectedArgument(), controller::setArgument);
         valueRow(context, column, context.getString(R.string.dock_editor_tap), describe(context, button.tap()),
             false, v -> controller.pickFor(Slot.TAP), null);
         valueRow(context, column, context.getString(R.string.dock_editor_swipe_up), button.up() == null
@@ -175,10 +175,9 @@ public final class DockEditorCards {
      * A valued button's choices: the keyboard types, or the layouts the keyboard switches between.
      * The one the button carries is chosen; a tap carries another.
      */
-    private static void valueChoices(@NonNull Context context, @NonNull LinearLayout column,
-                                     @NonNull DockEditorController controller,
-                                     @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button valued) {
-        String chosen = controller.selectedArgument();
+    static void valueChoices(@NonNull Context context, @NonNull LinearLayout column,
+                             @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button valued,
+                             @Nullable String chosen, @NonNull java.util.function.Consumer<String> pick) {
         List<String> values = new ArrayList<>();
         if (valued.value == com.termux.app.controlbar.dock.DockCatalogue.Value.FORM) {
             values.addAll(Arrays.asList(com.termux.app.controlbar.dock.DockCatalogue.KEYBOARD_FORMS));
@@ -196,7 +195,7 @@ public final class DockEditorCards {
         for (String value : values) {
             TextView chip = DockEditorLook.chip(context, controls,
                 ControlBar.actionValueName(context, valued, value), value.equals(chosen),
-                v -> controller.setArgument(value));
+                v -> pick.accept(value));
             if (!segment) {
                 chip.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     DockEditorLook.dp(context, DockEditorLook.TOUCH_DP)));

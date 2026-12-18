@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Edit mode's key card: a keyboard key's tap and swipes, picked from the Dock's table. -->
+<resources>
+    <!-- The card's title: the key, as its layout ships it ("R key"). -->
+    <string name="key_card_title">%1$s key</string>
+    <!-- A slot that does nothing, and the chip that empties a slot. -->
+    <string name="key_card_nothing">Nothing</string>
+    <!-- The chip that gives a changed slot back to its layout. -->
+    <string name="key_card_as_shipped">As shipped</string>
+    <!-- The chip that gives the whole key back to its layout. -->
+    <string name="key_card_reset">Reset key</string>
+    <!-- The key's slots: its tap, and a swipe each way. -->
+    <string name="key_card_tap">Tap</string>
+    <string name="key_card_swipe_up">Swipe up</string>
+    <string name="key_card_swipe_down">Swipe down</string>
+    <string name="key_card_swipe_left">Swipe left</string>
+    <string name="key_card_swipe_right">Swipe right</string>
+    <string name="key_card_swipe_up_left">Swipe up-left</string>
+    <string name="key_card_swipe_up_right">Swipe up-right</string>
+    <string name="key_card_swipe_down_left">Swipe down-left</string>
+    <string name="key_card_swipe_down_right">Swipe down-right</string>
+</resources>
