@@ -86,6 +86,28 @@ public class GlassServiceTest {
     }
 
     @Test
+    public void aDeclaredPlaceAsksAsItIsDressedAndLetsGoOfOnlyItsOwn() {
+        View bar = view();
+        GlassHandle place = glass.join(bar, com.termux.app.look.Wearer.DOCK);
+        assertNull("nothing is registered until it wants a kind", place.granted());
+        glass.setLiveOn(true);
+        place.want(GlassKind.LIVE, null);
+        assertEquals(GlassKind.LIVE, place.granted());
+        assertEquals(WindowLayer.CHROME, glass.entry(place.element()).layer);
+        place.want(null, null);
+        assertNull(place.granted());
+
+        // A name another view holds is refused as a twin, and letting go leaves that view's entry.
+        register("terl-window-1", GlassEntry.PRIORITY_TILE);
+        GlassHandle twin = glass.named("terl-window-1", view(), WindowLayer.PAGES,
+            GlassEntry.PRIORITY_TILE);
+        twin.want(GlassKind.LIVE, null);
+        assertNull(twin.granted());
+        twin.release();
+        assertEquals(GlassKind.LIVE, glass.granted("terl-window-1"));
+    }
+
+    @Test
     public void aCompositorGlassStandsOnTheGroundWhoeverWearsIt() {
         glass.setCompositorOn(true);
         GlassHandle bed = glass.join(view(), com.termux.app.look.Wearer.DOCKED_KEYBOARD,

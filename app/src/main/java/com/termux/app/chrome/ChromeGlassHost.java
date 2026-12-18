@@ -13,7 +13,6 @@ import com.termux.app.look.TrmxGlass;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxSurface;
 import com.termux.app.look.Wearer;
-import com.termux.app.window.WindowLayer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.HashMap;
@@ -109,7 +108,6 @@ public final class ChromeGlassHost {
         final TrmxSurface surface = wearer.surface;
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;
-        boolean sheet = surface == TrmxSurface.SHEETS;
         View barView = mSurfaces.controlBarView();
         boolean bar = barView != null && anchor == barView;
         // The Floating style's Dock, top bar, pills and keyboard are base chrome: a hole in a
@@ -117,16 +115,13 @@ public final class ChromeGlassHost {
         final boolean chromeHole = !floored && !mSurfaces.dockedForm()
             && (wearer == Wearer.DOCK || wearer == Wearer.DOCKED_KEYBOARD);
         mSurfaces.onChromeCard(anchor, radiusPx, chromeHole);
-        String element = TrmxGlassWear.element(bar, surface.name(), System.identityHashCode(anchor));
-        WindowLayer layer = sheet ? WindowLayer.SHEETS : WindowLayer.CHROME;
         float density = density();
         // Live whenever anything shows through, at any Blur, as the Home widgets' glass: a Look with
         // no Blur (Prism) still wears the picture of what is beneath, bent at its edge.
         boolean samples = SheetGlass.asksLive(opacityPercent);
         // A floored sheet stands on the stored wallpaper frame, never Live (Wearer#standsOnFrame).
         boolean liveAllowed = !floored;
-        return wear().wear(anchor, element, layer,
-            com.termux.app.glass.GlassEntry.PRIORITY_DOCK, blurDp * density, samples, liveAllowed,
+        return wear().wear(anchor, wearer, blurDp * density, samples, liveAllowed,
             new TrmxGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable LivePicture live) {

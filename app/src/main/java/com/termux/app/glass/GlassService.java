@@ -271,7 +271,30 @@ public final class GlassService {
         String element = wearer.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
         WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, wearer);
         register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
-        return new GlassHandle(this, element);
+        return new GlassHandle(this, element, view, wearer, layer, priority, false);
+    }
+
+    /**
+     * {@code view} joins as the glass {@code wearer} wears with nothing registered yet: it says
+     * what it wants each time it is dressed ({@link GlassHandle#want}), and the service places it
+     * in the layer the view stands in then.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer) {
+        String element = wearer.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
+        return new GlassHandle(this, element, view, wearer, layerOf(view, wearer),
+            priorityOf(wearer), true);
+    }
+
+    /**
+     * A place still named by its caller, at the layer and budget place it gives
+     * ({@link GlassHandle#place}): a window's glass, which the tiling desktop's routes name by its
+     * pane until the routes are the service's own. Nothing is registered until it wants a kind.
+     */
+    @NonNull
+    public GlassHandle named(@NonNull String element, @NonNull View view, @NonNull WindowLayer layer,
+                             int priority) {
+        return new GlassHandle(this, element, view, null, layer, priority, true);
     }
 
     /** The layer {@code view} stands in; while it stands in none, {@code wearer}'s. */
