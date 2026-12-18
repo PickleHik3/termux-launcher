@@ -290,6 +290,60 @@ public class WorkspaceGroundTest {
         assertEquals("its ink reads what it shows", ground, screen.strip.chromeGroundUnder(under));
     }
 
+    /**
+     * A split window: the Floating Dock looks through the windows' glass and ground, as it does
+     * over a bare window, while the margins keep the Wallpaper tint (pong 2026-12-18: Prism, the
+     * Dock read as raw wallpaper beside panes at Opacity 48 once the bare window split).
+     */
+    @Test
+    public void aSplitWindowsGlassRunsUnderTheFloatingChromeOnly() {
+        Attached screen = new Attached();
+        // Two framed windows, a margin between them at y 70..80, the Dock below the Workspaces' view.
+        screen.strip.setStackHoles(into -> {
+            into[0] = 0f; into[1] = 0f; into[2] = 100f; into[3] = 70f; into[4] = 0f;
+            into[5] = 0f; into[6] = 80f; into[7] = 100f; into[8] = 150f; into[9] = 0f;
+            return 2;
+        });
+        View dock = screen.add(10, 165, 80, 30);
+        screen.strip.setChromeCard(dock, 8f, true);
+        screen.strip.setStackPosition(1f, false);
+        int windowGround = 0x80000000;
+        // Split: the window's glass is known but runs on to no margin.
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
+        screen.strip.setBareGlassAlpha(0);
+        screen.strip.setChromeSeesWindow(true, windowGround);
+        screen.strip.followHoles();
+
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int underDock = drawn.getPixel(50, 180);
+        assertEquals("the Dock stands on the window's glass", 0xFF, underDock >>> 24);
+        assertTrue("under the window's ground (" + Integer.toHexString(underDock) + ")",
+            Math.abs(((underDock >> 8) & 0xFF) - 0x7F) <= 2);
+        assertEquals("the margin keeps the tint", 0xCC, alphaAt(drawn, 50, 75));
+        assertEquals("and none of the window's glass", 0, (drawn.getPixel(50, 75) >> 8) & 0xFF);
+        assertEquals("the window shows its own", 0, alphaAt(drawn, 50, 30));
+
+        Bitmap chrome = Bitmap.createBitmap(80, 30, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(chrome), dock, 0f, 0f, 80f, 30f, 255, true);
+        assertEquals("a stored Dock lays the same", underDock, chrome.getPixel(40, 15));
+        Bitmap raised = Bitmap.createBitmap(80, 30, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(raised), dock, 0f, 0f, 80f, 30f, 255, false);
+        assertEquals("raised glass still sees the tint whole", TINT, raised.getPixel(40, 15));
+
+        float[] dockAt = screen.at(dock);
+        Rect under = new Rect((int) dockAt[0] + 30, (int) dockAt[1] + 10, (int) dockAt[0] + 50,
+            (int) dockAt[1] + 20);
+        assertEquals("the Dock's ink reads the window's ground", windowGround,
+            screen.strip.chromeGroundUnder(under));
+        assertEquals("a raised glass's reads the tint", TINT, screen.strip.groundUnder(under));
+
+        screen.strip.setChromeSeesWindow(false, 0);
+        drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("without a window the card is a hole again", 0, alphaAt(drawn, 50, 180));
+    }
+
     @Test
     public void chromesTintIsWholeOnHomeAndGoesWithTheStack() {
         assertEquals("Home's own tint, as the whole page wears it", 255, WorkspaceGround.chromeAlpha(0f));

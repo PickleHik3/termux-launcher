@@ -44,6 +44,12 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     /** One layout for every size: a resize is the terminal's new size, not a new card. */
     @Override protected boolean rebuildsForSpan() { return false; }
 
+    /**
+     * Never Bare: the Terminal keeps its card ({@link BuiltinWidgetGlass#choices}). A Bare stored
+     * while the row offered it follows the page, as the row then shows.
+     */
+    @Override protected boolean asksBare() { return false; }
+
     @Override
     protected void onBuild(@NonNull FrameLayout frame, @NonNull BuiltinWidgetSpan span,
                            @NonNull BuiltinWidgetUi ui) {

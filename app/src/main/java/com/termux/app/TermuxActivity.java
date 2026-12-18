@@ -5939,6 +5939,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mGroundGlassPane;
     private int mGroundCanvasTint = Color.TRANSPARENT;
     private int mGroundInkKey;
+    /** {@link com.termux.app.chrome.GroundStripView#chromeInkGround} as {@link #syncGroundInk} last keyed it. */
+    private int mGroundInkChromeKey;
     /** The bare window's glass Blur and the Live switch, as {@link #syncGroundInk} last keyed them. */
     private int mGroundInkBareBlurDp;
     private boolean mGroundInkLive;
@@ -6017,6 +6019,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mBareGlassInk = 0;
             mBareGlass = null;
             strip.setBareGlass(null, 0, 0);
+            strip.setChromeSeesWindow(false, 0);
             return;
         }
         java.util.List<com.termux.app.page.PageKind> pages = groundKinds(wall);
@@ -6077,8 +6080,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // picture sees it at any blur); the bars' and the Dock's blur change in the editor, whose
         // redress drops the ink's answers itself.
         int bareBlur = strip.bareGlassBlurDp();
-        if (key != mGroundInkKey || bareBlur != mGroundInkBareBlurDp || mLiveBlur != mGroundInkLive) {
+        // The Floating chrome's ink reads the front window's ground, bare or split.
+        int chromeKey = share >= 1f ? strip.chromeInkGround() : 0;
+        if (key != mGroundInkKey || chromeKey != mGroundInkChromeKey || bareBlur != mGroundInkBareBlurDp
+                || mLiveBlur != mGroundInkLive) {
             mGroundInkKey = key;
+            mGroundInkChromeKey = chromeKey;
             mGroundInkBareBlurDp = bareBlur;
             mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
@@ -6144,6 +6151,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What a bare window in front wears, run on to the screen's edges; null for none. */
     @Nullable private com.termux.app.tiling.desktop.BareGround mBareGround;
+    /**
+     * What the window in front wears, bare or split: the Floating chrome stands on it (the
+     * developer, 2026-12-18); null for none.
+     */
+    @Nullable private com.termux.app.tiling.desktop.BareGround mWindowGround;
     /** The spec and frame {@link #mBareGlass} was built from, so it is built again only when they move. */
     @Nullable private com.termux.app.chrome.GlassStack.Spec mBareGlassSpec;
     @Nullable private Bitmap mBareGlassFrame;
@@ -6152,17 +6164,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Drawable mBareGlass;
 
     /** {@link com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink}: told only on a change. */
-    private void wearBareGround(@Nullable com.termux.app.tiling.desktop.BareGround ground) {
-        if (com.termux.app.tiling.desktop.BareGround.same(mBareGround, ground)) return;
+    private void wearBareGround(@Nullable com.termux.app.tiling.desktop.BareGround ground, boolean bare) {
+        com.termux.app.tiling.desktop.BareGround nowBare = bare ? ground : null;
+        if (com.termux.app.tiling.desktop.BareGround.same(mBareGround, nowBare)
+                && com.termux.app.tiling.desktop.BareGround.same(mWindowGround, ground)) return;
         boolean wasBare = mBareGround != null;
-        mBareGround = ground;
-        boolean turned = wasBare != (ground != null);
+        mBareGround = nowBare;
+        mWindowGround = ground;
+        boolean turned = wasBare != (nowBare != null);
         // The Workspace card's rows for frames dim or light up as the window turns bare or framed.
         if (turned) mEditMode.bareWindowChanged();
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip == null || strip.getVisibility() != View.VISIBLE) return;
         if (turned && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            fadeBareGround(strip, ground != null);
+            fadeBareGround(strip, nowBare != null);
             return;
         }
         endBareFade();
@@ -6187,7 +6202,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int to = in && bare != null ? bare.ground : resolveWallpaperBackdropDimColor();
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
         int glassFrom = turnedBack ? strip.bareGlassAlpha() : (in ? 0 : 255);
-        if (in) dressBareGlass(strip);
+        // The window's glass stays dressed through a split, under the chrome; one that goes keeps
+        // its glass while the fade thins it, and the end takes it away. The chrome stands on the
+        // window throughout only where the far side is a split (or it already did): to or from no
+        // window at all it fades with the margins, and lands on the same picture either way.
+        com.termux.app.tiling.desktop.BareGround window = mWindowGround;
+        if (window != null) dressBareGlass(strip);
+        boolean onWindow = window != null && (!in || strip.chromeSeesWindow());
+        strip.setChromeSeesWindow(onWindow, onWindow ? window.ground : 0);
         strip.setBareGlassAlpha(glassFrom);
         int glassTo = in ? 255 : 0;
         float barsFrom = strip.stackBareAmount();
@@ -6207,7 +6229,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onAnimationEnd(android.animation.Animator animation) {
                 if (mBareFade != animation) return;
                 mBareFade = null;
-                strip.setBareGlassAlpha(255);
                 wearBareGroundOn(strip);
                 syncGroundInk();
             }
@@ -6238,8 +6259,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void wearBareGroundOn(@NonNull com.termux.app.chrome.GroundStripView strip) {
         com.termux.app.tiling.desktop.BareGround bare = mBareGround;
+        com.termux.app.tiling.desktop.BareGround window = mWindowGround;
         strip.setStackGround(bare != null ? bare.ground : resolveWallpaperBackdropDimColor());
         strip.setStackBare(bare != null);
+        // The window's glass runs on to the margins only while it stands bare; the Floating
+        // chrome stands on it bare or split, so splitting leaves the chrome as it was.
+        strip.setBareGlassAlpha(bare != null ? 255 : 0);
+        strip.setChromeSeesWindow(window != null, window != null ? window.ground : 0);
         dressBareGlass(strip);
         // The holes follow the windows on every frame while the strip draws around them: a bare
         // window's glass is drawn even at no Wallpaper tint, so a split's frames moving show it.
@@ -6252,7 +6278,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * frame moved (a Look change, a frame landing). Null without a bare window or a wallpaper.
      */
     private void dressBareGlass(@NonNull com.termux.app.chrome.GroundStripView strip) {
-        com.termux.app.tiling.desktop.BareGround bare = mBareGround;
+        com.termux.app.tiling.desktop.BareGround bare = mWindowGround;
         if (bare == null || !bare.wearsGlass() || mPreferences == null || mChrome == null
                 || !wallpaperSampleable()) {
             mBareGlassSpec = null;
@@ -8418,8 +8444,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int inAppKeyboardFrameBlurDp() {
         int own = getEffectiveInAppKeyboardBlurRadius();
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
-        if (strip == null || strip.getVisibility() != View.VISIBLE || !strip.wearsBareGlass()
-                || strip.stackShare() < 1f) return own;
+        if (strip == null || strip.getVisibility() != View.VISIBLE
+                || !strip.windowGlassReaches(keyboardIsChromeHole()) || strip.stackShare() < 1f) return own;
         return Math.max(own, strip.bareGlassBlurDp());
     }
 
@@ -9413,6 +9439,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mKeyboardSheet.setFraction(f);
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
+        // A drawer whose glass is a recorded picture carries its dim; the keyboard's stored sheet
+        // would hide one laid beneath it, so it lays the dim over its glass then.
+        com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
+        mKeyboardSheet.setDimOverGlass(drawer != null && drawer.drawerPictureCarriesDim());
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
             dressKeyboardSheetHost(host);
             if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
@@ -9457,8 +9487,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (host == null || mPreferences == null) return null;
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
+        // It lays the ground as the drawer's frost does (the Workspace tint whole, raised glass):
+        // without it the keyboard read as bare wallpaper beside the tinted drawer (pong 2026-12-18).
         return buildInAppKeyboardGlass(com.termux.app.chrome.TrmxGlassSpecs.surface(global,
-            radiusPx, mFancierGlassLook, com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks())),
+            radiusPx, mFancierGlassLook, com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks()))
+                .withGround(true),
             buildChromeSpec(), host, false);
     }
 
@@ -23103,6 +23136,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mControlBar != null) mControlBar.setUnderSheet(
                 com.termux.app.controlbar.ControlBar.underSheetAt(progress));
             onKeyboardSheetFraction(fraction, progress);
+        }
+
+        @Override public void onDrawerGlassKindChanged() {
+            if (mDrawerSheetFraction > 0f) onKeyboardSheetFraction(mDrawerSheetFraction, mDrawerSheetProgress);
         }
 
         @Override public boolean inAppKeyboardShown() {
@@ -38428,9 +38465,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public Drawable cardGlass(@NonNull View anchor, float radiusPx) {
             // Off Trmx the palette wears v1's glass. Under it the palette floats on a card of its
-            // own over terminals and widgets: a raised sheet on the stored frame.
+            // own over terminals and widgets: a raised sheet, Live where the glass service grants
+            // it (the Live glass switch), as Overview and the held mark's menu are.
             if (mTilingDesktop == null) return null;
-            return trmxFramedSheetGlass(radiusPx, anchor);
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
         }
 
         @Override public void releaseCardGlass(@NonNull View anchor) {
@@ -38566,7 +38604,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * {@link #trmxGlass} for a sheet that stands on the stored wallpaper frame, never Live (a
-     * surface a layer above the rest: the tip card, the command palette, the Trmx key's hint card,
+     * surface a layer above the rest: the tip card, the Trmx key's hint card,
      * the Dock's quick reply and A-Z list): the sheets' raised glass, its floor with Thicker glass.
      */
     @Nullable

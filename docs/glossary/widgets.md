@@ -9,7 +9,7 @@ The launcher's own Home widgets after the redesign (ADR 0010, research
 A widget drawn without its card: its ink sits straight on the wallpaper and nothing is drawn behind
 it (decided 2026-10-27; it used to lay a soft dim where the ink would not read). Only the ink adapts:
 its tone moves, or it flips to the other side, and on a wallpaper where neither reads the text may
-fall short. It is an opt-in per widget, offered by the Clock, **Glance** and Weather. The **Look**'s
+fall short. It is an opt-in per widget, offered by every widget with a Glass row but the Terminal, which keeps its card; **Glance** is always Bare. The **Look**'s
 Clear stop does not turn it on.
 _Avoid_: Clear (that is a Look stop), transparent, no card
 

@@ -204,20 +204,81 @@ public class BareChoiceTest {
     }
 
     @Test
-    public void theGlassRowOffersBareOnClockAndWeatherAndNothingOnGlance() {
+    public void theGlassRowOffersBareOnEveryWidgetButTheTerminalAndNothingOnGlance() {
         List<String> four = Arrays.asList("", "on", "off", "bare");
-        assertEquals(four, Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.CLOCK)));
-        assertEquals(four, Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.WEATHER)));
+        for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
+            if (kind == BuiltinWidgetKind.GLANCE || kind == BuiltinWidgetKind.TERMINAL) continue;
+            assertEquals(kind + " offers Page, On, Off and Bare", four,
+                Arrays.asList(BuiltinWidgetGlass.choices(kind)));
+        }
+        assertEquals("the Terminal keeps its card: Page, On and Off",
+            Arrays.asList("", "on", "off"),
+            Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.TERMINAL)));
         assertEquals("Glance is always Bare: no Glass row", 0,
             BuiltinWidgetGlass.choices(BuiltinWidgetKind.GLANCE).length);
-        for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
-            if (kind == BuiltinWidgetKind.CLOCK || kind == BuiltinWidgetKind.WEATHER
-                || kind == BuiltinWidgetKind.GLANCE) continue;
-            assertEquals(kind + " keeps Page, On, Off", 3,
-                BuiltinWidgetGlass.choices(kind).length);
-        }
         java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
         BuiltinWidgetGlass.write(values, BuiltinWidgetGlass.BARE);
         assertEquals("bare", values.get(BuiltinWidgetGlass.CONFIG_KEY));
+    }
+
+    /**
+     * What the row offers, the widget wears: Bare chosen on any kind that offers it draws it with
+     * no card, and a Bare the Terminal stored while it was offered leaves it its card.
+     */
+    @Test
+    public void everyWidgetChosenBareIsDrawnBare() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
+            if (kind == BuiltinWidgetKind.GLANCE) continue;
+            BuiltinWidgetView view = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
+            live(activity, new InkLook(), view, bare());
+            if (kind == BuiltinWidgetKind.TERMINAL) {
+                // A Bare stored before the Terminal lost the choice follows the page, as its row shows.
+                assertFalse("the Terminal keeps its card", view.isBare());
+                assertTrue("a stored Bare follows the page's glass", view.isGlassOn());
+                assertTrue("and offers its Opacity", WidgetOwnGlass.offered(kind, BuiltinWidgetGlass.BARE, true));
+                continue;
+            }
+            assertTrue(kind + " is drawn Bare", view.isBare());
+            assertFalse(kind + " wears no glass while Bare", view.isGlassOn());
+
+            BuiltinWidgetView card = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
+            live(activity, new InkLook(), card, null);
+            assertFalse(kind + " is not Bare until chosen", card.isBare());
+        }
+    }
+
+    /**
+     * A light page over a dark patch: the measured inks land pale. What the kinds lay on or
+     * under that ink (the Media disc's glyph, a reply composer, a ring toned against the card)
+     * must follow the wallpaper, not the light card Bare never draws.
+     */
+    @Test
+    public void aBareStyleWhoseInkFlipsKeepsItsGroundsAndDiscReadable() {
+        BuiltinWidgetStyle day = dayStyle();
+        int ground = 0xFF15171A;
+        OnGlass.Resolution answer = OnGlass.resolveBareWidget(ground, day.onSurfaceVariant,
+            OnGlass.TARGET_BODY_TEXT, day.primary, OnGlass.TARGET_LARGE_TEXT, day.card, false);
+        int ink = OnGlass.bareInk(answer, day.onSurface, OnGlass.TARGET_BODY_TEXT, false);
+        int primary = OnGlass.bareInk(answer, day.primary, OnGlass.TARGET_LARGE_TEXT, false);
+        BuiltinWidgetStyle bare = day.bare(ink, ink, primary, day.warm, answer.surface);
+        assertTrue("the ink flipped pale", OnGlass.ratio(ink, ground) >= OnGlass.TARGET_BODY_TEXT);
+        assertTrue("the disc's glyph reads on the measured primary",
+            OnGlass.ratio(bare.onPrimary, bare.primary) >= OnGlass.TARGET_LARGE_TEXT);
+        assertTrue("text reads on a container",
+            OnGlass.ratio(bare.onSurface, bare.containerHigh) >= OnGlass.TARGET_BODY_TEXT);
+        assertTrue("what the ink is toned against is the wallpaper, not the light card",
+            OnGlass.ratio(bare.onSurface, bare.card) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
+    /** A re-dress with the same measurement keeps the same style, so nothing is built again. */
+    @Test
+    public void aBareStyleAskedTwiceWithTheSameMeasurementIsTheSameStyle() {
+        BuiltinWidgetStyle day = dayStyle();
+        int ground = 0xFFB0B4BA;
+        BuiltinWidgetStyle first = day.bare(day.onSurface, day.onSurfaceVariant, day.primary,
+            day.warm, ground);
+        assertSame(first, day.bare(day.onSurface, day.onSurfaceVariant, day.primary, day.warm,
+            ground));
     }
 }
