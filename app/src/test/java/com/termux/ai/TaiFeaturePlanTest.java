@@ -161,6 +161,17 @@ public class TaiFeaturePlanTest {
         TaiFeaturePlan plan = planWith(TaiFunction.VOICE_TYPING, onGpu);
         assertEquals(GPU, plan.accelerator);
         assertEquals(Reason.PICK, plan.acceleratorReason);
+        // On Auto, the model built for the GPU runs there too; a pick of the CPU keeps it on the CPU.
+        TaiFeaturePlan auto = planWith(TaiFunction.VOICE_TYPING, TaiFeaturePlan.Parameters.NONE);
+        assertEquals(GPU, auto.accelerator);
+        assertEquals(Reason.DEFAULT, auto.acceleratorReason);
+        TaiFeaturePlan onCpu = planWith(TaiFunction.VOICE_TYPING, new TaiFeaturePlan.Parameters() {
+            @Override public String accelerator(String modelId, String backend) { return null; }
+            @Override public Boolean speculative(String modelId, String backend) { return null; }
+            @Override public String speechAccelerator(String modelId) { return CPU; }
+        });
+        assertEquals(CPU, onCpu.accelerator);
+        assertEquals(Reason.PICK, onCpu.acceleratorReason);
         // The speech pick is voice typing's alone: read aloud stays on the CPU.
         install(TaiModelCatalog.KITTEN_TTS_NANO_ID, TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH);
         assertEquals(CPU, planWith(TaiFunction.READ_ALOUD, onGpu).accelerator);

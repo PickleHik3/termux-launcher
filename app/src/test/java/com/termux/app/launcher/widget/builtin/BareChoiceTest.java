@@ -233,7 +233,10 @@ public class BareChoiceTest {
             BuiltinWidgetView view = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
             live(activity, new InkLook(), view, bare());
             if (kind == BuiltinWidgetKind.TERMINAL) {
+                // A Bare stored before the Terminal lost the choice follows the page, as its row shows.
                 assertFalse("the Terminal keeps its card", view.isBare());
+                assertTrue("a stored Bare follows the page's glass", view.isGlassOn());
+                assertTrue("and offers its Opacity", WidgetOwnGlass.offered(kind, BuiltinWidgetGlass.BARE, true));
                 continue;
             }
             assertTrue(kind + " is drawn Bare", view.isBare());

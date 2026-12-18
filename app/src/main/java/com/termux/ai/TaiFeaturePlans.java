@@ -40,9 +40,11 @@ public final class TaiFeaturePlans {
         TaiSettings settings = new TaiSettings(context.getApplicationContext());
         // Voice input's Runs on pick, read from preferences only: voice input resolves on the main
         // thread, so the GPU's own checks stay with the Runs on pill, which notes a pick it cannot take.
-        return new TaiFeaturePlans(models, parametersOf(settings::storedParameter,
-            modelId -> SttAccelerator.GPU.id.equals(settings.getSttAccelerator(modelId)) ? TaiTierPolicy.ACCEL_GPU : null),
-            new TaiEvidenceFiles(context));
+        return new TaiFeaturePlans(models, parametersOf(settings::storedParameter, modelId -> {
+            String selected = settings.getSttAccelerator(modelId);
+            if (SttAccelerator.GPU.id.equals(selected)) return TaiTierPolicy.ACCEL_GPU;
+            return SttAccelerator.CPU.id.equals(selected) ? TaiTierPolicy.ACCEL_CPU : null;
+        }), new TaiEvidenceFiles(context));
     }
 
     /** Where voice typing's speech model runs, as {@link TaiFeaturePlan.Parameters#speechAccelerator} answers it. */

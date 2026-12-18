@@ -81,6 +81,19 @@ public final class BuiltinWidgetGlass {
     }
 
     /**
+     * {@code stored} when the Glass row offers it to {@code kind}, else "" (follow the page): a choice
+     * the kind no longer offers, such as Bare on a Terminal stored before it lost the choice, reads
+     * as Page, as its row shows it.
+     */
+    @NonNull public static String offeredChoice(@Nullable BuiltinWidgetKind kind, @Nullable String stored) {
+        if (stored == null || stored.isEmpty()) return "";
+        for (String choice : choices(kind)) {
+            if (choice.equals(stored)) return stored;
+        }
+        return "";
+    }
+
+    /**
      * Whether a widget wears glass: its own choice when it made one ("on" or "off"), else the
      * page's "Widgets on glass" switch. An absent value follows the page, which is on
      * unless the user switched it off; a stored "on", "off" or "bare" stays an explicit choice.

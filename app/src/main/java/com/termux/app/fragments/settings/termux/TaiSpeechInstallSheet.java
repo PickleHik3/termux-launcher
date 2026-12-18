@@ -83,6 +83,8 @@ final class TaiSpeechInstallSheet {
         TextView windowHint = hint(context);
         MaterialButton install = new MaterialButton(context);
         List<View> cpuOnlyViews = new ArrayList<>();
+        // The window is chosen with a download; a model already here keeps its own.
+        List<View> windowViews = new ArrayList<>();
         Runnable refresh = () -> {
             String id = gpu[0] ? TaiModelCatalog.WHISPER_BASE_GPU_ID : TaiSpeechActions.whisperCatalogId(small[0], english[0]);
             for (View view : cpuOnlyViews) view.setVisibility(gpu[0] ? View.GONE : View.VISIBLE);
@@ -100,6 +102,7 @@ final class TaiSpeechInstallSheet {
             sizeHint.setText(hint);
             windowHint.setText(window[0] == 5 ? R.string.speech_model_window_5_hint : R.string.speech_model_window_10_hint);
             Action action = action(id, installed, activeId);
+            for (View view : windowViews) view.setVisibility(!gpu[0] && action == Action.INSTALL ? View.VISIBLE : View.GONE);
             install.setEnabled(action != Action.IN_USE);
             install.setText(action == Action.INSTALL
                 ? context.getString(R.string.tai_centre_sheet_install, TaiModelCentreRows.formatBytes(bytes))
@@ -131,7 +134,6 @@ final class TaiSpeechInstallSheet {
 
         TextView windowLabel = label(context, R.string.speech_model_window_label);
         content.addView(windowLabel);
-        cpuOnlyViews.add(windowLabel);
         View windows = TaiSheetPill.create(context, new CharSequence[]{
             context.getString(R.string.tai_centre_sheet_window_10),
             context.getString(R.string.tai_centre_sheet_window_5)}, window[0] == 5 ? 1 : 0, index -> {
@@ -140,8 +142,9 @@ final class TaiSpeechInstallSheet {
             });
         content.addView(windows, tabParams(density));
         content.addView(windowHint);
-        cpuOnlyViews.add(windows);
-        cpuOnlyViews.add(windowHint);
+        windowViews.add(windowLabel);
+        windowViews.add(windows);
+        windowViews.add(windowHint);
 
         // A stock filled button: its shape, colour and text style are the theme's.
         LinearLayout.LayoutParams installParams = new LinearLayout.LayoutParams(
