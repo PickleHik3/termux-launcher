@@ -1223,21 +1223,20 @@ public final class X11LinuxAppRunner {
         new java.util.concurrent.atomic.AtomicBoolean();
 
     /**
-     * One notice per launcher process when a Termux XFCE session opens on a prefix missing pieces
-     * of a whole desktop (an install from before the full list): its tap installs them on the
-     * install screen. The desktop starts as it is meanwhile. The distro desktops bring their
-     * own, and VAJ's repository is not checked for these packages.
+     * One notice per launcher process when a Termux desktop's session opens on a prefix missing
+     * pieces of the whole desktop (an install from before its full list): its tap installs them
+     * on the install screen. The desktop starts as it is meanwhile. The distro desktops bring
+     * their own, and VAJ's repository is not checked for these packages.
      */
     private void noticeDesktopPiecesOnce(@NonNull LinuxAppCatalog.LinuxApp app) {
-        if (PIECES_NOTICED.get() || !checksDesktopPieces(app,
-                com.termux.app.AppEdition.of(context.getPackageName()))) {
-            return;
-        }
+        DesktopCatalogue.Desktop desktop = PIECES_NOTICED.get() ? null
+            : piecesDesktop(app, com.termux.app.AppEdition.of(context.getPackageName()));
+        if (desktop == null) return;
         EXECUTOR.execute(() -> {
             java.io.File prefix = new java.io.File(
                 com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR_PATH);
             String command = DesktopPieces.installCommand(DesktopPieces.missingFromInstalledDesktop(
-                GuiAppsSetup.DESKTOP_TERMUX_PACKAGES, file -> new java.io.File(prefix, file).exists()));
+                desktop.packages(), file -> new java.io.File(prefix, file).exists()));
             if (command == null || !PIECES_NOTICED.compareAndSet(false, true)) return;
             handler.post(() -> com.termux.app.notice.AppNotice.shell(context,
                 context.getString(com.termux.R.string.linux_desktop_pieces_title),
@@ -1252,14 +1251,22 @@ public final class X11LinuxAppRunner {
     }
 
     /**
-     * Whether opening {@code app} checks for the missing pieces of a whole desktop: a Termux XFCE
-     * session in the prefix, on the Termux edition. Pure.
+     * The catalogue desktop whose missing pieces opening {@code app} checks for, or null: a
+     * Termux session of a desktop the catalogue knows, in the prefix, on the Termux edition.
+     * XFCE is also known by its program or {@code DesktopNames} alone ({@link #scaleKind}). Pure.
      */
-    static boolean checksDesktopPieces(@NonNull LinuxAppCatalog.LinuxApp app,
-                                       @NonNull com.termux.app.AppEdition edition) {
-        return app.session && app.container.kind == ProotDistro.Container.Kind.PREFIX
-            && edition == com.termux.app.AppEdition.TERMUX
-            && WaylandDesktopServer.KIND_XFCE.equals(scaleKind(app));
+    @androidx.annotation.Nullable
+    static DesktopCatalogue.Desktop piecesDesktop(@NonNull LinuxAppCatalog.LinuxApp app,
+                                                  @NonNull com.termux.app.AppEdition edition) {
+        if (!app.session || app.container.kind != ProotDistro.Container.Kind.PREFIX
+                || edition != com.termux.app.AppEdition.TERMUX) {
+            return null;
+        }
+        if (WaylandDesktopServer.KIND_XFCE.equals(scaleKind(app))) return DesktopCatalogue.XFCE;
+        for (DesktopCatalogue.Desktop desktop : DesktopCatalogue.all()) {
+            if (DesktopsPage.isSessionOf(desktop, app)) return desktop;
+        }
+        return null;
     }
 
     /**
