@@ -28,9 +28,10 @@ public final class InAppKeyboardLayoutSource {
     /** The options every text layout is modified with, for the stored extra-keys value. */
     @NonNull
     public static LayoutModifier.LayoutOptions textLayoutOptions(
-        @Nullable String extraKeysStoredValue) {
+        @Nullable String extraKeysStoredValue, @Nullable String keyEditsStoredValue) {
+        KeyEdits edits = KeyEdits.parse(keyEditsStoredValue);
         return new LayoutModifier.LayoutOptions(true, false, true,
-            InAppKeyboardExtraKeys.resolve(extraKeysStoredValue));
+            InAppKeyboardExtraKeys.resolve(extraKeysStoredValue), edits.isEmpty() ? null : edits);
     }
 
     /** The stored active id when the ring still carries it, else the ring's first entry. */

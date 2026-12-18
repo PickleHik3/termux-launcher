@@ -3029,6 +3029,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 ? TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_ACTIVE_LAYOUT : value, false);
     }
 
+    /** The user's own edits to the keyboard's keys, as {@code KeyEdits} stores them; empty for none. */
+    public String getInAppKeyboardKeyEdits() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_EDITS, "", true);
+    }
+
+    public void setInAppKeyboardKeyEdits(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_EDITS, value == null ? "" : value, false);
+    }
+
     public void setInAppKeyboardExtraKeys(String value) {
         SharedPreferenceUtils.setString(mSharedPreferences,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_EXTRA_KEYS,

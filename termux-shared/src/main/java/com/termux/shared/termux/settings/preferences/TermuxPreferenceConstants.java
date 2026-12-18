@@ -1256,6 +1256,13 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_IN_APP_KEYBOARD_EXTRA_KEYS = "__default__";
 
         /**
+         * Defines the key for the user's own edits to the in-app keyboard's keys (a key's tap and
+         * swipes, set from edit mode's key card), one {@code <key> <slot> <value>} line each.
+         * Empty: every key as its layout ships it.
+         */
+        public static final String KEY_IN_APP_KEYBOARD_KEY_EDITS = "in_app_keyboard_key_edits";
+
+        /**
          * Defines the key for the comma-joined ids of the text layouts the in-app keyboard
          * hot-swaps between, in cycle order. {@code main} is the launcher's own layout — the
          * user's {@code ~/.termux/keyboard/layout.xml} when it exists, the bundled QWERTY
