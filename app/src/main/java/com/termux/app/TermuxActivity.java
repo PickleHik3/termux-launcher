@@ -18917,13 +18917,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Close pane asks first while a program runs, as the Dock's Close pane does.
             if (toolId != null && com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
-                com.termux.shared.termux.tools.ToolAliases.canonical(toolId))) {
-                TerminalView active = getTerminalView();
-                TerminalSession session = active == null ? null : active.getCurrentSession();
-                if (session != null) {
-                    confirmCloseShell(session, null, session::finishIfRunning);
-                    return;
-                }
+                com.termux.shared.termux.tools.ToolAliases.canonical(toolId))
+                && closeFocusedPaneAsking()) {
+                return;
             }
             if (mTermuxTerminalViewClient != null)
                 mTermuxTerminalViewClient.runLauncherTool(toolId);
@@ -18933,6 +18929,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void debugLog(String message) {
             Logger.logDebug(LOG_TAG, message);
         }
+    }
+
+    /**
+     * Closes the focused pane, asking first while a program runs: the Dock's Close pane and a
+     * keyboard key's. False when no terminal is focused.
+     */
+    private boolean closeFocusedPaneAsking() {
+        TerminalView active = getTerminalView();
+        TerminalSession session = active == null ? null : active.getCurrentSession();
+        if (session == null) return false;
+        confirmCloseShell(session, null, session::finishIfRunning);
+        return true;
     }
 
     /** What edit mode's key card needs: the keyboard as it shows, and the stored key edits. */
@@ -37543,11 +37551,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override
             public boolean closeFocusedPaneAsking() {
-                TerminalView active = getTerminalView();
-                TerminalSession session = active == null ? null : active.getCurrentSession();
-                if (session == null) return false;
-                confirmCloseShell(session, null, session::finishIfRunning);
-                return true;
+                return TermuxActivity.this.closeFocusedPaneAsking();
             }
         });
         mControlBar.setModifiers(mExtraKeyModifiers);
