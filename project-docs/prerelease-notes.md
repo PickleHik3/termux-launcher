@@ -16,17 +16,19 @@ Everything pre.10, pre.9 and pre.8 brought is still here, summed up under Experi
 
 Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose last step replaces your look, and every Dock and the look and layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
-### Changes
+### New
 - Every widget except the Terminal can now be set to Bare in its settings, not only Clock and Weather.
+
+### Changes
 - The command palette blurs what is behind it live when Live glass is on.
-- The Dock, top bar and keyboard keep the same glass when you split a window.
+- In the Floating style, the Dock, top bar and keyboard keep the same glass when you split a window.
 - The keyboard under the app drawer now matches the drawer's glass.
-- Voice typing's model sheet shows the models on your phone and where they run, and picking a Whisper size you already have switches to it.
+- Voice typing's model sheet shows the models on your phone and where they run, and a Whisper size you already have offers Use this model instead of a download.
 - Plasma now comes with its Dolphin file manager, and LXQt's Computer and Network icons open; existing installs are offered the missing parts when the desktop opens.
-- A sound setup of your own in ~/.config/pulse takes effect at the next terminal, without restarting the launcher.
+- Adding or removing a sound setup of your own in ~/.config/pulse takes effect at the next terminal, without restarting the launcher.
 
 ### Fixes
-- Fixed the launcher sometimes keeping a processor core busy in the background, which made the terminal lag and the app stop responding on slower phones.
+- The launcher no longer sometimes keeps a processor core busy in the background, which made the terminal lag and the app stop responding on slower phones.
 - Terminal text no longer wobbles while you drag or scroll it.
 - The command palette's tiles show the apps you open most, wherever you open them, not only the ones opened from the palette.
 - Sound works in your terminals even when an old audio guide left an empty client.conf behind.
@@ -37,6 +39,8 @@ and end the line with its status in an HTML comment: ready, stays: P2, P6 (the c
 or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). -->
 These may change or be dropped before they reach a stable release.
 
+- **New in v2.0.0-pre.11**:
+  - Bare on every widget but the Terminal (fix/widget-bare-everywhere). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.10**:
   - Full screen and the top bar beside the camera (feat/full-screen-switch). <!-- stays: P1, P2 -->
   - A single window without a frame (feat/bare-single-window). <!-- stays: P1, P2 -->
