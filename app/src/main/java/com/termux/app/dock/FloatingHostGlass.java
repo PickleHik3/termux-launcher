@@ -18,11 +18,11 @@ import com.termux.app.chrome.GlassRefraction;
  * Terminal's extra-keys card ({@link KeysCardDress}) both dress through, so the two cannot drift.
  * Each is the body the activity ran inline for the host, moved here with its inputs as
  * parameters; nothing in it reads a view of its own, so the host and the card, given the same
- * size, get the same answer ({@code CapsuleGlassTest}).
+ * size, get the same answer ({@code FloatingHostGlassTest}).
  */
-public final class CapsuleGlass {
+public final class FloatingHostGlass {
 
-    private CapsuleGlass() {}
+    private FloatingHostGlass() {}
 
     /** How far the backdrop view reaches past each side of its surface, so the blur has ground to read. */
     public static int horizontalOverscanPx(float blurRadiusPx, float density) {
