@@ -105,12 +105,15 @@ public final class BuiltinWidgetStyle {
     @Nullable private BuiltinWidgetStyle darkCache;
     /** This look drawn Bare at the inks last asked for ({@link #bare}). */
     @Nullable private BuiltinWidgetStyle bareCache;
+    /** The wallpaper a Bare style was built for (0 for any other): what {@link #bare} keys on. */
+    @ColorInt private final int bareGround;
 
     private BuiltinWidgetStyle(@NonNull Context context, @NonNull Numerals numerals,
                                boolean glass, @Nullable Typeface monoFace, float cornerRadiusPx) {
         this.numeralsChoice = numerals;
         this.glass = glass;
         this.bare = false;
+        bareGround = 0;
         density = context.getResources().getDisplayMetrics().density;
         this.cornerRadiusPx = cornerRadiusPx;
         barRadiusPx = 99f * density;
@@ -163,6 +166,7 @@ public final class BuiltinWidgetStyle {
         numeralsChoice = src.numeralsChoice;
         this.glass = glass;
         bare = false;
+        bareGround = 0;
         night = src.night;
         dark = src.dark || toDark;
         density = src.density;
@@ -216,6 +220,7 @@ public final class BuiltinWidgetStyle {
         numeralsChoice = src.numeralsChoice;
         glass = false;
         bare = true;
+        bareGround = ground;
         night = src.night;
         dark = src.dark;
         density = src.density;
@@ -265,6 +270,7 @@ public final class BuiltinWidgetStyle {
         numeralsChoice = src.numeralsChoice;
         glass = false;
         bare = true;
+        bareGround = 0;
         dark = ColorUtils.calculateLuminance(ink) > ColorUtils.calculateLuminance(ground);
         night = dark;
         density = src.density;
@@ -431,7 +437,7 @@ public final class BuiltinWidgetStyle {
         BuiltinWidgetStyle cached = bareCache;
         if (cached != null && cached.onSurface == onSurface
             && cached.onSurfaceVariant == onSurfaceVariant && cached.primary == primary
-            && cached.warm == warm && cached.card == ColorUtils.setAlphaComponent(ground, 255)) {
+            && cached.warm == warm && cached.bareGround == ground) {
             return cached;
         }
         cached = new BuiltinWidgetStyle(this, onSurface, onSurfaceVariant, primary, warm, ground);

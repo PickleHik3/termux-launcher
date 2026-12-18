@@ -257,4 +257,15 @@ public class BareChoiceTest {
         assertTrue("what the ink is toned against is the wallpaper, not the light card",
             OnGlass.ratio(bare.onSurface, bare.card) >= OnGlass.TARGET_BODY_TEXT);
     }
+
+    /** A re-dress with the same measurement keeps the same style, so nothing is built again. */
+    @Test
+    public void aBareStyleAskedTwiceWithTheSameMeasurementIsTheSameStyle() {
+        BuiltinWidgetStyle day = dayStyle();
+        int ground = 0xFFB0B4BA;
+        BuiltinWidgetStyle first = day.bare(day.onSurface, day.onSurfaceVariant, day.primary,
+            day.warm, ground);
+        assertSame(first, day.bare(day.onSurface, day.onSurfaceVariant, day.primary, day.warm,
+            ground));
+    }
 }
