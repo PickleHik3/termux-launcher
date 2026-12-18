@@ -14,13 +14,13 @@ Latest stable: v1.3.0.
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
 Everything pre.9 and pre.8 brought is still here, summed up under Experimental below.
 
+Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose last step replaces your look, and every Dock and the look and layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
+
 ### New
-- Turn on Full screen from edit mode's Global card to hide Android's bars and use the whole screen; the top bar moves up beside the camera.
+- Full screen is back, on edit mode's Global card: it hides Android's bars, and in the Floating style the top bar moves up beside the camera.
 - A single window now fills the screen without a border, its look running to every edge; turn on Frame a single pane in Edit mode › Workspace › Shape to keep the frame, and set Title bar position to Off to hide title bars.
-- Fold panes into tabs shows one pane at a time with the others as tabs above the Dock, with the keyboard up or down. It is off by default: turn it on from the Workspace's Shape card.
 - Fit panes, a new key for the extra keys bar, scales every pane pushed off the screen back inside its window.
 - Drag a card onto the trash can in Overview to close it.
-- Saved Workspaces and launcher restarts now start each terminal pane's program again, and Claude Code, Codex and OpenCode come back in their conversation once resume is set up (Save offers it).
 - The Dock's layout is easier to arrange: Launcher comes before Windows and panes, pick a section with its chip, an item shows its card alone, and App… finds any app by name with Linux and the launcher's own apps marked.
 - Turn the pinned apps' reflection and outline on or off in the Dock's layout.
 - Dock folders show their first three apps fanned out.
@@ -28,21 +28,27 @@ Everything pre.9 and pre.8 brought is still here, summed up under Experimental b
 - Set up Linux apps lets you choose Wayland Display, which uses less battery, and checks your graphics on the home screen after Done.
 - After switching between X11 and Wayland, the launcher offers to install whatever the new display still needs.
 - Graphics acceleration marks the way that uses less battery on your phone, at the same smoothness, once the benchmark has proved it.
-- The graphics benchmark runs on your home screen, so Linux apps in windows get the fastest graphics instead of falling back to software.
 - Per-app settings shows which settings you changed for each app, including where it opens.
-- Select text in a Linux app and middle-click to paste it into another; with a mouse, Linux apps show a text cursor over text, resize arrows at their edges and a hand over links.
+- Under Wayland Display, select text in a Linux app and middle-click to paste it into another; with a mouse, Linux apps show a text cursor over text, resize arrows at their edges and a hand over links.
 
 ### Changes
+- Unlike pre.9, a saved Workspace and a launcher restart start each terminal pane's program again, and Claude Code, Codex and OpenCode come back in their conversation once resume is set up (Save offers it).
+- Opening a saved Workspace that is already open takes you to it instead of opening a second copy.
+- Panes no longer fold into tabs when the keyboard comes up unless you turn on Fold panes into tabs on the Workspace's Shape card; with it on they fold with the keyboard up or down, the others as tabs above the Dock.
+- Under Wayland Display, Run benchmark on the Graphics acceleration page runs on your home screen, so Linux apps in windows get the fastest graphics instead of falling back to software.
 - The Dock has one design for its pinned apps: Peek glass, Lens beads and Wall strip are gone.
 - The top bar is slimmer, and the place chip beside your pinned apps is the same height as them.
 - The keyboard's handle is a thin line in its top edge, so the Dock sits closer to the keys and a floating keyboard is shorter.
-- Linux apps run smoother and leave the launcher free while they animate; those that draw with the GPU, Firefox and GTK apps among them, show straight on screen and use less power.
+- Under Wayland Display on Android 12 and later, Linux apps run smoother and leave the launcher free while they animate; apps that draw with the GPU show straight on screen and use less power, and Firefox and GTK windows cost the launcher less.
 - Menus, sheets and floating windows soften what is behind them in every Look and stand clearly above what they open over; "Thicker glass behind text" now only makes glass more solid.
 - Text on menus, pop-ups, cards, the command palette and title bars stays readable over any wallpaper and with every Look, Prism included, and follows Contrast.
 - Closing a running window, killing a process or running a palette action asks on a small card instead of covering the screen.
 - The Workspace card is now in Look, Shape, Terminal and Display tabs, like Global, and dims the settings a single window does not use.
-- Overview follows your corner radius and blurs your widgets behind it over Home too.
+- Overview follows your corner radius, and Overview and sheets over Home blur your widgets behind them.
 - Under Prism the app drawer, its search field and the keyboard wear clear glass.
+- With search at the top, the search field and Apps/Categories sit in one row, as at the bottom.
+- The highlighted search result spans the whole row, so it is easier to spot.
+- A floating window's title bar buttons open above the window instead of over its contents.
 - Switching panes with a tap leaves the keyboard down if you swiped it away; tap the pane again to bring it back.
 - Switches in edit mode are Material 3 switches.
 - Settings search finds a setting from its plural: "corners" lists Corner radius first.
@@ -50,7 +56,8 @@ Everything pre.9 and pre.8 brought is still here, summed up under Experimental b
 - btop started through root lists every process on the phone, where its root tool allows.
 
 ### Fixes
-- Installing Linux apps and desktops works on phones that use pacman packages, waits for another install instead of failing, and no longer fails with "failed retrieving file" when the package list is out of date.
+- Installing Linux apps and desktops works on phones that use pacman packages.
+- Installing Linux apps waits for another install to finish instead of failing, and no longer fails with "failed retrieving file" when the package list is out of date.
 - Setting up Linux apps, desktops and graphics no longer stops when packages can't be updated right now, and the sound and graphics add-ons are installed regardless.
 - Firefox no longer shows black and white tiles when graphics are set to Phone's OpenGL.
 - Linux apps no longer drain the battery when the X display fails to start.
@@ -58,13 +65,19 @@ Everything pre.9 and pre.8 brought is still here, summed up under Experimental b
 - Home no longer flashes black when dark mode switches or after unlocking.
 - Tapping the Termux Launcher notification opens the launcher again, and the app sorting or on-device AI notification opens Settings again.
 - Windows no longer smear the wallpaper after a swipe with the Clear or Prism look at no Blur.
-- Split panes can be dragged and resized with the keyboard up, keep their size when you go Home and come back, and no longer redraw several times entering or leaving full screen.
-- A pane pushed off the edge of its window fades away smoothly, right up to the top bar and the Dock, instead of showing an arrow; the "+n" capsule sits on the side its hidden panes are on.
+- Split panes can be dragged and resized with the keyboard up.
+- Panes keep their size when you go Home and come back, and resize once instead of several times entering or leaving full screen.
+- A pane pushed off the edge of its window fades away smoothly, right up to the top bar and the Dock, instead of showing an arrow.
+- When panes fold into tabs, the "+n" tab sits on the side its hidden panes are on.
 - Home no longer shows "Long-press to add widgets" under the wallpaper clock.
-- The command palette, terminal sheets, the sheets beside the Dock and, with Live blur off, the app drawer darken with the Wallpaper tint like the rest of the page; on a Workspace the status bar is no longer much darker than the panes at a high tint.
-- On a side Dock, the search and weather capsule wraps both buttons, the lit search stays inside its capsule, and grouped keys keep their labels and corners inside the group.
-- With search at the top, the search field and Apps/Categories sit in one row, and the highlighted result spans the whole row.
-- A floating window's title bar buttons open above the window instead of over its contents.
+- Home's Wallpaper tint no longer brightens partway through a swipe to a Workspace.
+- The command palette, terminal sheets and the sheets beside the Dock darken with the Wallpaper tint like the rest of the page.
+- With Live blur off, the app drawer's glass darkens with Home's Wallpaper tint like the rest of the page.
+- In the Floating style, the Dock, top bar and keyboard on a Workspace match your windows instead of looking darker at a high Wallpaper tint.
+- Search results in the app drawer stay readable under the Prism and Clear looks.
+- On a side Dock, the search and weather capsule wraps both buttons again instead of covering the search.
+- The lit search on a side Dock no longer spills past its capsule.
+- Keys grouped on a side Dock keep their labels and corners inside the group's capsule.
 - The Settings button on a Single screen app's pane opens that app's own settings.
 - Window tabs in the Dock keep room around their icon and number at any corner size, and a Linux app alone in its window shows its icon and name there.
 
@@ -75,13 +88,16 @@ or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). --
 These may change or be dropped before they reach a stable release.
 
 - **New in v2.0.0-pre.10**:
-  - Full screen and the top bar beside the camera (feat/full-screen). <!-- stays: P1, P2 -->
-  - A single window without a frame, and Fold panes into tabs (feat/bare-single-window, dock cascade). <!-- stays: P1, P2 -->
-  - The Overview trash can and Fit panes (feat/overview-trash, fit-panes). <!-- stays: P1, P2 -->
-  - Programs and agent conversations coming back with a saved Workspace (resume). <!-- stays: P1, P2 -->
-  - One Dock design and the reworked Dock layout editor (dock one design). <!-- stays: P1, P2 -->
+  - Full screen and the top bar beside the camera (feat/full-screen-switch). <!-- stays: P1, P2 -->
+  - A single window without a frame (feat/bare-single-window). <!-- stays: P1, P2 -->
+  - Fold panes into tabs as a switch, with the keyboard up or down (feat/fold-mode-capsules, feat/shape-card-fold-tabs). <!-- stays: P1, P2 -->
+  - The Overview trash can and Fit panes (feat/overview-trash, feat/switch-tap-fit-panes). <!-- stays: P1, P2 -->
+  - Programs and agent conversations coming back with a saved Workspace (feat/saved-workspace-resume). <!-- stays: P1, P2 -->
+  - One Dock design and the reworked Dock layout editor (ADR 0057, feat/retire-dock-designs, feat/dock-layout-card-refine). <!-- stays: P1, P2 -->
+  - The command palette in one row, in the Dock's place (feat/palette-float, feat/palette-takes-dock). <!-- stays: P1, P2 -->
   - Linux windows on their own layer, GPU buffers without a copy and the less-battery mark (ADRs 0058 to 0062). <!-- stays: P1, P2 -->
   - Set up Linux apps choosing the display and checking graphics on the home screen (feat/setup-fast-path). <!-- stays: P1, P2 -->
+  - Middle-click paste and pointer shapes in Linux apps (feat/wayland-primary-cursor). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.9**:
   - A built-in widget's own Opacity on its card in edit mode (feat/editor-widget-glass). <!-- stays: P1, P2 -->
   - Search apps from the terminal, the switch for the search prefix (feat/search-prefix-switch). <!-- stays: P1, P2 -->
@@ -101,7 +117,7 @@ These may change or be dropped before they reach a stable release.
   - The AI page with the dot face, setting-change cards and the free online assistant (ADR 0043). <!-- stays: P1, P2 -->
   - The one palette in the Dock, the drawer capsule and holding a widget to edit it in place. <!-- stays: P1, P2 -->
   - launcherctl config and the settings file (ADR 0041). <!-- stays: P1, P2 -->
-  - Saved Workspaces: panes, layout, working directories and Linux apps come back; terminal panes open as fresh shells in their folders (#431). <!-- stays: P1, P2 -->
+  - Saved Workspaces: panes, layout, working directories, Linux apps and each pane's program come back (#431, feat/saved-workspace-resume). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.7**:
   - Send to AI: make a moving wallpaper from a photo with any AI chat, from a notification. <!-- stays: P1, P2 -->
   - A GPU load stat, and greyed stats that say what they need. <!-- stays: P1, P2 -->
