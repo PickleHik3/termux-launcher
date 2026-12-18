@@ -40,7 +40,6 @@ public final class SideRowViews {
                 return part == Part.ROW ? R.id.apps_bar_az_row
                     : part == Part.BOTTOM_HOST ? R.id.apps_bar_az_host : R.id.place_az_bar_host;
             case EXTRA_KEYS:
-                if (side == Side.HOME) return part == Part.ROW ? R.id.home_pill_layer : 0;
                 return part == Part.ROW ? R.id.terminal_toolbar_view_pager
                     : part == Part.BOTTOM_HOST ? R.id.terminal_toolbar_host
                     : R.id.place_extra_keys_host;
