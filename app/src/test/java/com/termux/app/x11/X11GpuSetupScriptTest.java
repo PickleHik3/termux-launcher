@@ -176,11 +176,12 @@ public class X11GpuSetupScriptTest {
         int b = s.indexOf("\n}\n", a) + 3;
         File dir = Files.createTempDirectory("lc").toFile();
         File sh = new File(dir, "run.sh");
-        // The check itself is replaced: reaching it means the way would be checked (and could be marked).
+        // Reaching the check's first step (its label, on stderr: the caller captures stdout) means the
+        // way would be checked and could be marked.
         Files.write(sh.toPath(), ("set -uo pipefail\nLENT_ONLY=0\n"
             + "declare -A W_STATUS=([virgl]=ok [turnip-zink]=ok) X_STATUS=([virgl]=ok [turnip-zink]=ok)"
             + " ROUTE_FAIL=([virgl]=1 [turnip-zink]=0) HELPER=()\n"
-            + "lent_label() { echo \"checked:$1\"; exit 0; }\n" + s.substring(a, b)
+            + "lent_label() { echo \"checked:$1\" >&2; }\n" + s.substring(a, b)
             + "lent_check virgl; echo skipped:virgl\n").getBytes(StandardCharsets.UTF_8));
         Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
