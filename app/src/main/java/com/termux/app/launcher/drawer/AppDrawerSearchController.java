@@ -316,8 +316,22 @@ public final class AppDrawerSearchController
                 handleKeyCode(value.getKeyevent());
                 return true;
             case Event:
-                if (value.getEvent() == KeyValue.Event.ACTION) commit();
-                return true;
+                switch (value.getEvent()) {
+                    case ACTION:
+                        commit();
+                        return true;
+                    case SWITCH_FORWARD:
+                    case SWITCH_BACKWARD:
+                    case SWITCH_TEXT:
+                    case SWITCH_NUMERIC:
+                    case SWITCH_GREEKMATH:
+                    case CAPS_LOCK:
+                        // Layout switches only change the keyboard and type nothing into the
+                        // shell behind the drawer: let the keyboard handle them.
+                        return false;
+                    default:
+                        return true;
+                }
             case Slider:
                 switch (value.getSlider()) {
                     case Cursor_left:
