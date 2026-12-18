@@ -21,13 +21,13 @@ import java.util.TimeZone;
 
 /**
  * The "Recent exits" section of the exported report: the last few times Android ended this
- * package's processes, and for a "not responding" exit the main thread's stack, so a freeze can be
- * placed in code without a debugger. Read from the system's exit records (API 30+).
+ * package's processes, and for a "not responding" exit the main and render threads' stacks, so a
+ * freeze can be placed in code without a debugger. Read from the system's exit records (API 30+).
  *
  * <p>Privacy: a trace holds only stack frames (class and method names, lock owners; a native frame
- * names its library's path). Only the header lines and the {@code "main"} thread's block are kept;
- * no other thread and no intent is copied. Nothing is sent anywhere: the text joins the report the
- * user chooses to export.
+ * names its library's path). Only the header lines and the {@code "main"} and {@code "RenderThread"}
+ * blocks are kept; no other thread and no intent is copied. Nothing is sent anywhere: the text
+ * joins the report the user chooses to export.
  *
  * <p>Reading a trace can take a few hundred KB, so call {@link #section} where the export already
  * does its slow work (a worker thread), never on the main thread.
@@ -45,7 +45,7 @@ public final class ExitRecords {
     static final int RECORD_WINDOW = 30;
     /** ANR traces kept, newest first. */
     static final int MAX_ANR_TRACES = 2;
-    /** Cap on the text kept for one trace's main thread block. */
+    /** Cap on the text kept for one thread block of a trace. */
     static final int MAX_BLOCK_CHARS = 16 * 1024;
     /** Cap on the bytes read from one trace stream, so a huge dump cannot fill memory. */
     static final int MAX_TRACE_READ_CHARS = 1024 * 1024;
@@ -243,29 +243,40 @@ public final class ExitRecords {
 
     /**
      * A trace's header lines (the {@code ----- pid} line, {@code Cmd line}, {@code Subject}) from
-     * before the main thread, then the {@code "main"} thread's block, capped at
-     * {@link #MAX_BLOCK_CHARS} with a note when cut. Other threads are left out. Ends in a newline.
+     * the process's part, then the {@code "main"} thread's block, then the {@code "RenderThread"}
+     * block: a main thread stuck in {@code drawFrame} or {@code setStopped} is waiting on the render
+     * thread, and only that thread's stack says on what. Each block is capped at
+     * {@link #MAX_BLOCK_CHARS} with a note when cut. Other threads and other processes' parts are
+     * left out. Ends in a newline.
      */
     @NonNull
     static String traceSummary(@Nullable String trace) {
         if (trace == null || trace.trim().isEmpty()) return "trace is empty\n";
         String[] lines = trace.split("\r?\n", -1);
         StringBuilder out = new StringBuilder();
-        int mainAt = -1;
+        int mainAt = -1, renderAt = -1;
         boolean sawPid = false, sawCmd = false, sawSubject = false;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
-            if (line.startsWith("\"main\"")) { mainAt = i; break; }
-            // One process's part ends here: a later "main" would be another process's.
+            // One process's part ends here: a later thread would be another process's.
             if (sawPid && line.startsWith("----- end ")) break;
-            if (!sawPid && line.startsWith("----- pid ")) { sawPid = true; out.append(line).append('\n'); }
-            else if (!sawCmd && line.startsWith("Cmd line")) { sawCmd = true; out.append(line).append('\n'); }
-            else if (!sawSubject && line.startsWith("Subject")) { sawSubject = true; out.append(line).append('\n'); }
+            if (line.startsWith("\"main\"")) { if (mainAt < 0) mainAt = i; }
+            else if (line.startsWith("\"RenderThread\"")) { if (renderAt < 0) renderAt = i; }
+            else if (!sawPid && line.startsWith("----- pid ")) { sawPid = true; out.append(line).append('\n'); }
+            else if (mainAt < 0 && !sawCmd && line.startsWith("Cmd line")) { sawCmd = true; out.append(line).append('\n'); }
+            else if (mainAt < 0 && !sawSubject && line.startsWith("Subject")) { sawSubject = true; out.append(line).append('\n'); }
         }
         if (mainAt < 0) return out.append("no main thread block in the trace\n").toString();
+        appendBlock(out, lines, mainAt, "main thread");
+        if (renderAt >= 0) appendBlock(out, lines, renderAt, "RenderThread");
+        return out.toString();
+    }
+
+    /** The thread block starting at {@code from}, to the next blank line, capped at {@link #MAX_BLOCK_CHARS}. */
+    private static void appendBlock(@NonNull StringBuilder out, @NonNull String[] lines, int from, @NonNull String name) {
         StringBuilder block = new StringBuilder();
         boolean cut = false;
-        for (int i = mainAt; i < lines.length && !lines[i].trim().isEmpty(); i++) {
+        for (int i = from; i < lines.length && !lines[i].trim().isEmpty(); i++) {
             if (block.length() + lines[i].length() + 1 > MAX_BLOCK_CHARS) {
                 int room = MAX_BLOCK_CHARS - block.length();
                 if (room > 0) block.append(lines[i], 0, Math.min(room, lines[i].length()));
@@ -276,7 +287,6 @@ public final class ExitRecords {
         }
         out.append(block);
         if (block.length() == 0 || block.charAt(block.length() - 1) != '\n') out.append('\n');
-        if (cut) out.append("[main thread block cut at 16 KB]\n");
-        return out.toString();
+        if (cut) out.append("[").append(name).append(" block cut at 16 KB]\n");
     }
 }
