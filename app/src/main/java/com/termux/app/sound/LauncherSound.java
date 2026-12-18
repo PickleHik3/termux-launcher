@@ -356,7 +356,7 @@ public final class LauncherSound {
             Logger.logInfo(LOG_TAG, "Using the user's own sound setup"
                 + (userFiles.isEmpty() ? " (a server they started)" : " (" + userFiles + ")"));
             userSetup = true;
-            userServerAside = userFiles.isEmpty();
+            userServerAside = userServer;
             synchronized (files) {
                 removeDropIns();
             }
