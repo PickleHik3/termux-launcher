@@ -542,6 +542,46 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * Pong 12-19: closing the keyboard over a Workspace, the panes stood at the keyboard-up room
+     * over bare wallpaper while the keys fell, and grew only once they had landed. Above a row
+     * the Workspaces end on the bar's room; a keyboard on its way down counts at the rest it is
+     * going to there too, so they take the room back as it starts to fall.
+     */
+    @Test public void aKeyboardGoingDownGivesTheWorkspacesAboveARowTheirRoomAsItStartsToFall() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        lay(host);
+        layout.sync();
+        lay(host);
+        int keyboardUp = workspaces.getHeight();
+
+        // The move begins: still shown, on its way down.
+        keyboard.headingUp = false;
+        layout.sync();
+        lay(host);
+        assertEquals("the Workspaces stand where the keyboard is going", keyboardUp + 600,
+            workspaces.getHeight());
+
+        // It lands: nothing moves again.
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        assertEquals("the landing resizes nothing", keyboardUp + 600, workspaces.getHeight());
+    }
+
+    /**
      * Review of 515013b04f: a keyboard turned round on its way down never stops counting as up,
      * so only the move's frames can tell the Workspaces it is coming back. They stand on it again.
      */

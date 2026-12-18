@@ -986,6 +986,12 @@ public final class ControlBarLayout {
             restTranslationPx(), gapPx);
     }
 
+    /** {@link #settledBottomPx} at the rest a launcher keyboard on its way down is going to. */
+    private int downRestBottomPx(int gapPx) {
+        return ControlBarPlacement.settledBottomPx(floorPx(), stackRestPx(false),
+            com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), gapPx);
+    }
+
     /**
      * What the bar stands over at the stack's rest, above the screen's bottom: the stack, else
      * Android's navigation. A launcher keyboard on its way down counts at the rest it is going to:
@@ -1199,7 +1205,11 @@ public final class ControlBarLayout {
         mRestRoomPx = height;
         if (workspacesHeld()) return;
         int side = marginPx();
-        int bottom = settledBottomPx(marginPx());
+        // A launcher keyboard on its way down counts at the rest it is going to, as the stack's
+        // own stand does (stoodOnPx): the Workspaces take the room it gives back as it starts to
+        // fall, under its keys, and are cut at its top while it falls (SlideFloor). Laid out at its
+        // up rest they stood short over bare wallpaper until it landed (pong 12-19).
+        int bottom = keyboardGoingDown() ? downRestBottomPx(marginPx()) : settledBottomPx(marginPx());
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
             && params.rightMargin == side) return;
         params.height = height;
