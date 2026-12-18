@@ -120,6 +120,9 @@ public final class FieldIntake implements TerminalKeyEventHandler.KeyValueInterc
         // like Ctrl+V still names the letter it was struck on.
         int unicode = event.getUnicodeChar(event.getMetaState()
             & ~(KeyEvent.META_CTRL_MASK | KeyEvent.META_ALT_MASK | KeyEvent.META_META_MASK));
+        // Meta+letter is a system or app shortcut (Cmd+V on a Mac layout), never text or a field
+        // edit: spent, not typed.
+        if (unicode >= ' ' && event.isMetaPressed()) return true;
         KeyValue value = unicode >= ' '
             ? textValue(unicode)
             : KeyValue.keyeventKey("", keyCode, 0);

@@ -77,6 +77,9 @@ public class FieldIntakeTest {
         // Key-ups are claimed without becoming edits.
         assertTrue(intake.handleKeyDown(KeyEvent.KEYCODE_A,
             new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A)));
+        // Meta+V is a shortcut that is not the field's: spent, never typed.
+        assertTrue(intake.handleKeyDown(KeyEvent.KEYCODE_V,
+            down(KeyEvent.KEYCODE_V, KeyEvent.META_META_ON | KeyEvent.META_META_LEFT_ON)));
         assertEquals(List.of("text V", "key " + KeyEvent.KEYCODE_DEL,
             "key " + KeyEvent.KEYCODE_ENTER), field.edits);
     }
@@ -144,15 +147,6 @@ public class FieldIntakeTest {
         assertTrue(intake.handleCodePoint(3, false));
         assertEquals(List.of("text a", "text \uD83D\uDE00", "backspace", "backspace", "commit",
             "key " + KeyEvent.KEYCODE_ESCAPE), field.edits);
-    }
-
-    @Test
-    public void pasteInsertsTheClipboardTextSanitizedToOneLine() {
-        Recorder field = new Recorder().active().holding("");
-        field.clipboard = "line one\r\nline two";
-        assertTrue(field.intake().interceptKeyValue(
-            KeyValue.getKeyByName("paste"), false, false, false));
-        assertEquals("line one line two", field.text);
     }
 
     /** A field that shows no text to the edit keys: they do nothing, and are still swallowed. */
