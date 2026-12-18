@@ -1,0 +1,33 @@
+name: Nightly unit tests
+
+# Starts v2-redesign's Unit tests workflow (.github/workflows/unit_tests.yml there) once a night.
+# GitHub runs a schedule only from the default branch, so the start lives here while the suite
+# runs on v2-redesign, its result tied to that branch's head commit (scripts/unit-tests-status.sh
+# reads it by commit). A night whose head was already tested starts nothing.
+on:
+  schedule:
+    - cron: '0 1 * * *' # 04:00 in Kuwait
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the suite on v2-redesign unless its head was already tested
+        run: |
+          head=$(gh api "repos/$GH_REPO/branches/v2-redesign" --jq .commit.sha)
+          tested=$(gh run list --workflow unit_tests.yml --commit "$head" --limit 10 \
+            --json conclusion --jq 'map(select(.conclusion != "cancelled")) | length')
+          if [ "$tested" -gt 0 ]; then
+            echo "v2-redesign $head was already tested."
+          else
+            gh workflow run unit_tests.yml --ref v2-redesign
+            echo "Started the unit tests on v2-redesign $head."
+          fi
