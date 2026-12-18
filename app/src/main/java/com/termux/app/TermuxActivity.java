@@ -38465,9 +38465,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public Drawable cardGlass(@NonNull View anchor, float radiusPx) {
             // Off Trmx the palette wears v1's glass. Under it the palette floats on a card of its
-            // own over terminals and widgets: a raised sheet on the stored frame.
+            // own over terminals and widgets: a raised sheet, Live where the glass service grants
+            // it (the Live glass switch), as Overview and the held mark's menu are.
             if (mTilingDesktop == null) return null;
-            return trmxFramedSheetGlass(radiusPx, anchor);
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
         }
 
         @Override public void releaseCardGlass(@NonNull View anchor) {
@@ -38603,7 +38604,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * {@link #trmxGlass} for a sheet that stands on the stored wallpaper frame, never Live (a
-     * surface a layer above the rest: the tip card, the command palette, the Trmx key's hint card,
+     * surface a layer above the rest: the tip card, the Trmx key's hint card,
      * the Dock's quick reply and A-Z list): the sheets' raised glass, its floor with Thicker glass.
      */
     @Nullable

@@ -342,7 +342,7 @@ final class HomeFolderPopup {
                 return;
             }
             dismiss();
-            LauncherAppLauncher.launchEntry(v.getContext(), launch);
+            LauncherAppLauncher.launchEntryCounted(v.getContext(), launch);
         });
         if (!locked) {
             cell.setOnLongClickListener(v -> {

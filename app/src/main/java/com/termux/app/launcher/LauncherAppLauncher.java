@@ -184,6 +184,19 @@ public final class LauncherAppLauncher {
         return launchEntry(context, entry);
     }
 
+    /**
+     * {@link #launchEntry}, counted in the launcher's usage ({@link
+     * com.termux.app.launcher.data.LauncherUsageStatsStore}) when it opens: for a tap that does no
+     * bookkeeping of its own (a Home icon or folder, the Display's empty place), so every launch
+     * shapes the most-used apps.
+     */
+    public static boolean launchEntryCounted(@NonNull Context context, @NonNull LauncherAppEntry entry) {
+        if (!launchEntry(context, entry)) return false;
+        com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(context)
+            .recordLaunch(entry.appRef.stableId());
+        return true;
+    }
+
     public static boolean launchEntry(@NonNull Context context, @NonNull LauncherAppEntry entry) {
         if (entry.appRef.packageName.startsWith("injected.test")) {
             return false;
