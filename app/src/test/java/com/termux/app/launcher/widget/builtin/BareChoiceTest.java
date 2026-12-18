@@ -234,4 +234,27 @@ public class BareChoiceTest {
             assertFalse(kind + " is not Bare until chosen", card.isBare());
         }
     }
+
+    /**
+     * A light page over a dark patch: the measured inks land pale. What the kinds lay on or
+     * under that ink (the Media disc's glyph, a reply composer, a ring toned against the card)
+     * must follow the wallpaper, not the light card Bare never draws.
+     */
+    @Test
+    public void aBareStyleWhoseInkFlipsKeepsItsGroundsAndDiscReadable() {
+        BuiltinWidgetStyle day = dayStyle();
+        int ground = 0xFF15171A;
+        OnGlass.Resolution answer = OnGlass.resolveBareWidget(ground, day.onSurfaceVariant,
+            OnGlass.TARGET_BODY_TEXT, day.primary, OnGlass.TARGET_LARGE_TEXT, day.card, false);
+        int ink = OnGlass.bareInk(answer, day.onSurface, OnGlass.TARGET_BODY_TEXT, false);
+        int primary = OnGlass.bareInk(answer, day.primary, OnGlass.TARGET_LARGE_TEXT, false);
+        BuiltinWidgetStyle bare = day.bare(ink, ink, primary, day.warm, answer.surface);
+        assertTrue("the ink flipped pale", OnGlass.ratio(ink, ground) >= OnGlass.TARGET_BODY_TEXT);
+        assertTrue("the disc's glyph reads on the measured primary",
+            OnGlass.ratio(bare.onPrimary, bare.primary) >= OnGlass.TARGET_LARGE_TEXT);
+        assertTrue("text reads on a container",
+            OnGlass.ratio(bare.onSurface, bare.containerHigh) >= OnGlass.TARGET_BODY_TEXT);
+        assertTrue("what the ink is toned against is the wallpaper, not the light card",
+            OnGlass.ratio(bare.onSurface, bare.card) >= OnGlass.TARGET_BODY_TEXT);
+    }
 }

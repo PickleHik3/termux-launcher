@@ -203,10 +203,16 @@ public final class BuiltinWidgetStyle {
         nerd = src.nerd;
     }
 
-    /** {@code src} drawn Bare: every role kept but the four inks measured on the wallpaper. */
+    /**
+     * {@code src} drawn Bare: the four inks measured on the wallpaper, and the grounds a widget
+     * tones against or lays a row on taken from that wallpaper ({@code ground}), not from a card
+     * Bare never draws. The measured inks may land on the other side from the theme's (a light
+     * page over a dark patch): the containers then follow the ink's side, and {@code onPrimary}
+     * is whichever of the theme's two primary inks reads on the measured primary.
+     */
     private BuiltinWidgetStyle(@NonNull BuiltinWidgetStyle src, @ColorInt int onSurface,
                                @ColorInt int onSurfaceVariant, @ColorInt int primary,
-                               @ColorInt int warm) {
+                               @ColorInt int warm, @ColorInt int ground) {
         numeralsChoice = src.numeralsChoice;
         glass = false;
         bare = true;
@@ -215,15 +221,21 @@ public final class BuiltinWidgetStyle {
         density = src.density;
         cornerRadiusPx = src.cornerRadiusPx;
         barRadiusPx = src.barRadiusPx;
-        card = src.card;
-        container = src.container;
-        containerHigh = src.containerHigh;
+        card = ColorUtils.setAlphaComponent(ground, 255);
+        // The measured ink holds its contrast on the wallpaper with little to spare, so a
+        // container on the ink's other side is moved away from it, never toward it.
+        boolean flipped = isPale(onSurface) != isPale(src.onSurface);
+        int away = isPale(onSurface) ? 0xFF000000 : 0xFFFFFFFF;
+        container = flipped ? ColorUtils.blendARGB(card, away, BARE_CONTAINER_DEPTH)
+            : src.container;
+        containerHigh = flipped ? ColorUtils.blendARGB(card, away, BARE_CONTAINER_HIGH_DEPTH)
+            : src.containerHigh;
         this.onSurface = onSurface;
         this.onSurfaceVariant = onSurfaceVariant;
         outlineVariant = src.outlineVariant;
         outline = src.outline;
         this.primary = primary;
-        onPrimary = src.onPrimary;
+        onPrimary = strongerOn(primary, src.onPrimary, src.onPrimaryContainer);
         primaryContainer = src.primaryContainer;
         onPrimaryContainer = src.onPrimaryContainer;
         tertiaryContainer = src.tertiaryContainer;
@@ -412,16 +424,33 @@ public final class BuiltinWidgetStyle {
      * nothing again.
      */
     @NonNull public BuiltinWidgetStyle bare(@ColorInt int onSurface, @ColorInt int onSurfaceVariant,
-                                            @ColorInt int primary, @ColorInt int warm) {
+                                            @ColorInt int primary, @ColorInt int warm,
+                                            @ColorInt int ground) {
         BuiltinWidgetStyle cached = bareCache;
         if (cached != null && cached.onSurface == onSurface
             && cached.onSurfaceVariant == onSurfaceVariant && cached.primary == primary
-            && cached.warm == warm) {
+            && cached.warm == warm && cached.card == ColorUtils.setAlphaComponent(ground, 255)) {
             return cached;
         }
-        cached = new BuiltinWidgetStyle(this, onSurface, onSurfaceVariant, primary, warm);
+        cached = new BuiltinWidgetStyle(this, onSurface, onSurfaceVariant, primary, warm, ground);
         bareCache = cached;
         return cached;
+    }
+
+    /** How far a flipped Bare container sits from the wallpaper's ground, away from the ink. */
+    private static final float BARE_CONTAINER_DEPTH = 0.25f;
+    private static final float BARE_CONTAINER_HIGH_DEPTH = 0.4f;
+
+    /** Whether {@code color} is the pale side (it reads on a dark ground). */
+    private static boolean isPale(@ColorInt int color) {
+        return ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(color, 255)) > 0.18;
+    }
+
+    /** Whichever of {@code a} and {@code b} holds more contrast on {@code ground}. */
+    @ColorInt static int strongerOn(@ColorInt int ground, @ColorInt int a, @ColorInt int b) {
+        int opaque = ColorUtils.setAlphaComponent(ground, 255);
+        return ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(a, 255), opaque)
+            >= ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(b, 255), opaque) ? a : b;
     }
 
     public int dp(float value) { return Math.round(value * density); }
