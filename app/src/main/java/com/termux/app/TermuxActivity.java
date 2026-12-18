@@ -18915,6 +18915,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBar.onDockAct(com.termux.app.controlbar.dock.DockAct.action(toolId), false);
                 return;
             }
+            // Close pane asks first while a program runs, as the Dock's Close pane does.
+            if (toolId != null && com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
+                com.termux.shared.termux.tools.ToolAliases.canonical(toolId))) {
+                TerminalView active = getTerminalView();
+                TerminalSession session = active == null ? null : active.getCurrentSession();
+                if (session != null) {
+                    confirmCloseShell(session, null, session::finishIfRunning);
+                    return;
+                }
+            }
             if (mTermuxTerminalViewClient != null)
                 mTermuxTerminalViewClient.runLauncherTool(toolId);
         }
