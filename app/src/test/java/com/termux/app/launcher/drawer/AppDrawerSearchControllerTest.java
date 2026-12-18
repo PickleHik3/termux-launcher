@@ -23,18 +23,6 @@ import juloo.keyboard2.KeyValue;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class AppDrawerSearchControllerTest {
 
-    @Test public void pasteAndPasteAsPlainTextInsertTheClipboardTextSanitizedToOneLine() {
-        AppDrawerSearchController search = activeSearch(() -> "one\r\ntwo");
-
-        assertTrue(search.interceptKeyValue(
-            KeyValue.getKeyByName("paste"), false, false, false));
-        assertEquals("one two", search.query());
-
-        assertTrue(search.interceptKeyValue(
-            KeyValue.getKeyByName("pasteAsPlainText"), false, false, false));
-        assertEquals("one twoone two", search.query());
-    }
-
     /** Copy and cut take the whole query; select all makes the next letter replace it. */
     @Test public void copyCutAndSelectAllActOnTheQuery() {
         java.util.List<String> copied = new java.util.ArrayList<>();

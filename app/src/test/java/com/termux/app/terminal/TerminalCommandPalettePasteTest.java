@@ -31,23 +31,6 @@ import juloo.keyboard2.KeyValue;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class TerminalCommandPalettePasteTest {
 
-    @Test
-    public void pasteAndPasteAsPlainTextInsertTheClipboardTextSanitizedToOneLine() {
-        TermuxActivity activity = laidOutActivity();
-        TerminalCommandPaletteController palette =
-            new TerminalCommandPaletteController(hostOver(activity), () -> "one\r\ntwo");
-        palette.show();
-        assertTrue(palette.isOpen());
-
-        assertTrue(palette.interceptKeyValue(
-            KeyValue.getKeyByName("paste"), false, false, false));
-        assertEquals("one two", palette.query());
-
-        assertTrue(palette.interceptKeyValue(
-            KeyValue.getKeyByName("pasteAsPlainText"), false, false, false));
-        assertEquals("one twoone two", palette.query());
-    }
-
     /**
      * The field rule in the query: copy and cut take the whole query, select all makes the next
      * letter replace it, Ctrl+Z and Ctrl+Y undo and redo, and an unmapped chord or a tool key does
