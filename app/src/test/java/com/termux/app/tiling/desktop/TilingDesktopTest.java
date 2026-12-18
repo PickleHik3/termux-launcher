@@ -6766,9 +6766,10 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        service.register(new com.termux.app.glass.GlassEntry(
-            com.termux.app.chrome.TrmxGlassWear.paneElement(2), frame(desktop, 2),
-            com.termux.app.glass.GlassKind.LIVE, com.termux.app.glass.GlassEntry.PRIORITY_FLOAT), null);
+        // The Float's window glass, as its pane's wear names it.
+        service.named(com.termux.app.chrome.TrmxGlassWear.paneElement(2), frame(desktop, 2),
+            com.termux.app.window.WindowLayer.PAGES, com.termux.app.glass.GlassEntry.PRIORITY_FLOAT)
+            .want(com.termux.app.glass.GlassKind.LIVE, null);
         assertTrue("the Float in front holds its area", service.effectAreaPx() > 0L);
         return desktop;
     }

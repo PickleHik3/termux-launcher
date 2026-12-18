@@ -370,7 +370,7 @@ public final class BackdropLayers {
      * ({@code recordedGround} against {@code ground}), or it stands elsewhere off the wall
      * ({@code offWallDisplaced}), or a live scene was out then and is not now, or the other way,
      * or what recordings leave out changed since ({@code sameSkips} false,
-     * {@link BackdropRecording#generation}): a Linux window back on its view from its own layer is
+     * {@link com.termux.app.glass.BackdropRecording#generation}): a Linux window back on its view from its own layer is
      * a hole in a recording made while it was away.
      *
      * <p>The scene counts because what a container beneath draws in a recording turns on it

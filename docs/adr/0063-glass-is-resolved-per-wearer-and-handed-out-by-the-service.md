@@ -1,5 +1,5 @@
 ---
-status: accepted (§1's per-wearer answer built; §2's join built for the frame followers, which take their place from their owner's wearer; the rest of the service's routing not yet)
+status: accepted (§1's per-wearer answer built; §2's join built: every glass but a window's takes a place from the service by its view and seat, and what a window's recordings leave out is the window's service's; window glass keeps its pane's name, as its routes come before it)
 date: 2026-12-18
 amends: 0029 §1 (an entry names its wearer, not an element and a priority; the service hands out the picture with the grant) and §2 (Compositor is a granted kind with no picture)
 ---

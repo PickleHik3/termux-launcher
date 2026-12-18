@@ -139,6 +139,15 @@ public final class GlassService {
         return tag instanceof GlassService ? (GlassService) tag : null;
     }
 
+    /** What this window's glass recordings leave out. */
+    @NonNull private final BackdropRecording mRecording = new BackdropRecording();
+
+    /** What this window's glass recordings leave out: its SurfaceViews and the views left out. */
+    @NonNull
+    public BackdropRecording recording() {
+        return mRecording;
+    }
+
     /** {@code frames} runs the commit as its last step; null for a service without a window. */
     public GlassService(@Nullable FramePipeline frames) {
         mFrames = frames;
@@ -169,7 +178,7 @@ public final class GlassService {
      * when the source's picture is not a {@code type}.
      */
     @Nullable
-    public <P> P livePicture(@NonNull String element, float radiusPx, @NonNull Class<P> type) {
+    <P> P livePicture(@NonNull String element, float radiusPx, @NonNull Class<P> type) {
         GlassEntry entry = mRegistry.entry(element);
         if (entry == null) return null;
         LiveSource source = mLiveSource;
@@ -333,7 +342,7 @@ public final class GlassService {
      * Registering the same element and view again only takes the new {@code redress}.
      */
     @Nullable
-    public GlassKind register(@NonNull GlassEntry entry, @Nullable Redress redress) {
+    GlassKind register(@NonNull GlassEntry entry, @Nullable Redress redress) {
         GlassEntry held = mRegistry.entry(entry.element);
         if (held != null) {
             if (held.view != entry.view) return null;
@@ -356,7 +365,7 @@ public final class GlassService {
      * here from the views' places, never per frame; a surface that registers meanwhile is tested
      * as it comes.
      */
-    public void cover(@NonNull String element, @NonNull android.graphics.Rect windowRect) {
+    void cover(@NonNull String element, @NonNull android.graphics.Rect windowRect) {
         if (mRegistry.entry(element) == null || windowRect.isEmpty()) {
             uncover(element);
             return;
@@ -373,7 +382,7 @@ public final class GlassService {
     }
 
     /** {@code element}'s sheet left its rest: every surface it covered may hold Live again. */
-    public void uncover(@NonNull String element) {
+    void uncover(@NonNull String element) {
         if (!element.equals(mCoverElement)) return;
         mCoverElement = null;
         mCover.setEmpty();
@@ -397,13 +406,13 @@ public final class GlassService {
 
     /** The kind {@code element} holds when {@code view} registered it; null otherwise. */
     @Nullable
-    public GlassKind grantedTo(@NonNull String element, @NonNull Object view) {
+    GlassKind grantedTo(@NonNull String element, @NonNull Object view) {
         GlassEntry held = mRegistry.entry(element);
         return held == null || held.view != view ? null : mRegistry.granted(element);
     }
 
     /** Takes {@code element}'s entry out; a Live slot it held goes to the best surface waiting. */
-    public void unregister(@NonNull String element) {
+    void unregister(@NonNull String element) {
         if (!mRegistry.unregister(element)) return;
         // The covering sheet going lets everything it covered back.
         if (element.equals(mCoverElement)) {
@@ -495,12 +504,14 @@ public final class GlassService {
 
     /** The entry of {@code element}; null when it has none. */
     @Nullable
+    @androidx.annotation.VisibleForTesting
     public GlassEntry entry(@NonNull String element) {
         return mRegistry.entry(element);
     }
 
     /** The kind granted to {@code element}; null when it has no entry. */
     @Nullable
+    @androidx.annotation.VisibleForTesting
     public GlassKind granted(@NonNull String element) {
         return mRegistry.granted(element);
     }
@@ -586,6 +597,7 @@ public final class GlassService {
     }
 
     /** How many surfaces are registered. */
+    @androidx.annotation.VisibleForTesting
     public int size() {
         return mRegistry.size();
     }

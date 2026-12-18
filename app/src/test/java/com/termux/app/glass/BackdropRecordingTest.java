@@ -1,4 +1,4 @@
-package com.termux.app.chrome;
+package com.termux.app.glass;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -15,27 +15,29 @@ import org.robolectric.RuntimeEnvironment;
 @RunWith(RobolectricTestRunner.class)
 public class BackdropRecordingTest {
 
+    private final BackdropRecording recording = new BackdropRecording();
+
     @Test
     public void surfaceViewsAreNeverRecorded() {
         Context context = RuntimeEnvironment.getApplication();
-        assertFalse(BackdropRecording.mayRecord(new SurfaceView(context)));
-        assertFalse(BackdropRecording.mayRecord(new SurfaceView(context) {}));
-        assertTrue(BackdropRecording.mayRecord(new View(context)));
+        assertFalse(recording.mayRecord(new SurfaceView(context)));
+        assertFalse(recording.mayRecord(new SurfaceView(context) {}));
+        assertTrue(recording.mayRecord(new View(context)));
     }
 
     @Test
     public void onlyInsideARecordingAreSurfaceViewsSkipped() {
         Context context = RuntimeEnvironment.getApplication();
         SurfaceView surface = new SurfaceView(context);
-        assertFalse(BackdropRecording.skips(surface));
-        BackdropRecording.begin();
+        assertFalse(recording.skips(surface));
+        recording.begin();
         try {
-            assertTrue(BackdropRecording.skips(surface));
-            assertFalse(BackdropRecording.skips(new View(context)));
+            assertTrue(recording.skips(surface));
+            assertFalse(recording.skips(new View(context)));
         } finally {
-            BackdropRecording.end();
+            recording.end();
         }
-        assertFalse(BackdropRecording.skips(surface));
+        assertFalse(recording.skips(surface));
     }
 
     @Test
@@ -48,16 +50,16 @@ public class BackdropRecordingTest {
         outer.addView(inner);
         outer.addView(other);
         inner.addView(surface);
-        assertFalse(BackdropRecording.holdsSurface(inner));
-        BackdropRecording.register(surface);
+        assertFalse(recording.holdsSurface(inner));
+        recording.register(surface);
         try {
-            assertTrue(BackdropRecording.holdsSurface(inner));
-            assertTrue(BackdropRecording.holdsSurface(outer));
-            assertFalse(BackdropRecording.holdsSurface(other));
+            assertTrue(recording.holdsSurface(inner));
+            assertTrue(recording.holdsSurface(outer));
+            assertFalse(recording.holdsSurface(other));
         } finally {
-            BackdropRecording.unregister(surface);
+            recording.unregister(surface);
         }
-        assertFalse(BackdropRecording.holdsSurface(inner));
+        assertFalse(recording.holdsSurface(inner));
     }
 
     /**
@@ -85,15 +87,15 @@ public class BackdropRecordingTest {
             android.graphics.Bitmap.createBitmap(100, 100, android.graphics.Bitmap.Config.ARGB_8888));
 
         // Unregistered, the page draws as it always did: the surface with it.
-        BackdropRecording.drawWhole(canvas, page);
+        recording.drawWhole(canvas, page);
         assertTrue("before: " + surface.draws + "," + label.draws + "," + beside.draws,
             surface.draws == 1 && label.draws == 1 && beside.draws == 1);
 
-        BackdropRecording.register(surface);
+        recording.register(surface);
         try {
-            BackdropRecording.drawWhole(canvas, page);
+            recording.drawWhole(canvas, page);
         } finally {
-            BackdropRecording.unregister(surface);
+            recording.unregister(surface);
         }
         assertTrue("the surface is left out", surface.draws == 1);
         assertTrue("its siblings still draw", label.draws == 2);
@@ -134,22 +136,22 @@ public class BackdropRecordingTest {
         android.widget.FrameLayout ground = new android.widget.FrameLayout(context);
         View frost = new View(context);
         ground.addView(frost);
-        assertTrue(BackdropRecording.mayRecord(frost));
-        assertFalse(BackdropRecording.holdsSurface(ground));
-        BackdropRecording.leaveOut(frost);
+        assertTrue(recording.mayRecord(frost));
+        assertFalse(recording.holdsSurface(ground));
+        recording.leaveOut(frost);
         try {
-            assertFalse(BackdropRecording.mayRecord(frost));
-            assertTrue(BackdropRecording.holdsSurface(ground));
-            BackdropRecording.begin();
+            assertFalse(recording.mayRecord(frost));
+            assertTrue(recording.holdsSurface(ground));
+            recording.begin();
             try {
-                assertTrue(BackdropRecording.skips(frost));
+                assertTrue(recording.skips(frost));
             } finally {
-                BackdropRecording.end();
+                recording.end();
             }
         } finally {
-            BackdropRecording.keepIn(frost);
+            recording.keepIn(frost);
         }
-        assertTrue(BackdropRecording.mayRecord(frost));
-        assertFalse(BackdropRecording.holdsSurface(ground));
+        assertTrue(recording.mayRecord(frost));
+        assertFalse(recording.holdsSurface(ground));
     }
 }

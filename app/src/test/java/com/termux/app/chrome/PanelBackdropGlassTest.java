@@ -81,11 +81,12 @@ public class PanelBackdropGlassTest {
         View slab = new View(activity);
         root.addView(slab);
         String element = "widget" + n;
-        glass.register(new GlassEntry(element, slab, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET),
+        glass.declare(element, java.util.Collections.singletonList(new GlassEntry(element, slab,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null,
             kind -> {
                 redressed.add(element + "=" + kind);
                 if (kind != GlassKind.LIVE) recorder.detach(slab);
-            });
+            })), false);
         if (glass.granted(element) == GlassKind.LIVE) assertNotNull(recorder.attach(slab, 20f,
             LiveBackdrop.RANK_WIDGET));
         return slab;

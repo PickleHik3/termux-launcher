@@ -10,6 +10,8 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import org.junit.Before;
+import com.termux.app.glass.BackdropRecording;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -77,8 +79,11 @@ public class LiveBackdropPaintsBeneathTest {
 
     private boolean paintsBeneath() {
         return LiveBackdrop.paintsBeneath(LiveBackdrop.beneathForTest(mRoot, mSheet), mPages,
-            mPages, new android.graphics.RectF(), new android.graphics.RectF());
+            mPages, new android.graphics.RectF(), new android.graphics.RectF(), mRecording);
     }
+
+    /** The window's recording rule, as the glass service holds one. */
+    private final BackdropRecording mRecording = new BackdropRecording();
 
     @Test
     public void theWallpaperTheStripAndTheChromeAboveLeaveThePagesFrozen() {
@@ -111,11 +116,11 @@ public class LiveBackdropPaintsBeneathTest {
     public void aViewLeftOutOfRecordingsPaintsNothing() {
         mFrameGlass.setVisibility(View.VISIBLE);
         layout();
-        BackdropRecording.leaveOut(mFrameGlass);
+        mRecording.leaveOut(mFrameGlass);
         try {
             assertFalse(paintsBeneath());
         } finally {
-            BackdropRecording.keepIn(mFrameGlass);
+            mRecording.keepIn(mFrameGlass);
         }
     }
 }
