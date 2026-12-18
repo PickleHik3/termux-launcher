@@ -150,6 +150,8 @@ public final class TerminalScrollbackSearchOverlay {
 
             @Override public boolean onCommit() { return field.onCommit(); }
 
+            @Override public void onCursor(int delta) { field.onCursor(delta); }
+
             @Override public boolean onArrow(int delta) {
                 if (matches.isEmpty()) return false;
                 int moved = TerminalScrollbackSearchModel.moveHighlight(highlight[0], delta,
