@@ -144,7 +144,7 @@ public final class LauncherSound {
             if (!soundEnabled() || !canExecute(SoundPaths.PULSEAUDIO)) return null;
             // Looked at afresh: files the user has just added win over what the last start saw.
             if (Boolean.TRUE.equals(userSetup)
-                    || !StepAside.userFiles(new File(SoundPaths.USER_CONFIG_DIR).list()).isEmpty()) {
+                    || !userFilesNow().isEmpty()) {
                 return null;
             }
             return new HashMap<>(SoundFiles.shellEnvironment(canExecute(SoundPaths.DBUS_DAEMON)));
@@ -182,7 +182,7 @@ public final class LauncherSound {
             Boolean user = userSetup;
             if (Boolean.TRUE.equals(user) || status == Status.GAVE_UP) return;
             if (user == null
-                    && !StepAside.userFiles(new File(SoundPaths.USER_CONFIG_DIR).list()).isEmpty()) {
+                    && !userFilesNow().isEmpty()) {
                 return;
             }
             synchronized (files) {
@@ -322,7 +322,7 @@ public final class LauncherSound {
      * @return whether the launcher's server may start
      */
     private boolean clearTheWay() throws IOException {
-        List<String> userFiles = StepAside.userFiles(new File(SoundPaths.USER_CONFIG_DIR).list());
+        List<String> userFiles = userFilesNow();
         List<Integer> stock = new ArrayList<>();
         List<Integer> orphans = new ArrayList<>();
         boolean userServer = false;
@@ -716,6 +716,23 @@ public final class LauncherSound {
         File script = new File(SoundPaths.HELPER);
         if (text.equals(readText(script))) return;
         writeText(script, text, false, true);
+    }
+
+    /**
+     * The user's own files in {@code ~/.config/pulse} as they are now (decision 7), the
+     * {@code client.conf} there read to see whether it sets anything. One listing, and one small
+     * read only when that file exists.
+     */
+    @NonNull
+    private static List<String> userFilesNow() {
+        String[] entries = new File(SoundPaths.USER_CONFIG_DIR).list();
+        String clientConf = null;
+        if (entries != null && Arrays.asList(entries).contains(StepAside.CLIENT_CONF)) {
+            File conf = new File(SoundPaths.USER_CONFIG_DIR, StepAside.CLIENT_CONF);
+            // A file too big to read whole could set anything past the cut: it stays the user's.
+            if (conf.length() < MAX_OUTPUT_BYTES) clientConf = readText(conf);
+        }
+        return StepAside.userFiles(entries, clientConf);
     }
 
     @Nullable
