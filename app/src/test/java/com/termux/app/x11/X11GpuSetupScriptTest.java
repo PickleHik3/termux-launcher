@@ -170,6 +170,25 @@ public class X11GpuSetupScriptTest {
         assertTrue(out, out.contains("carry:virgl") && out.contains("plain:turnip-zink"));
     }
 
+    @Test public void aWayTooSlowInAWindowIsNotCheckedForLessBattery() throws Exception {
+        String s = script();
+        int a = s.indexOf("lent_check() {");
+        int b = s.indexOf("\n}\n", a) + 3;
+        File dir = Files.createTempDirectory("lc").toFile();
+        File sh = new File(dir, "run.sh");
+        // Reaching the check's first step (its label, on stderr: the caller captures stdout) means the
+        // way would be checked and could be marked.
+        Files.write(sh.toPath(), ("set -uo pipefail\nLENT_ONLY=0\n"
+            + "declare -A W_STATUS=([virgl]=ok [turnip-zink]=ok) X_STATUS=([virgl]=ok [turnip-zink]=ok)"
+            + " ROUTE_FAIL=([virgl]=1 [turnip-zink]=0) HELPER=()\n"
+            + "lent_label() { echo \"checked:$1\" >&2; }\n" + s.substring(a, b)
+            + "lent_check virgl; echo skipped:virgl\n").getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        p.waitFor();
+        assertEquals(out, "skipped:virgl\n", out);
+    }
+
     @Test public void anInterruptedRunHoldsBackAWayAnEarlierWindowTestFoundTooSlow() throws Exception {
         String s = script();
         int a = s.indexOf("pick_winner() {");
