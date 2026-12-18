@@ -79,6 +79,17 @@ public class KeyboardFrostTest {
     }
 
     @Test
+    public void aNewBedTakesTheFrostAndTheOldOneLetsItsPlaceGo() {
+        frost.show(host, null, 12, 2f, 30f);
+        View floating = new View(RuntimeEnvironment.getApplication());
+        assertEquals("a second bed is frosted, not refused as a twin",
+            GlassKind.COMPOSITOR, frost.show(floating, null, 12, 2f, 30f));
+        assertEquals(1, glass.size());
+        frost.release();
+        assertEquals(0, glass.size());
+    }
+
+    @Test
     public void whereAndroidDoesNotBlurWindowsTheBedFallsBackToWallpaper() {
         layer.blurEnabled = false;
         assertEquals(GlassKind.WALLPAPER, frost.show(host, null, 12, 2f, 30f));

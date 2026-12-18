@@ -36,8 +36,6 @@ import java.util.function.BooleanSupplier;
  */
 public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redress {
 
-    /** The registry's element for the keyboard's frost. */
-
     /** The compositor layer under the bed: {@link DisplayKeyboardBlur}, or a stand-in in a test. */
     public interface Layer {
         /** Notes that the keyboard is over a Display page, so Android's blur switch is followed. */
