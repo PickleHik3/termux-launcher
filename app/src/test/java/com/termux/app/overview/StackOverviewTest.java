@@ -620,11 +620,33 @@ public class StackOverviewTest {
         idle();
 
         assertTrue("the held card stays held", cardLabelled("Drop here to close", 0).isShown());
-        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, from[0] + 10f, from[1] + 10f, 0));
+        // Put down without a drop, so only the read put off brings the change.
+        held.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, from[0] + 10f, from[1] + 10f, 0));
         idle();
         List<View> left = new ArrayList<>();
         collect(mSheets, v -> "Terminal in Workspace 2".contentEquals(String.valueOf(v.getContentDescription())), left);
         assertTrue("once it is put down, the gone app's card goes", left.isEmpty());
+    }
+
+    @Test public void anAppGoneWhileACardIsPressedLetsTheCardLift() {
+        mClosesLater = true;
+        mController.open();
+        idle();
+        dragToTrash(card(mThird));
+        View pressed = card(mFirst);
+        int[] from = new int[2];
+        pressed.getLocationOnScreen(from);
+        long t = SystemClock.uptimeMillis();
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, from[0] + 10f, from[1] + 10f, 0));
+
+        mClosing.run();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        idle();
+
+        assertTrue("the card lifted and stays held", cardLabelled("Drop here to close", 0).isShown());
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, from[0] + 10f, from[1] + 10f, 0));
+        idle();
     }
 
     @Test public void overTheTrashTheHeldCardGoesIntoItAndComesBackOff() {

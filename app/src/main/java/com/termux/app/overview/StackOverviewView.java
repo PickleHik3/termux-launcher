@@ -1601,11 +1601,17 @@ final class StackOverviewView extends FrameLayout {
                     if (mPressedId != TilingStack.NO_PANE) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (mPressed == v && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) unpress();
+                    if (mPressed == v && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
+                        unpress();
+                        runOwedWhenFree();
+                    }
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (mPressed == v) unpress();
+                    if (mPressed == v) {
+                        unpress();
+                        runOwedWhenFree();
+                    }
                     break;
                 default:
                     break;
@@ -1642,7 +1648,6 @@ final class StackOverviewView extends FrameLayout {
         mPressed = null;
         mPressedId = TilingStack.NO_PANE;
         mPressedWhole = false;
-        runOwedWhenFree();
     }
 
     /** What {@link #whenFree} put off while a card was pressed or held. */
@@ -1664,8 +1669,9 @@ final class StackOverviewView extends FrameLayout {
         Runnable owed = mOwedWhenFree;
         if (owed == null || mPressed != null || mGhost != null) return;
         mOwedWhenFree = null;
-        // After the touch that freed it has been handled: the read rebuilds the rows it ran in.
-        post(owed);
+        // After the touch that freed it has been handled, its tap included (the click a lift
+        // posts): the read rebuilds the rows it ran in.
+        post(() -> post(owed));
     }
 
     /** The finger stayed still on a card: it lifts, and the tap that would follow is spent. */
