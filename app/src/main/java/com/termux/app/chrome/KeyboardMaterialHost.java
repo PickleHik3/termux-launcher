@@ -49,4 +49,19 @@ public final class KeyboardMaterialHost {
         if (floating) return Math.max(0f, frameRadiusPx);
         return Math.max(0f, Math.max(stackTopLeftPx, stackTopRightPx));
     }
+
+    /**
+     * How far the sheet's glass runs on below its host, px. A keyboard that is a slice of the
+     * Docked frame meets the screen's bottom edge: the glass runs one radius past it, so only its
+     * top corners show. A keyboard that is a card of its own (the Floating Style, a floating
+     * keyboard, a split half) is clipped to its own outline: its glass stops at its bottom, rim
+     * and all.
+     *
+     * @param onFloatingFrame whether the sheet is on the floating keyboard's card frame
+     * @param keysHostIsCard  whether the keys' host is dressed as a card of its own
+     */
+    public static int sheetExtendBelowPx(boolean onFloatingFrame, boolean keysHostIsCard,
+                                         float topRadiusPx) {
+        return onFloatingFrame || keysHostIsCard ? 0 : (int) Math.ceil(Math.max(0f, topRadiusPx));
+    }
 }

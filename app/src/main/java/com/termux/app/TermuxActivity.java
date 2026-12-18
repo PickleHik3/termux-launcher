@@ -9470,7 +9470,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean wasEngaged = mKeyboardSheet.engaged();
         if (f > 0f && mKeyboardSheet.sheet() == null) {
             float top = sheetTopRadiusPx(host);
-            mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
+            mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), sheetExtendBelowPx(host, top));
             mKeyboardSheetView = host;
         }
         mKeyboardSheet.setFraction(f);
@@ -9488,6 +9488,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mKeyboardSheet.setSheet(null, 0);
             mKeyboardSheetView = null;
         }
+    }
+
+    /**
+     * How far the sheet's glass runs on below {@code host}; see
+     * {@link com.termux.app.chrome.KeyboardMaterialHost#sheetExtendBelowPx}. Read off the shape the
+     * keys' host was last dressed as, as its outline and the top radius are.
+     */
+    private int sheetExtendBelowPx(@Nullable View host, float topRadiusPx) {
+        View frame = mFloatingKeyboardFrame;
+        return com.termux.app.chrome.KeyboardMaterialHost.sheetExtendBelowPx(
+            frame != null && host == frame, mKeyboardSurfaceDressedAsCard, topRadiusPx);
     }
 
     /**
@@ -9621,7 +9632,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (frame == mKeyboardSheetBackdropBitmap) return;
         float top = sheetTopRadiusPx(host);
-        mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
+        mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), sheetExtendBelowPx(host, top));
     }
 
     private void releaseKeyboardSheetBackdrop() {
