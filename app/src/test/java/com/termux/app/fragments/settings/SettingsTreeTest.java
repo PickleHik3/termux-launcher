@@ -43,7 +43,7 @@ public class SettingsTreeTest {
         "StatusBarPreferencesFragment", "NotificationsPreferencesFragment", "TerminalPreferencesFragment",
         "TerminalStatusPreferencesFragment", "KeyboardPreferencesFragment", "KeyboardLayoutPreferencesFragment",
         "KeyboardSizePreferencesFragment", "KeyboardTypingPreferencesFragment", "KeyboardVoicePreferencesFragment",
-        "KeyboardHardwarePreferencesFragment", "KeyboardColorSchemeFragment", "ExtraKeysEditorFragment",
+        "KeyboardHardwarePreferencesFragment", "KeyboardColorSchemeFragment",
         "X11DisplayPreferencesFragment", "X11DisplayInputPreferencesFragment",
         "X11DisplayResolutionPreferencesFragment", "X11DisplayLinuxAppsPreferencesFragment",
         "X11DisplayStartupPreferencesFragment", "X11DisplayTroubleshootingPreferencesFragment",

@@ -198,7 +198,6 @@ public final class SettingsTree {
         page(keyboard, PAGES + "KeyboardHardwarePreferencesFragment",
             R.string.settings_keyboard_sub_hardware_title, R.xml.termux_keyboard_hardware_preferences);
         editor(keyboard, PAGES + "KeyboardColorSchemeFragment", R.string.keyboard_theme_title);
-        editor(keyboard, PAGES + "ExtraKeysEditorFragment", R.string.settings_edit_extra_keys_title);
 
         String notifications = PAGES + "NotificationsPreferencesFragment";
         section(Section.NOTIFICATIONS, notifications, R.string.settings_destination_notifications,

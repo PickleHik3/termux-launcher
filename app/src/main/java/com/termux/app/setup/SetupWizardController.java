@@ -28,7 +28,6 @@ import com.termux.app.HomeAppChooser;
 import com.termux.app.ReducedMotion;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.EssentialNotificationRulesFragment;
-import com.termux.app.fragments.settings.termux.ExtraKeysEditorFragment;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ShizukuBackend;
@@ -847,15 +846,6 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 SetupCards.Stored stored = SetupCardSystem.stored(context);
                 stored.completeStep(id, 0);
                 SetupCardSystem.save(context, stored);
-                break;
-            }
-            case SetupCards.PAGE_SWITCHER: {
-                SetupCardSystem.addPageSwitcherKey(context);
-                // Marks the card done even when no bar had a row to put the key on.
-                SetupCards.Stored stored = SetupCardSystem.stored(context);
-                stored.completeStep(id, 0);
-                SetupCardSystem.save(context, stored);
-                refreshCards();
                 break;
             }
             default:

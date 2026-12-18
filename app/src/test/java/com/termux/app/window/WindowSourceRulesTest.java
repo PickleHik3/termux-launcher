@@ -126,8 +126,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/AboutSupportPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
-        "app/fragments/settings/termux/ExtraKeysEditorFragment.java:1",
-        // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/GeneralPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/KeyboardPreferencesFragment.java:1",
@@ -146,8 +144,6 @@ public class WindowSourceRulesTest {
         "app/help/HelpActivity.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/launcher/data/IconPackChoices.java:1",
-        // names the activity: takes a Host or PageHost instead
-        "app/setup/SetupCardSystem.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/surfaces/AppearanceEditorEntry.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -235,8 +231,6 @@ public class WindowSourceRulesTest {
         "app/AzScrubRowView.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/SuggestionBarView.java:2",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/fragments/settings/termux/ExtraKeysEditorFragment.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
         // Z doubles as draw order: the layer number replaces it

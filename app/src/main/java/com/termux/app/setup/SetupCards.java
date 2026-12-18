@@ -40,7 +40,6 @@ public final class SetupCards {
     public static final String DISPLAY = "display";
     public static final String AI = "ai";
     public static final String HOME = "home";
-    public static final String PAGE_SWITCHER = "pageSwitcher";
     /** The note for upgrading users: the page indicator became the page switcher key. */
     public static final String PAGE_INDICATOR = "pageIndicator";
     /** Graphics for Linux apps, installed by itself after the bootstrap ({@link MesaFirstSetup}). */
@@ -48,7 +47,7 @@ public final class SetupCards {
 
     /** Every card id, in the order the sheet lists them. */
     static final String[] ORDER = {SHIZUKU, ACCESSIBILITY, NOTIFICATIONS, NOTIFICATION_ACCESS,
-        PINNED, DISPLAY, GRAPHICS, AI, HOME, PAGE_SWITCHER, PAGE_INDICATOR};
+        PINNED, DISPLAY, GRAPHICS, AI, HOME, PAGE_INDICATOR};
 
     public enum State { OPEN, DONE, DISMISSED }
 
@@ -85,19 +84,16 @@ public final class SetupCards {
         @NonNull public final State state;
         /** How many of {@link #steps} are done. */
         public final int completed;
-        /** The card has a button that does its work (the page switcher key's Add). */
-        public final boolean offersAction;
         /** The {@link #description}'s one argument (the graphics download's size), or null. */
         @Nullable public final String descriptionArg;
 
         Card(@NonNull String id, int name, int description, @NonNull int[] steps,
-             @NonNull State state, int completed, boolean offersAction) {
-            this(id, name, description, steps, state, completed, offersAction, null);
+             @NonNull State state, int completed) {
+            this(id, name, description, steps, state, completed, null);
         }
 
         Card(@NonNull String id, int name, int description, @NonNull int[] steps,
-             @NonNull State state, int completed, boolean offersAction,
-             @Nullable String descriptionArg) {
+             @NonNull State state, int completed, @Nullable String descriptionArg) {
             this.descriptionArg = descriptionArg;
             this.id = id;
             this.name = name;
@@ -105,7 +101,6 @@ public final class SetupCards {
             this.steps = steps;
             this.state = state;
             this.completed = completed;
-            this.offersAction = offersAction;
         }
     }
 
@@ -259,9 +254,7 @@ public final class SetupCards {
         for (String id : ORDER) {
             if (!exists(id, facts)) continue;
             int[] steps = stepsOf(id);
-            // The page switcher key reads done from the bars, or from Add having run when no bar
-            // had a row to put it on.
-            int completed = PAGE_SWITCHER.equals(id) || PAGE_INDICATOR.equals(id)
+            int completed = PAGE_INDICATOR.equals(id)
                 ? (systemDone.contains(id) ? steps.length : stored.manualCount(id, steps.length))
                 : isSystemChecked(id) ? (systemDone.contains(id) ? steps.length : 0)
                 : systemDone.contains(id) ? steps.length : stored.manualCount(id, steps.length);
@@ -269,7 +262,6 @@ public final class SetupCards {
                 : stored.isDismissed(id) ? State.DISMISSED : State.OPEN;
             int description = descriptionOf(id, facts);
             cards.add(new Card(id, nameOf(id), description, steps, state, completed,
-                PAGE_SWITCHER.equals(id) && facts.useAsHome,
                 description == R.string.setup_card_graphics_installing_size ? facts.graphicsSize : null));
         }
         return Collections.unmodifiableList(cards);
@@ -300,7 +292,7 @@ public final class SetupCards {
         // (desktop apps, AI, guide) wait for their flows.
         for (Card card : cards)
             if (card.state == State.OPEN
-                && isCompletable(card, aiSelected))
+                && isCompletable(card.id, aiSelected))
                 return true;
         return false;
     }
@@ -316,7 +308,7 @@ public final class SetupCards {
         if (!wizardDone || !stored.seenKnown)
             return false;
         for (Card card : cards)
-            if (card.state == State.OPEN && isCompletable(card, aiSelected)
+            if (card.state == State.OPEN && isCompletable(card.id, aiSelected)
                 && !stored.isSeen(card.id))
                 return true;
         return false;
@@ -328,18 +320,8 @@ public final class SetupCards {
      */
     public static boolean isCompletable(@NonNull String id, boolean aiSelected) {
         // The graphics card completes by itself in the background: it never brings the sheet back.
-        return (isSystemChecked(id) && !PAGE_SWITCHER.equals(id) && !GRAPHICS.equals(id))
+        return (isSystemChecked(id) && !GRAPHICS.equals(id))
             || (AI.equals(id) && aiSelected);
-    }
-
-    /**
-     * As {@link #isCompletable(String, boolean)} for a built card: the page switcher key's card
-     * can be completed only where it has an Add (used as a home screen); as a terminal it only
-     * says the key exists.
-     */
-    public static boolean isCompletable(@NonNull Card card, boolean aiSelected) {
-        return isCompletable(card.id, aiSelected)
-            || (PAGE_SWITCHER.equals(card.id) && card.offersAction);
     }
 
     @StringRes
@@ -354,15 +336,12 @@ public final class SetupCards {
             case GRAPHICS: return R.string.setup_card_graphics_name;
             case AI: return R.string.setup_card_ai_name;
             case HOME: return R.string.setup_card_home_name;
-            case PAGE_SWITCHER: return R.string.setup_card_page_switcher_name;
             default: return R.string.setup_card_page_indicator_name;
         }
     }
 
     @StringRes
     static int descriptionOf(@NonNull String id, @NonNull Facts facts) {
-        if (PAGE_SWITCHER.equals(id) && !facts.useAsHome)
-            return R.string.setup_card_page_switcher_description_terminal;
         if (GRAPHICS.equals(id)) {
             switch (facts.graphics) {
                 case INSTALLING: return facts.graphicsSize != null
@@ -388,7 +367,6 @@ public final class SetupCards {
             case GRAPHICS: return R.string.setup_card_graphics_waiting;
             case AI: return R.string.setup_card_ai_description;
             case HOME: return R.string.setup_card_home_description;
-            case PAGE_SWITCHER: return R.string.setup_card_page_switcher_description;
             default: return R.string.setup_card_page_indicator_description;
         }
     }
@@ -407,7 +385,6 @@ public final class SetupCards {
                 R.string.setup_card_ai_step_download};
             case HOME: return new int[] {R.string.setup_card_home_step};
             case GRAPHICS: return new int[] {R.string.setup_card_graphics_step};
-            case PAGE_SWITCHER: return new int[] {R.string.setup_card_page_switcher_step};
             default: return new int[] {R.string.setup_card_page_indicator_step};
         }
     }

@@ -199,7 +199,6 @@ final class SetupCardSheet extends LinearLayout {
             case SetupCards.GRAPHICS: return R.drawable.ic_ms_desktop_windows;
             case SetupCards.AI: return R.drawable.ic_ms_smart_toy;
             case SetupCards.HOME: return R.drawable.ic_ms_home;
-            case SetupCards.PAGE_SWITCHER: return R.drawable.ic_ms_tour;
             default: return R.drawable.ic_ms_tour;
         }
     }
@@ -234,10 +233,9 @@ final class SetupCardSheet extends LinearLayout {
         else description.setText(card.description);
         box.addView(description, SetupUi.matchWrap(SetupUi.dp(context, 8)));
 
-        // The terminal-only page switcher card has nothing to do: no step row, no button.
-        // Nor has the graphics card: its work runs by itself; the card only says where it stands.
-        boolean noAction = (SetupCards.PAGE_SWITCHER.equals(card.id) && !card.offersAction)
-            || SetupCards.GRAPHICS.equals(card.id);
+        // The graphics card has nothing to do: its work runs by itself; the card only says where
+        // it stands.
+        boolean noAction = SetupCards.GRAPHICS.equals(card.id);
         for (int i = 0; i < card.steps.length && !noAction; i++) {
             boolean stepDone = i < card.completed;
             TextView step = SetupUi.text(context, 14f, false, SetupUi.onSurface(this));
@@ -267,15 +265,12 @@ final class SetupCardSheet extends LinearLayout {
         buttons.setOrientation(HORIZONTAL);
         buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         if (!done) {
-            // The page switcher card offers its key: putting it off reads "Not now".
-            buttons.addView(textButton(SetupCards.PAGE_SWITCHER.equals(card.id) && card.offersAction
-                    ? R.string.setup_card_page_switcher_not_now : R.string.setup_cards_dismiss,
+            buttons.addView(textButton(R.string.setup_cards_dismiss,
                 () -> mCallbacks.onDismiss(card.id)), buttonParams(0));
         }
         MaterialButton primary = new MaterialButton(context);
         primary.setAllCaps(false);
         primary.setText(done ? R.string.setup_cards_review
-            : SetupCards.PAGE_SWITCHER.equals(card.id) ? R.string.setup_card_page_switcher_add
             : SetupCards.PAGE_INDICATOR.equals(card.id) ? R.string.setup_card_page_indicator_open
             : R.string.setup_cards_continue);
         primary.setOnClickListener(v -> {
