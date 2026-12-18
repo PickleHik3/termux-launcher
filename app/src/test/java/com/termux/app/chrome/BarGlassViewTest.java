@@ -2,7 +2,6 @@ package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -22,11 +21,8 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.app.glass.GlassEntry;
-import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassService;
 import com.termux.app.window.FramePipeline;
-import com.termux.app.window.WindowLayer;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -49,8 +45,6 @@ public class BarGlassViewTest {
 
     private static final int[] IDS = {R.id.terminal_status_bar_glass_surface,
         R.id.terminal_window_bar_background, R.id.terminal_window_bar_background_side};
-    private static final String[] NAMES = {"terminal_status_bar_glass_surface",
-        "terminal_window_bar_background", "terminal_window_bar_background_side"};
 
     /** Writes its name into a shared log when drawn. */
     private static final class Marker extends Drawable {
@@ -95,23 +89,10 @@ public class BarGlassViewTest {
     }
 
     @Test
-    public void eachBarGlassRegistersOneEntryUnderItsIdAndLetsGoOnDetach() {
+    public void eachBarGlassJoinsOnceAndLetsGoOnDetach() {
         for (int id : IDS) add(id);
         attach();
         assertEquals(3, glass.size());
-        for (String name : NAMES) {
-            GlassEntry entry = glass.entry(name);
-            assertNotNull(name, entry);
-            assertEquals(GlassKind.WALLPAPER, glass.granted(name));
-            assertEquals(WindowLayer.CHROME, entry.layer);
-        }
-        // A second view under the same name is refused: the registry has no twins.
-        BarGlassView twin = add(IDS[0]);
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(3, glass.size());
-        assertSame(root.getChildAt(0), glass.entry(NAMES[0]).view);
-        root.removeView(twin);
-        assertEquals("the refused twin's detach leaves the held entry", 3, glass.size());
 
         root.removeAllViews();
         shadowOf(Looper.getMainLooper()).idle();

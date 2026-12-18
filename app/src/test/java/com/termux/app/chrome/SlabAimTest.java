@@ -11,11 +11,9 @@ import android.os.Build;
 import android.os.Looper;
 import android.widget.FrameLayout;
 
-import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassService;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
-import com.termux.app.window.WindowLayer;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -71,11 +69,10 @@ public class SlabAimTest {
     }
 
     @Test
-    public void aSlabRegistersAsWallpaperOnThePagesLayerAndLetsGoOnDetach() {
+    public void aSlabJoinsOnceAndLetsGoOnDetach() {
         aim.attach();
-        String element = "slab@" + Integer.toHexString(System.identityHashCode(slab));
-        assertEquals(GlassKind.WALLPAPER, glass.granted(element));
-        assertEquals(WindowLayer.PAGES, glass.entry(element).layer);
+        aim.attach();
+        assertEquals(1, glass.size());
         assertTrue("it asks to be visited, so the commit runs on every drawn frame",
             frames.isArmed(FrameStep.GLASS_COMMIT));
         assertTrue(aim.attached());

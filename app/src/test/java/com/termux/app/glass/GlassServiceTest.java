@@ -60,6 +60,32 @@ public class GlassServiceTest {
     }
 
     @Test
+    public void aJoinedFrameFollowerStandsWhereItsWearerDoesAndNeverTakesLive() {
+        GlassEntry.Frame still = () -> {};
+        GlassHandle dock = glass.join(view(), com.termux.app.look.Wearer.DOCK, still);
+        GlassHandle tile = glass.join(view(), com.termux.app.look.Wearer.TILED_WINDOW, still);
+        GlassHandle sheet = glass.join(view(), com.termux.app.look.Wearer.SHEET, still);
+        assertEquals(WindowLayer.CHROME, glass.entry(dock.element()).layer);
+        assertEquals(WindowLayer.PAGES, glass.entry(tile.element()).layer);
+        assertEquals(WindowLayer.SHEETS, glass.entry(sheet.element()).layer);
+        register("widget", GlassEntry.PRIORITY_WIDGET);
+        // A tile's follower stands behind a widget of its layer: it draws first.
+        assertEquals(GlassEntry.PRIORITY_WIDGET, glass.entry(tile.element()).priority);
+
+        glass.setLiveOn(true);
+        frame();
+        assertEquals(GlassKind.LIVE, glass.granted("widget"));
+        assertEquals(GlassKind.WALLPAPER, dock.kind());
+        assertEquals(GlassKind.WALLPAPER, tile.kind());
+
+        dock.release();
+        dock.release();
+        assertNull(glass.entry(dock.element()));
+        assertEquals(GlassKind.WALLPAPER, dock.kind());
+        assertEquals(3, glass.size());
+    }
+
+    @Test
     public void flippingLiveReDressesEverySurfaceInTheNextFrameBackToFront() {
         register("dock", GlassEntry.PRIORITY_DOCK);
         register("float", GlassEntry.PRIORITY_FLOAT);

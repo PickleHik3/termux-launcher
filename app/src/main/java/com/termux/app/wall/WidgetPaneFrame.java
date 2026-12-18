@@ -317,6 +317,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         // The tab sits above everything, drawn only while shown; the frame itself answers the
         // taps, so the view never stands between a finger and a widget.
         mControls = new PaneControlsView(getContext());
+        mControls.wearAs(com.termux.app.look.Wearer.HOME_WIDGET);
         mControls.setListener(this::runControl);
         addView(mControls, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         applyRestingActions();

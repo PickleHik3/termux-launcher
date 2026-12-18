@@ -89,6 +89,7 @@ public class AssistantPageView extends PaneContentFrame
         });
         setClipChildren(true);
         glass = new PaneGlassBackdropView(context);
+        glass.wearAs(com.termux.app.look.Wearer.HOME_WIDGET);
         glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         glass.setVisibility(GONE);
         addView(glass, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

@@ -300,6 +300,7 @@ final class AppDrawerCornerTab {
         if (tab != null) return tab;
         ViewGroup view = mHost.view();
         tab = new PaneControlsView(view.getContext());
+        tab.wearAs(com.termux.app.look.Wearer.DRAWER);
         tab.setListener(this::onAction);
         view.addView(tab, new android.widget.FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

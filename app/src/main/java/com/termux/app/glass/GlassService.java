@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
+import com.termux.app.window.WindowLayer;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -231,6 +232,51 @@ public final class GlassService {
         if (mFrames != null) {
             mFrames.arm(FrameStep.GLASS_COMMIT, mLiveHeld || mRegistry.frameCount() > 0);
         }
+    }
+
+    /** Joins so far: each join's name is its wearer and this number. */
+    private int mJoined;
+
+    /**
+     * {@code view} joins as the glass {@code wearer} wears, as a frame follower: it stands on the
+     * stored wallpaper frame, never takes a Live slot, and {@code frame} is asked on every drawn
+     * frame whether its place or the wallpaper's pan moved. The service places it from the wearer
+     * ({@link #layerOf}, {@link #followerPriority}) and names it itself, so two joins never meet
+     * under one name. Each call is a new place: the caller holds one handle at a time.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
+                            @NonNull GlassEntry.Frame frame) {
+        String element = wearer.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
+        register(new GlassEntry(element, view, GlassKind.WALLPAPER, followerPriority(wearer),
+            layerOf(wearer), frame), null);
+        return new GlassHandle(this, element);
+    }
+
+    /**
+     * The window layer {@code wearer}'s glass draws in: the Dock and the keyboard on the chrome,
+     * the sheets on theirs, windows and Home's widgets on the pages.
+     */
+    @NonNull
+    static WindowLayer layerOf(@NonNull com.termux.app.look.Wearer wearer) {
+        switch (wearer.surface) {
+            case CONTROL_BAR:
+            case KEYBOARD:
+                return WindowLayer.CHROME;
+            case SHEETS:
+                return WindowLayer.SHEETS;
+            default:
+                return WindowLayer.PAGES;
+        }
+    }
+
+    /**
+     * A frame follower's place in the commit within its layer: on the chrome with the Dock's own
+     * glass, else behind widgets and Floats, the worst, as it never takes a Live slot.
+     */
+    static int followerPriority(@NonNull com.termux.app.look.Wearer wearer) {
+        return layerOf(wearer) == WindowLayer.CHROME ? GlassEntry.PRIORITY_DOCK
+            : GlassEntry.PRIORITY_WIDGET;
     }
 
     /**
