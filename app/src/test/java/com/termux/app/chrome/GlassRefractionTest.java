@@ -784,18 +784,17 @@ public class GlassRefractionTest {
     }
 
     @Test
-    public void onlyAFrameLetsTheReflectedTapLeaveTheSurface() throws Exception {
-        java.io.File source = new java.io.File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
-        if (!source.isFile()) source = new java.io.File("app/" + source.getPath());
-        org.junit.Assume.assumeTrue(source.isFile());
-        String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8);
-        int ctor = text.indexOf("        private Program(float density) {");
-        int ctorEnd = text.indexOf("\n        }\n", ctor);
-        assertTrue(text.substring(ctor, ctorEnd).contains("setFloatUniform(\"uEnvHold\", 1f)"));
-        int input = text.indexOf("        public void setInput(@NonNull Shader content) {");
-        int inputEnd = text.indexOf("\n        }\n", input);
-        assertTrue(text.substring(input, inputEnd).contains("setFloatUniform(\"uEnvHold\", 0f)"));
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class)
+    public void onlyAFrameLetsTheReflectedTapLeaveTheSurface() {
+        RecordingUniforms record = new RecordingUniforms();
+        GlassRefraction.Program program = GlassRefraction.Program.recording(2f, record);
+        // The surface's own picture holds the tap at its edge.
+        assertEquals(1f, record.get("uEnvHold")[0], 0f);
+        program.setInput(new android.graphics.BitmapShader(
+            android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888),
+            android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        // A frame holds the wallpaper past it: the tap may leave.
+        assertEquals(0f, record.get("uEnvHold")[0], 0f);
     }
 
     @Test

@@ -1,16 +1,14 @@
 package com.termux.app.chrome;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assume.assumeTrue;
 import org.junit.Test;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -121,14 +119,18 @@ public class GlassRestLookTest {
     }
 
     @Test
-    public void everyProgramStartsAtRest() throws Exception {
-        File source = new File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
-        if (!source.isFile()) source = new File("app/" + source.getPath());
-        assumeTrue("the source is reachable from the test's directory", source.isFile());
-        String java = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
-        int ctor = java.indexOf("        private Program(float density) {");
-        int end = java.indexOf("\n        }\n", ctor);
-        assertTrue(ctor > 0 && end > ctor);
-        assertTrue("the constructor writes the rest pose", java.substring(ctor, end).contains("clearPose();"));
+    public void everyProgramStartsAtRest() {
+        RecordingUniforms record = new RecordingUniforms();
+        GlassRefraction.Program program = GlassRefraction.Program.recording(2f, record);
+        String[] pose = {"uPose", "uPoseLight", "uPoseHalf", "uGlint"};
+        float[][] fresh = new float[pose.length][];
+        for (int i = 0; i < pose.length; i++) fresh[i] = record.get(pose[i]);
+        // Turned and back to rest: what a fresh program wrote is the rest pose.
+        program.setPose(0.2f, -0.1f, 1.05f);
+        program.clearPose();
+        for (int i = 0; i < pose.length; i++) {
+            assertNotNull(pose[i] + " is written at once", fresh[i]);
+            assertArrayEquals(pose[i] + " starts at rest", record.get(pose[i]), fresh[i], 0f);
+        }
     }
 }
