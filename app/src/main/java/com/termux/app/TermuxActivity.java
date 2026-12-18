@@ -2019,12 +2019,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mLinuxWindows != null && mLinuxWindows.leaveFullscreen();
             }
         }, mTerminalGlass);
-    /** The dock's element in the glass registry; under Trmx the control bar's. */
+    /** v1's dock's element in the glass registry; under Trmx the control bar joins as its wearer. */
     private static final String DOCK_GLASS = com.termux.app.chrome.TrmxGlassWear.BAR_ELEMENT;
 
     /**
      * The old dock surface lets go of its picture and of the dock's entry, if it is the one
-     * holding it: the control bar holds the entry, and this teardown must never take it from it.
+     * holding it: only v1's dock registers under that name, and the teardown checks the view.
      */
     private void releaseV1DockGlass(@NonNull View backdrop) {
         if (mLiveBackdrop != null) mLiveBackdrop.detach(backdrop);
@@ -5314,7 +5314,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private android.graphics.drawable.Drawable liveDockPicture(@NonNull ImageView backdrop,
                                                                int blurRadiusDp) {
-        // The control bar is the dock's entry; the old dock surface holds none.
+        // The control bar holds the Dock's glass (as its wearer); the old dock surface holds none.
         if (mControlBar != null) {
             releaseV1DockGlass(backdrop);
             return null;
