@@ -106,6 +106,12 @@ public final class LauncherSound {
     @NonNull private volatile Status status = Status.IDLE;
     /** Whether the user has a setup of their own; null until it has been looked at. */
     @Nullable private volatile Boolean userSetup;
+    /**
+     * Whether the launcher last stood aside for a server the user started. Files are looked at
+     * afresh wherever it matters; a server is not, so this is what the shell and distro doors
+     * trust for it.
+     */
+    private volatile boolean userServerAside;
     /** Which sink the next server start loads (decision 2). */
     @NonNull private volatile SoundFiles.Sink sink = SoundFiles.Sink.AAUDIO;
     /** Whether tlstore's fixed AAudio module would not load in this process; it is not tried again. */
@@ -142,11 +148,9 @@ public final class LauncherSound {
     public HashMap<String, String> environmentForNewShell() {
         try {
             if (!soundEnabled() || !canExecute(SoundPaths.PULSEAUDIO)) return null;
-            // Looked at afresh: files the user has just added win over what the last start saw.
-            if (Boolean.TRUE.equals(userSetup)
-                    || !userFilesNow().isEmpty()) {
-                return null;
-            }
+            // Looked at afresh: files the user has just added or taken away win over what the
+            // last start saw, so the first shell after either gets the right answer.
+            if (userServerAside || !userFilesNow().isEmpty()) return null;
             return new HashMap<>(SoundFiles.shellEnvironment(canExecute(SoundPaths.DBUS_DAEMON)));
         } catch (RuntimeException e) {
             Logger.logWarn(LOG_TAG, "No sound environment for a new shell: " + e.getMessage());
@@ -179,13 +183,11 @@ public final class LauncherSound {
         if (container.kind != ProotDistro.Container.Kind.DISTRO) return;
         try {
             if (!soundEnabled() || !canExecute(SoundPaths.PULSEAUDIO)) return;
-            Boolean user = userSetup;
-            if (Boolean.TRUE.equals(user) || status == Status.GAVE_UP) return;
-            if (user == null
-                    && !userFilesNow().isEmpty()) {
-                return;
-            }
+            if (userServerAside || status == Status.GAVE_UP) return;
             synchronized (files) {
+                // Looked at under the lock a step-aside takes its drop-ins out under, so one
+                // racing this cannot have its removal written back.
+                if (!userFilesNow().isEmpty()) return;
                 ensureCookie();
                 writeDistroDropIn(container.root);
             }
@@ -256,6 +258,7 @@ public final class LauncherSound {
             if (!soundEnabled()) {
                 shutDown();
                 userSetup = null;
+                userServerAside = false;
                 status = Status.OFF;
                 return;
             }
@@ -284,6 +287,7 @@ public final class LauncherSound {
                         + "); stopping the launcher's server");
                     shutDown();
                     userSetup = true;
+                    userServerAside = false;
                     status = Status.USER_SETUP;
                     return;
                 }
@@ -352,6 +356,7 @@ public final class LauncherSound {
             Logger.logInfo(LOG_TAG, "Using the user's own sound setup"
                 + (userFiles.isEmpty() ? " (a server they started)" : " (" + userFiles + ")"));
             userSetup = true;
+            userServerAside = userFiles.isEmpty();
             synchronized (files) {
                 removeDropIns();
             }
@@ -364,6 +369,7 @@ public final class LauncherSound {
             return false;
         }
         userSetup = false;
+        userServerAside = false;
         for (int pid : stock) {
             Logger.logInfo(LOG_TAG, "Stopping a stock PulseAudio server, " + pid);
             android.os.Process.sendSignal(pid, SIGTERM);
