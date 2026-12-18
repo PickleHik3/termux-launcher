@@ -820,6 +820,23 @@ public class TerminalKeyEventHandlerTest {
         assertEquals(0, mHost.pastes);
     }
 
+    /** The keyboard's own keys act on the keyboard by this route too; no field may swallow them. */
+    @Test
+    public void anOfferedKeyboardKeyActsOnTheKeyboardNotTheField() {
+        List<KeyValue> intercepted = new ArrayList<>();
+        mHandler.setKeyValueInterceptor((value, ctrl, alt, shift) -> {
+            intercepted.add(value);
+            return true;
+        });
+
+        assertTrue(mHandler.offerToInterceptor(
+            event(KeyValue.Event.SWITCH_FORWARD), false, false, false));
+
+        assertTrue(intercepted.isEmpty());
+        assertEquals(1, mHost.nextLayouts);
+        assertEquals(0, mTerminal.keyCalls.size());
+    }
+
     @Test
     public void pasteMayBeAScreenshotButPlainPasteIsTheClipboard() {
         mHandler.key_up(KeyValue.getKeyByName("paste"), Pointers.Modifiers.EMPTY);
