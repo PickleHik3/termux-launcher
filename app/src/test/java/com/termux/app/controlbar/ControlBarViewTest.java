@@ -142,6 +142,28 @@ public class ControlBarViewTest {
     }
 
     /**
+     * Pong 12-19: a home press the system animates cuts Home's page back to the first, and the
+     * thumb glided after it for a fifth of a second. Told the page lands at once, the thumb lands
+     * with it; the page change after that travels again.
+     */
+    @Test public void aPageThatLandsAtOnceTakesTheThumbWithItAndOnlyThatOnce() {
+        activity.setContentView(view);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 120);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+
+        view.landThumbAtOnce();
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        assertEquals(0, view.pillThumb().lit());
+        org.junit.Assert.assertFalse("it stands on the page at once", view.pillThumb().movingAt(now));
+
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
+        assertTrue("the next page change travels", view.pillThumb().movingAt(now));
+    }
+
+    /**
      * #489: Home to a Workspace is one dock changing height, not a swap: the move starts on its
      * own clock, its rows ride the outline's top, it asks for no layout and it ends by itself.
      */

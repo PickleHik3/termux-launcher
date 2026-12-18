@@ -2368,6 +2368,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
+    /** Home's page is about to change without travelling: the pages pill's thumb lands with it. */
+    public void landPagesAtOnce() {
+        mView.landThumbAtOnce();
+    }
+
     @Override
     public void onFrontChanged() {
         boolean wasFull = mFull.fullScreen();

@@ -1125,7 +1125,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean samePill = before != null && before.home && after.home
             && before.marks.size() == after.marks.size()
             && before.homePageMarks() == after.homePageMarks();
-        if (!samePill || !isAttachedToWindow() || getHeight() <= 0) {
+        boolean landsAtOnce = mThumbLandsAtOnce && lit != mPillThumb.lit();
+        if (landsAtOnce) mThumbLandsAtOnce = false;
+        if (!samePill || landsAtOnce || !isAttachedToWindow() || getHeight() <= 0) {
             mPillThumb.snap(lit);
             return;
         }
@@ -1137,6 +1139,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 fade, duration)) {
             postInvalidateOnAnimation();
         }
+    }
+
+    /** Whether the next pip change lands at once: the page it follows did not travel. */
+    private boolean mThumbLandsAtOnce;
+
+    /** How long a {@link #landThumbAtOnce} waits for its page, ms: a held landing included. */
+    private static final long LAND_AT_ONCE_WAIT_MS = 500L;
+
+    @NonNull private final Runnable mForgetLandAtOnce = () -> mThumbLandsAtOnce = false;
+
+    /**
+     * The page in front is about to change without travelling (a home press the system animates
+     * lands the wall at once, ADR 0056): the thumb's next move lands with it rather than glide
+     * after a page that has already cut (pong 12-19). Spent by that move, or forgotten if the
+     * page never changes (it was already in front), so a later swipe's thumb still travels.
+     */
+    void landThumbAtOnce() {
+        mThumbLandsAtOnce = true;
+        removeCallbacks(mForgetLandAtOnce);
+        postDelayed(mForgetLandAtOnce, LAND_AT_ONCE_WAIT_MS);
     }
 
     /** Home's pill thumb, for tests. */
