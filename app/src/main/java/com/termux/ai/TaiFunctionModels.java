@@ -22,8 +22,8 @@ import java.util.Set;
  *
  * <p>{@link #resolve} goes: the pick, if it is installed and the platform allows it; else Automatic
  * ({@link TaiTierPolicy#automatic}); else the first installed link of the chain ({@link
- * TaiTierPolicy#fallbackChain}); else nothing. The live gate still decides each load, and a refusal
- * walks the chain from the caller's side.
+ * TaiTierPolicy#fallbackChain}); else, for voice typing, the first speech model on the phone; else
+ * nothing. The live gate still decides each load, and a refusal walks the chain from the caller's side.
  *
  * <p>Storage and the installed-model lookup sit behind small interfaces so tests can fake them.
  * The callers (categories, tidy dictation, speech, voice, embeddings) resolve here.
@@ -324,7 +324,13 @@ public final class TaiFunctionModels {
     /** The model, accelerator and chain for {@code function}, in the order the class comment gives. */
     @NonNull
     public Resolution resolve(@NonNull TaiFunction function) {
-        return resolve(function, installed.models());
+        return resolve(function, installed.models(), pick(function));
+    }
+
+    /** What Automatic would answer for {@code function}: {@link #resolve} with no pick. */
+    @NonNull
+    public Resolution resolveAutomatic(@NonNull TaiFunction function) {
+        return resolve(function, installed.models(), "");
     }
 
     /**
@@ -341,9 +347,8 @@ public final class TaiFunctionModels {
         }, remote);
     }
 
-    private Resolution resolve(TaiFunction function, Map<String, ModelInfo> models) {
+    private Resolution resolve(TaiFunction function, Map<String, ModelInfo> models, String pick) {
         List<TaiTierPolicy.Choice> chain = TaiTierPolicy.fallbackChain(env, function);
-        String pick = pick(function);
         if (VALUE_OFF.equals(pick)) {
             TaiTierPolicy.WithoutModel off = function.withoutModel != TaiTierPolicy.WithoutModel.NONE
                 ? function.withoutModel : TaiTierPolicy.WithoutModel.OFF;
@@ -400,6 +405,15 @@ public final class TaiFunctionModels {
                 return withModel(function, smallest, TaiTierPolicy.defaultAccelerator(env), Source.AUTOMATIC, chain);
             }
         }
+        // Voice typing with neither on the phone uses the first speech model that is, as voice input
+        // always has (TaiSpeechModels#chooseActive).
+        if (function == TaiFunction.VOICE_TYPING && TaiTierPolicy.platformAllows(env, function)) {
+            for (ModelInfo info : models.values()) {
+                if (backendRuns(info) && canServe(function, info)) {
+                    return withModel(function, info, null, Source.AUTOMATIC, chain);
+                }
+            }
+        }
         return new Resolution(null, null, Source.NONE, function.withoutModel, chain, false);
     }
 
@@ -437,7 +451,7 @@ public final class TaiFunctionModels {
         for (TaiFunction function : TaiFunction.values()) {
             // A feature on another's pick is a use of that feature's model, not a second user of it.
             if (function.sharesAnotherPick()) continue;
-            Resolution resolution = resolve(function, models);
+            Resolution resolution = resolve(function, models, pick(function));
             if (resolution.modelId != null && baseId(resolution.modelId).equals(base)) users.add(function);
         }
         return users;

@@ -37,8 +37,18 @@ public final class TaiFeaturePlans {
     /** As {@link #forContext(Context)}, over picks the caller already read. */
     @NonNull
     public static TaiFeaturePlans forContext(@NonNull Context context, @NonNull TaiFunctionModels models) {
-        return new TaiFeaturePlans(models, parametersOf(new TaiSettings(context.getApplicationContext())),
+        TaiSettings settings = new TaiSettings(context.getApplicationContext());
+        // Voice input's Runs on pick, read from preferences only: voice input resolves on the main
+        // thread, so the GPU's own checks stay with the Runs on pill, which notes a pick it cannot take.
+        return new TaiFeaturePlans(models, parametersOf(settings::storedParameter,
+            modelId -> SttAccelerator.GPU.id.equals(settings.getSttAccelerator(modelId)) ? TaiTierPolicy.ACCEL_GPU : null),
             new TaiEvidenceFiles(context));
+    }
+
+    /** Where voice typing's speech model runs, as {@link TaiFeaturePlan.Parameters#speechAccelerator} answers it. */
+    interface SpeechAccelerators {
+        @Nullable
+        String get(@NonNull String modelId);
     }
 
     /** One stored Parameters value, as {@link TaiSettings#storedParameter} answers it; {@code null} when not stored. */
@@ -49,13 +59,19 @@ public final class TaiFeaturePlans {
 
     /** The user's stored Parameters values, as the plan reads them. */
     @NonNull
-    static TaiFeaturePlan.Parameters parametersOf(@NonNull TaiSettings settings) {
-        return parametersOf(settings::storedParameter);
+    static TaiFeaturePlan.Parameters parametersOf(@NonNull StoredParameters settings) {
+        return parametersOf(settings, modelId -> null);
     }
 
     @NonNull
-    static TaiFeaturePlan.Parameters parametersOf(@NonNull StoredParameters settings) {
+    static TaiFeaturePlan.Parameters parametersOf(@NonNull StoredParameters settings, @NonNull SpeechAccelerators speech) {
         return new TaiFeaturePlan.Parameters() {
+            @Nullable
+            @Override
+            public String speechAccelerator(@NonNull String modelId) {
+                return speech.get(modelId);
+            }
+
             @Nullable
             @Override
             public String accelerator(@NonNull String modelId, @NonNull String backend) {

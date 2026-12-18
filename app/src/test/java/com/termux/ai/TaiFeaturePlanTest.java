@@ -148,6 +148,24 @@ public class TaiFeaturePlanTest {
         assertEquals(0, plan.contextWindow);
     }
 
+    @Test
+    public void voiceTypingRunsOnTheGpuWhenItsRunsOnSaysSo() {
+        String gpuModel = TaiModelCatalog.WHISPER_BASE_GPU_ID;
+        install(gpuModel, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        prefs.put(TaiFunction.VOICE_TYPING.modelKey, gpuModel);
+        TaiFeaturePlan.Parameters onGpu = new TaiFeaturePlan.Parameters() {
+            @Override public String accelerator(String modelId, String backend) { return null; }
+            @Override public Boolean speculative(String modelId, String backend) { return null; }
+            @Override public String speechAccelerator(String modelId) { return gpuModel.equals(modelId) ? GPU : null; }
+        };
+        TaiFeaturePlan plan = planWith(TaiFunction.VOICE_TYPING, onGpu);
+        assertEquals(GPU, plan.accelerator);
+        assertEquals(Reason.PICK, plan.acceleratorReason);
+        // The speech pick is voice typing's alone: read aloud stays on the CPU.
+        install(TaiModelCatalog.KITTEN_TTS_NANO_ID, TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH);
+        assertEquals(CPU, planWith(TaiFunction.READ_ALOUD, onGpu).accelerator);
+    }
+
     // ---------------------------------------------------------------------------------- picks
 
     @Test

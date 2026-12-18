@@ -1207,6 +1207,8 @@ public class TaiModelCentreFragment extends Fragment
         if (speech && TaiSpeechActions.isWhisper(modelId)) {
             TaiSpeechInstallSheet.show(context, modelId, new TaiSettings(context).getSttWindowSeconds(),
                 TaiDeviceCapabilities.detect(context).memoryBytes,
+                new TaiModelStore(context.getApplicationContext()).getInstalledUserModels().keySet(),
+                TaiSpeechModels.activeModelId(context),
                 (chosen, window) -> requestInstall(context, chosen, true, window, listener));
             return;
         }

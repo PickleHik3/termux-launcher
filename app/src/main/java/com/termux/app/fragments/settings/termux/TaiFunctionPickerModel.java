@@ -194,13 +194,15 @@ final class TaiFunctionPickerModel {
 
         // 1. Automatic, with the tier's choice named.
         sections.put(Section.AUTOMATIC, single(new Entry(Section.AUTOMATIC, "",
-            automaticTitle(function, env, remote, remoteUsable, labels), "", automaticSelected, false, false, 0L, false)));
+            automaticTitle(models.resolveAutomatic(function), labels), "", automaticSelected, false, false, 0L, false)));
 
         // 2. On this phone: what is installed and can serve the function.
         List<Entry> onPhone = new ArrayList<>();
+        Set<String> here = new HashSet<>();
         Set<String> skip = new HashSet<>(busy);
         for (ModelInfo info : models.candidates(function)) {
             String base = TaiFunctionRows.stripVision(info.id);
+            here.add(base);
             skip.add(base);
             TaiFunctionRows.Fit fit = TaiFunctionRows.fit(env, base, info.sizeBytes);
             onPhone.add(new Entry(Section.ON_PHONE, base, labels.modelName(base), detail(base, fit, labels),
@@ -251,8 +253,26 @@ final class TaiFunctionPickerModel {
             boolean gpu = gpuOffered && TaiTierPolicy.ACCEL_GPU.equals(plan.accelerator);
             accelerator = new Accelerator(gpuOffered, gpu, gpuOffered ? TaiTierPolicy.gpuNote(env) : null);
         }
-        return new Model(function, sections, accelerator, TaiFunctionRows.chainLine(resolution.chain, labels),
+        return new Model(function, sections, accelerator, TaiFunctionRows.chainLine(reachable(resolution, here), labels),
             planLine(plan, labels));
+    }
+
+    /**
+     * The links of the fallback chain a failed load can still reach: the models on this phone, but not
+     * the one in use, and the without-model choices. A model that is not here is no fallback.
+     */
+    @NonNull
+    private static List<TaiTierPolicy.Choice> reachable(@NonNull Resolution resolution, @NonNull Set<String> here) {
+        String inUse = resolution.modelId == null ? "" : TaiFunctionRows.stripVision(resolution.modelId);
+        List<TaiTierPolicy.Choice> out = new ArrayList<>();
+        for (TaiTierPolicy.Choice link : resolution.chain) {
+            if (link.isModel()) {
+                String base = TaiFunctionRows.stripVision(link.modelId);
+                if (!here.contains(base) || base.equals(inUse)) continue;
+            }
+            out.add(link);
+        }
+        return out;
     }
 
     /** The model's own detail where it has one, else the tier's fit line. */
@@ -296,16 +316,17 @@ final class TaiFunctionPickerModel {
         return new PlanLine(TaiFunctionRows.join(parts, " · "), TaiFunctionRows.reason(plan, labels), offer, offerAccelerator);
     }
 
+    /** Automatic, with what it would load now named: a model on this phone, the remote model, or the without-model choice. */
     @NonNull
-    private static String automaticTitle(@NonNull TaiFunction function, @NonNull TaiTierPolicy.Env env,
-                                         @NonNull TaiFunctionModels.Remote remote, boolean remoteUsable,
-                                         @NonNull TaiFunctionRows.Labels labels) {
-        if (remote.prefersRemote() && remoteUsable && TaiFunctionModels.remoteAllowed(function, remote.understandsImages())) {
-            return labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.text(TaiFunctionRows.Msg.REMOTE, remote.modelId()));
+    private static String automaticTitle(@NonNull Resolution automatic, @NonNull TaiFunctionRows.Labels labels) {
+        if (automatic.isRemote() && automatic.modelId != null) {
+            return labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.text(TaiFunctionRows.Msg.REMOTE,
+                automatic.modelId.substring(TaiFunctionModels.REMOTE_PREFIX.length())));
         }
-        TaiTierPolicy.Choice choice = TaiTierPolicy.automatic(env, function);
-        if (choice.isModel()) return labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.modelName(choice.modelId));
-        TaiFunctionRows.Msg without = withoutMessage(choice.without);
+        if (automatic.modelId != null) {
+            return labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.modelName(TaiFunctionRows.stripVision(automatic.modelId)));
+        }
+        TaiFunctionRows.Msg without = withoutMessage(automatic.without);
         return without == null ? labels.text(TaiFunctionRows.Msg.AUTOMATIC_BARE)
             : labels.text(TaiFunctionRows.Msg.AUTOMATIC, labels.text(without));
     }

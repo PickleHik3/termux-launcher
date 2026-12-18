@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,10 +31,32 @@ final class TaiSpeechInstallSheet {
         void install(@NonNull String modelId, int windowSeconds);
     }
 
+    /** What the sheet's button does for the size and language chosen. */
+    enum Action {
+        /** Not on this phone: download it. */
+        INSTALL,
+        /** On this phone already: make it voice input's model. */
+        USE,
+        /** Voice input's model already: nothing to do. */
+        IN_USE
+    }
+
     private TaiSpeechInstallSheet() {}
 
+    /** The button's action for {@code modelId}, given the speech models on this phone and the one in use. */
+    @NonNull
+    static Action action(@NonNull String modelId, @NonNull Set<String> installed, @NonNull String activeId) {
+        if (!installed.contains(modelId)) return Action.INSTALL;
+        return modelId.equals(activeId) ? Action.IN_USE : Action.USE;
+    }
+
+    /**
+     * {@code installed} and {@code activeId}: the models on this phone and voice input's, so a choice
+     * already here offers itself for use instead of a download that would do nothing.
+     */
     static void show(@NonNull Context context, @NonNull String tappedModelId, int storedWindowSeconds,
-                     long deviceMemoryBytes, @NonNull OnInstall onInstall) {
+                     long deviceMemoryBytes, @NonNull Set<String> installed, @NonNull String activeId,
+                     @NonNull OnInstall onInstall) {
         BottomSheetDialog sheet = new BottomSheetDialog(context);
         float density = context.getResources().getDisplayMetrics().density;
         LinearLayout content = new LinearLayout(context);
@@ -76,7 +99,11 @@ final class TaiSpeechInstallSheet {
             licenseHint.setVisibility(license.length() == 0 ? View.GONE : View.VISIBLE);
             sizeHint.setText(hint);
             windowHint.setText(window[0] == 5 ? R.string.speech_model_window_5_hint : R.string.speech_model_window_10_hint);
-            install.setText(context.getString(R.string.tai_centre_sheet_install, TaiModelCentreRows.formatBytes(bytes)));
+            Action action = action(id, installed, activeId);
+            install.setEnabled(action != Action.IN_USE);
+            install.setText(action == Action.INSTALL
+                ? context.getString(R.string.tai_centre_sheet_install, TaiModelCentreRows.formatBytes(bytes))
+                : context.getString(action == Action.USE ? R.string.tai_centre_sheet_use : R.string.speech_model_in_use));
         };
 
         content.addView(label(context, R.string.speech_model_size_label));
