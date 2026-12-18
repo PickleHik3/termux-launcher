@@ -156,8 +156,6 @@ public final class TerminalSheetController
     private static final float STRIP_ELEVATION_DP = 3f;
     /** How far a page key moves a list selection, in rows. */
     private static final int PAGE_ARROW_ROWS = 5;
-    /** A sheet card's corner before Trmx's Corners: the drawer's fallback alike. */
-    private static final int V1_CORNER_RADIUS_DP = 22;
     private static final float CARD_PADDING_DP = 18f;
     /** The least plane a card may be left with when the keyboard is inset out of it. */
     private static final float MIN_CARD_SPACE_DP = 140f;
@@ -1544,6 +1542,6 @@ public final class TerminalSheetController
      * Corners, as the drawer and the palette wear them.
      */
     public static float cornerRadiusDp(@Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
-        return com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(V1_CORNER_RADIUS_DP);
+        return com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp;
     }
 }

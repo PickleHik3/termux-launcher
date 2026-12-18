@@ -141,8 +141,7 @@ public final class LowMemoryPreset {
         // The Look the glass wears is the Trmx store's: a pick there is what changes it (the
         // keys above are the older fallbacks). The snapshot records what the pick wrote and
         // cleared, so turning the preset off puts the worn Look and its own values back.
-        com.termux.app.look.TrmxLookStore worn = com.termux.app.chrome.SheetLook.trmxLook(prefs);
-        if (worn != null) worn.pick(LOOK_ID, true);
+        com.termux.app.chrome.SheetLook.trmxLook(prefs).pick(LOOK_ID, true);
         // What the editor's Terminal Opacity slider writes: the terminal's own key, and the copy
         // wallpaper mode restores from. The other surfaces keep the Look's opacity.
         prefs.setTerminalBackgroundOpacity(TERMINAL_OPACITY_PERCENT);

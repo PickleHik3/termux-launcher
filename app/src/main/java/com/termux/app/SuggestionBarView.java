@@ -418,12 +418,12 @@ public final class SuggestionBarView extends GridLayout
         // Under Trmx the plate's corners are Trmx's.
         @Override public float cornerRadiusPx() {
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
-            return sheets == null || sheets.cornersDp == null ? -1f : dp(sheets.cornersDp);
+            return sheets == null ? -1f : dp(sheets.cornersDp);
         }
         // Under Trmx the menu's plate also carries Trmx's Tint colour at its amount.
         @Override public int plateTint(int tintBase) {
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
-            if (sheets == null || sheets.cornersDp == null) return tintBase;
+            if (sheets == null) return tintBase;
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
             return sheets.tinted(getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
                 com.google.android.material.color.MaterialColors.getColor(getContext(),

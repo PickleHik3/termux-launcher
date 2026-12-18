@@ -65,14 +65,13 @@ public final class PopupGlass {
      * colour is {@code tintBase} (what Auto keeps): the sheets' raised glass of the Trmx Look
      * ({@link SheetLook#sheets}), which blurs what is beneath in every Look, so a terminal under it
      * reads as colour; Thicker glass lifts it to the sheets' floor. Null when the preferences are
-     * missing or the sheets carry no corners.
+     * missing.
      */
     @Nullable
     public static Look trmxLook(@NonNull Context context, int tintBase) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences == null) return null;
         SheetLook.Look sheets = SheetLook.sheets(preferences);
-        if (sheets.cornersDp == null) return null;
         float density = context.getResources().getDisplayMetrics().density;
         int tint = sheets.tinted(context, GlassLook.of(preferences), tintBase,
             com.google.android.material.color.MaterialColors.getColor(context,

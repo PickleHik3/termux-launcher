@@ -240,12 +240,8 @@ public final class PaneGlass {
     static int tabGrainPercent(
             @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
         if (preferences == null) return 0;
-        com.termux.app.look.TrmxLookStore trmx = com.termux.app.chrome.SheetLook.trmxLook(preferences);
-        if (trmx != null) {
-            return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.WINDOWS, trmx)
-                .grainPercent;
-        }
-        return com.termux.app.chrome.SheetGlass.global(preferences).grainPercent;
+        return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.WINDOWS,
+            com.termux.app.chrome.SheetLook.trmxLook(preferences)).grainPercent;
     }
 
     /**
