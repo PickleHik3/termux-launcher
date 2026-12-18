@@ -14,8 +14,11 @@ described below).
    and lights what is in front; a tap on a thing brings it forward or sends it back. Undo, Start
    over and Done close it. Gone: Fine tune's Less / slider / More, the finger button and the reset
    arrow (Undo and Start over take their place).
-2. **One thing stands behind the subject:** the Clock, or any one widget (one of the launcher's
-   own or an Android app's).
+2. **One thing stands behind the subject:** any one widget (one of the launcher's own or an
+   Android app's), or nothing. The wallpaper clock retires: the launcher's Clock widget takes its
+   place ("clocks exist as widgets too, so one widget entry is enough"), and a clock set up before
+   moves to the Clock widget with its face, date line, size and place. Both kinds land in this
+   round (ADR 0064).
 3. **It is look only.** Outside edit mode it takes no touches, as the clock does today. ADR 0044
    section 4 is amended: a widget may stand between the layers, as a picture of itself.
 4. **It carries over.** What stands behind the subject, with its look, size and place, belongs to
@@ -29,7 +32,7 @@ described below).
 | Row | What it does |
 |---|---|
 | **In front** · *Main subject ›* | Opens Choose front. |
-| **Behind the subject** · *Clock ›* | Selects what stands there (its own card: Clock's face, colour, date; a widget's Replace). Nothing, the Clock, or a widget from the Add sheet. |
+| **Behind the subject** · *Clock ›* | Selects the widget that stands there (its card: its own settings, Replace, Remove); with nothing there, opens the Add sheet's widgets. |
 | **Tilt** (and **Strength** while on) | Unchanged. |
 | **Lock screen** | Unchanged (was "Set lock screen"). |
 
@@ -46,9 +49,9 @@ Start over and Done. Edit mode's other touches wait while it is open; Back is Do
 - **`LayeredStore.Choices`** keeps only what belongs to the photo: its front (what the make
   found, the taps over it) and how its layers were made. The old per-photo clock, tilt, strength
   and lock are read once, for the seed, and never written again.
-- **Behind the subject** is one item: `Clock` (the wallpaper clock, its face, colour, date) or
-  `Widget` (a Home item record, launcher built-in or app widget). Size and place are shares of
-  the home view, the same for both.
+- **Behind the subject** is one widget or none (`BehindWidget`): a launcher built-in (its kind and
+  settings, drawn Bare) or an app widget (its id on the depth widget host, its provider). Size and
+  place are shares of the home view.
 
 ## Drawing a widget behind the subject
 
@@ -76,4 +79,5 @@ and the subject, through one interface: the clock's art, or a widget's picture.
 
 1. `DepthLook`: carry-over of the clock, Tilt, Strength and Lock screen.
 2. Main subject only; Choose front; the Fine tune controls go.
-3. Behind the subject: the middle layer, and any widget in it.
+3. Behind the subject: the middle layer, and any widget in it; the wallpaper clock retires
+   (ADR 0064).
