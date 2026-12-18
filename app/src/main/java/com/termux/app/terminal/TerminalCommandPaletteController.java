@@ -1720,6 +1720,11 @@ public final class TerminalCommandPaletteController
             noteCaptureNeedsKeyEvent();
             return true;
         }
+        // Ctrl+⏎ starts a capture, as from a hardware keyboard, rather than running the row.
+        if (ctrlDown && (codePoint == '\r' || codePoint == '\n')) {
+            beginCaptureFocused();
+            return true;
+        }
         return mKeys.handleCodePoint(codePoint, ctrlDown);
     }
 
