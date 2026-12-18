@@ -130,8 +130,7 @@ public class PaneLookTest {
             new com.termux.app.look.MemoryLookStore());
         store.pick(com.termux.app.look.TrmxLooks.TINTED, true);
         store.setTint(com.termux.app.look.TrmxLookStore.TINT_PRIMARY);
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.WINDOWS, store);
+        com.termux.app.look.TrmxGlass.Worn worn = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return new PaneGroundTint(() -> worn,
             (hue, amount, background) -> amount == 0 ? background : background + bits);
     }

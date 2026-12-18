@@ -403,6 +403,47 @@ public final class ChromeRenderer {
 
         /** Whether the blurred surfaces actually have a backdrop installed for this spec. */
         boolean isBlurHealthy(@NonNull ChromeSpec spec);
+
+        // ---- the chrome glass ({@link ChromeGlassHost})
+
+        /** The Trmx look every chrome glass resolves; null while there are no preferences. */
+        @Nullable
+        default com.termux.app.look.TrmxLookStore trmxLooks() {
+            return null;
+        }
+
+        /** The glass service the chrome's glass joins; null before the window has one. */
+        @Nullable
+        default com.termux.app.glass.GlassService glassService() {
+            return null;
+        }
+
+        /** Whether the layout wears the Docked style (the Floating style's base chrome is a hole). */
+        default boolean dockedForm() {
+            return true;
+        }
+
+        /** The Dock's own view, the control bar's glass entry; null without it. */
+        @Nullable
+        default View controlBarView() {
+            return null;
+        }
+
+        /** Whether the Dock stands flush on the bottom edge across the screen (Docked). */
+        default boolean controlBarFlushOnBottom() {
+            return false;
+        }
+
+        /** Whether a stored wallpaper picture can still be made (not refused by the system). */
+        default boolean wallpaperStillPossible() {
+            return wallpaperSampleable();
+        }
+
+        /**
+         * A chrome glass at {@code radiusPx} is being dressed for {@code anchor}: the ground strip
+         * leaves it out of a Workspace's tint when {@code chromeHole}. Nothing by default.
+         */
+        default void onChromeCard(@NonNull View anchor, float radiusPx, boolean chromeHole) {}
     }
 
     // ------------------------------------------------------------------ scopes
@@ -1037,6 +1078,12 @@ public final class ChromeRenderer {
     @NonNull
     public WallpaperBlurCache blurCache() {
         return mBlurCache;
+    }
+
+    /** What the renderer reads of the activity; {@link ChromeGlassHost} reads the same. */
+    @NonNull
+    public Surfaces surfaces() {
+        return mSurfaces;
     }
 
     /**

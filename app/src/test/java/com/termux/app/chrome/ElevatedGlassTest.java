@@ -112,8 +112,8 @@ public class ElevatedGlassTest {
         com.termux.app.look.TrmxLookStore store =
             new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore());
         store.pick(com.termux.app.look.TrmxLooks.PRISM, true);
-        com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.SHEETS, store);
+        com.termux.app.look.TrmxGlass.Worn sheets = store.wear(
+            com.termux.app.look.Wearer.SHEET);
         ElementGlass material = SheetGlass.of(new com.termux.shared.termux.settings.preferences.LookGrid(
             new com.termux.shared.termux.settings.preferences.LookGrid.MemoryStore()));
         ElementGlass raised = ElevatedGlass.ofTrmx(material, sheets);
@@ -131,8 +131,8 @@ public class ElevatedGlassTest {
             new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore());
         store.pick(com.termux.app.look.TrmxLooks.TINTED, true);
         store.setCornerRadiusDp(14);
-        com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.SHEETS, store);
+        com.termux.app.look.TrmxGlass.Worn sheets = store.wear(
+            com.termux.app.look.Wearer.SHEET);
         ElementGlass material = SheetGlass.of(new com.termux.shared.termux.settings.preferences.LookGrid(
             new com.termux.shared.termux.settings.preferences.LookGrid.MemoryStore()));
         ElementGlass raised = ElevatedGlass.ofTrmx(material, sheets);

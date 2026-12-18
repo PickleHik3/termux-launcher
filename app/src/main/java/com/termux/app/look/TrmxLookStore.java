@@ -121,6 +121,15 @@ public interface TrmxLookStore {
     @androidx.annotation.Nullable
     TrmxLookSource.Look preset(@NonNull String lookId);
 
+    /**
+     * What {@code wearer} wears now: the one answer for its glass (ADR 0063), with its tier, floors
+     * and own values decided, and the fills that follow from them ({@link TrmxGlass.Worn}).
+     */
+    @NonNull
+    default TrmxGlass.Worn wear(@NonNull Wearer wearer) {
+        return TrmxGlass.wear(wearer, this);
+    }
+
     /** The Look worn now: an id of {@link #lookIds()}. */
     @NonNull
     String look();

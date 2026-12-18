@@ -12,14 +12,14 @@ import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxGlass;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxLooks;
-import com.termux.app.look.TrmxSurface;
+import com.termux.app.look.Wearer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Collections;
 
 /**
  * The glass the drawer and the held app's menu (the sheets) and Home's widgets wear. Each is built
- * from {@link TrmxGlass#resolve} over the Trmx look, so a Look, Custom, the Tint and Corners move
+ * from its wearer's answer ({@link TrmxLookStore#wear}) over the Trmx look, so a Look, Custom, the Tint and Corners move
  * them as they move the bar.
  *
  * <p>The Trmx look is a view over the main preferences ({@link #trmxLook}), so every read is
@@ -89,19 +89,19 @@ public final class SheetLook {
         return sCached;
     }
 
-    /** A sheet's glass: SHEETS of the Trmx look. */
+    /** A sheet's glass: what the sheet wearer wears. */
     @NonNull
     public static Look sheets(@NonNull TrmxLookStore trmx) {
-        return of(TrmxGlass.resolve(TrmxSurface.SHEETS, trmx));
+        return of(trmx.wear(Wearer.SHEET));
     }
 
     /**
-     * The drawer's glass: {@link #sheets(TrmxLookStore)}, floored ({@link TrmxGlass#resolveFloored})
-     * so a notice or a terminal behind it never reads through.
+     * The drawer's glass: {@link #sheets(TrmxLookStore)}, floored ({@link Wearer#DRAWER}) so a
+     * notice or a terminal behind it never reads through.
      */
     @NonNull
     public static Look drawer(@NonNull TrmxLookStore trmx) {
-        return of(TrmxGlass.resolveFloored(trmx));
+        return of(trmx.wear(Wearer.DRAWER));
     }
 
     @NonNull
@@ -128,7 +128,7 @@ public final class SheetLook {
      */
     @NonNull
     public static LookGlassSpec widgets(@NonNull TrmxLookStore trmx, @NonNull LookGlassSpec read) {
-        TrmxGlass.Worn worn = TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, trmx);
+        TrmxGlass.Worn worn = trmx.wear(Wearer.HOME_WIDGET);
         return LookGlassSpec.of(read.wallpaper, worn.blurDp, worn.opacityPercent, worn.grainPercent,
             worn.tintAmountPercent, worn.cornersDp);
     }
@@ -139,7 +139,7 @@ public final class SheetLook {
      */
     @NonNull
     public static GlassLook widgetLook(@NonNull TrmxLookStore trmx, @NonNull GlassLook base) {
-        return withHue(base, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, trmx).tintHue);
+        return withHue(base, trmx.wear(Wearer.HOME_WIDGET).tintHue);
     }
 
     @NonNull

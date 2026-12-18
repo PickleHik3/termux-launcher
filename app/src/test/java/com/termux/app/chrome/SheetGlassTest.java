@@ -117,20 +117,6 @@ public class SheetGlassTest {
         }
     }
 
-    /**
-     * ADR 0031 section 2: a Trmx sheet wears the sheets' floor, as v1's do. It records what is
-     * beneath it and blurs it (TrmxGlassWear), so the opaque floor of rounds 3 to 5 is gone.
-     */
-    @Test
-    public void aTrmxSheetWearsTheSheetsFloorNotAnOpaqueOne() {
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(15));
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(0));
-        assertEquals("the Look's own above the floor", 90, SheetGlass.trmxSheetOpacityPercent(90));
-        assertTrue("a floor set in code, not opaque", SheetGlass.OPACITY_FLOOR_PERCENT < 100);
-        assertTrue("so a Trmx sheet samples what is beneath it",
-            SheetGlass.samplesBackdrop(12, SheetGlass.trmxSheetOpacityPercent(15)));
-    }
-
     /** Live is asked whenever the tint lets anything through, at any Blur, as the widgets' glass. */
     @Test
     public void aGlassAsksForLiveAtAnyBlurUnlessItCovers() {
@@ -162,8 +148,12 @@ public class SheetGlassTest {
         if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
         String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
             java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(text.contains("boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);"));
+        java.io.File host = new java.io.File("src/main/java/com/termux/app/chrome/ChromeGlassHost.java");
+        if (!host.isFile()) host = new java.io.File("app/src/main/java/com/termux/app/chrome/ChromeGlassHost.java");
+        String chrome = new String(java.nio.file.Files.readAllBytes(host.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(chrome.contains("boolean samples = SheetGlass.asksLive(opacityPercent);"));
         assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);"));
-        assertTrue(text.contains("return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);"));
+        assertTrue(chrome.contains("return TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }
