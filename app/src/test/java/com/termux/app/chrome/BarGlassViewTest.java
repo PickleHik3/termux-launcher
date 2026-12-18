@@ -36,8 +36,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A bar's glass draws its own wallpaper frost under its background and registers one entry with
- * the glass service under its id's name (ADR 0029 sections 1 and 5).
+ * A bar's glass draws its own wallpaper frost under its background (ADR 0029 section 5).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
