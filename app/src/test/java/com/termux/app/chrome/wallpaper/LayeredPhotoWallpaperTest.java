@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -12,16 +13,21 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.os.Build;
 
 import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.WallpaperBackdropView;
+import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.HomeViewPolicy;
+import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.WallCanvasRefit;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -41,6 +47,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The active Layered photo's rules: what records the id, what clears it, what a cold start does
@@ -143,6 +152,49 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(ID, LayeredPhotoWallpaper.activeId(sharedPrefs()));
         assertFalse("the framed copy is removed once set",
             new File(app.getCacheDir(), LayeredPhotoWallpaper.FRAMED_FILE).exists());
+    }
+
+    @Test
+    public void homeReadDuringTheSetKeepsTheLayeredHomeViewAsFramed() throws Exception {
+        madeFolder(ID);
+        File exact = new File(filesDir, "exact.png");
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        WallCanvasRefit refit = new WallCanvasRefit(worker);
+        int[] portrait = ManagedWallpaper.portraitSize(app);
+        int[] size = new int[2];
+        WallCanvasRecord[] landed = new WallCanvasRecord[1];
+        // The Workspaces are below Home: a plain photo is re-fitted to the reach below, a Layered
+        // photo never is. Home reads the new picture as soon as it lands, before the set returns.
+        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed, recentAs) -> {
+            LayeredPhotoWallpaper.forget(sharedPrefs());
+            try {
+                FramedPicture.copy(framed, exact);
+            } catch (IOException e) {
+                return "wallpaper_failed";
+            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(exact.getPath(), o);
+            size[0] = o.outWidth;
+            size[1] = o.outHeight;
+            landed[0] = WallCanvasRecord.read(exact, size[0], size[1]);
+            assertNotSame("a plain photo framed so would be re-fitted", landed[0],
+                HomeViewPolicy.shown(
+                    HomeViewPolicy.Kind.PLAIN_PHOTO, true, landed[0],
+                    size[0], size[1], portrait[0], portrait[1], new float[4]));
+            refit.request(exact, size[0], size[1], landed[0],
+                () -> HomeViewPolicy.kindOf(
+                    !LayeredPhotoWallpaper.activeId(sharedPrefs()).isEmpty(), false),
+                true, portrait[0], portrait[1], new float[4], () -> { });
+            return null;
+        }));
+        worker.shutdown();
+        assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
+        assertNotNull(landed[0]);
+        WallCanvasRecord now = WallCanvasRecord.read(exact, size[0], size[1]);
+        assertNotNull(now);
+        assertEquals("the home view stays where the Layered cut put it", landed[0].format(),
+            now.format());
     }
 
     @Test

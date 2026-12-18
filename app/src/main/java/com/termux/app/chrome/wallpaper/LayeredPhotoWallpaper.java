@@ -239,29 +239,37 @@ public final class LayeredPhotoWallpaper {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
         if (preferences == null) return "wallpaper_failed";
         File framed = new File(app.getCacheDir(), FRAMED_FILE);
-        String error;
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
             if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app),
                 new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
-            // Marked before the set: a removal of old ones running beside this set leaves it be.
-            LayeredStore.markSet(dir);
-            // The recent photos keep the photo the layers were made of, not the picture cut from
-            // it for the set: one entry per wallpaper, the one whose layers come back when Depth
-            // effects is turned on for it again, and no cut passing through the list to push an
-            // older photo out.
-            error = setter.set(app, framed, new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
+            // From the set to the id, one wallpaper mutation: Home may read the cut as soon as it
+            // lands, and a re-fit decided before the id is recorded would take it for a plain
+            // photo (WallCanvasRefit decides under this lock).
+            WallpaperMutationLock.lock();
+            try {
+                // Marked before the set: a removal of old ones running beside this set leaves it be.
+                LayeredStore.markSet(dir);
+                // The recent photos keep the photo the layers were made of, not the picture cut
+                // from it for the set: one entry per wallpaper, the one whose layers come back when
+                // Depth effects is turned on for it again, and no cut passing through the list to
+                // push an older photo out.
+                String error = setter.set(app, framed,
+                    new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
+                if (error != null) return error;
+                SharedPreferences prefs = preferences.getSharedPreferences();
+                if (ShaderStore.readMotion(prefs).moves()) {
+                    ShaderStore.apply(app, prefs, WallpaperMotion.photo());
+                }
+                remember(prefs, dir.getName());
+            } finally {
+                WallpaperMutationLock.unlock();
+            }
         } finally {
             FramedPicture.delete(framed);
         }
-        if (error != null) return error;
-        SharedPreferences prefs = preferences.getSharedPreferences();
-        if (ShaderStore.readMotion(prefs).moves()) {
-            ShaderStore.apply(app, prefs, WallpaperMotion.photo());
-        }
-        remember(prefs, dir.getName());
         prune(app, java.util.Collections.<String>emptySet());
         // Applied again after the making screen changed its front: the held pictures are stale.
         sRevision++;
