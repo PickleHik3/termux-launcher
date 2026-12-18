@@ -1805,6 +1805,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * {@code setBounds} and tints it with {@code setTint}, as the Dock tints it with its ink.
      */
     @Nullable
+    /** The glyph {@code act} wears on the Dock, as a drawable resource; 0 for none. */
+    @androidx.annotation.DrawableRes
+    public static int toolGlyphRes(@NonNull DockAct act) {
+        return DockActionFace.icon(act);
+    }
+
     public static Drawable toolGlyph(@NonNull Context context, @NonNull DockAct act) {
         int glyph = DockActionFace.icon(act);
         if (glyph == 0) return null;
