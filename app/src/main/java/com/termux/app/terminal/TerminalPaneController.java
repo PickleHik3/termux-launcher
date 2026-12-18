@@ -1817,8 +1817,8 @@ public class TerminalPaneController {
                 mPressDownX = ev.getRawX();
                 mPressDownY = ev.getRawY();
                 mPressSlop = ViewConfiguration.get(frame.getContext()).getScaledTouchSlop();
-                // Living glass: the slab follows the rig's tilt until the finger lifts. It does
-                // not dent: a rigid slab does not deform under a finger.
+                // Living glass: the slab follows the rig's tilt until the finger lifts or sets
+                // off. It does not dent: a rigid slab does not deform under a finger.
                 View glass = frame.findViewById(R.id.terminal_pane_glass);
                 if (glass instanceof PaneGlassBackdropView && glass.getVisibility() == View.VISIBLE) {
                     PaneGlassBackdropView slab = (PaneGlassBackdropView) glass;
