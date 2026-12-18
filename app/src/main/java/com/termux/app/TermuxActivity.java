@@ -2278,7 +2278,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && (frame == mInAppKeyboardBackdropBitmap || frame == mUnderKeyboardBackdropBitmap
                     || frame == mKeyboardSheetBackdropBitmap
                     || frame == mFrameGutterBackdropBitmap
-                    || (mTrmxGlassWear != null && mTrmxGlassWear.holds(frame))
+                    || (mChromeGlass != null && mChromeGlass.madeWear() != null
+                        && mChromeGlass.madeWear().holds(frame))
                     || (mLookGlass != null && mLookGlass.holds(frame))
                     || (mDrawerCardGlass != null && mDrawerCardGlass.holds(frame))
                     || (mRaisedGlass != null && mRaisedGlass.holds(frame))
@@ -2302,8 +2303,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // frame the cache bakes, as it lands (updateTerminalGlassFrost): a glass dressed on
             // the empty cache used to keep the tint alone, with the content behind it sharp
             // (pong, 11-28; edit mode's sheets after a photo try, emulator 12-05).
-            if (mTrmxGlassWear != null) {
-                com.termux.app.chrome.TrmxGlassWear wear = mTrmxGlassWear;
+            com.termux.app.chrome.TrmxGlassWear wear =
+                mChromeGlass != null ? mChromeGlass.madeWear() : null;
+            if (wear != null) {
                 mArrangementAutosaveHandler.post(wear::onCacheCleared);
             }
         }
@@ -2360,6 +2362,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean isBlurHealthy(@NonNull ChromeSpec spec) {
             return isAccessoryBlurHealthy(spec);
+        }
+
+        @Nullable @Override public com.termux.app.look.TrmxLookStore trmxLooks() {
+            return mPreferences == null ? null : TermuxActivity.this.trmxLooks();
+        }
+
+        @Nullable @Override public com.termux.app.glass.GlassService glassService() {
+            return mGlass;
+        }
+
+        @Override public boolean dockedForm() {
+            return isDockedForm();
+        }
+
+        @Nullable @Override public View controlBarView() {
+            return mControlBar != null ? mControlBar.view() : null;
+        }
+
+        @Override public boolean controlBarFlushOnBottom() {
+            return mControlBar != null && mControlBar.flushEdge()
+                == com.termux.app.controlbar.ControlBarPlacement.FlushEdge.BOTTOM;
+        }
+
+        @Override public boolean wallpaperStillPossible() {
+            return TermuxActivity.this.wallpaperStillPossible();
+        }
+
+        @Override public void onChromeCard(@NonNull View anchor, float radiusPx, boolean chromeHole) {
+            if (mGroundStrip != null) mGroundStrip.setChromeCard(anchor, radiusPx, chromeHole);
         }
     }, ChromeRenderer.newBlurWorker(), mFrames);
 
@@ -5166,7 +5197,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The key's page bar, opened while its raised blur was baking, wears the frame that landed.
         if (mPageBar != null) mPageBar.onGlassFramesMoved();
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
-        if (mTrmxGlassWear != null) mTrmxGlassWear.refreshStored();
+        if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().refreshStored();
         // So does the bare window's glass the screen around it wears.
         if (mGroundStrip != null && mGroundStrip.getVisibility() == View.VISIBLE && mBareFade == null)
             dressBareGlass(mGroundStrip);
@@ -5594,7 +5625,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does, and the stack's pan on the Workspaces; a transform
         // alone redraws nothing.
-        if (mTrmxGlassWear != null) mTrmxGlassWear.invalidateStored();
+        if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().invalidateStored();
         // The pane slabs and the tab are re-aimed by the glass service on every frame that draws
         // (SlabAim), so only the pages' own widgets are told here.
         if (!pagesReaimed && mPaneWallController != null) {
@@ -12791,7 +12822,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mEditWallpaper != null) mEditWallpaper.release();
         if (mControlBar != null) mControlBar.releaseReadings();
         // Trmx's glass lets go of its entries, pictures and frames with the window.
-        if (mTrmxGlassWear != null) mTrmxGlassWear.releaseAll();
+        if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().releaseAll();
         if (mTipCard != null) mTipCard.close();
         if (mDrawerToolStore != null && mDrawerToolListener != null) {
             mDrawerToolStore.unregisterOnSharedPreferenceChangeListener(mDrawerToolListener);
@@ -36664,7 +36695,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Drawable paneGlass(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
                                  long paneId, boolean floating) {
         if (mPreferences == null || mChrome == null) {
-            if (mTrmxGlassWear != null) mTrmxGlassWear.letGo(anchor);
+            if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().letGo(anchor);
             return null;
         }
         return trmxPaneGlass().glass(radiusPx, anchor, blurDp, tintPercent, paneId, floating);
@@ -37290,8 +37321,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.controlbar.ControlBar mControlBar;
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mDrawerToolListener;
     @Nullable private android.content.SharedPreferences mDrawerToolStore;
-    /** Trmx's glass (the bar, its pill and cards, the sheets) in the glass service; null until worn. */
-    @Nullable private com.termux.app.chrome.TrmxGlassWear mTrmxGlassWear;
     /** Home's pinned apps as the bar last listed them, by the index the bar reports. */
     @NonNull private final List<com.termux.app.launcher.model.LauncherAppEntry> mControlBarPinned =
         new ArrayList<>();
@@ -38679,255 +38708,50 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The sheets' glass every edit surface wears (edit mode's bar and cards, the Dock editor, the
-     * widget picker), asked per view as it is dressed (EditSurfaceLook): the SHEETS glass, with or
-     * without the Trmx desktop (the glass service needs only the preferences and the chrome), or
-     * null (the solid sheet fill) while those are not up.
+     * Trmx's chrome glass (every sheet, bar, keyboard sheet, palette card and edit surface): built
+     * by {@link com.termux.app.chrome.ChromeGlassHost} from what {@link ChromeRenderer.Surfaces}
+     * tells it. The methods below hand its answers to the activity's callers.
      */
+    @NonNull private final com.termux.app.chrome.ChromeGlassHost mChromeGlass =
+        new com.termux.app.chrome.ChromeGlassHost(mChrome);
+
     @NonNull
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
-        return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                // Edit surfaces keep the sheets' floor and a frost in every Look that lets anything
-                // through; under an opaque one (Solid) they are plain cards (resolveEditor).
-                return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS,
-                    com.termux.app.look.TrmxGlass.Stand.OVER, radiusPx, anchor, true, true);
-            }
-
-            @Override public void release(@NonNull View anchor) {
-                trmxGlassWear().letGo(anchor);
-            }
-        };
+        return mChromeGlass.editSheetGlass();
     }
 
-    /**
-     * Trmx's glass for {@code surface} at {@code radiusPx}, cut for {@code anchor}: Global's material
-     * at that surface's Opacity and Blur (the control bar's own when it holds them; the sheets, the
-     * Workspace list and Overview among them, always the Look's), over what the glass service grants
-     * ({@link com.termux.app.chrome.TrmxGlassWear}): the recorder's Live layers of what is beneath,
-     * windows included, or the stored wallpaper frame. The control bar is the dock's entry.
-     */
     @Nullable
     private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
                            @NonNull View anchor) {
-        return trmxGlass(surface, com.termux.app.look.TrmxGlass.standOf(surface), radiusPx, anchor,
-            false, false);
+        return mChromeGlass.glass(surface, radiusPx, anchor);
     }
 
-    /**
-     * {@link #trmxGlass} for a sheet that stands on the stored wallpaper frame, never Live (a
-     * surface a layer above the rest: the tip card, the Trmx key's hint card,
-     * the Dock's quick reply and A-Z list): the sheets' raised glass, its floor with Thicker glass.
-     */
     @Nullable
     private Drawable trmxFramedSheetGlass(float radiusPx, @NonNull View anchor) {
-        return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, com.termux.app.look.TrmxGlass.Stand.OVER,
-            radiusPx, anchor, true, false);
+        return mChromeGlass.framedSheetGlass(radiusPx, anchor);
     }
 
-    /**
-     * Trmx's glass for {@code surface} standing {@code stand} ({@link
-     * com.termux.app.look.TrmxGlass#resolve}); {@code onFrame} stands it on the stored wallpaper
-     * frame, never Live; {@code editor} is one of edit mode's own surfaces, which wear {@link
-     * com.termux.app.look.TrmxGlass#resolveEditor}: the floors whole in every Look.
-     */
     @Nullable
     private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface,
                            @NonNull com.termux.app.look.TrmxGlass.Stand stand, float radiusPx,
                            @NonNull View anchor, boolean onFrame, boolean editor) {
-        if (mPreferences == null || mChrome == null) return null;
-        final boolean floored = onFrame || editor;
-        // The resolver's numbers: a sheet's Opacity wears the sheets' floor with Thicker glass on
-        // (ADR 0031 section 2); what is beneath it is recorded and blurred, windows included.
-        com.termux.app.look.TrmxGlass.Worn worn = editor
-            ? com.termux.app.look.TrmxGlass.resolveEditor(trmxLooks())
-            : com.termux.app.look.TrmxGlass.resolve(surface, stand, trmxLooks());
-        final int blurDp = worn.blurDp;
-        final int opacityPercent = worn.opacityPercent;
-        boolean sheet = surface == com.termux.app.look.TrmxSurface.SHEETS;
-        boolean bar = mControlBar != null && anchor == mControlBar.view();
-        // The Floating style's Dock, top bar, pills and keyboard are base chrome: a hole in a
-        // Workspace's tint as the windows are, Live or stored (WorkspaceGround#chromeAlpha).
-        final boolean chromeHole = !floored && !isDockedForm()
-            && stand == com.termux.app.look.TrmxGlass.Stand.BESIDE
-            && (surface == com.termux.app.look.TrmxSurface.CONTROL_BAR
-                || surface == com.termux.app.look.TrmxSurface.KEYBOARD);
-        if (mGroundStrip != null) mGroundStrip.setChromeCard(anchor, radiusPx, chromeHole);
-        String element = com.termux.app.chrome.TrmxGlassWear.element(bar, surface.name(),
-            System.identityHashCode(anchor));
-        com.termux.app.window.WindowLayer layer = sheet ? com.termux.app.window.WindowLayer.SHEETS
-            : com.termux.app.window.WindowLayer.CHROME;
-        float density = getResources().getDisplayMetrics().density;
-        // Live whenever anything shows through, at any Blur, as the Home widgets' glass: a Look with
-        // no Blur (Prism) still wears the picture of what is beneath, bent at its edge.
-        boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);
-        // A floored sheet stands on the stored wallpaper frame, never Live (TrmxGlass.flooredWearsLive).
-        boolean liveAllowed = !floored || com.termux.app.look.TrmxGlass.flooredWearsLive();
-        return trmxGlassWear().wear(anchor, element, layer,
-            com.termux.app.glass.GlassEntry.PRIORITY_DOCK, blurDp * density, samples, liveAllowed,
-            new com.termux.app.chrome.TrmxGlassWear.Builder() {
-                @Nullable @Override
-                public Drawable build(@Nullable com.termux.app.chrome.LivePicture live) {
-                    return buildTrmxGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar,
-                        floored, chromeHole);
-                }
-
-                @Nullable @Override public Object frameNow() {
-                    Bitmap frame = trmxGlassFrame(blurDp, opacityPercent);
-                    if (frame != null) return frame;
-                    // What buildTrmxGlass stands a covering glass on: the scene's frame, else its
-                    // fill; a change either way (the scene out or gone, the wallpaper refused or
-                    // read again) dresses it anew.
-                    boolean covers = com.termux.app.look.TrmxGlass.coversWithoutLive(surface, floored,
-                        wallpaperStillPossible());
-                    if (covers && sceneFrameStands(blurDp, opacityPercent)) return SCENE_FRAME_STANDS;
-                    return covers && !floored ? com.termux.app.chrome.TrmxGlassWear.NO_STILL : null;
-                }
-
-                // A wallpaper change's new frame is being blurred: the glass keeps the old one.
-                @Override public boolean frameComing() {
-                    return mChrome != null && mChrome.blurCache().isPending(blurDp);
-                }
-            });
+        return mChromeGlass.glass(surface, stand, radiusPx, anchor, onFrame, editor);
     }
 
-    /** Trmx's glass as {@link #trmxGlass} builds it: over {@code live}, else over the stored frame. */
-    @NonNull
-    private Drawable buildTrmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, int blurDp,
-                                    int opacityPercent, float radiusPx, @NonNull View anchor,
-                                    @Nullable com.termux.app.chrome.LivePicture live, boolean bar,
-                                    boolean floored, boolean chromeHole) {
-        com.termux.app.chrome.ElementGlass global =
-            com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
-        // Global's material at the surface's Opacity and Blur as trmxGlass resolved them, mixing in
-        // the Trmx Tint read now (Auto mixes none).
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(surface, trmxLooks());
-        Bitmap frame = live != null ? null : trmxGlassFrame(blurDp, opacityPercent);
-        // A floored glass with no still to stand on draws the scene's published frame while one is
-        // out; with neither it covers with its fill alone (coverOpacityPercent). So does a raised
-        // one where no still can be made at all (Show wallpaper off, a system wallpaper Android
-        // will not hand over): it stands over other glass and text, and with no picture to blur
-        // only its fill hides them. A still that is only baking leaves its fill as it is, so
-        // nothing turns solid for a moment on start-up.
-        boolean covers = live == null && com.termux.app.look.TrmxGlass.coversWithoutLive(surface,
-            floored, wallpaperStillPossible());
-        boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
-        int fillPercent = com.termux.app.look.TrmxGlass.fillWithoutLivePercent(covers,
-            frame != null || sceneOnly, blurDp, opacityPercent);
-        com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
-            global, radiusPx, mFancierGlassLook, blurDp, fillPercent, worn.tintAmountPercent,
-            worn.rim);
-        // The Docked Dock stands flush on the bottom edge across the screen: only its top edge, the
-        // sheet's, is rimmed, so the card reads as one sheet with the keyboard under it.
-        if (bar && mControlBar != null && mControlBar.flushEdge()
-                == com.termux.app.controlbar.ControlBarPlacement.FlushEdge.BOTTOM) {
-            spec = spec.withSeams(com.termux.app.chrome.ChromeEdgeRule.LEFT
-                | com.termux.app.chrome.ChromeEdgeRule.RIGHT | com.termux.app.chrome.ChromeEdgeRule.BOTTOM);
-        }
-        com.termux.app.chrome.GlassSurfaceFactory glass =
-            trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn));
-        float density = getResources().getDisplayMetrics().density;
-        if (live != null) {
-            // Every Trmx glass wears the dock's physical glass on its Live picture (ADR 0033), as
-            // Home's widget cards do: the bar, the sheets, the keyboard and the palette alike. Its
-            // bend pass is counted with its effect layer (TrmxGlassWear.routeChrome).
-            return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);
-        }
-        // Over the stored frame the glass draws the ground beneath it, as its Live picture records
-        // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), whole, or none on base
-        // chrome, which the strip leaves out as it does the windows.
-        // A floored glass (edit mode's own, the tip card) never depends on what lies beneath.
-        if (!floored) spec = spec.withGround(true).withChromeGround(chromeHole);
-        com.termux.app.chrome.SharedFrameDrawable backdrop = frame != null
-            ? new com.termux.app.chrome.SharedFrameDrawable(frame,
-                new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
-                com.termux.app.chrome.GlassAnchor.screen(anchor))
-            : sceneOnly ? new com.termux.app.chrome.SharedFrameDrawable(mWallpaperParallax,
-                com.termux.app.chrome.GlassAnchor.screen(anchor))
-            : null;
-        Drawable stack = com.termux.app.chrome.GlassStack.build(glass, spec, density, backdrop);
-        // A floored sheet's interior never depends on what lies beneath: a solid of the theme's
-        // surface under the frame, which a transparent wallpaper picture or no frame leaves bare.
-        // The sheet's own surface for the theme or scheme in force (light ones included).
-        return floored ? com.termux.app.chrome.OpaqueBacking.under(
-            spec.tintColor != null ? spec.tintColor : resolveAccessoryGlassBaseColor(), stack,
-            radiusPx) : stack;
-    }
-
-    /** Held by a floored glass in place of a stored frame while the scene's published frame stands. */
-    private static final Object SCENE_FRAME_STANDS = new Object();
-
-    /** Whether the wallpaper scene has a published frame a sampling glass can draw now. */
-    private boolean sceneFrameStands(int blurDp, int opacityPercent) {
-        if (mChrome == null) return false;
-        com.termux.app.chrome.scene.LiveSceneFrame.Frame scene =
-            com.termux.app.chrome.scene.LiveSceneFrame.current();
-        return com.termux.app.chrome.WallpaperPicturePolicy.sceneStands(
-            mPreferences == null || mPreferences.isUseSystemWallpaperEnabled(),
-            com.termux.app.chrome.SheetGlass.samplesBackdrop(blurDp, opacityPercent),
-            scene != null && !scene.bitmap.isRecycled());
-    }
-
-    /** The chrome's glass in Trmx's Tint colour {@code tint}: as it is for Auto. */
     @NonNull
     private com.termux.app.chrome.GlassSurfaceFactory trmxTintedGlass(@NonNull String tint) {
-        com.termux.app.chrome.GlassSurfaceFactory glass = mChrome.glass();
-        if (com.termux.app.look.TrmxLookStore.tintAmountPercent(tint) == 0) return glass;
-        // Chrome applies ask this per surface; one tinted factory per hue, until the base look moves.
-        com.termux.app.chrome.GlassLook baseLook = glass.look();
-        if (glass != mTintedGlassBase || !baseLook.equals(mTintedGlassBaseLook)) {
-            mTintedGlasses.clear();
-            mTintedGlassBase = glass;
-            mTintedGlassBaseLook = baseLook;
-        }
-        com.termux.app.chrome.GlassSurfaceFactory tinted = mTintedGlasses.get(tint);
-        if (tinted == null) {
-            tinted = glass.withLook(baseLook.withHue(com.termux.app.chrome.GlassLook.Hue.of(tint)));
-            mTintedGlasses.put(tint, tinted);
-        }
-        return tinted;
+        return mChromeGlass.tintedGlass(tint);
     }
 
-    /**
-     * A tint surface (no backdrop of its own) in what {@code worn} says: its Opacity, the Blur
-     * stop's grain, the Tint colour at its amount and the material rim, at {@code cornerRadiusPx}.
-     * What Trmx's flat strips and cards wear where v1 built a dock surface from its own numbers.
-     */
     @NonNull
     private Drawable trmxTintSurface(@NonNull com.termux.app.look.TrmxGlass.Worn worn, float opacityPercent,
                                      float cornerRadiusPx) {
-        return trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn)).surface(
-            opacityPercent / 100f, 0f, 1f, false, worn.grainPercent, cornerRadiusPx, worn.rim, null,
-            worn.tintAmountPercent);
+        return mChromeGlass.tintSurface(worn, opacityPercent, cornerRadiusPx);
     }
 
-    @Nullable private com.termux.app.chrome.GlassSurfaceFactory mTintedGlassBase;
-    @Nullable private com.termux.app.chrome.GlassLook mTintedGlassBaseLook;
-    private final java.util.HashMap<String, com.termux.app.chrome.GlassSurfaceFactory> mTintedGlasses =
-        new java.util.HashMap<>();
-
-    /**
-     * The stored frame a Trmx glass at {@code blurDp} and {@code opacityPercent} samples now: none
-     * for an opaque glass (review P3-1) or while the cache has not baked it yet (it lands later and
-     * {@link com.termux.app.chrome.TrmxGlassWear#refreshStored} dresses the glass again).
-     */
-    @Nullable
-    private Bitmap trmxGlassFrame(int blurDp, int opacityPercent) {
-        if (mChrome == null || !com.termux.app.chrome.SheetGlass.samplesBackdrop(blurDp, opacityPercent))
-            return null;
-        View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
-        if (wallpaperFrame == null || !wallpaperSampleable()) return null;
-        Bitmap frame = mChrome.blurCache().obtain(blurDp, wallpaperFrame);
-        return frame == null || frame.isRecycled() ? null : frame;
-    }
-
-    /** Trmx's glass in the glass service, made on first use. */
     @NonNull
     private com.termux.app.chrome.TrmxGlassWear trmxGlassWear() {
-        if (mTrmxGlassWear == null) {
-            mTrmxGlassWear = new com.termux.app.chrome.TrmxGlassWear(() -> mGlass);
-        }
-        return mTrmxGlassWear;
+        return mChromeGlass.wear();
     }
 
     /** The bar's place on screen, read when its face is looked up. */

@@ -84,10 +84,35 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return views.get(viewId);
     }
 
+    /** The preferences the Activity would hold; none unless a test sets them. */
+    @Nullable TermuxAppSharedPreferences preferences;
+
     @Nullable
     @Override
     public TermuxAppSharedPreferences preferences() {
-        return null;
+        return preferences;
+    }
+
+    // ---- the chrome glass (ChromeGlassHost)
+    @Nullable com.termux.app.look.TrmxLookStore trmxLooks;
+    boolean dockedForm = true;
+    /** Each chrome card dressed, as the ground strip is told it: whether it is a hole. */
+    @NonNull final java.util.Map<View, Boolean> chromeCards = new java.util.HashMap<>();
+
+    @Nullable
+    @Override
+    public com.termux.app.look.TrmxLookStore trmxLooks() {
+        return trmxLooks;
+    }
+
+    @Override
+    public boolean dockedForm() {
+        return dockedForm;
+    }
+
+    @Override
+    public void onChromeCard(@NonNull View anchor, float radiusPx, boolean chromeHole) {
+        chromeCards.put(anchor, chromeHole);
     }
 
     /** The legibility control as the preferences would answer it; Default unless a test moves it. */

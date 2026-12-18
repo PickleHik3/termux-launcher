@@ -162,8 +162,12 @@ public class SheetGlassTest {
         if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
         String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
             java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(text.contains("boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);"));
+        java.io.File host = new java.io.File("src/main/java/com/termux/app/chrome/ChromeGlassHost.java");
+        if (!host.isFile()) host = new java.io.File("app/src/main/java/com/termux/app/chrome/ChromeGlassHost.java");
+        String chrome = new String(java.nio.file.Files.readAllBytes(host.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(chrome.contains("boolean samples = SheetGlass.asksLive(opacityPercent);"));
         assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);"));
-        assertTrue(text.contains("return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);"));
+        assertTrue(chrome.contains("return TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }
