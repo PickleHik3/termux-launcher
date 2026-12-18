@@ -153,6 +153,7 @@ public class PanelBackdropGlassTest {
             ReflectionHelpers.ClassParameter.from(View.class, surface));
         assertNotNull(picture);
         assertEquals(30f, picture.radiusPx(), 0f);
+        assertEquals(WindowLayer.SHEETS, glass.entryOf(surface).layer);
         // No blur at all: the stored frame only.
         panel.close();
         assertFalse(panel.open(0f));

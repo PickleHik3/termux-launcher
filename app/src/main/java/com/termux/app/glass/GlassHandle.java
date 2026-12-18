@@ -29,6 +29,8 @@ public final class GlassHandle {
     @Nullable private final GlassSeat mSeat;
     /** A named place's layer and budget place, as its caller last said; a seat's are the service's. */
     @NonNull private WindowLayer mLayer;
+    /** A seated place joined at a layer of its own stands there, not in its view's host. */
+    private final boolean mLayerGiven;
     private int mPriority;
     @Nullable private GlassRegistry.Routing mRouting;
     /** Whether it registers through {@link #want} (declared under its element) or as it joined. */
@@ -36,8 +38,10 @@ public final class GlassHandle {
     private boolean mReleased;
 
     GlassHandle(@NonNull GlassService service, @NonNull String element, @NonNull View view,
-                @Nullable GlassSeat seat, @NonNull WindowLayer layer, int priority, boolean declares) {
+                @Nullable GlassSeat seat, @NonNull WindowLayer layer, int priority, boolean declares,
+                boolean layerGiven) {
         mDeclares = declares;
+        mLayerGiven = layerGiven;
         mService = service;
         mElement = element;
         mView = view;
@@ -80,7 +84,8 @@ public final class GlassHandle {
      */
     @NonNull
     public GlassEntry entry(@NonNull GlassKind wants, @Nullable GlassService.Redress redress) {
-        WindowLayer layer = mSeat != null ? GlassService.layerOf(mView, mSeat) : mLayer;
+        WindowLayer layer = mSeat != null && !mLayerGiven ? GlassService.layerOf(mView, mSeat)
+            : mLayer;
         int priority = mSeat != null ? mSeat.priority : mPriority;
         return new GlassEntry(mElement, mView, wants, priority, layer, null, redress);
     }
