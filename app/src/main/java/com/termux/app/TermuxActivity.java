@@ -7905,8 +7905,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the dock's as {@link #getEffectiveExtraKeysBlurRadius()} gives it.
      */
     private int drawerBlurDp() {
-        if (mPreferences != null && wallpaperSampleable()
-            && com.termux.app.chrome.SheetLook.trmxLook(mPreferences) != null) {
+        if (mPreferences != null && wallpaperSampleable()) {
             return Math.max(0, com.termux.app.chrome.SheetLook.drawer(mPreferences).blurDp);
         }
         return getEffectiveExtraKeysBlurRadius();

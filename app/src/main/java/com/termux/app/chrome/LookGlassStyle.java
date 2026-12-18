@@ -290,9 +290,8 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         GlassSurfaceFactory glass = mChrome.glass();
         // Under Trmx a Card-form widget also wears Trmx's Tint colour.
         if (mHost.spec() == null) {
-            com.termux.app.look.TrmxLookStore trmxLook = SheetLook.trmxLook(mHost.preferences());
-            // Trmx off: nothing is built or read here.
-            if (trmxLook != null) glass = glass.withLook(SheetLook.widgetLook(trmxLook, glass.look()));
+            glass = glass.withLook(SheetLook.widgetLook(SheetLook.trmxLook(mHost.preferences()),
+                glass.look()));
         }
         return glass.look(spec.tintPercent)
             .flatTint(spec.surfaceColor(mHost.glassBaseColor()));

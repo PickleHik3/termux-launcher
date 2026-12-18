@@ -2095,14 +2095,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** {@code -1} on the preference means "follow the rounded-surface token", as the dock's does. */
     private float resolveOpenRadiusPx() {
-        TermuxAppSharedPreferences preferences = mHost.preferences();
-        int configured = preferences == null
-            ? -1 : preferences.getAppLauncherDrawerCornerRadius();
-        if (configured < 0)
-            configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
         // The drawer wears the Look's Corners.
-        if (com.termux.app.chrome.SheetLook.trmxLook(preferences) == null) return dp(configured);
-        return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
+        return dp(com.termux.app.chrome.SheetLook.sheets(mHost.preferences()).cornersDp);
     }
 
     /** The Dock rows, read once per open and handed to the grid. */
