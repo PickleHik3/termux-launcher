@@ -1235,10 +1235,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         if (loop != null) runAndWait(loop, loop::detachSurface);
     }
 
+    /** The window's recording rule this view registered with while attached; null while detached. */
+    @Nullable private com.termux.app.glass.BackdropRecording mRecording;
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        com.termux.app.chrome.BackdropRecording.register(this);
+        mRecording = com.termux.app.glass.BackdropRecording.of(this);
+        if (mRecording != null) mRecording.register(this);
         mDestroyed = false;
         kick();
     }
@@ -1246,7 +1250,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        com.termux.app.chrome.BackdropRecording.unregister(this);
+        if (mRecording != null) mRecording.unregister(this);
+        mRecording = null;
         mRun = false;
         mMain.removeCallbacks(mPoll);
         mPolling = false;

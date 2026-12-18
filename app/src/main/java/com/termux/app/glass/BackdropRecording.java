@@ -1,7 +1,10 @@
-package com.termux.app.chrome;
+package com.termux.app.glass;
 
 import android.view.SurfaceView;
 import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * The one rule for what a glass backdrop or page-layer recording may hold. A SurfaceView's
@@ -9,17 +12,26 @@ import android.view.View;
  * where that renderer draws it (the capture's quarter scale puts the wallpaper at the window's
  * top-left for a frame). A recording therefore never draws one by reference; the skipped view
  * was a transparent hole in it, and its look comes from a stand-in (the scene's live frame, the
- * pane's glass slab). Main thread only; no allocation.
+ * pane's glass slab). One per window, its glass service's ({@link GlassService#recording}): what
+ * it holds goes with the window. Main thread only; no allocation.
  */
 public final class BackdropRecording {
 
-    private static int sDepth;
+    /**
+     * {@code view}'s window's rule; null in a window without a glass service (a popup's). Walks to
+     * the root: look it up once (on attach), never per drawn child.
+     */
+    @Nullable
+    public static BackdropRecording of(@NonNull View view) {
+        GlassService service = GlassService.of(view);
+        return service == null ? null : service.recording();
+    }
 
-    private BackdropRecording() {}
+    private int mDepth;
 
-    private static final java.util.ArrayList<SurfaceView> sSurfaces = new java.util.ArrayList<>(2);
+    private final java.util.ArrayList<SurfaceView> mSurfaces = new java.util.ArrayList<>(2);
 
-    private static int sGeneration;
+    private int mGeneration;
 
     /**
      * Moves whenever a SurfaceView a recording leaves out joined or went ({@link #register},
@@ -29,48 +41,48 @@ public final class BackdropRecording {
      * picture: a Linux window back on its view from its own layer is drawn only by a recording
      * made after.
      */
-    public static int generation() {
-        return sGeneration;
+    public int generation() {
+        return mGeneration;
     }
 
     /** What a recording would leave out changed without a register or unregister: see {@link #generation}. */
-    public static void changed() {
-        sGeneration++;
+    public void changed() {
+        mGeneration++;
     }
 
     /** A SurfaceView joined the window: containers above it are descended, never drawn whole. */
-    public static void register(SurfaceView surface) {
-        if (!sSurfaces.contains(surface)) {
-            sSurfaces.add(surface);
-            sGeneration++;
+    public void register(@NonNull SurfaceView surface) {
+        if (!mSurfaces.contains(surface)) {
+            mSurfaces.add(surface);
+            mGeneration++;
         }
     }
 
-    public static void unregister(SurfaceView surface) {
-        if (sSurfaces.remove(surface)) sGeneration++;
+    public void unregister(@NonNull SurfaceView surface) {
+        if (mSurfaces.remove(surface)) mGeneration++;
     }
 
-    private static final java.util.ArrayList<View> sLeftOut = new java.util.ArrayList<>(1);
+    private final java.util.ArrayList<View> mLeftOut = new java.util.ArrayList<>(1);
 
     /**
      * A view that stands in for a ground only on screen (the frost under a window switch's gap,
-     * {@link GroundFrostView}): while it is left out, recordings skip it as they skip a SurfaceView,
+     * {@code GroundFrostView}): while it is left out, recordings skip it as they skip a SurfaceView,
      * so glass beneath it keeps sampling what it sampled before. Pair with {@link #keepIn}.
      */
-    public static void leaveOut(View view) {
-        if (!sLeftOut.contains(view)) sLeftOut.add(view);
+    public void leaveOut(@NonNull View view) {
+        if (!mLeftOut.contains(view)) mLeftOut.add(view);
     }
 
-    public static void keepIn(View view) {
-        sLeftOut.remove(view);
+    public void keepIn(@NonNull View view) {
+        mLeftOut.remove(view);
     }
 
     /**
      * Whether {@code view} is the ancestor of a SurfaceView or of a view left out, so drawing it
      * whole would record that view by reference. Walks each one's parents; no allocation.
      */
-    public static boolean holdsSurface(View view) {
-        return holds(sSurfaces, view) || holds(sLeftOut, view);
+    public boolean holdsSurface(@NonNull View view) {
+        return holds(mSurfaces, view) || holds(mLeftOut, view);
     }
 
     private static boolean holds(java.util.ArrayList<? extends View> held, View view) {
@@ -85,22 +97,22 @@ public final class BackdropRecording {
     }
 
     /** Whether a recording may draw {@code view} by reference. */
-    public static boolean mayRecord(View view) {
-        return !(view instanceof SurfaceView) && !sLeftOut.contains(view);
+    public boolean mayRecord(@NonNull View view) {
+        return !(view instanceof SurfaceView) && !mLeftOut.contains(view);
     }
 
     /** Opens a stretch in which a recording draws a view subtree; pair with {@link #end}. */
-    public static void begin() {
-        sDepth++;
+    public void begin() {
+        mDepth++;
     }
 
-    public static void end() {
-        if (sDepth > 0) sDepth--;
+    public void end() {
+        if (mDepth > 0) mDepth--;
     }
 
     /** Whether {@code child} must be left out of the draw now going on: inside a recording and not recordable. */
-    public static boolean skips(View child) {
-        return sDepth > 0 && !mayRecord(child);
+    public boolean skips(@NonNull View child) {
+        return mDepth > 0 && !mayRecord(child);
     }
 
     /**
@@ -113,7 +125,7 @@ public final class BackdropRecording {
      * beneath a surface. A wall page holding a Workspace window with the Display in it is one.
      * Main thread; allocates nothing.
      */
-    public static void drawWhole(android.graphics.Canvas canvas, View view) {
+    public void drawWhole(@NonNull android.graphics.Canvas canvas, @NonNull View view) {
         if (!(view instanceof android.view.ViewGroup) || !holdsSurface(view)) {
             view.draw(canvas);
             return;

@@ -23,6 +23,8 @@ import com.termux.app.glass.GlassService;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.WindowLayer;
 
+import java.util.Collections;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -220,8 +222,9 @@ public class TrmxGlassWearTest {
     @Test
     public void aTwinWearsTheStoredFrameWithoutTakingTheEntry() {
         View v1Dock = attached();
-        glass.register(new GlassEntry(BAR_ELEMENT, v1Dock, GlassKind.LIVE,
-            GlassEntry.PRIORITY_DOCK, WindowLayer.CHROME, null), null);
+        // Another owner holds the bar's name (as the v1 dock did).
+        glass.declare("v1", Collections.singletonList(new GlassEntry(BAR_ELEMENT, v1Dock,
+            GlassKind.LIVE, GlassEntry.PRIORITY_DOCK, WindowLayer.CHROME, null)), false);
         View bar = attached();
         Counting builder = new Counting();
         wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
@@ -375,8 +378,8 @@ public class TrmxGlassWearTest {
     @Test
     public void aSheetAtRestFreesTheLiveSlotsOfWhatItHidesUntilItLeaves() {
         View widget = placed(40, 100, 100, 100);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
+        glass.declare("widget", Collections.singletonList(new GlassEntry("widget", widget,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null)), false);
         glass.setLiveOn(true);
         frames.flush("test");
         assertEquals(GlassKind.LIVE, glass.granted("widget"));
@@ -402,8 +405,8 @@ public class TrmxGlassWearTest {
     @Test
     public void aGlassIsRegisteredInTheLayerItStandsIn() {
         View widget = placed(40, 100, 100, 100);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
+        glass.declare("widget", Collections.singletonList(new GlassEntry("widget", widget,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null)), false);
         glass.setLiveOn(true);
         FrameLayout chrome = new FrameLayout(window.getContext());
         chrome.setId(com.termux.R.id.window_layer_chrome);
@@ -425,8 +428,8 @@ public class TrmxGlassWearTest {
     @Test
     public void theBarCoversNothing() {
         View widget = placed(40, 700, 100, 50);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
+        glass.declare("widget", Collections.singletonList(new GlassEntry("widget", widget,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null)), false);
         glass.setLiveOn(true);
         View bar = placed(0, 650, 400, 150);
         wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());

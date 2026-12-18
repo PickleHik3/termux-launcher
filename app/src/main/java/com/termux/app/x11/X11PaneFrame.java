@@ -938,10 +938,14 @@ public final class X11PaneFrame extends PaneContentFrame
         syncPageOnScreen();
     }
 
+    /** The window's recording rule the display registered with while attached; null while detached. */
+    @androidx.annotation.Nullable private com.termux.app.glass.BackdropRecording mRecording;
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (mDisplay != null) com.termux.app.chrome.BackdropRecording.register(mDisplay);
+        mRecording = com.termux.app.glass.BackdropRecording.of(this);
+        if (mDisplay != null && mRecording != null) mRecording.register(mDisplay);
         com.termux.app.install.InstallRun install = com.termux.app.install.InstallRun.get(getContext());
         mInstallWasRunning = install.isRunning();
         install.addListener(mInstallListener);
@@ -1791,7 +1795,8 @@ public final class X11PaneFrame extends PaneContentFrame
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        if (mDisplay != null) com.termux.app.chrome.BackdropRecording.unregister(mDisplay);
+        if (mDisplay != null && mRecording != null) mRecording.unregister(mDisplay);
+        mRecording = null;
         com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
         // A frame taken off the window lets go of the display rather than leave it frozen.
