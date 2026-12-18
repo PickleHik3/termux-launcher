@@ -13,3 +13,7 @@ Seen items are **deleted**, never ticked; the commit or a bug is the record.
 
 Cleared 2026-12-18: every item was dropped unchecked (the list as it stood is in git at
 39df2412c2).
+
+- 2026-12-18 · 3c3fd800f2 (field intake) · Ctrl+V from a hardware keyboard in the drawer search ·
+  the clipboard text lands in the query, nothing reaches the terminal behind it · office emulator
+  first (`input keycombination KEYCODE_CTRL_LEFT KEYCODE_V` with the drawer search open), then pong
