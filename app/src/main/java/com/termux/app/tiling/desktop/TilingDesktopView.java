@@ -4772,9 +4772,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         private void wearGround() {
             wearGroundNow();
-            // A bare window's glass runs on to the screen's edges: the desktop hears it changed,
-            // once the frame wears what it reports.
-            if (mBare && mWornGroundListener != null) mWornGroundListener.run();
+            // A bare window's glass runs on to the screen's edges, a split one's under the chrome:
+            // the desktop hears it changed, once the frame wears what it reports.
+            if (mWornGroundListener != null) mWornGroundListener.run();
         }
 
         private void wearGroundNow() {
@@ -6029,11 +6029,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 paletteForeground);
         }
 
-        /** A bare window's ground runs on to the screen's edges: the desktop hears when it moves. */
+        /**
+         * The front window's ground lies under the chrome, a bare one's to the screen's edges too:
+         * the desktop hears when it moves.
+         */
         @Override public void woreGround(int argb) {
             if (mWornGround == argb) return;
             mWornGround = argb;
-            if (mBare && mWornGroundListener != null) mWornGroundListener.run();
+            if (mWornGroundListener != null) mWornGroundListener.run();
         }
 
         /**

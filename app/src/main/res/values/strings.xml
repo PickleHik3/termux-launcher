@@ -643,7 +643,7 @@
     <string name="settings_linux_display_hint">Windows gives each Linux app its own window. It is new and some apps may not work yet.</string>
     <!-- Wayland Display: the tap's notice when it could not start, and the Linux windows screen. -->
     <string name="linux_desktop_pieces_title">Finish setting up the desktop</string>
-    <string name="linux_desktop_pieces_sub">Install the wallpaper, menu and the rest of the desktop.</string>
+    <string name="linux_desktop_pieces_sub">Install the parts this desktop is missing.</string>
     <string name="linux_xwayland_missing_title">X11 apps need one more part</string>
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Tap to install it so this app opens under Wayland Display.</string>
@@ -2211,6 +2211,8 @@
         <string name="tai_centre_sheet_window_10">10 seconds</string>
         <string name="tai_centre_sheet_window_5">5 seconds</string>
         <string name="tai_centre_sheet_install">Install · %1$s</string>
+        <!-- The Whisper install sheet's button when the chosen model is on this phone already. -->
+        <string name="tai_centre_sheet_use">Use this model</string>
         <string name="tai_centre_delete_chat_title">Delete %1$s?</string>
         <string name="tai_centre_cancel_title">Cancel %1$s?</string>
         <string name="tai_centre_cancel_message">The %1$s downloaded so far is deleted. Pause keeps it instead.</string>

@@ -86,7 +86,7 @@ public class DesktopCatalogueTest {
     public void plasmaIsTheX11SessionOnly() {
         Desktop plasma = DesktopCatalogue.PLASMA;
         assertEquals(DesktopCatalogue.Kind.X11, plasma.kind);
-        assertArrayEquals(new String[]{"plasma"}, plasma.packages());
+        assertArrayEquals(new String[]{"plasma", "dolphin"}, plasma.packages());
         assertEquals("startplasma-x11", plasma.startCommand);
         assertTrue(plasma.settingsPaths().length > 0);
         // Seen left behind by Remove on pong (2026-11-27) before they were listed.

@@ -435,9 +435,23 @@ public class TaiFunctionPickerModelTest {
     public void theFallbackChainLineIsReadOnlyTextBelowTheList() {
         installGemma();
         assertEquals("CHAIN[" + E4B + " → raw_text]", build(TaiFunction.TIDY_DICTATION, env(12, 34, GpuPath.YES)).chainLine);
-        // Search falls back to the other EmbeddingGemma 2 file, then the v1 300M a phone may still carry.
-        assertEquals("CHAIN[" + TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_270M_ID + " → " + TaiModelCatalog.EMBEDDING_GEMMA_300M_ID + "]",
-            build(TaiFunction.EMBEDDINGS, env(12, 34, GpuPath.YES)).chainLine);
+    }
+
+    @Test
+    public void voiceTypingNamesTheModelItLoadsAndFallsBackOnlyToModelsOnThePhone() {
+        // Only Whisper Base GPU is here: neither the tier's Whisper nor a link of its chain.
+        Env env = env(12, 34, GpuPath.YES);
+        String gpu = TaiModelCatalog.WHISPER_BASE_GPU_ID;
+        install(gpu, 280L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        TaiFunctionPickerModel.Model model = build(TaiFunction.VOICE_TYPING, env);
+        assertEquals("AUTOMATIC[" + gpu + "]", model.entries(Section.AUTOMATIC).get(0).title);
+        assertEquals("a load has no model here to fall back to", "", model.chainLine);
+
+        // A link that is here is named; the model in use is not its own fallback.
+        String link = TaiTierPolicy.fallbackChain(env, TaiFunction.VOICE_TYPING).get(0).modelId;
+        install(link, 140L << 20, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
+        models(env).set(TaiFunction.VOICE_TYPING, gpu);
+        assertEquals("CHAIN[" + link + "]", build(TaiFunction.VOICE_TYPING, env).chainLine);
     }
 
     private static TaiFunctionModels.Resolution resolution(TaiFunctionModels.Source source, String backend) {

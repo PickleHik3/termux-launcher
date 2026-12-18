@@ -55,6 +55,27 @@ public class SoundPolicyTest {
             StepAside.userFiles(entries));
     }
 
+    @Test public void aClientConfThatSetsNothingIsNotTheUsersSetup() {
+        // A tester's leftover from an audio guide: it named no server, and PulseAudio read the
+        // cookie line's "~" literally, making the "~" folder beside it.
+        String conf = "default-server = \ncookie-file = ~/.config/pulse/cookie\n";
+        String[] entries = {"cookie", "client.conf", "~", "ac8bee71-runtime"};
+
+        assertTrue(StepAside.userFiles(entries, conf).isEmpty());
+        assertTrue(StepAside.userFiles(entries, "# only a comment\n; and another\n\n").isEmpty());
+    }
+
+    @Test public void aClientConfThatNamesAServerOrAnythingElseIsTheUsersSetup() {
+        String[] entries = {"client.conf"};
+
+        assertEquals(Arrays.asList("client.conf"),
+            StepAside.userFiles(entries, "default-server = tcp:127.0.0.1:4713\n"));
+        assertEquals(Arrays.asList("client.conf"),
+            StepAside.userFiles(entries, "cookie-file = ~/c\nautospawn = no\n"));
+        // Unreadable: it may say anything, so it stays the user's.
+        assertEquals(Arrays.asList("client.conf"), StepAside.userFiles(entries, null));
+    }
+
     // ---- Decisions 7 and 8: whose a running server is ---------------------------------------------
 
     private static final String OURS = "/p/var/lib/termux-launcher/sound/startup.pa";

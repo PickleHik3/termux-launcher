@@ -106,7 +106,7 @@ public final class TaiSpeechModels {
 
     @Nullable
     private static TaiModelSpec resolveActive(@NonNull Context app, @NonNull List<TaiModelSpec> installed) {
-        // Voice typing's plan: its model, on the CPU as every speech model runs.
+        // Voice typing's plan: its model.
         String resolved = TaiFeaturePlans.forContext(app).plan(TaiFunction.VOICE_TYPING).modelId;
         if (resolved != null) {
             for (TaiModelSpec spec : installed) {

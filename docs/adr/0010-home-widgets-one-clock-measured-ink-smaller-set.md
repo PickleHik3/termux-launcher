@@ -75,3 +75,7 @@ Consequences:
 - **Hosted app widgets** are clipped at the Look's Corners, capped at the system radius.
 
 The research is `project-docs/active/widget-redesign-research.md`.
+
+**Amended 2026-12-18.** Bare is offered on every widget with a Glass row, not only Clock and
+Weather: testers asked for cardless Device, Notes and other widgets, and a widget's ink already
+measures the wallpaper the same way whatever its kind. Glance stays always Bare, and the Terminal keeps its card (the developer, the same day).
