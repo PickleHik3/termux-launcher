@@ -83,8 +83,18 @@ public class GlassProgramGoldenTest {
         while (m.find()) {
             seen++;
             String type = m.group(1), name = m.group(2);
-            org.junit.Assert.assertTrue(name + " is written", record.wrote(name));
-            org.junit.Assert.assertTrue(type + " is an AGSL type", type.matches("shader|float[234]?|half[234]?"));
+            org.junit.Assert.assertTrue(type + " is an AGSL type",
+                type.matches("shader|float[234]?|half[234]?"));
+            if (type.equals("shader")) {
+                org.junit.Assert.assertTrue(name + " is bound as an input", record.bound(name));
+            } else {
+                // A count the shader does not declare throws on the phone, and every glass then
+                // draws plain: the floats written are the ones declared.
+                float[] written = record.get(name);
+                org.junit.Assert.assertNotNull(name + " is written", written);
+                int declared = type.length() == 5 ? 1 : type.charAt(type.length() - 1) - '0';
+                assertEquals(name + " is a " + type, declared, written.length);
+            }
         }
         org.junit.Assert.assertTrue(seen > 20);
     }

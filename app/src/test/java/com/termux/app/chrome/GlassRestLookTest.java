@@ -15,8 +15,9 @@ import static org.junit.Assert.assertTrue;
  * The rest look is the thin rim's (#314, {@link GlassRim}) under the fixed key light, and the
  * glass changes only with its page's pose (#318, {@link GlassPose}): at rest every pose term is
  * skipped, so the rest look is the program's own. On pong a narrow glint at rest read as a bright
- * smear in the top-left corner of every glass surface (the user, 2026-10-20). The program cannot
- * run on the JVM, so its rest path is held to its text and its Java twins to the rim's arithmetic.
+ * smear in the top-left corner of every glass surface (the user, 2026-10-20). The shader cannot
+ * run on the JVM, so its rest path is held to its text and its Java twins to the rim's arithmetic;
+ * what the program writes at rest is read through a recording program.
  *
  * <p>Until #318 this pinned the speed spring's glint weight (Living glass) at zero at rest; the
  * spring is gone, so the pin is now that every read of a pose uniform sits behind the pose's own

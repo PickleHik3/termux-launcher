@@ -22,7 +22,7 @@ import com.termux.app.chrome.ChromeShade;
  */
 public final class GlassRimRenderer {
     /**
-     * The rim as it was authored: white light at three strengths, for glass standing on something
+     * The rim as it was authored: white light at two strengths, for glass standing on something
      * dark. Seeds rather than answers — the colours actually painted come from
      * {@link ChromeShade}, which restates them as shadow when the chrome is standing on a light
      * band. A white hairline on the light-mode glass separates by 1.26, which is the containing
@@ -40,7 +40,7 @@ public final class GlassRimRenderer {
     private int lightShaderHeight = -1;
     private boolean mUniformLight;
 
-    /** The three seeds as {@link ChromeShade} last restated them, and the snapshot they came from. */
+    /** The two seeds as {@link ChromeShade} last restated them, and the snapshot they came from. */
     private int mShadeBase = BASE_COLOR;
     private int mShadeLightTop = LIGHT_TOP_COLOR;
     @Nullable private ChromeInk.Polarity mShadePolarity;
@@ -89,7 +89,7 @@ public final class GlassRimRenderer {
      *
      * <p>Polled on every draw rather than pushed: a rim renderer lives as long as the view that
      * owns it, the snapshot changes on a theme, palette or wallpaper change, and a reference
-     * comparison plus an int comparison is cheaper than a listener registry. The three seeds are
+     * comparison plus an int comparison is cheaper than a listener registry. The two seeds are
      * resolved once per change, not per frame — the search inside {@link ChromeShade} walks alpha
      * one step at a time.</p>
      */
@@ -154,7 +154,7 @@ public final class GlassRimRenderer {
         float a = Float.isFinite(alpha) ? Math.max(0f, Math.min(1f, alpha)) : 0f;
         if (right - left <= 2f || bottom - top <= 2f || a <= 0f) return;
         if (readShade()) {
-            // The polarity moved under us: the base colour and the baked shader is stale.
+            // The polarity moved under us: the base colour and the baked shader are stale.
             basePaint.setColor(tinted(BASE_COLOR));
             lightShaderHeight = -1;
         }

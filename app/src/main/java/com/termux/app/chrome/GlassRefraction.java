@@ -1325,7 +1325,7 @@ public final class GlassRefraction {
     @Nullable private static volatile String sSource;
 
     @NonNull
-    static String source() {
+    private static String source() {
         String source = sSource;
         if (source == null) {
             GlassRim rim = GlassRim.active();

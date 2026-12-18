@@ -43,6 +43,11 @@ final class RecordingUniforms implements GlassUniforms {
         return mValues.get(name);
     }
 
+    /** Whether {@code name} was bound as an input shader. */
+    boolean bound(@NonNull String name) {
+        return mInputs.containsKey(name);
+    }
+
     /** Whether {@code name} was written, a uniform or an input. */
     boolean wrote(@NonNull String name) {
         return mValues.containsKey(name) || mInputs.containsKey(name);
