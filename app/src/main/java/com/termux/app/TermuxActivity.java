@@ -9470,7 +9470,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean wasEngaged = mKeyboardSheet.engaged();
         if (f > 0f && mKeyboardSheet.sheet() == null) {
             float top = sheetTopRadiusPx(host);
-            mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
+            mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), sheetExtendBelowPx(host, top));
             mKeyboardSheetView = host;
         }
         mKeyboardSheet.setFraction(f);
@@ -9499,6 +9499,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The sheet's top corner radius on {@code host}: the Floating card's own when the frame wears
      * it (the stack's clip is not what is on screen there), else {@link #keyboardTopRadiusPx}.
      */
+    /** How far the sheet's glass runs on below {@code host}; see {@link com.termux.app.chrome.KeyboardMaterialHost#sheetExtendBelowPx}. */
+    private int sheetExtendBelowPx(@Nullable View host, float topRadiusPx) {
+        View frame = mFloatingKeyboardFrame;
+        return com.termux.app.chrome.KeyboardMaterialHost.sheetExtendBelowPx(
+            (frame != null && host == frame) || isInAppKeyboardCapsule(), topRadiusPx);
+    }
+
     private float sheetTopRadiusPx(@Nullable View host) {
         com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
         View frame = mFloatingKeyboardFrame;
@@ -9621,7 +9628,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (frame == mKeyboardSheetBackdropBitmap) return;
         float top = sheetTopRadiusPx(host);
-        mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
+        mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), sheetExtendBelowPx(host, top));
     }
 
     private void releaseKeyboardSheetBackdrop() {

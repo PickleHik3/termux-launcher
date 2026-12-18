@@ -89,4 +89,16 @@ public class KeyboardSheetHostingTest {
         assertEquals(0f, KeyboardMaterialHost.sheetTopRadiusPx(false, 26f, -1f, -1f), 1e-4f);
         assertTrue(KeyboardMaterialHost.sheetTopRadiusPx(true, 26f, 0f, 0f) > 0f);
     }
+
+    /**
+     * A keyboard card of its own is clipped to its rounded outline: a sheet run on below it lost
+     * its bottom edge and rim there (pong 2026-12-18, Floating Style). Docked's slice runs on into
+     * the screen's edge.
+     */
+    @Test
+    public void onlyADockedSliceRunsOnBelowTheHost() {
+        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(true, 26f));
+        assertEquals(27, KeyboardMaterialHost.sheetExtendBelowPx(false, 26.3f));
+        assertEquals(0, KeyboardMaterialHost.sheetExtendBelowPx(false, -1f));
+    }
 }
