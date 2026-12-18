@@ -9488,10 +9488,43 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
         // It lays the ground as the drawer's frost does (the Workspace tint whole, raised glass):
         // without it the keyboard read as bare wallpaper beside the tinted drawer (pong 2026-12-18).
-        return buildInAppKeyboardGlass(com.termux.app.chrome.TrmxGlassSpecs.surface(global,
-            radiusPx, mFancierGlassLook, com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks()))
-                .withGround(true),
-            buildChromeSpec(), host, false);
+        com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
+            global, radiusPx, mFancierGlassLook,
+            com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks())).withGround(true);
+        // The picture under it is blurred at the drawer's radius, not the keyboard's own: the
+        // keyboard's frame read the stripes of the wallpaper sharp under a frosted drawer, Docked
+        // and Floating alike (pong 2026-12-18, a keyboard of its own Blur 5 under Clear).
+        com.termux.app.chrome.SharedFrameDrawable backdrop = keyboardSheetBackdrop(spec, host);
+        if (backdrop == null) return buildInAppKeyboardGlass(spec, buildChromeSpec(), host, false);
+        Drawable stack = com.termux.app.chrome.GlassStack.build(inAppKeyboardGlassFactory(), spec,
+            getResources().getDisplayMetrics().density, backdrop);
+        com.termux.app.chrome.GroundUnderGlass.bind(stack, host);
+        return new LayoutNeutralDrawable(stack);
+    }
+
+    /**
+     * The sheet's own backdrop: the shared wallpaper frame at the sheet's Blur, sampled at
+     * {@code host}'s place. Its own, never the keyboard's held one, so the keyboard's glass is
+     * still on its own frame when the drawer lets go. Null where the sheet wears no frame or the
+     * frame at that Blur is not baked yet; the sheet then stands on the keyboard's.
+     */
+    @Nullable
+    private com.termux.app.chrome.SharedFrameDrawable keyboardSheetBackdrop(
+            @NonNull com.termux.app.chrome.GlassStack.Spec spec, @NonNull View host) {
+        int blurDp = spec.blurRadiusDp;
+        if (!ChromePolicy.glassWearsFrame(blurDp, spec.tintAlpha, wallpaperSampleable())
+            || inAppKeyboardSeesThroughToDisplay()) return null;
+        View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
+        if (wallpaperFrame == null) return null;
+        Bitmap frame = mChrome.blurCache().obtain(blurDp, wallpaperFrame);
+        if (frame == null) return null;
+        com.termux.app.chrome.SharedFrameDrawable backdrop =
+            new com.termux.app.chrome.SharedFrameDrawable(frame, mChrome.blurCache().frameRectRef(),
+                mWallpaperParallax, host == mFloatingKeyboardFrame
+                    ? com.termux.app.chrome.GlassAnchor.screen(host)
+                    : com.termux.app.chrome.GlassAnchor.layout(host, mAccessoryStackLift));
+        backdrop.setClearFrame(glassClearFrame(blurDp));
+        return backdrop;
     }
 
     private void applyInAppKeyboardSurfaceClip(@NonNull View surfaceHost, boolean capsule,
