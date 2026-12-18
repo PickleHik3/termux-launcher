@@ -246,6 +246,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
     private boolean bareMeasured;
     /** A Bare widget's measured inks: on-surface, on-surface-variant, primary, warm. */
     private final int[] bareInks = new int[4];
+    /** The wallpaper under a Bare widget, as measured: what its inks and rows stand on. */
+    private int bareGround;
     /** The laid-out origin and size the ink was last asked at; see {@link #remeasureIfMoved}. */
     private final int[] inkAsked = new int[4];
     private boolean inkAskedSet;
@@ -380,8 +382,9 @@ public abstract class BuiltinWidgetView extends FrameLayout
         BuiltinWidgetStyle onInk = hostStyle.onInk(inkPale);
         if (bareWorn) {
             style = bareMeasured
-                ? onInk.bare(bareInks[0], bareInks[1], bareInks[2], bareInks[3])
-                : onInk.bare(onInk.onSurface, onInk.onSurfaceVariant, onInk.primary, onInk.warm);
+                ? onInk.bare(bareInks[0], bareInks[1], bareInks[2], bareInks[3], bareGround)
+                : onInk.bare(onInk.onSurface, onInk.onSurfaceVariant, onInk.primary, onInk.warm,
+                    onInk.card);
             return;
         }
         style = glassWorn ? onInk.glassVariant(getContext()) : onInk;
@@ -622,10 +625,10 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * straight on the wallpaper behind it, measured there on the widget band, and nothing drawn
      * behind it: only the ink adapts ({@link com.termux.app.chrome.OnGlass#resolveBareWidget};
      * {@link com.termux.app.chrome.OnGlass#BARE_MAX_DIM} is none).
-     * A kind that is always Bare says yes; one that offers it reads its own setting, which a bind
-     * re-dresses. The Look never answers this: its Clear stop is glass, not Bare.
+     * Every kind with a Glass row reads its own setting, which a bind re-dresses; a kind that is
+     * always Bare says yes. The Look never answers this: its Clear stop is glass, not Bare.
      */
-    protected boolean asksBare() { return false; }
+    protected boolean asksBare() { return bareChosen(); }
 
     /** Whether this widget's own Glass row says Bare (a kind that offers it asks through here). */
     protected final boolean bareChosen() {
@@ -1060,6 +1063,7 @@ public abstract class BuiltinWidgetView extends FrameLayout
                 pale);
             // The warm accent is also the caution ink, which is text.
             bareInks[3] = com.termux.app.chrome.OnGlass.bareInk(answer, base.warm, inkText, pale);
+            bareGround = answer.surface;
             measured = true;
         }
         boolean moved = skin.clearCard(ground) | dim != bareDim;
