@@ -59,7 +59,7 @@ public class TrmxKeyboardLookTest {
             plain.pick(id, true);
             floating[0] = true;
             assertEquals(id, TrmxGlass.RAISED_BLUR_DP, keys.worn().blurDp);
-            assertEquals(id, TrmxBlurStops.grainPercent(plain.global(TrmxProperty.BLUR)), keys.worn().grainPercent);
+            assertEquals(id, TrmxBlurStops.grainPercent(TrmxGlass.RAISED_BLUR_DP), keys.worn().grainPercent);
             floating[0] = false;
             assertEquals(id, plain.global(TrmxProperty.BLUR), keys.worn().blurDp);
         }

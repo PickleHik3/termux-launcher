@@ -92,8 +92,10 @@ that drops every stored look value; the per-kind and per-page keys are deleted w
   is. A raised surface, one standing over the content layer or another raised one (the control bar
   with its pills and peek card; the keyboard; every sheet, menu and card in the sheets layer; the
   Floats), wears at least the Tint stop's Blur (12 dp) in every Look, from its first frame wherever
-  it stands, so its glass never changes while it opens, grows or moves. Its Opacity, Tint and Grain
-  stay the Look's. An own Blur set on the bar, the keyboard or the windows is worn as set, and an
+  it stands, so its glass never changes while it opens, grows or moves. Its Opacity and Tint stay
+  the Look's; its Grain is the worn Blur's stop's, so a raised glass carries the Tint stop's light
+  grain even under a Look with none (Prism; the developer, 2026-12-18, replacing "Grain stays the
+  Look's"). An own Blur set on the bar, the keyboard or the windows is worn as set, and an
   opaque surface needs no picture. Flat elements with no picture of their own that stand over text
   (the rename chip, the scrollback find strip) are fills of at least 85%.
 - **Workspace wallpaper dim (2026-12-12).** The Wallpaper dim belongs to the Workspaces and is set on
