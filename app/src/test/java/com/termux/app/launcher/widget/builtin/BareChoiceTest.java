@@ -204,13 +204,16 @@ public class BareChoiceTest {
     }
 
     @Test
-    public void theGlassRowOffersBareOnEveryWidgetAndNothingOnGlance() {
+    public void theGlassRowOffersBareOnEveryWidgetButTheTerminalAndNothingOnGlance() {
         List<String> four = Arrays.asList("", "on", "off", "bare");
         for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
-            if (kind == BuiltinWidgetKind.GLANCE) continue;
+            if (kind == BuiltinWidgetKind.GLANCE || kind == BuiltinWidgetKind.TERMINAL) continue;
             assertEquals(kind + " offers Page, On, Off and Bare", four,
                 Arrays.asList(BuiltinWidgetGlass.choices(kind)));
         }
+        assertEquals("the Terminal keeps its card: Page, On and Off",
+            Arrays.asList("", "on", "off"),
+            Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.TERMINAL)));
         assertEquals("Glance is always Bare: no Glass row", 0,
             BuiltinWidgetGlass.choices(BuiltinWidgetKind.GLANCE).length);
         java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
@@ -218,7 +221,10 @@ public class BareChoiceTest {
         assertEquals("bare", values.get(BuiltinWidgetGlass.CONFIG_KEY));
     }
 
-    /** What the row offers, the widget wears: Bare chosen on any kind draws it with no card. */
+    /**
+     * What the row offers, the widget wears: Bare chosen on any kind that offers it draws it with
+     * no card, and a Bare the Terminal stored while it was offered leaves it its card.
+     */
     @Test
     public void everyWidgetChosenBareIsDrawnBare() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -226,6 +232,10 @@ public class BareChoiceTest {
             if (kind == BuiltinWidgetKind.GLANCE) continue;
             BuiltinWidgetView view = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
             live(activity, new InkLook(), view, bare());
+            if (kind == BuiltinWidgetKind.TERMINAL) {
+                assertFalse("the Terminal keeps its card", view.isBare());
+                continue;
+            }
             assertTrue(kind + " is drawn Bare", view.isBare());
             assertFalse(kind + " wears no glass while Bare", view.isGlassOn());
 

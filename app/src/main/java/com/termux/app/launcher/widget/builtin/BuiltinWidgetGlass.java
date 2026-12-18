@@ -70,12 +70,13 @@ public final class BuiltinWidgetGlass {
 
     /**
      * The values the Glass row offers a kind, in order ("" follows the page): Page, On, Off and
-     * Bare. Glance is always Bare, so it has no row: empty. A null kind (unknown) gets the three
-     * that need nothing of the view.
+     * Bare. Glance is always Bare, so it has no row: empty. The Terminal is a pane on the home
+     * screen and keeps its card, and a null kind (unknown) gets the three that need nothing of the
+     * view.
      */
     @NonNull public static String[] choices(@Nullable BuiltinWidgetKind kind) {
         if (kind == BuiltinWidgetKind.GLANCE) return new String[0];
-        if (kind == null) return new String[] {"", ON, OFF};
+        if (kind == null || kind == BuiltinWidgetKind.TERMINAL) return new String[] {"", ON, OFF};
         return new String[] {"", ON, OFF, BARE};
     }
 
