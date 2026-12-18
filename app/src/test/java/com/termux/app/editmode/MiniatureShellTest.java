@@ -58,6 +58,8 @@ public class MiniatureShellTest {
     private boolean held;
     private boolean clockHere = true;
     private int keyboardLowered;
+    /** Home's page as the host reports it, desktop px; null while Home is not in front. */
+    @Nullable private EditOutlines.Box homeBox;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -101,6 +103,9 @@ public class MiniatureShellTest {
             @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
             @Override public boolean paletteShown() { return palette; }
             @Override public void showPalette(boolean show) { palette = show; }
+            @NonNull @Override public List<EditOutlines.Pane> panesOnScreen() { return Collections.emptyList(); }
+            @Nullable @Override public EditOutlines.Box homeOnScreen() { return homeBox; }
+            @Override public void onPanesAtRest(@Nullable Runnable atRest) { }
         });
         // A widget on the desktop, in desktop coordinates (where it stands at full size).
         Thing clock = new Thing("widget:7", ThingIds.WIDGET, ThingIds.HOME, "Clock",
@@ -114,7 +119,7 @@ public class MiniatureShellTest {
         });
     }
 
-    private interface Host extends EditModeController.MiniatureHost { }
+    private interface Host extends EditModeController.MiniatureHost, EditModeController.OutlineHost { }
 
     private void openAndLayOut() {
         controller.open(null);
@@ -358,6 +363,14 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         assertFalse("the app under the finger is not opened", opened[0]);
         assertEquals("the surface under it is selected instead", ThingIds.WALLPAPER, controller.selectedThing());
+        // With Home in front down to desktop y 800, the same point is Home's.
+        homeBox = new EditOutlines.Box(at[0], at[1], at[0] + shell.getWidth(), at[1] + 800);
+        t = SystemClock.uptimeMillis();
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        root.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertFalse(opened[0]);
+        assertEquals("a tap on Home's page selects Home", ThingIds.HOME, controller.selectedThing());
         // A swipe still reaches the desktop, whose pages turn under it.
         t = SystemClock.uptimeMillis();
         root.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));

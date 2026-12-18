@@ -67,6 +67,9 @@ public final class AzEngine {
 
         /** A double tap on the letters locks the screen, by the method the user chose. */
         void lockScreenFromAzDoubleTap();
+
+        /** Whether a scrub let go on an app opens nothing now (edit mode's miniature shows the letters). */
+        default boolean launchesHeld() { return false; }
     }
 
     @NonNull private final Activity mActivity;
@@ -264,7 +267,7 @@ public final class AzEngine {
         if (decision.releasing) {
             boolean launched = false;
             if (decision.mode == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
-                && focusResult != null && focusResult.hasFocusEntry()) {
+                && focusResult != null && focusResult.hasFocusEntry() && !mHost.launchesHeld()) {
                 if (labelOverlay() != null) {
                     labelOverlay().dismissFocusedAppPreviewForLaunch();
                 }

@@ -1534,8 +1534,9 @@ public final class EditModeController {
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        // Taps the desktop under edit mode reports: empty space clears the selection (with nothing
-        // selected it is the bare wallpaper's), the Dock and a pane select their things.
+        // Taps the desktop under edit mode reports where the shell lets a tap through (Arrange's
+        // board; inside the miniature the shell's ear takes taps, mMiniaturePresses): empty space
+        // selects its surface, the Dock and a pane select their things.
         mHost.onWallpaperTap(() -> emptyTapOn(ThingIds.WALLPAPER));
         EditSession.Home home = mHost.home();
         if (home != null) home.onEmptyTap(() -> emptyTapOn(ThingIds.HOME));
@@ -3162,10 +3163,6 @@ public final class EditModeController {
     }
 
     /**
-     * A tap on the miniature's empty space: bare Home selects Home, bare wallpaper (where no Home page
-     * covers it) the Wallpaper, in one tap whatever was selected (spec "Touch on the miniature").
-     */
-    /**
      * The miniature's presses that reach no thing: a tap selects the surface under it and the
      * desktop never hears it; a swipe goes on to the desktop. Arrange's board takes every press.
      */
@@ -3203,6 +3200,10 @@ public final class EditModeController {
         return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
     }
 
+    /**
+     * A tap on the miniature's empty space: bare Home selects Home, bare wallpaper (where no Home page
+     * covers it) the Wallpaper, in one tap whatever was selected (spec "Touch on the miniature").
+     */
     private void emptyTapOn(@NonNull String thing) {
         if (!isOpen()) return;
         if (mListShown) hideList();
@@ -4340,8 +4341,9 @@ public final class EditModeController {
 
     /**
      * Edit mode's own things: the Global look, the wallpaper, Home, the Dock, the Status bar, the
-     * Workspace and the Keyboard. Only the Status bar on top answers a hit test: the others' taps come
-     * from the screen under edit mode (the host's tap hooks), so the desktop keeps every gesture of its own.
+     * Workspace and the Keyboard. The Status bar, the keyboard and the Dock answer a hit test; a tap
+     * elsewhere on the miniature is the shell's ear's ({@link #mMiniaturePresses}), which picks the
+     * surface under it, and a swipe goes on to the desktop, whose pages still turn.
      */
     private final class BuiltInThings implements ThingProvider {
         /**

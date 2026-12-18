@@ -13878,6 +13878,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void lockScreenFromAzDoubleTap() {
             TermuxActivity.this.lockScreenFromAzDoubleTap();
         }
+
+        @Override public boolean launchesHeld() {
+            return mEditMode.isOpen();
+        }
     }
 
     private boolean isLauncherHomeIntent(@Nullable Intent intent) {
@@ -33251,8 +33255,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) runHomeGesture(
                         com.termux.app.launcher.home.HomeGestures.Gesture.DOUBLE_TAP);
                 }
+                // Edit mode's miniature: the pinch is the pages view's, never the Overview's too.
                 @Override public void onHomePinchIn() {
-                    if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) openOverviewDoor(false);
+                    if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) && !mEditMode.isOpen()) {
+                        openOverviewDoor(false);
+                    }
                 }
                 @Override public void onHomeTwoFingerSwipe(boolean up) {
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) runHomeGesture(up
