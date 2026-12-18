@@ -80,7 +80,7 @@
     <string name="layered_photo_parallax_strength">Strength</string>
 
     <!-- The switch that puts the flat photo on the lock screen too. -->
-    <string name="layered_photo_lock">Set lock screen</string>
+    <string name="layered_photo_lock">Lock screen</string>
     <string name="layered_photo_lock_hint">The photo, flat, is your lock screen picture too.</string>
 
     <!-- The notice for a make the user left running. -->

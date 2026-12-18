@@ -53,10 +53,10 @@ between them, and the subject in front. It works on any photo you set through th
 
 Everything is on the Depth effects card:
 
-- **Fine tune** sets what stands in front. Slide between **Less in front** and **More in front**
-  and the picture shows the new cut as you slide. Tap the finger, then tap the picture to add a
-  thing to the subject or take it away; **Undo last tap** takes one back, and the arrow goes back
-  to what was found.
+- **Choose what is in front**: Depth effects starts with only the photo's main subject in front,
+  so floating specks and sparks stay behind. Open this to change it: what stands behind dims, and
+  a tap on the picture puts a thing in front or takes it out. **Undo** takes back one tap,
+  **Start over** goes back to the main subject, and **Done** (or Back) closes it.
 - **Clock** puts the clock between the background and the subject; its switch turns it on or off,
   and tapping the row opens its look: the face (eight to choose from), the colour and the date
   under the time.
@@ -65,10 +65,11 @@ Everything is on the Depth effects card:
   smaller. It is part of the wallpaper, not a widget, and takes no touches outside edit mode.
 - **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the clock
   less and the background least, all the same way. **Strength** sets how far. Off by default.
-- **Set lock screen** puts the layered picture on the lock screen too.
+- **Lock screen** puts the layered picture on the lock screen too.
 
-Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the layers
-you made, with your taps and clock, without making them again.
+The clock, Tilt and Lock screen stay as you set them when you make Depth effects for another
+photo. Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the
+layers you made, with your taps, without making them again.
 
 ## Moving photos
 <!-- asked: how do i make my photo move | my picture does not move or animate | moving photo -->

@@ -546,43 +546,52 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return now;
     }
 
-    /** Whether a tap on the picture chooses what is in front now (Fine tune's finger is lit). */
+    /** Whether Choose front is open: a tap on the picture puts a thing in front or takes it out. */
     boolean picking() {
         return mPicking;
     }
 
-    /** The subject found could not be read, so taps cannot be used: Fine tune says so. */
+    /** The subject found could not be read, so taps cannot be used: the card says so. */
     boolean tapsUnavailable() {
         return mTapsUnavailable;
     }
 
     /**
-     * Fine tune's finger: taps on the picture choose what is in front, or stop choosing; the taps
-     * made stay. The photo's layers come on first when they are off.
+     * "Choose what is in front": Choose front opens, the back dims and taps on the picture choose.
+     * The photo's layers come on first when they are off.
      */
     @MainThread
-    void togglePicking() {
-        if (mPicking) {
-            stopPicking();
-            return;
-        }
-        if (!live(turnOnIfMade())) return;
+    void chooseFront() {
+        if (mPicking || !live(turnOnIfMade())) return;
         mPicking = true;
         loadFront();
+        applyOutline();
         mDepthCard.refresh();
         notifyChanged();
     }
 
-    /** Taps on the picture stop choosing (the finger, Back, or the card left); the taps made stay. */
+    /** Choose front closes (Done, Back, or the card left); the taps made stay. */
     @MainThread
     void stopPicking() {
         if (!mPicking) return;
         mPicking = false;
+        applyOutline();
         mDepthCard.refresh();
         notifyChanged();
     }
 
-    /** Fine tune's Undo last tap: the taps before it, one step. */
+    /** Whether Start over would change the front: a tap made, or a cut other than the one found. */
+    boolean canStartOver() {
+        DepthDraft.Values now = mDraft.now();
+        return now != null && (!now.taps.isEmpty() || Float.compare(now.level, startLevel()) != 0);
+    }
+
+    /** The level Start over goes back to: the subject found, else the depth map's own cut. */
+    private float startLevel() {
+        return foundSubject() ? Float.NaN : DepthDraft.Values.DEFAULT_LEVEL;
+    }
+
+    /** Choose front's Undo: the taps before the last, one step. */
     @MainThread
     void undoTap() {
         DepthDraft.Values now = mDraft.now();
@@ -609,7 +618,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Override
     public Handle handleAt(float x, float y, @NonNull Selection selection) {
         if (mClockSelected && cornerAt(x, y)) return new Handle(ThingIds.CLOCK, CORNER_HANDLE);
-        // Only where a tap can choose: a photo with the slider alone leaves presses to what stands on it.
+        // Only while Choose front is open and taps can choose: elsewhere presses are what stands on it.
         if (!mPicking || !mDepthSelected || !(mTapSession != null || mTapsLoading) || !live(mDraft.now())) {
             return null;
         }
@@ -776,18 +785,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return folder != null && (!Float.isNaN(now.level) || !folder.foundSubject());
     }
 
-    /** The draft's Layered photo keeps a subject its make found: the reset arrow goes back to it. */
+    /** The draft's Layered photo keeps a subject its make found: Start over goes back to it. */
     private boolean foundSubject() {
         DepthDraft.Values now = mDraft.now();
         LayeredStore.Choices folder = now == null ? null : mFolders.get(now.id);
         return folder != null && folder.foundSubject();
-    }
-
-    /** The level the slider shows: the draft's, or what the depth map gives when it has none; NaN until known. */
-    float shownLevel() {
-        DepthDraft.Values now = mDraft.now();
-        if (now == null || Float.isNaN(now.level) || now.defaultLevel()) return mDefaultLevel;
-        return now.level;
     }
 
     boolean tappable() {
@@ -819,13 +821,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDraft.settle(mSteps);
     }
 
-    /** The reset arrow: back to what the make found, with no taps: its subject, or the depth map's own cut. */
+    /** Start over: back to what the make found, with no taps: its subject, or the depth map's own cut. */
     @MainThread
     void reset() {
         DepthDraft.Values now = mDraft.now();
         if (now == null) return;
-        change(now.withTaps(Collections.<LayeredTaps.Tap>emptyList())
-            .withLevel(foundSubject() ? Float.NaN : DepthDraft.Values.DEFAULT_LEVEL));
+        change(now.withTaps(Collections.<LayeredTaps.Tap>emptyList()).withLevel(startLevel()));
     }
 
     // ---- Which photo ---------------------------------------------------------------------------
@@ -2101,7 +2102,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         LayeredPhotoWallpaper layered = mHost.layered();
         LayeredPhotoPictures.Placement placement = layered == null ? null : layered.placement();
         if (backdrop == null || mOutline == null || !mDepthSelected || !live(mDraft.now()) || placement == null) {
-            if (backdrop != null) backdrop.setSubjectOutline(null, null, 0);
+            if (backdrop != null) {
+                backdrop.setSubjectOutline(null, null, 0);
+                backdrop.setBackShaded(false);
+            }
             mOutlineBitmap = null;
             if (!mDepthSelected) mOutline = null;
             return;
@@ -2109,6 +2113,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         Bitmap outline = outlineBitmap();
         backdrop.setSubjectOutline(outline, outline == null ? null : placement,
             EditSurfaceLook.accent(backdrop.getContext()));
+        // Choose front dims what stands behind, so what is in front reads at a glance.
+        backdrop.setBackShaded(mPicking);
     }
 
     /** The edge of the front now shown, 255 on the line; null when nothing is in front. For tests. */

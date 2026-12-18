@@ -49,19 +49,17 @@ final class DepthCards {
         static final int BAR_MAX = 1000;
 
         @NonNull private final DepthEffects mOwner;
-        @Nullable private View mUndo;
-        @Nullable private ImageButton mPick;
-        @Nullable private View mResetTaps;
-        @Nullable private View mLess;
-        @Nullable private View mMore;
+        @Nullable private View mFrontDoor;
+        @Nullable private View mChoose;
+        @Nullable private Button mUndo;
+        @Nullable private Button mStartOver;
         @Nullable private View mStage;
         @Nullable private TextView mStageText;
         @Nullable private android.widget.ProgressBar mBar;
         @Nullable private TextView mNote;
         @Nullable private Button mStageButton;
-        @Nullable private View mControls;
+        @Nullable private LinearLayout mControls;
         @Nullable private TextView mHint;
-        @Nullable private SeekBar mFront;
         @Nullable private CompoundButton mClock;
         @Nullable private CompoundButton mTilt;
         @Nullable private View mStrengthRow;
@@ -88,7 +86,10 @@ final class DepthCards {
             controls.setOrientation(LinearLayout.VERTICAL);
             mControls = controls;
             rows.addView(controls, matchWrap());
-            controls.addView(fineTune(context), matchWrap());
+            // "Choose what is in front ›" opens Choose front, which stands alone on the card while open.
+            mFrontDoor = mOwner.rows().door(context, controls, R.string.depth_effects_choose_front);
+            mFrontDoor.setOnClickListener(v -> mOwner.chooseFront());
+            controls.addView(chooseFront(context), matchWrap());
             // "Clock ›" opens the clock's look; its switch turns the clock on or off.
             mClock = mOwner.rows().doorWithSwitch(context, controls, R.string.layered_photo_clock,
                 v -> mOwner.openClock());
@@ -158,15 +159,7 @@ final class DepthCards {
             mNote = hint(context, mOwner.rows());
             mNote.setText(R.string.depth_effects_can_leave);
             stage.addView(mNote, matchWrap());
-            Button action = new Button(context, null, android.R.attr.borderlessButtonStyle);
-            action.setTextColor(accent);
-            action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            action.setAllCaps(false);
-            action.setMinWidth(0);
-            action.setMinHeight(dp(context, 48));
-            action.setMaxLines(1);
-            action.setEllipsize(TextUtils.TruncateAt.END);
-            action.setOnClickListener(v -> act());
+            Button action = textButton(context, R.string.depth_effects_make, this::act);
             LinearLayout.LayoutParams actionParams = wrap();
             actionParams.gravity = Gravity.END;
             stage.addView(action, actionParams);
@@ -176,52 +169,29 @@ final class DepthCards {
         }
 
         /**
-         * Fine tune, one capsule on the card: its name, then the finger (choose by tapping the
-         * picture: on, a tap on the picture puts a thing in front or takes it out), Undo last tap
-         * while choosing, and the reset arrow; a line saying what a tap does while choosing; then
-         * Less, the slider and More, which cuts what stands in front by depth and shows it at once.
+         * Choose front, one capsule that stands alone on the card while the person chooses: what a
+         * tap does (or why it cannot), then Undo and Start over, and Done at the end. The picture
+         * behind it dims what is not in front.
          */
         @NonNull
-        private View fineTune(@NonNull Context context) {
-            LinearLayout fine = new LinearLayout(context);
-            fine.setOrientation(LinearLayout.VERTICAL);
-            mOwner.rows().single(fine);
-            LinearLayout top = new LinearLayout(context);
-            top.setOrientation(LinearLayout.HORIZONTAL);
-            top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(mOwner.rows().label(context, context.getString(R.string.depth_effects_fine_tune)),
-                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            int touch = dp(context, 48);
-            mPick = glyphButton(context, R.drawable.ic_ms_touch_app, R.string.depth_effects_pick, mOwner::togglePicking);
-            top.addView(mPick, new LinearLayout.LayoutParams(touch, touch));
-            mUndo = glyphButton(context, R.drawable.ic_rl_undo, R.string.layered_photo_tap_undo, mOwner::undoTap);
-            top.addView(mUndo, new LinearLayout.LayoutParams(touch, touch));
-            mResetTaps = glyphButton(context, R.drawable.ic_rl_reset, R.string.layered_photo_tap_reset, mOwner::reset);
-            top.addView(mResetTaps, new LinearLayout.LayoutParams(touch, touch));
-            fine.addView(top, matchWrap());
+        private View chooseFront(@NonNull Context context) {
+            LinearLayout choose = new LinearLayout(context);
+            choose.setOrientation(LinearLayout.VERTICAL);
+            mOwner.rows().single(choose);
             mHint = hint(context, mOwner.rows());
-            fine.addView(mHint, matchWrap());
-            LinearLayout amount = new LinearLayout(context);
-            amount.setOrientation(LinearLayout.HORIZONTAL);
-            amount.setGravity(Gravity.CENTER_VERTICAL);
-            mLess = label(context, R.string.layered_photo_less_in_front);
-            amount.addView(mLess, wrap());
-            mFront = slider(context, mOwner.rows(), R.string.layered_photo_front_amount);
-            mFront.setOnSeekBarChangeListener(new Slide() {
-                @Override void moved(float share) {
-                    DepthDraft.Values now = mOwner.values();
-                    if (now != null) mOwner.preview(now.withLevel(LayeredMaking.levelOf(share)));
-                }
-
-                @Override void let() {
-                    mOwner.settle();
-                }
-            });
-            amount.addView(mFront, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            mMore = label(context, R.string.layered_photo_more_in_front);
-            amount.addView(mMore, wrap());
-            fine.addView(amount, matchWrap());
-            return fine;
+            choose.addView(mHint, matchWrap());
+            LinearLayout actions = new LinearLayout(context);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            mUndo = textButton(context, R.string.depth_effects_undo, mOwner::undoTap);
+            actions.addView(mUndo, wrap());
+            mStartOver = textButton(context, R.string.depth_effects_start_over, mOwner::reset);
+            actions.addView(mStartOver, wrap());
+            actions.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
+            actions.addView(textButton(context, R.string.depth_effects_done, mOwner::stopPicking), wrap());
+            choose.addView(actions, matchWrap());
+            mChoose = choose;
+            return choose;
         }
 
         /** The stage's one button: what it says is what it does. */
@@ -249,19 +219,8 @@ final class DepthCards {
             Context context = mStageText.getContext();
             DepthRow.Trail trail = row.trail();
             boolean made = trail == DepthRow.Trail.MADE && row.line == DepthRow.Line.NONE;
-            boolean picking = made && mOwner.picking();
             setShown(mStage, !made);
             setShown(mControls, made);
-            // The finger shows only where taps can choose; Undo takes back a tap while choosing.
-            boolean tappable = mOwner.tappable();
-            setShown(mPick, tappable);
-            setShown(mUndo, picking && tappable);
-            if (mPick != null && mPick.isActivated() != picking) {
-                mPick.setActivated(picking);
-                Context ink = mPick.getContext();
-                mPick.setImageTintList(ColorStateList.valueOf(picking ? EditSurfaceLook.accent(ink)
-                    : EditSurfaceLook.ink(ink)));
-            }
             CharSequence text;
             int button = 0;
             switch (row.line) {
@@ -305,11 +264,10 @@ final class DepthCards {
 
         @Override
         public void released() {
+            mFrontDoor = null;
+            mChoose = null;
             mUndo = null;
-            mPick = null;
-            mResetTaps = null;
-            mLess = null;
-            mMore = null;
+            mStartOver = null;
             mStage = null;
             mStageText = null;
             mBar = null;
@@ -317,7 +275,6 @@ final class DepthCards {
             mStageButton = null;
             mControls = null;
             mHint = null;
-            mFront = null;
             mClock = null;
             mTilt = null;
             mStrengthRow = null;
@@ -332,26 +289,43 @@ final class DepthCards {
             if (now == null || mHint == null) return;
             refreshStage();
             mSetting = true;
-            // What a tap does, while choosing by tapping; what went wrong with one, whenever.
+            refreshRows(now);
+            // What a tap does, or what is in its way: the one line Choose front says.
             int hint = mOwner.tapRunning() ? R.string.layered_photo_tap_finding
                 : mOwner.tapFailure() != 0 ? mOwner.tapFailure()
                 : mOwner.tapsUnavailable() ? R.string.depth_effects_taps_unavailable
-                : mOwner.picking() && mOwner.tappable() ? R.string.layered_photo_tap_hint : 0;
+                : mOwner.tappable() ? R.string.layered_photo_tap_hint
+                : R.string.layered_photo_tap_objects;
             setText(mHint, hint);
-            // Every photo has the slider; over the subject found its thumb rests where the depth map's own cut is.
-            if (mFront != null && !mFront.isPressed()) {
-                int progress = Math.round(LayeredMaking.sliderOf(mOwner.shownLevel()) * SLIDER_MAX);
-                if (mFront.getProgress() != progress) mFront.setProgress(progress);
-            }
+            if (mUndo != null) mUndo.setEnabled(!now.taps.isEmpty());
+            if (mStartOver != null) mStartOver.setEnabled(mOwner.canStartOver());
             check(mClock, now.look.clock.on);
             check(mTilt, now.look.tilt);
-            setShown(mStrengthRow, now.look.tilt);
             if (mStrength != null && !mStrength.isPressed()) {
                 int progress = Math.round(shareOf(now.look.strength) * SLIDER_MAX);
                 if (mStrength.getProgress() != progress) mStrength.setProgress(progress);
             }
             check(mLock, now.look.lock);
             mSetting = false;
+        }
+
+        /**
+         * Choose front stands alone while it is open; otherwise every row but it shows, the
+         * strength only under Tilt and the door only where taps can change the front.
+         */
+        private void refreshRows(@NonNull DepthDraft.Values now) {
+            LinearLayout controls = mControls;
+            if (controls == null) return;
+            boolean choosing = mOwner.picking();
+            for (int i = 0; i < controls.getChildCount(); i++) {
+                View row = controls.getChildAt(i);
+                boolean shown = row == mChoose ? choosing
+                    : choosing ? false
+                    : row == mStrengthRow ? now.look.tilt
+                    : row == mFrontDoor ? !mOwner.tapsUnavailable()
+                    : true;
+                setShown(row, shown);
+            }
         }
     }
 
@@ -573,21 +547,18 @@ final class DepthCards {
         return view;
     }
 
+    /** A borderless text button in the accent, as the stage's own. */
     @NonNull
-    private static SeekBar slider(@NonNull Context context, @NonNull CardRows rows, int description) {
-        SeekBar bar = rows.slider(context, description);
-        bar.setMax(SLIDER_MAX);
-        bar.setMinimumHeight(dp(context, 40));
-        return bar;
-    }
-
-    @NonNull
-    private static ImageButton glyphButton(@NonNull Context context, int drawable, int description,
-                                           @NonNull Runnable action) {
-        ImageButton button = new ImageButton(context, null, android.R.attr.borderlessButtonStyle);
-        button.setImageResource(drawable);
-        button.setImageTintList(ColorStateList.valueOf(EditSurfaceLook.ink(context)));
-        button.setContentDescription(context.getString(description));
+    private static Button textButton(@NonNull Context context, int text, @NonNull Runnable action) {
+        Button button = new Button(context, null, android.R.attr.borderlessButtonStyle);
+        button.setText(text);
+        button.setTextColor(EditSurfaceLook.accent(context));
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        button.setAllCaps(false);
+        button.setMinWidth(0);
+        button.setMinHeight(dp(context, 48));
+        button.setMaxLines(1);
+        button.setEllipsize(TextUtils.TruncateAt.END);
         button.setOnClickListener(v -> action.run());
         return button;
     }

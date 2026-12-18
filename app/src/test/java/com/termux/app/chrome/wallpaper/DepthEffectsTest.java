@@ -2202,7 +2202,7 @@ public class DepthEffectsTest {
         return loaded;
     }
 
-    /** Taps on the picture choose only while Fine tune's finger is lit; Back and the finger put it out. */
+    /** Taps on the picture choose only while Choose front is open; Done, Back and leaving close it. */
     @Test public void picturePressesAreDepthsOnlyWhilePicking() throws IOException {
         made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
@@ -2222,7 +2222,7 @@ public class DepthEffectsTest {
         assertNull("not picking: a tap on the picture is the screen's", depth.handleAt(x, y, selection));
         assertNull(depth.hitTest(x, y));
 
-        depth.togglePicking();
+        depth.chooseFront();
         assertTrue(depth.picking());
         assertNotNull("picking: the picture's presses are taps", depth.handleAt(x, y, selection));
 
@@ -2230,16 +2230,19 @@ public class DepthEffectsTest {
         assertFalse(depth.picking());
         assertFalse("then Back is edit mode's again", depth.back());
 
-        depth.togglePicking();
-        depth.togglePicking();
-        assertFalse("the finger puts it out as it lit it", depth.picking());
+        depth.chooseFront();
+        depth.stopPicking();
+        assertFalse("Done closes it", depth.picking());
 
-        depth.togglePicking();
+        depth.chooseFront();
         select(ThingIds.CLOCK);
         assertFalse("leaving the Depth card stops picking", depth.picking());
     }
 
-    /** Fine tune, Parallax and its strength stand on the Depth card itself: no page opens for them. */
+    /**
+     * The card's rows stand on the Depth card itself, and Choose front stands alone on it while it
+     * is open (2026-12-19: the slider, the finger and the reset arrow made the front hard to choose).
+     */
     @Test public void theDepthCardHoldsEveryControlAtItsRoot() throws IOException {
         made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
@@ -2250,8 +2253,12 @@ public class DepthEffectsTest {
         View card = depthCardView();
         depth.card(depth.find(ThingIds.DEPTH)).refresh();
         String shown = dump(card);
-        assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.depth_effects_fine_tune) + ":0]"));
-        assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_clock) + ":0]"));
+        String door = app.getString(com.termux.R.string.depth_effects_choose_front);
+        String done = app.getString(com.termux.R.string.depth_effects_done);
+        String clock = app.getString(com.termux.R.string.layered_photo_clock);
+        assertTrue(shown, textShown(card, door));
+        assertFalse("Choose front is closed", textShown(card, done));
+        assertTrue(shown, shown.contains("[" + clock + ":0]"));
         assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_tilt) + ":0]"));
         assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_lock) + ":0]"));
         assertFalse("no In front door", shown.contains("In front]"));
@@ -2269,6 +2276,26 @@ public class DepthEffectsTest {
         android.widget.SeekBar bar = strength;
         assertEquals("the slider shows the default strength", Math.round(DepthCards.shareOf(
             DepthLook.DEFAULT_STRENGTH) * bar.getMax()), bar.getProgress());
+
+        depth.chooseFront();
+        assertTrue("Choose front opens", textShown(card, done));
+        assertFalse("and stands alone", textShown(card, clock) || textShown(card, door)
+            || shownIn(strength, card));
+        depth.stopPicking();
+        assertTrue("Done brings the rows back", textShown(card, clock) && textShown(card, door));
+    }
+
+    /** Whether a text reading {@code text} under {@code root} is on screen, every parent shown. */
+    private static boolean textShown(View root, String text) {
+        List<View> all = new ArrayList<>();
+        collect(root, all);
+        for (View view : all) {
+            if (view instanceof android.widget.TextView
+                && text.contentEquals(((android.widget.TextView) view).getText()) && shownIn(view, root)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test public void theStrengthSliderNeverStillsTheLayers() {
@@ -2527,8 +2554,8 @@ public class DepthEffectsTest {
         assertFalse(depth.values().on);
         assertEquals(DepthRow.Trail.MADE, depth.row().trail());
         select(ThingIds.DEPTH);
-        depth.togglePicking();
-        assertTrue("Fine tune's finger turns it on", depth.values().on);
+        depth.chooseFront();
+        assertTrue("Choose what is in front turns it on", depth.values().on);
         assertTrue(depth.picking());
 
         depth.stopPicking();

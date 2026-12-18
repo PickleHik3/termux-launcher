@@ -23,11 +23,13 @@ _Avoid_: send, key-down
 What the user sees, and what the switch is called, in the Wallpaper card of **edit mode** (ADR 0052):
 the wallpaper made into a **Layered photo**. The switch works on any managed photo, because the
 launcher keeps the original of the current one. Once made, the card holds every control on itself:
-Fine tune (Less, a slider and More, the finger that chooses by tapping, Undo last tap and the reset
-arrow), Clock (its door opens the clock's look), Tilt with its strength, and Set lock screen.
-Taps on the live picture choose the **subject mask** only while Fine tune's finger is lit. The
-clock is moved by dragging it anywhere, and sized by its corner bracket or a pinch. Changes preview
-on the live screen and are set on Done, one Undo step each.
+Choose what is in front (a door), Clock (its door opens the clock's look), Tilt with its strength,
+and Lock screen. The make puts only the main subject in front. **Choose front**, opened by the door,
+stands alone on the card: it dims what stands behind, taps on the live picture choose the
+**subject mask**, and it holds Undo, Start over and Done. The clock is moved by dragging it
+anywhere, and sized by its corner bracket or a pinch. The clock, Tilt and Lock screen are one
+launcher-wide **Depth look**, carried to every photo; only the front belongs to a photo. Changes
+preview on the live screen and are set on Done, one Undo step each.
 _Avoid_: Layered photo (in anything a user reads), depth wallpaper, 3D wallpaper
 
 **Desktop**:
