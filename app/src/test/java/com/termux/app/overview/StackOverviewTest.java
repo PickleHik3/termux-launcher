@@ -590,6 +590,37 @@ public class StackOverviewTest {
         assertFalse("the trash goes with the hold", cardLabelled("Drop here to close", 0).isShown());
     }
 
+    @Test public void overTheTrashTheHeldCardGoesIntoItAndComesBackOff() {
+        mController.open();
+        idle();
+        View card = card(mThird);
+        int[] from = new int[2];
+        card.getLocationOnScreen(from);
+        float downX = from[0] + 10f;
+        float downY = from[1] + 10f;
+        long t = SystemClock.uptimeMillis();
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        View ghost = ((ViewGroup) mSheets.getChildAt(0)).getChildAt(1);
+        View trash = cardLabelled("Drop here to close", 0);
+        int[] to = new int[2];
+        trash.getLocationOnScreen(to);
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, downX, downY, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE,
+            to[0] + trash.getWidth() / 2f, to[1] + trash.getHeight() / 2f, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        assertEquals("the card leaves the trash uncovered", 0f, ghost.getAlpha(), 0f);
+
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, downX, downY, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        assertEquals("off the trash the card shows again", 1f, ghost.getAlpha(), 0f);
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, downX, downY, 0));
+        idle();
+    }
+
     @Test public void theEditButtonClosesOverviewAndOpensEditMode() {
         mController.open();
         idle();

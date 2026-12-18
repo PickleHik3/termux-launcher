@@ -1121,9 +1121,21 @@ final class StackOverviewView extends FrameLayout {
         if (!shown) litTrash(false);
     }
 
-    /** The trash lit red while the held card is over it: letting go there closes it. */
+    /**
+     * The trash lit red while the held card is over it: letting go there closes it. The card goes
+     * into it (shrinks and fades) so the trash shows, and comes back when the finger leaves.
+     */
     private void litTrash(boolean lit) {
+        boolean changed = lit != mOverTrash;
         mOverTrash = lit;
+        View ghost = mGhost;
+        // Only while a card is held over a shown trash: a drag ending takes the card away as it is.
+        if (changed && ghost != null && mTrash != null && mTrash.getVisibility() == VISIBLE) {
+            float scale = lit ? GHOST_LIFT_SCALE * GHOST_IN_TRASH_SCALE : GHOST_LIFT_SCALE;
+            ghost.animate().cancel();
+            ghost.animate().alpha(lit ? 0f : 1f).scaleX(scale).scaleY(scale)
+                .setDuration(GHOST_TRASH_MS).start();
+        }
         android.widget.ImageView trash = mTrash;
         GradientDrawable face = mTrashFace;
         if (trash == null || face == null) return;
@@ -1333,8 +1345,8 @@ final class StackOverviewView extends FrameLayout {
         int w = res(R.dimen.overview_stack_card_width);
         int h = res(R.dimen.overview_stack_picture_height);
         addView(ghost, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
-        ghost.setScaleX(1.06f);
-        ghost.setScaleY(1.06f);
+        ghost.setScaleX(GHOST_LIFT_SCALE);
+        ghost.setScaleY(GHOST_LIFT_SCALE);
         mGrabX = w / 2f;
         mGrabY = h / 2f;
         mGhost = ghost;
@@ -1527,12 +1539,18 @@ final class StackOverviewView extends FrameLayout {
             mGrabX = -1f;
         }
         ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        ghost.setScaleX(1.06f);
-        ghost.setScaleY(1.06f);
+        ghost.setScaleX(GHOST_LIFT_SCALE);
+        ghost.setScaleY(GHOST_LIFT_SCALE);
         mGhost = ghost;
         showTrash(true);
         return true;
     }
+
+    /** A lifted card's size against the card it was taken from. */
+    private static final float GHOST_LIFT_SCALE = 1.06f;
+    /** Over the trash the lifted card shrinks to this share of its lifted size as it fades. */
+    private static final float GHOST_IN_TRASH_SCALE = 0.4f;
+    private static final long GHOST_TRASH_MS = 120L;
 
     /** A pane's lifted copy, against its window's card. */
     private static final float PANE_GHOST_SCALE = 0.6f;
