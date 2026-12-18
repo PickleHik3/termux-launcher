@@ -1783,8 +1783,8 @@ public class TerminalPaneController {
      * setting off on a drag, so it follows its press rig's tilt both ways; null when none is.
      */
     @Nullable private PaneGlassBackdropView mPressedGlass;
-    /** Where the finger came down on {@link #mPressedGlass}, raw px, and how far it may wander. */
-    private float mPressGlassDownX, mPressGlassDownY, mPressGlassSlop;
+    /** Where the finger came down on the pressed pane, raw px, and how far it may wander. */
+    private float mPressDownX, mPressDownY, mPressSlop;
 
     /**
      * Feed one touch to whichever pane it landed on. Observes only — the event is never consumed,
@@ -1814,6 +1814,9 @@ public class TerminalPaneController {
                 mPressedPlank = plank;
                 plank.onPointerDown((ev.getRawX() - mPlankLeft) / mPlankWidth,
                     (ev.getRawY() - mPlankTop) / mPlankHeight);
+                mPressDownX = ev.getRawX();
+                mPressDownY = ev.getRawY();
+                mPressSlop = ViewConfiguration.get(frame.getContext()).getScaledTouchSlop();
                 // Living glass: the slab follows the rig's tilt until the finger lifts. It does
                 // not dent: a rigid slab does not deform under a finger.
                 View glass = frame.findViewById(R.id.terminal_pane_glass);
@@ -1821,23 +1824,19 @@ public class TerminalPaneController {
                     PaneGlassBackdropView slab = (PaneGlassBackdropView) glass;
                     slab.pressGlass();
                     mPressedGlass = slab;
-                    mPressGlassDownX = ev.getRawX();
-                    mPressGlassDownY = ev.getRawY();
-                    mPressGlassSlop = ViewConfiguration.get(slab.getContext()).getScaledTouchSlop();
                 }
                 break;
             }
             case MotionEvent.ACTION_MOVE:
-                if (mPressedPlank != null && mPlankWidth > 0f && mPlankHeight > 0f) {
-                    mPressedPlank.onPointerMove((ev.getRawX() - mPlankLeft) / mPlankWidth,
-                        (ev.getRawY() - mPlankTop) / mPlankHeight);
-                }
-                // A finger that sets off is a scroll, a swipe or a border drag, not a press: the
-                // slab lets go. Those gestures are claimed below the window, where no cancel
-                // reaches this feed.
-                if (mPressedGlass != null && Math.hypot(ev.getRawX() - mPressGlassDownX,
-                        ev.getRawY() - mPressGlassDownY) > mPressGlassSlop) {
-                    releasePressedGlass();
+                // The rig keeps the lean it took where the finger landed: re-aimed at every move,
+                // a resting finger's tremor tipped the pane, and its text with it, a pixel or
+                // three each way, which read as the terminal shaking under the finger. A finger
+                // that sets off is a scroll, a swipe or a border drag, not a press, so the pane
+                // lets go and the text it carries moves only as the scroll moves it. Those
+                // gestures are claimed below the window, where no cancel reaches this feed.
+                if (mPressedPlank != null && Math.hypot(ev.getRawX() - mPressDownX,
+                        ev.getRawY() - mPressDownY) > mPressSlop) {
+                    releasePressedPlank();
                 }
                 break;
             case MotionEvent.ACTION_UP:
