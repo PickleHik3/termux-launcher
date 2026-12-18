@@ -53,9 +53,9 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      */
     @Nullable
     public LivePicture wearWidget(@NonNull View slab, int blurDp, @Nullable Runnable redress) {
-        LivePicture picture = mSlabs.wear("widget", GlassEntry.PRIORITY_WIDGET, slab, blurDp, redress);
+        LivePicture picture = mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
         // A slab new to the page in front may have taken its Live slot from one held aside.
-        return route() ? mSlabs.wear("widget", GlassEntry.PRIORITY_WIDGET, slab, blurDp, redress) : picture;
+        return route() ? mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress) : picture;
     }
 
     /**
@@ -90,23 +90,24 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      */
     private boolean route() {
         if (mTurning) return false;
-        java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> routes = new java.util.HashMap<>();
+        java.util.Map<com.termux.app.glass.GlassHandle, com.termux.app.glass.GlassRegistry.Routing> routes =
+            new java.util.HashMap<>();
         java.util.function.Predicate<View> aside = mAside;
         if (aside != null) {
-            mSlabs.each((slab, element) -> {
+            mSlabs.each((slab, place) -> {
                 if (aside.test(slab)) {
-                    routes.put(element, new com.termux.app.glass.GlassRegistry.Routing(
+                    routes.put(place, new com.termux.app.glass.GlassRegistry.Routing(
                         com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));
                 }
             });
         }
         if (routes.equals(mRoutes)) return false;
         mRoutes = routes;
-        mGlass.setRoutes(ROUTES_OWNER, routes);
+        mGlass.setPlaceRoutes(ROUTES_OWNER, routes);
         return true;
     }
 
-    @NonNull private java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> mRoutes =
+    @NonNull private java.util.Map<com.termux.app.glass.GlassHandle, com.termux.app.glass.GlassRegistry.Routing> mRoutes =
         new java.util.HashMap<>();
 
     /** {@link WidgetPaneFrame.Glass}: a widget slab's picture, as {@link #wearWidget}. */
@@ -119,7 +120,7 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
     /** A Home float's slab, at the terminal glass's blur; as {@link #wearWidget}. */
     @Nullable
     public LivePicture wearFloat(@NonNull View slab, @Nullable Runnable redress) {
-        return mSlabs.wear("float", GlassEntry.PRIORITY_FLOAT, slab, mFloatBlurDp.getAsInt(),
+        return mSlabs.wear(com.termux.app.glass.GlassSeat.FLOAT, slab, mFloatBlurDp.getAsInt(),
             redress);
     }
 

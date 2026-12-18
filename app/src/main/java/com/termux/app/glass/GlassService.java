@@ -290,9 +290,10 @@ public final class GlassService {
     }
 
     /**
-     * A place still named by its caller, at the layer and budget place it gives
-     * ({@link GlassHandle#place}): a window's glass, which the tiling desktop's routes name by its
-     * pane until the routes are the service's own. Nothing is registered until it wants a kind.
+     * A place named by its caller, at the layer and budget place it gives ({@link GlassHandle#place}):
+     * a window's glass, named by its pane. The tiling desktop routes a pane before its glass joins
+     * (a pane the render builds anew registers on its route), so the route must name the pane, and
+     * no handle exists yet to key it by. Nothing is registered until it wants a kind.
      */
     @NonNull
     public GlassHandle named(@NonNull String element, @NonNull View view, @NonNull WindowLayer layer,
@@ -421,6 +422,28 @@ public final class GlassService {
     public void setCompositorOn(boolean on) {
         mRegistry.setCompositorOn(on);
         afterGrants();
+    }
+
+    /**
+     * {@code owner}'s routes at rest, for places it holds: as {@link #setRoutes}, told at once so
+     * the set moves the grants in one policy event.
+     */
+    public void setPlaceRoutes(@NonNull String owner,
+                               @NonNull java.util.Map<GlassHandle, GlassRegistry.Routing> routes) {
+        java.util.Map<String, GlassRegistry.Routing> byElement = new java.util.HashMap<>();
+        for (java.util.Map.Entry<GlassHandle, GlassRegistry.Routing> route : routes.entrySet()) {
+            byElement.put(route.getKey().element(), route.getValue());
+        }
+        setRoutes(owner, byElement);
+    }
+
+    /** The kind granted to {@code view}'s entry; null when it holds none. */
+    @Nullable
+    public GlassKind grantedOf(@NonNull View view) {
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (mRegistry.entryAt(i).view == view) return mRegistry.grantedAt(i);
+        }
+        return null;
     }
 
     /**

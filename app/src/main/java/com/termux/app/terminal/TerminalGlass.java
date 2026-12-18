@@ -37,7 +37,7 @@ public final class TerminalGlass implements TerminalPaneController.FloatGlass {
     @Nullable
     @Override
     public LivePicture wear(@NonNull View slab, @Nullable Runnable redress) {
-        return mSlabs.wear("float", GlassEntry.PRIORITY_FLOAT, slab, mFloatBlurDp.getAsInt(),
+        return mSlabs.wear(com.termux.app.glass.GlassSeat.FLOAT, slab, mFloatBlurDp.getAsInt(),
             redress);
     }
 
