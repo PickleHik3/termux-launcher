@@ -19,11 +19,12 @@
 #
 # After a push it prints what CI's unit tests last said about the branch
 # (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns, and the
-# whole suite runs in CI on every push. A red line is yours to read before the next merge.
+# whole suite runs in CI nightly (or on `gh workflow run unit_tests.yml --ref v2-redesign`), so the
+# line can be about an older commit than this merge. A red line is yours to read before the next merge.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-[ $# -ge 1 ] || { sed -n '2,22p' "$0"; exit 64; }
+[ $# -ge 1 ] || { sed -n '2,23p' "$0"; exit 64; }
 branch=$1; shift
 message="Merge $branch"
 push=1
