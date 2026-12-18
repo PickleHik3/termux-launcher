@@ -41,7 +41,11 @@ final class DepthCards {
     private DepthCards() {}
 
     /** The sliders' resolution. */
-    static final int SLIDER_MAX = LayeredPhotoScreen.SLIDER_MAX;
+    static final int SLIDER_MAX = 1000;
+
+    /** The clock's own colours after "from the photo": white, near black, yellow, pink, blue, green. */
+    static final int[] CLOCK_COLOURS = {0xFFFFFFFF, 0xFF111111, 0xFFFFE082, 0xFFF8BBD0, 0xFFB3E5FC,
+        0xFFC5E1A5};
 
     /** Depth effects' card. */
     static final class Depth implements ThingCard {
@@ -395,9 +399,9 @@ final class DepthCards {
             mColours.setGravity(Gravity.CENTER_VERTICAL);
             int swatch = dp(context, 28);
             int gap = dp(context, 8);
-            // From the photo (0), then the colours the making screen offers: seven swatches.
-            int[] colours = new int[LayeredPhotoScreen.COLOURS.length + 1];
-            System.arraycopy(LayeredPhotoScreen.COLOURS, 0, colours, 1, LayeredPhotoScreen.COLOURS.length);
+            // From the photo (0), then the clock's own colours: seven swatches.
+            int[] colours = new int[CLOCK_COLOURS.length + 1];
+            System.arraycopy(CLOCK_COLOURS, 0, colours, 1, CLOCK_COLOURS.length);
             for (int colour : colours) {
                 View chip = new View(context);
                 chip.setTag(colour);

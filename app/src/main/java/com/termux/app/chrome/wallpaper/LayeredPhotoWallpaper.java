@@ -260,7 +260,7 @@ public final class LayeredPhotoWallpaper {
             FramedPicture.delete(framed);
         }
         prune(app, java.util.Collections.<String>emptySet());
-        // Applied again after the making screen changed its front: the held pictures are stale.
+        // Applied again after Depth effects changed its front: the held pictures are stale.
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;

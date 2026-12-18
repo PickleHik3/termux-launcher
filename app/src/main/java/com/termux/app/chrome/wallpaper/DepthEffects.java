@@ -166,11 +166,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** The planes the front is drawn from; the real files in the app, fakes in tests. Worker thread. */
     interface Planes {
         /** The subject found (where the make found one) and every tap's object. */
-        @Nullable @WorkerThread LayeredPhotoActivity.Loaded taps(@NonNull File dir,
+        @Nullable @WorkerThread LayeredPlanes.Taps taps(@NonNull File dir,
                                                                  @NonNull LayeredStore.Choices choices);
 
         /** The depth map; null when the folder has none. */
-        @Nullable @WorkerThread LayeredPhotoActivity.Gray depth(@NonNull File dir);
+        @Nullable @WorkerThread LayeredPlanes.Gray depth(@NonNull File dir);
     }
 
     /** Done's writes to a made Layered photo and the wallpaper; the real ones in the app, fakes in tests. Worker thread. */
@@ -188,6 +188,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
         /** {@link LayeredPhotoWallpaper#clearNow}. */
         @WorkerThread void clear(@NonNull Context app);
+
+        /** {@link LayeredTapping#endTaps}: the tap model kept warm between taps is let go. */
+        @WorkerThread default void endTaps(@NonNull Context app) {
+        }
     }
 
     /**
@@ -354,7 +358,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** A plain reason for the last tap that found nothing, or 0. */
     private int mTapFailure;
     private boolean mTapRunning;
-    @Nullable private LayeredPhotoActivity.Gray mDepthMap;
+    @Nullable private LayeredPlanes.Gray mDepthMap;
     private boolean mDepthLoading;
     private float mDefaultLevel = Float.NaN;
     private int mFrontSeq;
@@ -408,6 +412,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
         @Override public void clear(@NonNull Context app) {
             LayeredPhotoWallpaper.clearNow(app);
+        }
+
+        @Override public void endTaps(@NonNull Context app) {
+            LayeredTapping.endTaps(app);
         }
     };
 
@@ -574,10 +582,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @MainThread
     void stopPicking() {
         if (!mPicking) return;
-        mPicking = false;
+        endPicking();
         applyOutline();
         mDepthCard.refresh();
         notifyChanged();
+    }
+
+    /** Choose front is closed: taps stop, and the tap model kept warm for the next one is let go. */
+    private void endPicking() {
+        mPicking = false;
+        mTaps.execute(() -> mWrites.endTaps(mApp));
     }
 
     /** Whether Start over would change the front: a tap made, or a cut other than the one found. */
@@ -1073,7 +1087,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         if (depth != mDepthSelected) {
             mDepthSelected = depth;
-            if (!depth) mPicking = false;
+            if (!depth && mPicking) endPicking();
             // Deselected: the outline's pixels go; selected again: it is drawn again.
             applyOutline();
             if (depth) loadFront();
@@ -1306,7 +1320,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
      * reset arrow asked for the default ({@code depth} is that map); NaN when there is nothing to cut.
      */
     @VisibleForTesting
-    static float levelToWrite(@NonNull DepthDraft.Values now, @Nullable LayeredPhotoActivity.Gray depth) {
+    static float levelToWrite(@NonNull DepthDraft.Values now, @Nullable LayeredPlanes.Gray depth) {
         if (!now.defaultLevel()) return now.level;
         return depth == null ? Float.NaN : LayeredRecut.defaultLevel(depth.pixels);
     }
@@ -1326,7 +1340,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mAgreed = false;
         mMissing = -1L;
         mDepthSelected = false;
-        mPicking = false;
+        if (mPicking) endPicking();
         mChooseDown = false;
         mShown = null;
         mMoving = null;
@@ -1436,7 +1450,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (started.accepted) {
             mSourceCopy = own;
             LayeredPhotoNotice.watch(mApp);
-            LayeredPhotoNotice.editModeMake(started.id);
         } else if (own != null) {
             //noinspection ResultOfMethodCallIgnored
             own.delete();
@@ -1800,14 +1813,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final int visit = mVisit;
         final int gen = mFrontGen;
         mTaps.execute(() -> {
-            LayeredPhotoActivity.Loaded loaded = null;
+            LayeredPlanes.Taps loaded = null;
             LayeredStore.Choices choices = choicesOf(id);
             try {
                 if (choices != null) loaded = mPlanes.taps(LayeredStore.dir(mApp, id), choices);
             } catch (RuntimeException | OutOfMemoryError e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Reading the taps failed", e);
             }
-            final LayeredPhotoActivity.Loaded read = loaded;
+            final LayeredPlanes.Taps read = loaded;
             mMain.post(() -> {
                 // Read for another visit or another photo: not this front's.
                 if (visit != mVisit || gen != mFrontGen) return;
@@ -1859,13 +1872,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final int visit = mVisit;
         final int gen = mFrontGen;
         mTaps.execute(() -> {
-            LayeredPhotoActivity.Gray depth = null;
+            LayeredPlanes.Gray depth = null;
             try {
                 depth = mPlanes.depth(LayeredStore.dir(mApp, id));
             } catch (RuntimeException | OutOfMemoryError e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Reading the depth map failed", e);
             }
-            final LayeredPhotoActivity.Gray read = depth;
+            final LayeredPlanes.Gray read = depth;
             final float level = read == null ? Float.NaN : LayeredRecut.defaultLevel(read.pixels);
             mMain.post(() -> {
                 if (visit != mVisit || gen != mFrontGen) return;
@@ -1894,7 +1907,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (folder == null) return;
         final LayeredTapSession session = mTapSession;
         final boolean cut = depthCut();
-        final LayeredPhotoActivity.Gray depth = mDepthMap;
+        final LayeredPlanes.Gray depth = mDepthMap;
         final byte[] found = session == null ? null : session.found();
         float wanted = Float.NaN;
         if (cut) {
@@ -2181,7 +2194,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             LayeredTapping.Outcome outcome = LayeredTapping.tap(mApp, id, tapId, x, y, () -> { });
             byte[] object = null;
             if (outcome.ok && outcome.object != null) {
-                LayeredPhotoActivity.Gray gray = LayeredPhotoActivity.gray(outcome.object);
+                LayeredPlanes.Gray gray = LayeredPlanes.gray(outcome.object);
                 if (gray != null) object = LayeredTaps.fit(gray.pixels, gray.width, gray.height, w, h);
             }
             byte[] found = object;
@@ -2262,16 +2275,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @NonNull
     private static Planes realPlanes() {
         return new Planes() {
-            @Nullable @Override public LayeredPhotoActivity.Loaded taps(@NonNull File dir,
-                                                                       @NonNull LayeredStore.Choices choices) {
-                LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
-                LayeredPhotoActivity.readTaps(dir, choices, loaded);
-                return loaded;
+            @Nullable @Override public LayeredPlanes.Taps taps(@NonNull File dir,
+                                                              @NonNull LayeredStore.Choices choices) {
+                return LayeredPlanes.taps(dir, choices);
             }
 
-            @Nullable @Override public LayeredPhotoActivity.Gray depth(@NonNull File dir) {
+            @Nullable @Override public LayeredPlanes.Gray depth(@NonNull File dir) {
                 File file = new File(dir, LayeredStore.DEPTH_FILE);
-                return file.isFile() ? LayeredPhotoActivity.gray(file) : null;
+                return file.isFile() ? LayeredPlanes.gray(file) : null;
             }
         };
     }

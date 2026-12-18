@@ -30,8 +30,8 @@ import java.util.Locale;
  * Draws a Layered photo's wallpaper clock into the boxes {@link WallpaperClockPolicy} places: one
  * of the Home Clock widget's eight faces through the widget's own drawing seam
  * ({@link ClockFaceDrawer}), so the two cannot drift, and an optional date line under it. One per
- * drawer and per thread: the wallpaper's own view, glass's composer on the blur worker, the shader
- * front view, the making screen's preview.
+ * drawer and per thread: the wallpaper's own view, glass's composer on the blur worker and the
+ * shader front view.
  *
  * <p>The face is the widget's, centred as on a 1×1, Minimal at the widget's default weight, with
  * no seconds and no animation: it changes in place on the minute. It stands on the ground measured

@@ -901,7 +901,7 @@ then `done ID FOLDER` and `measure` lines, `cancelled` or `error CODE: message`;
 folder, front, model, empty, level, createdAt}]}` and `POST /v1/ai/layered/remove` with `{id}` answers `{ok, removed, code, message}`.
 `POST /v1/ai/layered/tap` takes `{id, x, y, add, out, remake}` (x and y 0 to 1 across the whole photo, `out` an absolute
 path for the object's 256 x 256 grey mask, `remake` `cpu` or `gpu` to make the photo's features again first) and runs one
-tap as the making screen does, without saving it into the photo. It answers `{ok, code, message, id, x, y, add, out, tap,
+tap as Choose front does, without saving it into the photo. It answers `{ok, code, message, id, x, y, add, out, tap,
 encoded, frontPercentBefore, frontPercentAfter}`: `tap` is the decoder's result with `detail` (its three `scores`, `best`,
 `covered` and `coveredPercent`, `logitMin` and `logitMax`, `warm`, `readMs`, `heldBytes` and each feature map's
 `min`, `max`, `meanAbs` and `nonFinite`), `encoded` the encoder's result when it ran. Rate limit: 30 a minute.

@@ -169,18 +169,18 @@ public class DepthEffectsTest {
     }
 
     private final class FakePlanes implements DepthEffects.Planes {
-        @Nullable LayeredPhotoActivity.Gray depth;
-        @Nullable LayeredPhotoActivity.Loaded taps;
+        @Nullable LayeredPlanes.Gray depth;
+        @Nullable LayeredPlanes.Taps taps;
         /** A depth map of its own for a Layered photo, by id; else {@link #depth}. */
-        final java.util.Map<String, LayeredPhotoActivity.Gray> depths = new java.util.HashMap<>();
+        final java.util.Map<String, LayeredPlanes.Gray> depths = new java.util.HashMap<>();
 
-        @Nullable @Override public LayeredPhotoActivity.Loaded taps(@NonNull File dir,
+        @Nullable @Override public LayeredPlanes.Taps taps(@NonNull File dir,
                                                                    @NonNull LayeredStore.Choices choices) {
             return taps;
         }
 
-        @Nullable @Override public LayeredPhotoActivity.Gray depth(@NonNull File dir) {
-            LayeredPhotoActivity.Gray own = depths.get(dir.getName());
+        @Nullable @Override public LayeredPlanes.Gray depth(@NonNull File dir) {
+            LayeredPlanes.Gray own = depths.get(dir.getName());
             return own != null ? own : depth;
         }
     }
@@ -841,7 +841,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        planes.depth = new LayeredPlanes.Gray(ramp, 16, 16);
         // The pictures a front makes are told apart by their bounds: the front's own.
         List<LayeredPhotoPictures.Front> fronts = new ArrayList<>();
         host.layered.setFrontLoader((id, dir, placement, budget, front) -> {
@@ -1046,7 +1046,7 @@ public class DepthEffectsTest {
         for (int y = 2; y < 6; y++) for (int x = 2; x < 6; x++) auto[y * 8 + x] = (byte) 255;
         byte[] object = new byte[8 * 8];
         for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) object[y * 8 + x] = (byte) 255;
-        LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
+        LayeredPlanes.Taps loaded = new LayeredPlanes.Taps();
         loaded.autoPlane = auto;
         loaded.autoWidth = 8;
         loaded.autoHeight = 8;
@@ -1091,7 +1091,7 @@ public class DepthEffectsTest {
 
         byte[] ramp = new byte[16];
         for (int i = 0; i < 16; i++) ramp[i] = (byte) (i * 16);
-        LayeredPhotoActivity.Gray gray = new LayeredPhotoActivity.Gray(ramp, 4, 4);
+        LayeredPlanes.Gray gray = new LayeredPlanes.Gray(ramp, 4, 4);
         float def = com.termux.ai.LayeredRecut.defaultLevel(ramp);
         assertEquals("Done commits the default cut, not nothing", def,
             DepthEffects.levelToWrite(depth.values().withLevel(DepthDraft.Values.DEFAULT_LEVEL), gray), 0f);
@@ -1389,7 +1389,7 @@ public class DepthEffectsTest {
         planes.taps = subjectTaps();
         byte[] down = new byte[8 * 8];
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) down[y * 8 + x] = (byte) (y * 32);
-        planes.depths.put("act", new LayeredPhotoActivity.Gray(down, 8, 8));
+        planes.depths.put("act", new LayeredPlanes.Gray(down, 8, 8));
         open();
         select(ThingIds.DEPTH);
         drain();
@@ -1423,7 +1423,7 @@ public class DepthEffectsTest {
     @Test public void aCutWithNoSubjectBehindItResetsToTheMapsOwnCut() throws IOException {
         made("act", LayeredStore.Front.DEPTH, 0.3f, WallpaperClock.FIRST);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
-        LayeredPhotoActivity.Loaded loaded = subjectTaps();
+        LayeredPlanes.Taps loaded = subjectTaps();
         loaded.autoPlane = null;
         planes.taps = loaded;
         open();
@@ -1440,13 +1440,13 @@ public class DepthEffectsTest {
     @Test public void aCutWithNoSubjectBehindItTakesTapsWhereTheObjectsWereFound() throws IOException {
         made("act", LayeredStore.Front.DEPTH, 0.5f, WallpaperClock.FIRST);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
-        LayeredPhotoActivity.Loaded loaded = subjectTaps();
+        LayeredPlanes.Taps loaded = subjectTaps();
         loaded.autoPlane = null;
         loaded.tapFeatures = true;
         planes.taps = loaded;
         byte[] down = new byte[8 * 8];
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) down[y * 8 + x] = (byte) (y * 32);
-        planes.depths.put("act", new LayeredPhotoActivity.Gray(down, 8, 8));
+        planes.depths.put("act", new LayeredPlanes.Gray(down, 8, 8));
         open();
         select(ThingIds.DEPTH);
         drain();
@@ -1477,8 +1477,8 @@ public class DepthEffectsTest {
                 down[y * 16 + x] = (byte) (y * 16);
             }
         }
-        planes.depths.put("act", new LayeredPhotoActivity.Gray(across, 16, 16));
-        planes.depths.put("m2", new LayeredPhotoActivity.Gray(down, 16, 16));
+        planes.depths.put("act", new LayeredPlanes.Gray(across, 16, 16));
+        planes.depths.put("m2", new LayeredPlanes.Gray(down, 16, 16));
         byte[] edgeA = DepthEffects.outlineOf(com.termux.ai.LayeredRecut.cut(across, 16, 16, 0.5f), 16, 16).pixels;
         byte[] edgeB = DepthEffects.outlineOf(com.termux.ai.LayeredRecut.cut(down, 16, 16, 0.5f), 16, 16).pixels;
         open();
@@ -1560,7 +1560,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        planes.depth = new LayeredPlanes.Gray(ramp, 16, 16);
         host.layered.setFrontLoader((id, dir, placement, budget, front) ->
             new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null));
         open();
@@ -1585,7 +1585,7 @@ public class DepthEffectsTest {
         int h = 64;
         byte[] ramp = new byte[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ramp[y * w + x] = (byte) (x * 4);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, w, h);
+        planes.depth = new LayeredPlanes.Gray(ramp, w, h);
         List<Long> budgets = new ArrayList<>();
         host.layered.setFrontLoader((id, dir, placement, budget, front) -> {
             budgets.add(budget);
@@ -1628,7 +1628,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        planes.depth = new LayeredPlanes.Gray(ramp, 16, 16);
         List<LayeredPhotoPictures.Front> fronts = new ArrayList<>();
         host.layered.setFrontLoader((id, dir, placement, budget, front) -> {
             fronts.add(front);
@@ -1854,7 +1854,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[64 * 64];
         for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) ramp[y * 64 + x] = (byte) (x * 4);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, 64, 64);
+        planes.depth = new LayeredPlanes.Gray(ramp, 64, 64);
         visitBytesAfterCut(6375L + 8000L);
         assertFalse("the map was let go", depth.depthMapHeld());
         LayeredPhotoPictures.Front before = host.layered.previewFront();
@@ -1869,7 +1869,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[64 * 64];
         for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) ramp[y * 64 + x] = (byte) (x * 4);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, 64, 64);
+        planes.depth = new LayeredPlanes.Gray(ramp, 64, 64);
         host = new FakeHost(100L);
         depth = new DepthEffects(app, host, wallpaper, maker, planes, Runnable::run, writes);
         host.layered.setFrontLoader((id, dir, placement, b, front) ->
@@ -1915,7 +1915,7 @@ public class DepthEffectsTest {
         int h = 64;
         byte[] ramp = new byte[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ramp[y * w + x] = (byte) (x * 4);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, w, h);
+        planes.depth = new LayeredPlanes.Gray(ramp, w, h);
         long roomy = visitBytesAfterCut(24L * 1024 * 1024);
         assertTrue("the depth map is charged (" + roomy + ")", roomy >= w * h);
         assertTrue(depth.depthMapHeld());
@@ -1956,7 +1956,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        planes.depth = new LayeredPlanes.Gray(ramp, 16, 16);
         List<LayeredPhotoPictures.Front> fronts = new ArrayList<>();
         host.layered.setFrontLoader((id, dir, placement, budget, front) -> {
             fronts.add(front);
@@ -2004,7 +2004,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ramp[y * w + x] = (byte) (x * 255 / w);
-        planes.depth = new LayeredPhotoActivity.Gray(ramp, w, h);
+        planes.depth = new LayeredPlanes.Gray(ramp, w, h);
         open();
         host.syncLayered();
         select(ThingIds.DEPTH);
@@ -2042,7 +2042,7 @@ public class DepthEffectsTest {
         int h = 9;
         byte[] auto = new byte[w * h];
         for (int y = 2; y < 7; y++) for (int x = 3; x < 10; x++) auto[y * w + x] = (byte) 255;
-        LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
+        LayeredPlanes.Taps loaded = new LayeredPlanes.Taps();
         loaded.autoPlane = auto;
         loaded.autoWidth = w;
         loaded.autoHeight = h;
@@ -2187,12 +2187,12 @@ public class DepthEffectsTest {
         assertFalse(depth.values().on);
     }
 
-    private LayeredPhotoActivity.Loaded subjectTaps() {
+    private LayeredPlanes.Taps subjectTaps() {
         byte[] auto = new byte[8 * 8];
         for (int y = 2; y < 6; y++) for (int x = 2; x < 6; x++) auto[y * 8 + x] = (byte) 255;
         byte[] object = new byte[8 * 8];
         for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) object[y * 8 + x] = (byte) 255;
-        LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
+        LayeredPlanes.Taps loaded = new LayeredPlanes.Taps();
         loaded.autoPlane = auto;
         loaded.autoWidth = 8;
         loaded.autoHeight = 8;
@@ -2520,7 +2520,7 @@ public class DepthEffectsTest {
     @Test public void tapsThatCannotWorkSaySo() throws IOException {
         made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
-        LayeredPhotoActivity.Loaded loaded = subjectTaps();
+        LayeredPlanes.Taps loaded = subjectTaps();
         loaded.objects = null;
         planes.taps = loaded;
         open();

@@ -31,7 +31,6 @@ public class SessionNotificationTapTest {
         Context app = ApplicationProvider.getApplicationContext();
         PendingIntent session = TermuxService.tapIntent(app);
 
-        LayeredPhotoNotice.editModeMake("edit-made");
         PendingIntent depth = LayeredPhotoNotice.tapIntent(app, "edit-made");
         PhotoShaderNotification.editorIntent(app, "shader-1", true);
         PhotoShaderNotification.editorIntent(app, "shader-1", false);

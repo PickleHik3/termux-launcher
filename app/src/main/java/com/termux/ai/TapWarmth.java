@@ -8,7 +8,7 @@ import java.io.File;
 /**
  * When the tap-to-choose decoder and a photo's features stay loaded between taps
  * ({@link SubjectTapper}): the first tap on a photo loads them, later taps on the same files reuse
- * them, and they are let go when the making screen closes ({@link SubjectTapper#release}), after
+ * them, and they are let go when Choose front closes ({@link SubjectTapper#release}), after
  * {@link #IDLE_MS} with no tap, or after a tap that ran short of memory or found the files unusable.
  */
 final class TapWarmth {

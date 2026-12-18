@@ -254,8 +254,7 @@ public final class WallpaperClockScene {
 
     /**
      * The ink {@link WallpaperClockPolicy#inkFrom} gives for {@code bitmap}'s pixels at
-     * {@code points} (x, y pairs in its pixels; those outside it are skipped). The making screen's
-     * preview measures its photo the same way.
+     * {@code points} (x, y pairs in its pixels; those outside it are skipped).
      */
     @VisibleForTesting
     public static int sample(@NonNull Bitmap bitmap, @NonNull float[] points) {

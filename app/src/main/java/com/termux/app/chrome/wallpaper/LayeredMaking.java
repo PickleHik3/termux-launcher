@@ -8,10 +8,10 @@ import com.termux.ai.MakeFailure;
 import com.termux.ai.LayeredMaker;
 
 /**
- * What the Layered photo making screen shows, decided from what it knows: the make as the engine
+ * What Depth effects shows of a make, decided from what it knows: the make as the engine
  * reports it ({@link LayeredMaker.State}, observed, never copied into a second progress), whether
  * the photo is already made, what a first download would fetch and whether the user agreed to it.
- * Pure; {@link LayeredPhotoActivity} applies the answer.
+ * Pure; Depth effects applies the answer.
  *
  * <p>The screen and the notice can come and go while the make runs: a screen opened again on the
  * same make is fed the maker's current state and lands where the make is.</p>
@@ -65,7 +65,7 @@ public final class LayeredMaking {
 
     /** A made Layered photo as its folder holds it. */
     public static final class Made {
-        /** The front is the depth map cut at a level: the phone runs no subject model, the slider shows. */
+        /** The front is the depth map cut at a level: the phone runs no subject model. */
         final boolean depthCut;
         /** No usable front: the clock goes on top. */
         final boolean empty;
@@ -150,15 +150,6 @@ public final class LayeredMaking {
         }
     }
 
-    /**
-     * The wallpaper clock the screen opens with for a made photo: the one saved with it, or, for
-     * a photo whose choices could not be read, a clock that is off.
-     */
-    @NonNull
-    public static com.termux.app.chrome.wallpaper.WallpaperClock openingClock(@Nullable com.termux.app.chrome.wallpaper.WallpaperClock saved) {
-        return saved == null ? com.termux.app.chrome.wallpaper.WallpaperClock.OFF : saved;
-    }
-
     private LayeredMaking() {}
 
     /**
@@ -239,25 +230,6 @@ public final class LayeredMaking {
             case "save": return Step.SAVE;
             default: return Step.STARTING;
         }
-    }
-
-    /**
-     * True when the make {@code doneId} that just ended is the one the waiting framed photo was
-     * handed to ({@code fedId}; null when none is waiting for a make's end). A finished make is
-     * told again whenever the screen starts, also on the way back from choosing the next photo,
-     * and the waiting file is then the next photo's: it must not be deleted for the old make.
-     */
-    public static boolean pendingPhotoMayGo(@NonNull String doneId, @Nullable String fedId) {
-        return doneId.equals(fedId);
-    }
-
-    /** The slider's place (0: least in front, 1: most) for a depth-cut level, and back. */
-    public static float sliderOf(float level) {
-        return Float.isNaN(level) ? 0.5f : 1f - Math.max(0f, Math.min(1f, level));
-    }
-
-    public static float levelOf(float slider) {
-        return 1f - Math.max(0f, Math.min(1f, slider));
     }
 
     private static int clamp(int percent) {

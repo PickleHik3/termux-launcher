@@ -442,7 +442,7 @@ final class LayeredMakeJob {
                     return new Choices(Front.SUBJECT, s.model, Float.NaN, m.empty, false, created, true);
                 }
                 // The model found no subject it is sure of: its mask is a patchwork, so the depth
-                // map is cut instead, and the slider says how much stays in front.
+                // map is cut instead.
                 undecidedSubject = true;
                 //noinspection ResultOfMethodCallIgnored
                 subjectFile.delete();
