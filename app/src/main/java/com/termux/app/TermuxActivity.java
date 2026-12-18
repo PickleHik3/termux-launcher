@@ -13878,6 +13878,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void lockScreenFromAzDoubleTap() {
             TermuxActivity.this.lockScreenFromAzDoubleTap();
         }
+
+        @Override public boolean launchesHeld() {
+            return mEditMode.isOpen();
+        }
     }
 
     private boolean isLauncherHomeIntent(@Nullable Intent intent) {
@@ -29058,7 +29062,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : com.termux.app.launcher.home.HomeGestures.Gesture.SWIPE_DOWN;
         com.termux.app.launcher.home.HomeGestures.Action action =
             com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture);
-        if (isHomeKeyboardSwipe(up, action)) {
+        if (!mEditMode.isOpen() && isHomeKeyboardSwipe(up, action)) {
             applyBorderKeyboardSwipe(up);
             return;
         }
@@ -29083,7 +29087,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * open the shade when let go.
      */
     private boolean beginHomeShadePull(float rawX, float rawY, long time) {
-        if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return false;
+        if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME) || mEditMode.isOpen()) return false;
         if (Build.VERSION.SDK_INT < com.termux.app.launcher.home.ShadePullPolicy.MIN_SDK) return false;
         com.termux.app.launcher.home.HomeGestures.Action action =
             com.termux.app.launcher.home.HomeSettings.gestureAction(this,
@@ -29117,7 +29121,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
     }
 
-    /** Runs what {@code gesture} on a Home page is set to. */
+    /**
+     * Runs what {@code gesture} on a Home page is set to. In edit mode's miniature only the move
+     * down to the Workspace runs: the drawer, the palette, the shade and an app stay shut.
+     */
     private void runHomeGesture(@NonNull com.termux.app.launcher.home.HomeGestures.Gesture gesture) {
         if (mTilingDesktop != null) {
             com.termux.app.launcher.home.HomeGestures.Action action =
@@ -29130,6 +29137,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
         }
+        if (mEditMode.isOpen()) return;
         com.termux.app.launcher.home.HomeGestureActions.run(this,
             com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture),
             com.termux.app.launcher.home.HomeSettings.gestureApp(this, gesture),
@@ -33212,7 +33220,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                 }
                 @Override public boolean onHomeDrawerDragBegin(float claimRawY) {
-                    if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME) || mSheets.isAppDrawerEngaged()) return false;
+                    if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME) || mSheets.isAppDrawerEngaged()
+                        || mEditMode.isOpen()) return false;
                     PlaceLayout.Edge edge = arrangement().appsEdge();
                     com.termux.app.launcher.drawer.AppDrawerController drawer = getAppDrawerController();
                     drawer.beginFollowDrag(-claimRawY, AppDrawerPullGeometry.pullFor(edge),
@@ -33246,8 +33255,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) runHomeGesture(
                         com.termux.app.launcher.home.HomeGestures.Gesture.DOUBLE_TAP);
                 }
+                // Edit mode's miniature: the pinch is the pages view's, never the Overview's too.
                 @Override public void onHomePinchIn() {
-                    if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) openOverviewDoor(false);
+                    if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) && !mEditMode.isOpen()) {
+                        openOverviewDoor(false);
+                    }
                 }
                 @Override public void onHomeTwoFingerSwipe(boolean up) {
                     if (mPages.isCommitted(com.termux.app.page.PageKind.HOME)) runHomeGesture(up

@@ -1527,15 +1527,16 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
         mMiniature = new Miniature(mHost instanceof MiniatureHost ? ((MiniatureHost) mHost).shell() : null,
-            this::stand);
+            this::stand, mMiniaturePresses);
         holdDesktop(true);
         overlay.addOnAttachStateChangeListener(mOverlayAttach);
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        // Taps the desktop under edit mode reports: empty space clears the selection (with nothing
-        // selected it is the bare wallpaper's), the Dock and a pane select their things.
+        // Taps the desktop under edit mode reports where the shell lets a tap through (Arrange's
+        // board; inside the miniature the shell's ear takes taps, mMiniaturePresses): empty space
+        // selects its surface, the Dock and a pane select their things.
         mHost.onWallpaperTap(() -> emptyTapOn(ThingIds.WALLPAPER));
         EditSession.Home home = mHost.home();
         if (home != null) home.onEmptyTap(() -> emptyTapOn(ThingIds.HOME));
@@ -3162,6 +3163,44 @@ public final class EditModeController {
     }
 
     /**
+     * The miniature's presses that reach no thing: a tap selects the surface under it and the
+     * desktop never hears it; a swipe goes on to the desktop. Arrange's board takes every press.
+     */
+    private final com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses mMiniaturePresses =
+        new com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses() {
+            @Override public boolean holds() {
+                return isOpen() && !mArranging;
+            }
+
+            @Override public void tapped(float rawX, float rawY) {
+                // Under the palette preview a press on the miniature goes nowhere.
+                if (!isOpen() || mArranging || mPaletteCovers) return;
+                MiniatureMapper map = mapper();
+                String surface = surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY));
+                if (ThingIds.WORKSPACE.equals(surface)) tapThing(ThingIds.WORKSPACE);
+                else emptyTapOn(surface);
+            }
+        };
+
+    /** The surface at a desktop point that no thing claims: a pane's Workspace, Home, else the wallpaper. */
+    @NonNull
+    private String surfaceAt(float x, float y) {
+        if (!(mHost instanceof OutlineHost)) return ThingIds.WALLPAPER;
+        OutlineHost host = (OutlineHost) mHost;
+        if (mHost instanceof PanesHost && paneSettings() != null) {
+            for (EditOutlines.Pane pane : host.panesOnScreen()) {
+                if (contains(pane.box, x, y)) return ThingIds.WORKSPACE;
+            }
+        }
+        EditOutlines.Box home = host.homeOnScreen();
+        return home != null && contains(home, x, y) ? ThingIds.HOME : ThingIds.WALLPAPER;
+    }
+
+    private static boolean contains(@NonNull EditOutlines.Box box, float x, float y) {
+        return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+    }
+
+    /**
      * A tap on the miniature's empty space: bare Home selects Home, bare wallpaper (where no Home page
      * covers it) the Wallpaper, in one tap whatever was selected (spec "Touch on the miniature").
      */
@@ -4302,8 +4341,9 @@ public final class EditModeController {
 
     /**
      * Edit mode's own things: the Global look, the wallpaper, Home, the Dock, the Status bar, the
-     * Workspace and the Keyboard. Only the Status bar on top answers a hit test: the others' taps come
-     * from the screen under edit mode (the host's tap hooks), so the desktop keeps every gesture of its own.
+     * Workspace and the Keyboard. The Status bar, the keyboard and the Dock answer a hit test; a tap
+     * elsewhere on the miniature is the shell's ear's ({@link #mMiniaturePresses}), which picks the
+     * surface under it, and a swipe goes on to the desktop, whose pages still turn.
      */
     private final class BuiltInThings implements ThingProvider {
         /**
