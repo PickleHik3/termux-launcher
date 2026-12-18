@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.LayeredStore;
+import com.termux.app.chrome.wallpaper.DepthLookStore;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictureStore;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
 import com.termux.app.chrome.wallpaper.SubjectEdges;
@@ -248,7 +249,7 @@ final class ShaderFrontView extends View {
         ShaderFrontPlan.homeInPhotoInto(photoHome, pw, ph, w, h, part);
         LayeredPhotoPictures.Placement placement = new LayeredPhotoPictures.Placement(w, h, pw, ph, pw,
             ph, null, part);
-        made.clock = WallpaperClockScene.load(dir, placement);
+        made.clock = WallpaperClockScene.load(dir, placement, DepthLookStore.seeded(context).clock);
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
         // No clock: nothing is drawn over the shader, so a shader that moves its photo is left alone.
         // A mask that covers too little to be a front: the clock is drawn on top.

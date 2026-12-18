@@ -320,7 +320,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** Where the clock's box and its home view stood on screen as the hand began, and the clock then. */
     @NonNull private final android.graphics.RectF mHandBox = new android.graphics.RectF();
     @NonNull private final android.graphics.RectF mHandHome = new android.graphics.RectF();
-    @Nullable private LayeredStore.Clock mHandClock;
+    @Nullable private WallpaperClock mHandClock;
     /** The highest the clock's top may go on screen while a hand moves it: under the bars. */
     private float mHandFloor;
     @NonNull private final float[] mHandOut = new float[WallpaperClockPolicy.PLACE_SIZE_OUT];
@@ -526,7 +526,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     void openClock() {
         DepthDraft.Values now = turnOnIfMade();
         if (now == null || !live(now)) return;
-        if (!now.clock.on) change(now.withClock(now.clock.withOn(true)));
+        if (!now.look.clock.on) change(now.withClock(now.look.clock.withOn(true)));
         mHost.select(ThingIds.CLOCK);
     }
 
@@ -685,7 +685,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Override
     public void scale(float factor) {
         if (mClockHand != HAND_SCALE || Float.isNaN(factor) || factor <= 0f) return;
-        LayeredStore.Clock start = mHandClock;
+        WallpaperClock start = mHandClock;
         if (start == null) return;
         float width = WallpaperClockPolicy.heldWidth(mHandBox.width() * factor, mHandHome.width());
         float group = WallpaperClockPolicy.groupHeight(width, start.date);
@@ -708,7 +708,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         DepthDraft.Values now = mDraft.now();
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (now == null || !live(now) || backdrop == null || !backdrop.clockHomeOnScreen(mHandHome)) return false;
-        LayeredStore.Clock c = now.clock;
+        WallpaperClock c = now.look.clock;
         WallpaperClockPolicy.boxesInto(mHandHome.left, mHandHome.top, mHandHome.right, mHandHome.bottom,
             c.size, c.across, c.height, c.date, mBoxes);
         mHandBox.set(mBoxes[WallpaperClockPolicy.CLOCK_LEFT], mBoxes[WallpaperClockPolicy.CLOCK_TOP],
@@ -727,7 +727,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     /** The corner pulled by ({@code dx}, {@code dy}): the clock grows or shrinks from its far top corner. */
     private void pullCorner(float dx, float dy) {
-        LayeredStore.Clock start = mHandClock;
+        WallpaperClock start = mHandClock;
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (start == null || backdrop == null) return;
         boolean rtl = backdrop.clockBracketRtl();
@@ -742,13 +742,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
      * unless {@code resized}, and the middle snapped when {@code snap}.
      */
     private void placeHand(float left, float top, float width, boolean snap, boolean resized) {
-        LayeredStore.Clock start = mHandClock;
+        WallpaperClock start = mHandClock;
         DepthDraft.Values now = mDraft.now();
         if (start == null || now == null) return;
         WallpaperClockPolicy.placeBoxInto(mHandHome.left, mHandHome.top, mHandHome.right, mHandHome.bottom,
             left, top, width, start.date, mHandFloor, snap, mHandOut);
         float size = resized ? mHandOut[WallpaperClockPolicy.PLACE_SIZE] : start.size;
-        mDraft.preview(now.withClock(now.clock.withBox(size, mHandOut[WallpaperClockPolicy.PLACE_ACROSS],
+        mDraft.preview(now.withClock(now.look.clock.withBox(size, mHandOut[WallpaperClockPolicy.PLACE_ACROSS],
             mHandOut[WallpaperClockPolicy.PLACE_HEIGHT])));
     }
 
@@ -900,7 +900,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         boolean cut = depthCut();
         boolean baseMoved = folder != null && (cut != (folder.front == LayeredStore.Front.DEPTH)
             || (cut && !Float.isNaN(now.level) && Float.compare(now.level, folder.level) != 0));
-        return new LayersWrite(mApp, mWrites, mPlanes, now, saved.on, cut, baseMoved, folderTaps, epoch);
+        return new LayersWrite(mApp, mHost.prefs(), mWrites, mPlanes, now, saved.on, cut, baseMoved, folderTaps,
+            epoch);
     }
 
     /**
@@ -910,6 +911,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
      */
     static final class LayersWrite implements EditWallpaper.DoneWrite {
         @NonNull private final Context mApp;
+        /** Where the launcher keeps Depth effects' look ({@link DepthLookStore}). */
+        @Nullable private final SharedPreferences mPrefs;
         @NonNull private final Writes mWrites;
         @NonNull private final Planes mPlanes;
         @NonNull private final DepthDraft.Values mNow;
@@ -922,10 +925,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         private final int mEpoch;
         static final int NO_PREVIEW = -1;
 
-        LayersWrite(@NonNull Context app, @NonNull Writes writes, @NonNull Planes planes,
+        LayersWrite(@NonNull Context app, @Nullable SharedPreferences prefs, @NonNull Writes writes,
+                    @NonNull Planes planes,
                     @NonNull DepthDraft.Values now, boolean wasOn, boolean depthCut, boolean baseMoved,
                     @NonNull List<LayeredTaps.Tap> folderTaps, int epoch) {
             mApp = app;
+            mPrefs = prefs;
             mWrites = writes;
             mPlanes = planes;
             mNow = now;
@@ -994,10 +999,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 if (mDepthCut && Float.isNaN(level)) level = LayeredTapping.KEEP_BASE;
                 ok = mWrites.front(mApp, id, level, mNow.taps);
             }
-            if (ok) ok = LayeredStore.writeClock(dir, mNow.clock);
-            if (ok) ok = LayeredStore.writeTilt(dir, mNow.tilt);
-            if (ok) ok = LayeredStore.writeParallax(dir, mNow.strength);
-            if (ok) ok = LayeredStore.writeLock(dir, mNow.lock);
+            // The look is the launcher's: written before the set, which draws it and reads Lock screen.
+            if (ok) ok = DepthLookStore.write(mPrefs, mNow.look);
             return ok;
         }
     }
@@ -1026,7 +1029,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         // Listed whenever the draft draws a clock, not only while its box is known: a face, size or
         // colour change rebuilds the drawing, and edit mode reads a thing gone from the list as
         // removed and drops its card. The box itself is asked for when needed, and may be null.
-        if (now.clock.on) out.add(clockThing());
+        if (now.look.clock.on) out.add(clockThing());
     }
 
     @NonNull
@@ -1204,7 +1207,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mShown = null;
         mPhotoSeq++;
         mActiveId = LayeredPhotoWallpaper.activeId(mHost.prefs());
-        mDraft.open(DepthDraft.Values.off());
+        mDraft.open(DepthDraft.Values.off(DepthLookStore.read(mHost.prefs())));
         mMaker.listen(mMakerListener);
         final int visit = mVisit;
         final SharedPreferences prefs = mHost.prefs();
@@ -1213,6 +1216,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         LayeredPhotoWallpaper layered = mHost.layered();
         final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
         mWallpaper.queue(() -> {
+            // First, before anything rewrites a choices file: the look a photo once kept.
+            final DepthLook look = DepthLookStore.seeded(mApp, prefs);
             boolean hasPhoto = mWallpaper.depthPhoto() != null;
             // Read behind any Done still on the worker: the Layered photo it set is the one open.
             String active = LayeredPhotoWallpaper.activeId(prefs);
@@ -1225,8 +1230,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             boolean ours = kept != null && resume.equals(mMaker.saved(kept, resume));
             LayeredStore.Choices left = resume == null || !ours ? null : choicesOf(resume);
             // A make the person left comes back with its clock placed as one taken up at once is.
-            final LayeredStore.Choices resumed = left != null && left.made && placement != null
-                ? placeNewClock(resume, left, placement) : left;
+            final LayeredStore.Choices resumed = left;
+            final DepthLook resumedLook = left != null && left.made && placement != null
+                ? firstClockPlaced(resume, look, placement) : look;
             // A parked visit is this one's only when it opened on the same Layered photo.
             final DepthDraft.Carried carried = parked != null && !active.isEmpty()
                 && parked.draft.saved().id.equals(active)
@@ -1244,9 +1250,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 mActiveId = active;
                 if (choices != null && choices.made) {
                     mFolders.put(active, choices);
-                    mDraft.open(DepthDraft.Values.of(true, active, null, choices));
+                    mDraft.open(DepthDraft.Values.of(true, active, null, choices, look));
                 } else {
                     mActiveId = "";
+                    mDraft.open(DepthDraft.Values.off(look));
                 }
                 boolean resumedNow = resumed != null && resumed.made;
                 if (resumedNow) {
@@ -1255,7 +1262,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     mHasPhoto = true;
                     mMadeId = resume;
                     DepthDraft.Values now = mDraft.now();
-                    if (now != null) change(DepthDraft.Values.of(true, resume, null, resumed));
+                    if (now != null) change(DepthDraft.Values.of(true, resume, null, resumed, resumedLook));
                     mHost.select(ThingIds.DEPTH);
                 }
                 if (carried != null && !resumedNow && mDraft.now() != null) {
@@ -1385,7 +1392,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     mMaking = false;
                     mMake = null;
                     mFolders.put(saved, savedChoices);
-                    if (mDraft.now() != null) change(DepthDraft.Values.of(true, saved, tried, savedChoices));
+                    DepthDraft.Values drafted = mDraft.now();
+                    if (drafted != null) change(DepthDraft.Values.of(true, saved, tried, savedChoices, drafted.look));
                     renderRow();
                     notifyChanged();
                     if (live(mDraft.now())) mHost.select(ThingIds.DEPTH);
@@ -1542,14 +1550,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             final Source source = mMakeSource;
             LayeredPhotoWallpaper layered = mHost.layered();
             final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
+            DepthDraft.Values drafted = mDraft.now();
+            final DepthLook look = drafted != null ? drafted.look : DepthLookStore.read(mHost.prefs());
             mWallpaper.queue(() -> {
                 // A make of the committed picture is its only while Home still holds that picture.
                 boolean same = source != null && (source.tried != null
                     || (!source.identity.isEmpty() && source.identity.equals(mWallpaper.keptIdentity())));
-                LayeredStore.Choices read = choicesOf(id);
-                final LayeredStore.Choices choices = same && read != null && placement != null
-                    ? placeNewClock(id, read, placement) : read;
-                mMain.post(() -> adopt(visit, request, id, same ? choices : null, same));
+                final LayeredStore.Choices choices = choicesOf(id);
+                final DepthLook placed = same && choices != null && placement != null
+                    ? firstClockPlaced(id, look, placement) : look;
+                mMain.post(() -> adopt(visit, request, id, same ? choices : null, placed, same));
             });
         }
         if (make.phase != LayeredMaker.Phase.RUNNING && make.phase != LayeredMaker.Phase.DONE) dropSourceCopy();
@@ -1559,7 +1569,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** The make finished and its choices are read: they become the draft, shown on the live screen. */
     @MainThread
     private void adopt(int visit, int request, @NonNull String id, @Nullable LayeredStore.Choices choices,
-                       boolean sameSource) {
+                       @NonNull DepthLook look, boolean sameSource) {
         // A switch that went off since, or another visit, answers nothing.
         if (visit != mVisit || request != mRequest || !mMaking || !id.equals(mMakeId)) return;
         mMaking = false;
@@ -1572,7 +1582,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         mMadeId = id;
         if (choices != null) mFolders.put(id, choices);
-        if (mDraft.now() != null) change(DepthDraft.Values.of(true, id, mMakeFor, choices));
+        if (mDraft.now() != null) change(DepthDraft.Values.of(true, id, mMakeFor, choices, look));
         renderRow();
         notifyChanged();
         if (live(mDraft.now())) mHost.select(ThingIds.DEPTH);
@@ -1587,27 +1597,23 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     /**
-     * A clock still where every new make starts it goes where the subject hides it least, saved
-     * with the make so the draft and Undo begin from there. A clock the user placed stays. Worker.
+     * The look with a clock the user never set placed where the subject of Layered photo {@code id}
+     * hides it least; a clock the user set stays where it is, on every photo. Worker.
      */
     @WorkerThread
     @NonNull
-    private LayeredStore.Choices placeNewClock(@NonNull String id, @NonNull LayeredStore.Choices choices,
-                                               @NonNull LayeredPhotoPictures.Placement placement) {
-        LayeredStore.Clock c = choices.clock;
-        if (!c.equals(LayeredStore.Clock.NEW_MAKE)) return choices;
+    private DepthLook firstClockPlaced(@NonNull String id, @NonNull DepthLook look,
+                                       @NonNull LayeredPhotoPictures.Placement placement) {
+        WallpaperClock c = look.clock;
+        if (!c.equals(WallpaperClock.FIRST)) return look;
         File dir;
         try {
             dir = LayeredStore.dir(mApp, id);
         } catch (IllegalArgumentException e) {
-            return choices;
+            return look;
         }
         float height = WallpaperClockScene.leastHiddenHeight(dir, placement, c);
-        if (height == c.height) return choices;
-        LayeredStore.Clock placed = c.withPlace(c.across, height);
-        if (!LayeredStore.writeClock(dir, placed)) return choices;
-        LayeredStore.Choices read = choicesOf(id);
-        return read != null ? read : choices.withClock(placed);
+        return height == c.height ? look : look.withClock(c.withPlace(c.across, height));
     }
 
     @Nullable
@@ -1695,11 +1701,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             return;
         }
         String id = live(now) ? now.id : "";
-        boolean tilt = live(now) && now.tilt;
+        boolean tilt = live(now) && now.look.tilt;
         boolean changed = !id.equals(mPreviewId);
         mPreviewId = id;
         layered.setPreviewLoaded(this::previewLoaded);
-        layered.setPreview(id, tilt, now.strength);
+        layered.setPreview(id, tilt, now.look.strength);
         if (changed) mHost.syncLayered();
         pushHeldFront();
         applyClock();
@@ -1719,7 +1725,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         LayeredPhotoWallpaper layered = mHost.layered();
         if (now == null || layered == null || !layered.previewing()) return;
         WallpaperClockScene base = layered.clockBase();
-        layered.setClockPreview(base != null && live(now) && now.clock.on ? base.withClock(now.clock) : null);
+        layered.setClockPreview(base != null && live(now) && now.look.clock.on ? base.withClock(now.look.clock) : null);
     }
 
     /** Back or Revert, or the write is over: the live screen as the phone has it. */

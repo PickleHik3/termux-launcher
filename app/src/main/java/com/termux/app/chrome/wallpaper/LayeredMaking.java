@@ -155,8 +155,8 @@ public final class LayeredMaking {
      * a photo whose choices could not be read, a clock that is off.
      */
     @NonNull
-    public static com.termux.ai.LayeredStore.Clock openingClock(@Nullable com.termux.ai.LayeredStore.Clock saved) {
-        return saved == null ? com.termux.ai.LayeredStore.Clock.OFF : saved;
+    public static com.termux.app.chrome.wallpaper.WallpaperClock openingClock(@Nullable com.termux.app.chrome.wallpaper.WallpaperClock saved) {
+        return saved == null ? com.termux.app.chrome.wallpaper.WallpaperClock.OFF : saved;
     }
 
     private LayeredMaking() {}

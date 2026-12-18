@@ -336,7 +336,7 @@ public final class LayeredPhotoScreen {
      * colour (a ring on the chosen swatch, the accent on "From the photo") and the date switch.
      * {@code measured} is the colour from the photo, shown on its chip. Sets only what changed.
      */
-    public void showClock(@NonNull com.termux.ai.LayeredStore.Clock clock, int measured) {
+    public void showClock(@NonNull com.termux.app.chrome.wallpaper.WallpaperClock clock, int measured) {
         if (clockSwitch.isChecked() != clock.on) clockSwitch.setChecked(clock.on);
         int shown = clock.on ? View.VISIBLE : View.GONE;
         if (clockControls.getVisibility() != shown) clockControls.setVisibility(shown);

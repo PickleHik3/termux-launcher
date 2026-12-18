@@ -804,7 +804,7 @@ public abstract class WallpaperPickerPageTestBase {
         screen.message.setText(R.string.layered_photo_ready);
         screen.sliderBox.setVisibility(View.VISIBLE);
         screen.extras.setVisibility(View.VISIBLE);
-        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        screen.showClock(WallpaperClock.FIRST, 0xFFEEEEEE);
         LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
         LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
         layOut(screen.root);
@@ -824,7 +824,7 @@ public abstract class WallpaperPickerPageTestBase {
         View sizeName = ((ViewGroup) sizeRow).getChildAt(0);
         assertTrue(sizeName.getRight() <= screen.clockSize.getLeft());
         // Switched off, only the switch stays.
-        screen.showClock(com.termux.ai.LayeredStore.Clock.OFF, 0);
+        screen.showClock(WallpaperClock.OFF, 0);
         assertEquals(View.GONE, screen.clockControls.getVisibility());
     }
 
@@ -841,7 +841,7 @@ public abstract class WallpaperPickerPageTestBase {
             screen.message.setText(R.string.layered_photo_ready);
             screen.tapBox.setVisibility(View.VISIBLE);
             screen.extras.setVisibility(View.VISIBLE);
-            screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+            screen.showClock(WallpaperClock.FIRST, 0xFFEEEEEE);
             LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
             LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
             layOut(screen.root);
@@ -866,7 +866,7 @@ public abstract class WallpaperPickerPageTestBase {
     public void theColourRowsLabelSitsOnTheSwatchesLine() {
         LayeredPhotoScreen screen = new LayeredPhotoScreen(mThemed);
         screen.extras.setVisibility(View.VISIBLE);
-        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        screen.showClock(WallpaperClock.FIRST, 0xFFEEEEEE);
         layOut(screen.root);
         TextView label = screen.fromPhoto;
         View swatch = screen.colours.getChildAt(1);
@@ -890,7 +890,7 @@ public abstract class WallpaperPickerPageTestBase {
         screen.tapBox.setVisibility(View.VISIBLE);
         screen.showTapButtons(true, false);
         screen.extras.setVisibility(View.VISIBLE);
-        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        screen.showClock(WallpaperClock.FIRST, 0xFFEEEEEE);
         LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
         LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
         layOut(screen.root);

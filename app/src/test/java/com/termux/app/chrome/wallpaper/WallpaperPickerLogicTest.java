@@ -250,7 +250,7 @@ public class WallpaperPickerLogicTest {
         assertFalse(LayeredMaking.of(null, null, false, 0L, false).clockControls());
         // A photo whose choices could not be read opens with the clock off; a saved one as saved.
         assertFalse(LayeredMaking.openingClock(null).on);
-        assertTrue(LayeredMaking.openingClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE).on);
+        assertTrue(LayeredMaking.openingClock(WallpaperClock.FIRST).on);
     }
 
     @Test

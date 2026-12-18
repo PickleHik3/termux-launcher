@@ -182,7 +182,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     @Nullable private String mPendingFedId;
     private float mMadeLevel = Float.NaN;
     /** The wallpaper clock as the controls set it; null until the made photo's choices are read. */
-    @Nullable private LayeredStore.Clock mClockDraft;
+    @Nullable private WallpaperClock mClockDraft;
     /** Wallpaper tilt as its switch sets it; null until the made photo's choices are read. */
     @Nullable private Boolean mTiltDraft;
     /** Parallax's strength as chosen here, 0..1; null until the photo's choices are read. */
@@ -283,11 +283,11 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 mStrengthDraft = savedInstanceState.getFloat(STATE_STRENGTH);
             }
             if (savedInstanceState.containsKey(STATE_CLOCK_FACE)) {
-                mClockDraft = new LayeredStore.Clock(savedInstanceState.getBoolean(STATE_CLOCK_ON),
-                    savedInstanceState.getString(STATE_CLOCK_FACE, LayeredStore.Clock.DEFAULT_FACE),
+                mClockDraft = new WallpaperClock(savedInstanceState.getBoolean(STATE_CLOCK_ON),
+                    savedInstanceState.getString(STATE_CLOCK_FACE, WallpaperClock.DEFAULT_FACE),
                     savedInstanceState.getFloat(STATE_CLOCK_SIZE), savedInstanceState.getFloat(STATE_CLOCK_HEIGHT),
-                    savedInstanceState.getFloat(STATE_CLOCK_ACROSS, LayeredStore.Clock.DEFAULT_ACROSS),
-                    savedInstanceState.getInt(STATE_CLOCK_COLOUR), 0,
+                    savedInstanceState.getFloat(STATE_CLOCK_ACROSS, WallpaperClock.DEFAULT_ACROSS),
+                    savedInstanceState.getInt(STATE_CLOCK_COLOUR),
                     savedInstanceState.getBoolean(STATE_CLOCK_DATE));
             }
             if (savedInstanceState.containsKey(STATE_TAPS)) {
@@ -341,7 +341,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         if (mTiltDraft != null) out.putBoolean(STATE_TILT, mTiltDraft);
         if (mLockDraft != null) out.putBoolean(STATE_LOCK, mLockDraft);
         if (mStrengthDraft != null) out.putFloat(STATE_STRENGTH, mStrengthDraft);
-        LayeredStore.Clock clock = mClockDraft;
+        WallpaperClock clock = mClockDraft;
         if (clock != null) {
             out.putBoolean(STATE_CLOCK_ON, clock.on);
             out.putString(STATE_CLOCK_FACE, clock.face);
@@ -613,7 +613,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             ? LayeredMaking.levelOf((float) mScreen.slider.getProgress() / LayeredPhotoScreen.SLIDER_MAX)
             : Float.NaN;
         Context app = getApplicationContext();
-        LayeredStore.Clock clock = clockToSave();
+        WallpaperClock clock = clockToSave();
         Boolean tilt = mTiltDraft;
         Float strength = mStrengthDraft;
         LayeredTapDraft draft = mTapSession != null ? mTapSession.draft() : null;
@@ -627,11 +627,16 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 || LayeredTapping.commit(app, id, level, java.util.Collections.<LayeredTaps.Tap>emptyList());
             // The front made again from the automatic subject and the taps, before the clock is saved.
             if (ok && taps != null) ok = LayeredTapping.commit(app, id, taps);
-            // The clock is saved with the wallpaper before it is set, so the set draws it.
-            if (ok && clock != null) ok = LayeredStore.writeClock(LayeredStore.dir(app, id), clock);
-            if (ok && tilt != null) ok = LayeredStore.writeTilt(LayeredStore.dir(app, id), tilt);
-            if (ok && strength != null) ok = LayeredStore.writeParallax(LayeredStore.dir(app, id), strength);
-            if (ok && lock != null) ok = LayeredStore.writeLock(LayeredStore.dir(app, id), lock);
+            // The look is saved before the wallpaper is set, so the set draws it. It is the
+            // launcher's, so it carries to the next Layered photo too.
+            if (ok && (clock != null || tilt != null || strength != null || lock != null)) {
+                DepthLook look = DepthLookStore.seeded(app);
+                if (clock != null) look = look.withClock(clock);
+                if (tilt != null) look = look.withTilt(tilt);
+                if (strength != null) look = look.withStrength(strength);
+                if (lock != null) look = look.withLock(lock);
+                ok = DepthLookStore.write(app, look);
+            }
             String error = ok ? LayeredPhotoWallpaper.applyNow(app, id) : "recut_failed";
             mMain.post(() -> {
                 Landing landing = sLanding;
@@ -757,10 +762,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         int depthHeight;
         @Nullable Bitmap front;
         @Nullable LayeredMaking.Made made;
-        @Nullable LayeredStore.Clock clock;
+        @Nullable WallpaperClock clock;
         boolean tilt;
-        float strength = LayeredStore.Choices.DEFAULT_PARALLAX;
-        boolean lock = true;
+        float strength = DepthLook.DEFAULT_STRENGTH;
+        boolean lock;
         float level = Float.NaN;
         boolean unfinished;
         // Tap-to-choose: the subject found at preview size (null where the make found none: the
@@ -818,11 +823,12 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 boolean tappable = choices.front == LayeredStore.Front.SUBJECT;
                 out.made = new LayeredMaking.Made(choices.front == LayeredStore.Front.DEPTH, choices.empty, tappable);
                 out.level = choices.level;
-                out.clock = choices.clock;
-                out.tilt = choices.tilt;
-                out.strength = choices.parallax;
+                DepthLook look = DepthLookStore.seeded(app);
+                out.clock = look.clock;
+                out.tilt = look.tilt;
+                out.strength = look.strength;
                 if (tappable && wantTaps) readTaps(dir, choices, out);
-                out.lock = choices.lock;
+                out.lock = look.lock;
             } else if (!running && !LayeredMaker.get(app).isMaking(id)) {
                 out.unfinished = true;
             }
@@ -1082,7 +1088,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         LayeredPhotoScreen screen = mScreen;
         screen.tiltSwitch.setOnCheckedChangeListener((button, checked) -> {
             mTiltDraft = checked;
-            mScreen.showTilt(checked, mStrengthDraft != null ? mStrengthDraft : LayeredStore.Choices.DEFAULT_PARALLAX);
+            mScreen.showTilt(checked, mStrengthDraft != null ? mStrengthDraft : DepthLook.DEFAULT_STRENGTH);
         });
         screen.strength.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -1097,28 +1103,28 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         });
         screen.lockSwitch.setOnCheckedChangeListener((button, checked) -> mLockDraft = checked);
         screen.clockSwitch.setOnCheckedChangeListener((button, checked) -> {
-            LayeredStore.Clock d = mClockDraft;
+            WallpaperClock d = mClockDraft;
             if (d == null || d.on == checked) return;
-            setClockDraft(d.withOn(checked).withMeasured(0));
+            setClockDraft(d.withOn(checked));
         });
         screen.dateSwitch.setOnCheckedChangeListener((button, checked) -> {
-            LayeredStore.Clock d = mClockDraft;
+            WallpaperClock d = mClockDraft;
             if (d == null || d.date == checked) return;
-            setClockDraft(d.withDate(checked).withMeasured(0));
+            setClockDraft(d.withDate(checked));
         });
         for (int i = 0; i < screen.faces.getChildCount(); i++) {
             View chip = screen.faces.getChildAt(i);
             chip.setOnClickListener(v -> {
-                LayeredStore.Clock d = mClockDraft;
+                WallpaperClock d = mClockDraft;
                 if (d == null) return;
-                setClockDraft(d.withFace((String) v.getTag()).withMeasured(0));
+                setClockDraft(d.withFace((String) v.getTag()));
                 mScreen.preview.showClockHint();
             });
         }
         for (int i = 0; i < screen.colours.getChildCount(); i++) {
             final boolean photo = i == 0;
             screen.colours.getChildAt(i).setOnClickListener(v -> {
-                LayeredStore.Clock d = mClockDraft;
+                WallpaperClock d = mClockDraft;
                 if (d == null) return;
                 int colour = photo ? 0 : (Integer) v.getTag();
                 setClockDraft(d.withColour(colour));
@@ -1127,11 +1133,11 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         }
         SeekBar.OnSeekBarChangeListener drag = new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                LayeredStore.Clock d = mClockDraft;
+                WallpaperClock d = mClockDraft;
                 if (!fromUser || d == null) return;
                 float share = (float) progress / LayeredPhotoScreen.CLOCK_SLIDER_MAX;
                 boolean size = bar == mScreen.clockSize;
-                setClockDraft((size ? d.withSize(share) : d.withPlace(d.across, share)).withMeasured(0));
+                setClockDraft((size ? d.withSize(share) : d.withPlace(d.across, share)));
             }
 
             // While the clock is dragged its whole outline shows over the subject, then fades to the true cut.
@@ -1147,7 +1153,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         screen.clockHeight.setOnSeekBarChangeListener(drag);
     }
 
-    private void setClockDraft(@NonNull LayeredStore.Clock draft) {
+    private void setClockDraft(@NonNull WallpaperClock draft) {
         mClockDraft = draft;
         refreshClock();
     }
@@ -1157,7 +1163,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
      * under the clock's box as it moves.
      */
     private void refreshClock() {
-        LayeredStore.Clock d = mClockDraft;
+        WallpaperClock d = mClockDraft;
         if (d == null || mDestroyed) return;
         Bitmap photo = mPhoto;
         if (photo != null && !photo.isRecycled() && mScreen.preview.clockBoxInPhoto(d, mClockBoxes)) {
@@ -1173,12 +1179,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             android.text.format.DateFormat.is24HourFormat(this), System.currentTimeMillis());
     }
 
-    /** The draft as Apply saves it: with the colour measured from the photo when it is from the photo. */
+    /** The draft as Apply saves it; a colour from the photo is measured wherever it is drawn. */
     @Nullable
-    private LayeredStore.Clock clockToSave() {
-        LayeredStore.Clock d = mClockDraft;
-        if (d == null) return null;
-        return d.withMeasured(d.fromPhoto() ? mMeasured : 0);
+    private WallpaperClock clockToSave() {
+        return mClockDraft;
     }
 
     /** Cuts the front again at the slider's level from the held depth map, off the main thread. */

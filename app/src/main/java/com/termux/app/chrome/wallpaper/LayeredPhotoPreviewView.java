@@ -38,9 +38,9 @@ public final class LayeredPhotoPreviewView extends View {
     private boolean mShowFront;
 
     // The wallpaper clock (ticket 471).
-    @Nullable private com.termux.ai.LayeredStore.Clock mClock;
+    @Nullable private com.termux.app.chrome.wallpaper.WallpaperClock mClock;
     @Nullable private WallpaperClockArt mClockArt;
-    @Nullable private com.termux.ai.LayeredStore.Clock mLaidOutFor;
+    @Nullable private com.termux.app.chrome.wallpaper.WallpaperClock mLaidOutFor;
     private final RectF mLaidOutShown = new RectF();
     private final float[] mBoxes = new float[com.termux.app.wall.WallpaperClockPolicy.OUT_SIZE];
     /** The front drawn through its mask over the clock; rebuilt when its pictures or place change. */
@@ -173,7 +173,7 @@ public final class LayeredPhotoPreviewView extends View {
      * the wallpaper places it by; the front, drawn again through its mask, cuts it live while the
      * user drags. Main thread.
      */
-    public void setClock(@Nullable com.termux.ai.LayeredStore.Clock clock, int ink, int ground,
+    public void setClock(@Nullable com.termux.app.chrome.wallpaper.WallpaperClock clock, int ink, int ground,
                          boolean is24,
                          long wallMs) {
         if (clock == null || !clock.on) {
@@ -194,7 +194,7 @@ public final class LayeredPhotoPreviewView extends View {
      * The clock's box in the photo bitmap's pixels, for measuring its colour there; false when there
      * is no photo.
      */
-    public boolean clockBoxInPhoto(@NonNull com.termux.ai.LayeredStore.Clock clock,
+    public boolean clockBoxInPhoto(@NonNull com.termux.app.chrome.wallpaper.WallpaperClock clock,
                                    @NonNull float[] out) {
         if (mPhoto == null || mSource.isEmpty()) return false;
         com.termux.app.wall.WallpaperClockPolicy.boxesInto(mSource.left, mSource.top, mSource.right,
@@ -222,7 +222,7 @@ public final class LayeredPhotoPreviewView extends View {
 
     /** The clock this preview shows, or null. */
     @Nullable
-    com.termux.ai.LayeredStore.Clock clock() {
+    com.termux.app.chrome.wallpaper.WallpaperClock clock() {
         return mClock;
     }
 
@@ -259,7 +259,7 @@ public final class LayeredPhotoPreviewView extends View {
      * change, never per draw. False when no clock is shown.
      */
     private boolean drawClock(@NonNull Canvas canvas, @NonNull Bitmap photo) {
-        com.termux.ai.LayeredStore.Clock clock = mClock;
+        com.termux.app.chrome.wallpaper.WallpaperClock clock = mClock;
         WallpaperClockArt art = mClockArt;
         if (clock == null || art == null) return false;
         if (clock != mLaidOutFor || !mShown.equals(mLaidOutShown)) {

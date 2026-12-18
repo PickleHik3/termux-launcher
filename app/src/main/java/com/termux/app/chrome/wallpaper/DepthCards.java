@@ -95,7 +95,7 @@ final class DepthCards {
             mClock.setOnCheckedChangeListener((b, on) -> {
                 DepthDraft.Values now = mOwner.values();
                 if (mSetting || now == null) return;
-                mOwner.change(now.withClock(now.clock.withOn(on)));
+                mOwner.change(now.withClock(now.look.clock.withOn(on)));
             });
             mTilt = mOwner.rows().switchRow(context, controls, R.string.layered_photo_tilt);
             mTilt.setOnCheckedChangeListener((b, on) -> {
@@ -343,14 +343,14 @@ final class DepthCards {
                 int progress = Math.round(LayeredMaking.sliderOf(mOwner.shownLevel()) * SLIDER_MAX);
                 if (mFront.getProgress() != progress) mFront.setProgress(progress);
             }
-            check(mClock, now.clock.on);
-            check(mTilt, now.tilt);
-            setShown(mStrengthRow, now.tilt);
+            check(mClock, now.look.clock.on);
+            check(mTilt, now.look.tilt);
+            setShown(mStrengthRow, now.look.tilt);
             if (mStrength != null && !mStrength.isPressed()) {
-                int progress = Math.round(shareOf(now.strength) * SLIDER_MAX);
+                int progress = Math.round(shareOf(now.look.strength) * SLIDER_MAX);
                 if (mStrength.getProgress() != progress) mStrength.setProgress(progress);
             }
-            check(mLock, now.lock);
+            check(mLock, now.look.lock);
             mSetting = false;
         }
     }
@@ -369,7 +369,7 @@ final class DepthCards {
 
     /** The slider position that shows {@code strength}. */
     static float shareOf(float strength) {
-        float s = Float.isNaN(strength) ? LayeredStore.Choices.DEFAULT_PARALLAX : strength;
+        float s = Float.isNaN(strength) ? DepthLook.DEFAULT_STRENGTH : strength;
         return Math.max(0f, Math.min(1f, (s - STRENGTH_MIN) / (1f - STRENGTH_MIN)));
     }
 
@@ -450,12 +450,12 @@ final class DepthCards {
         }
 
         private interface Edit {
-            @NonNull LayeredStore.Clock apply(@NonNull LayeredStore.Clock clock);
+            @NonNull WallpaperClock apply(@NonNull WallpaperClock clock);
         }
 
         private void changeClock(@NonNull Edit edit) {
             DepthDraft.Values now = mOwner.values();
-            if (now != null) mOwner.change(now.withClock(edit.apply(now.clock)));
+            if (now != null) mOwner.change(now.withClock(edit.apply(now.look.clock)));
         }
 
         @Override
@@ -476,7 +476,7 @@ final class DepthCards {
             if (now == null || mFaces == null || mColours == null) return;
             mSetting = true;
             Context context = mFaces.getContext();
-            LayeredStore.Clock c = now.clock;
+            WallpaperClock c = now.look.clock;
             String face = WallpaperClockArt.faceOf(c.face).key;
             int ink = EditSurfaceLook.ink(context);
             int accent = EditSurfaceLook.accent(context);
