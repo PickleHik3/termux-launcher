@@ -204,11 +204,11 @@ public final class BuiltinWidgetStyle {
     }
 
     /**
-     * {@code src} drawn Bare: the four inks measured on the wallpaper, and the grounds a widget
-     * tones against or lays a row on taken from that wallpaper ({@code ground}), not from a card
-     * Bare never draws. The measured inks may land on the other side from the theme's (a light
-     * page over a dark patch): the containers then follow the ink's side, and {@code onPrimary}
-     * is whichever of the theme's two primary inks reads on the measured primary.
+     * {@code src} drawn Bare: the four inks measured on the wallpaper. They may land on the
+     * other side from the theme's (a light page over a dark patch): then the grounds a widget
+     * tones against or lays a row on come from that wallpaper ({@code ground}), not from a card
+     * Bare never draws, and the containers follow the ink's side. {@code onPrimary} is whichever
+     * of the theme's two primary inks reads on the measured primary.
      */
     private BuiltinWidgetStyle(@NonNull BuiltinWidgetStyle src, @ColorInt int onSurface,
                                @ColorInt int onSurfaceVariant, @ColorInt int primary,
@@ -221,10 +221,12 @@ public final class BuiltinWidgetStyle {
         density = src.density;
         cornerRadiusPx = src.cornerRadiusPx;
         barRadiusPx = src.barRadiusPx;
-        card = ColorUtils.setAlphaComponent(ground, 255);
-        // The measured ink holds its contrast on the wallpaper with little to spare, so a
-        // container on the ink's other side is moved away from it, never toward it.
+        // Where the measured ink stays on the theme's side, the theme's card still stands for
+        // the ground (the Clock's flip leaves take their finish from it). The measured ink holds
+        // its contrast on the wallpaper with little to spare, so where it flipped, a container is
+        // moved from the wallpaper away from it, never toward it.
         boolean flipped = isPale(onSurface) != isPale(src.onSurface);
+        card = flipped ? ColorUtils.setAlphaComponent(ground, 255) : src.card;
         int away = isPale(onSurface) ? 0xFF000000 : 0xFFFFFFFF;
         container = flipped ? ColorUtils.blendARGB(card, away, BARE_CONTAINER_DEPTH)
             : src.container;
