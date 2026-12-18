@@ -9439,6 +9439,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mKeyboardSheet.setFraction(f);
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
+        // A Live drawer's picture carries its dim; the keyboard's stored sheet would hide one laid
+        // beneath it, so it lays the dim over its glass then.
+        mKeyboardSheet.setDimOverGlass(mLiveBlur);
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
             dressKeyboardSheetHost(host);
             if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
