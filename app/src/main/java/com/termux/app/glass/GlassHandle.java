@@ -70,10 +70,19 @@ public final class GlassHandle {
             mService.undeclare(mElement);
             return;
         }
+        mService.declare(mElement, Collections.singletonList(entry(wants, redress)), false);
+    }
+
+    /**
+     * Its entry asking for {@code wants}, for an owner that declares a whole set at once (the pages,
+     * whose slabs live while their page is registered): the same layer and budget place as
+     * {@link #want}.
+     */
+    @NonNull
+    public GlassEntry entry(@NonNull GlassKind wants, @Nullable GlassService.Redress redress) {
         WindowLayer layer = mSeat != null ? GlassService.layerOf(mView, mSeat) : mLayer;
         int priority = mSeat != null ? mSeat.priority : mPriority;
-        mService.declare(mElement, Collections.singletonList(new GlassEntry(mElement, mView, wants,
-            priority, layer, null, redress)), false);
+        return new GlassEntry(mElement, mView, wants, priority, layer, null, redress);
     }
 
     /** A named place's layer and budget place, read at the next {@link #want}. */
@@ -124,7 +133,7 @@ public final class GlassHandle {
         // A declared place lets go of only what it declared: refused as a twin of an entry another
         // view registered, it holds nothing. Two named places on one name share one declaration,
         // so either one's release takes the other's entry (as before handles); only window glass
-        // is still named, until slice 3 keys it by its handle.
+        // is named, by its pane, and a pane has one glass.
         if (mDeclares) mService.undeclare(mElement);
         else mService.unregister(mElement);
     }

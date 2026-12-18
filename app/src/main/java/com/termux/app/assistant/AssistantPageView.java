@@ -85,7 +85,7 @@ public class AssistantPageView extends PaneContentFrame
         skin.setDoorSource(() -> {
             liveSlabs = host.glassSlabs();
             return liveSlabs == null ? null
-                : com.termux.app.chrome.HomeCardSkin.declaredDoor(liveSlabs, "assistant");
+                : com.termux.app.chrome.HomeCardSkin.declaredDoor(liveSlabs);
         });
         setClipChildren(true);
         glass = new PaneGlassBackdropView(context);

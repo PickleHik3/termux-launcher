@@ -7,8 +7,9 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.glass.GlassEntry;
 import com.termux.app.glass.GlassKind;
+import com.termux.app.glass.GlassSeat;
+import com.termux.app.glass.GlassHandle;
 import com.termux.app.glass.GlassService;
-import com.termux.app.window.WindowLayer;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,16 +21,12 @@ import java.util.Map;
  * change asks the page registry to declare again, so the service's set follows the slabs.
  */
 public final class DeclaredSlabs {
-
-    /** One slab's entry: its element, its place in the budget and the redress the service calls. */
+    /** One slab's place in the service and the redress the service calls. */
     private static final class Surface {
-        @NonNull final String element;
-        final int priority;
+        @NonNull final GlassHandle place;
         @Nullable final GlassService.Redress redress;
-
-        Surface(@NonNull String element, int priority, @Nullable GlassService.Redress redress) {
-            this.element = element;
-            this.priority = priority;
+        Surface(@NonNull GlassHandle place, @Nullable GlassService.Redress redress) {
+            this.place = place;
             this.redress = redress;
         }
     }
@@ -45,23 +42,22 @@ public final class DeclaredSlabs {
     }
 
     /**
-     * {@code slab}'s live picture at {@code blurDp}, its element named {@code kind} and the slab;
-     * null while the glass service grants another kind. {@code redress} runs when that kind moves;
-     * a slab already worn keeps its first one.
+     * {@code slab}'s live picture at {@code blurDp}, sitting at {@code seat} (a widget's or a
+     * Float's); null while the glass service grants another kind. {@code redress} runs when that
+     * kind moves; a slab already worn keeps its first seat and redress.
      */
     @Nullable
-    public LivePicture wear(@NonNull String kind, int priority, @NonNull View slab, int blurDp,
+    public LivePicture wear(@NonNull GlassSeat seat, @NonNull View slab, int blurDp,
                             @Nullable Runnable redress) {
         Surface surface = mSurfaces.get(slab);
         if (surface == null) {
-            surface = new Surface(kind + "@" + Integer.toHexString(System.identityHashCode(slab)),
-                priority, redress == null ? null : k -> redress.run());
+            surface = new Surface(mGlass.join(slab, seat), redress == null ? null : k -> redress.run());
             mSurfaces.put(slab, surface);
             // Only a new slab changes what the page declares; a repeat wear only asks for the picture.
             mRedeclare.run();
         }
-        return mGlass.livePicture(surface.element,
-            blurDp * slab.getResources().getDisplayMetrics().density, LivePicture.class);
+        return surface.place.livePicture(blurDp * slab.getResources().getDisplayMetrics().density,
+            LivePicture.class);
     }
 
     /** The slab gave its glass back: the next declaration leaves it out and the service lets go. */
@@ -69,17 +65,13 @@ public final class DeclaredSlabs {
         if (mSurfaces.remove(slab) != null) mRedeclare.run();
     }
 
-    /** Every slab that wears glass, with its element, in the order they were first worn. */
-    public void each(@NonNull java.util.function.BiConsumer<View, String> out) {
-        for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) out.accept(held.getKey(), held.getValue().element);
+    /** Every slab that wears glass, with its place, in the order they were first worn. */
+    public void each(@NonNull java.util.function.BiConsumer<View, GlassHandle> out) {
+        for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) out.accept(held.getKey(), held.getValue().place);
     }
 
-    /** Adds one entry per slab that wears glass. */
+    /** Adds one Live entry per slab that wears glass, at the place the service gave it. */
     public void declare(@NonNull List<GlassEntry> out) {
-        for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) {
-            Surface surface = held.getValue();
-            out.add(new GlassEntry(surface.element, held.getKey(), GlassKind.LIVE,
-                surface.priority, WindowLayer.PAGES, null, surface.redress));
-        }
+        for (Surface surface : mSurfaces.values()) out.add(surface.place.entry(GlassKind.LIVE, surface.redress));
     }
 }

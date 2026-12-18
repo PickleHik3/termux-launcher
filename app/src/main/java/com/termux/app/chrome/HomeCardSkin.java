@@ -10,7 +10,6 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.glass.GlassEntry;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetView;
 import com.termux.app.launcher.widget.builtin.WidgetLiveGlass;
@@ -60,14 +59,14 @@ public final class HomeCardSkin {
         };
     }
 
-    /** The door of a page's own slab: declared through that page, as {@code kind}. */
+    /** The door of a page's own slab: declared through that page, sitting as a widget's card. */
     @NonNull
-    public static GlassDoor declaredDoor(@NonNull DeclaredSlabs slabs, @NonNull String kind) {
+    public static GlassDoor declaredDoor(@NonNull DeclaredSlabs slabs) {
         return new GlassDoor() {
             @Nullable @Override
             public LivePicture wear(@NonNull PaneGlassBackdropView slab, int blurDp,
                                     @Nullable Runnable redress) {
-                return slabs.wear(kind, GlassEntry.PRIORITY_WIDGET, slab, blurDp, redress);
+                return slabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
             }
 
             @Override public void drop(@NonNull PaneGlassBackdropView slab) {
