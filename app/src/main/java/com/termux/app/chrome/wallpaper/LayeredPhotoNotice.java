@@ -9,6 +9,7 @@ import android.os.Build;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.ai.MakeFailure;
 import androidx.core.app.NotificationCompat;
@@ -24,8 +25,10 @@ import com.termux.shared.logger.Logger;
  * notifications are off. Nothing is said while the Depth card shows that make; it says it itself.
  *
  * <p>One listener on the {@link LayeredMaker} for the process, attached by Depth effects when it
- * starts a make; it holds the application context only. It speaks only for a make it saw
- * running, so attaching after an end (the maker hands the current state at once) says nothing.</p>
+ * starts a make; it holds the application context only. It speaks only for the make Depth effects
+ * started, and only once it saw it running, so attaching after an end (the maker hands the
+ * current state at once) says nothing. A make asked for from the command line answers its caller
+ * itself: the Depth card would not open on it.</p>
  */
 public final class LayeredPhotoNotice {
 
@@ -36,7 +39,9 @@ public final class LayeredPhotoNotice {
     @Nullable private static LayeredMaker.Listener sListener;
     /** The make the Depth card in front shows, or null; main thread. */
     @Nullable private static String sShownId;
-    /** The make last seen running; main thread. */
+    /** The make Depth effects started last, the only one the notice speaks for; main thread. */
+    @Nullable private static String sOwnId;
+    /** That make, once seen running; main thread. */
     @Nullable private static String sRunningId;
 
     private LayeredPhotoNotice() {}
@@ -63,9 +68,10 @@ public final class LayeredPhotoNotice {
         return PendingIntent.getActivity(app, com.termux.app.notice.NotificationTap.LAYERED_PHOTO.code(), intentFor(app, id), flags);
     }
 
-    /** Starts listening, once per process. Main thread. */
+    /** Speaks for make {@code id}, which Depth effects started; listens from the first call on. Main thread. */
     @MainThread
-    public static void watch(@NonNull Context context) {
+    public static void watch(@NonNull Context context, @NonNull String id) {
+        sOwnId = id;
         if (sListener != null) return;
         Context app = context.getApplicationContext();
         sListener = state -> onState(app, state);
@@ -79,8 +85,10 @@ public final class LayeredPhotoNotice {
         if (id != null) cancel(context.getApplicationContext());
     }
 
+    @VisibleForTesting
     @MainThread
-    private static void onState(@NonNull Context app, @NonNull LayeredMaker.State state) {
+    static void onState(@NonNull Context app, @NonNull LayeredMaker.State state) {
+        if (!state.id.equals(sOwnId)) return;
         if (state.phase == LayeredMaker.Phase.RUNNING) {
             sRunningId = state.id;
             return;

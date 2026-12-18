@@ -29,7 +29,7 @@ import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
 
 /**
- * The cards of Depth effects ({@link Depth}: Fine tune, Clock, Tilt and its strength, Set lock
+ * The cards of Depth effects ({@link Depth}: Choose front, Clock, Tilt and its strength, Set lock
  * screen) and of the wallpaper clock ({@link Clock}: Face, Colour, Date under the time; its size
  * and place are set on the clock itself, by its corner or a pinch). Every control of Depth effects
  * stands on its card: none opens a page of its own but the clock's look. Each control is one change
@@ -54,6 +54,8 @@ final class DepthCards {
 
         @NonNull private final DepthEffects mOwner;
         @Nullable private View mFrontDoor;
+        /** Says, in Choose front's place, that tapping cannot change this photo's front. */
+        @Nullable private View mFrontNote;
         @Nullable private View mChoose;
         @Nullable private Button mUndo;
         @Nullable private Button mStartOver;
@@ -93,6 +95,7 @@ final class DepthCards {
             // "Choose what is in front ›" opens Choose front, which stands alone on the card while open.
             mFrontDoor = mOwner.rows().door(context, controls, R.string.depth_effects_choose_front);
             mFrontDoor.setOnClickListener(v -> mOwner.chooseFront());
+            controls.addView(frontNote(context), matchWrap());
             controls.addView(chooseFront(context), matchWrap());
             // "Clock ›" opens the clock's look; its switch turns the clock on or off.
             mClock = mOwner.rows().doorWithSwitch(context, controls, R.string.layered_photo_clock,
@@ -170,6 +173,19 @@ final class DepthCards {
             mStageButton = action;
             mStage = stage;
             return stage;
+        }
+
+        /** Choose front's place on a photo taps cannot change: one plain line saying so. */
+        @NonNull
+        private View frontNote(@NonNull Context context) {
+            TextView note = mOwner.rows().note(context);
+            note.setText(R.string.depth_effects_taps_unavailable);
+            // A row's height and the text centred in it, as the rows under it.
+            note.setMinHeight(dp(context, mOwner.rows().rowHeightDp()));
+            note.setGravity(Gravity.CENTER_VERTICAL);
+            mOwner.rows().single(note);
+            mFrontNote = note;
+            return note;
         }
 
         /**
@@ -269,6 +285,7 @@ final class DepthCards {
         @Override
         public void released() {
             mFrontDoor = null;
+            mFrontNote = null;
             mChoose = null;
             mUndo = null;
             mStartOver = null;
@@ -315,7 +332,8 @@ final class DepthCards {
 
         /**
          * Choose front stands alone while it is open; otherwise every row but it shows, the
-         * strength only under Tilt and the door only where taps can change the front.
+         * strength only under Tilt, and the door where taps can change the front, else a line
+         * saying they cannot.
          */
         private void refreshRows(@NonNull DepthDraft.Values now) {
             LinearLayout controls = mControls;
@@ -327,6 +345,7 @@ final class DepthCards {
                     : choosing ? false
                     : row == mStrengthRow ? now.look.tilt
                     : row == mFrontDoor ? !mOwner.tapsUnavailable()
+                    : row == mFrontNote ? mOwner.tapsUnavailable()
                     : true;
                 setShown(row, shown);
             }

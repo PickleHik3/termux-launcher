@@ -358,6 +358,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** A plain reason for the last tap that found nothing, or 0. */
     private int mTapFailure;
     private boolean mTapRunning;
+    /** A tap ran since Choose front opened: the tap model may be held warm and is let go at its close. */
+    private boolean mTappedSincePick;
     @Nullable private LayeredPlanes.Gray mDepthMap;
     private boolean mDepthLoading;
     private float mDefaultLevel = Float.NaN;
@@ -588,9 +590,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         notifyChanged();
     }
 
-    /** Choose front is closed: taps stop, and the tap model kept warm for the next one is let go. */
+    /**
+     * Choose front is closed: taps stop, and the tap model a tap kept warm for the next one is let
+     * go. With no tap made nothing is held, and asking would only wake the AI runtime.
+     */
     private void endPicking() {
         mPicking = false;
+        if (!mTappedSincePick) return;
+        mTappedSincePick = false;
         mTaps.execute(() -> mWrites.endTaps(mApp));
     }
 
@@ -1440,7 +1447,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                              @NonNull Source source) {
         if (started.accepted) {
             mSourceCopy = own;
-            LayeredPhotoNotice.watch(mApp);
+            LayeredPhotoNotice.watch(mApp, started.id);
         } else if (own != null) {
             //noinspection ResultOfMethodCallIgnored
             own.delete();
@@ -1818,8 +1825,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 mTapsLoading = false;
                 boolean found = foundSubject();
                 if (read == null || read.objects == null || (found && read.autoPlane == null)) {
-                    // Nothing a tap can stand on: the card says so, never fails silently (pong,
-                    // 2026-12-10), and offers no Choose front.
+                    // Nothing a tap can stand on: the card says so in place of Choose front, never
+                    // fails silently (pong, 2026-12-10).
                     mTapsUnavailable = true;
                     Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
                         : read.objects == null ? "no objects" : "no subject plane"));
@@ -2176,6 +2183,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         float x = run.tap.x;
         float y = run.tap.y;
         mTapRunning = true;
+        mTappedSincePick = true;
         mTapFailure = 0;
         mDepthCard.refresh();
         final int visit = mVisit;

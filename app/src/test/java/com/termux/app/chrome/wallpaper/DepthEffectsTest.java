@@ -2529,6 +2529,28 @@ public class DepthEffectsTest {
         assertTrue(depth.tapsUnavailable());
         assertFalse("no door to a Choose front that cannot work",
             textShown(card, app.getString(com.termux.R.string.depth_effects_choose_front)));
+        assertTrue("the card says why",
+            textShown(card, app.getString(com.termux.R.string.depth_effects_taps_unavailable)));
+    }
+
+    /**
+     * Choose front dims what stands behind even with nothing in front, where there is no outline
+     * to draw: the whole photo dims, so it never reads as all in front (review, 2026-12-19).
+     */
+    @Test public void chooseFrontDimsTheBackWithNothingInFront() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        planes.taps = subjectTaps();
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        assertFalse(host.backdrop.backShaded());
+        depth.chooseFront();
+        drain();
+        assertTrue("choosing: the back dims", host.backdrop.backShaded());
+        depth.stopPicking();
+        drain();
+        assertFalse("Done: full light again", host.backdrop.backShaded());
     }
 
     /** "Clock ›" opens the Clock card, turning a clock that is off on first. */
