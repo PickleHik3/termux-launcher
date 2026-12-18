@@ -545,7 +545,8 @@ public class ControlBarFullScreenTest {
      * Pong 12-19: closing the keyboard over a Workspace, the panes stood at the keyboard-up room
      * over bare wallpaper while the keys fell, and grew only once they had landed. Above a row
      * the Workspaces end on the bar's room; a keyboard on its way down counts at the rest it is
-     * going to there too, so they take the room back as it starts to fall.
+     * going to there too, so they take the room back as it starts to fall, and the room
+     * comes back if it turns round.
      */
     @Test public void aKeyboardGoingDownGivesTheWorkspacesAboveARowTheirRoomAsItStartsToFall() {
         RelativeLayout host = new RelativeLayout(activity);
@@ -566,12 +567,26 @@ public class ControlBarFullScreenTest {
         lay(host);
         int keyboardUp = workspaces.getHeight();
 
-        // The move begins: still shown, on its way down.
+        // The move begins: still shown, on its way down; its first frame.
         keyboard.headingUp = false;
-        layout.sync();
+        layout.ride(0f);
+        keyboard.runPosted();
         lay(host);
         assertEquals("the Workspaces stand where the keyboard is going", keyboardUp + 600,
             workspaces.getHeight());
+
+        // Turned round before it landed: they end on it again.
+        keyboard.headingUp = true;
+        layout.ride(0f);
+        keyboard.runPosted();
+        lay(host);
+        assertEquals("they end on the keyboard again", keyboardUp, workspaces.getHeight());
+
+        // Down again, and it lands.
+        keyboard.headingUp = false;
+        layout.ride(0f);
+        keyboard.runPosted();
+        lay(host);
 
         // It lands: nothing moves again.
         keyboard.shown = false;

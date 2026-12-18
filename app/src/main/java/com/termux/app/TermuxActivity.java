@@ -29536,9 +29536,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardMoveDragging = false;
         mKeyboardMoveByHand = false;
         mKeyboardMoveTravelPx = travelPx;
-        // Going down, the Workspaces end at the rest it is going to from this frame
-        // (ControlBarLayout#syncRoomAnchor), as opening arranges them for its own end below.
-        if (!opening && mControlBarLayout != null) mControlBarLayout.sync();
         // A Workspace's panes give way; Home's page has none, and the Workspace behind it stays.
         mKeyboardMoveWindows = mTilingDesktop != null
             && !mPages.isCommitted(com.termux.app.page.PageKind.HOME);

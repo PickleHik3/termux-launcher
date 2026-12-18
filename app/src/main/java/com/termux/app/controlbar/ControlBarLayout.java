@@ -680,6 +680,8 @@ public final class ControlBarLayout {
     /** Lays the bar, the Workspaces and the pages out for the form now; only what changed. */
     public void sync() {
         mSyncPosted = false;
+        // What this pass lays out for: ride() posts the next pass only when going down flips.
+        mGoingDownSeen = keyboardGoingDown();
         if (!(mBar.view().getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         ControlBarForm before = mBar.form();
         ControlBarForm form = formNow();
