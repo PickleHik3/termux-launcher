@@ -60,15 +60,6 @@ public class TaiLayeredSetTest {
     }
 
     @Test
-    public void rolesAreDepthSubjectAndTapToChoose() {
-        List<TaiLayeredSet.Member> members = TaiLayeredSet.of(DA3, Outcome.UNKNOWN).members;
-        assertEquals(TaiLayeredSet.Role.DEPTH, members.get(0).role);
-        assertEquals(TaiLayeredSet.Role.SUBJECT, members.get(1).role);
-        assertEquals(TaiLayeredSet.Role.TAP_TO_CHOOSE, members.get(2).role);
-        assertEquals(TaiLayeredSet.Role.TAP_TO_CHOOSE, members.get(3).role);
-    }
-
-    @Test
     public void missingIsWhatIsNotInstalledAndItsBytes() {
         TaiLayeredSet set = TaiLayeredSet.of(DA3, Outcome.UNKNOWN);
         assertEquals(set.totalBytes, set.missingBytes(Collections.<String>emptyList()));

@@ -20,6 +20,7 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
@@ -114,7 +115,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         default void keepScreenOn(boolean on) {}
     }
 
-    /** What promoting a window to its own layer asks of the activity ({@link LinuxLayerSwap}). */
+    /** What promoting a window to its own layer asks of the activity ({@link LinuxLayers}). */
     public interface LayerStage {
         /**
          * Something moves or composes the pages right now: the wall (drag, slide, Overview
@@ -207,12 +208,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Nullable LinuxWindowPageView paneFrame;
         /** Where it stood when it was minimised ({@link Host#placeOf}); null for none. */
         @Nullable Object placeWhenMinimised;
-        /** Its TextureView; while promoted a SurfaceView stands below it ({@link LinuxLayerSwap}). */
+        /** Its TextureView; while promoted a SurfaceView stands below it ({@link LinuxLayers}). */
         @Nullable View view;
         /** The TextureView's Surface, kept while its texture lives (the swap re-points the host at it). */
         @Nullable Surface surface;
         /** The host told that this window's posted pixels are all opaque ({@code onWindowOpaque}). */
         boolean opaque;
+        /** The corner squares it leaves see-through, view px ({@code onWindowClearCorner}); 0 for none. */
+        int clearCorner;
         int sentWidth;
         int sentHeight;
         float sentScale;
@@ -228,6 +231,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Nullable LinuxTouchPointer touchPointer;
         @Nullable LinuxTouchPointer.Sink pointerSink;
         @Nullable LinuxPointerCursor cursor;
+        /** The own-layer view that takes this window's input while it stands ({@code dressLayer}). */
+        @Nullable View layerView;
+        /** The mouse pointer's look over this window, as the app asked ({@code PointerIcon.TYPE_*}). */
+        int pointerIcon = PointerIcon.TYPE_ARROW;
         final float[] viewXs = new float[MAX_POINTS];
         final float[] viewYs = new float[MAX_POINTS];
 
@@ -297,12 +304,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         View view() {
             View v = view;
             if (v == null) {
-                TextureView t = new TextureView(context);
+                LinuxWindowTexture t = new LinuxWindowTexture(context);
+                t.setLayer(new LinuxWindowTexture.Layer() {
+                    @Override public boolean onLayer() {
+                        return LinuxWindowsController.this.layer.onLayer(id);
+                    }
+
+                    @Override public void demote() {
+                        LinuxWindowsController.this.layer.demoteFor(id);
+                    }
+                });
                 t.setOpaque(false);
                 t.setSurfaceTextureListener(this);
                 v = t;
                 v.setOnTouchListener((tv, e) -> onTouch(tv, this, e));
                 v.setOnGenericMotionListener((tv, e) -> onGenericMotion(this, e));
+                wearPointerIcon(v, pointerIcon);
                 view = v;
             }
             return v;
@@ -359,7 +376,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @NonNull private final Host host;
     @NonNull private LinuxPaneHost paneHost = new LinuxPaneHost() {};
     @NonNull private final LinuxWindowPageView page;
-    /** Promote at rest: the one settled window on its own layer, behind a debug switch. */
     /**
      * Keeps every Linux window drawn in its own view while {@code held} (edit mode's miniature: a
      * window on its own surface would not scale with the desktop); released, they may be promoted again.
@@ -368,7 +384,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         layer.hold(held);
     }
 
-    @NonNull private final LinuxLayerSwap layer;
+    @NonNull private final LinuxLayers layer;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** The compositor's process id (onAttached), 0 before it said. */
     private int hostPid;
@@ -575,6 +591,27 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
+        public void onLayerBytes(long id, long bytes) {
+            main.post(() -> layer.onLayerBytes(id, bytes));
+        }
+
+        @Override
+        public void onLayerLost(long id) {
+            main.post(() -> layer.onLayerLost(id));
+        }
+
+        @Override
+        public void onPointerIcon(long id, int icon) {
+            main.post(() -> {
+                Win w = windows.get(id);
+                if (w == null || w.pointerIcon == icon) return;
+                w.pointerIcon = icon;
+                wearPointerIcon(w.view, icon);
+                wearPointerIcon(w.layerView, icon);
+            });
+        }
+
+        @Override
         public void onIdleStopRefused() {}
 
         @Override
@@ -583,6 +620,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 Win w = windows.get(id);
                 if (w == null || w.opaque == opaque) return;
                 w.opaque = opaque;
+                layer.recheck();
+            });
+        }
+
+        @Override
+        public void onWindowClearCorner(long id, int px) {
+            main.post(() -> {
+                Win w = windows.get(id);
+                if (w == null || w.clearCorner == px) return;
+                w.clearCorner = px;
                 layer.recheck();
             });
         }
@@ -610,7 +657,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
         @Override
         public void onWindowMenuRequest(long id) {
-            main.post(() -> windowMenuRequested(id));
         }
 
         @Override
@@ -767,7 +813,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             rebuildChips();
             host.attentionChanged();
         });
-        this.layer = new LinuxLayerSwap(context, layerHost);
+        this.layer = new LinuxLayers(context, layerHost);
     }
 
     /** The one view every Linux page shows; also the page registered for them. */
@@ -888,25 +934,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             attention.isSet((int) w.id));
     }
 
-    /**
-     * A half-size picture of the bound window as it is now, for the departure card of a step away
-     * from it; the caller owns it. Null when it shows nothing.
-     */
-    @Nullable
-    public Bitmap departurePicture() {
-        return pictureOf(shownWindow());
-    }
-
     @Nullable
     private Bitmap pictureOf(@Nullable Win w) {
-        // On its own layer the TextureView holds only the frame from before the promotion: no
-        // stale picture; the window goes back to its TextureView and the step shows none.
-        if (w != null && layer.onLayer(w.id)) {
-            layer.demoteFor(w.id);
-            return null;
-        }
         TextureView v = w != null && w.view instanceof TextureView ? (TextureView) w.view : null;
         if (v == null || !v.isAvailable() || v.getWidth() <= 0 || v.getHeight() <= 0) return null;
+        // On its own layer the TextureView holds only the frame from before: no stale picture;
+        // the window goes back to its TextureView and the step shows none.
+        if (v instanceof LinuxWindowTexture && !((LinuxWindowTexture) v).pictureIsCurrent()) return null;
         try {
             return v.getBitmap(Math.max(1, v.getWidth() / 2), Math.max(1, v.getHeight() / 2));
         } catch (RuntimeException | OutOfMemoryError e) {
@@ -920,11 +954,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @NonNull
     public List<Chip> chips() {
         return chips;
-    }
-
-    /** A tap on a Linux window's chip: a minimised one comes back to its slot, any other is gone to. */
-    public void tapChip(long id) {
-        showWindow(id);
     }
 
     /** The × on a Linux window's chip asks its app to close, as the rim tab's Close does. */
@@ -1312,7 +1341,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     /** The facts {@link LinuxLayerPolicy} decides on, from their owners; no allocation. */
-    private final LinuxLayerSwap.Host layerHost = new LinuxLayerSwap.Host() {
+    private final LinuxLayers.Host layerHost = new LinuxLayers.Host() {
         @Override
         public boolean facts(long id, @NonNull LinuxLayerPolicy.Inputs out) {
             Win w = windows.get(id);
@@ -1338,6 +1367,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 && !WaylandDesktopServer.isRootfulTitle(w.title);
             out.alone = aloneOnScreen(w);
             out.opaque = w.opaque;
+            out.clearCornerPx = w.clearCorner;
             out.plainTransform = v.getScaleX() == 1f && v.getScaleY() == 1f
                 && v.getTranslationX() == 0f && v.getTranslationY() == 0f && v.getRotation() == 0f
                 && v.getRotationX() == 0f && v.getRotationY() == 0f && v.getAlpha() == 1f
@@ -1350,10 +1380,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 out.cornerMaskReady = no == null;
                 out.cornersNo = no;
                 out.frameAtRest = frame.layerAtRest();
+                out.cornerPx = frame.layerCornerRadiusPx();
+                out.fillsCorners = tileFillsCorners(v, frame);
             } else {
                 out.cornersClear = full || cornersClear(v);
                 out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
                 out.frameAtRest = true;
+                out.cornerPx = full ? 0f : page.layerCornerRadiusPx();
+                out.fillsCorners = !full && fillsPageCorners(v);
             }
             out.motion = revealed || carry != null || layerStage.motionInFlight();
             return true;
@@ -1366,20 +1400,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             return w != null && w.view instanceof TextureView ? (TextureView) w.view : null;
         }
 
-        @Nullable
         @Override
-        public Surface textureSurface(long id) {
-            Win w = windows.get(id);
-            return w == null ? null : w.surface;
-        }
-
-        @Override
-        public void retarget(long id, @Nullable Surface surface, int token) {
+        public void setLayer(long id, @Nullable Surface surface, int token) {
             ILinuxWindows s = service;
             if (s == null) return;
             try {
-                if (token != 0) s.setSurfaceTagged(id, surface, token);
-                else s.setSurface(id, surface);
+                s.setLayer(id, surface, token);
+            } catch (RemoteException ignored) {
+            }
+        }
+
+        @Override
+        public void useView(long id) {
+            ILinuxWindows s = service;
+            if (s == null) return;
+            try {
+                s.useView(id);
             } catch (RemoteException ignored) {
             }
         }
@@ -1390,6 +1426,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             if (w == null) return;
             layerView.setOnTouchListener((lv, e) -> onTouch(lv, w, e));
             layerView.setOnGenericMotionListener((lv, e) -> onGenericMotion(w, e));
+            w.layerView = layerView;
+            wearPointerIcon(layerView, w.pointerIcon);
         }
 
         @Override
@@ -1406,29 +1444,32 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         public void cornerMask(long id, boolean on) {
             // Only the page's own window wears it; a full-screen window has no corners to paint.
             Win w = windows.get(id);
-            // Off: the frame that wears a mask lets it go, wherever its window has gone since.
-            LinuxLayerFrame masked = maskedFrame;
+            // Off: the frame that wears this window's mask lets it go, wherever the window has gone since.
+            LinuxLayerFrame masked = maskedFrames.get(id);
             if (masked != null && !on) {
-                maskedFrame = null;
+                maskedFrames.remove(id);
                 masked.setLayerCornerMask(null);
             }
             LinuxWindowPageView tp = w == null ? null : tilePage(w);
             LinuxLayerFrame frame = tp == null ? null : frameOf(tp);
             if (frame != null) {
-                // A tile: its frame paints the wall into its corners, when it can.
-                if (on && frame.layerCornerMaskRefusal() == null && tp.frameCornerMaskNo() == null) {
-                    maskedFrame = frame;
+                // A tile: its frame paints the wall into its corners, when it can. A square frame
+                // (a bare window) has none to paint: a mask of radius 0 is a whole glass slab.
+                if (on && frame.layerCornerRadiusPx() > 0f && frame.layerCornerMaskRefusal() == null
+                    && tp.frameCornerMaskNo() == null) {
+                    maskedFrames.put(id, frame);
                     frame.setLayerCornerMask(tp.frameCornerMask(frame.layerCornerRadiusPx()));
                 }
                 return;
             }
+            if (masked != null) return;
             boolean inPage = w != null && w.view != null && w.view.getParent() == page.slot();
             page.setLayerCornerMask(on && inPage);
         }
     };
 
-    /** The tile frame wearing the promoted window's corner mask; null for none. */
-    @Nullable private LinuxLayerFrame maskedFrame;
+    /** The tile frames wearing a promoted window's corner mask, by window. */
+    private final android.util.LongSparseArray<LinuxLayerFrame> maskedFrames = new android.util.LongSparseArray<>();
 
     /** The bare page a Trmx tile shows window {@code w} in; null for any other window. */
     @Nullable
@@ -1482,6 +1523,25 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         int t = tileXy[1] - frameXy[1];
         return LinuxLayerPolicy.clearOfCorners(l, t, l + v.getWidth(), t + v.getHeight(),
             f.getWidth(), f.getHeight(), frame.layerCornerRadiusPx());
+    }
+
+    /** The tile's view reaches all four corners of its frame, where the corner mask is painted. */
+    private boolean tileFillsCorners(@NonNull View v, @NonNull LinuxLayerFrame frame) {
+        View f = frame.layerFrameView();
+        v.getLocationInWindow(tileXy);
+        f.getLocationInWindow(frameXy);
+        int l = tileXy[0] - frameXy[0];
+        int t = tileXy[1] - frameXy[1];
+        return LinuxLayerPolicy.reachesCorners(l, t, l + v.getWidth(), t + v.getHeight(), f.getWidth(), f.getHeight(), 1);
+    }
+
+    /** A row window's view reaches all four corners of the page, where the page paints its corner mask. */
+    private boolean fillsPageCorners(@NonNull View v) {
+        FrameLayout slot = page.slot();
+        if (v.getParent() != slot) return false;
+        int l = slot.getLeft() + v.getLeft();
+        int t = slot.getTop() + v.getTop();
+        return LinuxLayerPolicy.reachesCorners(l, t, l + v.getWidth(), t + v.getHeight(), page.getWidth(), page.getHeight(), 1);
     }
 
     /** The window's view stands in the Linux page's slot (the page is in front or next to it). */
@@ -1966,70 +2026,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return w != null && w.scales();
     }
 
-    private void closeWin(@Nullable Win w) {
-        if (w != null) askClose(w.id);
-    }
-
-    private void minimiseWindow() {
-        Win w = shownWindow();
-        if (w == null) return;
-        if (fullscreen.gone(w.id)) {
-            sendFullscreen(w.id, false);
-            leftFullscreen(w);
-        }
-        w.placeWhenMinimised = host.placeOf(w.id);
-        detachViews(w);
-        setVisible(w, false);
-        w.minimised = true;
-        w.inRow = false;
-        boundId = 0;
-        host.removeWindow(w.id);
-        rebuildChips();
-    }
-
-    /**
-     * Minimises the row's Linux window {@code id} from its mark's controls: out of the row, waiting
-     * as its chip and in Overview, as {@link #minimiseWindow} does for the one shown.
-     */
-    public void minimiseRowWindow(long id) {
-        Win w = windows.get(id);
-        if (w == null || !w.inRow) return;
-        if (w.id == boundId) {
-            minimiseWindow();
-            return;
-        }
-        if (fullscreen.gone(w.id)) {
-            sendFullscreen(w.id, false);
-            leftFullscreen(w);
-        }
-        w.placeWhenMinimised = host.placeOf(w.id);
-        detachViews(w);
-        setVisible(w, false);
-        w.minimised = true;
-        w.inRow = false;
-        host.removeWindow(w.id);
-        rebuildChips();
-    }
-
-    /**
-     * Lifts the row's Linux window {@code id} into the finger at ({@code x}, {@code y}) in window
-     * coordinates, pointer {@code pointerId}: the carry the rim tab's Move started, from its mark's
-     * Move control. False when it cannot be lifted.
-     */
-    public boolean beginCarryById(long id, float x, float y, int pointerId) {
-        Win w = windows.get(id);
-        return w != null && beginCarryOf(w, x, y, pointerId);
-    }
-
-    /** The minimised Linux windows' ids, in chip order, into {@code out} (cleared first). */
-    public void minimisedIds(@NonNull java.util.List<Long> out) {
-        out.clear();
-        for (int i = 0; i < windows.size(); i++) {
-            Win w = windows.valueAt(i);
-            if (w.minimised) out.add(w.id);
-        }
-    }
-
     private void restore(@NonNull Win w) {
         w.minimised = false;
         w.inRow = true;
@@ -2336,33 +2332,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             Win w = windows.valueAt(i);
             if (w.paneFrame != null) w.paneFrame.applyStyle(style);
         }
-    }
-
-    /**
-     * Where an app's request for its window menu goes: its controls open as if its mark were
-     * held, on the row for a window in front, on the pane's corner tab for one in a split. Set by
-     * the activity; null asks nothing.
-     */
-    @Nullable private java.util.function.LongConsumer windowMenu;
-
-    public void setWindowMenuListener(@Nullable java.util.function.LongConsumer listener) {
-        windowMenu = listener;
-    }
-
-    /**
-     * The app asked for its window menu (a right-click on its own title bar): the window's
-     * controls open as if its mark were held, on the row for a row window in front, on the pane's
-     * corner tab for a pane of a split. A window with neither on screen (a dialog, a window over
-     * the page, a Float, one full screen) gets none.
-     */
-    private void windowMenuRequested(long id) {
-        Win w = windows.get(id);
-        if (w == null || id == fullscreen.fullscreenId()) return;
-        boolean rowFront = w.inRow && w.id == boundId && front;
-        boolean paneShown = w.inPane && !w.inFloat && terminalShown && w.paneFrame != null;
-        Log.i(LOG_TAG, "window menu asked id=" + id + " row=" + rowFront + " pane=" + paneShown);
-        java.util.function.LongConsumer menu = windowMenu;
-        if ((rowFront || paneShown) && menu != null) menu.accept(id);
     }
 
     /**
@@ -3063,6 +3032,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 return true;
             default:
                 return false;
+        }
+    }
+
+    /** A mouse over {@code v} shows Android's pointer icon {@code icon} ({@code TYPE_NULL}: none). */
+    private void wearPointerIcon(@Nullable View v, int icon) {
+        if (v == null) return;
+        try {
+            v.setPointerIcon(PointerIcon.getSystemIcon(context, icon));
+        } catch (RuntimeException e) {
+            // A type this Android does not know: the arrow, never a crash on the home screen.
+            v.setPointerIcon(null);
         }
     }
 

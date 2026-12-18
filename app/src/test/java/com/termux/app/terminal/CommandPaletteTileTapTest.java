@@ -20,7 +20,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
-/** A tap opens the row under it: rows are full width and stack upward from the first. */
+/** A tap opens the chip under it: the chips stand in one row from the best match. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class,
     qualifiers = "w360dp-h640dp-xxhdpi")
@@ -58,45 +58,41 @@ public class CommandPaletteTileTapTest {
         return view;
     }
 
-    /** Taps down a vertical line at {@code share} of the frame's width; the first row it opens. */
-    private String firstHitDownTheLine(CommandPaletteView view, float share) {
+    /** Taps along the row's middle from the frame's start to its end: the chips it opens, in order. */
+    private List<String> hitsAlongTheRow(CommandPaletteView view) {
         float density = view.getResources().getDisplayMetrics().density;
-        float left = 8f * density;
-        float right = view.getWidth() - 8f * density;
-        float x = left + (right - left) * share;
+        float y = 200f * density + (CommandPaletteTiles.VERTICAL_PAD_DP
+            + CommandPaletteTiles.TILE_H_DP / 2f) * density;
         long t = SystemClock.uptimeMillis();
-        for (float y = 200f * density; y < 560f * density; y += 4f * density) {
+        List<String> hits = new ArrayList<>();
+        for (float x = 8f * density; x < view.getWidth() - 8f * density; x += 4f * density) {
             calls.clear();
             view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
             view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
-            for (String call : calls) if (call.startsWith("row ")) return call;
+            for (String call : calls)
+                if (call.startsWith("row ") && (hits.isEmpty() || !hits.get(hits.size() - 1).equals(call)))
+                    hits.add(call);
         }
-        return "none";
+        return hits;
     }
 
-    /** The same line read to its end: the lowest row a tap opens. */
-    private String lastHitDownTheLine(CommandPaletteView view, float share) {
+    /** A drag that does not scroll the row (up or down over it) opens nothing (review P2). */
+    @Test public void aSteepDragOverAChipOpensNothing() {
+        CommandPaletteView view = palette("f");
         float density = view.getResources().getDisplayMetrics().density;
-        float x = 8f * density + (view.getWidth() - 16f * density) * share;
+        float x = 8f * density + 30f * density;
+        float y = 200f * density + (CommandPaletteTiles.VERTICAL_PAD_DP
+            + CommandPaletteTiles.TILE_H_DP / 2f) * density;
         long t = SystemClock.uptimeMillis();
-        String last = "none";
-        for (float y = 200f * density; y < 560f * density; y += 4f * density) {
-            calls.clear();
-            view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
-            view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
-            for (String call : calls) if (call.startsWith("row ")) last = call;
-        }
-        return last;
+        calls.clear();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y - 20f * density, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 2f, y, 0));
+        assertEquals(Arrays.asList(), calls);
     }
 
-    @Test public void aRowTakesTheWholeWidth() {
+    @Test public void theChipsStandInOneRowFromTheBestMatch() {
         CommandPaletteView view = palette("f");
-        assertEquals(firstHitDownTheLine(view, 0.25f), firstHitDownTheLine(view, 0.75f));
-    }
-
-    @Test public void theLastRowStandsOnTopAndTheFirstOnTheBottomEdge() {
-        CommandPaletteView view = palette("f");
-        assertEquals("row 3", firstHitDownTheLine(view, 0.5f));
-        assertEquals("row 0", lastHitDownTheLine(view, 0.5f));
+        assertEquals(Arrays.asList("row 0", "row 1", "row 2", "row 3"), hitsAlongTheRow(view));
     }
 }

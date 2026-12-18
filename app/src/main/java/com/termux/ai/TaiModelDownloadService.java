@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.IBinder;
@@ -328,10 +329,17 @@ public final class TaiModelDownloadService extends Service implements TaiDownloa
     }
 
     private PendingIntent openModelCentre() {
-        Intent intent = com.termux.app.activities.SettingsDoor.plain(this);
+        return openModelCentre(this);
+    }
+
+    /** Where a tap on a download notification goes: Settings on the Model Centre. */
+    @NonNull
+    public static PendingIntent openModelCentre(@NonNull Context context) {
+        Intent intent = com.termux.app.activities.SettingsDoor.plain(context);
         intent.putExtra(SettingsActivity.EXTRA_INITIAL_FRAGMENT, MODEL_CENTRE_FRAGMENT);
         intent.putExtra(SettingsActivity.EXTRA_INITIAL_TITLE_RES, R.string.tai_model_centre_title);
-        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.MODEL_DOWNLOAD.code(), intent,
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /** A Pause/Resume/Cancel action for one model. The data URI makes each (action, model) pair a

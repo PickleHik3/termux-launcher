@@ -50,34 +50,8 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
         return CommandPaletteDoor.Front.OTHER;
     }
 
-    /**
-     * The control bar's row on screen (its bounds without the palette's part above it); false when
-     * it is not shown.
-     */
+    /** The control bar's row on screen; false when it is not shown. */
     default boolean barOnScreen(@NonNull Rect out) {
-        return false;
-    }
-
-    /** Whether the bar holds the palette in its own glass (a row does; a rail does not). */
-    default boolean barHoldsPalette() {
-        return false;
-    }
-
-    /** Asks the bar's morph for a palette {@code px} tall above its row; 0 shuts it. */
-    default void setBarPalette(float px) { }
-
-    /** The palette's part of the bar's outline drawn on this frame, px. */
-    default float barPaletteDrawnPx() {
-        return 0f;
-    }
-
-    /** The bar's corner radius, px: the outline the palette's content must sit inside. */
-    default float barCornerPx() {
-        return 0f;
-    }
-
-    /** Whether the bar's outline is morphing on this frame. */
-    default boolean barMorphing() {
         return false;
     }
 
@@ -92,6 +66,18 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
 
     /** Puts away the keyboard {@link #raiseKeyboard} raised. */
     default void lowerKeyboard() { }
+
+    /** The palette opened ({@code true}) or began to shut: the Dock lights its search for it. */
+    default void paletteShown(boolean shown) { }
+
+    /**
+     * What the palette's words are solved on where its card rests under Trmx, whose raised glass
+     * is clear; null to solve them on the glass's tint ({@link CommandPaletteView#setInkGround}).
+     */
+    @Nullable
+    default CommandPaletteView.InkGround inkGround() {
+        return null;
+    }
 
     /** The glass the palette wears under Trmx, or null for v1's (the keyboard's). */
     @Nullable

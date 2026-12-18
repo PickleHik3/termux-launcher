@@ -55,18 +55,31 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
     }
 
     @Override
+    public void onPause() {
+        com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, false);
+        super.onPause();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, true);
         // Child screens (GUI apps) retitle the activity; take it back when they pop.
         if (getActivity() != null) getActivity().setTitle(titleRes());
-        // The guide's row says what the last run set up.
+        Context context = getContext();
+        if (context != null) refreshSetupRow(com.termux.app.wayland.LinuxDisplayBackend.current(context));
+    }
+
+    @NonNull private final GuiAppsSetupRow mSetupRow = new GuiAppsSetupRow(this);
+
+    /** The guide's row says what the last run set up, or what {@code display} still lacks. */
+    private void refreshSetupRow(@NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
         Preference setup = findPreference("x11_gui_apps_setup");
         Context context = getContext();
-        if (setup != null && context != null) {
-            setup.setSummary(com.termux.app.x11.GuiAppsSetupGuide.rowSummary(context,
-                com.termux.app.x11.GuiAppsSetupGuide.preferences(context),
-                com.termux.app.AppEdition.of(context.getPackageName())));
-        }
+        if (setup == null || context == null) return;
+        mSetupRow.refresh(setup, com.termux.app.x11.GuiAppsSetupGuide.rowSummary(context,
+            com.termux.app.x11.GuiAppsSetupGuide.preferences(context),
+            com.termux.app.AppEdition.of(context.getPackageName())), display);
     }
 
     @Override
@@ -120,6 +133,13 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
                 com.termux.app.wayland.WaylandAppRunner.shared(context);
             // The choice stops nothing: windows stay open and the socket stays owned.
             runner.setWaylandChosen(wayland);
+            // Set-up installed for the display chosen then: the row says what this one lacks
+            // (the offer itself comes from LinuxAppsMissingOffer's watch on the setting).
+            com.termux.app.wayland.LinuxDisplayBackend chosen = wayland
+                ? com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
+                : com.termux.app.wayland.LinuxDisplayBackend.X11;
+            refreshSetupRow(chosen);
+            mSetupRow.offerOnSwitch(chosen);
             return true;
         });
     }

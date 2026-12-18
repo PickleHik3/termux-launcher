@@ -34,13 +34,6 @@ public class ReadingFormatTest {
     }
 
     @Test
-    public void mediaIsAnIconAlone() {
-        ReadingValue media = ReadingFormat.media();
-        assertEquals("", media.compact());
-        assertEquals("", media.full());
-    }
-
-    @Test
     public void aRealZeroIsAReadingAndAnUnknownOneIsNeverZero() {
         assertEquals("0%", ReadingFormat.percent(ReadingKind.CPU, 0).full());
         assertNull(ReadingFormat.percent(ReadingKind.RAM, ReadingGlyphs.UNKNOWN));

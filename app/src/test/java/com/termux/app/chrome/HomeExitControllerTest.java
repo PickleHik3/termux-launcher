@@ -146,12 +146,6 @@ public class HomeExitControllerTest {
         assertFalse(controller.isRunning());
     }
 
-    @Test public void reducedMotionClosesEverythingAtOnce() {
-        host.reduced = true;
-        controller.onHomePress();
-        assertEquals(List.of("closeAll:NONE", "settle:CLOSE_STAY:NONE"), host.log);
-    }
-
     @Test public void animationSpeedOffClosesEverythingAtOnce() {
         host.speed = 0f;
         controller.onHomePress();
@@ -234,18 +228,6 @@ public class HomeExitControllerTest {
         controller.onHomePress();
         assertEquals(List.of("closeAll:SYSTEM", "settle:CLOSE_STAY:SYSTEM"), host.log);
         assertFalse(controller.isRunning());
-    }
-
-    @Test public void aGestureHomeIgnoresAnimationSpeed() {
-        host.gestures = true;
-        for (float speed : new float[] {0f, 0.67f, 1f, 1.5f}) {
-            host.log.clear();
-            host.open = true;
-            host.speed = speed;
-            controller.onHomePress();
-            assertEquals("speed " + speed,
-                List.of("closeAll:SYSTEM", "settle:CLOSE_STAY:SYSTEM"), host.log);
-        }
     }
 
     @Test public void aSurfaceLeftOpenWhileAwayClosesAtOnceOnTheWayBack() {

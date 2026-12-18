@@ -310,9 +310,7 @@ public final class SideCardsController {
     private static boolean sameLook(@Nullable RestCards.HostLook a, @Nullable RestCards.HostLook b) {
         if (a == b) return true;
         if (a == null || b == null) return false;
-        return a.design == b.design && a.peek == b.peek && a.floats == b.floats
-            && a.foot == b.foot && a.keyboardUp == b.keyboardUp
-            && java.util.Objects.equals(a.peekCut, b.peekCut);
+        return a.floats == b.floats && a.foot == b.foot && a.keyboardUp == b.keyboardUp;
     }
 
     /** The Terminal's card in its row host: from the answer when the cards stand apart, gone otherwise. */
@@ -372,7 +370,6 @@ public final class SideCardsController {
         mTerminalHostCard = on ? dock : null;
         mTerminalHostRestRect = on ? dock.box : null;
         mTerminalHostFootPx = on ? foot : 0;
-        mTerminalPeekCut = on && dock.id == RestCards.CardId.PEEK ? answer.terminalPeekCut() : null;
         View view = mHost.view(R.id.terminal_dock_host);
         if (view == null) return moved;
         if (!on) {
@@ -460,16 +457,6 @@ public final class SideCardsController {
     }
 
     @Nullable private RestCards.Card mFootCard;
-    @Nullable private PeekGlassGeometry.Card mTerminalPeekCut;
-
-    /**
-     * The Terminal's own Peek cut while its host carries a Peek card apart from Home's (host
-     * coordinates, as the Terminal's rest cuts it); null otherwise. Its host wears the Peek dress.
-     */
-    @Nullable
-    public PeekGlassGeometry.Card terminalPeekCut() {
-        return mTerminalPeekCut;
-    }
 
     /** The foot shared on its own view at the last rest (screen px); null while none stands. */
     @Nullable

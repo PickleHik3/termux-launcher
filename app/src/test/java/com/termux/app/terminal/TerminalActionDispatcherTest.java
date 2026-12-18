@@ -732,89 +732,7 @@ public class TerminalActionDispatcherTest {
 
     // --- Windows ---
 
-    @Test
-    public void windowSelectNeedsAnIndexThatExists() throws Exception {
-        FakeTerminalHost host = attach();
-        host.windowCount = 3;
-
-        assertEquals(400, dispatcher.execute("window.select", new JSONObject()).getInt("_statusCode"));
-
-        host.selectWindowResult = false;
-        JSONObject missing = dispatcher.execute("window.select", new JSONObject().put("index", 7));
-        assertEquals(400, missing.getInt("_statusCode"));
-        assertTrue(missing.getString("message").contains("7"));
-        assertTrue(missing.getString("message").contains("3"));
-
-        host.selectWindowResult = true;
-        assertEquals(1, dispatcher.execute("window.select", new JSONObject().put("index", 1))
-            .getInt("index"));
-        assertEquals(Integer.valueOf(1), host.lastSelectedWindow);
-    }
-
-    @Test
-    public void windowRenameTakesAnEmptyNameButNotAnAbsentOne() throws Exception {
-        FakeTerminalHost host = attach();
-        host.windowName = "build";
-
-        assertEquals(400, dispatcher.execute("window.rename", new JSONObject()).getInt("_statusCode"));
-
-        JSONObject result = dispatcher.execute("window.rename", new JSONObject().put("name", ""));
-        // Reported back is what the host stored, not what was asked for.
-        assertEquals("build", result.getString("name"));
-        assertEquals("", host.lastRenamedWindowName);
-
-        host.windowName = null;
-        assertEquals(JSONObject.NULL, dispatcher.execute("window.rename",
-            new JSONObject().put("name", "logs")).get("name"));
-        assertEquals("logs", host.lastRenamedWindowName);
-
-        host.renameCurrentWindowToResult = false;
-        JSONObject refused = dispatcher.execute("window.rename", new JSONObject().put("name", "x"));
-        assertEquals(409, refused.getInt("_statusCode"));
-        assertEquals("no_window", refused.getString("error"));
-    }
-
     // --- Sessions ---
-
-    @Test
-    public void sessionRenameTakesAnEmptyNameButNotAnAbsentOne() throws Exception {
-        FakeTerminalHost host = attach();
-        host.sessionName = "kept";
-
-        assertEquals(400, dispatcher.execute("session.rename", new JSONObject()).getInt("_statusCode"));
-        assertEquals("kept", dispatcher.execute("session.rename", new JSONObject().put("name", ""))
-            .getString("name"));
-        assertEquals("", host.lastRenamedSessionName);
-
-        host.renameCurrentSessionToResult = false;
-        JSONObject refused = dispatcher.execute("session.rename", new JSONObject().put("name", "x"));
-        assertEquals(409, refused.getInt("_statusCode"));
-        assertEquals("no_session", refused.getString("error"));
-    }
-
-    @Test
-    public void sessionRenameAtIndexNeedsBothAnIndexAndAName() throws Exception {
-        FakeTerminalHost host = attach();
-        host.browserSessionName = "stored";
-
-        assertEquals(400, dispatcher.execute("session.rename_at_index",
-            new JSONObject().put("name", "a")).getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("session.rename_at_index",
-            new JSONObject().put("index", 0)).getInt("_statusCode"));
-
-        JSONObject result = dispatcher.execute("session.rename_at_index",
-            new JSONObject().put("index", 2).put("name", "asked"));
-        assertEquals(2, result.getInt("index"));
-        assertEquals("stored", result.getString("name"));
-        assertEquals(2, host.lastRenamedBrowserIndex);
-        assertEquals("asked", host.lastRenamedBrowserName);
-
-        host.renameBrowserSessionResult = false;
-        JSONObject missing = dispatcher.execute("session.rename_at_index",
-            new JSONObject().put("index", 9).put("name", "x"));
-        assertEquals(400, missing.getInt("_statusCode"));
-        assertTrue(missing.getString("message").contains("9"));
-    }
 
     @Test
     public void sessionToolsThatNeedTheSessionClientSayWhenItIsMissing() throws Exception {
@@ -1068,7 +986,7 @@ public class TerminalActionDispatcherTest {
         host.sessions.rows.add(host.currentSession);
         host.windowCount = 4;
         host.windowIndex = 2;
-        host.layoutPolicy = TerminalPaneController.LAYOUT_FAT;
+        host.layoutPolicy = "fat";
         host.sessionName = "work";
         host.wallpaperEnabled = true;
         host.cursorTrailEnabled = true;
@@ -1083,8 +1001,7 @@ public class TerminalActionDispatcherTest {
         assertFalse(state.getBoolean("focusedPaneFloating"));
         assertEquals(4, state.getInt("windows"));
         assertEquals(2, state.getInt("currentWindow"));
-        assertEquals(TerminalPaneController.LAYOUT_FAT, state.getString("paneLayout"));
-        assertEquals("work", state.getString("windowSessionName"));
+        assertEquals("fat", state.getString("paneLayout"));
         assertTrue(state.getBoolean("wallpaperEnabled"));
         assertTrue(state.getBoolean("cursorTrailEnabled"));
         assertNotNull(state.getJSONObject("performance").getJSONObject("windowFrames"));

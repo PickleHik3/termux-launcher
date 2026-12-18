@@ -3,7 +3,6 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.launcher.icon.AppDeckGeometry;
 
 import org.junit.Test;
 
@@ -56,17 +55,6 @@ public class AppDeckPerPageTest {
         assertEquals(all.deckLeft, g.deckLeft, 0f);
         assertEquals(all.deckRight, g.deckRight, 0f);
         assertEquals(all.deckBottom, g.deckBottom, 0f);
-    }
-
-    @Test
-    public void theReflectionIsAlwaysAtFullStrength() {
-        // The Dock card's Reflection slider retired (2026-12-11): what was its 100% is the only strength.
-        assertEquals(0.70f, AppDeckGeometry.REFLECTION_ALPHA, 1e-6f);
-    }
-
-    @Test
-    public void reflectionScalesWithTheIcon() {
-        assertEquals(2 * AppDeckGeometry.reflectionHeightPx(60), AppDeckGeometry.reflectionHeightPx(120));
     }
 
     @Test

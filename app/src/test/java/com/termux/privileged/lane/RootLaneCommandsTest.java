@@ -117,4 +117,43 @@ public class RootLaneCommandsTest {
         assertArrayEquals(new String[] {"su", "2000", "-c"},
             java.util.Arrays.copyOf(RootLaneCommands.spawnArgv("/data/local/tmp/tl/bin/t-0123456789ab", null, null), 3));
     }
+
+    @Test
+    public void spawnArgvWithReadprocAsksSuForTheShellGroupAndReadproc() {
+        String[] argv = RootLaneCommands.spawnArgv("/data/local/tmp/tl/bin/btop-0123456789ab",
+            new String[] {"-p", "1"}, null, true);
+        assertArrayEquals(new String[] {"su", "-g", "2000", "-G", "3009", "2000", "-c"},
+            java.util.Arrays.copyOf(argv, 7));
+        assertEquals(RootLaneCommands.spawnScript("/data/local/tmp/tl/bin/btop-0123456789ab",
+            new String[] {"-p", "1"}, null), argv[7]);
+        assertEquals(8, argv.length);
+    }
+
+    @Test
+    public void spawnArgvWithoutReadprocIsThePlainSu() {
+        assertArrayEquals(RootLaneCommands.spawnArgv("/data/local/tmp/tl/bin/t-0123456789ab", null, null),
+            RootLaneCommands.spawnArgv("/data/local/tmp/tl/bin/t-0123456789ab", null, null, false));
+    }
+
+    @Test
+    public void groupProbeAsksForTheSameIdentityTheSpawnDoes() {
+        assertArrayEquals(new String[] {"/system/bin/sh", "-c",
+                "exec 'su' '-g' '2000' '-G' '3009' '2000' '-c' 'id -u; id -G'"},
+            RootLaneCommands.groupProbeArgv());
+    }
+
+    @Test
+    public void groupProbeOkNeedsShellUidHoldingReadproc() {
+        assertTrue(RootLaneCommands.groupProbeOk("2000\n2000 3009\n"));
+        assertTrue(RootLaneCommands.groupProbeOk("2000\r\n3009 2000\r\n"));
+        // An su that ignored -g/-G: uid 2000 but no readproc, as a tool sees only itself then.
+        assertFalse(RootLaneCommands.groupProbeOk("2000\n2000\n"));
+        // An su that ignored the user and stayed root.
+        assertFalse(RootLaneCommands.groupProbeOk("0\n0 3009\n"));
+        // An su that printed its usage or nothing at all.
+        assertFalse(RootLaneCommands.groupProbeOk("su: invalid option -- g\nusage: su [options] [user]\n"));
+        assertFalse(RootLaneCommands.groupProbeOk("30090\n2000 30090\n"));
+        assertFalse(RootLaneCommands.groupProbeOk(""));
+        assertFalse(RootLaneCommands.groupProbeOk(null));
+    }
 }

@@ -46,7 +46,8 @@ public class StatusPlacementTest {
         assertEquals(66 + Math.round(8 * DENSITY), StatusPlacement.topBarTopPx(statusBar, 0, DENSITY));
         // A camera cutout reaching lower than the status bar pushes it down: it never sits under the cutout.
         assertEquals(90 + Math.round(8 * DENSITY), StatusPlacement.topBarTopPx(statusBar, 90, DENSITY));
-        assertEquals(Math.round(32 * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
+        // The bar is its row: 32 dp less the Dock card's inside air above and below, 24 dp.
+        assertEquals(Math.round(24 * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
         // The bar is as tall as the tallest item's kind asks, held to 32..91 dp; a status-only bar is 32.
         assertEquals(32f, StatusPlacement.topBarDp(java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList()), 0f);
         java.util.List<com.termux.app.controlbar.dock.DockItem> status = java.util.Collections.singletonList(
@@ -60,13 +61,6 @@ public class StatusPlacementTest {
             com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, 840));
         assertEquals(68f, StatusPlacement.topBarDp(apps), 0f);
         assertEquals(91f, StatusPlacement.MAX_TOP_BAR_DP, 0f);
-    }
-
-    @Test
-    public void onTopTheDockIsItsAppRowAlone() {
-        assertEquals(ControlBarPlacement.HOME_HEIGHT_DP, StatusPlacement.homeDockThicknessDp(true), 0f);
-        assertEquals(76f, StatusPlacement.homeDockThicknessDp(false), 0f);
-        assertEquals(68f, ControlBarPlacement.HOME_BOTTOM_ROW_DP, 0f);
     }
 
     /** At 412 dp with the default 6 dp margin, the app row beside move and search holds 6 apps. */

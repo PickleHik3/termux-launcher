@@ -54,29 +54,40 @@ public class LinuxLayerPolicyTest {
     }
 
     @Test
-    public void aMoveIsADifferentPose() {
-        int[] a = {0, 100, 500, 900};
-        int[] b = {0, 100, 500, 900};
-        assertTrue(LinuxLayerPolicy.samePose(a, b));
-        b[0] = 1;
-        assertFalse(LinuxLayerPolicy.samePose(a, b));
-        b[0] = 0;
-        b[3] = 901;
-        assertFalse(LinuxLayerPolicy.samePose(a, b));
+    public void aMoveOrNewCornersEndTheRest() {
+        LinuxLayerPolicy.Inputs in = new LinuxLayerPolicy.Inputs();
+        int[] rest = {0, 100, 500, 900};
+        System.arraycopy(rest, 0, in.pose, 0, 4);
+        in.cornerPx = 25f;
+        assertNull(LinuxLayerPolicy.restBroken(in, rest, 25f));
+        in.pose[3] = 901;
+        assertEquals("moved", LinuxLayerPolicy.restBroken(in, rest, 25f));
+        in.pose[3] = 900;
+        // Square now: the mask cut to the round corners would paint arcs over a square frame.
+        in.cornerPx = 0f;
+        assertEquals("corners changed", LinuxLayerPolicy.restBroken(in, rest, 25f));
+    }
+
+    private static LinuxLayerPolicy.Candidate c(long id, boolean promoted, boolean focused, long lastFrameMs, long bytes) {
+        return new LinuxLayerPolicy.Candidate(id, promoted, focused, lastFrameMs, bytes);
     }
 
     @Test
-    public void theFocusedWindowIsChosenFirstThenTheOneThatPostedLast() {
-        assertEquals(7L, LinuxLayerPolicy.choose(0, false, 7, true, 9, true));
-        assertEquals(9L, LinuxLayerPolicy.choose(0, false, 7, false, 9, true));
-        assertEquals(9L, LinuxLayerPolicy.choose(0, false, 0, false, 9, true));
-        assertEquals(0L, LinuxLayerPolicy.choose(0, false, 7, false, 9, false));
+    public void everyWindowThatFitsTheBudgetGetsALayer() {
+        assertEquals(java.util.Arrays.asList(7L, 9L, 8L), LinuxLayerPolicy.chooseSet(java.util.Arrays.asList(
+            c(8, false, false, 100, 10), c(9, false, false, 200, 10), c(7, false, true, 50, 10)), 30));
     }
 
     @Test
-    public void aPromotedWindowStaysWhileItMayAndIsNeverDisplaced() {
-        assertEquals(5L, LinuxLayerPolicy.choose(5, true, 7, true, 9, true));
-        assertEquals(0L, LinuxLayerPolicy.choose(5, false, 7, true, 9, true));
+    public void promotedWindowsKeepTheirLayersBeforeTheFocusedOneComes() {
+        // 5 holds 20 of 25: the focused 7 (10) does not fit, the smaller 9 (5) does.
+        assertEquals(java.util.Arrays.asList(5L, 9L), LinuxLayerPolicy.chooseSet(java.util.Arrays.asList(
+            c(7, false, true, 300, 10), c(9, false, false, 100, 5), c(5, true, false, 0, 20)), 25));
+    }
+
+    @Test
+    public void aWindowOverTheWholeBudgetStaysOnItsView() {
+        assertTrue(LinuxLayerPolicy.chooseSet(java.util.Collections.singletonList(c(1, false, true, 0, 50)), 40).isEmpty());
     }
 
     @Test
@@ -106,6 +117,41 @@ public class LinuxLayerPolicyTest {
         in.cornersClear = false;
         in.cornerMaskReady = true;
         assertTrue(LinuxLayerPolicy.mayPromote(in));
+    }
+
+    @Test
+    public void aClientsRoundedCornersNeedTheMaskToPaintThemOver() {
+        LinuxLayerPolicy.Inputs in = allowed();
+        in.clearCornerPx = 16;
+        // No mask at all: the see-through corners would show what is under the launcher.
+        assertEquals("clearCorners", LinuxLayerPolicy.firstNo(in));
+        // A mask that is ready, painted at the corners the window reaches, as round as the client's.
+        in.cornersClear = false;
+        in.cornerMaskReady = true;
+        in.fillsCorners = true;
+        in.cornerPx = 16f;
+        assertNull(LinuxLayerPolicy.firstNo(in));
+        in.cornerPx = 40f;
+        assertNull(LinuxLayerPolicy.firstNo(in));
+        // The client rounds more than the frame: its corner pixels would show.
+        in.cornerPx = 15f;
+        assertEquals("clearCorners", LinuxLayerPolicy.firstNo(in));
+        in.cornerPx = 40f;
+        // The window sits inside the frame, short of its corners.
+        in.fillsCorners = false;
+        assertEquals("clearCorners", LinuxLayerPolicy.firstNo(in));
+        // No clear corner asked of the mask: as before.
+        in.clearCornerPx = 0;
+        assertNull(LinuxLayerPolicy.firstNo(in));
+    }
+
+    @Test
+    public void aWindowReachesTheCornersOfItsFrameWithinASlack() {
+        assertTrue(LinuxLayerPolicy.reachesCorners(0, 0, 1080, 800, 1080, 800, 1));
+        assertTrue(LinuxLayerPolicy.reachesCorners(1, 0, 1079, 799, 1080, 800, 1));
+        // Under a tab bar: its top corners are not the frame's.
+        assertFalse(LinuxLayerPolicy.reachesCorners(0, 60, 1080, 800, 1080, 800, 1));
+        assertFalse(LinuxLayerPolicy.reachesCorners(20, 0, 1060, 800, 1080, 800, 1));
     }
 
     @Test

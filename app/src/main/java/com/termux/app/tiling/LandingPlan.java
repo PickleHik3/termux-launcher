@@ -240,8 +240,11 @@ public final class LandingPlan {
         TilingPane full = stack.fullScreenPane(number);
         ShownLayout.Shown shown = ShownLayout.of(arranged, arranged.scroll, state.focused,
             ShownLayout.maximisedOf(workspace), full == null ? TilingStack.NO_PANE : full.id(), room);
-        List<Frame> out = new ArrayList<>(shown.layout.placements.size());
-        for (ScrollingLayoutPolicy.Placement p : shown.layout.placements) {
+        // Bare windows over the keyboard stand as the page draws them.
+        ScrollingLayoutPolicy.Layout layout = full != null ? shown.layout
+            : shown.overBare(state.focused, Windows.bareWindows(state, metrics), metrics);
+        List<Frame> out = new ArrayList<>(layout.placements.size());
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (!shown.shows(p.paneId)) continue;
             out.add(new Frame(p.paneId, p.left, p.top, p.right, p.bottom));
         }

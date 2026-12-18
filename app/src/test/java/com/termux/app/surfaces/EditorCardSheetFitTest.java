@@ -891,9 +891,6 @@ public class EditorCardSheetFitTest {
 
         @NonNull @Override public String[] choices(@NonNull Row row) {
             switch (row) {
-                case DESIGN: return strings(R.string.layout_editor_dock_style_glass_tray,
-                    R.string.layout_editor_dock_style_lens_beads,
-                    R.string.layout_editor_dock_style_wall_strip);
                 // The one icon size, as the controller names its four steps.
                 case HOME_ICON_SIZE: return strings(R.string.editor_icon_size_s,
                     R.string.editor_icon_size_m, R.string.editor_icon_size_l,
@@ -925,9 +922,7 @@ public class EditorCardSheetFitTest {
         }
 
         @Nullable @Override public int[] chipIcons(@NonNull Row row) {
-            return row == Row.DESIGN ? new int[] {R.drawable.ic_rl_dock_tray,
-                R.drawable.ic_rl_dock_beads, R.drawable.ic_rl_dock_strip}
-                : null;
+            return null;
         }
 
         @Nullable @Override public View expanderContent(@NonNull Row row) {
@@ -973,8 +968,6 @@ public class EditorCardSheetFitTest {
         @Override public int azShow() { return 0; }
         @Override public void setAzShow(int index) {}
         @Override public void openExtraKeysEditor() {}
-        @Override public int dockType() { return 0; }
-        @Override public void setDockType(int index) {}
         @Override public boolean option(
                 @NonNull com.termux.app.surfaces.cards.DockCard.Option option) {
             return option.ordinal() % 2 == 0;

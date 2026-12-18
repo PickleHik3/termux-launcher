@@ -1,0 +1,80 @@
+name: Unit tests
+
+# The whole unit suite on v2-redesign, nightly and on demand, not on every push (a 20-minute suite
+# per push came to ~9 runner hours a day, and GitHub then turned Actions off here). The nightly start
+# is main's nightly_unit_tests.yml: GitHub runs schedules only from the default branch. It skips a
+# night whose v2-redesign head was already tested. scripts/merge-gated.sh runs only the contract
+# tests and the patterns a merge names, so this is what notices two merges that pass alone and fail
+# together. scripts/unit-tests-status.sh reads the result back for merge-gated.sh and
+# cut-prerelease.sh. dev and pre run the same suite inside debug_build.yml.
+on:
+  workflow_dispatch:
+
+# A newer start cancels the run before it: only the head's result matters.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: >-
+        -Dorg.gradle.internal.http.connectionTimeout=120000
+        -Dorg.gradle.internal.http.socketTimeout=120000
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v6
+
+      - name: Setup java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Setup Zig for the libghostty-vt terminal engine (-Pghostty=true)
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Setup Rust for the Wayland compositor host (on by default, -Pwayland=false turns it off)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android,armv7-linux-androideabi
+      - name: Install the Wayland host's build tools
+        run: sudo apt-get install -y --no-install-recommends meson ninja-build bison
+      - name: Cache the Wayland host build (cargo, cargo-ndk, libxkbcommon)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-ndk
+            wayland-host/target
+          key: wayland-host-${{ runner.os }}-${{ hashFiles('wayland-host/Cargo.lock', 'wayland-host/patches/*', 'scripts/build-wayland-host.sh') }}
+          restore-keys: wayland-host-${{ runner.os }}-
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      # Retried: what fails here is mostly the network. The tests below run once, so a red suite
+      # is not run several times over.
+      - name: Compile the tests
+        shell: bash {0}
+        env:
+          GRADLE_MAX_ATTEMPTS: "3"
+          GRADLE_RETRY_SLEEP_SECONDS: "20"
+          GRADLE_REFRESH_FROM_ATTEMPT: "2"
+        run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon assembleDebugUnitTest
+
+      - name: Run unit tests
+        shell: bash {0}
+        env:
+          GRADLE_MAX_ATTEMPTS: "1"
+        run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon testDebugUnitTest --continue
+
+      - name: Summarise
+        if: always()
+        run: |
+          python3 -I scripts/suite-summary.py "$PWD" | tee summary.txt
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

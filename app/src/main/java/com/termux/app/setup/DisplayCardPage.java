@@ -585,7 +585,7 @@ final class DisplayCardPage implements SetupCardPage {
                 mBenchStarting = false;
                 if (ok && mAlive) {
                     // Stop interrupts it, so the script puts back what it installed.
-                    InstallRunFragment.run(mContext, X11GpuBenchmarkRun.testJob(TABLE_PATH));
+                    com.termux.app.x11.GraphicsBenchmarkOnHome.start(mContext, TABLE_PATH);
                 } else if (!ok) {
                     new X11GpuProfileStore(mContext).setPick(X11GpuProbe.Profile.SOFTWARE.id);
                 }

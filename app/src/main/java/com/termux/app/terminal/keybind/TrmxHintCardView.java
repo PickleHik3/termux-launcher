@@ -71,8 +71,16 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
 
         float cornerRadiusPx();
 
-        /** The ink the card's words wear on its glass. */
+        /** The ink the card's words wear on its glass, until it stands somewhere. */
         int ink();
+
+        /**
+         * The ink for the card's words where {@code card} stands: its glass is clear, so it
+         * follows what shows through. {@link #ink} until told.
+         */
+        default int inkAt(@NonNull View card) {
+            return ink();
+        }
 
         /**
          * Which way Split ({@code otherWay}: Split the other way) would split the focused pane
@@ -115,6 +123,13 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     private static final long EXIT_MS = 140L;
 
     @NonNull private final Host mHost;
+    /** The ink the words wear ({@link #reink}); the theme's until the card stands somewhere. */
+    private int mInk;
+    /** What the card shows, kept so a new ink can dress it again. */
+    @Nullable private String mShownLeader;
+    @Nullable private List<TrmxHintCard.Section> mShownSections;
+    private boolean mShownShift;
+    private boolean mShownMore;
     private final float mDensity;
     @NonNull private final CardScroll mScroll;
     @NonNull private final LinearLayout mContent;
@@ -122,6 +137,7 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     public TrmxHintCardView(@NonNull Context context, @NonNull Host host) {
         super(context);
         mHost = host;
+        mInk = host.ink();
         mDensity = context.getResources().getDisplayMetrics().density;
         // Passive: the card is no window that takes keys, and a touch beside it is not its.
         setFocusable(false);
@@ -139,6 +155,7 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         mScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) v.post(this::dress);
+            else if (l != ol || t != ot) v.post(this::reink);
         });
     }
 
@@ -149,6 +166,10 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
                      boolean shift, boolean more) {
         ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent() : mHost.sheetsHost();
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return;
+        mShownLeader = leaderName;
+        mShownSections = sections;
+        mShownShift = shift;
+        mShownMore = more;
         boolean entering = getParent() == null || mLeaving;
         int gap = dp(GAP_DP);
         // Beside the rail, never over it.
@@ -300,7 +321,7 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         mTitles.clear();
         mLit = false;
         mStep = step;
-        int ink = mHost.ink();
+        int ink = mInk;
         int accent = mHost.accent();
         int titleWidth = 0;
         int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
@@ -548,12 +569,26 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
             glass = plain;
         }
         mScroll.setBackground(glass);
+        reink();
         mScroll.setClipToOutline(true);
         mScroll.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
             }
         });
+    }
+
+    /**
+     * The words take the ink that reads where the card stands: built again in it when it changed
+     * (posted, never from a layout pass).
+     */
+    private void reink() {
+        if (mScroll.getWidth() <= 0 || mScroll.getHeight() <= 0 || getParent() == null || mLeaving) return;
+        int ink = mHost.inkAt(mScroll);
+        if (ink == mInk) return;
+        mInk = ink;
+        List<TrmxHintCard.Section> sections = mShownSections;
+        if (sections != null && mShownLeader != null) show(mShownLeader, sections, mShownShift, mShownMore);
     }
 
     @Override

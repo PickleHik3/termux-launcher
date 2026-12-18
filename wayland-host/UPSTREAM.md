@@ -26,6 +26,11 @@ upstream is committed here.
     unless `disconnected` already took it, and `disconnected` no longer unwraps a child that is
     gone. A stopping compositor drops its display without dispatching Xwayland's disconnect, so
     the un-waited child would stay a zombie for the life of the process; `xwayland::stop` reaps it.
+- Patch: `patches/smithay-0.7.0-xwayland-displayfd-eof.patch`.
+  - `xwayland/xserver.rs`: `take_socket` answered "not ready yet" when the displayfd read EOF
+    (Xwayland exited before writing its display number), so the level-triggered EOF woke the
+    event loop for ever, a 100% core. EOF is now an `UnexpectedEof` error, which the source
+    reports as `XWaylandEvent::Error` and disables. Host test: `tests/xwayland_displayfd_eof.rs`.
 - Patch: `patches/smithay-0.7.0-xwayland-output.patch`.
   - `wayland/output/handlers.rs`: the `zxdg_output_manager_v1` global is hidden from the
     Xwayland client (`can_view`). Xwayland sizes its X screen from xdg_output's logical size,

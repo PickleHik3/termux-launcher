@@ -179,7 +179,7 @@ public class CrossingViewsTest {
             PageKind other = SeamTravel.otherHalfPage(frame, committed);
             if (other != null && other != crossing.seam().other()) {
                 boolean fromHome = committed == PageKind.HOME;
-                crossing.begin(here, there, SeamCrossing.Stage.of(false, () -> false, true),
+                crossing.begin(here, there, SeamCrossing.Stage.of(true),
                     fromHome ? HOME_REST : TERMINAL_REST, fromHome ? TERMINAL_REST : HOME_REST,
                     REVISION);
             }

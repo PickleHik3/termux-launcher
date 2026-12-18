@@ -50,14 +50,6 @@ public class ElevatedGlassTest {
         }
     }
 
-    @Test
-    public void theDefaultLookRaised() {
-        // Fresh install: blur 8, opacity 34, grain 18; the sheet floor lifts opacity to 60.
-        assertEquals(16, ElevatedGlass.blurDp(8));
-        assertEquals(65, ElevatedGlass.opacityPercent(60));
-        assertEquals(29, ElevatedGlass.grainPercent(18));
-    }
-
     /** The glass cues carry the elevation: over the sheet floor the body gains only a step. */
     @Test
     public void theBodyGainsOnlyAStep_soWhatIsBehindShowsThroughTheBlur() {
@@ -114,34 +106,22 @@ public class ElevatedGlassTest {
         assertEquals(0, ElevatedGlass.rimAlpha(0));
     }
 
-    @Test
-    public void theLookSpecCarriesTheRaisedNumbers() {
-        ElementGlass raised = ElevatedGlass.of(global(FrostStops.MIST, 34, 18));
-        LookGlassSpec spec = ElevatedGlass.lookSpec(true, raised);
-        assertEquals(raised.blurDp, spec.blurDp);
-        assertEquals(raised.opacityPercent, spec.opacityPercent);
-        assertEquals(raised.grainPercent, spec.grainPercent);
-        assertEquals(raised.tintPercent, spec.tintPercent);
-        assertTrue(spec.slabShown());
-    }
-
-    /** Under Trmx the page bar's popup is raised over the worn Look's sheets, not v1's. */
+    /** Under Trmx the page bar's popup wears the worn Look's raised sheets, no second gain. */
     @org.junit.Test
-    public void underTrmxThePopupIsRaisedOverTheLooksSheets() {
+    public void underTrmxThePopupWearsTheLooksRaisedSheets() {
         com.termux.app.look.TrmxLookStore store =
             new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore());
-        store.setReadableGlass(true);
         store.pick(com.termux.app.look.TrmxLooks.PRISM, true);
         com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.look.TrmxGlass.resolve(
             com.termux.app.look.TrmxSurface.SHEETS, store);
         ElementGlass material = SheetGlass.of(new com.termux.shared.termux.settings.preferences.LookGrid(
             new com.termux.shared.termux.settings.preferences.LookGrid.MemoryStore()));
         ElementGlass raised = ElevatedGlass.ofTrmx(material, sheets);
-        org.junit.Assert.assertEquals(ElevatedGlass.opacityPercent(sheets.opacityPercent), raised.opacityPercent);
-        // A sheet under Prism is raised (it blurs at the Tint stop), so the popup over it blurs more.
+        org.junit.Assert.assertEquals(sheets.opacityPercent, raised.opacityPercent);
+        // A sheet under Prism is raised (it blurs at the Tint stop), and so is the popup, no more.
         org.junit.Assert.assertEquals(com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, sheets.blurDp);
-        org.junit.Assert.assertEquals(ElevatedGlass.blurDp(sheets.blurDp), raised.blurDp);
-        org.junit.Assert.assertEquals(ElevatedGlass.grainPercent(sheets.grainPercent), raised.grainPercent);
+        org.junit.Assert.assertEquals(sheets.blurDp, raised.blurDp);
+        org.junit.Assert.assertEquals(sheets.grainPercent, raised.grainPercent);
     }
 
     /** A Look pick reaches the raised glass whole: its tint and corners are the Look's, not v1's. */

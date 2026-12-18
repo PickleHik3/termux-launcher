@@ -132,7 +132,7 @@ public final class GroundBands {
     }
 
     /** Straight-alpha ARGB blended at {@code t} (0 = {@code a}), through premultiplied values. */
-    static int lerp(int a, int b, float t) {
+    public static int lerp(int a, int b, float t) {
         float aa = (a >>> 24) / 255f;
         float ba = (b >>> 24) / 255f;
         float alpha = aa + (ba - aa) * t;

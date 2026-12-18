@@ -139,8 +139,8 @@ final class DeckDrawer {
     }
 
     /** The deck's plane (a faint tint of the ink and a fine border) and the tools pill's capsule. */
-    void drawPlanes(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g) {
-        drawPlane(canvas, g.plateLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
+    void drawPlanes(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, boolean outline) {
+        if (outline) drawPlane(canvas, g.plateLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
         if (g.pillRight > g.pillLeft) {
             // The tools pill is a capsule, not a second deck plane.
             mRect.set(g.pillLeft, g.deckTop, g.pillRight, g.deckBottom);

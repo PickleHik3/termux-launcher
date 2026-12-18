@@ -13,7 +13,7 @@ import java.util.List;
 public interface DockEditorApps {
 
     /** An app the sheet offers as an App button. */
-    final class App {
+    final class App implements DockAppSearch.Named {
         @NonNull public final String packageName;
         @Nullable public final String activity;
         @NonNull public final CharSequence label;
@@ -25,6 +25,10 @@ public interface DockEditorApps {
             this.activity = entry.appRef.activityName;
             this.label = entry.label;
         }
+
+        @NonNull @Override public String label() { return label.toString(); }
+
+        @NonNull @Override public String packageName() { return packageName; }
     }
 
     /** The icon to show for {@code app}, from the launcher's bounded icon store; null when it has none. */

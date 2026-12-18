@@ -58,8 +58,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The dock's controller driven through a fake {@link DockController.Host}: which beads it wants,
- * shadows and draws for the crossing's bead share and the design shown.
+ * The dock's controller driven through a fake {@link DockController.Host}: its shape, its band
+ * ease and the settle between pages.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
@@ -73,87 +73,6 @@ public class DockControllerTest {
     public void setUp() {
         mHost = new FakeHost();
         mDock = new DockController(mHost);
-    }
-
-    @Test
-    public void beadsAreWantedOnlyWithPreferencesAndAShareOfTheBeadedHalf() {
-        mHost.prefs = false;
-        mHost.design = DockStyle.LENS_BEADS;
-        assertFalse("no preferences, no beads", mDock.dockBeadsWanted());
-
-        mHost.prefs = true;
-        mHost.share = Float.NaN;
-        assertTrue("Lens beads at rest", mDock.dockBeadsWanted());
-        mHost.share = 0.4f;
-        assertTrue("Lens beads while some of their half shows", mDock.dockBeadsWanted());
-        mHost.share = 0f;
-        assertFalse("Lens beads carried wholly off", mDock.dockBeadsWanted());
-
-        mHost.design = DockStyle.GLASS_TRAY;
-        mHost.share = Float.NaN;
-        assertFalse("a slab at rest", mDock.dockBeadsWanted());
-        mHost.share = 0.3f;
-        assertTrue("a slab across the seam from the beaded half", mDock.dockBeadsWanted());
-        mHost.share = 0f;
-        assertFalse("a slab with none of the beaded half showing", mDock.dockBeadsWanted());
-    }
-
-    @Test
-    public void theShadowsFollowTheMovingBeadsOnlyWhileThereAreBeads() {
-        LensBeadGeometry.Beads rest = sevenBeads();
-        LensBeadGeometry.Beads moving = rest.offset(-40f, 0f);
-        assertNull(mDock.dockBeadsShadowed());
-
-        ReflectionHelpers.setField(mDock, "mDockBeadsMoving", moving);
-        assertNull("moving beads with no beads at rest shadow nothing", mDock.dockBeadsShadowed());
-
-        ReflectionHelpers.setField(mDock, "mDockBeads", rest);
-        assertSame(moving, mDock.dockBeadsShadowed());
-
-        ReflectionHelpers.setField(mDock, "mDockBeadsMoving", null);
-        assertSame(rest, mDock.beads());
-        assertSame(rest, mDock.dockBeadsShadowed());
-    }
-
-    @Test
-    public void theGlassDrawsTheShadowedBeadsUnlessAMeltSwellsThem() {
-        LensBeadGeometry.Beads rest = sevenBeads();
-        ReflectionHelpers.setField(mDock, "mDockBeads", rest);
-
-        mHost.share = Float.NaN;
-        assertSame("at rest the glass draws the beads themselves", rest, mDock.dockBeadsDrawn());
-        mHost.share = 1f;
-        assertSame("all of the beaded half: no melt", rest, mDock.dockBeadsDrawn());
-
-        mHost.share = 0.5f;
-        mHost.surfaceHost = null;
-        assertSame("no host to measure the cover: unswollen", rest, mDock.dockBeadsDrawn());
-
-        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
-        host.layout(0, 0, 1080, 200);
-        mHost.surfaceHost = host;
-        LensBeadGeometry.Beads drawn = mDock.dockBeadsDrawn();
-        assertNotNull(drawn);
-        float cover = LensBeadGeometry.coverRadiusPx(rest, 1080f, 200f);
-        assertEquals(LensBeadGeometry.meltRadiusPx(rest.radiusPx, cover, 0.5f), drawn.radiusPx,
-            0.001f);
-        assertTrue("a melt swells the beads", drawn.radiusPx > rest.radiusPx);
-        assertEquals(LensBeadGeometry.beadShelfAlpha(0.5f), mDock.dockBeadShelfAlpha(), 0f);
-    }
-
-    /** Seven 120 px icons, 154 px apart, on a 1080 x 200 host (as DockBeadsLeaveTest). */
-    private static LensBeadGeometry.Beads sevenBeads() {
-        float[] boxes = new float[7 * 4];
-        for (int i = 0; i < 7; i++) {
-            float cx = 77f + 154f * i;
-            boxes[i * 4] = cx - 60f;
-            boxes[i * 4 + 1] = 40f;
-            boxes[i * 4 + 2] = cx + 60f;
-            boxes[i * 4 + 3] = 160f;
-        }
-        LensBeadGeometry.Beads beads = LensBeadGeometry.compute(boxes, 7, 0f, 0f, 1080f, 200f, 2.625f);
-        assertNotNull("the fixture row must wear beads", beads);
-        return beads;
     }
 
     // ------------------------------------------------------------------ Plank effects and touch light
@@ -295,8 +214,6 @@ public class DockControllerTest {
     @Test
     public void aSettleBetweenPagesOfOneDressLeavesTheDockAlone() {
         mHost.chrome = TestChromeRenderers.overFakeSurfaces(RuntimeEnvironment.getApplication());
-        mHost.design = DockStyle.GLASS_TRAY;
-        mHost.terminalDesign = DockStyle.GLASS_TRAY;
         mDock.restyleDockSurfaceForPageIfChanged(PageKind.HOME, PageKind.TERMINAL);
         assertEquals("no restyle", 0, mHost.barHeightPasses);
         assertEquals(0, mHost.toolbarPasses);
@@ -304,21 +221,19 @@ public class DockControllerTest {
     }
 
     @Test
-    public void aSettleBetweenPagesOfDifferentDesignsRestylesTheDockOnce() {
+    public void aSettleBetweenPagesOfDifferentDressRestylesTheDockOnce() {
         mHost.chrome = TestChromeRenderers.overFakeSurfaces(RuntimeEnvironment.getApplication());
-        mHost.design = DockStyle.GLASS_TRAY;
-        mHost.terminalDesign = DockStyle.LENS_BEADS;
+        mHost.terminalField = true;
         mHost.lastPage = PageKind.TERMINAL;
         mDock.restyleDockSurfaceForPageIfChanged(PageKind.HOME, PageKind.TERMINAL);
         assertEquals("one restyle", 1, mHost.barHeightPasses);
         assertEquals(1, mHost.toolbarPasses);
-        assertTrue("dressed for the page landed on", mDock.slabWears(DockStyle.LENS_BEADS, false));
+        assertTrue("dressed for the page landed on", mDock.slabWears(DockStyle.GLASS_TRAY, false));
     }
 
     @Test
     public void aSettleNeedsPreferencesAndTheChrome() {
-        mHost.design = DockStyle.GLASS_TRAY;
-        mHost.terminalDesign = DockStyle.LENS_BEADS;
+        mHost.terminalField = true;
         mDock.restyleDockSurfaceForPageIfChanged(PageKind.HOME, PageKind.TERMINAL);
         assertEquals("no chrome yet", 0, mHost.barHeightPasses);
     }
@@ -339,7 +254,7 @@ public class DockControllerTest {
     }
 
     @Test
-    public void aPickedDesignThatBringsTheFieldEasesTheSlabAndASettleCancelsIt() {
+    public void aSwitchThatBringsTheFieldEasesTheSlabAndASettleCancelsIt() {
         mHost.chrome = TestChromeRenderers.overFakeSurfaces(RuntimeEnvironment.getApplication());
         mHost.fieldWanted = true;
         dockInView();
@@ -347,8 +262,7 @@ public class DockControllerTest {
         assertTrue(mDock.dockBandEaseRunning());
         assertEquals("from what the slab shows", 0f, mDock.promptFieldEaseValue(), 0f);
 
-        mHost.design = DockStyle.GLASS_TRAY;
-        mHost.terminalDesign = DockStyle.LENS_BEADS;
+        mHost.terminalField = true;
         mDock.restyleDockSurfaceForPageIfChanged(PageKind.HOME, PageKind.TERMINAL);
         assertFalse("the settle lands the geometry at once", mDock.dockBandEaseRunning());
         assertEquals("and restyles once", 1, mHost.barHeightPasses);
@@ -409,22 +323,14 @@ public class DockControllerTest {
     // ------------------------------------------------------------------ Surface
 
     @Test
-    public void theDockFloatsUnderFloatingUnlessThePeekCardStands() {
+    public void theDockFloatsUnderFloatingAndNeverUnderDocked() {
         mHost.floating = false;
-        mHost.peekWanted = true;
         assertFalse("Docked never floats", mDock.dockFloats());
-        assertEquals("Docked never asks after the card", 0, mHost.peekAsks);
 
         mHost.floating = true;
-        mHost.peekWanted = false;
-        assertTrue("Floating with no card is the capsule", mDock.dockFloats());
-        mHost.peekWanted = true;
-        assertFalse("the Peek card rises from the edge as Docked", mDock.dockFloats());
+        assertTrue("Floating is the capsule", mDock.dockFloats());
 
         mHost.floating = false;
-        assertTrue("measured in Floating, the card still stands down",
-            !mDock.dockFloatsIn(true));
-        mHost.peekWanted = false;
         assertTrue(mDock.dockFloatsIn(true));
         assertFalse(mDock.dockFloatsIn(false));
     }
@@ -450,41 +356,25 @@ public class DockControllerTest {
 
     @Test
     public void theProgramEdgeRecutsTheHostOnlyWhenItMovesAndOnlyOnceCut() {
+        mHost.chrome = TestChromeRenderers.overFakeSurfaces(RuntimeEnvironment.getApplication());
         FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
         host.setId(R.id.accessory_surface_host);
         host.layout(0, 0, 400, 100);
         mHost.surfaceHost = host;
-        mHost.peekStands = true;
 
         mDock.setDockProgramEdge(true);
         assertTrue(mDock.dockGlassDrawsEdge());
-        assertEquals("nothing cut yet, nothing re-cut", 0, mHost.peekDresses);
+        assertFalse("nothing cut yet, nothing re-cut", mDock.dockShapeCut());
 
         mDock.applyDockSurfaceShape(host, true, 100, true, true);
-        assertEquals(1, mHost.peekDresses);
         assertTrue(mDock.dockShapeCut());
         assertTrue(mDock.dockShapeCapsule());
         assertEquals(100, mDock.dockShapeHeightPx());
 
-        mDock.setDockProgramEdge(true);
-        assertEquals("the same edge re-cuts nothing", 1, mHost.peekDresses);
         mDock.setDockProgramEdge(false);
         assertFalse(mDock.dockGlassDrawsEdge());
-        assertEquals("a moved edge re-cuts the host as last cut", 2, mHost.peekDresses);
-    }
-
-    @Test
-    public void theHostDropsItsPaddingAndLensBeadsLeaveItUnclipped() {
-        FrameLayout host = new FrameLayout(RuntimeEnvironment.getApplication());
-        host.setId(R.id.accessory_surface_host);
-        host.setPadding(4, 4, 4, 4);
-        host.setBackground(new ColorDrawable(0xFF000000));
-        ReflectionHelpers.setField(mDock, "mDockBeads", sevenBeads());
-        mDock.applyDockSurfaceShape(host, false, 100, true, true);
-        assertEquals(0, host.getPaddingLeft());
-        assertEquals(0, host.getPaddingBottom());
-        assertNull("no slab under the beads", host.getBackground());
-        assertFalse(host.getClipToOutline());
+        assertTrue("a moved edge keeps the host as last cut", mDock.dockShapeCut());
+        assertEquals(100, mDock.dockShapeHeightPx());
     }
 
     @Test
@@ -548,9 +438,8 @@ public class DockControllerTest {
 
     static class FakeHost implements DockController.Host {
         boolean prefs = true;
-        float share = Float.NaN;
-        @NonNull DockStyle design = DockStyle.LENS_BEADS;
-        @Nullable DockStyle terminalDesign;
+        /** Whether the Terminal page carries the Search field (Home never does here). */
+        boolean terminalField;
         @NonNull PageKind lastPage = PageKind.HOME;
         @NonNull PlaceLayout layout = HOME;
         @Nullable View surfaceHost;
@@ -576,11 +465,7 @@ public class DockControllerTest {
         boolean fieldWanted;
         boolean recomputeTrips;
         boolean floating;
-        boolean peekWanted;
-        boolean peekStands;
         float cornersPx = 26f * 2.625f;
-        int peekAsks;
-        int peekDresses;
         boolean stripLeads;
         int offDockGlassPasses;
         int insetRequests;
@@ -625,11 +510,6 @@ public class DockControllerTest {
         @NonNull @Override public PlaceLayout placeLayout() { return layout; }
         @NonNull @Override public DockRows dockRows() { return rows; }
         @Override public boolean floatingStyle() { return floating; }
-        @Override public boolean peekCardWanted() {
-            peekAsks++;
-            return peekWanted;
-        }
-        @Nullable @Override public PeekGlassGeometry.Card peekCard() { return null; }
         @Nullable @Override public com.termux.app.place.RestCards.HostLook hostLook() { return null; }
         @Override public float layoutCornersPx() { return cornersPx; }
         @Override public int stackLookPage() { return 7; }
@@ -651,16 +531,14 @@ public class DockControllerTest {
         @Nullable @Override public TermuxAppSharedPreferences preferences() { return prefsStore; }
         @Nullable @Override public PlaceLayoutStore placeLayoutStore() { return store; }
         @NonNull @Override public ResolvedArrangement arrangementOf(@NonNull PageRef page) {
-            return arranged(page.isHome() ? design : designOf(PageKind.TERMINAL), page);
+            return arranged(!page.isHome() && terminalField, page);
         }
         @NonNull @Override public ResolvedArrangement arrangementOf(@NonNull PageKind page) {
-            return arranged(designOf(page), arrangedPageOf(page));
+            return arranged(page == PageKind.TERMINAL && terminalField, arrangedPageOf(page));
         }
-        private DockStyle designOf(PageKind page) {
-            return page == PageKind.TERMINAL && terminalDesign != null ? terminalDesign : design;
-        }
-        private ResolvedArrangement arranged(DockStyle style, PageRef page) {
-            return ResolvedArrangement.of(HOME, LayoutStyle.DOCKED, style, false, false,
+        private ResolvedArrangement arranged(boolean searchField, PageRef page) {
+            return ResolvedArrangement.of(HOME, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY,
+                searchField, false,
                 PlaceOrientation.PORTRAIT, LayoutVariant.HOME, page);
         }
         @NonNull @Override public PageRef arrangedPageOf(@NonNull PageKind page) {
@@ -681,9 +559,7 @@ public class DockControllerTest {
         @Override public boolean committedSearchField() { return false; }
         @Override public boolean promptFieldWanted() { return fieldWanted; }
         @Override public float promptFieldReveal() { return 0f; }
-        @Override public float wallStripReveal() { return 0f; }
         @Override public float appliedPromptFieldReveal() { return 0f; }
-        @Override public float appliedWallStripReveal() { return 0f; }
         @Nullable @Override public PageKind drawerTileRowsPage() { return lastPage; }
         @Override public boolean isStatusBarCompact() { return false; }
         @NonNull @Override public PlaceLayout.Edge statusBarEdge() { return Edge.TOP; }
@@ -720,14 +596,11 @@ public class DockControllerTest {
         @Override public boolean isGlassTouchLightAllowed() { return true; }
         @Override public int resolveDockAccentColor() { return 0xFF3366CC; }
         @Nullable @Override public Drawable deckSlabOr(@Nullable Drawable glass) { return glass; }
-        @Override public float beadShare() { return share; }
         @NonNull @Override public SeamCrossing seam() { return seam; }
         @Nullable @Override public PageKind dockDesignTravelledTo() { return travelledTo; }
         @Override public void setDockDesignTravelledTo(@Nullable PageKind page) {
             travelledTo = page;
         }
-        @Override public void syncFrameBeadCut() { }
-        @Override public void onDockBeadsReplaced(@Nullable View host, boolean modeChanged) { }
         @Override public void syncDrawerTile() { }
         @Override public boolean updateAppLauncherBarHeight() {
             barHeightPasses++;
@@ -737,14 +610,8 @@ public class DockControllerTest {
             toolbarPasses++;
             return false;
         }
-        @Override public void syncWallStripFeed() { }
         @Override public boolean updateViewBottomMargin(int viewId, int marginBottom) { return false; }
         @Override public boolean syncPromptLineField(@NonNull DockLayout layout) { return false; }
-        @Override public boolean syncWallStripRow(@NonNull DockLayout layout) { return false; }
-        @Override public boolean dressPeekCard(@NonNull View surface) {
-            peekDresses++;
-            return peekStands;
-        }
         @Override public int azBarThicknessPx() { return 50; }
         @Override public int azBarHostMarginPx() { return 12; }
         @Override public boolean dockedStatusStripLeadsWith(@NonNull PlaceLayout layout,

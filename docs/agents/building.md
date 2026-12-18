@@ -24,8 +24,12 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
 - `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
 - `-Pghostty=true` on any of these builds the Fast terminal engine (libghostty-vt, pinned tarball,
   arm64-v8a and x86_64 only) and its tests' host library; it needs Zig 0.17 and the NDK. Without it
-  the APK has no library and Settings hides **Terminal engine**. CI's nightly `assembleStaging` and
-  the release workflow's `assembleRelease` pass it (`mlugg/setup-zig`), so drops carry the engine.
+  the APK has no library and Settings hides **Terminal engine**. A machine builds it by default with
+  `ghostty=true` in `~/.gradle/gradle.properties` (the developer's build machine has it); a
+  `-Pghostty=false` on the command line still leaves it out. Zig compiles the library once per
+  machine into `~/.cache/termux-launcher-ghostty`, and later builds only link it. CI's nightly
+  `assembleStaging` and the release workflow's `assembleRelease` pass it (`mlugg/setup-zig`), so
+  drops carry the engine.
 - The Wayland compositor host (`wayland-host/`, Rust, smithay) is part of every build by default:
   `libtlwayland.so` for arm64-v8a, x86_64 and armeabi-v7a, and `BuildConfig.WAYLAND_DISPLAY` true.
   `-Pwayland=false` turns it off: no Rust runs, the APK carries no library and Settings hides the
@@ -34,7 +38,9 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
   `ninja` and `bison`, and runs the script from `preBuild`, so tests and compiles on a machine
   without them want `-Pwayland=false`; the first build takes about ten minutes for libxkbcommon.
   CI's nightly and the release workflow install that toolchain (`dtolnay/rust-toolchain`, a cache
-  of cargo and `wayland-host/target`) and pass no flag. X11 Display stays the stored default.
+  of cargo and `wayland-host/target`) and pass no flag. Locally the library is built once and then
+  restored from Gradle's build cache (`buildWaylandHost` is cacheable), so a new worktree runs no
+  Rust until `wayland-host/` changes. X11 Display stays the stored default.
 - A `libtlwayland.so` tombstone: the build keeps an unstripped copy per ABI in
   `app/build/wayland/symbols/<abi>/`; symbolize with
   `$ANDROID_NDK_HOME/ndk-stack -sym app/build/wayland/symbols/<abi> -i tombstone.txt`.
@@ -49,7 +55,7 @@ the host's `ad -s pong install <apk>` sends the APK through the device-drops rou
 `scripts/pong-install.sh [commit ...]` is the whole pong round in one command: it refuses unless the
 named commits are in HEAD, builds, fails on a build error, installs through `ad`,
 confirms the phone's update time changed and restarts the phone's sshd. Use it instead of a
-hand-written chain.
+hand-written chain. `BUILD_TYPE=debug` builds and installs the debug APK instead of staging.
 
 `adb -s <serial> shell run-as <pkg> …` reads and edits the app's files on a debug or staging build.
 
@@ -59,16 +65,28 @@ Install on pong only when the developer asks. An asked-for install may go on in 
 while another app is in front; device testing (taps, screenshots, recordings) waits until the
 launcher is in front and the developer is not using the phone.
 
-1. **Day to day**, pong runs a **staging** or **diagnostic** build (staging plus a branch's
-   temporary logging commits, which are never merged), named `<versionName>+dev.<sha>` so
-   tlstore's `min-launcher` gating sees the same version string a release dev build shows.
+1. **Day to day**, pong runs a **staging** or **diagnostic** build (a branch's temporary logging
+   commits on top, which are never merged), named `<versionName>+dev.<sha>` so tlstore's
+   `min-launcher` gating sees the same version string a release dev build shows.
    A diagnostic build stays on pong: after a merge, build the next one on top rather than swapping
-   a clean build in.
+   a clean build in, until a cut, which wants the base itself as staging (below).
+   - **Diagnostic rounds may be debug builds** (`BUILD_TYPE=debug scripts/pong-install.sh`): debug
+     skips R8, about 80 s of a staging build's 100 s (the APK is about the same size, so the
+     upload is not shorter). Debug and staging share the test key and the package, so either
+     installs over the other with pong's data kept; About shows `+dev.<sha>.debug` on a debug one.
+   - **Before a cut, pong runs the cut's base as staging** (or release). Only a shrunk build shows a
+     hole in the R8 keep rules (1.0.0 shipped one), and staging became pong's build after an
+     update behaved on users' phones unlike the diagnostic builds pong had run. Merges need no
+     staging round: nothing reaches users before a cut, and `scripts/cut-prerelease.sh` reads
+     pong's version and stops `--publish` unless it is the base's commit, not debug
+     ([releasing](releasing.md)).
 2. The **release** build goes on only just before an update ships to users, as the final check of
    the candidate commit: `BUILD_TYPE=release DEVICE=<pong> scripts/dev-install.sh`. Never
    `adb install` a release APK by hand: a local release build has no ABI splits (one ~100 MB
    universal APK) and is unsigned unless the CI's `TERMUX_RELEASE_*` variables are set, which
-   fails as `INSTALL_PARSE_FAILED_NO_CERTIFICATES`.
+   fails as `INSTALL_PARSE_FAILED_NO_CERTIFICATES`. For a checker's emulator,
+   `BUILD_TYPE=release ABI=x86_64 DEVICE=none SIGNED_APK=<path> scripts/dev-install.sh` leaves a
+   signed APK at the path and installs nothing.
 3. A **shipped** build is the CI artifact from the GitHub release, installed through Obtainium.
    Only that exercises the real signing key, the ABI splits and the bootstrap download.
 

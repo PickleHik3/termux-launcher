@@ -40,7 +40,7 @@ public final class DockCellLayouts {
     public static DockLayout toUnits(@NonNull DockLayout layout, int cells) {
         List<DockRow> rows = new ArrayList<>(layout.rows().size());
         for (DockRow row : layout.rows()) rows.add(toUnits(row, cells));
-        return new DockLayout(rows, layout.steady());
+        return new DockLayout(rows, layout.steady(), layout.look());
     }
 
     /** {@code row}, standing on a line of {@code cells} cells, on units. */

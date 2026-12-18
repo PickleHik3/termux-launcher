@@ -137,7 +137,18 @@ public class SheetGlassTest {
         assertTrue("Prism: no Blur, no Opacity", SheetGlass.asksLive(0));
         assertTrue(SheetGlass.asksLive(99));
         assertFalse("an opaque glass shows nothing beneath", SheetGlass.asksLive(100));
-        assertFalse("the stored frame still needs a Blur", SheetGlass.samplesBackdrop(0, 0));
+    }
+
+    /**
+     * With no Live picture granted, Prism's bar and keyboard glass (no Blur, no Opacity) stand on
+     * the stored frame, which at 0 dp is the wallpaper itself: without it they drew only a rim.
+     */
+    @Test
+    public void aGlassWithNoBlurStandsOnTheWallpaperItself() {
+        assertTrue("Prism: no Blur, no Opacity", SheetGlass.samplesBackdrop(0, 0));
+        assertTrue(SheetGlass.samplesBackdrop(0, 99));
+        assertFalse("an opaque glass shows nothing beneath", SheetGlass.samplesBackdrop(0, 100));
+        assertFalse(SheetGlass.samplesBackdrop(12, 100));
     }
 
     /**
@@ -152,7 +163,7 @@ public class SheetGlassTest {
         String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
             java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(text.contains("boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);"));
-        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);"));
+        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);"));
         assertTrue(text.contains("return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }

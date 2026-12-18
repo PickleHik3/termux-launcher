@@ -326,6 +326,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (!term.isMouseTrackingActive() && !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             // Switched off, a tap is only a tap: the keyboard waits for its own key.
             if (isKeyboardTurnedOff()) return;
+            if (tapOnlyFocuses(e)) return;
             if (isInAppKeyboardEnabled()) {
                 showInAppKeyboardForTap();
                 return;
@@ -354,7 +355,16 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     @Override
     public void onMouseTrackingTap(MotionEvent e) {
-        if (isInAppKeyboardEnabled() && !isKeyboardTurnedOff()) showInAppKeyboardForTap();
+        if (isInAppKeyboardEnabled() && !isKeyboardTurnedOff() && !tapOnlyFocuses(e)) showInAppKeyboardForTap();
+    }
+
+    /**
+     * A tap that moved focus to another pane only focuses it: a keyboard you put away stays down
+     * until a tap on the pane now focused, or a pull-up. One still up is claimed as a tap claims it.
+     */
+    private boolean tapOnlyFocuses(@NonNull MotionEvent e) {
+        if (!mHost.touchMovedFocus(e.getDownTime())) return false;
+        return !(isInAppKeyboardEnabled() && mInAppKeyboardController.isHeadingUp());
     }
 
     private void showInAppKeyboardForTap() {
@@ -1109,9 +1119,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                                 mTermuxTerminalSessionActivityClient.switchToSession(false);
                                 return true;
                             case TermuxPropertyConstants.ACTION_SHORTCUT_RENAME_SESSION:
-                                if (mHost.isSplitPanesEnabled())
-                                    mHost.promptCurrentSessionRename();
-                                else
+                                if (!mHost.isSplitPanesEnabled())
                                     mTermuxTerminalSessionActivityClient.promptCurrentPaneRename();
                                 return true;
                         }

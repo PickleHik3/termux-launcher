@@ -61,7 +61,7 @@ same pane id the `/v1/panes` routes use) unless `--pane` names another. Over HTT
 
 `launcherctl agent install-hooks` merges five hooks into `~/.claude/settings.json`, creating the
 file if it is missing and leaving every hook already there alone. Run it once; it is safe to run
-again, and nothing installs hooks for you:
+again, and nothing installs hooks unless you ask (Save's **Set up resume** asks for you):
 
 | Claude Code event | Reported state |
 | --- | --- |
@@ -74,9 +74,10 @@ again, and nothing installs hooks for you:
 ## Resuming a conversation
 <!-- asked: how do I resume my agent conversation in a pane? | resume failed and my pane started a new conversation. | resume conversation -->
 
-The launcher no longer saves and resumes sessions. To continue a conversation, start the agent's own
-resume command in the pane (`claude --resume`, `codex resume` or `opencode --session <id>`). Each
-agent still tells the launcher its conversation id for the pane it runs in, with
+A saved Workspace, and the launcher's own panes after Android stops it, bring each agent back in
+the conversation it was in (`claude --resume`, `codex resume` or `opencode --session` with its id).
+When that conversation is gone the pane says so and starts the agent fresh. The id comes from the
+agent itself, which tells the launcher the conversation of the pane it runs in, with
 `POST /v1/panes/{id}/agent-session` and `{"agent":"claude","session_id":"..."}`:
 
 | Agent | How the id arrives |
@@ -85,8 +86,9 @@ agent still tells the launcher its conversation id for the pane it runs in, with
 | Codex | a `SessionStart` hook in `~/.codex/hooks.json` |
 | OpenCode | the plugin `~/.config/opencode/plugins/termux-launcher-session.js` |
 
-`launcherctl agent install-hooks` sets up all three without touching a hook or plugin you wrote.
-Codex skips a hook until you trust it once: open Codex and run `/hooks`.
+`launcherctl agent install-hooks` sets up all three without touching a hook or plugin you wrote;
+Save offers the same as **Set up resume** when a Workspace runs an agent without one. Codex skips a
+hook until you trust it once: open Codex and run `/hooks`.
 
 ## Adding a screen rule
 <!-- asked: how do I add a screen rule for my agent? | my agent screen rules are not matching properly. | add screen rule -->

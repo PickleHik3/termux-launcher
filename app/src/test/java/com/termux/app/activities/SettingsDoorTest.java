@@ -1,7 +1,6 @@
 package com.termux.app.activities;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -51,11 +50,4 @@ public class SettingsDoorTest {
         assertDoorFlags(withPlace);
     }
 
-    @Test
-    public void flagKeepsExistingFlagsAndReturnsTheSameIntent() {
-        Intent intent = new Intent().addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        assertEquals(intent, SettingsDoor.flag(intent));
-        assertTrue((intent.getFlags() & Intent.FLAG_ACTIVITY_NO_ANIMATION) != 0);
-        assertNotEquals(0, intent.getFlags() & SettingsDoor.FLAGS);
-    }
 }

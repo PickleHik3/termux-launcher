@@ -134,28 +134,6 @@ public class ControlBarAzRowTest {
             ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, ControlBarPlacement.Place.HOME, true), 0f);
     }
 
-    @Test public void theRowRidesWithTheBar() {
-        bar.setAzRow(row);
-
-        bar.ride(-120f);
-
-        assertEquals(bar.view().getTranslationY(), row.getTranslationY(), 0f);
-        assertEquals(-120f, row.getTranslationY(), 0f);
-    }
-
-    @Test public void theBarGrowsByTheLettersRow() {
-        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
-            float two = ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place, false);
-            assertEquals(two + ControlBarPlacement.AZ_ROW_DP,
-                ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place, true), 0f);
-            // Home's one row (the keyboard up) is its app row: the top row folds away (ControlBarFold).
-            float one = place == ControlBarPlacement.Place.HOME ? StatusPlacement.homeDockThicknessDp(false)
-                : ControlBarPlacement.ONE_ROW_DP;
-            assertEquals(one + ControlBarPlacement.AZ_ROW_DP,
-                ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place, true), 0f);
-        }
-    }
-
     /** On a side: a compact column at the bottom of its band, ending above the bar. */
     @Test public void aSideColumnIsGroupedTowardTheBottom() {
         float density = 2f;

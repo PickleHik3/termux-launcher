@@ -2,6 +2,8 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -196,6 +198,32 @@ public class WindowChipGlassWiringTest {
             0xFF345CA8, 0xFF345CA8, OnGlass.TARGET_BODY_TEXT);
     }
 
+    /**
+     * The bar's frost comes up and its glass lays the tint lighter: dropping the ink's answers, as
+     * the frost pass's report does, re-measures the chips on the bar's next draw.
+     */
+    @Test
+    public void aBarThatBecomesAChromeHoleReMeasuresItsChips() {
+        TerminalWindowBar bar = dressedBar();
+        bar.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY));
+        bar.layout(0, 0, 400, 80);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            Bitmap.createBitmap(400, 80, Bitmap.Config.ARGB_8888));
+        bar.draw(canvas);
+        WindowChipInk.Palette whole = bar.glassPalette();
+        assertNotNull(whole);
+
+        surfaces.barHole = true;
+        bar.draw(canvas);
+        assertSame("nothing told it: the chips keep what they had", whole, bar.glassPalette());
+        chrome.ink().invalidate();
+        bar.draw(canvas);
+        WindowChipInk.Palette lighter = bar.glassPalette();
+        assertNotNull(lighter);
+        assertNotEquals("measured again over the bar's own ground", whole.band, lighter.band);
+    }
+
     @NonNull
     private TerminalWindowBar dressedBar() {
         TerminalWindowBar bar = new TerminalWindowBar(context, null);
@@ -263,6 +291,14 @@ public class WindowChipGlassWiringTest {
         @Override public float dpToPx(float dp) { return dp; }
 
         @Override public int glassBaseColor() { return GLASS_LIGHT; }
+
+        /** The bar's glass lays the Workspaces' tint lighter, over this ground. */
+        boolean barHole;
+        int barGround = 0xCC000000;
+
+        @Override public boolean barIsChromeHole() { return barHole; }
+
+        @Override public int chromeGroundUnder(@NonNull Rect screenRect) { return barGround; }
 
         @Override public int accentColor() { return 0xFF345CA8; }
 

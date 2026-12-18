@@ -144,19 +144,6 @@ public class GlassPoseTest {
     }
 
     @Test
-    public void theTiltPointsAtTheEdgeGoingAway() {
-        float[] t = new float[2];
-        // The plank's rotationY > 0 takes the right edge away.
-        GlassPose.tiltVector(0f, 6f, t);
-        assertEquals((float) Math.sin(Math.toRadians(6f)), t[0], 1e-6f);
-        assertEquals(0f, t[1], 0f);
-        // The press rig's rotationX > 0 takes the top edge away.
-        GlassPose.tiltVector(6f, 0f, t);
-        assertEquals(0f, t[0], 0f);
-        assertTrue(t[1] < 0f);
-    }
-
-    @Test
     public void aTurnUnderTheRestOrAScaleNearOneIsExactlyRest() {
         float[] t = new float[2];
         GlassPose.tiltVector(0.02f, -0.03f, t);

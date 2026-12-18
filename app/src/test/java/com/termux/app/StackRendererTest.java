@@ -180,20 +180,6 @@ public class StackRendererTest {
         assertEquals(40f, mHost.getTranslationY(), 0f);
     }
 
-    @Test public void aLandingThatStandsTheLastFrameWroteNothing() {
-        FramePipeline frames = attached();
-        // The crossing's last frame already stands the rest; the landing puts back nothing.
-        mRenderer.setTravel(0f, 0f, 0f);
-        mRenderer.setSink(0f, 0f, 0f, 0f);
-        frames.flush("test");
-        mRenderer.onLanding();
-        mRenderer.setTravel(0f, 0f, 0f);
-        mRenderer.setSink(0f, 0f, 0f, 0f);
-        frames.flush("test");
-        assertEquals(0, Counters.countOf(FrameGuards.LANDING_WROTE));
-        assertEquals(0, Counters.countOf(FrameGuards.FOREIGN_WRITER));
-    }
-
     @Test public void aCrossingDrivenToFractionOneLeavesTheLandingNothingToWrite() {
         FramePipeline frames = attached();
         // Home to a pane with its keyboard up: the stack laid out for the keyboard, drawn

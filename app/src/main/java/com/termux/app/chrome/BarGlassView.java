@@ -34,6 +34,8 @@ public class BarGlassView extends View {
     @Nullable private WallpaperParallax mParallax;
     /** Prototype #283: the ground of the page beneath, drawn over the frost ({@link GlassGround}). */
     @Nullable private GroundUnderGlass mGround;
+    /** Whether the ground lays no Workspace tint, as base chrome ({@link #setGroundAsChrome}). */
+    private boolean mGroundAsChrome;
 
     public BarGlassView(@NonNull Context context) {
         this(context, null);
@@ -57,6 +59,27 @@ public class BarGlassView extends View {
         return "bar@" + Integer.toHexString(System.identityHashCode(this));
     }
 
+    /**
+     * Whether this glass is base chrome in the Floating style, a hole in the Workspaces' tint as
+     * the windows are ({@link WorkspaceGround#chromeAlpha}); false shows it whole (Docked's joined
+     * frame, the strip over a sheet in the Dock's material).
+     */
+    public void setGroundAsChrome(boolean chrome) {
+        if (chrome == mGroundAsChrome) return;
+        mGroundAsChrome = chrome;
+        if (mGround != null) mGround.setChrome(chrome);
+    }
+
+    /**
+     * Whether this glass lays no Workspace tint now: it is chrome and its frost, over which it
+     * draws the ground, is up. Without the frost the bar stands over the ground strip, a hole there
+     * only once its card is told ({@code GroundStripView#setChromeCard}). What the bar's ink reads
+     * ({@code Surfaces.barIsChromeHole}).
+     */
+    public boolean laysChromeGround() {
+        return GlassGround.ON && mGroundAsChrome && mFrostShown && mFrost != null;
+    }
+
     /** The wallpaper pan the frost follows; null for none. */
     public void setParallax(@Nullable WallpaperParallax parallax) {
         mParallax = parallax;
@@ -78,6 +101,18 @@ public class BarGlassView extends View {
     @Nullable
     public Drawable getFrost() {
         return mFrost;
+    }
+
+    /** {@link #setFrostBlurDp}, kept for a ground made at the next attach. */
+    private int mFrostBlurDp;
+
+    /**
+     * The frost's Blur: the ground over it draws a bare window's glass in its place only when that
+     * is no less blurred ({@link GroundUnderGlass#setOwnBlurDp}).
+     */
+    public void setFrostBlurDp(int blurDp) {
+        mFrostBlurDp = blurDp;
+        if (mGround != null) mGround.setOwnBlurDp(blurDp);
     }
 
     /** The filter the frost is drawn through, restated on the drawable now and on a new frost. */
@@ -129,6 +164,8 @@ public class BarGlassView extends View {
         mAim.attach();
         if (GlassGround.ON) {
             if (mGround == null) mGround = new GroundUnderGlass(this, elementName());
+            mGround.setChrome(mGroundAsChrome);
+            mGround.setOwnBlurDp(mFrostBlurDp);
             mGround.attach();
         }
     }

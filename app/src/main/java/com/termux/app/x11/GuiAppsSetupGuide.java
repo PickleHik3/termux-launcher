@@ -205,6 +205,55 @@ public final class GuiAppsSetupGuide {
         return null;
     }
 
+    /**
+     * The display the guide shows as chosen: the stored choice, or Wayland Display while none was
+     * ever stored (the recommended one, which the guide writes when its Install runs or a card is
+     * tapped). X11 Display in a build without the Wayland host.
+     */
+    @NonNull
+    public static com.termux.app.wayland.LinuxDisplayBackend chosenDisplay(
+        boolean waylandBuilt, boolean stored, @Nullable String value) {
+        if (!waylandBuilt) return com.termux.app.wayland.LinuxDisplayBackend.X11;
+        if (!stored) return com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+        return com.termux.app.wayland.LinuxDisplayBackend.resolve(value, true);
+    }
+
+    /** {@link #chosenDisplay(boolean, boolean, String)} read from the launcher's preferences. */
+    @NonNull
+    public static com.termux.app.wayland.LinuxDisplayBackend chosenDisplay(@NonNull Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
+        return chosenDisplay(com.termux.BuildConfig.WAYLAND_DISPLAY, displayStored(context),
+            launcher == null ? null : launcher.getLinuxDisplayBackend());
+    }
+
+    /** Whether a display choice was ever written (by the Display row or this guide). */
+    public static boolean displayStored(@NonNull Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
+        android.content.SharedPreferences store = launcher == null ? null : launcher.getSharedPreferences();
+        return store != null && store.contains(com.termux.shared.termux.settings.preferences
+            .TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND);
+    }
+
+    /**
+     * Stores {@code display} as the one Linux apps open under, as the Display row on the Linux apps
+     * page does (that row's change listener starts the Wayland socket for Wayland Display).
+     */
+    public static void chooseDisplay(@NonNull Context context,
+                                     @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
+        if (launcher == null) return;
+        boolean wayland = display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+        // Set up Linux apps is where the missing pieces get installed: its own change offers nothing.
+        if (!displayStored(context) || chosenDisplay(context) != display) LinuxAppsMissingOffer.quietNextChange();
+        launcher.setLinuxDisplayBackend(wayland
+            ? com.termux.app.wayland.LinuxDisplayBackend.VALUE_WAYLAND
+            : com.termux.app.wayland.LinuxDisplayBackend.VALUE_X11);
+        com.termux.app.wayland.WaylandAppRunner.shared(context).setWaylandChosen(wayland);
+    }
+
     /** The command for what is picked, or null when the edition builds none (nix). */
     @Nullable
     public static String command(@NonNull SharedPreferences prefs, @NonNull AppEdition edition) {
@@ -274,6 +323,18 @@ public final class GuiAppsSetupGuide {
             case ARCH: return context.getString(R.string.settings_gui_apps_distro_arch);
             default: return context.getString(R.string.settings_gui_apps_distro_debian);
         }
+    }
+
+    /**
+     * Whether a finished set-up lacks {@code missing} on the display Linux apps open in now: the
+     * case the row, the display switch and a desktop offer Install what's missing for. Before
+     * set-up has run there is nothing to offer, since the guide installs for the display chosen
+     * then. File work ({@link #finished}); off the main thread.
+     */
+    public static boolean lacksPieces(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                      @Nullable LinuxAppsNeeds.Missing missing) {
+        return missing != null && !missing.isEmpty() && !GuiAppsSetup.routesFor(edition).isEmpty()
+            && finished(prefs, edition);
     }
 
     /**

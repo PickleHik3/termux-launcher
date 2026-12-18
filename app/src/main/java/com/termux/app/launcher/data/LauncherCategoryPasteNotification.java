@@ -113,11 +113,17 @@ public final class LauncherCategoryPasteNotification {
         notify(app, builder);
     }
 
+    /** Where a tap on the paste notification goes: Settings. */
+    @NonNull
+    public static PendingIntent settingsTap(@NonNull Context context) {
+        return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.CATEGORY_PASTE.code(),
+            com.termux.app.activities.SettingsDoor.plain(context),
+            PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+    }
+
     @NonNull
     private static NotificationCompat.Builder base(@NonNull Context context) {
-        Intent settingsIntent = com.termux.app.activities.SettingsDoor.plain(context);
-        PendingIntent contentIntent = PendingIntent.getActivity(context, 0, settingsIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+        PendingIntent contentIntent = settingsTap(context);
         return new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentIntent(contentIntent)

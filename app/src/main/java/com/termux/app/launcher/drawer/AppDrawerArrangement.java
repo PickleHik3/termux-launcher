@@ -8,18 +8,23 @@ import androidx.annotation.NonNull;
  * position are the two choices Settings still leaves to the user. The controller reads them
  * (once per open and on a reload); what each choice means for the chrome is decided only here.
  *
- * <p>Search at the bottom is Trmx's capsule: the search field and, where the type has one, the
- * Apps / Categories switch in one capsule at the sheet's floor. Search at the top is the stack: the
- * switch (Default only) and under it the search bar, the list under both. The switch always moves
- * with the search bar.
+ * <p>The search is Trmx's capsule wherever it stands: the search field and, where the type has
+ * one, the Apps / Categories switch in one row, at the sheet's floor or at its top. A search's
+ * results show as the grid under the capsule at the bottom and as the categories search's rows
+ * (icon, name and category) under it on top.
  */
 final class AppDrawerArrangement {
 
     private AppDrawerArrangement() {}
 
-    /** The switch stands with the search: in the capsule at the bottom, in the stack on top. */
-    static boolean switchAtBottom(boolean searchAtBottom) {
-        return searchAtBottom;
+    /** The search and the switch stand in one capsule, at the bottom and on top alike. */
+    static boolean capsule() {
+        return true;
+    }
+
+    /** A search shows the categories search's rows (on top), else the grid (at the bottom). */
+    static boolean searchShowsRows(boolean searchAtBottom) {
+        return !searchAtBottom;
     }
 
     /**

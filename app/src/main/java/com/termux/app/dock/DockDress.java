@@ -30,7 +30,7 @@ import com.termux.app.place.ResolvedArrangement;
 final class DockDress {
 
     @NonNull private final DockController.Host mHost;
-    /** The controller this stands behind: the beads' listeners follow a re-dress. */
+    /** The controller this stands behind. */
     @NonNull private final DockController mDock;
 
     DockDress(@NonNull DockController.Host host, @NonNull DockController dock) {
@@ -63,11 +63,6 @@ final class DockDress {
     /** Where the ease stands for the Search field, 0..1; read only while one runs. */
     float promptFieldEaseValue() {
         return mPromptFieldEaseValue;
-    }
-
-    /** Where the ease stands for the Wall strip's row, 0..1; read only while one runs. */
-    float wallStripEaseValue() {
-        return mWallStripEaseValue;
     }
 
     private int getDockBaseToolbarHeightPx() {
@@ -110,18 +105,16 @@ final class DockDress {
             .baseToolbarHeightPx(getDockBaseToolbarHeightPx())
             .landscape(orientation == PlaceOrientation.LANDSCAPE)
             .pinnedSlotCount(dockSlotCount(metrics))
-            // The Search field under the apps row and the Wall strip's row over it: all of each
-            // while the page's layout turns it on, between while a toggle, the palette or a slide
-            // across the seam eases the slab.
+            // The Search field under the apps row: all of it while the page's layout turns it on,
+            // between while a toggle, the palette or a slide across the seam eases the slab.
             .fieldReveal(mHost.promptFieldReveal())
-            .stripReveal(mHost.wallStripReveal())
             .squeezePx(mDockSqueezePx)
             .build();
     }
 
     /**
      * {@code page}'s half: its resolved arrangement (layout, Style, Dock design and Search field),
-     * and the Corners, Margin, dock size and Wall strip height of the layout it wears. Before the
+     * and the Corners, Margin and dock size of the layout it wears. Before the
      * preferences are read, a default half standing in {@code fallbackLayout}.
      */
     @NonNull
@@ -152,7 +145,6 @@ final class DockDress {
         PlaceLayoutStore sizes = store.forVariant(variant);
         com.termux.app.place.WallShape shape = store.shape(home);
         float scale = sizes.dockHeightScale(orientation);
-        int stripDp = sizes.wallStripHeightDp(orientation);
         // The one icon size, and the Home grid the dock's side insets follow (spec §8a).
         // The step drawn: the user's choice, capped by what the pinned apps fit at.
         int iconDp = mHost.drawnIconSize(store).dp;
@@ -165,7 +157,7 @@ final class DockDress {
         if (last != null && last.arrangement == arrangement
             && Float.compare(last.dockHeightScale, scale) == 0
             && last.marginDp == shape.marginDp && last.cornersDp == shape.cornersDp
-            && last.wallStripHeightDp == stripDp && last.iconDp == iconDp
+            && last.iconDp == iconDp
             && Float.compare(last.gridEdgeDp, gridEdgeDp) == 0
             && last.gridColumns == gridColumns) return last;
         com.termux.app.dock.DockGeometry.Half half =
@@ -173,7 +165,6 @@ final class DockDress {
                 .dockHeightScale(scale)
                 .marginDp(shape.marginDp)
                 .cornersDp(shape.cornersDp)
-                .wallStripHeightDp(stripDp)
                 .iconDp(iconDp)
                 .grid(gridEdgeDp, gridColumns)
                 .build();
@@ -216,43 +207,38 @@ final class DockDress {
      */
     @NonNull
     private com.termux.app.dock.DockSurfaceSpec dockSurfaceSpec() {
-        return com.termux.app.dock.DockSurfaceSpec.forStyle(committedDockDesign());
+        return com.termux.app.dock.DockSurfaceSpec.GLASS_TRAY;
     }
 
     /**
      * The design the dock's rows on screen wear, for the readers of its dressing — the slab's glass
-     * program, its contact shadow, the beads. Dock rows decides it
+     * program, its contact shadow. Dock rows decides it
      * ({@link com.termux.app.dock.DockRows#wornSurface}): while a crossing stands, the applied
      * layout's, measured for the half whose rows the frame shows; at rest the committed half's
      * dress, so a design just picked in the Layout editor is worn before the pass that lays it out.
      */
     @NonNull
     com.termux.app.dock.DockSurfaceSpec shownDockSurfaceSpec() {
-        return mHost.dockRows().wornSurface(dockSurfaceSpec(), mHost.seam().committedDesign() != null);
+        return dockSurfaceSpec();
     }
 
-    /** The slab the Terminal's card wears: its page's design's, with no Peek card standing. */
+    /** The slab the Terminal's card wears: the one design's. */
     @NonNull
     com.termux.app.dock.DockSurfaceSpec terminalSlabSpec() {
-        return dockSurfaceSpec(com.termux.app.page.PageKind.TERMINAL).forCard(null);
+        return com.termux.app.dock.DockSurfaceSpec.GLASS_TRAY;
     }
 
-    /** The slab the dock wears on {@code page}: its Dock design's. */
-    @NonNull
-    private com.termux.app.dock.DockSurfaceSpec dockSurfaceSpec(
-            @NonNull com.termux.app.page.PageKind page) {
-        return com.termux.app.dock.DockSurfaceSpec.forStyle(wornDockDesign(page));
-    }
-
-    /**
-     * The Dock design {@code page}'s slab wears (WornDockDesign): its layout's, or none where
-     * that layout shows no apps row. The stored pick stays as it is.
-     */
+    /** The Dock's one design, the Glass tray. */
     @NonNull
     com.termux.app.dock.DockStyle wornDockDesign(
             @NonNull com.termux.app.page.PageKind page) {
-        ResolvedArrangement arranged = mHost.arrangementOf(page);
-        return com.termux.app.dock.WornDockDesign.of(arranged.design(), arranged.layout());
+        return com.termux.app.dock.DockStyle.GLASS_TRAY;
+    }
+
+    /** The Dock's one design, the Glass tray. */
+    @NonNull
+    com.termux.app.dock.DockStyle committedDockDesign() {
+        return com.termux.app.dock.DockStyle.GLASS_TRAY;
     }
 
     /**
@@ -267,7 +253,7 @@ final class DockDress {
         // A slide in dressed the slab for this page on its first frame: it already wears it.
         boolean travelled = mHost.dockDesignTravelledTo() == to;
         if (travelled) mHost.setDockDesignTravelledTo(null);
-        boolean sameDress = !travelled && dockSurfaceSpec(from).equals(dockSurfaceSpec(to))
+        boolean sameDress = !travelled
             && mHost.arrangementOf(from).searchField() == mHost.arrangementOf(to).searchField()
             && mHost.arrangementOf(from).drawerTile() == mHost.arrangementOf(to).drawerTile();
         // The commit's place pass dressed the dock for these very inputs already, with no ease
@@ -331,7 +317,6 @@ final class DockDress {
         if (!mHost.hasPreferences() || mHost.chrome() == null) return;
         Trace.beginSection("Dock.restyle");
         try {
-            mDock.syncDockBeadsListeners();
             // The Drawer tile comes and goes with the page's toggle.
             mHost.syncDrawerTile();
             // The glass is re-cut even where the geometry did not move: its features are the
@@ -339,8 +324,6 @@ final class DockDress {
             mHost.chrome().ledger().markDirty(SurfaceDirtyLedger.Backdrop.ACCESSORY);
             mHost.updateAppLauncherBarHeight();
             mHost.setTerminalToolbarHeight(true);
-            // The Wall strip's row, laid out by the pass above, takes the Terminal's windows.
-            mHost.syncWallStripFeed();
             mHost.chrome().requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
                 | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
             // Inside a landing's commit, what it was dressed for, read once it is dressed.
@@ -371,42 +354,15 @@ final class DockDress {
     private static final long PROMPT_FIELD_EASE_MS = 240L;
 
     /**
-     * A style switch easing the slab's bands in or out (the Search field under the row,
-     * the Wall strip's row over it, both at once where one style trades for the other); null at
+     * A style switch easing the slab's bands in or out (the Search field under the row); null at
      * rest.
      */
     @Nullable private android.animation.ValueAnimator mPromptFieldEase;
     /** Where that ease stands now, 0..1 of the field. */
     private float mPromptFieldEaseValue;
-    /** Where it stands for the Wall strip's row, 0..1 of the row. */
-    private float mWallStripEaseValue;
 
     /**
-     * How much of a band only {@code design} carries (the Wall strip's row) the dock is laid
-     * out with: all of it resting on a page whose dock wears the design,
-     * none on one whose dock does not, and between, while a slide crosses the seam toward a half
-     * of the other kind, the share of the way to the half that wears it ({@code
-     * TermuxActivity#syncSeamBandShare}), so the slab eases with the page rather than stepping at the settle.
-     * Halves that wear the same design keep the band whole, or without it, all the way across.
-     */
-    float dockBandShare(@NonNull com.termux.app.dock.DockStyle design) {
-        return mHost.seam().designShare(design, committedDockDesign() == design ? 1f : 0f);
-    }
-
-    /**
-     * The committed page's Dock design: the one read when the slide reached the seam while one
-     * crosses it (SeamCrossing), so its frames read no store, else the dress's. A pictured dip's
-     * stack is the other half's from its first frame, and wears that half's design
-     * (SeamCrossing#stackDesign).
-     */
-    @NonNull
-    com.termux.app.dock.DockStyle committedDockDesign() {
-        com.termux.app.dock.DockStyle travelling = mHost.seam().stackDesign();
-        return travelling != null ? travelling : wornDockDesign(mHost.lastWallPage());
-    }
-
-    /**
-     * A Dock design was picked: where the Search field or the Wall strip's row comes or goes
+     * The Search field was turned on or off: where it comes or goes
      * on a dock in view, the slab eases from what it shows now to its new height, before any pass
      * lays the new style out, on either half. Anywhere else (the dock not laid out yet, reduced
      * motion) the passes land it at once.
@@ -414,12 +370,9 @@ final class DockDress {
     boolean beginDockBandEase() {
         cancelDockBandEase();
         if (!mHost.hasPreferences() || mHost.chrome() == null) return false;
-        com.termux.app.dock.DockSurfaceSpec spec = dockSurfaceSpec();
         float target = mHost.promptFieldWanted() ? 1f : 0f;
         float from = mHost.appliedPromptFieldReveal();
-        float wallTarget = spec.wallStrip ? 1f : 0f;
-        float wallFrom = mHost.appliedWallStripReveal();
-        if ((from == target && wallFrom == wallTarget) || mHost.isReducedMotionEnabled()) return false;
+        if (from == target || mHost.isReducedMotionEnabled()) return false;
         View stack = mHost.findViewById(R.id.accessory_stack_container);
         View rowHost = mHost.findViewById(appsRow(SideRowViews.Part.BOTTOM_HOST));
         if (stack == null || rowHost == null || !mHost.dockRows().stackShown()
@@ -427,13 +380,12 @@ final class DockDress {
             || rowHost.getParent() != mHost.findViewById(R.id.accessory_row_stack)) return false;
         android.animation.ValueAnimator ease = android.animation.ValueAnimator.ofFloat(0f, 1f);
         ease.setDuration(Math.round(PROMPT_FIELD_EASE_MS
-            * Math.max(Math.abs(target - from), Math.abs(wallTarget - wallFrom))));
+            * Math.abs(target - from)));
         ease.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
         ease.addUpdateListener(animator -> {
             if (mPromptFieldEase != animator) return;
             float t = (float) animator.getAnimatedValue();
             mPromptFieldEaseValue = from + (target - from) * t;
-            mWallStripEaseValue = wallFrom + (wallTarget - wallFrom) * t;
             // One dock pass, and the glass re-cut on the same frame when the slab moved.
             if (mHost.setTerminalToolbarHeight(false))
                 mHost.chrome().requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
@@ -454,7 +406,6 @@ final class DockDress {
             }
         });
         mPromptFieldEaseValue = from;
-        mWallStripEaseValue = wallFrom;
         mPromptFieldEase = ease;
         ease.start();
         return true;
@@ -588,7 +539,6 @@ final class DockDress {
         moved |= mHost.updateViewBottomMargin(appsRow(SideRowViews.Part.ROW), 0);
         moved |= applyDockRowHorizontalInsets(layout);
         moved |= mHost.syncPromptLineField(layout);
-        moved |= mHost.syncWallStripRow(layout);
         // The row is told its sizes here and nowhere else: its band, the icon one slot draws and
         // the rail's, in one hand-over.
         DockLayout applied = mAppliedAppsLayout;
@@ -648,12 +598,9 @@ final class DockDress {
         int appsBottomPadding = ticksLeadDockRow
             ? appsLayout.appsBottomPaddingPx : appsLayout.appsRowPaddingBesideTicksPx();
         // The apps row's inset, trimmed from the content inset so its space-between icons line up
-        // with the A–Z row's letters, and narrowed under Lens beads so the end beads stand clear
-        // of the screen's edges (DockLayoutPolicy.appsRowSideInsetPx); the Search field's capsule
-        // under the beads is as wide as this.
+        // with the A–Z row's letters, (DockLayoutPolicy.appsRowSideInsetPx).
         int appsContentInset = appsLayout.appsRowSideInsetPx();
-        // What a bead covers in those narrower slots is in the slot's icon itself
-        // (DockLayout#slotIconPx), which applyDockLayout hands the row.
+        // The icon one slot draws is DockLayout#slotIconPx, which applyDockLayout hands the row.
 
         // The find strip is dock furniture: it spans exactly the dock's own width, whichever style
         // is set, so it reads as the bar's top edge rather than as a floating panel.

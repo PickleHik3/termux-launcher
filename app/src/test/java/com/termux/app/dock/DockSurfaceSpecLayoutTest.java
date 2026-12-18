@@ -92,16 +92,8 @@ public class DockSurfaceSpecLayoutTest {
     @Test
     public void eachDesignHasItsSpec() {
         assertSame(DockSurfaceSpec.GLASS_TRAY, DockSurfaceSpec.forStyle(DockStyle.GLASS_TRAY));
-        assertSame(DockSurfaceSpec.LENS_BEADS, DockSurfaceSpec.forStyle(DockStyle.LENS_BEADS));
-        assertSame(DockSurfaceSpec.WALL_STRIP, DockSurfaceSpec.forStyle(DockStyle.WALL_STRIP));
         assertSame(DockSurfaceSpec.GLASS_TRAY, DockSurfaceSpec.forStyle(null));
-        assertTrue(DockSurfaceSpec.LENS_BEADS.beads);
-        assertFalse(DockSurfaceSpec.GLASS_TRAY.beads);
-        assertFalse(DockSurfaceSpec.PLAIN.beads);
-        assertTrue(DockSurfaceSpec.LENS_BEADS.wearsGlassFeatures());
-        assertTrue(DockSurfaceSpec.LENS_BEADS.contactShadow);
-        assertTrue("a bead's band is tighter than the tray's",
-            DockSurfaceSpec.LENS_BEADS.softRimDp < DockSurfaceSpec.GLASS_TRAY.softRimDp);
+        assertTrue(DockSurfaceSpec.GLASS_TRAY.contactShadow);
     }
 
     /** The Prompt line is the Search field now (#96): a stray stored one draws the tray. */
@@ -116,66 +108,6 @@ public class DockSurfaceSpecLayoutTest {
         assertSame(DockSurfaceSpec.GLASS_TRAY, DockSurfaceSpec.forStyle(DockStyle.TASKBAR));
     }
 
-    @Test
-    public void theWallStripIsTheTraysGlassWithTheRow() {
-        assertSame(DockSurfaceSpec.WALL_STRIP, DockSurfaceSpec.forStyle(DockStyle.WALL_STRIP));
-        DockSurfaceSpec wall = DockSurfaceSpec.WALL_STRIP;
-        DockSurfaceSpec tray = DockSurfaceSpec.GLASS_TRAY;
-        assertTrue(wall.wallStrip);
-        for (DockSurfaceSpec other : new DockSurfaceSpec[] {DockSurfaceSpec.PLAIN, tray,
-                DockSurfaceSpec.LENS_BEADS}) {
-            assertFalse(other.name, other.wallStrip);
-        }
-        assertFalse("one slab, never beads", wall.beads);
-        assertEquals(tray.dashesAboveSlab, wall.dashesAboveSlab);
-        assertEquals(tray.softRimDp, wall.softRimDp, 0f);
-        assertEquals(tray.shelf, wall.shelf, 0f);
-        assertTrue(wall.contactShadow);
-    }
-
-    @Test
-    public void onlyLensBeadsInsetTheRowMore() {
-        for (boolean capsule : new boolean[] {false, true}) {
-            DockLayout beads = DockLayoutPolicy.compute(inputs(capsule, true, true, 2.18f)
-                .surface(DockSurfaceSpec.LENS_BEADS).build());
-            assertEquals(LensBeadGeometry.rowSideInsetPx(DENSITY), beads.appsRowExtraSideInsetPx());
-            assertEquals(Math.round(9f * DENSITY), beads.appsRowExtraSideInsetPx());
-            for (DockSurfaceSpec other : new DockSurfaceSpec[] {DockSurfaceSpec.PLAIN,
-                    DockSurfaceSpec.GLASS_TRAY}) {
-                DockLayout layout = DockLayoutPolicy.compute(inputs(capsule, true, true, 2.18f)
-                    .surface(other).promptFieldReveal(1f).build());
-                assertEquals(other.name, 0, layout.appsRowExtraSideInsetPx());
-            }
-        }
-    }
-
-
-    @Test
-    public void theBeadsStandOnTheTraysRowGeometry() throws IllegalAccessException {
-        // The beads change the glass, not the row: dashes above, equal air, the same icon.
-        for (boolean capsule : new boolean[] {false, true}) {
-            for (boolean alone : new boolean[] {false, true}) {
-                for (boolean next : new boolean[] {false, true}) {
-                    for (int preset = 0; preset < DockLayoutPolicy.sizePresetCount(); preset++) {
-                        float scale = DockLayoutPolicy.sizePreset(preset);
-                        DockLayout tray = DockLayoutPolicy.compute(inputs(capsule, alone, next, scale)
-                            .surface(DockSurfaceSpec.GLASS_TRAY).build());
-                        DockLayout beads = DockLayoutPolicy.compute(inputs(capsule, alone, next, scale)
-                            .surface(DockSurfaceSpec.LENS_BEADS).build());
-                        String what = "capsule=" + capsule + " alone=" + alone + " next="
-                            + next + " preset=" + preset;
-                        // The row's side inset is the one number the beads move: they narrow its
-                        // slots so the end beads clear the screen's edges (#135 measures the
-                        // row's width with it).
-                        assertSameGeometry(what, tray, beads, "appsRowEdgeInsetPx");
-                        assertEquals(what, beads.appsRowSideInsetPx(), beads.appsRowEdgeInsetPx);
-                        assertEquals(what, tray.appsRowSideInsetPx(), tray.appsRowEdgeInsetPx);
-                        assertSame(DockSurfaceSpec.LENS_BEADS, beads.surface);
-                    }
-                }
-            }
-        }
-    }
 
     @Test
     public void theTrayKeepsEqualAirAboveAndBelowTheIcons() {
@@ -225,11 +157,9 @@ public class DockSurfaceSpecLayoutTest {
     @Test
     public void theDashesKeepTheirAirOverTheSlabOnEveryKind() {
         // The capsules are centred in their band, so the band's own air under them plus what the
-        // slab starts below the band is the gap to the slab's top edge (the icons' own air where
-        // no edge stands, Peek and Beads). It is PageTickStrip.SURFACE_AIR_DP on every surface,
+        // slab starts below the band is the gap to the slab's top edge . It is PageTickStrip.SURFACE_AIR_DP on every surface,
         // with and without a lone row, to the pixel.
-        DockSurfaceSpec[] kinds = {DockSurfaceSpec.GLASS_TRAY, DockSurfaceSpec.WALL_STRIP,
-            DockSurfaceSpec.PEEK_GLASS, DockSurfaceSpec.LENS_BEADS};
+        DockSurfaceSpec[] kinds = {DockSurfaceSpec.GLASS_TRAY};
         for (DockSurfaceSpec kind : kinds) {
             for (boolean alone : new boolean[] {false, true}) {
                 DockLayout l = DockLayoutPolicy.compute(inputs(true, alone, true,

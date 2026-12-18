@@ -180,6 +180,36 @@ public class PaneLookSettingsTest {
         assertEquals("the pin runs once", 6, look.gapDp());
     }
 
+    /** 2026-12-16: a new install's single windows go bare; an upgrade keeps them framed, once. */
+    @Test public void aFreshInstallBaresASinglePaneAndAnUpgradeKeepsItFramed() {
+        android.content.SharedPreferences raw = prefs.getSharedPreferences();
+        PaneLookPin.run(raw, true);
+        assertFalse("a new install: bare", look.frameSinglePane());
+        assertFalse(raw.contains("terl_windows_frame_single_pane"));
+
+        raw.edit().clear().putBoolean("used", true).commit();
+        PaneLookPin.run(raw, false);
+        assertTrue("an upgrade: framed, as it looked", look.frameSinglePane());
+        prefs.setTrmxWindowsFrameSinglePane(false);
+        PaneLookPin.run(raw, false);
+        assertFalse("the pin runs once", look.frameSinglePane());
+
+        raw.edit().clear().putBoolean("terl_windows_frame_single_pane", false).commit();
+        PaneLookPin.run(raw, false);
+        assertFalse("an upgrade that already chose keeps its choice", look.frameSinglePane());
+    }
+
+    @Test public void theTitleBarCanBeOff() {
+        prefs.setTrmxWindowsTitleBar("off");
+        assertTrue(look.titleBarOff());
+        assertFalse(look.titleBarAtBottom());
+        String off = PaneLook.fingerprint(look);
+        prefs.setTrmxWindowsTitleBar("top");
+        assertFalse(look.titleBarOff());
+        assertFalse("turning it off restyles the panes", off.equals(PaneLook.fingerprint(look)));
+        assertTrue(PaneLookSettings.readsKey("terl_windows_frame_single_pane"));
+    }
+
     @Test public void anUpgradeKeepsAStoredGapAndTheGlobalDefaultCorners() {
         android.content.SharedPreferences raw = prefs.getSharedPreferences();
         raw.edit().clear().putInt("terl_windows_gap", 12).putBoolean("used", true).commit();

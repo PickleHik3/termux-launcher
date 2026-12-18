@@ -64,27 +64,6 @@ public class ControlBarTest {
         assertEquals(2, view.pinnedAppCount());
     }
 
-    /**
-     * Review P1, 12-13: the drawer's pull hides the bar from its first frame without a layout, and
-     * the sheet behind the keyboard has to go with it on that frame, or the keyboard stands bare
-     * under the drawer's sheet. The bar tells its layout as it shows or hides; the keyboard hears
-     * the sheet come and go once each.
-     */
-    @Test public void theBarHidingUnderTheDrawerTellsTheSheetOnThatFrame() {
-        int[] shown = {0};
-        bar.setOnShownChanged(() -> shown[0]++);
-        bar.setUnderSheet(true);
-        assertEquals("hidden under the drawer's sheet", 1, shown[0]);
-        bar.setUnderSheet(false);
-        assertEquals("back", 2, shown[0]);
-
-        bar.setOnSheetBehindKeyboardChanged(() -> calls.add("sheet " + bar.sheetBehindKeyboard()));
-        bar.setSheetBehindKeyboard(true);
-        bar.setSheetBehindKeyboard(true);
-        bar.setSheetBehindKeyboard(false);
-        assertEquals(Arrays.asList("sheet true", "sheet false"), calls);
-    }
-
     /** Review P3, 11-28: with no pin waiting for it, the catalogue keeps loading lazily. */
     @Test public void withNoPinWaitingTheCatalogueIsNotLoadedForTheBar() {
         List<Runnable> loads = new ArrayList<>();
@@ -102,20 +81,6 @@ public class ControlBarTest {
         up.recycle();
     }
 
-    @Test public void mouseModeIsOnlyThePaneInFronts() {
-        bar.onTool(ControlBarTool.MOUSE_MODE);
-        assertEquals(Collections.singletonList("desktop mouse"), calls);
-    }
-
-    @Test public void splitNewTerminalAndSearchGoWhereTheyBelong() {
-        bar.onTool(ControlBarTool.SPLIT);
-        bar.onTool(ControlBarTool.NEW_TERMINAL);
-        bar.onTool(ControlBarTool.SEARCH);
-        bar.onTool(ControlBarTool.WINDOW_MENU);
-        bar.onTool(ControlBarTool.NAVIGATION);
-        assertEquals(Arrays.asList("split", "new terminal", "search"), calls);
-    }
-
     @Test public void theKeyboardGoesToThePaneInFrontFirstThenTheKeyboardKey() {
         bar.setKeyboardToggle(() -> calls.add("keyboard key"));
         // A shell: the pane does not take it, the keyboard key's toggle runs.
@@ -126,11 +91,6 @@ public class ControlBarTest {
         frontTakesKeyboard = true;
         bar.onTool(ControlBarTool.KEYBOARD);
         assertEquals(Collections.singletonList("desktop keyboard"), calls);
-    }
-
-    @Test public void theWorkspaceMenusSaveRowAsksTheDesktopToSave() {
-        bar.onSaveChosen();
-        assertEquals(Collections.singletonList("save"), calls);
     }
 
     @Test public void aHoldOnHomesBadgeOpensNoMenu() {
@@ -151,11 +111,6 @@ public class ControlBarTest {
         bar.onMark(0);
         bar.onMark(1);
         assertEquals(Arrays.asList("ai", "home 0"), calls);
-    }
-
-    @Test public void holdingTheBarOpensOverview() {
-        bar.onBarHeld();
-        assertEquals(Collections.singletonList("overview"), calls);
     }
 
     @NonNull private Place front = Place.workspace(1);
@@ -389,5 +344,26 @@ public class ControlBarTest {
         org.junit.Assert.assertFalse("a one-line column is no History", bar.wantsHistoryForTest());
         bar.setForm(ControlBarForm.TWO_ROWS);
         org.junit.Assert.assertTrue("back on a row", bar.wantsHistoryForTest());
+    }
+
+    /**
+     * Review P1, 12-13: the drawer's pull hides the bar from its first frame without a layout, and
+     * the sheet behind the keyboard has to go with it on that frame, or the keyboard stands bare
+     * under the drawer's sheet. The bar tells its layout as it shows or hides; the keyboard hears
+     * the sheet come and go once each.
+     */
+    @Test public void theBarHidingUnderTheDrawerTellsTheSheetOnThatFrame() {
+        int[] shown = {0};
+        bar.setOnShownChanged(() -> shown[0]++);
+        bar.setUnderSheet(true);
+        assertEquals("hidden under the drawer's sheet", 1, shown[0]);
+        bar.setUnderSheet(false);
+        assertEquals("back", 2, shown[0]);
+
+        bar.setOnSheetBehindKeyboardChanged(() -> calls.add("sheet " + bar.sheetBehindKeyboard()));
+        bar.setSheetBehindKeyboard(true);
+        bar.setSheetBehindKeyboard(true);
+        bar.setSheetBehindKeyboard(false);
+        assertEquals(Arrays.asList("sheet true", "sheet false"), calls);
     }
 }

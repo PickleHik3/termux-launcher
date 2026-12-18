@@ -60,6 +60,16 @@ public final class DockGrid {
     @Nullable private final float[] mFrom;
     /** Each cell's length, beside {@link #mFrom}. */
     @Nullable private final float[] mSize;
+    /**
+     * A grid with a gap across it ({@link #holed}): the cells before {@link #mSplit} in {@link
+     * #mBefore}, the rest in {@link #mAfter}; null and -1 for a grid without one.
+     */
+    @Nullable private final DockGrid mBefore;
+    @Nullable private final DockGrid mAfter;
+    private final int mSplit;
+    private final float mEnd;
+    private final float mGapFrom;
+    private final float mGapTo;
 
     /**
      * @param start the row's start along its axis, px
@@ -75,6 +85,12 @@ public final class DockGrid {
         mCellSize = cells < 1 ? 0f : Math.max(0f, (axis - mGap * (cells - 1)) / cells);
         mFrom = null;
         mSize = null;
+        mBefore = null;
+        mAfter = null;
+        mSplit = -1;
+        mEnd = end;
+        mGapFrom = end;
+        mGapTo = end;
     }
 
     private DockGrid(float start, float gap, float cellSize, @NonNull float[] from, @NonNull float[] size) {
@@ -83,6 +99,64 @@ public final class DockGrid {
         mCellSize = cellSize;
         mFrom = from;
         mSize = size;
+        mBefore = null;
+        mAfter = null;
+        mSplit = -1;
+        mEnd = from.length == 0 ? start : from[from.length - 1] + size[size.length - 1];
+        mGapFrom = mEnd;
+        mGapTo = mEnd;
+    }
+
+    private DockGrid(float start, float end, float gapFrom, float gapTo, int split,
+                     @NonNull DockGrid before, @NonNull DockGrid after) {
+        mStart = start;
+        mGap = before.mGap;
+        mCellSize = split > 0 ? before.mCellSize : after.mCellSize;
+        mFrom = null;
+        mSize = null;
+        mBefore = before;
+        mAfter = after;
+        mSplit = split;
+        mEnd = end;
+        mGapFrom = gapFrom;
+        mGapTo = gapTo;
+    }
+
+    /**
+     * A row with a gap across it, {@code gapFrom} to {@code gapTo} (the camera, where the top bar
+     * meets it): cells {@code 0} to {@code split - 1} run evenly from {@code start} to {@code
+     * gapFrom}, the rest from {@code gapTo} to {@code end}. A split of 0 puts every cell after the
+     * gap, one of {@code cells} every cell before it. An item that runs across the split would run
+     * across the gap: the split is chosen where none does ({@code TopBarCamera#splitCell}).
+     */
+    @NonNull
+    public static DockGrid holed(float start, float end, float gap, int cells, float gapFrom, float gapTo,
+                                 int split) {
+        int at = Math.max(0, Math.min(cells, split));
+        float from = Math.max(start, Math.min(end, gapFrom));
+        float to = Math.max(from, Math.min(end, gapTo));
+        return new DockGrid(start, end, from, to, at, new DockGrid(start, from, gap, at),
+            new DockGrid(to, end, gap, cells - at));
+    }
+
+    /** The cell the part after the gap starts at; -1 for a grid without a gap. */
+    public int splitCell() {
+        return mSplit;
+    }
+
+    /**
+     * Whether {@code px} is where a part of the row starts: the row's start, or the gap's end on a
+     * row with one. An item there takes no air before it: its card's padding is its air.
+     */
+    public boolean startsPart(float px) {
+        if (px <= mStart + 0.5f) return true;
+        return mSplit >= 0 && Math.abs(px - mGapTo) <= 0.5f;
+    }
+
+    /** Whether {@code px} is where a part of the row ends: the row's end, or the gap's start. */
+    public boolean endsPart(float px) {
+        if (px >= mEnd - 0.5f) return true;
+        return mSplit >= 0 && Math.abs(px - mGapFrom) <= 0.5f;
     }
 
     /**
@@ -129,6 +203,9 @@ public final class DockGrid {
 
     /** Where {@code cell} (0-based) starts. */
     public float from(int cell) {
+        if (mBefore != null && mAfter != null) {
+            return cell < mSplit ? mBefore.from(cell) : mAfter.from(cell - mSplit);
+        }
         if (mFrom != null && cell >= 0 && cell < mFrom.length) return mFrom[cell];
         return mStart + cell * (mCellSize + mGap);
     }
@@ -136,6 +213,11 @@ public final class DockGrid {
     /** Where an item of {@code width} cells starting at {@code cell} ends: the gaps inside it are its own. */
     public float to(int cell, int width) {
         int last = cell + width - 1;
+        if (mBefore != null && mAfter != null) {
+            // An item across the split runs on over the gap to where it ends after it.
+            return last < mSplit ? mBefore.to(cell, width) : mAfter.to(Math.max(0, cell - mSplit),
+                last - Math.max(cell, mSplit) + 1);
+        }
         if (mFrom != null && mSize != null && width > 0 && cell >= 0 && last < mFrom.length) {
             return mFrom[last] + mSize[last];
         }

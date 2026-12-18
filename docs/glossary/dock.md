@@ -1,0 +1,186 @@
+# Glossary: The Dock
+
+Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
+
+**App deck**:
+The inset glass plane in the **control bar** on Home that holds the pinned apps, with their reflections on it.
+_Avoid_: dock, apps row, tray
+
+**App page**:
+One screenful of the **app deck**'s pinned apps; a sideways swipe on the deck flips app pages, shown by a rail under it, apart from the **Home page** in front.
+_Avoid_: dock page, Home page (a different thing)
+
+**Control bar** (the code's name for the **Dock**):
+The launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it
+is up. It holds where you are (the Workspace number and a **mark** per window; slide along them to
+change window, tap the place for the **Switcher**, hold for **Overview**), the tools for what is in
+front (on Home, the pinned apps), **navigation mode** and search. The pinned apps, the status
+readings and the extra keys are all items in it; Android's own status bar stays at the top
+and keeps the clock and notifications.
+Two rows: where you are (the marks) on top, the tools (Home's pinned apps) below; one row while
+typing, and always under the Terminal launcher mode. In landscape it is a rail down one side.
+The word on screen and in the docs is **Dock** (ADR 0038's name was provisional until #482, decided
+2026-12-01): edit mode's chip, card and outline label say Dock, and so does what a screen reader
+calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarView`,
+`TrmxSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
+_Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
+_The Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the panes._
+_Dock layouts (ADR 0051): the bar shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them._
+_App icons carry a notification dot (no count) here, on Home and in the drawer; holding a pinned icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
+
+**Divider** (ADR 0051 as amended 2026-12-09):
+A short rule on the line between two cells of a **Dock layout**'s row, placed with the Layout
+tab's Divider tool and taken away by a tap with the tool on. It takes no cell. Code: `DockDivider`.
+_Avoid_: separator, pane divider (the border between two panes is another thing)
+
+**Dock**:
+The user's name (since #482, 2026-12-01) for what the code calls the **control bar**: the
+launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it is
+up.
+_Avoid_: taskbar, nav bar, hotseat
+
+**Dock button** (decided 2026-12-03, ADR 0051):
+One cell or more of a **Dock layout** that does one thing on a tap: sends a key or a combination,
+arms a modifier, types text (a command is text plus Enter into the pane in front), runs a launcher
+action, opens an app, or opens the text field (one line typed with the phone's own keyboard). A key
+keeps Termux's gestures: a swipe up for its second key, hold to repeat or to lock. Buttons can
+stand on a **group**'s plate. This is what an extra key is.
+_Avoid_: extra key, Dock item, tool (the
+action kind only), tile, macro (say a Text button)
+
+**Dock editor** (retired 2026-12-05, ADR 0052):
+No longer a screen of its own: the three **Dock layouts** are arranged in **edit mode** on the live
+Dock, the way widgets are. The layout edited is the one of the page in front, or the one the head
+of the Dock card's **Layout tab** picks (Home | Terminal | Display, 2026-12-14); the Display to
+Terminal link stands beside it on Display. Settings > Dock layout opens the
+Dock card on that tab, and that is still the way back for anything a user removed.
+_Avoid_: Dock editor (as a place), extra-keys editor, key editor
+
+**Dock folder** (closed look decided 2026-12-16):
+A folder among the **app deck**'s pinned apps. Closed, it is a cascade: its first three apps
+fanned out (the first at the back, the third in front), with no plate and no name; a folder of two
+fans two. A tap opens it as the same grid as a Home folder; its name is on top of that grid. It is
+made, carried and dropped like a pinned app (rest one app on another). Home and drawer folders keep
+their two-by-two mosaic. Code: `DeckFolderTile`, `PinnedFolderItem`.
+_Avoid_: group (a **Group** is a set of Dock layout cells), stack, tray
+
+**Reflection and Outline** (decided 2026-12-16, ADR 0057):
+Two switches on the **Pinned apps** item's card in edit mode (Dock > Layout tab), both on by default
+and set for each **Dock layout** on its own. Reflection draws the mirrored reflection under each
+pinned app icon; Outline off leaves bare app icons, with no border or tint plane around the item.
+There is one Pinned apps design (the Glass tray) and no design picker. Stored in the Dock layout
+text as `bar.<home|terminal|linux_apps>.reflection = off` and `.outline = off`, written only when off.
+_Avoid_: Dock design, Reflection slider
+
+**Dock layout** (decided 2026-12-03, ADR 0051):
+One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland
+Displays and full desktops included; the editor's head and the docs call it **Display**, the code
+`LINUX_APPS`). The Dock shows the layout of the pane in front; on a **Home page** it is
+always Home's, a floating terminal included. Terminal and Linux apps ship linked as one arrangement
+and can be split. A layout is rows on a grid of cells; each row says when it shows (always,
+keyboard down, typing) and whether it stays on every page, and holds **Dock buttons** and blocks
+(the pinned apps, the A–Z strip, the place chip, the readings). At most four rows
+show with the keyboard down and three while typing. Every part can be moved, resized or removed, an
+empty Dock included, and the Dock never rearranges itself. What ships equals the Dock before the
+decision.
+_Avoid_: Home layout, profile,
+mode, key set, target
+
+**Folded tabs**, or **capsules** (#487; a mode since 2026-12-16, spec
+dock-folders-workspace-view-2026-12-16): with Settings › Workspace › Fold panes into tabs on (also
+on edit mode's Shape card; off by default), a Workspace of two or more panes is folded with the
+keyboard up or down: the focused **pane** takes the room and every pane of the Workspace, the
+focused one too, is a capsule of the bar's glass in a row above the Dock. One pane shows none; the
+first split shows two. The row is as wide as the Dock (a Floating card's width, 16 dp in on a
+Docked Dock); the capsules share it equally, 28 dp tall, "number · name", the focused one lit, their
+corners the panes' Corners (at most half their height). Below 48 dp each, the capsules around the
+focused pane show, with a "+n" cell on each side capsules hide on; "+n" opens Overview. A tap swaps that pane in; a Dock swipe or an
+arrow moves to the capsule before or after, while up and down still go to the Workspaces; a sideways swipe on the terminal still moves one
+window. The capsules fade in and rise from the Dock once when a Workspace folds, and leave the same
+way, never on a trip Home or to another Workspace. The focused pane ends above them; a one-pane
+Workspace keeps its whole room. Off, nothing folds and the keyboard shortens every pane to
+end above it. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`, `FoldTabRow`,
+`FoldTabRowView`, `FoldTabDrawer` (`com.termux.app.controlbar`).
+_Avoid_: chips, tab group (panes sharing one tile), tab strip, minimised
+
+**Group** (ADR 0051 as amended 2026-12-09):
+A rectangle of cells of a **Dock layout**, in one row or across rows that show together, drawn as
+one plate. It holds nothing itself: what stands in its cells belongs to it, so an item moved off
+the plate leaves the group and the plate moved carries all that stands on it. Made with the Layout
+tab's Group tool by one drag across cells; taken apart with Ungroup. Groups do not overlap. A
+layout saved with a pill reads as a one-row group. Code: `DockGroup`, `DockTrim`.
+_Avoid_: pill (the old one-row drawing; also the dictation pill and the Home pill), cluster
+
+**Kept down** (retired 2026-12-03):
+The old lock that stopped terminal taps raising a keyboard put away by the **keyboard handle**. The
+keyboard model replaced it (`project-docs/active/keyboard-model-2026-12-03.md`): whoever raised the
+keyboard lowers it, and a keyboard you put away is away for now, so a terminal tap brings it back.
+Code: `KeyboardOwner`.
+_Avoid_: hold (that is the system-IME Hold), locked, dismissed
+
+**Keyboard handle** (replaced the keyboard pill 2026-12-03):
+On a **Workspace**, a short hairline at the top centre of the launcher keyboard's own glass, in a
+thin band above its keys. A press thickens it and lights it in the accent; a tap hides the
+keyboard, a drag moves the keyboard with the finger and settles it up or down. Only a touch that starts on the handle is
+the handle's; the top row's keys keep theirs. Not on Home, nor on a floating keyboard. Code:
+`KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
+_Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
+
+**Peek card** (2026-12-03):
+With the keyboard down on a **Workspace**, the keyboard's top border peeking from the screen's
+bottom, above Android's home gesture: the keyboard's glass with the same **keyboard handle** in the
+middle. A tap shows the keyboard, a pull up brings it out under the finger; as the keyboard rises the
+card rides on its top, so the two are one surface. The control bar stands on it. Code:
+`KeyboardPeekView`.
+_Avoid_: keyboard pill, drawer, tab
+
+**Quick reply** (2026-11-29):
+A card opened by a swipe up that starts on a pinned app icon showing a notification dot on the
+**control bar** (a swipe up from anywhere else on the bar does not open it): that app's newest
+notification that takes a typed reply, with its app icon, sender, conversation title, last few
+lines and the reply field, typed with the launcher's own keyboard. Sideways moves to the next or
+previous conversation, Send replies and closes; Back, a tap outside or a swipe down closes with no
+change. A sheet.
+_Avoid_: reply popup, notification card (the held icon's slab)
+_Dock layouts (ADR 0051): a swipe up anywhere on the bar no longer opens it; it opens from a swipe up on an app icon that shows a notification._
+
+**Status item** (ADR 0051 and 0052 as amended 2026-12-09):
+One part of status the Dock editor places like a button: the Place chip, the Window marks, CPU,
+Memory, GPU, Battery, Weather, Notifications, Text size, Clock and Now playing. Each stands once, in
+a cell of the **Dock** or of the **top row**, and is offered in the Layout tab's table while it is
+not placed. A reading draws in its own cell and opens the **status popover**; Text size switches
+the terminal's text size. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
+_Avoid_: status block, status piece, reading slot (the older cluster)
+
+**Status look** (retired 2026-12-12):
+The old choice between **Classic** (a glyph and its number) and **Minimal** (a caption over a
+meter). Only Classic's drawing is left: every status item draws its glyph with its number, and
+there is no choice to make.
+_Avoid_: status style, readings look, Calm, Expressive, Minimal (as a look of the status items)
+
+**Status popover**:
+What a tap on a **status item** opens: one popover on the **Physical surface** with a tab per
+reading, opening on the one tapped. Each tab shows two large readings, a line of the last minute
+(the weather's: the hours ahead) and a few facts; a reading the phone does not share is a dash that
+says so aloud. It opens away from the bar, never over the keyboard, and closes on an outside tap or
+Back. It reads the status items' own sources, which stop when neither is on screen. In code
+`ReadingCardView` (which it replaced, #494), `StatusPopoverPage`, `StatusPopoverPlacement`.
+_Avoid_: telemetry popover, reading card, stats card
+
+**Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
+With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or pane
+that way, as a flick on the **Switcher**'s four-arrow button does. A key
+with a secondary action keeps its swipe-up for it, and the Command palette button keeps its A-Z slide; every other swipe
+from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
+its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
+_Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps the way the finger went, as before. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
+_Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
+
+**Top row** (2026-12-10: a Dock row standing on top):
+The row of a **Dock layout** that stands at the top of the screen, under Android's status bar: Home's
+over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one line on one
+page: buttons, tools, **status items**, groups and dividers (the pinned apps are too tall for it). A layout has one; a row
+dragged onto it by its handle swaps with it, and it comes down into the Dock the same way. An item
+stands once across the top and the Dock. It is drawn by the Dock's own view standing in the top spot.
+Code: `DockRow.Show.TOP`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.
+_Avoid_: status bar (Android's own bar), top bar, status row

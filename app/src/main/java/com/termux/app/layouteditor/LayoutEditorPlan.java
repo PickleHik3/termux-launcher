@@ -5,7 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.Dress;
 import com.termux.app.chrome.DressResolver;
-import com.termux.app.dock.DockStyle;
 import com.termux.app.fragments.settings.LayoutChooserModel;
 import com.termux.app.fragments.settings.MiniatureDragPolicy;
 import com.termux.app.page.PageKind;
@@ -263,26 +262,6 @@ public final class LayoutEditorPlan {
         return liveFollows() ? Drop.LIVE : Drop.MINIATURE;
     }
 
-    /**
-     * Whether the edited layout's dock wears the Wall strip, so the canvas draws its first row and
-     * the dock's selection carries the row's own handle.
-     */
-    public boolean showsWallStrip() {
-        return dockStyle() == DockStyle.WALL_STRIP;
-    }
-
-    /** The Wall strip's first row in the shown orientation, in dp. */
-    public int wallStripHeightDp() {
-        return mPlaces.wallStripHeightDp(mShownOrientation);
-    }
-
-    /** The Strip row's handle dragged: its height, for the edited layout's shown orientation. */
-    @NonNull
-    public Drop setWallStripHeightDp(int dp) {
-        mPlaces.setWallStripHeightDp(mShownOrientation, dp);
-        return liveFollows() ? Drop.LIVE : Drop.MINIATURE;
-    }
-
     /** Home's widget grid in the shown orientation: its columns. */
     public int widgetColumns() {
         return mPlaces.widgetColumns(mShownOrientation);
@@ -369,32 +348,6 @@ public final class LayoutEditorPlan {
         if (layout.isKeyboardShown() == shown)
             return Drop.NONE;
         layout.setKeyboardShown(shown);
-        return Drop.LIVE;
-    }
-
-    // ------------------------------------------------------------------------ the Dock design
-
-    /**
-     * The edited layout's Dock design as picked, whether or not it is drawn yet: what the picker
-     * marks. The shared layout's while Home wears it, the Home layout's while Home holds one.
-     */
-    @NonNull
-    public DockStyle dockStyle() {
-        return dockPlaces().dockStyle();
-    }
-
-    /**
-     * A Dock design picked, for the edited layout. One value for both orientations, so the live
-     * dock follows it whichever orientation the toggle shows. Every layout holds one, Home's and
-     * the windows' alike (#93).
-     */
-    @NonNull
-    public Drop setDockStyle(@NonNull DockStyle style) {
-        // Only what the picker offers: the Prompt line is the Search field now (#96), the Taskbar
-        // the Drawer tile (#97).
-        if (!DockStyle.CHOICES.contains(style) || style == dockStyle())
-            return Drop.NONE;
-        dockPlaces().setDockStyle(style);
         return Drop.LIVE;
     }
 

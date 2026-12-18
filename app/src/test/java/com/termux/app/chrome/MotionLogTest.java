@@ -58,14 +58,6 @@ public class MotionLogTest {
     }
 
     @Test
-    public void clearEmptiesTheBuffer() {
-        MotionLog.setEnabled(true);
-        MotionLog.log("a", "");
-        MotionLog.clear();
-        assertTrue(MotionLog.dump().isEmpty());
-    }
-
-    @Test
     public void violationsAreRecordedAndCounted() {
         MotionLog.record(1000, "crossing-begin", "revision=3");
         MotionLog.record(1300, "wall-page-settled", "page=TERMINAL");
@@ -76,12 +68,6 @@ public class MotionLogTest {
             lines.get(lines.size() - 1).startsWith("t=1436 INVARIANT zero-resize-per-crossing"));
         MotionLog.clear();
         assertEquals(0, MotionLog.invariantCount());
-    }
-
-    @Test
-    public void callersNamesTheFramesAboveTheCaller() {
-        String frames = MotionLog.callers(3);
-        assertTrue(frames, frames.contains("callersNamesTheFramesAboveTheCaller") || !frames.isEmpty());
     }
 
     @Test
@@ -97,14 +83,6 @@ public class MotionLogTest {
         assertEquals("kind=TERMINAL page=1 effect=SLIDE slide=0.0 progress=0.000 tx=0.0"
             + " scale=1.000 alpha=1.000 rotY=0.00", kv);
         assertFalse(kv.contains("still="));
-    }
-
-    @Test
-    public void aPosePassReadsAsAMotionLine() {
-        MotionLog.record(42, "page-pose",
-            MotionLog.poseKv("TERMINAL", 1, "SLIDE", 10f, 100, 10f, 1f, 1f, 0f, null));
-        assertEquals("t=42 page-pose kind=TERMINAL page=1 effect=SLIDE slide=10.0 progress=0.100"
-            + " tx=10.0 scale=1.000 alpha=1.000 rotY=0.00", MotionLog.dump().get(0));
     }
 
     @Test

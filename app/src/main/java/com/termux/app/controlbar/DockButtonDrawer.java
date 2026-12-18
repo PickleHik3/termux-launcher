@@ -59,6 +59,17 @@ final class DockButtonDrawer {
     /** The icons of actions that are not Dock tools: one mutated drawable per resource, cleared with the rows. */
     @NonNull private final java.util.HashMap<Integer, Drawable> mActionIcons = new java.util.HashMap<>();
     @NonNull private final RectF mUpGlyphCell = new RectF();
+    /** The span a button's face lays out across ({@link #faceSpan}): its cell, or less in a rail's plate. */
+    @NonNull private final RectF mSpan = new RectF();
+    /**
+     * The capsule down a rail the button being drawn stands at an end of, and its corner, or no
+     * corner when it stands at neither: its cap is cut to the capsule's round end there.
+     */
+    @NonNull private final RectF mEndPlate = new RectF();
+    private float mEndCorner = -1f;
+    @NonNull private final RectF mEndInset = new RectF();
+    @NonNull private final android.graphics.Path mCapPath = new android.graphics.Path();
+    @NonNull private final android.graphics.Path mEndPath = new android.graphics.Path();
 
     DockButtonDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull ToolDrawer tools,
                      @NonNull Map<ControlBarTool, Drawable> toolIcons) {
@@ -77,8 +88,11 @@ final class DockButtonDrawer {
         return mKit.dp(value);
     }
 
-    /** Makes the legends of the buttons placed in {@code cells}: on placing, never per frame. */
-    void prepare(@NonNull List<DockItem> items, @NonNull List<RectF> cells) {
+    /**
+     * Makes the legends of the buttons placed in {@code cells}, in {@code pills}: on placing, never
+     * per frame.
+     */
+    void prepare(@NonNull List<DockItem> items, @NonNull List<RectF> cells, @NonNull List<RectF> pills) {
         mLegends.clear();
         mUpLegends.clear();
         mFaceIcons.clear();
@@ -92,14 +106,16 @@ final class DockButtonDrawer {
         mUpPaint.setTextSize(mKit.sp(DockButtonLook.UP_SP));
         mNumberPaint.set(mUpPaint);
         mNumberPaint.setTextAlign(Paint.Align.RIGHT);
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
         for (int i = 0; i < items.size(); i++) {
             DockButton button = items.get(i).button();
-            RectF cell = cells.get(i);
+            RectF span = faceSpan(cells.get(i), pills, plateHeight, gapHalf, mSpan);
             DockButtonLook.Face face = DockButtonLook.face(button);
-            int width = Math.max(1, Math.round(cell.width() - 2f * capInsetPx(face)));
+            int width = Math.max(1, Math.round(span.width() - 2f * capInsetPx(face)));
             // An app's label is capped when it shows, so it is laid out inside the cap too.
             int legendWidth = face == DockButtonLook.Face.APP_ICON
-                ? Math.max(1, Math.round(cell.width() - dp(ControlBarView.INNER_GAP_DP))) : width;
+                ? Math.max(1, Math.round(span.width() - 2f * gapHalf)) : width;
             Layout legend = null;
             // An App button's label is laid out too: it stands in for an icon over the budget.
             if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
@@ -159,6 +175,47 @@ final class DockButtonDrawer {
     }
 
     /**
+     * The span a button's face lays out across, into {@code out}: its cell, but in a plate down a
+     * rail only its cap's width ({@link #capShapeIn}) and {@code gapHalfPx} either side, as a cell
+     * holds its cap, so its legend and swipe-up marks keep on the cap.
+     */
+    @NonNull
+    static RectF faceSpan(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx, float gapHalfPx,
+                          @NonNull RectF out) {
+        out.set(cell);
+        if (downPlateOf(cell, pills) == null) return out;
+        float half = Math.min(plateHeightPx, cell.width()) / 2f + gapHalfPx;
+        out.left = Math.max(cell.left, cell.centerX() - half);
+        out.right = Math.min(cell.right, cell.centerX() + half);
+        return out;
+    }
+
+    /** The plate down a rail {@code cell} stands in, or null. */
+    @Nullable
+    private static DockPlate downPlateOf(@NonNull RectF cell, @NonNull List<RectF> pills) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (pill instanceof DockPlate && ((DockPlate) pill).down
+                && pill.contains(cell.centerX(), cell.centerY())) return (DockPlate) pill;
+        }
+        return null;
+    }
+
+    /**
+     * {@link #capShape} for a button standing in one of {@code pills}: in a plate down a rail the cap
+     * lies along the plate, a plate across (centred in the cell) and {@code insetPx} in from the
+     * cell's ends, so it keeps inside the plate's sides; anywhere else, as {@link #capShape}.
+     */
+    static float capShapeIn(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx, float insetPx,
+                            float cornerPx, @NonNull RectF out) {
+        if (downPlateOf(cell, pills) == null) return capShape(cell, plateHeightPx, insetPx, cornerPx, out);
+        float half = Math.min(plateHeightPx, cell.width()) / 2f;
+        float in = Math.min(insetPx, cell.height() / 2f);
+        out.set(cell.centerX() - half, cell.top + in, cell.centerX() + half, cell.bottom - in);
+        return Math.min(cornerPx, out.width() / 2f);
+    }
+
+    /**
      * A group's plate into {@code out}: as tall as a cap ({@code plateHeightPx}) on a one-line
      * group, and from the first line's cap to the last line's on a taller one ({@link DockPlate});
      * returns its corner (half a cap's height). A one-line plate beside the pinned apps wears their
@@ -172,10 +229,14 @@ final class DockButtonDrawer {
         }
         int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
         float gap = pill instanceof DockPlate ? ((DockPlate) pill).gapPx : 0f;
-        float line = (pill.height() - (lines - 1) * gap) / lines;
+        // Its breadth is held to a plate's; its length runs the whole group. Down a rail the
+        // breadth is the width: the plate runs from its first cell to its last, top to bottom.
+        boolean down = pill instanceof DockPlate && ((DockPlate) pill).down;
+        float line = ((down ? pill.width() : pill.height()) - (lines - 1) * gap) / lines;
         float half = Math.min(plateHeightPx, line) / 2f;
         float inset = line / 2f - half;
-        out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
+        if (down) out.set(pill.left + inset, pill.top, pill.right - inset, pill.bottom);
+        else out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
         // Placed in a bar, the plate wears the bar's piece corner; a capsule before.
         if (pill instanceof DockPlate && !Float.isNaN(((DockPlate) pill).cornerPx)) {
             return Math.min(((DockPlate) pill).cornerPx, half);
@@ -212,12 +273,33 @@ final class DockButtonDrawer {
             RectF pill = pills.get(p);
             if (!pill.contains(cell.centerX(), cell.centerY())) continue;
             float radius = pillShape(pill, plateHeightPx, out);
+            if (pill instanceof DockPlate && ((DockPlate) pill).down) {
+                // Down a rail the cell's part runs along the plate and keeps its width.
+                out.top = Math.max(pill.top, cell.top);
+                out.bottom = Math.min(pill.bottom, cell.bottom);
+                out.left = Math.max(out.left, cell.left);
+                out.right = Math.min(out.right, cell.right);
+                return radius;
+            }
             out.left = Math.max(pill.left, cell.left);
             out.right = Math.min(pill.right, cell.right);
             // On a plate of several lines the cell's part is its own lines'.
             out.top = Math.max(out.top, cell.top);
             out.bottom = Math.min(out.bottom, cell.bottom);
             return radius;
+        }
+        return -1f;
+    }
+
+    /**
+     * The plate {@code cell} stands in, drawn ({@link #pillShape}), into {@code out}, and its
+     * corner; -1 when it stands in none.
+     */
+    static float plateOf(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                         @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (pill.contains(cell.centerX(), cell.centerY())) return pillShape(pill, plateHeightPx, out);
         }
         return -1f;
     }
@@ -379,14 +461,19 @@ final class DockButtonDrawer {
                 && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
             float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
             float inset = capInsetPx(face);
-            float corner = capShape(cell, plateHeight, cap ? gapHalf : 0f, dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            RectF span = faceSpan(cell, pills, plateHeight, gapHalf, mSpan);
+            float corner = capShapeIn(cell, pills, plateHeight, cap ? gapHalf : 0f,
+                dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            mEndCorner = endOfPlate(cell, pills, plateHeight, mPlate, mEndPlate);
             // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
             float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
             if (cap) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
-                // A cap in the card's corner runs with the card's arc there.
-                if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
+                // A cap at a capsule's end down a rail is cut to its round end; one in the card's
+                // corner runs with the card's arc there.
+                if (mEndCorner >= 0f) drawInEnd(canvas, corner, 0f);
+                else if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
                 else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
             }
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
@@ -410,13 +497,13 @@ final class DockButtonDrawer {
                         // Over the icons' budget, or the app has no icon: the button reads as its
                         // label. While an icon is still loading the plate stays bare, so no label
                         // flashes before it.
-                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + gapHalf,
+                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, span.left + gapHalf,
                             cell.centerY(), legendInk, true);
                     }
                     break;
                 }
                 default:
-                    drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + inset,
+                    drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, span.left + inset,
                         cell.centerY(), legendInk, true);
                     break;
             }
@@ -424,14 +511,14 @@ final class DockButtonDrawer {
             if (up != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
-                drawLine(canvas, up, cell.left + inset, markTop, upInk, false);
+                drawLine(canvas, up, span.left + inset, markTop, upInk, false);
             }
             Drawable upIcon = i < mUpIcons.size() ? mUpIcons.get(i) : null;
             if (upIcon != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
                 float size = dp(DockButtonLook.UP_GLYPH_DP);
-                float cx = Math.max(cell.left + inset + size / 2f, cell.right - inset - dp(DockButtonLook.UP_END_DP) - size / 2f);
+                float cx = Math.max(span.left + inset + size / 2f, span.right - inset - dp(DockButtonLook.UP_END_DP) - size / 2f);
                 float cy = markTop + size / 2f;
                 mUpGlyphCell.set(cx, cy, cx, cy);
                 mTools.drawIcon(canvas, upIcon, mUpGlyphCell, size, upInk);
@@ -489,7 +576,8 @@ final class DockButtonDrawer {
                 mPlatePaint.setColor(accent);
                 break;
         }
-        if (carved) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
+        if (mEndCorner >= 0f) drawInEnd(canvas, corner, 0f);
+        else if (carved) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
         else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
         if (plate != DockButtonLook.Plate.ACCENT_FAINT) return;
         float stroke = dp(DockButtonLook.ARMED_OUTLINE_DP);
@@ -497,10 +585,39 @@ final class DockButtonDrawer {
         mPlatePaint.setStrokeWidth(stroke);
         mPlatePaint.setColor(alpha(accent, DockButtonLook.ARMED_OUTLINE));
         mPlate.inset(stroke / 2f, stroke / 2f);
-        if (carved) mKit.card.draw(canvas, mPlate, stroke / 2f, mPlatePaint);
+        if (mEndCorner >= 0f) drawInEnd(canvas, corner, stroke / 2f);
+        else if (carved) mKit.card.draw(canvas, mPlate, stroke / 2f, mPlatePaint);
         else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
         mPlate.inset(-stroke / 2f, -stroke / 2f);
         mPlatePaint.setStyle(Paint.Style.FILL);
+    }
+
+    /**
+     * The shape of the capsule down a rail ({@link #pillShape}) into {@code out} when {@code cap}
+     * reaches into one of its round ends, so the cap must be cut to it; its corner, or -1.
+     */
+    static float endOfPlate(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                            @NonNull RectF cap, @NonNull RectF out) {
+        DockPlate plate = downPlateOf(cell, pills);
+        if (plate == null) return -1f;
+        float corner = pillShape(plate, plateHeightPx, out);
+        return cap.top < out.top + corner || cap.bottom > out.bottom - corner ? corner : -1f;
+    }
+
+    /**
+     * {@link #mPlate} with {@code corner}, cut to the capsule's end ({@link #mEndPlate}); both
+     * {@code insetPx} in, for a stroke.
+     */
+    private void drawInEnd(@NonNull Canvas canvas, float corner, float insetPx) {
+        mCapPath.rewind();
+        mCapPath.addRoundRect(mPlate, corner, corner, android.graphics.Path.Direction.CW);
+        mEndInset.set(mEndPlate);
+        mEndInset.inset(insetPx, insetPx);
+        float end = Math.max(0f, mEndCorner - insetPx);
+        mEndPath.rewind();
+        mEndPath.addRoundRect(mEndInset, end, end, android.graphics.Path.Direction.CW);
+        mCapPath.op(mEndPath, android.graphics.Path.Op.INTERSECT);
+        canvas.drawPath(mCapPath, mPlatePaint);
     }
 
     private void drawApp(@NonNull Canvas canvas, @NonNull Drawable icon, @NonNull RectF cell, boolean dimmed) {

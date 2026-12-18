@@ -33,13 +33,25 @@ public final class OverviewLook {
 
     @Nullable public final Glass glass;
 
+    /**
+     * The corner the sheet is cut at, px: the Look's Corners, as the other sheets wear them.
+     * Negative leaves the sheet its own ({@code overview_stack_sheet_corner}).
+     */
+    public final float cornerRadiusPx;
+
     public OverviewLook(@NonNull Drawable ground, int onSurface, int onSurfaceVariant, int accent) {
         this(ground, onSurface, onSurfaceVariant, accent, null);
     }
 
     public OverviewLook(@NonNull Drawable ground, int onSurface, int onSurfaceVariant, int accent,
                         @Nullable Glass glass) {
+        this(ground, onSurface, onSurfaceVariant, accent, glass, -1f);
+    }
+
+    public OverviewLook(@NonNull Drawable ground, int onSurface, int onSurfaceVariant, int accent,
+                        @Nullable Glass glass, float cornerRadiusPx) {
         this.glass = glass;
+        this.cornerRadiusPx = cornerRadiusPx;
         this.ground = ground;
         this.onSurface = onSurface;
         this.onSurfaceVariant = onSurfaceVariant;

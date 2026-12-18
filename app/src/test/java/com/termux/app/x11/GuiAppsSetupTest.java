@@ -44,7 +44,7 @@ public class GuiAppsSetupTest {
     @Test public void theX11RouteAddsTheRepositoryBeforeTheApps() {
         String command = command(Route.X11_REPO, Distro.DEBIAN, ALL);
 
-        assertTrue(command.startsWith(XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "));
+        assertTrue(command.startsWith("{ { " + XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "));
         assertTrue(command.indexOf("pkg install -y x11-repo") < command.indexOf("firefox"));
     }
 
@@ -127,7 +127,7 @@ public class GuiAppsSetupTest {
     }
 
     @Test public void theX11RouteWithNothingTickedIsJustTheRepository() {
-        assertEquals("pkg install -y x11-repo && pkg install -y xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio" + GuiAppsSetup.SOUND_FIX_STEP + X11_MARKER,
+        assertEquals(withSound("pkg install -y x11-repo && pkg install -y xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio") + X11_MARKER,
             command(Route.X11_REPO, Distro.DEBIAN, NONE));
     }
 
@@ -135,7 +135,7 @@ public class GuiAppsSetupTest {
         String command = command(Route.X11_REPO, Distro.DEBIAN,
             EnumSet.of(StarterApp.TEXT_EDITOR));
 
-        assertEquals("pkg install -y x11-repo && pkg install -y xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio mousepad" + GuiAppsSetup.SOUND_FIX_STEP + X11_MARKER,
+        assertEquals(withSound("pkg install -y x11-repo && pkg install -y xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio mousepad") + X11_MARKER,
             command);
     }
 
@@ -406,11 +406,11 @@ public class GuiAppsSetupTest {
     @Test public void termuxsX11CommandIsUnchangedByTheEditionAwareOverload() {
         assertEquals(GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL),
             GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL, AppEdition.TERMUX));
-        assertEquals(XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "
+        assertEquals(withSound(XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "
                 + "xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio firefox pcmanfm mousepad xfce4-terminal "
                 + "xfce4 xfdesktop xfce4-pulseaudio-plugin pavucontrol xfce4-whiskermenu-plugin tumbler "
                 + "thunar-archive-plugin xarchiver xfce4-screenshooter xfce4-clipman-plugin ristretto "
-                + "papirus-icon-theme" + GuiAppsSetup.SOUND_FIX_STEP + X11_MARKER,
+                + "papirus-icon-theme") + X11_MARKER,
             GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL, AppEdition.TERMUX));
     }
 
@@ -436,7 +436,7 @@ public class GuiAppsSetupTest {
             String command = GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN,
                 GuiAppsSetup.defaultStarters(), AppEdition.TERMUX, null, null, false,
                 com.termux.app.wayland.LinuxDisplayBackend.X11, desktop);
-            assertTrue(desktop.id, command.startsWith("(\n"
+            assertTrue(desktop.id, command.startsWith("{ { (\n"
                 + DesktopInstallScript.record(desktop) + ") && pkg install -y x11-repo && pkg install -y "));
             for (String name : desktop.packages()) {
                 assertTrue(desktop.id + " " + name, command.contains(" " + name));
@@ -450,7 +450,7 @@ public class GuiAppsSetupTest {
         String command = GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN,
             GuiAppsSetup.defaultStarters(), AppEdition.TERMUX, null, null, false,
             com.termux.app.wayland.LinuxDisplayBackend.X11, null);
-        assertTrue(command.startsWith("pkg install -y x11-repo && "));
+        assertTrue(command.startsWith("{ { pkg install -y x11-repo && "));
         assertFalse(command.contains("MANIFEST"));
     }
 
@@ -549,5 +549,10 @@ public class GuiAppsSetupTest {
         assertEquals("PCManFM", GuiAppsSetup.starterAppName(
             GuiAppsSetup.Route.X11_REPO, GuiAppsSetup.Distro.DEBIAN,
             GuiAppsSetup.StarterApp.FILE_MANAGER));
+    }
+
+    /** The Termux command's package steps with the sound add-on step after them (the store step runs whatever they did). */
+    private static String withSound(String packageSteps) {
+        return com.termux.app.install.InstallScript.thenAddOns(packageSteps, GuiAppsSetup.SOUND_FIX_STEP);
     }
 }

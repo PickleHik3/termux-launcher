@@ -61,10 +61,21 @@ public final class GlassStack {
          */
         private boolean ground;
         /**
+         * Its ground is base chrome's in the Floating style, a hole in the Workspaces' tint
+         * ({@link GroundUnderGlass#setChrome}). Kept by every {@code with} copy.
+         */
+        private boolean chromeGround;
+        /**
          * The stack is cut to its own rounded outline ({@link OutlinedGlass}): for a plain view
          * that wears it without clipping it. Kept by every {@code with} copy.
          */
         private boolean ownOutline;
+        /**
+         * The Blur its frame is taken at, dp, when that is not its own: the keyboard seeing through
+         * a blurrier bare window takes its frame at the window's ({@link #withFrameBlur}). -1 for
+         * its own. Kept by every {@code with} copy.
+         */
+        private int frameBlurDp = -1;
         /** This glass drawing the page's ground over its frame ({@link GlassGround}). */
         @NonNull public Spec withGround(boolean on) {
             Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
@@ -78,6 +89,19 @@ public final class GlassStack {
             return ground;
         }
 
+        /** This glass's ground laying no Workspace tint, as base chrome in the Floating style. */
+        @NonNull public Spec withChromeGround(boolean on) {
+            Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
+                look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band,
+                tintStrengthPercent));
+            copy.chromeGround = on;
+            return copy;
+        }
+
+        public boolean chromeGround() {
+            return chromeGround;
+        }
+
         /** This glass cut to its own rounded outline, for a view that does not clip it. */
         @NonNull public Spec withOwnOutline(boolean on) {
             Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
@@ -87,8 +111,27 @@ public final class GlassStack {
             return copy;
         }
 
+        /**
+         * This glass's frame taken at {@code blurDp} rather than its own Blur (a frame that bends
+         * shows what that frame holds); -1, or its own Blur, for its own.
+         */
+        @NonNull public Spec withFrameBlur(int blurDp) {
+            Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
+                look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band,
+                tintStrengthPercent));
+            copy.frameBlurDp = blurDp == blurRadiusDp ? -1 : blurDp;
+            return copy;
+        }
+
+        /** The Blur its frame is taken at, dp: {@link #withFrameBlur}'s, else its own. */
+        public int frameBlurDp() {
+            return frameBlurDp < 0 ? blurRadiusDp : frameBlurDp;
+        }
+
         @NonNull private Spec carry(@NonNull Spec copy) {
+            copy.frameBlurDp = frameBlurDp;
             copy.ground = ground;
+            copy.chromeGround = chromeGround;
             copy.ownOutline = ownOutline;
             return copy;
         }
@@ -191,14 +234,15 @@ public final class GlassStack {
                 && stackAlphaPercent == that.stackAlphaPercent
                 && java.util.Objects.equals(tintColor, that.tintColor) && band == that.band
                 && tintStrengthPercent == that.tintStrengthPercent && ground == that.ground
-                && ownOutline == that.ownOutline;
+                && chromeGround == that.chromeGround && ownOutline == that.ownOutline
+                && frameBlurDp == that.frameBlurDp;
         }
 
         @Override
         public int hashCode() {
             return java.util.Objects.hash(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx,
                 rim, look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent,
-                ground, ownOutline);
+                ground, chromeGround, ownOutline, frameBlurDp);
         }
     }
 
@@ -311,7 +355,7 @@ public final class GlassStack {
             if (probe.drawsEdge(backdrop)) bare = false;
         }
         if (bare) backdrop = null;
-        glass.noteBandBlur(spec.band, backdrop != null ? spec.blurRadiusDp : 0);
+        glass.noteBandBlur(spec.band, backdrop != null ? spec.frameBlurDp() : 0);
         // The frame, when there is one, is drawn over the page's dim: the band's content stands
         // on no dim then, and its ink and even-out are measured so.
         glass.noteBandFrame(spec.band, backdrop != null);
@@ -334,8 +378,17 @@ public final class GlassStack {
             layers.add(backdrop);
             // The page's ground over the frame and under the tint (#283), drawn where the stack's
             // view stands; the frame covers the ground strip otherwise.
-            if (spec.ground) layers.add(new GroundUnderGlass(spec.band == null ? "stack"
-                : spec.band.name().toLowerCase(java.util.Locale.ROOT)));
+            if (spec.ground) {
+                GroundUnderGlass ground = new GroundUnderGlass(spec.band == null ? "stack"
+                    : spec.band.name().toLowerCase(java.util.Locale.ROOT));
+                ground.setOwnBlurDp(spec.blurRadiusDp);
+                // A frame that bends draws the glass's bend, edge and rim itself: a bare window's
+                // glass laid over it as a picture would hide them, so the ground lays its tint
+                // only, where the frame already holds the window's picture.
+                ground.setFrameBends(programEdge ? spec.frameBlurDp() : -1);
+                ground.setChrome(spec.chromeGround);
+                layers.add(ground);
+            }
         }
         boolean rim = wearsRim(spec.rim, programEdge);
         if (spec.tintColor != null) {

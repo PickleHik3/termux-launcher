@@ -1060,14 +1060,12 @@ public class KeyboardOwnerTest {
             {Cause.TAPPED_BESIDE, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.HOME_LEFT, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.HOME_EDIT, Event.HOME_TERMINAL_PUT_AWAY},
-            {Cause.MINIMISED, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.PAGE_TURNED, Event.HOME_TERMINAL_TURNED_AWAY},
             {Cause.LEFT_SLOT, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.WORKSPACE_RELEASED, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.WORKSPACE_HANDOVER, Event.FOCUS_MOVED},
             {Cause.CLOSED, Event.WINDOW_CLOSED},
-            {Cause.WINDOW_TAKEN, null},
-            {Cause.TAP, null}, {Cause.OPENED, null}, {Cause.PAGE_RETURNED, null},
+            {Cause.TAP, null},
             {Cause.WORKSPACE, null}, {Cause.HEIR, null},
         };
         assertEquals("every cause is in the table", Cause.values().length, table.length);
@@ -1126,8 +1124,7 @@ public class KeyboardOwnerTest {
     @Test public void focusMovingBetweenTerminalsAfterATapLeavesTheKeyboardUp() {
         Board b = new Board();
         assertEquals(Do.SHOW, b.on(Event.TERMINAL_TAP));
-        for (Cause taking : new Cause[] {Cause.TAP, Cause.OPENED, Cause.PAGE_RETURNED,
-            Cause.WORKSPACE, Cause.HEIR}) {
+        for (Cause taking : new Cause[] {Cause.TAP, Cause.WORKSPACE, Cause.HEIR}) {
             assertNull(taking.name(), KeyboardOwner.eventFor(taking));
         }
         for (Cause passing : new Cause[] {Cause.WORKSPACE_HANDOVER, Cause.CLOSED}) {

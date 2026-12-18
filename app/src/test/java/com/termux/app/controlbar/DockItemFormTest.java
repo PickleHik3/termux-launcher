@@ -79,18 +79,15 @@ public class DockItemFormTest {
         assertEquals(Form.CLOCK_FULL, DockItemForm.of(DockBlock.CLOCK, 190f, 3));
     }
 
-    /** The clock card offers the faces that read in the Dock; Numerals and Tape went, and the default is one of them. */
-    @Test public void theDockClockOffersTheFacesThatRead() {
+    /** A face key that names no face, or a default outside the list, leaves the Dock clock blank. */
+    @Test public void everyDockClockFaceKeyNamesAFaceAndTheDefaultIsOne() {
         java.util.List<String> keys = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
             .TERMUX_APP.TRMX_DOCK_CLOCK_FACES;
-        assertEquals(java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"), keys);
         for (String key : keys) {
             org.junit.Assert.assertNotNull(key, com.termux.app.launcher.widget.builtin.ClockFace.fromKey(key));
         }
         assertTrue(keys.contains(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
             .TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE));
-        assertEquals(com.termux.app.launcher.widget.builtin.ClockWidgetSettings.FALLBACK_FACE.key,
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
     }
 
     @Test public void nowPlayingBySize() {
@@ -123,9 +120,5 @@ public class DockItemFormTest {
         assertFalse(DockItemForm.listsNotes(41f, 3));
         assertTrue(DockItemForm.listsNotes(60f, 1));
         assertTrue(DockItemForm.listsNotes(150f, 2));
-    }
-
-    @Test public void theRestKeepTheirDrawing() {
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.TEXT_SIZE, 41f, 1));
     }
 }

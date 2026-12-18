@@ -40,6 +40,11 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         boolean wallpaperPassthrough();
         /** The card's blur radius: the dock's, which the card's frost draws at. */
         int cardBlurDp();
+        /**
+         * Whether the wallpaper is a picture the glass may read: a radius of 0 is then a Look that
+         * wears no blur (clear glass), else no glass at all.
+         */
+        boolean wallpaperSampleable();
         /** The chrome's glass base colour for the dock and the card, in the scheme. */
         int glassBaseColor();
         /** The sheets' Fancier Glass look (Global's element, the resting page), or null. */
@@ -121,9 +126,15 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         return sheets == null ? 0.5f : sheets.tintAlpha();
     }
 
-    /** The frost's own test ({@code WallpaperFrostPainter.applyFrost}'s {@code wanted}). */
+    /**
+     * The frost's own test ({@code WallpaperFrostPainter.applyFrost}'s {@code wanted}). A Look with
+     * no blur (Prism) still wears glass: the wallpaper itself, as the drawer card does; over a
+     * wallpaper the glass may not read, a radius of 0 means no glass.
+     */
     private boolean wantsFrost() {
-        return mWanted && mHost.cardBlurDp() > 0 && mHost.wallpaperFrame() != null
+        int blurDp = mHost.cardBlurDp();
+        boolean glass = blurDp > 0 || (blurDp == 0 && mHost.wallpaperSampleable());
+        return mWanted && glass && mHost.wallpaperFrame() != null
             && (mHost.wallpaperPassthrough() || !PanelBackdrop.pictured());
     }
 
@@ -172,6 +183,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     }
 
     @Override public int paneGlassTintColor() {
+        return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f), sheetColor(),
+            opacity());
+    }
+
+    /** The sheet's own glass colour, opaque: the base, carrying the Tint colour under Trmx. */
+    public int sheetColor() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         int base = mHost.glassBaseColor();
         // Trmx off: the base is the host's own; nothing to mix.
@@ -182,7 +199,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
             // Under Trmx the base also carries the Tint colour, as the plane's does.
             base = sheets().tinted(mContext, GlassLook.of(preferences), base, accent);
         }
-        return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f), base, opacity());
+        return base;
+    }
+
+    /** The sheet's opacity, 0 to 1: the number the plane wears. */
+    public float sheetOpacity() {
+        return opacity();
     }
 
     @Override @Nullable public Drawable paneGlassGrainLayer() {

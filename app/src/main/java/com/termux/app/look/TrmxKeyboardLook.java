@@ -20,14 +20,21 @@ public final class TrmxKeyboardLook {
     }
 
     @NonNull private final Wears mWears;
+    @NonNull private final java.util.function.BooleanSupplier mFloating;
     @NonNull private final TrmxLookStore mStore;
 
     public TrmxKeyboardLook(@NonNull TrmxLookStore store) {
-        this(() -> TrmxSurface.KEYBOARD, store);
+        this(() -> TrmxSurface.KEYBOARD, () -> false, store);
     }
 
-    public TrmxKeyboardLook(@NonNull Wears wears, @NonNull TrmxLookStore store) {
+    /**
+     * {@code floating} says whether the keyboard is a Floating card now: one over the windows, so
+     * raised ({@link TrmxGlass.Stand#OVER}); Docked it stands beside them as the bar does.
+     */
+    public TrmxKeyboardLook(@NonNull Wears wears, @NonNull java.util.function.BooleanSupplier floating,
+                            @NonNull TrmxLookStore store) {
         mWears = wears;
+        mFloating = floating;
         mStore = store;
     }
 
@@ -37,12 +44,18 @@ public final class TrmxKeyboardLook {
         return mWears.surface();
     }
 
+    /** Where the keyboard stands now: over the windows while Floating, beside them Docked. */
+    @NonNull
+    public TrmxGlass.Stand stand() {
+        return mFloating.getAsBoolean() ? TrmxGlass.Stand.OVER : TrmxGlass.Stand.BESIDE;
+    }
+
     /**
-     * The keyboard's blur radius in dp: a raised surface's ({@link TrmxGlass#blurDp}), so a
-     * Floating card over windows hides them and the Docked one matches the bar it joins.
+     * The keyboard's blur radius in dp ({@link TrmxGlass#blurDp}): a Floating card over windows is
+     * raised and hides them; the Docked one wears the bar's glass as the bar does.
      */
     public int blurDp() {
-        return TrmxGlass.blurDp(surface(), mStore, opacityPercent());
+        return TrmxGlass.blurDp(surface(), stand(), mStore, opacityPercent());
     }
 
     /** The keyboard's grain in percent: the Look's Blur stop's, which it moves with. */

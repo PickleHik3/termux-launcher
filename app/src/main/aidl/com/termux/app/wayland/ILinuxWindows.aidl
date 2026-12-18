@@ -31,9 +31,10 @@ oneway interface ILinuxWindows {
      * Raised with every change to this interface or its callback. 11: onAttention. 12:
      * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer. 14: setSurfaceTagged,
      * onSurfacePresented and onWindowOpaque. 15: stopIfIdle and onIdleStopRefused. 16:
-     * onWindowEdgeRows.
+     * onWindowEdgeRows. 17: setLayer, useView, onLayerBytes and onLayerLost. 18: onPointerIcon. 19: onWindowClearCorner, and onWindowOpaque
+     * means opaque but for those corners.
      */
-    const int VERSION = 16;
+    const int VERSION = 19;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */
@@ -208,4 +209,19 @@ oneway interface ILinuxWindows {
      * one still does. Refused: onIdleStopRefused, and nothing changes. Stopped: STATE_STOPPED.
      */
     void stopIfIdle(boolean announcedOnly);
+
+    /**
+     * The window's own layer (since VERSION 17): the host makes a layer under the SurfaceView
+     * whose Surface this is, shows the window there from buffers of its own, and answers
+     * onSurfacePresented(id, token) once its first frame is on it. Nothing is posted to the
+     * window's view meanwhile. A null surface lets the layer go. When no layer can be made, or it
+     * fails later, the host answers onLayerLost and shows the window on its view again.
+     */
+    void setLayer(long id, in Surface surface, int token);
+
+    /**
+     * The window's frames go to its view again (since VERSION 17); its layer keeps showing its
+     * last frame until setLayer(id, null), so the launcher can swap once the view has drawn.
+     */
+    void useView(long id);
 }

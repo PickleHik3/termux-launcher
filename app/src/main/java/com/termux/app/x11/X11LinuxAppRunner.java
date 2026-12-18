@@ -761,11 +761,28 @@ public final class X11LinuxAppRunner {
     /** The graphics {@code app} is launched with. Worker thread: the probe may build a GL context. */
     @NonNull
     private GpuChoice appGraphics(@NonNull LinuxAppCatalog.LinuxApp app) {
-        return installedEnv(X11GpuProbe.probe(context),
-            X11AppLaunchEnv.gpuPick(app.session, inContainer(app), profileStore.pick(),
-                appSettings.gpuProfile(app.id)),
-            X11AppLaunchEnv.drawsInSoftware(app.session, inContainer(app),
-                profileStore.drawsInSoftware(app.id)));
+        return appChoice(X11GpuProbe.probe(context), app, profileStore.pick(),
+            appSettings.gpuProfile(app.id), profileStore.drawsInSoftware(app.id));
+    }
+
+    /**
+     * The decision behind {@link #appGraphics}, pure. An app known to break on virgl
+     * ({@link X11VirglBrokenApps}) draws in software there, unless its own Graphics row names a
+     * profile: that choice is the user's. The user's stored list is never written.
+     */
+    @NonNull
+    static GpuChoice appChoice(@NonNull X11GpuProbe.Result probe, @NonNull LinuxAppCatalog.LinuxApp app,
+                               @NonNull String displayPick, @Nullable String ownProfile,
+                               boolean userSoftware) {
+        boolean container = inContainer(app);
+        String pick = X11AppLaunchEnv.gpuPick(app.session, container, displayPick, ownProfile);
+        boolean software = X11AppLaunchEnv.drawsInSoftware(app.session, container, userSoftware);
+        GpuChoice choice = installedEnv(probe, pick, software);
+        if (!software && !app.session && !X11AppSettings.isGpuProfile(ownProfile)
+                && X11VirglBrokenApps.drawsInSoftware(app.desktopFile, choice.profile)) {
+            return installedEnv(probe, pick, true);
+        }
+        return choice;
     }
 
     /** {@code gpu}'s exports, then {@code app}'s scale lines: what an app's script exports. */
@@ -828,7 +845,11 @@ public final class X11LinuxAppRunner {
                     launchWaylandDesktop(app, waylandDisplay);
                     return;
                 }
-                if (xDisplay == null && WaylandAppRunner.xwaylandBinary() == null) noticeXwaylandOnce();
+                // A desktop without Xwayland cannot open at all and says so on every tap
+                // (launchDesktopOnWayland); an app may still open as a Wayland client.
+                if (!app.session && xDisplay == null && WaylandAppRunner.xwaylandBinary() == null) {
+                    noticeXwaylandOnce();
+                }
                 if (app.session) launchDesktopOnWayland(app, waylandDisplay, xDisplay);
                 else launchOnWayland(app, waylandDisplay, xDisplay);
             }
@@ -891,11 +912,12 @@ public final class X11LinuxAppRunner {
                 return;
             }
             GpuChoice gpu = appGraphics(app);
-            com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = gpu.profile == X11GpuProbe.Profile.TURNIP_ZINK
+            com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = usesMesaOverlay(gpu.profile)
                 ? com.termux.app.wayland.MesaWaylandOverlay.check() : null;
             List<String> env = waylandAppEnv(waylandDisplay, xDisplay, gpu.profile,
                 appEnv(app, gpu, false), mesa, route);
-            if (mesa != null) noticeMesaOnce(mesa);
+            // The add-on is a nicety for virgl, a need for Zink: only Zink is told it is missing.
+            if (mesa != null && gpu.profile == X11GpuProbe.Profile.TURNIP_ZINK) noticeMesaOnce(mesa);
             String script = gpuServerBlock(gpu.server) + script(launched, display, env, noSandbox, null);
             handler.post(() -> {
                 Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display"
@@ -1017,8 +1039,17 @@ public final class X11LinuxAppRunner {
             if (xwayland == null || number == WaylandDesktopServer.NO_DISPLAY) {
                 Logger.logWarn(LOG_TAG, "No X server for " + app.id + ": "
                     + (xwayland == null ? "no Xwayland" : "no free display number"));
-                handler.post(() -> notice(context.getString(
-                    com.termux.R.string.linux_wayland_desktop_screen_failed)));
+                // No Xwayland is something to install (Linux apps open in changed after set-up),
+                // so the notice offers it rather than only saying the desktop failed.
+                if (xwayland == null) {
+                    handler.post(() -> offerMissing(com.termux.R.string.linux_desktop_xwayland_missing_title,
+                        com.termux.R.string.linux_desktop_xwayland_missing_sub,
+                        com.termux.R.string.linux_desktop_xwayland_missing_tap_sub,
+                        com.termux.R.string.linux_missing_nothing));
+                } else {
+                    handler.post(() -> notice(context.getString(
+                        com.termux.R.string.linux_wayland_desktop_screen_failed)));
+                }
                 return;
             }
             GpuChoice gpu = appGraphics(app);
@@ -1185,12 +1216,7 @@ public final class X11LinuxAppRunner {
                 context.getString(title), context.getString(sub), true);
             return;
         }
-        com.termux.app.notice.AppNotice.shell(context, context.getString(title), context.getString(tapSub),
-            null, true,
-            () -> com.termux.app.fragments.settings.termux.InstallRunFragment.runMissing(context,
-                LinuxDisplayBackend.WAYLAND, () -> com.termux.app.notice.AppNotice.show(context, nothing)),
-            // Long enough to read the offer and reach for it.
-            com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms);
+        LinuxAppsMissingOffer.offer(context, LinuxDisplayBackend.WAYLAND, title, tapSub, nothing);
     }
 
     private static final java.util.concurrent.atomic.AtomicBoolean PIECES_NOTICED =
@@ -1286,7 +1312,7 @@ public final class X11LinuxAppRunner {
     /**
      * Everything graphics-related a prefix app gets under Wayland Display, native or through
      * Xwayland alike: {@link #waylandEnv}, then the patched Mesa overlay ({@code mesa}, checked
-     * only for {@code turnip-zink}; null leaves it out). {@link #launchOnWayland} and the
+     * only for the profiles in {@link #usesMesaOverlay}; null leaves it out). {@link #launchOnWayland} and the
      * graphics benchmark ({@link #waylandExports}) both build it here. Pure.
      */
     @NonNull
@@ -1305,7 +1331,21 @@ public final class X11LinuxAppRunner {
                                       @NonNull com.termux.app.wayland.LinuxAppX11Route.Route route) {
         List<String> lines = waylandEnv(waylandDisplay, xDisplay, profile == null ? null : profile.id,
             appEnv, route);
-        return mesa == null ? lines : LinuxWindowsEnv.withMesaOverlay(lines, mesa);
+        if (mesa == null) return lines;
+        // Only turnip-zink takes the overlay's Turnip; the virgl profiles take its EGL library.
+        return LinuxWindowsEnv.withMesaOverlay(lines,
+            profile == X11GpuProbe.Profile.TURNIP_ZINK ? mesa : mesa.libraryOnly());
+    }
+
+    /**
+     * Whether an app on {@code profile} under Wayland Display gets the patched Mesa overlay: the
+     * profiles whose frames reach the display through Mesa's Wayland code (Turnip with Zink, and
+     * virgl, whose software path draws into buffers the host lends).
+     */
+    static boolean usesMesaOverlay(@Nullable X11GpuProbe.Profile profile) {
+        return profile == X11GpuProbe.Profile.TURNIP_ZINK
+            || profile == X11GpuProbe.Profile.VIRGL
+            || profile == X11GpuProbe.Profile.VIRGL_ANGLE;
     }
 
     /**
@@ -1320,7 +1360,7 @@ public final class X11LinuxAppRunner {
                                         @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
         StringBuilder out = new StringBuilder();
         for (String line : waylandAppEnv(waylandDisplay, xDisplay, profile.profile, profile.env,
-                profile.profile == X11GpuProbe.Profile.TURNIP_ZINK ? mesa : null)) {
+                usesMesaOverlay(profile.profile) ? mesa : null)) {
             out.append(exportLine(line));
         }
         return out.toString();

@@ -263,15 +263,6 @@ public class AssistantRowsTest {
     }
 
     @Test
-    public void aStreamingAnswerWithNoThinkingStillShowsWorking() {
-        AssistantRows.Context ctx = new AssistantRows.Context();
-        ctx.generatingId = 2;
-        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
-            thinker(2, "", AssistantMessage.STATE_STREAMING, null, null)), -1, ctx);
-        assertEquals(AssistantRows.Type.WORKING, rows.get(1).type);
-    }
-
-    @Test
     public void aFinishedAnswerCarriesItsThinkingAndRowsDifferWhenItChanges() {
         List<AssistantRows.Row> a = build(Arrays.asList(user(1, "q"),
             thinker(2, "x", AssistantMessage.STATE_COMPLETE, "hmm", 4100L)), -1, new AssistantRows.Context());

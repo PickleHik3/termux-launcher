@@ -50,7 +50,7 @@ public class SuggestionBarIconSizeTest {
         return metrics.density;
     }
 
-    /** A lone row on Lens beads, seven slots across a 1058 px host: one the slot fit binds. */
+    /** A lone row, seven slots across a 1058 px host: one the slot fit binds. */
     private static DockLayout dock() {
         float density = density();
         return DockLayoutPolicy.compute(DockLayoutPolicy.DockInputs.builder()
@@ -58,7 +58,7 @@ public class SuggestionBarIconSizeTest {
             .appsRowEnabledPref(true)
             .appsRowAlone(true)
             .appsRowPageStripShown(true)
-            .surface(DockSurfaceSpec.forStyle(DockStyle.LENS_BEADS))
+            .surface(DockSurfaceSpec.forStyle(DockStyle.GLASS_TRAY))
             .density(density)
             .barHeightScale(DockLayoutPolicy.maxUsefulScale(false))
             .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(density))

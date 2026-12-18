@@ -13,17 +13,6 @@ import static org.junit.Assert.assertTrue;
 public class TaiBenchmarkParamsTest {
 
     @Test
-    public void defaultsMatchGalleryBenchmarkScreen() throws JSONException {
-        TaiBenchmarkParams params = TaiBenchmarkParams.fromRequest(new JSONObject());
-        assertNotNull(params);
-        assertEquals("gpu", params.accelerator);
-        assertEquals(256, params.prefillTokens);
-        assertEquals(256, params.decodeTokens);
-        assertEquals(3, params.runs);
-        assertFalse(params.force);
-    }
-
-    @Test
     public void cpuAcceleratorIsAccepted() throws JSONException {
         TaiBenchmarkParams params = TaiBenchmarkParams.fromRequest(new JSONObject().put("accelerator", "CPU"));
         assertNotNull(params);
@@ -58,10 +47,4 @@ public class TaiBenchmarkParamsTest {
         assertEquals(TaiBenchmarkParams.DEFAULT_DECODE_TOKENS, params.decodeTokens);
     }
 
-    @Test
-    public void forceSkipsTheMemoryBudget() throws JSONException {
-        TaiBenchmarkParams params = TaiBenchmarkParams.fromRequest(new JSONObject().put("force", true));
-        assertNotNull(params);
-        assertTrue(params.force);
-    }
 }

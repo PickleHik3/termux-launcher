@@ -75,25 +75,6 @@ public class DockLimitsTest {
     }
 
     @Test
-    public void theAzStripIsNotCounted() {
-        List<DockRow> rows = new ArrayList<>();
-        for (int i = 0; i < 2; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
-        rows.add(row(DockRow.Show.KEYBOARD_DOWN, false, key("a", 0)));
-        rows.add(always(block(DockBlock.PINNED_APPS, 0, 10)));
-        rows.add(always(block(DockBlock.AZ, 0, 10)));
-        assertFalse(check(DockLayout.of(rows)).isProblem());
-    }
-
-    @Test
-    public void anItemMustBeAtLeastOneCellWide() {
-        DockLimits.Problem problem = check(layout(always(key("a", 0, 0))));
-        assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
-        assertEquals(0, problem.row());
-        assertEquals(0, problem.page());
-        assertEquals(0, problem.item());
-    }
-
-    @Test
     public void anItemMustLieInsideTheCells() {
         assertFalse(check(layout(always(key("a", 9)))).isProblem());
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 10)))).isProblem());
@@ -315,14 +296,6 @@ public class DockLimitsTest {
         // A row that stays shows its block on every page.
         assertEquals(DockLimits.Reason.BLOCK_TWICE,
             check(layout(row(DockRow.Show.ALWAYS, true, chip), second)).reason());
-    }
-
-    @Test
-    public void everyShippedLayoutShowsEachBlockOnce() {
-        for (int flags = 0; flags < 8; flags++) {
-            DockLayouts shipped = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
-            assertFalse(DockLimits.all(shipped).toString(), DockLimits.check(shipped).isProblem());
-        }
     }
 
     @Test

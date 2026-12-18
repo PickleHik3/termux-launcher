@@ -19,6 +19,7 @@ import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
@@ -92,6 +93,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** Pane {@code paneId}'s own icon (a Linux app's), white on clear for tinting; null for its kind's glyph. */
+        @Nullable
+        default android.graphics.Bitmap paneIcon(long paneId) {
+            return null;
+        }
+
+        /** The name {@code pane} goes by on its window's mark: a Linux app's name; its own name otherwise. */
+        @Nullable
+        default String markName(@NonNull TilingPane pane) {
+            return pane.name();
+        }
+
         /** The Display place's level (ADR 0055), 0 for none: the bar names the Workspaces around it. */
         default int displayLevel() {
             return 0;
@@ -121,8 +134,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         /**
-         * The folded panes' tabs (#487) of the Workspace in front while the keyboard is up with
-         * Fold into tabs; empty otherwise.
+         * Every pane's tab (#487) of the Workspace in front while Fold panes into tabs folds it,
+         * the focused pane's marked; empty otherwise.
          */
         @NonNull default List<ControlBarFront.FoldTab> frontFoldTabs() {
             return java.util.Collections.emptyList();
@@ -339,6 +352,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public int hueColour(long paneId) { return desktop.hueColour(paneId); }
             @Override public boolean renameFrontWindow(long pane, @Nullable String name) { return desktop.renameFrontWindow(pane, name); }
             @Override public boolean closeFrontWindow(long pane) { return desktop.closeFrontWindow(pane); }
+            @Nullable @Override public android.graphics.Bitmap paneIcon(long paneId) { return desktop.paneIcon(paneId); }
+            @Nullable @Override public String markName(@NonNull TilingPane pane) { return desktop.markName(pane); }
             @NonNull @Override public com.termux.app.terminal.WindowStateMark paneMark(long paneId) {
                 return desktop.paneMark(paneId);
             }
@@ -356,7 +371,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     TilingPane pane = byId.get(tab.paneId);
                     if (pane == null) continue;
                     out.add(new ControlBarFront.FoldTab(tab.paneId, tab.number, pane.kind(),
-                        desktop.foldTabName(tab.paneId), desktop.paneMark(tab.paneId)));
+                        desktop.foldTabName(tab.paneId), desktop.paneMark(tab.paneId), tab.focused));
                 }
                 return out;
             }
@@ -470,7 +485,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** The bar's glass at {@code radiusPx} for {@code anchor}: Trmx's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-
         /** Trmx's corner radius, in px. */
         float cornerRadiusPx();
 
@@ -590,6 +604,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return rows != null && rows.home;
     }
 
+    /**
+     * Whether the desktop has Home in front, which it says before the bar's rows do: a front
+     * change leaves or enters full screen ({@link #onFrontChanged}) before the rows follow.
+     */
+    public boolean desktopHomeInFront() {
+        return mDesktop.front().isHome();
+    }
+
     /** The place whose thickness the bar stands in: Home's, or a Workspace's. */
     @NonNull
     public ControlBarPlacement.Place place() {
@@ -692,6 +714,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
             () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
         mFeed.add(mView);
+        // A Linux app's window mark wears the app's own icon, as its pane's tab does.
+        mFeed.paneIcons.set(mDesktop::paneIcon);
         // What the views read before anything is written: the Dock's own defaults.
         mFeed.displayOpen.keep(true);
         mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
@@ -783,10 +807,83 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPills.getTranslationY() != ty) mPills.setTranslationY(ty);
     }
 
-    /** The pills hide with the Dock under the drawer's sheet, and under the palette standing on it. */
+    /** The pills hide with the Dock under the drawer's sheet, and under the palette above it. */
     private void syncPillsHidden() {
-        mPills.setHidden(mUnderSheet || mView.paletteOpen());
+        mPills.setHidden(mUnderSheet || mPaletteShown || mView.paletteOpen());
     }
+
+    /** Whether the command palette is open ({@link #setPaletteShown}). */
+    private boolean mPaletteShown;
+
+    /** How long the Dock takes to step aside for the palette, and to come back. */
+    static final long PALETTE_ASIDE_MS = 150L;
+
+    /**
+     * The command palette opened, or began to shut. A Dock in a row steps aside while it is open
+     * (fades out, keeping its place), so the palette's card stands where it stood, on the keys,
+     * not stacked on it; it comes back as the palette shuts. The letters' row joined to it goes
+     * with it. A rail keeps its side, the palette beside it: its search tool is lit. The pills
+     * hide while it is open either way. The keyboard reads {@link #steppedAside} and dresses as
+     * if no Dock stood on it (its own glass, its own corners): the caller dresses it again.
+     */
+    public void setPaletteShown(boolean shown) {
+        setPaletteShown(shown, null);
+    }
+
+    /**
+     * {@link #setPaletteShown(boolean)}; {@code back} runs once the Dock stands whole again (at
+     * once when it never left), so what it stands for comes back as it does, not under it.
+     */
+    public void setPaletteShown(boolean shown, @Nullable Runnable back) {
+        if (mPaletteShown == shown) return;
+        boolean wasAside = steppedAside();
+        mPaletteShown = shown;
+        mComingBack = !shown && wasAside;
+        syncPillsHidden();
+        mFeed.litTool.refresh();
+        boolean aside = mPaletteShown && !mView.form().isRail();
+        Runnable whole = aside ? null : () -> {
+            mComingBack = false;
+            if (back != null) back.run();
+        };
+        fadeAside(mView, aside ? 0f : 1f, whole);
+        if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null);
+    }
+
+    /**
+     * The Dock is fading back in after the palette shut. It still counts as aside, so the keys keep
+     * their own glass under it until it stands whole and its sheet takes them on: handed over
+     * early, the keys would stand bare while it is still faint.
+     */
+    private boolean mComingBack;
+
+    /** The letters' row's own opacity at rest (Faint keeps it low): what it comes back to. */
+    private static float azRestingAlpha(@NonNull View row) {
+        return row instanceof com.termux.app.AzScrubRowView
+            ? ((com.termux.app.AzScrubRowView) row).restingAlpha() : 1f;
+    }
+
+    /**
+     * Whether the Dock stepped aside for the palette: a row with the palette open, or fading back
+     * in after it shut. It is still laid out, so the palette reads its place; what stood on it reads
+     * it as gone until it stands whole.
+     */
+    public boolean steppedAside() {
+        return (mPaletteShown || mComingBack) && !mView.form().isRail();
+    }
+
+    private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then) {
+        view.animate().cancel();
+        if (view.getAlpha() == alpha) {
+            if (then != null) then.run();
+            return;
+        }
+        android.view.ViewPropertyAnimator fade = view.animate().alpha(alpha)
+            .setDuration(PALETTE_ASIDE_MS);
+        if (then != null) fade.withEndAction(then);
+        fade.start();
+    }
+
 
     /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
     private void syncPills(@NonNull ControlBarFront front) {
@@ -817,6 +914,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** What the folded tabs' pills take above the bar, px: 0 when none float. */
     public int foldRowPx() {
         return mView.foldRowPx();
+    }
+
+    /** The capsules' room a folded Workspace keeps under the bar's form ({@link FoldTabRow#reserve}). */
+    @NonNull
+    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+        return mView.foldReserve(railOnLeft);
     }
 
     /** Runs when {@link #foldRowPx} changed. */
@@ -999,7 +1102,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it with itself, as it does its handle.
      */
     public void setAzRow(@Nullable View row) {
+        if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(azRestingAlpha(mAzRow));
         mAzRow = row;
+        if (row != null) row.setAlpha(mPaletteShown && !mView.form().isRail() ? 0f : azRestingAlpha(row));
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
         mView.setAzLetters(row instanceof com.termux.app.AzScrubRowView
             ? ((com.termux.app.AzScrubRowView) row)::shownLetters : null);
@@ -1544,6 +1649,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             layout = null;
         }
         syncStatusItems();
+        mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         // A shell's Dock with no app deck gives its row to the typed app search's matches.
@@ -1769,6 +1875,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             ? DockButtonRows.staged(staged, typing, place)
             : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
+        mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
@@ -2244,9 +2351,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The tool drawn lit: the palette's search, else navigation mode's, else Trackpad mode's Mouse. */
     @Nullable private ControlBarTool litTool() {
-        if (mView.paletteOpen()) return ControlBarTool.SEARCH;
+        if (mPaletteShown || mView.paletteOpen()) return ControlBarTool.SEARCH;
         if (mNavigatingSeen) return ControlBarTool.NAVIGATION;
         return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
+    }
+
+    /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
+    public void paneIconsChanged() {
+        mFeed.each(ControlBarView::paneIconsChanged);
     }
 
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
@@ -2269,6 +2381,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
+        // Home in front: no window's title line.
+        if (frontKindChanged) placeTitleLine();
         mKeyFront = front;
         syncKeyTarget();
         // The reel's stations (the places there are, the Display place among them) change on Home too,
@@ -2427,9 +2541,38 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         restyle(false);
     }
 
+    /**
+     * The Dock's glass at {@code radius}. Flush, it reaches a radius past that edge and the outline
+     * clips it square; with a title line on its top, past the top as well.
+     */
+    private void dressDockGlass(float radius) {
+        if (mView.getWidth() <= 0 || mView.getHeight() <= 0) return;
+        Drawable glass = mHost.glass(radius, mView);
+        boolean above = mView.lineAbove();
+        if (glass == null || (mFlush == ControlBarPlacement.FlushEdge.NONE && !above)) {
+            mView.setBackground(glass);
+            return;
+        }
+        int extra = Math.round(radius) + 1;
+        int flush = extra + mFootReachPx;
+        mView.setBackground(new FlushGlass(glass,
+            mFlush == ControlBarPlacement.FlushEdge.LEFT ? flush : 0,
+            above || mFlush == ControlBarPlacement.FlushEdge.TOP ? extra : 0,
+            mFlush == ControlBarPlacement.FlushEdge.RIGHT ? flush : 0,
+            mFlush == ControlBarPlacement.FlushEdge.BOTTOM ? flush : 0));
+    }
+
     /** The pills took a new size: only those are dressed again. */
     private void restylePills() {
         mView.foldRow().dressPills(mHost::glass, false);
+    }
+
+    /**
+     * The corner radius the Workspace's panes wear, px: the windows' Corners, Global's until they
+     * hold their own. The folded tabs' capsules follow it.
+     */
+    public void setPaneCornerPx(float radiusPx) {
+        mView.foldRow().setPaneCornerPx(radiusPx);
     }
 
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */
@@ -2447,12 +2590,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mTopBar.setCornerRadiusPx(radius);
             if (mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
         }
-        if (mView.getWidth() > 0 && mView.getHeight() > 0) {
-            Drawable glass = mHost.glass(radius, mView);
-            // Flush: the glass reaches a radius below the bar and the outline clips it square.
-            mView.setBackground(glass != null && mFlush != ControlBarPlacement.FlushEdge.NONE
-                ? new FlushGlass(glass, mFlush, Math.round(radius) + 1 + mFootReachPx) : glass);
-        }
+        dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
         View pill = mHandle.pill();
         if (pill.getWidth() > 0 && pill.getHeight() > 0) {
@@ -2483,7 +2621,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (place.isHome()) return homeFront();
         List<ControlBarFront.Pane> panes = new ArrayList<>();
         for (TilingPane pane : mDesktop.frontPanes()) {
-            panes.add(new ControlBarFront.Pane(pane.id(), pane.kind(), pane.name(), pane.isMinimised(),
+            panes.add(new ControlBarFront.Pane(pane.id(), pane.kind(), mDesktop.markName(pane), pane.isMinimised(),
                 mDesktop.paneMark(pane.id())));
         }
         TilingPane main = mDesktop.frontMainPane();
@@ -2820,8 +2958,32 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.rightMargin = mTopBarSidePx + mTopBarRightClearPx;
         bar.setVisibility(View.GONE);
         bar.setCornerRadiusPx(mHost.cornerRadiusPx());
+        // Behind it, the view that wears the far card's glass while it splits round the camera.
+        View far = new View(mView.getContext());
+        android.widget.FrameLayout.LayoutParams farParams = new android.widget.FrameLayout.LayoutParams(
+            params.width, params.height, params.gravity);
+        farParams.leftMargin = params.leftMargin;
+        farParams.rightMargin = params.rightMargin;
+        // Behind both, a bare window's title line, joined under the bar (spec bare-single-window 2026-12-16).
+        TitleLineView line = new TitleLineView(mView.getContext());
+        chromeLayer.addView(line, new android.widget.FrameLayout.LayoutParams(0, 0,
+            android.view.Gravity.TOP | android.view.Gravity.LEFT));
+        chromeLayer.addView(far, farParams);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        mTitleLine = line;
+        line.setShare(mTitleLineShare);
+        line.setGlassSource(new TopSpot.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return mHost.glass(radiusPx, anchor);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                mHost.keyboardHandle().letGlassGo(anchor);
+            }
+        });
+        // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
+        chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
         bar.setPinnedApps(pinnedCopies());
         // The top spot wears the Dock's glass through the same service, one entry while it stands.
         TopSpot spot = bar.topSpot();
@@ -2830,10 +2992,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                     return mHost.glass(radiusPx, anchor);
                 }
-
                 @Override public void letGo(@NonNull View anchor) {
                     mHost.keyboardHandle().letGlassGo(anchor);
                 }
+            });
+            spot.setFarCard(far);
+            spot.setCameraBox(mTopBarCameraBox);
+            // Risen past the camera, or back under it: Home's pages and the panes follow its band.
+            spot.setRiseListener(() -> {
+                if (mTopHeldListener != null) mTopHeldListener.run();
             });
         }
         // Global's Form as it stands: Docked runs it from the screen's top.
@@ -2843,6 +3010,227 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.attach(bar);
         syncStatusItems();
         syncStatusOnScreen();
+    }
+
+    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----------------------------
+
+    /** Hears where a title line would stand: the desktop lays the window's own bar right under it. */
+    public interface TitleLineListener {
+        /**
+         * The band (where its parts stand) of the line under the top row ({@code atBottom} false)
+         * or on the Dock, in the window, px, and its round corners' radius; null where none stands.
+         */
+        void onTitleLine(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom);
+    }
+
+    @Nullable private TitleLineView mTitleLine;
+    /** The line on the Dock's top, behind the Dock in its parent; made once the Dock has one. */
+    @Nullable private TitleLineView mDockLine;
+    @Nullable private TitleLineListener mTitleLineListener;
+    private int mTitleLineHeightPx;
+    @NonNull private List<? extends TitleLine.Content> mTitleLineContents = Collections.emptyList();
+    private boolean mTitleLineAtBottom;
+    @Nullable private android.graphics.Rect mTitleLineBand;
+    private float mTitleLineCorner = -1f;
+    @Nullable private android.graphics.Rect mDockLineBand;
+    private float mDockLineCorner = -1f;
+    private boolean mDockLineToldNone;
+    @NonNull private final int[] mTitleLineLayerAt = new int[2];
+    private boolean mTitleLineSizePosted;
+    /** How much of the screen the line's windows cover where the row stands now: the line shows as much. */
+    private float mTitleLineShare = 1f;
+
+    public void setTitleLineListener(@Nullable TitleLineListener listener) {
+        mTitleLineListener = listener;
+        mTitleLineBand = null;
+        mDockLineBand = null;
+        mDockLineToldNone = false;
+        placeTitleLine();
+    }
+
+    /** The line's height, px: a pane's title bar's. */
+    public void setTitleLineHeightPx(int px) {
+        int height = Math.max(0, px);
+        if (height == mTitleLineHeightPx) return;
+        mTitleLineHeightPx = height;
+        placeTitleLine();
+    }
+
+    /**
+     * How much of the screen the line's windows cover, 0 to 1, told on every move of the row: the
+     * line is cut to as much of its height, from the bar it joins, and draws its parts where their
+     * windows stand now. None hides it. A clip and a redraw: nothing is laid out.
+     */
+    public void followTitleLine(float share) {
+        float now = Math.max(0f, Math.min(1f, share));
+        boolean crossed = (now > 0f) != (mTitleLineShare > 0f);
+        mTitleLineShare = now;
+        if (mTitleLine != null) mTitleLine.setShare(now);
+        if (mDockLine != null) mDockLine.setShare(now);
+        if (crossed) placeTitleLine();
+        TitleLineView line = mTitleLineAtBottom ? mDockLine : mTitleLine;
+        if (line != null && line.getVisibility() == View.VISIBLE) line.invalidate();
+    }
+
+    /**
+     * The bare windows the line shows, the one in front first; none hides it. Its glass is let go
+     * while hidden.
+     */
+    public void setTitleLine(@NonNull List<? extends TitleLine.Content> contents, boolean atBottom) {
+        mTitleLineContents = contents;
+        mTitleLineAtBottom = atBottom;
+        List<TitleLine.Content> none = Collections.emptyList();
+        if (mTitleLine != null) mTitleLine.setContents(atBottom ? none : contents);
+        if (mDockLine != null) mDockLine.setContents(atBottom ? contents : none);
+        placeTitleLine();
+    }
+
+    /**
+     * Stands the line under the top bar while that shows, else in its place under Android's status
+     * bar; shows it while a window is given; tells the listener where it stands. Called after every
+     * layout pass: it moves the line by translation, and posts a change of size.
+     */
+    private void placeTitleLine() {
+        placeDockLine();
+        TitleLineView line = mTitleLine;
+        ControlBarView bar = mTopBar;
+        if (line == null || bar == null || !(line.getParent() instanceof View) || mTitleLineHeightPx <= 0) return;
+        View layer = (View) line.getParent();
+        float density = layer.getResources().getDisplayMetrics().density;
+        TitleLine.Place place;
+        if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
+            place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
+                Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
+        } else {
+            android.view.WindowInsets insets = layer.getRootWindowInsets();
+            if (insets == null || layer.getWidth() <= 0) return;
+            int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, layer)
+                .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+            int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+            layer.getLocationInWindow(mTitleLineLayerAt);
+            place = TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
+                mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
+        }
+        line.setPlace(place);
+        line.setInk(bar.inkColour());
+        if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
+        if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+        android.view.ViewGroup.LayoutParams params = line.getLayoutParams();
+        if (params != null && (params.width != place.width() || params.height != place.height())
+            && !mTitleLineSizePosted) {
+            // Inside a layout pass: the new size goes on in the next step.
+            mTitleLineSizePosted = true;
+            line.post(() -> {
+                mTitleLineSizePosted = false;
+                TitleLine.Place now = line.place();
+                android.view.ViewGroup.LayoutParams p = line.getLayoutParams();
+                if (now == null || p == null || (p.width == now.width() && p.height == now.height())) return;
+                p.width = now.width();
+                p.height = now.height();
+                line.setLayoutParams(p);
+            });
+        }
+        // Only over a Workspace: Home in front hides a window's line, which the desktop still holds.
+        boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
+            && mDockKind != DockLayoutKind.HOME;
+        line.show(shown);
+        bar.setLineBelow(shown && place.joined && bar.getVisibility() == View.VISIBLE);
+        layer.getLocationInWindow(mTitleLineLayerAt);
+        android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
+            place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
+            place.bottom + mTitleLineLayerAt[1]);
+        if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
+        mTitleLineBand = band;
+        mTitleLineCorner = place.cornerPx;
+        TitleLineListener listener = mTitleLineListener;
+        if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
+    }
+
+    /**
+     * Stands the Dock's line on the Dock's outline at rest while the Dock shows over a Workspace
+     * and its palette is shut; tells the listener where it stands, or that none does (the pane
+     * then wears its own bar). The line is made behind the Dock, in its parent, on first need.
+     */
+    private void placeDockLine() {
+        View dock = mView;
+        if (mTitleLineHeightPx <= 0 || !(dock.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) dock.getParent();
+        TitleLineView line = mDockLine;
+        if (line == null || line.getParent() != parent) {
+            if (line == null) {
+                line = new TitleLineView(dock.getContext());
+                line.setGlassSource(new TopSpot.GlassSource() {
+                    @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                        return mHost.glass(radiusPx, anchor);
+                    }
+
+                    @Override public void letGo(@NonNull View anchor) {
+                        mHost.keyboardHandle().letGlassGo(anchor);
+                    }
+                });
+                if (mTitleLineAtBottom) line.setContents(mTitleLineContents);
+                line.setShare(mTitleLineShare);
+                mDockLine = line;
+            }
+            TitleLineView made = line;
+            // Out of this layout pass: adding a child asks for one.
+            dock.post(() -> {
+                if (made.getParent() != null || !(mView.getParent() instanceof ViewGroup)) return;
+                ViewGroup host = (ViewGroup) mView.getParent();
+                host.addView(made, host.indexOfChild(mView), new ViewGroup.LayoutParams(0, 0));
+            });
+            return;
+        }
+        boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
+            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
+        TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
+            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() + mView.outlineTopPx()),
+            mTitleLineHeightPx, mView.outlineCornerPx());
+        boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
+        if (place != null) {
+            line.setPlace(place);
+            line.setInk(mHost.ink());
+            if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
+            if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+            sizeLine(line, place);
+        }
+        line.show(shown);
+        if (mView.lineAbove() != shown) {
+            mView.setLineAbove(shown);
+            dressDockGlass(mHost.cornerRadiusPx());
+        }
+        TitleLineListener listener = mTitleLineListener;
+        if (place == null) {
+            if (mDockLineToldNone) return;
+            mDockLineToldNone = true;
+            mDockLineBand = null;
+            if (listener != null) listener.onTitleLine(null, 0f, true);
+            return;
+        }
+        parent.getLocationInWindow(mTitleLineLayerAt);
+        android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
+            place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
+            place.bottom + mTitleLineLayerAt[1]);
+        if (!mDockLineToldNone && band.equals(mDockLineBand) && place.cornerPx == mDockLineCorner) return;
+        mDockLineToldNone = false;
+        mDockLineBand = band;
+        mDockLineCorner = place.cornerPx;
+        if (listener != null) listener.onTitleLine(band, place.cornerPx, true);
+    }
+
+    /** Gives {@code line} {@code place}'s size in a posted step, outside the layout pass that placed it. */
+    private void sizeLine(@NonNull TitleLineView line, @NonNull TitleLine.Place place) {
+        ViewGroup.LayoutParams params = line.getLayoutParams();
+        if (params == null || (params.width == place.width() && params.height == place.height())) return;
+        line.post(() -> {
+            TitleLine.Place now = line.place();
+            ViewGroup.LayoutParams p = line.getLayoutParams();
+            if (now == null || p == null || (p.width == now.width() && p.height == now.height())) return;
+            p.width = now.width();
+            p.height = now.height();
+            line.setLayoutParams(p);
+        });
     }
 
     /** The top status bar, for tests; null before {@link #attachTopBar}. */
@@ -2937,6 +3325,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Nullable private Runnable mTopHeldListener;
+    /** The camera's keep-out box in window px while Full screen hides Android's bars; null else. */
+    @Nullable private int[] mTopBarCameraBox;
+
+    /**
+     * The camera's keep-out box, window px, while Full screen hides Android's bars (null otherwise):
+     * the Floating top bar rises to the screen's top past it where it can ({@link TopBarCamera}).
+     */
+    public void setTopBarCameraBox(@Nullable int[] box) {
+        mTopBarCameraBox = box == null ? null : box.clone();
+        TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
+        if (spot != null) spot.setCameraBox(mTopBarCameraBox);
+    }
+
+    /** Whether the top bar stands at the screen's top past the camera rather than under it. */
+    public boolean topBarRises() {
+        TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
+        return spot != null && spot.rises();
+    }
     /** The top bars' heights, dp ({@link StatusPlacement#topBarDp}): Home's, a Workspace's and the one in front. */
     private float mHomeTopDp = StatusPlacement.MIN_TOP_BAR_DP;
     private float mWorkspaceTopDp = StatusPlacement.MIN_TOP_BAR_DP;
@@ -2974,7 +3380,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Told when Home's top row starts or stops holding anything ({@link #topHeld}), or a
-     * Workspace's does ({@link #workspaceTopHeld}), or either's height changes ({@link #topBarDp}).
+     * Workspace's does ({@link #workspaceTopHeld}), or either's height changes ({@link #topBarDp}),
+     * or the bar rises past the camera or stops ({@link #topBarRises}).
      */
     public void setTopHeldListener(@Nullable Runnable listener) {
         mTopHeldListener = listener;

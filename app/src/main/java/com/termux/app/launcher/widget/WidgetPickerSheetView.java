@@ -140,8 +140,8 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         header.addView(close, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         sheet.addView(header);
-        TextInputLayout searchLayout = new TextInputLayout(context, null,
-            com.google.android.material.R.attr.textInputFilledStyle);
+        // The editor's one search bar: a pill, its hint inside, as the Layout tab's table has.
+        TextInputLayout searchLayout = com.termux.app.editmode.add.SearchBar.box(context);
         search = buildSearchField(searchLayout);
         searchLayout.addView(search, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -384,8 +384,8 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     /** The search field's hint and spoken name; set only when it changed. */
     public void setSearchHint(@NonNull CharSequence hint) {
         TextInputLayout box = searchBox();
-        // The layout carries the hint once the field is in it.
-        if (box != null) {
+        // A layout that floats its label carries the hint once the field is in it; the pill does not.
+        if (box != null && box.isHintEnabled()) {
             if (!android.text.TextUtils.equals(box.getHint(), hint)) box.setHint(hint);
         } else if (!android.text.TextUtils.equals(search.getHint(), hint)) {
             search.setHint(hint);

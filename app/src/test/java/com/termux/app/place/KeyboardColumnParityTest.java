@@ -70,10 +70,6 @@ public class KeyboardColumnParityTest {
         for (LayoutFixtures.Fixture f : SCREENS) assertParity(f.withDesign(DockStyle.GLASS_TRAY), false);
     }
 
-    @Test public void homesColumnIsTheTerminalsFloatingPeek() {
-        for (LayoutFixtures.Fixture f : SCREENS) assertParity(f.withDesign(DockStyle.PEEK_GLASS), true);
-    }
-
     @Test public void homesColumnIsTheTerminalsInEveryDesign() {
         for (LayoutFixtures.Fixture f : SCREENS)
             for (DockStyle design : DockStyle.CHOICES)

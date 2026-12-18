@@ -4,9 +4,9 @@ import androidx.annotation.NonNull;
 
 /**
  * Where the palette stands when the Trmx control bar's search opens it: in what the bar and the
- * keyboards leave free. Above a bar in a row (and above the keyboard and the extra keys when they
- * stand over it); beside a rail, on the side it does not take. The glass grows up from just above
- * them with its keycap strip under it, no wider than the sheets' measure and centred in the room.
+ * keyboards leave free. A bar in a row gives it its place (the Dock steps aside while it is open,
+ * so the card stands on the keys, not on the Dock); beside a rail, on the side it does not take.
+ * The card grows up from just above them, inset from the sides by the sheets' gap.
  * Pure: host coordinates in, the room out.
  */
 final class CommandPaletteBarRoom {
@@ -36,15 +36,16 @@ final class CommandPaletteBarRoom {
 
     /**
      * The room in a host {@code hostWidth} wide whose page runs from {@code roomTop} to
-     * {@code roomBottom}. The bar's {@code barLeft}, {@code barTop} and {@code barRight} are NaN when
-     * it is not shown, {@code keysTop} when no keyboard or extra keys stand up.
+     * {@code roomBottom}. The bar's {@code barLeft}, {@code barTop}, {@code barRight} and
+     * {@code barBottom} are NaN when it is not shown ({@code barBottom} alone when unknown: the room
+     * then ends on the bar's top), {@code keysTop} when no keyboard or extra keys stand up.
      */
     @NonNull
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
-                                    float barTop, float barRight, float keysTop, float insetPx,
-                                    float stripReservePx, float maxWidthPx) {
-        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, insetPx, insetPx,
-            stripReservePx, maxWidthPx);
+                                    float barTop, float barRight, float barBottom, float keysTop,
+                                    float insetPx, float stripReservePx, float maxWidthPx) {
+        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, barBottom, keysTop,
+            insetPx, insetPx, stripReservePx, maxWidthPx);
     }
 
     /**
@@ -53,7 +54,7 @@ final class CommandPaletteBarRoom {
      */
     @NonNull
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
-                                    float barTop, float barRight, float keysTop,
+                                    float barTop, float barRight, float barBottom, float keysTop,
                                     float sideInsetPx, float topInsetPx, float stripReservePx,
                                     float maxWidthPx) {
         float insetPx = sideInsetPx;
@@ -61,12 +62,13 @@ final class CommandPaletteBarRoom {
         float freeRight = hostWidth;
         float freeBottom = roomBottom;
         if (!Float.isNaN(barLeft) && !Float.isNaN(barRight) && !Float.isNaN(barTop)) {
-            if (barRight - barLeft < hostWidth / 2f) {
+            if (!inARow(barRight - barLeft, hostWidth)) {
                 // A rail: the glass stands beside it.
                 if ((barLeft + barRight) / 2f < hostWidth / 2f) freeLeft = Math.max(freeLeft, barRight);
                 else freeRight = Math.min(freeRight, barLeft);
             } else {
-                freeBottom = Math.min(freeBottom, barTop);
+                // A bar in a row steps aside while the palette is open: its place is the room's.
+                freeBottom = Math.min(freeBottom, Float.isNaN(barBottom) ? barTop : barBottom);
             }
         }
         if (!Float.isNaN(keysTop)) freeBottom = Math.min(freeBottom, keysTop);
@@ -81,6 +83,25 @@ final class CommandPaletteBarRoom {
         float top = roomTop + topInsetPx;
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
+    }
+
+    /**
+     * Whether a bar {@code barWidthPx} wide stands in a row across the host, rather than a rail
+     * down its side: a row steps aside while the palette is open, its place the palette's.
+     */
+    static boolean inARow(float barWidthPx, float hostWidthPx) {
+        return barWidthPx >= hostWidthPx / 2f;
+    }
+
+    /**
+     * Whether the palette grows from the bar and shuts back into it: a bar in a row
+     * ({@link #inARow}) the palette stands in place of, its foot the room's, with no keys standing
+     * above it ({@code keysTopPx} NaN, or at or below {@code barBottomPx}). Over a keyboard floating
+     * above the bar the palette stands on the keys, and a sprout from the bar would cross them.
+     */
+    static boolean seedsFromBar(float barWidthPx, float hostWidthPx, float barBottomPx, float keysTopPx) {
+        return inARow(barWidthPx, hostWidthPx)
+            && (Float.isNaN(keysTopPx) || Float.isNaN(barBottomPx) || keysTopPx >= barBottomPx - 0.5f);
     }
 
     /**
@@ -107,27 +128,6 @@ final class CommandPaletteBarRoom {
     }
 
     /**
-     * In the bar's glass, how far above the bar's row (its top at {@code barRowTop}) the palette's
-     * content ends: the rows standing between them (see {@link #of}) keep their place inside the
-     * bar's outline and the content stands on top of them. 0 when nothing stands between.
-     */
-    float liftAbove(float barRowTop) {
-        if (Float.isNaN(barRowTop)) return 0f;
-        return Math.max(0f, barRowTop - freeBottom);
-    }
-
-    /**
-     * The height the bar's morph is asked for while the content ends {@code liftPx} above its row
-     * ({@link #liftAbove}): the content's {@link #heightFor} with the lift beneath it; nothing when
-     * shut.
-     */
-    static float morphHeightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
-                                float roomPx, float liftPx) {
-        if (!open) return 0f;
-        return heightFor(true, chromePx, wantedResultsPx, capPx, roomPx) + Math.max(0f, liftPx);
-    }
-
-    /**
      * Where the top of a keyboard or dock view will stand once the bottom stack has settled, from
      * where it is drawn now: the stack slides in on its translation when the keyboard is raised,
      * and a layout pass cannot see that, so a reading taken mid-slide stood the glass over the
@@ -140,27 +140,10 @@ final class CommandPaletteBarRoom {
         return keyboardUp ? drawnTopPx - Math.max(0f, keyboardTravelPx) : drawnTopPx;
     }
 
-    /** The query line's pill radius, as the design draws it. */
-    static final float QUERY_PILL_DP = 24f;
-
     /**
-     * How far the palette's content stands inside the bar's outline on its sides and top: the bar's
-     * own padding, or more when the outline's corner is rounder than the query pill's and the pill's
-     * corner would poke out of it (a pill of radius {@code pillPx} in a corner of radius
-     * {@code cornerPx} clears it once {@code (corner - pill) * (1 - 1/sqrt 2)} in). The bottom needs
-     * none: the content ends on the bar's row, square or round.
-     */
-    static float contentInsetPx(float padPx, float cornerPx, float pillPx) {
-        float pad = Math.max(0f, padPx);
-        if (cornerPx <= pillPx) return pad;
-        return Math.max(pad, (cornerPx - pillPx) * (1f - (float) Math.sqrt(0.5)));
-    }
-
-    /**
-     * The height the palette hands the bar's morph ({@code ControlBar.setPalette}): nothing when
-     * shut, else the query line plus the results' wanted height up to {@code cap}, never past the
-     * {@code room} above the bar's row, and never less than the query line. The morph retargets to
-     * it; nothing is laid out per keystroke.
+     * The card's height: nothing when shut, else its own lines ({@code chromePx}) plus the
+     * results' wanted height up to {@code cap}, never past the {@code room} above the Dock and the
+     * keys, and never less than its own lines.
      */
     static float heightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
                            float roomPx) {

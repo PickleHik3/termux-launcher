@@ -37,6 +37,12 @@ public final class LinuxAppContent implements TilingPaneContent {
             return null;
         }
 
+        /** The name of window {@code linuxId}'s app (its desktop entry's, else its app id); null while unknown. */
+        @Nullable
+        default String appName(long linuxId) {
+            return null;
+        }
+
         /** Whether window {@code linuxId} takes a scale of its own (an X window shares the server's). */
         default boolean takesScale(long linuxId) {
             return false;
@@ -133,6 +139,12 @@ public final class LinuxAppContent implements TilingPaneContent {
     @Override
     public Bitmap icon(long paneId, long contentId) {
         return mHost.icon(contentId);
+    }
+
+    @Nullable
+    @Override
+    public String appName(long paneId, long contentId) {
+        return mHost.appName(contentId);
     }
 
     @Override

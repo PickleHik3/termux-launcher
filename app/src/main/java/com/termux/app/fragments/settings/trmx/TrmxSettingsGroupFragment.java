@@ -38,8 +38,14 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
 
     /** The values the page was built with; a resume rebuilds it only when one moved. */
     @Nullable private String mBuiltWith;
-    /** Use Trmx as changed while this page is shown (the desktop's Change, terl.conf): rebuild. */
-    @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mUseAsListener;
+    /** While shown: Use Trmx (Home: rebuild) or the display Linux apps open in (Workspace: the set-up row). */
+    @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mPrefListener;
+    /** Set up Linux apps on Workspace: what the display Linux apps open in still lacks. */
+    @NonNull private final com.termux.app.fragments.settings.termux.GuiAppsSetupRow mSetupRow =
+        new com.termux.app.fragments.settings.termux.GuiAppsSetupRow(this);
+    /** The Set up Linux apps link's key: its page's class. */
+    private static final String SETUP_ROW_KEY =
+        com.termux.app.fragments.settings.termux.GuiAppsSetupGuideFragment.class.getName();
 
     @NonNull
     protected abstract TrmxSettingsTree.Group group();
@@ -76,36 +82,67 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = context == null ? null
             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         android.content.SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
-        if (store == null || group() != TrmxSettingsTree.Group.HOME) return;
-        mUseAsListener = (changed, key) -> {
-            if (!TERMUX_APP.KEY_USE_AS.equals(key)) return;
-            View view = getView();
-            if (view != null) view.post(() -> { if (isAdded()) build(); });
-        };
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mUseAsListener);
+        if (store == null) return;
+        if (group() == TrmxSettingsTree.Group.HOME) {
+            mPrefListener = (changed, key) -> {
+                if (!TERMUX_APP.KEY_USE_AS.equals(key)) return;
+                View view = getView();
+                if (view != null) view.post(() -> { if (isAdded()) build(); });
+            };
+        } else if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            // Display server changed on this page: Set up Linux apps says what that display lacks.
+            mPrefListener = (changed, key) -> {
+                if (!TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND.equals(key)) return;
+                View view = getView();
+                if (view != null) view.post(() -> {
+                    if (!isAdded()) return;
+                    refreshSetupRow();
+                    Context now = getContext();
+                    if (now != null) mSetupRow.offerOnSwitch(com.termux.app.wayland.LinuxDisplayBackend.current(now));
+                });
+            };
+        } else {
+            return;
+        }
+        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mPrefListener);
     }
 
     @Override
     public void onStop() {
+        com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, false);
         Context context = getContext();
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = context == null ? null
             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         android.content.SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
-        if (store != null && mUseAsListener != null) {
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mUseAsListener);
+        if (store != null && mPrefListener != null) {
+            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mPrefListener);
         }
-        mUseAsListener = null;
+        mPrefListener = null;
         super.onStop();
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, true);
+        }
         if (getActivity() != null) getActivity().setTitle(group().titleRes);
         Context context = getContext();
         if (context != null && mBuiltWith != null && !mBuiltWith.equals(values(context))) build();
         // The accessibility service or Shizuku may have come or gone while the page was away.
         else if (hasHomeRows()) HomeGesturesRows.bind(this);
+        // An install may have run, or the display changed, while the page was away.
+        refreshSetupRow();
+    }
+
+    /** Set up Linux apps, where this page has it: at rest, or what the chosen display lacks. */
+    private void refreshSetupRow() {
+        Context context = getContext();
+        Preference row = findPreference(SETUP_ROW_KEY);
+        if (context == null || row == null) return;
+        mSetupRow.refresh(row, context.getString(R.string.trmx_settings_linux_setup_summary),
+            com.termux.app.wayland.LinuxDisplayBackend.current(context));
     }
 
     @Override

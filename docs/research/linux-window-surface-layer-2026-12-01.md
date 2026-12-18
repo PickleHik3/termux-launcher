@@ -270,6 +270,16 @@ a separate build first, so the two gains are measured apart.
 5. Is the display holding 120 Hz while a Linux window animates acceptable for battery?
    **Recommended: yes, only while frames flow; rule 5 says smoothness first.**
 
+## 4a. Outcome (2026-12-17)
+
+Option D shipped (ADR 0058). A spike on pong proved what this note left open: the host can make a
+`SurfaceControl` child of a launcher `SurfaceView`'s surface across processes
+(`ASurfaceControl_createFromWindow`), show `AHardwareBuffer`s through it at 120 Hz with release
+fences coming back, and the child follows the SurfaceView through a resize. Four buffers per
+layer, not three. Corrections: the debug switch was never a `LinuxSurfaceSpike` class (it was
+`LinuxLayerSwap`, now `LinuxLayers` and `LinuxPresenter`), and the pane pictures live in
+`tiling/desktop/PanePictures.java`, not `WindowPictures.java`.
+
 ## 5. Unverified
 
 The ROM's frame-rate flags and the launcher's real refresh rate during the rounds; what the

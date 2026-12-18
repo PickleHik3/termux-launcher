@@ -100,9 +100,18 @@ oneway interface ILinuxWindowsCallback {
     void onSurfacePresented(long id, int token);
     /**
      * The window's posted pixels became all opaque, or no longer are (since VERSION 14): told on
-     * a change, and replayed with the window once it is known.
+     * a change, and replayed with the window once it is known. From VERSION 19 "all opaque" holds
+     * but for the four corner squares {@link #onWindowClearCorner} names (a client's rounded
+     * corners); the pixels it shows beside its shadow are not asked about.
      */
     void onWindowOpaque(long id, boolean opaque);
+    /**
+     * The side, in the launcher view's pixels, of the corner squares the window's posted pixels
+     * leave see-through (since VERSION 19); 0 for none. Told before onWindowOpaque whenever it
+     * changes (a window that never had one tells nothing), and replayed with the window when not 0.
+     * Only meaningful while the window is opaque.
+     */
+    void onWindowClearCorner(long id, int px);
     /**
      * The first and the last row of what the window shows are each one solid opaque colour
      * (0xFFRRGGBB), or not (0), as last told (since VERSION 16): a titlebar facing the row wears
@@ -111,4 +120,14 @@ oneway interface ILinuxWindowsCallback {
     void onWindowEdgeRows(long id, int top, int bottom);
     /** ILinuxWindows.stopIfIdle left the host running: a window is open or opening (since VERSION 15). */
     void onIdleStopRefused();
+    /** The window's own layer holds this many bytes of buffers now, 0 when none (since VERSION 17). */
+    void onLayerBytes(long id, long bytes);
+    /** The window's own layer could not be made or failed; its frames are on its view again (since VERSION 17). */
+    void onLayerLost(long id);
+    /**
+     * The pointer over the window should look like Android's pointer icon {@code icon}, a
+     * PointerIcon.TYPE_* (0 for none), as the app under it asked (since VERSION 18). Told on a
+     * change, and replayed with the window when it is not the arrow.
+     */
+    void onPointerIcon(long id, int icon);
 }

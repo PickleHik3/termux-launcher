@@ -75,7 +75,6 @@ public final class EditorRows {
     public enum Row {
         OPACITY(Kind.SLIDER, R.string.appearance_row_opacity, R.drawable.ic_editor_opacity),
         TINT(Kind.SLIDER, R.string.appearance_row_tint, R.drawable.ic_editor_tint),
-        DESIGN(Kind.CHIPS, R.string.appearance_row_design, R.drawable.ic_rl_dock_tray),
         /**
          * Frost: blur and grain together along {@link GlassControls}' curve, the one glass slider
          * the cards have (BLUR and GRAIN are still the stored properties underneath).
@@ -189,8 +188,6 @@ public final class EditorRows {
         // The Dock card's own rows (editor-redesign §2 Dock), drawn by cards/DockCard through
         // EditorCardSheet.Model#rowView like the rows above; the Kind is again the stand-in.
         /** The dock's Style, Docked or Floating, as glyph segments. */
-        /** The Dock type tiles, one chosen at a time. */
-        DOCK_TYPE(Kind.MENU, R.string.editor_dock_row_type, R.drawable.ic_rl_dock_tray),
         /** The dock's Show/hide tiles. */
         DOCK_OPTIONS(Kind.SWITCH, R.string.editor_dock_row_options, R.drawable.ic_symbol_tune),
         /** The dock's Monochrome icons, a switch row of its own (was a Show/hide tile). */
@@ -509,8 +506,6 @@ public final class EditorRows {
      */
     public static boolean isStructural(@NonNull Row row) {
         switch (row) {
-            case DOCK_TYPE:
-            case DESIGN:
             case CLOCK_FACE:
             case CLOCK_POSITION:
             case FORM:

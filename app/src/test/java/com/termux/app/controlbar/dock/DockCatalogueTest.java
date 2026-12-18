@@ -90,16 +90,6 @@ public class DockCatalogueTest {
         assertEquals("window.new", plain.carrying("x"));
     }
 
-    /** Where the Dock says it differently from the palette, the catalogue names it. */
-    @Test
-    public void theDockNamesItsOwnWhereThePaletteDiffers() {
-        assertEquals(com.termux.R.string.dock_quick_drawer, DockCatalogue.ofAction("drawer").name);
-        assertEquals(com.termux.R.string.dock_name_go_workspace, DockCatalogue.ofAction("wall.terminal").name);
-        assertEquals("the registry's title", 0, DockCatalogue.ofAction("window.new").name);
-        assertEquals("New window is the plain plus the app uses", com.termux.R.drawable.ic_rl_add,
-            DockCatalogue.ofAction("window.new").glyph);
-    }
-
     /**
      * One button opens the command palette: the bar's Search tool, wearing the magnifier. A
      * Command palette placed before, or one a keybinding or the extra keys name, is that button.

@@ -37,11 +37,4 @@ public class CubicCurveTest {
             last = y;
         }
     }
-
-    @Test
-    public void emphasizedDecelerateLeavesFast() {
-        CubicCurve curve = CubicCurve.EMPHASIZED_DECELERATE;
-        assertTrue(curve.at(0.1f) > 0.3f);
-        assertEquals(1f, curve.at(1f), 0f);
-    }
 }

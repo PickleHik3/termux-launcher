@@ -3,6 +3,8 @@ package com.termux.app.fragments.settings.trmx;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.fragments.settings.SettingsSearchRank;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,9 +13,9 @@ import java.util.Locale;
 /**
  * Search over Trmx's Settings: every group, every setting row (found by its title, its summary and
  * the words people use for it), every link, and the rows of the v1 pages the groups open. Ranked
- * as v1's Settings search ranks ({@code SettingsSearchIndex}): a title that is the query, then one
- * that starts with it, then a word start, then anywhere in the title, then summary words. Within a
- * rank Trmx's own rows come before rows of v1's pages, then tree order.
+ * by {@link SettingsSearchRank}: a title that is the query, then one that starts with it, then a
+ * word start, then anywhere in the title, then summary words. Within a rank Trmx's own rows come
+ * before rows of v1's pages, then tree order.
  */
 public final class TrmxSettingsSearch {
 
@@ -91,10 +93,11 @@ public final class TrmxSettingsSearch {
         List<Entry> hits = new ArrayList<>();
         if (needle.isEmpty()) return hits;
         String[] words = needle.split("\\s+");
+        String singular = SettingsSearchRank.singularOf(needle);
         List<int[]> ranks = new ArrayList<>();
         for (int i = 0; i < mEntries.size(); i++) {
             Entry entry = mEntries.get(i);
-            int rank = rank(entry, needle, words);
+            int rank = SettingsSearchRank.of(entry.titleLower, entry.wordsLower, needle, singular, words);
             if (rank < 0) continue;
             int v1 = entry.kind == Kind.PAGE_ROW ? 1 : 0;
             ranks.add(new int[] {rank, v1, i});
@@ -133,18 +136,6 @@ public final class TrmxSettingsSearch {
         for (Entry hit : hits) if (hit.kind == Kind.EDIT_MODE) grouped.add(hit);
         for (Entry hit : hits) if (hit.kind != Kind.EDIT_MODE) grouped.add(hit);
         return grouped;
-    }
-
-    /** 0 best .. 4 summary words only; -1 no match. */
-    private static int rank(@NonNull Entry entry, @NonNull String needle, @NonNull String[] words) {
-        if (entry.titleLower.equals(needle)) return 0;
-        if (entry.titleLower.startsWith(needle)) return 1;
-        if (entry.titleLower.contains(" " + needle)) return 2;
-        if (entry.titleLower.contains(needle)) return 3;
-        for (String word : words) {
-            if (!entry.titleLower.contains(word) && !entry.wordsLower.contains(word)) return -1;
-        }
-        return 4;
     }
 
     /** A link and the v1 page's own entry for the same page show once; one control on two cards shows on both. */

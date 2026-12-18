@@ -427,7 +427,7 @@ public final class LayeredPhotoScreen {
     @NonNull
     private static CompoundButton toggle(@NonNull Context context, int title, int textColor, int accent,
                                          int minHeight) {
-        android.widget.Switch toggle = new android.widget.Switch(context);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = com.termux.app.surfaces.EditSurfaceLook.newSwitch(context, ColorUtils.setAlphaComponent(textColor, 255), accent);
         toggle.setText(title);
         toggle.setTextColor(textColor);
         toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -435,7 +435,6 @@ public final class LayeredPhotoScreen {
         toggle.setMinWidth(0);
         toggle.setMaxLines(1);
         toggle.setEllipsize(TextUtils.TruncateAt.END);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ColorUtils.setAlphaComponent(textColor, 255), accent);
         return toggle;
     }
 

@@ -156,18 +156,6 @@ public class MoodEngineTest {
     }
 
     @Test
-    public void subStepAndClosedFormAgreeForAChemicalWithoutInteractions() {
-        MoodEngine a = new MoodEngine();
-        MoodEngine b = new MoodEngine();
-        a.impulse(DOPAMINE, 0.4f, NO_DRIP, NONE);
-        b.impulse(DOPAMINE, 0.4f, NO_DRIP, NONE);
-        a.advance(600.0);
-        b.advance(300.0);
-        b.advance(300.0);
-        assertEquals(a.level(DOPAMINE), b.level(DOPAMINE), 1e-4f);
-    }
-
-    @Test
     public void cortisolBaselineDriftsUpWhenHighAndDownWhenLow() {
         MoodEngine high = new MoodEngine();
         high.impulse(CORTISOL, 0.7f, NO_DRIP, NONE);

@@ -143,7 +143,7 @@ public final class SurfaceLongPress {
         /**
          * Adds to {@code out} the screen boxes of the keyboard's grab handles shown now (the
          * docked grip's touch area, {@link SurfaceLongPressRoute#gripBox}; the Floating card's
-         * handle row): a press there is the handle's, and its long press opens the handle's popup.
+         * handle band): a press there is the handle's, and its long press opens the handle's popup.
          */
         void handleBoxes(@NonNull List<Box> out);
     }

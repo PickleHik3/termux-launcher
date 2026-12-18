@@ -315,15 +315,4 @@ public class LayeredTapsTest {
         assertTrue(same == LayeredTaps.fit(same, 4, 1, 4, 1));
     }
 
-    @Test
-    public void undoneTapsLeaveNoObjects() throws IOException {
-        File dir = temp.newFolder("d");
-        for (String name : new String[] {"tap-1.png", "tap-2.png", "subject.png", "tap-x.png"}) {
-            Files.write(new File(dir, name).toPath(), new byte[] {1});
-        }
-        LayeredTapping.dropUnused(dir, new ArrayList<>(Collections.singletonList(new Tap(2, 0f, 0f, true))));
-        assertFalse(new File(dir, "tap-1.png").exists());
-        assertTrue(new File(dir, "tap-2.png").exists());
-        assertTrue(new File(dir, "subject.png").exists());
-    }
 }

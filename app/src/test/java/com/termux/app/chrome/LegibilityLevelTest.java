@@ -23,15 +23,6 @@ public class LegibilityLevelTest {
         assertEquals(2.0d, level.target(OnGlass.TARGET_DECORATION), EPS);
     }
 
-    /** Default changes nothing, so every band that predates the control keeps its answer. */
-    @Test
-    public void defaultLeavesEveryTierAlone() {
-        for (double tier : new double[] {OnGlass.TARGET_BODY_TEXT, OnGlass.TARGET_LARGE_TEXT,
-                OnGlass.TARGET_DECORATION, 1.5d}) {
-            assertEquals(tier, LegibilityLevel.DEFAULT.target(tier), 0d);
-        }
-    }
-
     /** The other tiers move proportionally with body text. */
     @Test
     public void largeTextAndDecorationScaleProportionally() {

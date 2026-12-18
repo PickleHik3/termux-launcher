@@ -92,7 +92,6 @@ public final class Crossing {
         boolean held;
         boolean keyboardPreRolled;
         boolean contentPreRolled;
-        boolean beadsMelted;
         boolean storeMoved;
         @Nullable GeometryScheduler.Transition gridHold;
         @NonNull SeamCrossing.Landing seam;
@@ -107,8 +106,6 @@ public final class Crossing {
         public boolean keyboardPreRolled() { return keyboardPreRolled; }
         /** Whether the content was given the arriving room for the slide, under a paused grid. */
         public boolean contentPreRolled() { return contentPreRolled; }
-        /** Whether Lens beads melted on the way; they land as the page did. */
-        public boolean beadsMelted() { return beadsMelted; }
         /**
          * Whether the arrangements' store moved while the crossing held them: the chrome reads the
          * store again from here, and the landing lays it out whole.
@@ -154,7 +151,6 @@ public final class Crossing {
     private int mCoverPx;
 
     // ---- What the frames ease ----
-    private float mBeadShare = Float.NaN;
 
     private final Landing mLanding = new Landing(new SeamCrossing.Landing());
     /** What a hold let go on its own hands back for the seam: nothing to do. Never written. */
@@ -468,15 +464,6 @@ public final class Crossing {
 
     // ---- What the frames ease ----
 
-    /** The beaded half's share while beads melt; NaN while nothing melts. */
-    public void beadShare(float share) {
-        mBeadShare = share;
-    }
-
-    public float beadShare() {
-        return mBeadShare;
-    }
-
     // ---- Land ----
 
     /**
@@ -491,10 +478,8 @@ public final class Crossing {
     public Landing land(@NonNull PageRef landed, int revision) {
         if (MotionLog.enabled) MotionLog.log("land", "landed=" + landed + " revision=" + revision);
         Landing landing = releaseInto(mLanding);
-        landing.beadsMelted = !Float.isNaN(mBeadShare);
         landing.storeMoved = mCommitted != null && revision != mRevision;
         landing.seam = mSeam.land(landed.kind);
-        mBeadShare = Float.NaN;
         mBar.rideX(0f);
         mStack.sink(0f);
         mStack.alpha(1f);
@@ -517,7 +502,6 @@ public final class Crossing {
     @NonNull
     public Landing releaseHold() {
         Landing landing = releaseInto(mLanding);
-        landing.beadsMelted = false;
         landing.storeMoved = false;
         landing.seam = mNoSeam;
         return landing;
@@ -563,7 +547,6 @@ public final class Crossing {
         return !mHoldsContent && mHeldReservationPx == 0 && mHeldOverlapPx == 0
             && !mKeyboardPreRolled && mKeyboardPlace == null && !mContentPreRolled
             && mGridHold == null && mRoomArriving == null && mRoomChangePx == 0 && mCoverPx == 0
-            && Float.isNaN(mBeadShare)
             && mCommitted == null && mHere == null && mThere == null
             && mHereRest == null && mThereRest == null && mRevision == 0
             && mSeam.layout() == null && mSeam.other() == null && mSeam.stackDressPage() == null;

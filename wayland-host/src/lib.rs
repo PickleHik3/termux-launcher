@@ -7,7 +7,9 @@
 pub mod activation;
 pub mod clipboard;
 pub mod compose;
+pub mod cursor;
 pub mod edge_rows;
+pub mod frame_pool;
 pub mod geometry;
 pub mod handover;
 pub mod held;
@@ -15,6 +17,8 @@ pub mod idle;
 pub mod in_flight;
 pub mod keymap;
 pub mod layer;
+pub mod lent;
+pub mod opaque;
 pub mod paced;
 pub mod pixel_clients;
 pub mod pixels;

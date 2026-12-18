@@ -64,7 +64,8 @@ import java.util.Map;
  * the memory's last minute and their facts, the battery drawn with its estimate, or the weather's sky
  * and the hours ahead. CPU and Memory end on More, which turns the page to their busiest processes
  * ({@link StatusPopoverProcesses}) with a way back. Every page is as tall as the tallest, so a tab
- * never moves the card. It wears the {@link PhysicalSurface} at {@code RAISED}.
+ * never moves the card. It wears the popups' glass ({@link com.termux.app.launcher.popup.PopupGlass#trmxLook}),
+ * the {@link PhysicalSurface} at {@code RAISED} where the Look has no sheet corners.
  * A sheet in the SHEETS layer: a clear scrim takes a touch outside as "close". It stands where
  * {@link StatusPopoverPlacement} says, opening in {@value StatusPopoverPlacement#OPEN_MS} ms and
  * closing in {@value StatusPopoverPlacement#CLOSE_MS} ms. It reads only what {@link ReadingSlot}
@@ -126,7 +127,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     /**
      * What a sheet over the bar needs of it: its glass, its ink and its corner. The popover itself
-     * wears the physical surface; the pane menu still dresses by this.
+     * wears the popups' glass; the pane menu still dresses by this.
      */
     public interface Style {
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
@@ -155,8 +156,14 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     private final int mAccent;
     private final int mDim;
     private final float mDensity;
-    @NonNull private final FrameLayout mCard;
-    @NonNull private final int[] mInsets;
+    /**
+     * The card under the content: the popups' glass, made afresh each time it opens
+     * ({@link #restyle}), else the physical card. Its ink is the theme's on-surface either way.
+     */
+    @NonNull private FrameLayout mCard;
+    @NonNull private int[] mInsets;
+    /** What the card holds: it moves to each new card. */
+    @NonNull private final ScrollView mContent;
     /** The row of tabs: the four glyphs, then what is playing. */
     private static final ReadingKind[] ROW = {ReadingKind.CPU, ReadingKind.RAM, ReadingKind.BATTERY,
         ReadingKind.WEATHER, StatusPopoverPage.MEDIA_TAB};
@@ -192,10 +199,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         setContentDescription(context.getString(R.string.status_popover));
 
         mCard = new FrameLayout(context);
-        mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, RADIUS_DP * mDensity, 0);
-        // A touch on the popover is its own; only the scrim around it closes.
-        mCard.setClickable(true);
+        mInsets = dressCard(context, mCard);
         ScrollView scroll = new ScrollView(context);
+        mContent = scroll;
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         LinearLayout body = new LinearLayout(context);
@@ -236,6 +242,50 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             return true;
         });
         select(mTab);
+    }
+
+    /** Dresses {@code card} as the physical card at {@code RAISED}; returns its shadow insets. */
+    @NonNull
+    private int[] dressCard(@NonNull Context context, @NonNull FrameLayout card) {
+        PhysicalSurfaceViews.dress(card, mSpec, RADIUS_DP * mDensity, 0);
+        // A touch on the popover is its own; only the scrim around it closes.
+        card.setClickable(true);
+        return PhysicalSurfaceViews.insetsPx(mSpec, mDensity);
+    }
+
+    /**
+     * Puts the card the Look of now asks for under the content: the popups' glass, made afresh as
+     * every popup's is, or the physical card. The content moves across; nothing else changes.
+     */
+    private void restyle() {
+        Context context = getContext();
+        com.termux.app.launcher.popup.PopupGlass.Look look =
+            com.termux.app.launcher.popup.PopupGlass.trmxLook(context,
+                com.google.android.material.color.MaterialColors.getColor(context,
+                    com.google.android.material.R.attr.colorSurface, 0));
+        FrameLayout card;
+        int[] insets;
+        if (look != null) {
+            card = new com.termux.app.launcher.popup.PopupGlass(context, this, look,
+                com.termux.app.launcher.popup.PopupGlassPolicy.kind(true, look.blurDp)).root();
+            card.setClickable(true);
+            insets = new int[4];
+        } else if (!(mCard instanceof com.termux.app.launcher.popup.PopupGlass.Slab)) {
+            return;
+        } else {
+            card = new FrameLayout(context);
+            insets = dressCard(context, card);
+        }
+        FrameLayout old = mCard;
+        old.removeView(mContent);
+        card.addView(mContent, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        int at = indexOfChild(old);
+        ViewGroup.LayoutParams params = old.getLayoutParams();
+        removeView(old);
+        addView(card, at < 0 ? 0 : at, params);
+        mCard = card;
+        mInsets = insets;
     }
 
     // ---- building --------------------------------------------------------------------------------
@@ -1279,12 +1329,15 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     public boolean show(@NonNull View bar, @NonNull Rect cell, @NonNull ReadingKind tab) {
         if (isOpen()) return true;
         if (mClosing) {
-            // Reopened while it was leaving: it comes back from where it is.
-            animate().cancel();
+            // Reopened while it was leaving: the card's close stops here, before a new card
+            // takes its place (restyle), so its end can never take the reopened popover away.
+            mCard.animate().cancel();
             finishClose();
         }
         ViewGroup host = WindowLayers.host(id -> bar.getRootView().findViewById(id), WindowLayer.SHEETS);
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
+        // The Look may have changed since it last opened: it wears the glass of now.
+        restyle();
         // It opens on the overview, whatever page it closed on.
         setMoreOpen(false);
         select(StatusPopoverPage.settledTab(tab, TopPaneFeed.getMedia() != null));
@@ -1418,7 +1471,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         // The list stops now; the page stays as it is while the card shrinks, and opens on the overview.
         if (mMoreOpen) mListener.onProcesses(false);
         updateLive();
-        mCard.animate().alpha(0f)
+        final FrameLayout card = mCard;
+        card.animate().alpha(0f)
             .scaleX(StatusPopoverPlacement.START_SCALE).scaleY(StatusPopoverPlacement.START_SCALE)
             .setDuration(StatusPopoverPlacement.CLOSE_MS)
             .setInterpolator(new AccelerateInterpolator())
@@ -1430,7 +1484,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
                 }
 
                 @Override public void onAnimationEnd(Animator animation) {
-                    mCard.animate().setListener(null);
+                    card.animate().setListener(null);
                     if (!mCancelled) finishClose();
                 }
             })

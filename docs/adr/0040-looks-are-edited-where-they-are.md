@@ -36,19 +36,6 @@ carried over.
 5. **terl.conf** is the text form of every setting, built from the settings registry and applied
    when saved; the settings store stays the truth (ADR 0041).
 
-## Considered
-
-- **Keep the scaled frame.** The whole screen stays visible above the card, but text, gaps and
-  corners are judged at the wrong size, and the frame would have to fake a tiling Workspace.
-- **Keep the draft and Done.** Free experiments, at the cost of a dialog on every Back and a draft
-  that edits from launcherctl or the Assistant must merge into. Undo and Revert give the same
-  safety without the dialog.
-- **Settings holds everything, edit mode a shortcut.** One complete list, but every visual control
-  in two places, which is how v1's pages grew.
-- **No Settings at all.** Radically small, but backup, permissions and models then have no home.
-- **Copying one surface's look to another.** Declined; the shipped Looks are the way back to a
-  coherent look.
-
 ## Consequences
 
 - The Appearance editor's frame, card sheet detents, draft and dialog, the Layout editor and the

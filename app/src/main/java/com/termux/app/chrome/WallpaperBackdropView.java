@@ -366,6 +366,11 @@ public final class WallpaperBackdropView extends View {
         return mFrame;
     }
 
+    /** The screen rect {@link #heldFrame()} was captured for; empty while no frame is held. */
+    public void copyHeldFrameRect(@NonNull Rect out) {
+        out.set(mFrameRect);
+    }
+
     /**
      * The frame a crossfade is still fading out of, so the blur cache never recycles it mid-fade —
      * null once the fade has landed on {@link #heldFrame()} alone.

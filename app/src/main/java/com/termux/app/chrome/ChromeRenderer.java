@@ -173,12 +173,35 @@ public final class ChromeRenderer {
         }
 
         /**
+         * {@link #groundUnder} as a glass blurred at {@code glassBlurDp} shows it: around a bare
+         * window, a stored glass blurrier than the window's keeps its own frost and lays none of
+         * the window's tint. The default is {@link #groundUnder}.
+         */
+        default int groundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+            return groundUnder(screenRect);
+        }
+
+        /** {@link #chromeGroundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. */
+        default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+            return chromeGroundUnder(screenRect);
+        }
+
+        /**
          * {@link #groundUnder} as the ground strip itself draws it, each Workspace window a hole in
          * the Wallpaper tint: the ground under something that stands inside a window (a pane's
          * floor and veil) or straight on the wallpaper, not on a glass. The default is
          * {@link #groundUnder}.
          */
         default int windowGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
+            return groundUnder(screenRect);
+        }
+
+        /**
+         * {@link #groundUnder} as base chrome in the Floating style shows it: none of a
+         * Workspace's tint ({@link WorkspaceGround#chromeAlpha}). Read only while
+         * {@link #barIsChromeHole}. The default is {@link #groundUnder}.
+         */
+        default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return groundUnder(screenRect);
         }
 
@@ -217,6 +240,31 @@ public final class ChromeRenderer {
         float statusBarRimCornerRadiusPx();
 
         /**
+         * Whether the docked keyboard's glass lays no Workspace tint: the Floating style's card,
+         * base chrome, a hole in the tint as the windows are. The default is false.
+         */
+        default boolean keyboardIsChromeHole() {
+            return false;
+        }
+
+        /**
+         * Whether the Dock's glass lays no Workspace tint: the Floating style's card, base chrome,
+         * a hole in the tint as the windows are. Its ink is chosen on that face. The default is false.
+         */
+        default boolean dockIsChromeHole() {
+            return false;
+        }
+
+        /**
+         * Whether the window bar's glass lays no Workspace tint now
+         * ({@code BarGlassView#laysChromeGround}): the Floating style, its frost up. The status
+         * bar's content stands on that glass too. The default is false.
+         */
+        default boolean barIsChromeHole() {
+            return false;
+        }
+
+        /**
          * True while the status bar is a band of the dock's own sheet of glass — ordered onto the
          * bottom edge with another band above it. The dock's material is already under it there,
          * so the bar takes no frost, no blur and no wash of its own.
@@ -230,7 +278,8 @@ public final class ChromeRenderer {
          * drawn through the program, whose gathered light is then the bar's edge; the bar's own
          * stroke follows it ({@link GlassSurfaceFactory#statusBarSurface(float, float, float, int,
          * GlassBackdropCache.Band, boolean)}). The frost is painted after the bar is dressed, so
-         * the bar learns of it here rather than asking while it dresses.
+         * the bar learns of it here rather than asking while it dresses. Also re-dresses the bar
+         * when {@link #barIsChromeHole} changed, so its ink reads what the glass shows.
          */
         default void onWindowBarFrostEdge(boolean drawsEdge) {}
 
@@ -306,6 +355,15 @@ public final class ChromeRenderer {
 
         /** The dock's effective blur radius (0 while a live wallpaper or the slider disables it). */
         int effectiveDockBlurRadiusDp();
+
+        /**
+         * Whether the wallpaper on screen is a picture the glass may read (not the ROM's default
+         * nobody chose). It tells a Look that wears no blur, which still gets clear glass, from a
+         * radius of 0 that means no glass at all. False unless the host knows better.
+         */
+        default boolean wallpaperSampleable() {
+            return false;
+        }
 
         /** The app drawer's blur radius: the dock's, unless the drawer follows another look. */
         default int drawerBlurRadiusDp() {

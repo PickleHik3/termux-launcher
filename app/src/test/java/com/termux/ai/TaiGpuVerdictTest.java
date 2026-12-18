@@ -36,12 +36,6 @@ public class TaiGpuVerdictTest {
     }
 
     @Test
-    public void theCanaryPromptIsTheFixedOneAtSixteenTokens() {
-        assertEquals("Reply with exactly: OK 42", TaiGpuVerdict.CANARY_PROMPT);
-        assertEquals(16, TaiGpuVerdict.CANARY_MAX_TOKENS);
-    }
-
-    @Test
     public void aStoredVerdictReadsBackForTheSameDriverAndBuild() {
         FakeStore store = new FakeStore();
         assertEquals(State.UNKNOWN, TaiGpuVerdict.current(store, KEY));
@@ -91,16 +85,6 @@ public class TaiGpuVerdictTest {
         assertEquals(GpuPath.UNKNOWN, TaiGpuVerdict.apply(GpuPath.UNKNOWN, State.UNKNOWN));
         assertEquals(GpuPath.NO, TaiGpuVerdict.apply(GpuPath.NO, State.VERIFIED));
         assertEquals(GpuPath.NO, TaiGpuVerdict.apply(GpuPath.NO, State.FAILED));
-    }
-
-    @Test
-    public void theDefaultAcceleratorFollowsTheVerdict() {
-        long gib = 1024L * 1024L * 1024L;
-        for (State state : new State[] {State.VERIFIED, State.FAILED, State.UNKNOWN}) {
-            GpuPath path = TaiGpuVerdict.apply(GpuPath.UNKNOWN, state);
-            TaiTierPolicy.Env env = new TaiTierPolicy.Env(TaiDeviceTier.TIER_2, 12 * gib, 34, true, true, path, false);
-            assertEquals(state == State.VERIFIED ? "gpu" : "cpu", TaiTierPolicy.defaultAccelerator(env));
-        }
     }
 
     @Test

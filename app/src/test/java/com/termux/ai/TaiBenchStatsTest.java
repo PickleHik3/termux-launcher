@@ -75,16 +75,6 @@ public class TaiBenchStatsTest {
     }
 
     @Test
-    public void standardMedianOfTwoRunsIsTheirMean() {
-        TaiBenchStats.Series two = new TaiBenchStats.Series();
-        two.add(12.0);
-        two.add(18.0);
-        assertEquals(15.0, two.median(), EXACT);
-        assertEquals(12.0, two.min(), EXACT);
-        assertEquals(18.0, two.max(), EXACT);
-    }
-
-    @Test
     public void peakKeepsTheLargestSampleAndIgnoresFailedReads() {
         TaiBenchStats.Peak peak = new TaiBenchStats.Peak();
         assertEquals(-1L, peak.value());

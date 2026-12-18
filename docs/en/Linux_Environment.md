@@ -35,8 +35,9 @@ The Turnip in the launcher's Mesa add-on (**mesa-wayland-egl** in the store) tel
 display when each frame is finished, so under the Wayland display it ignores `sw`: a Vulkan app
 skips the wait and hands its frames over as GPU buffers, and the display shows each one once it is
 finished. Apps opened from the app drawer use that Turnip; a shell keeps the one from the
-`mesa-vulkan-icd-freedreno` package. OpenGL apps through Zink hand their frames over through shared
-memory either way.
+`mesa-vulkan-icd-freedreno` package. OpenGL apps through Zink hand their frames over the same way
+when `LIBGL_KOPPER_DRI2=1` is set, as it is for apps on the **Adreno driver**; without it they go
+through shared memory.
 
 Turn it off with the switch on the Environment page, or with `MESA_VK_WSI_DEBUG=` in a file of your
 own (below).
@@ -139,12 +140,16 @@ its own settings:
 | `LIBGL_ALWAYS_SOFTWARE` | `1`: draw on the CPU. |
 | `VK_ICD_FILENAMES`, `VK_DRIVER_FILES` | Which Vulkan driver the loader uses: Turnip (`freedreno`, the Mesa add-on's own when it has one), or the wrapper over the phone's own driver. |
 | `TU_DEBUG` | Turnip's options: `noconform`, plus `flushall,syncdraw` where a GPU needs them. |
-| `LIBGL_KOPPER_DRI2` | `1`: Zink draws into Wayland windows through shared memory (with the launcher's Mesa add-on). |
+| `LIBGL_KOPPER_DRI2` | `1`: Zink hands its frames to Wayland windows as GPU buffers, through the Vulkan driver (with the launcher's Mesa add-on). |
 | `LIBGL_KOPPER_DISABLE`, `LIBGL_DRI3_DISABLE` | `1`: the virgl profile's own way of presenting. |
 | `MESA_GL_VERSION_OVERRIDE`, `MESA_GLES_VERSION_OVERRIDE`, `MESA_NO_ERROR` | The OpenGL versions the virgl profile reports, and fewer checks. |
 | `MESA_VK_WSI_DEBUG` | `sw` with Turnip under the Wayland display (as for shells, above); `blit` with the wrapper on Mali. |
 | `MESA_VK_WSI_PRESENT_MODE` | `mailbox` with the wrapper on Mali. |
 | `LD_LIBRARY_PATH` | The Mesa add-on's library first, when it matches the installed Mesa. |
+
+Start an app from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command to keep it
+drawing into its own buffers instead of the ones the launcher lends it. That costs the app a copy on every frame; it is for finding out
+whether lending is behind a problem.
 
 ### Desktops
 <!-- asked: how do i set the desktop session type | sway will not start in the desktop world | desktop session variables -->

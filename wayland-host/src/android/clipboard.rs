@@ -6,6 +6,10 @@
 //! on a short-lived thread, handed back to the compositor thread through a channel and reported
 //! to Java. Pipes are never waited on from the compositor thread, so a client that never reads
 //! or never writes cannot hang the host. `crate::clipboard` has the pure parts.
+//!
+//! The primary selection (select to copy, middle-click to paste) crosses between Wayland and X11
+//! clients only: Android has no such thing, and a selection made by dragging over text must not
+//! replace what the user copied.
 
 use std::sync::Arc;
 
@@ -16,6 +20,10 @@ use smithay::wayland::seat::WaylandFocus;
 use smithay::wayland::selection::data_device::{
     clear_data_device_selection, current_data_device_selection_userdata, request_data_device_client_selection,
     set_data_device_focus, set_data_device_selection,
+};
+use smithay::wayland::selection::primary_selection::{
+    clear_primary_selection, current_primary_selection_userdata, request_primary_client_selection,
+    set_primary_focus, set_primary_selection,
 };
 use smithay::wayland::selection::SelectionTarget;
 
@@ -183,9 +191,54 @@ impl State {
         }
     }
 
-    /// The seat's keyboard focus moved: that client may now set and see the selection.
+    /// The seat's keyboard focus moved: that client may now set and see both selections.
     pub fn focus_data_device(&mut self, seat: &Seat<State>, focused: Option<&KeyboardFocus>) {
         let client = focused.and_then(|f| f.wl_surface()).and_then(|s| s.client());
-        set_data_device_focus(&self.display_handle, seat, client);
+        set_data_device_focus(&self.display_handle, seat, client.clone());
+        set_primary_focus(&self.display_handle, seat, client);
+    }
+
+    /// A Wayland client set (or cleared) the primary selection: mirror it to X11 clients.
+    pub fn wayland_primary_set(&mut self, mimes: Option<Vec<String>>) {
+        if let Some(wm) = self.xwayland.as_mut().and_then(|x| x.wm.as_mut()) {
+            if let Err(e) = wm.new_selection(SelectionTarget::Primary, mimes) {
+                lwarn!("primary selection: X11 selection: {e:?}");
+            }
+        }
+    }
+
+    /// A Wayland client reads the primary selection the compositor mirrored from an X11 client.
+    pub fn serve_primary(&mut self, source: ClipSource, mime: String, fd: std::os::fd::OwnedFd) {
+        if source != ClipSource::X11 {
+            return;
+        }
+        let handle = self.loop_handle.clone();
+        if let Some(wm) = self.xwayland.as_mut().and_then(|x| x.wm.as_mut()) {
+            if let Err(e) = wm.send_selection(SelectionTarget::Primary, mime, fd, handle) {
+                lwarn!("primary selection: X11 selection read: {e:?}");
+            }
+        }
+    }
+
+    /// An X11 client set the primary selection: offer it to Wayland clients.
+    pub fn x11_primary_set(&mut self, mimes: Vec<String>) {
+        set_primary_selection(&self.display_handle, &self.seat, mimes, ClipSource::X11);
+    }
+
+    /// An X11 client cleared its primary selection.
+    pub fn x11_primary_cleared(&mut self) {
+        if current_primary_selection_userdata(&self.seat).map(|u| *u) == Some(ClipSource::X11) {
+            clear_primary_selection(&self.display_handle, &self.seat);
+        }
+    }
+
+    /// An X11 client reads the primary selection: a Wayland client's, when one owns it.
+    pub fn serve_x11_primary_read(&mut self, mime: String, fd: std::os::fd::OwnedFd) {
+        if current_primary_selection_userdata(&self.seat).is_some() {
+            return;
+        }
+        if let Err(e) = request_primary_client_selection(&self.seat, mime, fd) {
+            linfo!("primary selection: X11 read of a Wayland selection: {e}");
+        }
     }
 }

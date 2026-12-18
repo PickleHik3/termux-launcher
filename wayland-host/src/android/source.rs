@@ -2,6 +2,10 @@
 //! dmabuf mapped read-only. Both give the copy the same description (size, stride, offset,
 //! format), so the paced copy path, crop and size cap are shared.
 //!
+//! A dmabuf the host lent to its client (`host_buffers`) is read through its hardware buffer
+//! instead (`AHardwareBuffer_lock`, which does the cache maintenance gralloc wants), so a window
+//! that is not on its layer shows a lent frame like any other.
+//!
 //! A dmabuf is mapped once per wl_buffer (whole fd, offset 0, so the plane offset is honoured by
 //! the copy's own bounds check) and unmapped when the client destroys the buffer. Each read is
 //! bracketed with DMA_BUF_IOCTL_SYNC (start/end, read); a driver without it is logged once and
@@ -23,11 +27,14 @@ use smithay::wayland::shm::with_buffer_contents;
 use crate::pixels::{self, PixelFormat};
 
 use super::log::lwarn;
+use super::surface_ndk::{self as ndk, HardwareBuffer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Shm,
     Dmabuf,
+    /// A dmabuf the host lent (`host_buffers`).
+    Lent,
 }
 
 impl Kind {
@@ -35,6 +42,7 @@ impl Kind {
         match self {
             Kind::Shm => "shm",
             Kind::Dmabuf => "dmabuf",
+            Kind::Lent => "lent",
         }
     }
 }
@@ -117,11 +125,54 @@ impl Drop for Mapping {
     }
 }
 
+/// A lent hardware buffer read through `AHardwareBuffer_lock`. It holds its own reference, so a
+/// wl_buffer outlives the client's `tl_pool_buffer_v1` it was made from.
+struct LentRead {
+    buffer: HardwareBuffer,
+    /// Bytes per row, and rows.
+    stride: usize,
+    rows: usize,
+}
+
+impl LentRead {
+    fn new(buffer: HardwareBuffer, stride: usize, rows: usize) -> Option<LentRead> {
+        let n = ndk::surface_ndk()?;
+        // SAFETY: a live buffer the host lent; this takes a reference of its own.
+        unsafe { (n.buffer_acquire)(buffer) };
+        Some(LentRead { buffer, stride, rows })
+    }
+}
+
+impl Drop for LentRead {
+    fn drop(&mut self) {
+        if let Some(n) = ndk::surface_ndk() {
+            // SAFETY: the reference `new` took.
+            unsafe { (n.buffer_release)(self.buffer) };
+        }
+    }
+}
+
+/// How one dmabuf wl_buffer is read.
+enum Backing {
+    Map(Mapping),
+    Lent(LentRead),
+}
+
+/// A lent buffer the reads may use: its hardware buffer and bytes per row.
+#[derive(Clone, Copy)]
+struct Lending {
+    buffer: HardwareBuffer,
+    stride: usize,
+    rows: usize,
+}
+
 /// Mappings per dmabuf wl_buffer. `None` marks a buffer whose mapping failed: it is dropped
 /// (logged once) and not tried again.
 #[derive(Default)]
 pub struct DmabufMaps {
-    maps: HashMap<ObjectId, Option<Mapping>>,
+    maps: HashMap<ObjectId, Option<Backing>>,
+    /// The buffers lent to clients, by dma-buf inode.
+    lent: HashMap<u64, Lending>,
 }
 
 impl DmabufMaps {
@@ -132,6 +183,16 @@ impl DmabufMaps {
 
     pub fn clear(&mut self) {
         self.maps.clear();
+    }
+
+    /// Buffer `ino` was lent to a client: a wl_buffer made from it is read through `buffer`.
+    pub fn lend(&mut self, ino: u64, buffer: HardwareBuffer, stride: usize, rows: usize) {
+        self.lent.insert(ino, Lending { buffer, stride, rows });
+    }
+
+    /// The client gave `ino` back. Readers made from it keep their own reference.
+    pub fn unlend(&mut self, ino: u64) {
+        self.lent.remove(&ino);
     }
 }
 
@@ -145,6 +206,33 @@ fn sync(dmabuf: &Dmabuf, flags: DmabufSyncFlags) {
     }
 }
 
+/// The inode of a dmabuf fd, the id a lent buffer is known by.
+fn inode(fd: std::os::fd::RawFd) -> Option<u64> {
+    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: a valid out pointer; a bad fd only fails.
+    (unsafe { libc::fstat(fd, &mut st) } == 0).then_some(st.st_ino as u64)
+}
+
+/// Locks a lent buffer for reading, calls `f` with its pixels and unlocks it. None when the
+/// platform refuses the lock (logged once): the window keeps its previous frame.
+fn read_lent<R>(l: &LentRead, f: impl FnOnce(*const u8, usize) -> Option<R>) -> Option<R> {
+    static LOCK_FAILED_LOGGED: AtomicBool = AtomicBool::new(false);
+    let n = ndk::surface_ndk()?;
+    let mut addr: *mut libc::c_void = std::ptr::null_mut();
+    // SAFETY: a live buffer; no fence (the commit took effect after the client's fence signalled).
+    let rc = unsafe { (n.buffer_lock)(l.buffer, ndk::USAGE_CPU_READ_RARELY, -1, std::ptr::null(), &mut addr) };
+    if rc != 0 || addr.is_null() {
+        if !LOCK_FAILED_LOGGED.swap(true, Ordering::Relaxed) {
+            lwarn!("a lent buffer cannot be locked for reading ({rc}); its window keeps its previous frame");
+        }
+        return None;
+    }
+    let result = f(addr as *const u8, l.stride * l.rows);
+    // SAFETY: the buffer this call locked.
+    unsafe { (n.buffer_unlock)(l.buffer, std::ptr::null_mut()) };
+    result
+}
+
 /// A buffer's size in pixels without reading its pixels; None for a buffer that is neither shm
 /// nor dmabuf.
 pub fn buffer_size(buffer: &WlBuffer) -> Option<(i32, i32)> {
@@ -153,6 +241,14 @@ pub fn buffer_size(buffer: &WlBuffer) -> Option<(i32, i32)> {
         return Some((size.w, size.h));
     }
     with_buffer_contents(buffer, |_, _, data| (data.width, data.height)).ok()
+}
+
+/// Whether the buffer's pixel format has no alpha (XRGB, XBGR), without reading its pixels.
+pub fn has_no_alpha(buffer: &WlBuffer) -> bool {
+    if let Ok(dmabuf) = get_dmabuf(buffer) {
+        return pixels::drm_format(dmabuf.format().code as u32).is_some_and(|f| f.opaque);
+    }
+    with_buffer_contents(buffer, |_, _, data| matches!(data.format, wl_shm::Format::Xrgb8888 | wl_shm::Format::Xbgr8888)).unwrap_or(false)
 }
 
 /// Calls `f` with the buffer's readable bytes (pointer and length) and its description. Ok(None)
@@ -180,18 +276,33 @@ pub fn with_pixels<R>(
             format,
         };
         let id = buffer.id();
-        let mapping = maps.maps.entry(id).or_insert_with(|| match Mapping::new(dmabuf) {
-            Ok(m) => Some(m),
-            Err(e) => {
-                lwarn!("dmabuf {}x{}: cannot map ({e}); this buffer is not shown", size.w, size.h);
-                None
+        let lent = &maps.lent;
+        let backing = maps.maps.entry(id).or_insert_with(|| {
+            let lending = dmabuf.handles().next().and_then(|fd| inode(fd.as_raw_fd())).and_then(|ino| lent.get(&ino));
+            if let Some(l) = lending {
+                return LentRead::new(l.buffer, l.stride, l.rows).map(Backing::Lent);
+            }
+            match Mapping::new(dmabuf) {
+                Ok(m) => Some(Backing::Map(m)),
+                Err(e) => {
+                    lwarn!("dmabuf {}x{}: cannot map ({e}); this buffer is not shown", size.w, size.h);
+                    None
+                }
             }
         });
-        let Some(mapping) = mapping.as_ref() else { return Ok(None) };
-        sync(dmabuf, DmabufSyncFlags::START);
-        let result = f(mapping.ptr as *const u8, mapping.len, &desc);
-        sync(dmabuf, DmabufSyncFlags::END);
-        return Ok(result);
+        match backing.as_ref() {
+            None => return Ok(None),
+            Some(Backing::Map(mapping)) => {
+                sync(dmabuf, DmabufSyncFlags::START);
+                let result = f(mapping.ptr as *const u8, mapping.len, &desc);
+                sync(dmabuf, DmabufSyncFlags::END);
+                return Ok(result);
+            }
+            Some(Backing::Lent(l)) => {
+                let desc = Desc { kind: Kind::Lent, ..desc };
+                return Ok(read_lent(l, |ptr, len| f(ptr, len, &desc)));
+            }
+        }
     }
     with_buffer_contents(buffer, |ptr, len, data| {
         let (format, fourcc) = match data.format {

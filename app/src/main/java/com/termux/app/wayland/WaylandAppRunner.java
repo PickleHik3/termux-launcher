@@ -339,7 +339,7 @@ public final class WaylandAppRunner {
             main.post(() -> windowNote(id, note));
         }
 
-        // The launcher's view of a window's layer is the controller's (LinuxLayerSwap).
+        // The launcher's view of a window's layer is the controller's (LinuxLayers).
         @Override
         public void onSurfacePresented(long id, int token) {}
 
@@ -347,7 +347,19 @@ public final class WaylandAppRunner {
         public void onWindowOpaque(long id, boolean opaque) {}
 
         @Override
+        public void onWindowClearCorner(long id, int px) {}
+
+        @Override
         public void onWindowEdgeRows(long id, int top, int bottom) {}
+
+        @Override
+        public void onLayerBytes(long id, long bytes) {}
+
+        @Override
+        public void onLayerLost(long id) {}
+
+        @Override
+        public void onPointerIcon(long id, int icon) {}
 
         @Override
         public void onIdleStopRefused() {

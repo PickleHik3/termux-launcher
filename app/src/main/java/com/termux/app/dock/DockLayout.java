@@ -125,8 +125,7 @@ public final class DockLayout {
 
     /**
      * The icon one of the row's slots draws, final: {@link #appsRowIconPx} held to its slot
-     * ({@link DockLayoutPolicy#slotFitIconPx}) and, under Lens beads, to what a bead covers
-     * ({@link LensBeadGeometry#fitIconPx}); the rail's own icon for a rail. The row renders
+     * ({@link DockLayoutPolicy#slotFitIconPx}); the rail's own icon for a rail. The row renders
      * exactly this and works nothing out of its own. Zero while no half shows the row.
      */
     public final int slotIconPx;
@@ -138,14 +137,6 @@ public final class DockLayout {
      * measured with it: {@link #appsRowSideInsetPx()} on the dock, the plain one along the top.
      */
     public final int appsRowEdgeInsetPx;
-
-    /**
-     * The side inset the dock's apps row takes under Peek glass (the row on the dock, either
-     * Style): the card's inset from the screen's side and the clearance inside it
-     * ({@link PeekGlassGeometry#rowSideInsetPx}), so the end icons stand on the card; the row
-     * keeps the larger of this and its Style's own inset. Zero for every other surface.
-     */
-    public final int peekRowSideInsetPx;
 
     /** The air a rail keeps around its icons on every side: a lone row's, standing up. */
     public final int railAirPx;
@@ -184,9 +175,7 @@ public final class DockLayout {
     /** The slab's padding under the field view, the rest of the band. */
     public final int promptFieldBottomPadPx;
     /**
-     * The air over the field view, the head of the band: none on a slab; under Lens beads the
-     * capsule's air ({@link LensBeadGeometry#CAPSULE_TOP_PAD_DP}), so the field's capsule stands
-     * the beads' own gap under them.
+     * The air over the field view, the head of the band: none on a slab.
      */
     public final int promptFieldTopPadPx;
     /**
@@ -195,46 +184,11 @@ public final class DockLayout {
      */
     public final int promptFieldWellGapPx;
     /**
-     * The field's side inset from the screen edge: the slab's margin and the row's 14 dp; under
-     * Lens beads the apps row's own ({@link #appsRowSideInsetPx}), so its capsule is as wide as
-     * the row.
+     * The field's side inset from the screen edge: the slab's margin and the row's 14 dp.
      */
     public final int promptFieldSideInsetPx;
 
-    // --- The Wall strip's first row (DockSurfaceSpec.WALL_STRIP); all zero on every other dock ---
-    /**
-     * The band the Wall strip's first row takes over the apps row on the same slab, as laid out
-     * now: the slab's padding over the row and the row view. It eases between 0 and
-     * {@link #wallStripFullBandPx} while a style switch grows or shrinks the slab.
-     */
-    public final int wallStripBandPx;
-    /** The band once the row is wholly in, whatever the ease has reached. */
-    public final int wallStripFullBandPx;
-    /** The row view's own height, its share of {@link #wallStripBandPx}. */
-    public final int wallStripHeightPx;
-    /**
-     * The slab's padding over the row view, the rest of the band: the air under the icons, so
-     * the slab's outer padding is equal top and bottom. The tiles' radius nests by it.
-     */
-    public final int wallStripTopPadPx;
-    /**
-     * The row's side inset from the screen edge where the icons cannot be measured: the slab's
-     * margin and the row's 14 dp.
-     */
-    public final int wallStripSideInsetPx;
-    /**
-     * The visible air between the slab's upper edge and the tiles once the row is wholly in: the
-     * air under the icons. The tiles' radius nests by it, whatever the ease has reached.
-     */
-    public final int wallStripWellGapPx;
-
     DockLayout(Builder b) {
-        this.wallStripWellGapPx = Math.max(0, b.wallStripWellGapPx);
-        this.wallStripBandPx = Math.max(0, b.wallStripBandPx);
-        this.wallStripFullBandPx = Math.max(0, b.wallStripFullBandPx);
-        this.wallStripHeightPx = Math.max(0, b.wallStripHeightPx);
-        this.wallStripTopPadPx = Math.max(0, b.wallStripTopPadPx);
-        this.wallStripSideInsetPx = Math.max(0, b.wallStripSideInsetPx);
         this.promptFieldBandPx = Math.max(0, b.promptFieldBandPx);
         this.promptFieldFullBandPx = Math.max(0, b.promptFieldFullBandPx);
         this.promptFieldHeightPx = Math.max(0, b.promptFieldHeightPx);
@@ -288,7 +242,6 @@ public final class DockLayout {
         this.slotIconPx = Math.max(0, b.slotIconPx);
         this.iconsOverflow = b.iconsOverflow;
         this.appsRowEdgeInsetPx = Math.max(0, b.appsRowEdgeInsetPx);
-        this.peekRowSideInsetPx = Math.max(0, b.peekRowSideInsetPx);
         this.railAirPx = Math.max(0, b.railAirPx);
         this.surface = b.surface != null ? b.surface : DockSurfaceSpec.PLAIN;
         this.slabTopInsetPx = Math.max(0, b.slabTopInsetPx);
@@ -337,15 +290,6 @@ public final class DockLayout {
     }
 
     /**
-     * The extra side inset the dock's apps row takes under {@link DockSurfaceSpec#LENS_BEADS}, on
-     * each side ({@link LensBeadGeometry#ROW_SIDE_INSET_DP}): it narrows the row's slots so the
-     * end beads stand clear of the screen's edges. Zero for every other surface.
-     */
-    public int appsRowExtraSideInsetPx() {
-        return surface.beads ? LensBeadGeometry.rowSideInsetPx(density) : 0;
-    }
-
-    /**
      * The dock's apps row's side inset from the screen edge, on each side
      * ({@link DockLayoutPolicy#appsRowSideInsetPx}).
      */
@@ -353,32 +297,25 @@ public final class DockLayout {
         // The row at the dock's foot stands in by the policy's inset, which holds the spec §8a
         // rule (the grid's margin, 16 dp Docked, the grid's columns): the view applies this one.
         if (!appsRowOnEdge) return appsRowEdgeInsetPx;
-        return Math.max(peekRowSideInsetPx, DockLayoutPolicy.appsRowSideInsetPx(
-            capsule ? capsuleContentInsetPx : horizontalInsetPx, surface.beads, density));
+        return DockLayoutPolicy.appsRowSideInsetPx(capsule ? capsuleContentInsetPx : horizontalInsetPx);
     }
 
     /**
      * The dock's stacked height for the given extra-keys toolbar height: its rows, the Prompt
-     * line's field band under the apps row and the Wall strip's row over it.
+     * line's field band under the apps row.
      */
     public int combinedHeight(int toolbarHeightPx, boolean extraKeysRowEnabled) {
         return AccessoryStackLayoutPolicy.computeCombinedHeight(
             appsBarHeightPx > 0,
             azRowHeightPx > 0,
             extraKeysRowEnabled,
-            appsBarHeightPx + promptFieldBandPx + wallStripBandPx,
+            appsBarHeightPx + promptFieldBandPx,
             azRowHeightPx,
             toolbarHeightPx,
             indicatorBandHeightPx);
     }
 
     static final class Builder {
-        int wallStripBandPx;
-        int wallStripFullBandPx;
-        int wallStripHeightPx;
-        int wallStripTopPadPx;
-        int wallStripSideInsetPx;
-        int wallStripWellGapPx;
         int promptFieldBandPx;
         int promptFieldFullBandPx;
         int promptFieldHeightPx;
@@ -432,7 +369,6 @@ public final class DockLayout {
         int slotIconPx;
         boolean iconsOverflow;
         int appsRowEdgeInsetPx;
-        int peekRowSideInsetPx;
         int railAirPx;
         DockSurfaceSpec surface = DockSurfaceSpec.PLAIN;
         int slabTopInsetPx;

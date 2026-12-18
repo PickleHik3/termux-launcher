@@ -29,7 +29,8 @@ public class TopStatusBarTest {
         // A layer that starts lower in the window takes its own top off, never past its edge.
         assertEquals(63 + gap - 40, TopStatusBar.topInLayerPx(63, 0, 40, DENSITY));
         assertEquals(0, TopStatusBar.topInLayerPx(10, 0, 500, DENSITY));
-        assertEquals(Math.round(32f * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
+        // Its row: 32 dp less the Dock card's inside air above and below, 24 dp.
+        assertEquals(Math.round(24f * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
     }
 
     @Test
@@ -70,9 +71,18 @@ public class TopStatusBarTest {
             ControlBarPlacement.statusTopBandPx(false, 63, 0, StatusPlacement.MIN_TOP_BAR_DP, DENSITY), 0));
     }
 
-    /** The bar keeps the inside air at its ends, as the Dock does. */
+    /**
+     * The bar is its row, its items keeping only their own air from its edges: at its ends too, and
+     * a taller row (media, 56 dp) loses the same air as a status row.
+     */
     @Test
-    public void itsEndsKeepTheInsideAir() {
-        assertEquals(ControlBarPlacement.INSIDE_AIR_DP * DENSITY, TopStatusBar.endPadPx(DENSITY), 1e-3f);
+    public void theBarIsItsRowItsItemsKeepingTheirOwnAir() {
+        assertEquals(DockButtonRows.ITEM_AIR_DP * DENSITY, TopStatusBar.endPadPx(DENSITY), 1e-3f);
+        float air = 2f * ControlBarPlacement.INSIDE_AIR_DP;
+        assertEquals(Math.round((56f - air) * DENSITY), StatusPlacement.topBarHeightPx(56f, DENSITY));
+        // pong, Docked: under its 126 px status bar, the band Home's and a Workspace's top read.
+        int gap = Math.round(StatusPlacement.TOP_GAP_DP * DENSITY);
+        assertEquals(126 + Math.round(24f * DENSITY) + gap,
+            ControlBarPlacement.statusTopBandPx(true, true, 126, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
     }
 }

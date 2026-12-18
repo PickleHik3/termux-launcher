@@ -10,7 +10,6 @@ import com.termux.app.place.layout.IconSize;
 import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.place.layout.LayoutsJson;
-import com.termux.app.dock.WallStripRowPolicy;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
@@ -168,12 +167,6 @@ public final class LayoutSettingsAdapter implements SettingAdapter {
                     .shownAs(TERMUX_APP.MIN_IN_APP_KEYBOARD_BOTTOM_PADDING + " to "
                         + TERMUX_APP.MAX_IN_APP_KEYBOARD_BOTTOM_PADDING,
                         String.valueOf(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BOTTOM_PADDING));
-            case LayoutsJson.WALL_STRIP_HEIGHT:
-                return declaration.described("Wall strip height" + orientation,
-                    "How tall the strip of wall controls is, in dp.")
-                    .shownAs(WallStripRowPolicy.MIN_HEIGHT_DP + " to "
-                        + WallStripRowPolicy.MAX_HEIGHT_DP,
-                        String.valueOf(WallStripRowPolicy.DEFAULT_HEIGHT_DP));
             default:
                 return declaration;
         }

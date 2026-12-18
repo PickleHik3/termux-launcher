@@ -27,10 +27,6 @@ public final class TerminalFocus {
         // Focus taken.
         /** A finger landed on the terminal, or a window was brought forward. */
         TAP(false),
-        /** A Float opened or came back from its chip. */
-        OPENED(false),
-        /** Home's page came back to the Float that had focus when it turned away. */
-        PAGE_RETURNED(false),
         /** The Workspace's focused pane changed (navigation, a tap on a pane, a new pane). */
         WORKSPACE(false),
         /** A closed Pane's shell hands focus to the pane that is in focus now. */
@@ -43,8 +39,6 @@ public final class TerminalFocus {
         HOME_LEFT(true),
         /** Home went into widget edit mode. */
         HOME_EDIT(true),
-        /** The focused Float was tucked into its chip. */
-        MINIMISED(true),
         /** A hosted terminal left its widget's slot (page turn, rebuild, removal of the widget). */
         LEFT_SLOT(true),
         /** The Workspace has no pane that takes this focus: Home keeps the keyboard. */
@@ -54,9 +48,7 @@ public final class TerminalFocus {
         /** Another pane of the desktop (a Display, a Linux window) took focus. */
         WORKSPACE_HANDOVER(true),
         /** The focused terminal closed or its shell ended: nobody lowered the keyboard. */
-        CLOSED(true),
-        /** A pane of a Classic window took focus (Classic, retiring); the host was not told. */
-        WINDOW_TAKEN(false);
+        CLOSED(true);
 
         private final boolean mTellsHost;
 
@@ -77,7 +69,7 @@ public final class TerminalFocus {
         }
 
         @NonNull public static Target hosted(@NonNull HostedOwner owner) {
-            return new Target(owner);
+            return new Target(java.util.Objects.requireNonNull(owner, "a hosted target has an owner"));
         }
 
         /** The owner of the hosted terminal. */

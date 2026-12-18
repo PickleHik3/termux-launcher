@@ -132,11 +132,4 @@ public class DockedSheetTest {
         assertEquals(model, DockedSheet.keyboardRimEdges(false, model));
         assertEquals(ChromeEdgeRule.NONE, DockedSheet.keyboardRimEdges(true, ChromeEdgeRule.TOP));
     }
-
-    /** Without the sheet worn there is no seam to draw. */
-    @Test
-    public void noSeamWithoutTheSheet() {
-        assertFalse(DockedSheet.paletteSeam(false, false, true));
-        assertFalse(DockedSheet.keyboardSeam(false, false, false, 1f));
-    }
 }

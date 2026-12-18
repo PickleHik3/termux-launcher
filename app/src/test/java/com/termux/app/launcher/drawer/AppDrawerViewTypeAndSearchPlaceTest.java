@@ -88,18 +88,18 @@ public class AppDrawerViewTypeAndSearchPlaceTest {
         assertTrue(DrawerSettings.searchBottom(activity));
         open();
         assertTrue(content.isSearchAtBottom());
-        assertTrue(content.isSwitchAtBottom());
+        assertTrue(content.isCapsule());
 
         HomeSettings.putBoolean(activity, DrawerSettings.KEY_SEARCH_BOTTOM, false);
         assertFalse(DrawerSettings.searchBottom(activity));
         open();
         assertFalse(content.isSearchAtBottom());
-        assertFalse("the switch moves with the bar", content.isSwitchAtBottom());
+        assertTrue("the same capsule on top", content.isCapsule());
 
         HomeSettings.putBoolean(activity, DrawerSettings.KEY_SEARCH_BOTTOM, true);
         open();
         assertTrue(content.isSearchAtBottom());
-        assertTrue(content.isSwitchAtBottom());
+        assertTrue(content.isCapsule());
     }
 
     @Test public void everyTypeFollowsTheSearchPlace() {
@@ -108,7 +108,7 @@ public class AppDrawerViewTypeAndSearchPlaceTest {
             setConfig(type);
             open();
             assertFalse(type, content.isSearchAtBottom());
-            assertFalse(type, content.isSwitchAtBottom());
+            assertTrue(type, content.isCapsule());
         }
     }
 
@@ -126,7 +126,7 @@ public class AppDrawerViewTypeAndSearchPlaceTest {
         controller.onPreferencesReloaded();
         assertEquals(AppDrawerViewType.HORIZONTAL, content.getViewType());
         assertFalse(content.isSearchAtBottom());
-        assertFalse(content.isSwitchAtBottom());
+        assertTrue(content.isCapsule());
     }
 
     @Test public void aReloadWithNothingChangedLaysNothingOutAgain() {

@@ -206,11 +206,36 @@ final class TilingTabStrip {
     private static final int ON_PILL = 3;
 
     @NonNull private final View mHost;
+
+    /**
+     * The room a Float stands in, read when its buttons float off the bar: {@code out} takes its
+     * top and bottom in the frame's coordinates. A tiled pane's bar has none.
+     */
+    interface OutsideRoom {
+        /** Fills {@code out} with the room's top and bottom, px; false when there is none now. */
+        boolean read(@NonNull float[] out);
+    }
+
+    @Nullable private OutsideRoom mOutsideRoom;
+    private final float[] mRoomRead = new float[2];
+
+    /** A Float's room: its buttons stand outside it where the room has space ({@link TitleBar#outsideWhereRoom}). */
+    void setOutsideRoom(@Nullable OutsideRoom room) {
+        mOutsideRoom = room;
+    }
+
+    /** {@code inside} moved outside the frame where the Float's room has space for it. */
+    @NonNull
+    private TitleBar.Box placed(@NonNull TitleBar.Box inside) {
+        OutsideRoom room = mOutsideRoom;
+        if (room == null || !room.read(mRoomRead)) return inside;
+        return TitleBar.outsideWhereRoom(inside, mBar, mDensity, mAtBottom, mRoomRead[0], mRoomRead[1]);
+    }
     @NonNull private final Listener mListener;
     private final float mDensity;
     private final float mFontScale;
     /** The ink today's bar wears; {@link #mInk} differs only while the bar wears a terminal's row. */
-    private final int mDefaultInk;
+    private int mDefaultInk;
     private int mInk;
     private final int mAccent;
     @NonNull private final PhysicalSurface.Spec mPillSpec;
@@ -347,6 +372,64 @@ final class TilingTabStrip {
     /** Whether the bar lies along the pane's bottom edge. */
     boolean atBottom() {
         return mAtBottom;
+    }
+
+    /** How far down the frame a top bar stands ({@link TitleBar#bar(float, float, float, boolean, float)}). */
+    private float mTopOffset;
+
+    /** A top bar stands {@code px} down its frame (a bare pane's reach under the top bar); true when it moved. */
+    boolean setTopOffset(float px) {
+        float offset = Math.max(0f, px);
+        if (offset == mTopOffset) return false;
+        mTopOffset = offset;
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /** See {@link #setTopOffset}. */
+    float topOffset() {
+        return mAtBottom ? 0f : mTopOffset;
+    }
+
+    /**
+     * Whether the bar is a bare window's title line (spec bare-single-window 2026-12-16): the chrome
+     * draws it over the bar's glass ({@link #drawLine}), so it lays no tint of its own and wears the
+     * line's ink, not the row facing it.
+     */
+    private boolean mLine;
+    /** The line's ink ({@link #setLineInk}); 0 until the line first draws. */
+    private int mLineInk;
+    /** How far in from the frame's sides the line's card stands (Floating), px. */
+    private float mSpanLeft;
+    private float mSpanRight;
+
+    /**
+     * The bar is a title line or not; {@code left} and {@code right} are how far in from the
+     * frame's sides its card stands. True when it changed.
+     */
+    boolean setLine(boolean line, float left, float right) {
+        float l = line ? Math.max(0f, left) : 0f;
+        float r = line ? Math.max(0f, right) : 0f;
+        if (line == mLine && l == mSpanLeft && r == mSpanRight) return false;
+        boolean was = mLine;
+        mLine = line;
+        mSpanLeft = l;
+        mSpanRight = r;
+        if (was != line) rejoin();
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /** Whether the bar is a title line ({@link #setLine}). */
+    boolean isLine() {
+        return mLine;
+    }
+
+    /** The ink the line's glass wants; true when it changed (the bar is laid out again). */
+    boolean setLineInk(int ink) {
+        if (ink == mLineInk) return false;
+        mLineInk = ink;
+        return mLine && rejoin();
     }
 
     /** The bar goes to the pane's bottom edge ({@code true}) or its top; true when it moved. */
@@ -578,9 +661,11 @@ final class TilingTabStrip {
      */
     private boolean rejoin() {
         PaneKind kind = shownKind();
-        int colour = TitleBarJoin.barColour(kind, mTopRow, mTintColour, mLinuxOpacity);
-        boolean fades = TitleBarJoin.fades(kind, mTopRow);
-        int ink = TitleBarJoin.ink(kind, mTopRow, mDefaultInk);
+        // A title line stands on the bar's glass: no row of the content to wear, the glass's ink.
+        int row = mLine ? 0 : mTopRow;
+        int colour = TitleBarJoin.barColour(kind, row, mTintColour, mLinuxOpacity);
+        boolean fades = TitleBarJoin.fades(kind, row);
+        int ink = mLine && mLineInk != 0 ? mLineInk : TitleBarJoin.ink(kind, row, mDefaultInk);
         if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
         mFades = fades;
@@ -591,6 +676,16 @@ final class TilingTabStrip {
         }
         mLaidWidth = -1;
         return true;
+    }
+
+    /**
+     * The ink the bar wears on its own glass ({@link #mDefaultInk}): a Float's, read where it
+     * stands. True (and laid out again) when what the bar wears changed.
+     */
+    boolean setDefaultInk(int ink) {
+        if (ink == mDefaultInk) return false;
+        mDefaultInk = ink;
+        return rejoin();
     }
 
     private void tintIcons() {
@@ -680,13 +775,15 @@ final class TilingTabStrip {
         mLayoutCount++;
         mLaidWidth = width;
         mLaidHeight = height;
-        mBar = TitleBar.bar(width, height, heightPx(), mAtBottom);
+        mBar = TitleBar.bar(width, height, heightPx(), mAtBottom, mTopOffset);
         layOutSeam();
-        mPill = TitleBar.pill(width, mBar, mCornerPx, mDensity);
-        mPillTouch = TitleBar.pillTouch(width, mBar, mPill, mDensity);
+        // A title line's card may stand in from the frame's sides (Floating): its parts stand in it.
+        float end = Math.max(mSpanLeft, width - mSpanRight);
+        mPill = TitleBar.pill(end, mBar, mCornerPx, mDensity);
+        mPillTouch = TitleBar.pillTouch(end, mBar, mPill, mDensity);
         int n = mTabs.size();
         if (n <= 1) {
-            mLead = TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
+            mLead = mSpanLeft + TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
             mRoom = TitleBar.roomPx(mLead, mPillTouch, mDensity);
             mReserve = 0f;
             mFit = null;
@@ -697,9 +794,9 @@ final class TilingTabStrip {
         mName = null;
         // A group's tabs run the bar's whole width, flush with the pane's sides; the pill sits
         // inside the last tab, which keeps its room.
-        mLead = 0f;
-        mRoom = width;
-        mReserve = TitleBar.pillReservePx(width, mPillTouch, mDensity);
+        mLead = mSpanLeft;
+        mRoom = end - mSpanLeft;
+        mReserve = TitleBar.pillReservePx(end, mPillTouch, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(mRoom, n, mShownIndex, mDensity, mFontScale, mReserve);
         mFit = fit;
         if (mTexts.length != n) {
@@ -803,6 +900,10 @@ final class TilingTabStrip {
     /** Draws the bar along the frame's top (or bottom); the frame's outline cuts its outer corners. */
     void draw(@NonNull Canvas canvas) {
         if (mTabs.isEmpty()) return;
+        if (mLine) {
+            drawParts(canvas);
+            return;
+        }
         TitleBar.Box bar = mBar;
         // The pane's own glass is under it: the bar lays a step more tint over it.
         // Beside the content it eases out (TitleBar.seamFade), so bar and body meet as one slab.
@@ -815,6 +916,11 @@ final class TilingTabStrip {
             else canvas.drawRect(bar.left, bar.top, bar.right, fade.top, mFill);
             canvas.drawRect(fade.left, fade.top, fade.right, fade.bottom, mSeamPaint);
         }
+        drawParts(canvas);
+    }
+
+    /** The bar's parts over its ground: the name or the tabs, and the pill. */
+    private void drawParts(@NonNull Canvas canvas) {
         if (mLandFit != null) drawLandingTabs(canvas);
         else if (sole()) drawName(canvas);
         else drawTabs(canvas);
@@ -1334,7 +1440,8 @@ final class TilingTabStrip {
         ensureLaidOut();
         if (mTabs.isEmpty()) return;
         final long shown = mShown;
-        TitleBar.Box box = TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom, mActions.length);
+        TitleBar.Box box = placed(TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom,
+            mActions.length));
         buttons().show(box, mPill, mActions, mMaximised, button -> {
             mHost.invalidate();
             press(shown, button, mPill);
@@ -1348,8 +1455,8 @@ final class TilingTabStrip {
         if (fit == null) return;
         final long pane = mTabs.get(index).paneId;
         float l = mLead + fit.lefts[index] - mScroll;
-        TitleBar.Box box = TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity, mAtBottom,
-            TAB_BUTTONS.length);
+        TitleBar.Box box = placed(TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity,
+            mAtBottom, TAB_BUTTONS.length));
         final TitleBar.Box anchor = new TitleBar.Box(l, mBar.top, l + fit.widths[index], mBar.bottom);
         buttons().show(box, anchor, TAB_BUTTONS, mMaximised,
             button -> press(pane, button == Button.CLOSE_TAB ? Button.CLOSE : button, anchor),

@@ -67,14 +67,6 @@ public class InsetGlassTest {
     }
 
     @Test
-    public void aLightGroundTakesWeakerShadowAndStrongerLight() {
-        assertTrue(alpha(InsetGlass.floorAt(0f, false)) < alpha(InsetGlass.floorAt(0f, true)));
-        assertTrue(alpha(InsetGlass.innerShadow(false)) < alpha(InsetGlass.innerShadow(true)));
-        assertTrue(alpha(InsetGlass.rimShadow(false)) < alpha(InsetGlass.rimShadow(true)));
-        assertTrue(alpha(InsetGlass.rimLight(false)) > alpha(InsetGlass.rimLight(true)));
-    }
-
-    @Test
     public void theRimIsSubtlyDarkOnTopAndLightOnTheBottomArc() {
         assertEquals(InsetGlass.SHADOW_RGB, InsetGlass.rimShadow(true) & 0x00FFFFFF);
         assertEquals(InsetGlass.LIGHT_RGB, InsetGlass.rimLight(true) & 0x00FFFFFF);

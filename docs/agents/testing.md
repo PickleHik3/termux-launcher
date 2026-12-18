@@ -14,7 +14,8 @@
 
 ## The emulator
 
-The emulator is for screenshots and drivable checks; pong is the truth for layout and motion.
+The emulator is for screenshots and drivable checks; pong is the truth for motion and for what the
+emulator cannot show (below).
 Use the host's android-control skill (`ad`) rather than re-deriving the setup. What must hold:
 
 - An AVD such as `tl16`, with a GPU mode that survives the app's blur (swiftshader segfaults).
@@ -51,17 +52,37 @@ Until the next release ships (the developer set this on 2026-11-18):
   (`summary.txt`). It runs only when the developer has said they are off the phone.
 - The developer's own use is evidence too: `ssh termux launcherctl motion-log dump` reads it
   with no taps or screenshots, so it may run while they use the phone.
+- A keyboard that came up, stayed up or went away by itself is read from the dump's `kb:` lines
+  (`KeyboardLog`) before any code: `kb:ime-ask by=` names who asked for Android's keyboard,
+  `kb:show` and `kb:hide` carry the reason and the owner, `kb:field-begin`/`-end` a real text
+  field taking over. Ask the reporter for the dump right after it happens: the ring holds the
+  last 2000 lines.
 - Owed tap checks for a build (`project-docs/device-checks.md`) go into the same round, one
   `device-checker` batch right after the recording, not separate rounds.
 
 ## Owed checks
 
-Say which items you verified, on what, and which are reasoned from the code. Whatever still owes
-a device check lands in the same commit:
+Say which items you verified, on what, and which are reasoned from the code.
 
-- an item an agent can drive over adb goes on `project-docs/device-checks.md`;
-- one that needs the developer's hand (feel, a thumb mid-gesture that adb cannot reproduce, a lock
-  screen, taste) goes on `project-docs/developer-checks.md`.
+A check that passed on the emulator is done. It is not a candidate for either list, and it is not
+suggested in any other form: no "worth a look on pong", no "confirm on a real phone", layout
+included. Only what was not run on the emulator, or what the emulator cannot show (the list
+above), can be a candidate.
+
+Whatever still owes a device check is offered to the developer before it goes on either list:
+
+1. List the candidates numbered, one line each: what to look at, which list it would go on
+   (agent or developer), and its size (a glance, or a round of several steps).
+2. Ask which to add. The developer answers with numbers (`1 3 4`), `all` or `none`.
+3. Write only the picked items, in the change's own commit or a docs commit right after it. The
+   rest are recorded nowhere.
+
+A subagent cannot ask: it puts its candidates in its report, and the session that spawned it asks.
+The picked items go on:
+
+- `project-docs/device-checks.md`, for an item an agent can drive over adb;
+- `project-docs/developer-checks.md`, for one that needs the developer's hand (feel, a thumb
+  mid-gesture that adb cannot reproduce, a lock screen, taste).
 
 Frame timing and Perfetto traces of scripted gestures are agent work: `scripts/perf-frametime.sh`
 and the `device-checker` play the swipes with `adb shell input`, and a Perfetto trace is recorded

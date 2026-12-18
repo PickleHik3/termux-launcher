@@ -73,12 +73,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         default boolean frontIsHome() {
             return false;
         }
-        /**
-         * A lane host or a card was just moved across: whatever draws the row from outside the
-         * host (the Peek glass reflection) draws it again where the host now stands.
-         */
-        default void laneMoved(@NonNull View host) {
-        }
         /** Whether the app drawer or an editor owns the stack's transforms for now. */
         default boolean othersOwnStack() {
             return false;
@@ -725,7 +719,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
                 writePlank(v, layer, keysTilt ? PLANK_NONE : PLANK_HOST, hostTx);
                 if (layer.getTranslationX() != txWas) {
                     layersMoved = true;
-                    mViews.laneMoved(layer);
                 }
             }
             layersMoved |= writeClip(v, layer);
@@ -849,7 +842,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
                 if (host.getTranslationY() != drawnTy) {
                     host.setTranslationY(drawnTy);
                     mWriteCount++;
-                    mViews.laneMoved(host);
                 }
             }
             writeLaneCut(i, host, lane(stack, host), wantTy);
@@ -858,7 +850,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             if (host.getTranslationX() == want) continue;
             host.setTranslationX(want);
             mWriteCount++;
-            mViews.laneMoved(host);
         }
     }
 
@@ -926,7 +917,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             host.setClipBounds(mTmpClip);
         }
         mWriteCount++;
-        mViews.laneMoved(host);
     }
 
     private int plankTarget() {
@@ -949,8 +939,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         float txWas = host.getTranslationX();
         writePlank(SLOT_TERMINAL_HOST, host, stands ? PLANK_HOST : PLANK_NONE, tx);
         boolean across = host.getTranslationX() != txWas;
-        // The Terminal's own Peek card's reflection is drawn where the host now stands (#307).
-        if (across) mViews.laneMoved(host);
         if (moved || across) invalidateIfShown(R.id.terminal_dock_blur_backdrop);
     }
 

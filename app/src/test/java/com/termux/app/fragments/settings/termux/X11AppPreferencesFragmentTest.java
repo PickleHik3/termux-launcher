@@ -248,12 +248,41 @@ public class X11AppPreferencesFragmentTest {
     }
 
     @Test
-    public void customSettingsTagOnlyWhenTheAppDiffers() {
-        assertNull(X11AppsPreferencesFragment.tag(context, false));
-        assertEquals(context.getString(R.string.settings_x11_apps_custom),
-            X11AppsPreferencesFragment.tag(context, true).toString());
-        assertFalse(store.differsFromDisplay(ID));
+    public void theListNamesWhatDiffersForAnApp() {
+        assertNull(X11AppsPreferencesFragment.tag(context, store, ID));
+        // An app sent to Single screen and nothing else said nothing on the list: its row read
+        // like an untouched one, so a stray pick stayed hidden.
+        store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.X11);
+        assertEquals("Opens in Single screen", tag());
         store.setScale(ID, "2");
-        assertTrue(store.differsFromDisplay(ID));
+        store.setTouchMode(ID, "2");
+        assertEquals("in the page's order", "Opens in Single screen · Touch mode · Scale", tag());
+        // Run through X11 is kept but hidden on the page while the app opens in Single screen.
+        store.setViaX11(ID, com.termux.app.wayland.LinuxAppX11Route.Stored.ON);
+        assertEquals("Opens in Single screen · Touch mode · Scale", tag());
+    }
+
+    @Test
+    public void theListNamesEverySettingThePageHas() {
+        store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
+        store.setViaX11(ID, com.termux.app.wayland.LinuxAppX11Route.Stored.ON);
+        store.setDrawsInSoftware(ID, true);
+        store.setTouchMode(ID, "2");
+        store.setScale(ID, "2");
+        store.setOpacity(ID, 60);
+        store.setPasteShortcut(ID, com.termux.app.x11.X11AppSettings.PASTE_CTRL_SHIFT_V);
+        store.setHiddenInDrawer(ID, true);
+        try {
+            assertEquals("Opens in Windows · Run through X11 · Graphics · Touch mode · Scale · "
+                + "Opacity · Paste shortcut · Hidden from app drawer", tag());
+        } finally {
+            store.setHiddenInDrawer(ID, false);
+            store.setDrawsInSoftware(ID, false);
+        }
+    }
+
+    private String tag() {
+        CharSequence tag = X11AppsPreferencesFragment.tag(context, store, ID);
+        return tag == null ? null : tag.toString();
     }
 }

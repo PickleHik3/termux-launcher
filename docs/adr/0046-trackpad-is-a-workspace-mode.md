@@ -25,13 +25,6 @@ one pointer over the whole screen.
 4. Holding the cursor on a window's top bar picks the window up; it drops by Auto's rule (ADR 0045).
 5. **The per-app choice is Touch or Direct.** Trackpad is no longer a per-app value.
 
-## Considered
-
-- **Keep Trackpad per app.** No new mode, but the cursor stays boxed in one window and terminals never
-  get one.
-- **A cursor only over Linux windows.** Smaller, but crossing from a terminal into an app switches
-  input models mid-gesture.
-
 ## Consequences
 
 - The per-window cursor and trackpad of the unmerged `fix/x11-touch-herdr` are replaced by one cursor;

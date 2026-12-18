@@ -184,20 +184,6 @@ public class LayoutEditorHomeLayoutTest {
             places.resolve(PORTRAIT, com.termux.app.place.KindFixtures.HOME_PAGE).dockStyle);
     }
 
-    @Test
-    public void theHomeLayoutsDesignIsItsOwnOneValueForBothOrientations() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.HOME, PORTRAIT);
-        plan.showOrientation(PlaceOrientation.LANDSCAPE);
-        assertEquals("live whichever orientation the toggle shows", LayoutEditorPlan.Drop.LIVE,
-            plan.setDockStyle(DockStyle.WALL_STRIP));
-        assertEquals("Home's layout holds it", DockStyle.WALL_STRIP,
-            places.forVariant(LayoutVariant.HOME).dockStyle());
-        assertEquals(DockStyle.WALL_STRIP, places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE).dockStyle());
-        assertEquals("every page wears it (ADR 0023 §1)", DockStyle.WALL_STRIP,
-            places.forVariant(LayoutVariant.NORMAL).dockStyle());
-        assertEquals(LayoutEditorPlan.Drop.NONE, plan.setDockStyle(DockStyle.WALL_STRIP));
-    }
-
     /** The Drawer tile starts at the row's start, and where it is dropped is each layout's own. */
     @Test
     public void theHomeLayoutsDrawerTileStandsWhereItWasDropped() {
@@ -211,54 +197,6 @@ public class LayoutEditorHomeLayoutTest {
             home.drawerTilePosition());
         assertEquals("the Terminal's dock has it there too (ADR 0023 §1)",
             com.termux.app.dock.DrawerTilePolicy.Position.END, places.drawerTilePosition());
-    }
-
-    /**
-     * The Home layout carries the style the dock draws: one picked before it is built resolves to
-     * the glass tray, so the dock it reads never goes blank.
-     */
-    @Test
-    public void theHomeLayoutCarriesTheStyleTheDockDraws() {
-        places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE).setDockStyle(DockStyle.WALL_STRIP);
-        for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            assertEquals(DockStyle.effectiveStyle(DockStyle.WALL_STRIP),
-                places.resolve(orientation, com.termux.app.place.KindFixtures.HOME_PAGE).dockStyle);
-            assertEquals("the Terminal's layout wears the same design (ADR 0023 §1)",
-                DockStyle.effectiveStyle(DockStyle.WALL_STRIP),
-                places.resolve(orientation, LayoutVariant.NORMAL).dockStyle);
-        }
-    }
-
-    @Test
-    public void theTerminalLayoutOffersItsDockDesign() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.setDockStyle(DockStyle.LENS_BEADS));
-        assertEquals(DockStyle.LENS_BEADS, places.forVariant(LayoutVariant.NORMAL).dockStyle());
-        assertEquals("Home's dock is the same one (ADR 0023 §1)", DockStyle.LENS_BEADS,
-            places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE).dockStyle());
-        assertTrue(plan.isDirty());
-    }
-
-    @Test
-    public void aPickedDockStyleIsUnsavedAndDiscardPutsItBack() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.HOME, PORTRAIT);
-        plan.setDockStyle(DockStyle.WALL_STRIP);
-        assertTrue(plan.isDirty());
-
-        plan.revert();
-        assertEquals(DockStyle.GLASS_TRAY, places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE).dockStyle());
-        assertFalse(plan.isDirty());
-    }
-
-    @Test
-    public void theHomeFilterCarriesTheDockStyleChoice() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        plan.showHome(true);
-        plan.setDockStyle(DockStyle.LENS_BEADS);
-        plan.showHome(false);
-        assertTrue("the Home layout's pick is still unsaved", plan.isDirty());
-        plan.revert();
-        assertEquals(DockStyle.GLASS_TRAY, places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE).dockStyle());
     }
 
     private SharedPreferences prefs() {

@@ -38,6 +38,19 @@
 #   --profiles=FILE  read the ways to try from FILE (the launcher's page writes one) instead of
 #                 asking the launcher with launcherctl
 #   --install-wrapper  only install the Vulkan wrapper (vulkan-wrapper-android), then stop
+#   --lent-only   change nothing on the phone: skip the upgrade, the installs and the scored test,
+#                 and only check, for each way whose packages are already here, that its frames
+#                 reach the screen without a copy (Linux apps open in Windows, Android 12 or
+#                 newer, the graphics add-on installed). Replaces only the "less battery" lines of
+#                 the results file; the rest of it stays as the last full run left it.
+#   --on-home     the launcher runs this with its home screen in front and keeps two files in
+#                 $TMPDIR up to date: tl-bench-home-front (there while it is in front) and
+#                 tl-bench-home-left (made when it left the front), and tl-bench-tracking while it
+#                 does so. The test in a window waits for the first (and forgets a departure
+#                 before it), a run that finds the second afterwards drops its window and
+#                 less-battery results (a hidden window scores near zero) and keeps the earlier
+#                 ones, writing tl-bench-interrupted for the launcher. Without the third file the
+#                 test in a window is skipped: nobody is watching the home screen.
 #   --estimate    change nothing; work out how much a run would download and need, and print
 #                 four lines on stdout (progress goes to stderr), sizes in bytes:
 #                   download_bytes=N   to download: the upgrade plus the new packages
@@ -56,7 +69,7 @@
 
 set -uo pipefail
 
-KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0
+KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0; ON_HOME=0; CARRY=0; INTERRUPTED=0; WINDOWS_SKIPPED=0
 for arg in "$@"; do
   case "$arg" in
     --keep) KEEP=1 ;;
@@ -66,12 +79,15 @@ for arg in "$@"; do
     --profiles=*) PROFILES=${arg#--profiles=} ;;
     --install-wrapper) INSTALL_WRAPPER=1 ;;
     --estimate) ESTIMATE=1 ;;
+    --lent-only) LENT_ONLY=1; KEEP=1 ;;
+    --on-home) ON_HOME=1; rm -f "${TMPDIR:-/tmp}/tl-bench-interrupted" ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 2 ;;
   esac
 done
 case $DISPLAY_FROM in ''|*[!0-9]*) echo "--display wants a number, such as --display=7"; exit 2 ;; esac
 if [ $ESTIMATE = 1 ] && [ $INSTALL_WRAPPER = 1 ]; then echo "--estimate and --install-wrapper do not go together"; exit 2; fi
+if [ $LENT_ONLY = 1 ] && { [ $ESTIMATE = 1 ] || [ $INSTALL_WRAPPER = 1 ]; }; then echo "--lent-only goes with neither --estimate nor --install-wrapper"; exit 2; fi
 # An estimate prints its four lines and nothing else on stdout: fd 3 keeps the real stdout for
 # them, and everything else the script says goes to stderr.
 if [ $ESTIMATE = 1 ]; then exec 3>&1 1>&2; fi
@@ -110,17 +126,13 @@ result() { printf '   -> %s\n' "$*"; }
 # Termux comes with either apt (the default) or pacman. Both are driven the same way here, and
 # neither ever gets to ask a question.
 #
-# Which one is decided by what Termux itself says it uses, not by which tools happen to be
-# installed: a pacman Termux can have the dpkg package too, with an empty dpkg database.
-# TERMUX_APP_PACKAGE_MANAGER (apt or pacman) is set inside the app's own shells,
-# TERMUX_MAIN_PACKAGE_FORMAT (debian or pacman) in a login over ssh; failing both, the package
-# database that actually holds packages decides.
+# Which one is decided as Termux's own pkg decides it, not by which tools happen to be installed
+# (a pacman Termux can have the dpkg package too): the prefix's termux-setup-package-manager, which
+# reads TERMUX_APP_PACKAGE_MANAGER, then TERMUX_MAIN_PACKAGE_FORMAT, then the bootstrap's default.
+# Without it, those variables, then the package database that holds packages. The launcher's
+# install scripts use this same test (PrefixPackageManager.SHELL_PACMAN_TEST); keep them equal.
 detect_pm() {
-  case ${TERMUX_APP_PACKAGE_MANAGER:-} in apt) echo apt; return ;; pacman) echo pacman; return ;; esac
-  case ${TERMUX_MAIN_PACKAGE_FORMAT:-} in debian) echo apt; return ;; pacman) echo pacman; return ;; esac
-  if command -v pacman >/dev/null && [ -n "$(ls -A "$PREFIX/var/lib/pacman/local" 2>/dev/null)" ]; then echo pacman; return; fi
-  if command -v apt-get >/dev/null && [ -s "$PREFIX/var/lib/dpkg/status" ]; then echo apt; return; fi
-  if command -v pacman >/dev/null && [ -f "$PREFIX/etc/pacman.conf" ] && ! command -v dpkg >/dev/null; then echo pacman; else echo apt; fi
+  if if [ -f "$PREFIX/bin/termux-setup-package-manager" ]; then ( . "$PREFIX/bin/termux-setup-package-manager" >/dev/null 2>&1; [ "${TERMUX_APP_PACKAGE_MANAGER-}" = pacman ] ); else case "${TERMUX_APP_PACKAGE_MANAGER:-${TERMUX_MAIN_PACKAGE_FORMAT:-}}" in pacman) true ;; apt|debian) false ;; *) ( for tl_e in "$PREFIX/var/lib/pacman/local"/*; do [ -d "$tl_e" ] && exit 0; done; exit 1 ) ;; esac; fi; then echo pacman; else echo apt; fi
 }
 PM=$(detect_pm)
 # apt never asks: no debconf dialogs, and a configuration file the user edited is kept without
@@ -132,10 +144,13 @@ installed_before() {
   if [ $PM = pacman ]; then pacman -Qq "$1" >/dev/null 2>&1
   else dpkg -s "$1" 2>/dev/null | grep -q '^Status: install ok installed'; fi
 }
-# A full upgrade before anything is added: installing onto stale libraries (or pacman's -Sy
-# without -u) leaves packages built against versions the phone does not have. This is the one
-# refresh of the package lists; installs after it never refresh again (apt: x11-repo's own list
-# is the exception, see pm_refresh).
+# A full upgrade before anything is added, so packages are installed onto current libraries. It
+# is tried, not required: a repository can be mid-rebuild and the upgrade fail for a while, and
+# the callers then go on and install on their own. That can leave a package built against newer
+# libraries than the installed ones (pacman's -Sy without -u), a harm accepted here because a
+# candidate that then does not run scores as failed, and the run's output says what happened.
+# This is the one refresh of the package lists; installs after it never refresh again (apt:
+# x11-repo's own list is the exception, see pm_refresh).
 pm_upgrade() {
   if [ $PM = pacman ]; then pacman -Syu --noconfirm
   else apt-get update && apt-get "${APT_OPTS[@]}" full-upgrade; fi
@@ -433,7 +448,7 @@ if [ $INSTALL_WRAPPER = 1 ]; then
   trap drop_wrapper_download EXIT
   if installed_before "$WRAPPER_PKG"; then echo "The Vulkan wrapper is already installed."; exit 0; fi
   detail "Bringing the installed packages up to date first."
-  pm_upgrade || { say "The packages could not be brought up to date (see the output above), so nothing was installed."; exit 1; }
+  pm_upgrade || detail "Packages couldn't be updated right now, so the wrapper is added on its own."
   if install_wrapper; then say "The Vulkan wrapper is installed."; exit 0; fi
   say "The Vulkan wrapper could not be installed."
   exit 1
@@ -441,7 +456,16 @@ fi
 
 # Background helpers we start and must stop again.
 SERVER_PID=""; VIRGL_PID=""
-stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID=""; pkill -f virgl_test_server_android 2>/dev/null; true; }
+# A --lent-only run stops only the server it started: the launcher's own, which running apps share, stays.
+stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID=""; [ $LENT_ONLY = 1 ] || pkill -f virgl_test_server_android 2>/dev/null; true; }
+
+# virgl_server_kind: "angle" or "plain" for the virgl render server already running (told by its
+# --angle-gl argument), empty when none runs.
+virgl_server_kind() {
+  local cmd
+  cmd=$(ps -A -o args 2>/dev/null | grep '[v]irgl_test_server_android' | head -1)
+  case $cmd in '') echo "" ;; *--angle-gl*) echo angle ;; *) echo plain ;; esac
+}
 
 # Whether process PID is a termux-x11 server for display :N, read off its command line: the
 # server names itself "termux-x11 <package> <its arguments>", and until it has started it is the
@@ -649,6 +673,11 @@ esac
 detail "Graphics chip: $GPU_NAME"
 detail "Package manager: $PM"
 
+AVAILABLE=()
+declare -A SCORES STATUSES RENDERERS
+# A lent-only run (--lent-only) installs nothing and starts no test display of its own: steps 2 to 4 are
+# for the scored test.
+if [ $LENT_ONLY = 0 ]; then
 # ---------------------------------------------------------------------------------------------
 step 2 "Deciding what to try"
 detail "Will try, in this order:"
@@ -680,7 +709,9 @@ fi
 # ---------------------------------------------------------------------------------------------
 step 3 "Installing the test program and drivers"
 detail "Bringing the installed packages up to date."
-pm_upgrade || { say "The packages could not be brought up to date (see the output above), so nothing new was installed."; exit 1; }
+# A repository can be mid-change, so the upgrade can fail for a while. That stops nothing: what is
+# installed is tested, and what is missing is tried on its own (the install says if it cannot).
+pm_upgrade || detail "Packages couldn't be updated right now, so the test uses what is installed and adds only what is missing."
 # What is on the phone now stays, whatever happens next. Taken after the upgrade, not before it:
 # a dependency an upgraded package newly pulled in belongs to that package, and taking it out
 # again would break it. Without this list nothing could be told apart, so nothing is removed.
@@ -751,6 +782,7 @@ if [ ! -S "$SOCKET" ]; then
 fi
 detail "Test display $TEST_DISPLAY is up. Nothing is shown on screen; the tests draw off-screen."
 export DISPLAY=$TEST_DISPLAY
+fi
 
 # ---------------------------------------------------------------------------------------------
 step 5 "Trying each way with a short 3D test"
@@ -799,6 +831,7 @@ WINDOW_TEST="-s 800x600 -b shadow:duration=2 -b refract:duration=2 -b terrain:du
 WINDOWED=no; X_CLIENT=""
 CLIENT_PID=""; CLIENT_OUT=""
 declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER ROUTE_FAIL
+LENT_PROVEN=; LENT_RAN=0; LENT_UNSURE=
 
 # Stops the test window this run has open, and its program: the timeout leads a process group of
 # its own, so the group goes, then the pid alone where there is no such group.
@@ -872,6 +905,44 @@ window_fails() {
   echo 0
 }
 
+# The launcher's two files (--on-home): the home screen is in front / has left the front since the
+# run began. Without --on-home nothing is tracked and the home screen counts as in front.
+HOME_FRONT_FILE=${TMPDIR:-/tmp}/tl-bench-home-front
+HOME_LEFT_FILE=${TMPDIR:-/tmp}/tl-bench-home-left
+HOME_TRACK_FILE=${TMPDIR:-/tmp}/tl-bench-tracking
+HOME_INTERRUPTED_FILE=${TMPDIR:-/tmp}/tl-bench-interrupted
+HOME_WAIT_SECONDS=${TL_HOME_WAIT_SECONDS:-1200}
+home_left() { [ $ON_HOME = 1 ] && [ -e "$HOME_LEFT_FILE" ]; }
+# wait_home: until the home screen is in front (the test windows draw there), then forget any
+# earlier departure (leaving during the upgrade, or to look at the progress, spoils nothing): only
+# a departure from here on counts. Returns 2 when the launcher is not tracking the home screen
+# (a run started again from the install screen), 1 after HOME_WAIT_SECONDS.
+wait_home() {
+  local waited=0
+  [ $ON_HOME = 1 ] || return 0
+  [ -e "$HOME_TRACK_FILE" ] || return 2
+  if [ ! -e "$HOME_FRONT_FILE" ]; then
+    detail "Waiting for the home screen to come to the front: the test windows draw there."
+    while [ ! -e "$HOME_FRONT_FILE" ] && [ $waited -lt "$HOME_WAIT_SECONDS" ]; do sleep 2; waited=$((waited + 2)); done
+  fi
+  [ -e "$HOME_FRONT_FILE" ] || return 1
+  rm -f "$HOME_LEFT_FILE"
+  [ -e "$HOME_FRONT_FILE" ]
+}
+# interrupted: the home screen left the front while windows were being tested, so what they
+# scored says nothing about the ways: drop it (and the less-battery results), keep the earlier ones,
+# and tell the launcher.
+interrupted() {
+  INTERRUPTED=1; CARRY=1; WINDOWED=no; LENT_PROVEN=""; ROUTE_FAIL=()
+  [ $ON_HOME = 1 ] && touch "$HOME_INTERRUPTED_FILE" 2>/dev/null
+  return 0
+}
+# windows_skipped: nobody is watching the home screen, so the windows and the less-battery check
+# are not run; the earlier results stay.
+windows_skipped() {
+  WINDOWS_SKIPPED=1; CARRY=1; WINDOWED=no; LENT_PROVEN=""; ROUTE_FAIL=()
+}
+
 windowed_pass() {
   local c xnum="" exports base_w base_x=0
   [ "$ROUTE" = windows ] || return 0
@@ -889,8 +960,16 @@ windowed_pass() {
     detail "Could not ask the launcher what apps in Windows get; skipping the test in a window."
     return 0
   fi
+  wait_home; case $? in
+    0) ;;
+    2) detail "The test in a window needs the home screen: run the benchmark from Settings > Linux apps > Graphics acceleration to include it."
+       windows_skipped; return 0 ;;
+    *) detail "The home screen did not come to the front, so the test in a window was skipped."
+       interrupted; return 0 ;;
+  esac
   detail "Testing in a window, as Linux apps open: software first. Windows open for a few seconds each."
   run_window software native "$exports"
+  if home_left; then interrupted; return 0; fi
   W_STATUS[software]=$STATUS; W_SCORE[software]=$SCORE; W_RENDERER[software]=$RENDERER
   if [ "$STATUS" != ok ]; then
     WINDOWED=void
@@ -905,6 +984,7 @@ windowed_pass() {
   fi
   if [ -n "$xnum" ] && [ -n "$X_CLIENT" ] && exports=$(wl_exports software "$xnum"); then
     run_window software x11 "$exports"
+    if home_left; then interrupted; return 0; fi
     X_STATUS[software]=$STATUS; X_SCORE[software]=$SCORE; X_RENDERER[software]=$RENDERER
     if [ "$STATUS" = ok ]; then base_x=$SCORE; result "software in an X11 window: score $base_x"
     else result "software in an X11 window: $STATUS; X11 windows are not compared."; fi
@@ -921,11 +1001,12 @@ windowed_pass() {
     fi
     run_window "$c" native "$exports"
     W_STATUS[$c]=$STATUS; W_SCORE[$c]=$SCORE; W_RENDERER[$c]=$RENDERER
-    if [ "$base_x" -gt 0 ]; then
+    if [ "$base_x" -gt 0 ] && ! home_left; then
       run_window "$c" x11 "$exports"
       X_STATUS[$c]=$STATUS; X_SCORE[$c]=$SCORE; X_RENDERER[$c]=$RENDERER
     fi
     stop_virgl
+    if home_left; then interrupted; return 0; fi
     ROUTE_FAIL[$c]=$(window_fails "${W_STATUS[$c]}" "${W_SCORE[$c]}" "$base_w" \
       "${X_STATUS[$c]:-}" "${X_SCORE[$c]:-0}" "$base_x")
     if [ "${ROUTE_FAIL[$c]}" = 1 ]; then
@@ -933,6 +1014,121 @@ windowed_pass() {
     else
       result "$c in a window: score ${W_SCORE[$c]}${X_STATUS[$c]:+, X11 window: score ${X_SCORE[$c]}} — works."
     fi
+  done
+}
+
+# lent_verdict POSTS LENT PATTERN -> prints 1 when the frames of the test picture were lent with
+# no copy and drawn right: at least 60 lent, at least half of all posted, the picture exact.
+# Not the score rule of window_fails: nothing here is measured by speed.
+lent_verdict() {
+  local posts=${1:-0} lent=${2:-0}
+  case $posts$lent in *[!0-9]*) echo 0; return ;; esac
+  if [ "$lent" -ge 60 ] && [ $(( lent * 2 )) -ge "$posts" ] && [ "${3:-}" = ok ]; then echo 1; else echo 0; fi
+}
+
+# lent_field LINE NAME -> the value of NAME= in the host's answer line.
+lent_field() {
+  local w
+  for w in $1; do case $w in "$2"=*) echo "${w#*=}"; return ;; esac; done
+}
+
+# lent_label WAY -> the name the page gives the way.
+lent_label() {
+  case $1 in
+    turnip-zink) echo "Adreno driver" ;;
+    virgl) echo "Phone's OpenGL" ;;
+    virgl-angle) echo "Phone's OpenGL, compatible" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# lent_check WAY: does an app picked to WAY get lent frames on this phone, shown with no copy,
+# and is the picture right? Adds WAY to LENT_PROVEN when yes (write_results records each). It
+# runs the add-on's test program in a window with exactly what an app picked to that way gets
+# (for virgl, with its render server running as in the windowed pass), lets the launcher promote
+# it to its own layer, then asks the window host (launcherctl x11 gpu --lent-check) what it
+# posted and what the frame on screen looks like.
+lent_check() {
+  local way=$1 label exports prog xnum="" out line posts lent pattern try proven="" need USE_RUNNING
+  # Only a way that ran well in a window here: one that crashed, failed or was too slow there is
+  # not offered as the better choice for battery, whatever this check says.
+  if [ $LENT_ONLY = 0 ]; then
+    [ "${W_STATUS[$way]:-}" = ok ] || return 0
+    case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+    # Nor one too slow there (window_fails): the run does not choose it, so it is not marked either.
+    [ "${ROUTE_FAIL[$way]:-0}" = 1 ] && return 0
+  else
+    # The last benchmark in a window found this way failing: it is not re-proven, nor picked.
+    last_window_failed "$way" && return 0
+  fi
+  label=$(lent_label "$way")
+  prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
+  xnum=$(xwayland_number) || xnum=""
+  exports=$(wl_exports "$way" "$xnum") || return 0
+  # A render server the launcher left running (apps share it, and it is never stopped) is used as
+  # it is when it is the kind this way needs, and left alone; the other kind is not started over
+  # it, so that way keeps what an earlier run proved. Looked at once, before the first way.
+  USE_RUNNING=0
+  if [ $LENT_ONLY = 1 ] && [ "${HELPER[$way]:--}" != "-" ]; then
+    [ -n "${LENT_SERVER_SEEN+x}" ] || { LENT_SERVER_SEEN=1; LENT_SERVER_KIND=$(virgl_server_kind); }
+    case "${HELPER[$way]}" in *--angle-gl*) need=angle ;; *) need=plain ;; esac
+    if [ -n "$LENT_SERVER_KIND" ]; then
+      if [ "$LENT_SERVER_KIND" = "$need" ]; then
+        USE_RUNNING=1
+      else
+        LENT_UNSURE="$LENT_UNSURE $way"
+        detail "$label: a Linux app is using the other render server, so it is not checked now."
+        return 0
+      fi
+    fi
+  fi
+  detail "Checking that Linux apps using $label reach the screen without a copy ..."
+  CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
+  if [ "${HELPER[$way]:--}" != "-" ] && [ $USE_RUNNING = 0 ]; then
+    # shellcheck disable=SC2086
+    ${HELPER[$way]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
+  fi
+  ( unset DISPLAY; eval "$exports"; exec timeout 30 "$prog" --seconds 14 ) >"$CLIENT_OUT" 2>&1 &
+  CLIENT_PID=$!
+  line=""
+  for try in 1 2 3; do
+    sleep $(( try == 1 ? 6 : 3 ))
+    line=$(launcherctl x11 gpu --lent-check tl-gl-check 2>/dev/null | head -1)
+    posts=$(lent_field "$line" posts); lent=$(lent_field "$line" lent); pattern=$(lent_field "$line" pattern)
+    [ "$(lent_verdict "$posts" "$lent" "$pattern")" = 1 ] && { proven=1; break; }
+  done
+  wait "$CLIENT_PID" 2>/dev/null
+  CLIENT_PID=""
+  [ $USE_RUNNING = 1 ] || stop_virgl
+  out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
+  printf '\n### lent-frames check with %s (answer: %s)\n%s\n' "$way" "$line" "$out" >>"$LOG"
+  if [ -n "$proven" ]; then
+    LENT_PROVEN="${LENT_PROVEN:+$LENT_PROVEN }$way"
+    result "$label: $lent of $posts frames reached the screen without a copy and the picture was right — less battery, same smoothness."
+  else
+    # No frame posted at all: the window was not on screen (the launcher is not in front), so this
+    # says nothing about the way. A --lent-only run keeps what an earlier run proved for it.
+    case ${posts:-0} in 0|"") LENT_UNSURE="$LENT_UNSURE $way" ;; esac
+    detail "$label: frames were not shown without a copy here (${line:-no answer}), so it is not marked for less battery."
+  fi
+}
+
+# lent_pass: lent_check for every way that can be lent (the Adreno driver and the two virgl
+# ways) and is available here. Skipped without a word of blame where it cannot run: older
+# Android, the add-on without the program.
+lent_pass() {
+  local ready way
+  [ "$ROUTE" = windows ] || return 0
+  [ -S "$WL_SOCKET" ] || return 0
+  ready=$(launcherctl x11 gpu --lent-ready 2>/dev/null) || return 0
+  if [ "$ready" != ready ]; then
+    detail "Not checking whether frames reach the screen without a copy here ($ready)."
+    return 0
+  fi
+  [ -x "$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check" ] || return 0
+  LENT_RAN=1
+  for way in turnip-zink virgl virgl-angle; do
+    case " ${AVAILABLE[*]} " in *" $way "*) lent_check "$way" ;; esac
   done
 }
 
@@ -945,6 +1141,8 @@ pick_winner() {
   for c in "${AVAILABLE[@]}"; do
     [ "${STATUSES[$c]:-}" = ok ] && [ "${SCORES[$c]:-0}" -ge $((BASE * 2)) ] || continue
     [ "${ROUTE_FAIL[$c]:-0}" = 1 ] && continue
+    # An interrupted run has no window result of its own: an earlier one that failed still counts.
+    [ "${CARRY:-0}" = 1 ] && last_window_failed "$c" && continue
     if [ "$WINNER" = software ] || [ "${SCORES[$c]}" -gt "$WINNER_SCORE" ]; then
       WINNER=$c; WINNER_SCORE=${SCORES[$c]}
     fi
@@ -957,8 +1155,24 @@ pick_winner() {
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r
+  local c tab=$'\t' cr=$'\r' s r old= line w tail_
+  local -A OLD_TAIL=()
   mkdir -p "$OUT_DIR"
+  # An interrupted run (CARRY) has no window or less-battery result of its own, so what an earlier
+  # run recorded stays: each way's window columns, and a battery proof for a way that worked in
+  # a window then (or was never run in one: a file the setup's check wrote has only proofs).
+  if [ "${CARRY:-0}" = 1 ] && [ -f "$RESULTS_FILE" ]; then
+    while IFS= read -r line; do
+      c=${line%%"$tab"*}
+      tail_=$(printf '%s\n' "$line" | awk -F'\t' 'NF >= 8 { print $5 "\t" $6 "\t" $7 "\t" $8 "\t" $9 "\t" $10 }')
+      [ -n "$tail_" ] && OLD_TAIL[$c]=$tail_
+    done < <(grep -av '^#' "$RESULTS_FILE" | grep -av '^battery'"$tab")
+    while IFS= read -r line; do
+      c=${line#battery"$tab"}; c=${c%%"$tab"*}
+      w=${OLD_TAIL[$c]:-}; w=${w%%"$tab"*}
+      if [ -z "${OLD_TAIL[$c]:-}" ] || [ "$w" = ok ]; then old="${old:+$old$'\n'}$line"; fi
+    done < <(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
+  fi
   {
     echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
     for c in software "${CANDIDATES[@]}"; do
@@ -970,11 +1184,72 @@ write_results() {
         printf '\t%s\t%s\t%s' "${s// /-}" "${W_SCORE[$c]:-}" "$r"
         s=${X_STATUS[$c]:-}; r=${X_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
         printf '\t%s\t%s\t%s' "${s// /-}" "${X_SCORE[$c]:-}" "$r"
+      elif [ -n "${OLD_TAIL[$c]:-}" ]; then
+        printf '\t%s' "${OLD_TAIL[$c]}"
       fi
       printf '\n'
     done
+    # One line per way this phone shows without a copy of every frame (lent_pass).
+    for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
+    if [ -n "$old" ]; then printf '%s\n' "$old"; fi
   } > "$RESULTS_FILE"
 }
+
+# last_window_failed WAY: the results file's last benchmark ran WAY in a window and it did not work
+# well enough there, by the rule of window_fails (finished, and at least twice software in each
+# window that has a software baseline: columns 5-6 native, 8-9 X11). A way never run in a window is
+# not held back. An interrupted run picks with this, so it holds back what a full run's window test would.
+last_window_failed() {
+  [ -f "$RESULTS_FILE" ] || return 1
+  awk -F'\t' -v w="$1" '
+    $1=="software" && NF>=5 { bw=$6+0; bx=$9+0 }
+    $1==w && NF>=5 { s5=$5; n6=$6+0; s8=(NF>=8 ? $8 : ""); n9=$9+0; seen=1 }
+    END {
+      if (!seen) exit 1
+      f=0
+      if (s5 != "" && (s5 != "ok" || n6 < 2*bw)) f=1
+      if (s8 != "" && bx > 0 && (s8 != "ok" || n9 < 2*bx)) f=1
+      exit f ? 0 : 1
+    }' "$RESULTS_FILE"
+}
+
+# lent_only: --lent-only's whole run. The ways whose packages are all installed are checked, and
+# the "less battery" lines of the results file are replaced by what this run proved; nothing else
+# in the file changes. Nothing is written when the check could not run at all.
+lent_only() {
+  local c p have line tab=$'\t' tmp
+  AVAILABLE=()
+  for c in "${CANDIDATES[@]}"; do
+    [ -n "${SKIP[$c]:-}" ] && continue
+    have=1
+    # shellcheck disable=SC2086
+    for p in ${PKGS[$c]}; do installed_before "$p" || { have=0; break; }; done
+    [ $have = 1 ] && AVAILABLE+=("$c")
+  done
+  lent_pass
+  [ $LENT_RAN = 1 ] || { detail "The check could not run, so nothing was written."; return 0; }
+  mkdir -p "$OUT_DIR"
+  tmp=$(mktemp "$OUT_DIR/.x11-gpu-results.XXXXXX") || return 0
+  {
+    if [ -f "$RESULTS_FILE" ]; then
+      while IFS= read -r line || [ -n "$line" ]; do
+        case $line in
+          battery"$tab"*)
+            # A way the check could not see keeps the proof an earlier run gave it.
+            p=${line#battery"$tab"}; p=${p%%"$tab"*}
+            case " $LENT_UNSURE " in *" $p "*) printf '%s\n' "$line" ;; esac ;;
+          *) printf '%s\n' "$line" ;;
+        esac
+      done <"$RESULTS_FILE"
+    else
+      echo "# Written by x11-gpu-setup.sh --lent-only on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME."
+    fi
+    for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
+  } >"$tmp" && mv -f "$tmp" "$RESULTS_FILE" || rm -f "$tmp"
+  FINISHED=1
+  say "Less battery, same smoothness: ${LENT_PROVEN:-none}."
+}
+if [ $LENT_ONLY = 1 ]; then lent_only; exit 0; fi
 
 detail "Baseline first: software rendering."
 run_test software "${ENV[software]}" -
@@ -1006,6 +1281,12 @@ for c in "${AVAILABLE[@]}"; do
   esac
 done
 windowed_pass
+[ $INTERRUPTED = 1 ] || [ $WINDOWS_SKIPPED = 1 ] || lent_pass
+# The home screen may have left the front during the less-battery check too.
+if [ $INTERRUPTED = 0 ] && [ $WINDOWS_SKIPPED = 0 ] && home_left; then interrupted; fi
+if [ $INTERRUPTED = 1 ]; then
+  say "Interrupted: the home screen was not in front for the test windows, so their results were not kept. Run the benchmark again and leave the home screen in front."
+fi
 pick_winner
 if [ "$WINDOWED" = yes ]; then
   for c in "${AVAILABLE[@]}"; do

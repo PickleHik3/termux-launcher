@@ -38,7 +38,6 @@ import org.robolectric.util.ReflectionHelpers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -55,23 +54,6 @@ public class TermuxActivityEdgeStackLayoutTest {
         TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
         activity.setContentView(R.layout.activity_termux);
         return activity;
-    }
-
-    @Test
-    public void everyEdgeHasAStackAndKnowsWhichOneItIs() {
-        TermuxActivity activity = inflate();
-        // Updated for P9: the bottom edge's stack is the dock's own row stack, because the whole
-        // bottom edge — the status bar included — has to stand above the in-app keyboard.
-        int[] ids = {R.id.place_edge_stack_top, R.id.accessory_row_stack,
-            R.id.place_edge_stack_left, R.id.place_edge_stack_right};
-        Edge[] edges = {Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT};
-        for (int i = 0; i < ids.length; i++) {
-            EdgeStackView stack = activity.findViewById(ids[i]);
-            assertNotNull(edges[i].toString(), stack);
-            assertEquals(edges[i], stack.getEdge());
-            assertEquals(edges[i] + " axis", edges[i].isOnSide()
-                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL, stack.getOrientation());
-        }
     }
 
     @Test
@@ -131,19 +113,6 @@ public class TermuxActivityEdgeStackLayoutTest {
         assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, column.getLayoutParams().width);
     }
 
-    @Test
-    public void everyMovableBarStartsInAStack() {
-        TermuxActivity activity = inflate();
-        int[] hostIds = {R.id.terminal_window_bar_host, R.id.place_az_bar_host,
-            R.id.place_extra_keys_host, R.id.place_apps_bar_host};
-        for (int hostId : hostIds) {
-            View host = activity.findViewById(hostId);
-            assertNotNull(host);
-            assertTrue(host + " is a stack's child",
-                host.getParent() instanceof EdgeStackView);
-        }
-    }
-
     // ------------------------------------------------------------------ the walk
 
     /** Every element on the bottom edge but the one named, which is put on {@code edge}. */
@@ -174,14 +143,6 @@ public class TermuxActivityEdgeStackLayoutTest {
             if (parent == stack) return true;
         }
         return false;
-    }
-
-    @Test
-    public void aTopExtraKeysRowStandsInTheTopStack() {
-        TermuxActivity activity = inflate();
-        activity.applyEdgeStacks(layoutWith(Element.EXTRA_KEYS, Edge.TOP));
-        View host = activity.findViewById(R.id.place_extra_keys_host);
-        assertSame(activity.findViewById(R.id.place_edge_stack_top), host.getParent());
     }
 
     @Test
@@ -558,6 +519,23 @@ public class TermuxActivityEdgeStackLayoutTest {
             R.id.accessory_under_keyboard_stack,
             R.id.place_edge_stack_left, R.id.place_edge_stack_right}) {
             assertEquals(0, ((EdgeStackView) activity.findViewById(id)).getSeparatorCount());
+        }
+    }
+
+    @Test
+    public void everyEdgeHasAStackAndKnowsWhichOneItIs() {
+        TermuxActivity activity = inflate();
+        // Updated for P9: the bottom edge's stack is the dock's own row stack, because the whole
+        // bottom edge — the status bar included — has to stand above the in-app keyboard.
+        int[] ids = {R.id.place_edge_stack_top, R.id.accessory_row_stack,
+            R.id.place_edge_stack_left, R.id.place_edge_stack_right};
+        Edge[] edges = {Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT};
+        for (int i = 0; i < ids.length; i++) {
+            EdgeStackView stack = activity.findViewById(ids[i]);
+            assertNotNull(edges[i].toString(), stack);
+            assertEquals(edges[i], stack.getEdge());
+            assertEquals(edges[i] + " axis", edges[i].isOnSide()
+                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL, stack.getOrientation());
         }
     }
 }

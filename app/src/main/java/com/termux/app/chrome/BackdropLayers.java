@@ -112,7 +112,19 @@ public final class BackdropLayers {
      */
     @NonNull
     public static Mode mode(boolean splittable, boolean wallMoving) {
-        return splittable ? Mode.FROZEN : Mode.LIVE;
+        return mode(splittable, wallMoving, false);
+    }
+
+    /**
+     * {@link #mode(boolean, boolean)} over something the local layer paints beneath the pages
+     * ({@code paintedBeneath}: a ground strip that may paint more than one colour, a joined Docked
+     * frame's glass): the pages then lie in the local layer above it, under no frozen layer
+     * ({@link #holdsPages}), so none is held or captured for them, which would cost a capture a
+     * swipe and never be drawn.
+     */
+    @NonNull
+    public static Mode mode(boolean splittable, boolean wallMoving, boolean paintedBeneath) {
+        return splittable && !paintedBeneath ? Mode.FROZEN : Mode.LIVE;
     }
 
     /**
@@ -375,15 +387,43 @@ public final class BackdropLayers {
     /**
      * Whether a surface at {@code place} draws a frozen pages layer this frame: only off the wall,
      * only for pages that moved by one travel ({@link Move#SHIFT}, {@link Move#FADE} or
-     * {@link Move#STILL}) into a picture that has landed, and not over a ground strip whose
-     * seams would then draw above the pages they lie under. Otherwise the pages are in the local
-     * layer, drawn as they are.
+     * {@link Move#STILL}) into a picture that has landed, and not over anything the local layer
+     * draws beneath the pages ({@code paintedBeneath}: a ground strip's seams, a joined Docked
+     * frame's glass), which would then draw above the pages it lies under. Otherwise the pages are
+     * in the local layer, drawn as they are, in their order.
      */
     public static boolean holdsPages(@NonNull Place place, @NonNull Mode mode,
                                      @NonNull Move pagesMove, boolean frozenReady,
-                                     boolean seamsBeneath) {
+                                     boolean paintedBeneath) {
         return place != Place.PAGE && mode == Mode.FROZEN && pagesMove != Move.TURN
-            && frozenReady && !seamsBeneath;
+            && frozenReady && !paintedBeneath;
+    }
+
+    /** Where the ground strip beneath a surface off the wall is drawn ({@link #strip}). */
+    public enum Strip {
+        /** In the local layer, as any view beneath: it paints nothing. */
+        LOCAL,
+        /** In the ground layer, its one colour over the wallpaper and under the pages. */
+        GROUND,
+        /** In the local layer, with the pages: no frozen pages layer may lie under it. */
+        UNDER_PAGES
+    }
+
+    /**
+     * Where the ground strip beneath a surface off the wall goes: one colour over the whole window
+     * ({@code even}, Home's Wallpaper tint) into the ground layer when it is at hand, so the pages
+     * stay frozen above it; seams, or a colour with no ground layer to carry it, in the local
+     * layer with the pages, as a frozen pages layer under the strip would be covered.
+     *
+     * @param seams       the strip paints more than one colour ({@link LiveBackdrop.WallGround#groundsDiffer})
+     * @param groundReady the ground layer is at hand
+     * @param even        the strip's one colour when it has no seams, ARGB
+     */
+    @NonNull
+    public static Strip strip(boolean seams, boolean groundReady, int even) {
+        if (seams) return Strip.UNDER_PAGES;
+        if ((even >>> 24) == 0) return Strip.LOCAL;
+        return groundReady ? Strip.GROUND : Strip.UNDER_PAGES;
     }
 
     /** Where a view drawn beneath a Live surface stands against the wall ({@link #holder}). */

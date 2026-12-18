@@ -66,6 +66,14 @@ public final class LayeredPhotoNotice {
                 | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
+    /** Where a tap on the notice for make {@code id} goes ({@link #intentFor}). */
+    @NonNull
+    static PendingIntent tapIntent(@NonNull Context app, @NonNull String id) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT
+            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        return PendingIntent.getActivity(app, com.termux.app.notice.NotificationTap.LAYERED_PHOTO.code(), intentFor(app, id), flags);
+    }
+
     /** Starts listening, once per process. Main thread. */
     @MainThread
     public static void watch(@NonNull Context context) {
@@ -116,9 +124,7 @@ public final class LayeredPhotoNotice {
             channel.setDescription(app.getString(R.string.layered_photo_notice_channel_description));
             manager.createNotificationChannel(channel);
         }
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT
-            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent open = PendingIntent.getActivity(app, 0, intentFor(app, id), flags);
+        PendingIntent open = tapIntent(app, id);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(title)

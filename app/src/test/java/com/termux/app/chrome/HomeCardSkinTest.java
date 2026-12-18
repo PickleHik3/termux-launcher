@@ -196,16 +196,6 @@ public class HomeCardSkinTest {
         assertFalse(skin.edgeRim());
     }
 
-    @Test
-    public void theSystemWatchIsOneAndStopsOnRequest() {
-        int[] flips = {0};
-        skin.watchSystem(context, () -> flips[0]++);
-        skin.watchSystem(context, () -> flips[0]++);
-        skin.unwatchSystem();
-        skin.unwatchSystem();
-        assertEquals(0, flips[0]);
-    }
-
     @NonNull private View sized(int w, int h) {
         View view = new View(context);
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
