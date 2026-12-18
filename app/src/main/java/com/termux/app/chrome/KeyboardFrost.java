@@ -112,7 +112,7 @@ public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redre
             mHandle = null;
         }
         if (mHandle == null) {
-            mHandle = mGlass.join(host, Wearer.DOCKED_KEYBOARD, GlassKind.COMPOSITOR, this, this);
+            mHandle = mGlass.join(host, Wearer.DOCKED_KEYBOARD.seat(), GlassKind.COMPOSITOR, this, this);
             mJoinedHost = host;
         }
         GlassKind granted = mHandle.kind();

@@ -61,7 +61,7 @@ public final class SlabAim implements GlassEntry.Frame {
         if (mHandle != null) return;
         GlassService glass = GlassService.of(mView);
         if (glass == null) return;
-        mHandle = glass.join(mView, mWearer, this);
+        mHandle = glass.join(mView, mWearer.seat(), this);
         // The first frame after attaching draws the slab where it stands now.
         mLastKept = -1;
     }

@@ -44,7 +44,7 @@ final class PaneGlassAim implements GlassEntry.Frame {
         if (mHandle != null) return;
         GlassService glass = GlassService.of(mView);
         if (glass == null) return;
-        mHandle = glass.join(mView, Wearer.TILED_WINDOW, this);
+        mHandle = glass.join(mView, Wearer.TILED_WINDOW.seat(), this);
     }
 
     void detach() {

@@ -62,9 +62,9 @@ public class GlassServiceTest {
     @Test
     public void aJoinedFrameFollowerStandsWhereItsWearerDoesAndNeverTakesLive() {
         GlassEntry.Frame still = () -> {};
-        GlassHandle dock = glass.join(view(), com.termux.app.look.Wearer.DOCK, still);
-        GlassHandle tile = glass.join(view(), com.termux.app.look.Wearer.TILED_WINDOW, still);
-        GlassHandle sheet = glass.join(view(), com.termux.app.look.Wearer.SHEET, still);
+        GlassHandle dock = glass.join(view(), GlassSeat.CHROME, still);
+        GlassHandle tile = glass.join(view(), GlassSeat.TILE, still);
+        GlassHandle sheet = glass.join(view(), GlassSeat.SHEETS, still);
         assertEquals(WindowLayer.CHROME, glass.entry(dock.element()).layer);
         assertEquals(WindowLayer.PAGES, glass.entry(tile.element()).layer);
         assertEquals(WindowLayer.SHEETS, glass.entry(sheet.element()).layer);
@@ -88,7 +88,7 @@ public class GlassServiceTest {
     @Test
     public void aDeclaredPlaceAsksAsItIsDressedAndLetsGoOfOnlyItsOwn() {
         View bar = view();
-        GlassHandle place = glass.join(bar, com.termux.app.look.Wearer.DOCK);
+        GlassHandle place = glass.join(bar, GlassSeat.CHROME);
         assertNull("nothing is registered until it wants a kind", place.granted());
         glass.setLiveOn(true);
         place.want(GlassKind.LIVE, null);
@@ -110,7 +110,7 @@ public class GlassServiceTest {
     @Test
     public void aCompositorGlassStandsOnTheGroundWhoeverWearsIt() {
         glass.setCompositorOn(true);
-        GlassHandle bed = glass.join(view(), com.termux.app.look.Wearer.DOCKED_KEYBOARD,
+        GlassHandle bed = glass.join(view(), GlassSeat.CHROME,
             GlassKind.COMPOSITOR, null, null);
         assertEquals(GlassKind.COMPOSITOR, bed.kind());
         assertEquals(WindowLayer.GROUND, glass.entry(bed.element()).layer);
