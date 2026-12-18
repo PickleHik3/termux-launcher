@@ -86,6 +86,20 @@ public class GlassServiceTest {
     }
 
     @Test
+    public void aPlaceJoinedAtALayerStandsThereWhateverHostDrawsIt() {
+        // A Dock card is laid out in the pages' host but stands with the Dock.
+        android.widget.FrameLayout pages = new android.widget.FrameLayout(
+            RuntimeEnvironment.getApplication());
+        pages.setId(com.termux.R.id.activity_termux_root_relative_layout);
+        View card = view();
+        pages.addView(card);
+        GlassHandle place = glass.join(card, GlassSeat.CHROME, WindowLayer.CHROME);
+        glass.setLiveOn(true);
+        place.want(GlassKind.LIVE, null);
+        assertEquals(WindowLayer.CHROME, glass.entry(place.element()).layer);
+    }
+
+    @Test
     public void aDeclaredPlaceAsksAsItIsDressedAndLetsGoOfOnlyItsOwn() {
         View bar = view();
         GlassHandle place = glass.join(bar, GlassSeat.CHROME);

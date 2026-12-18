@@ -93,13 +93,14 @@ public class PanelBackdropGlassTest {
 
     @Test
     public void aPanelOpensLiveFromTheRegistryAndShutsBackToIt() {
-        PanelBackdrop panel = new PanelBackdrop(surface(), root, "drawer");
+        ImageView surface = surface();
+        PanelBackdrop panel = new PanelBackdrop(surface, root);
         assertTrue(panel.open(20f));
         assertEquals(PanelBackdropPolicy.Kind.LIVE, panel.kind());
-        assertEquals(GlassKind.LIVE, glass.granted("drawer"));
+        assertEquals(GlassKind.LIVE, glass.grantedOf(surface));
         assertEquals(1, recorder.size());
         panel.close();
-        assertNull(glass.granted("drawer"));
+        assertNull(glass.grantedOf(surface));
         assertEquals(0, recorder.size());
     }
 
@@ -107,7 +108,7 @@ public class PanelBackdropGlassTest {
     public void aPanelTakesTheWidgetsSlotThroughTheRegistryAndTheWidgetLetsGoFirst() {
         for (int i = 0; i < GlassRegistryLive.SLOTS; i++) widget(i);
         assertEquals(GlassRegistryLive.SLOTS, recorder.size());
-        PanelBackdrop panel = new PanelBackdrop(surface(), root, "palette");
+        PanelBackdrop panel = new PanelBackdrop(surface(), root);
         assertTrue(panel.open(20f));
         // The registry moved the newest widget to Wallpaper and told it before the panel recorded:
         // the recorder held eight pictures all along and never evicted on its own.
@@ -122,14 +123,15 @@ public class PanelBackdropGlassTest {
     @Test
     public void aPanelNotGrantedLiveShowsTheStoredFrameAndFollowsAPolicyEventWhileOpen() {
         glass.setLiveOn(false);
-        PanelBackdrop panel = new PanelBackdrop(surface(), root, "sheet");
+        ImageView surface = surface();
+        PanelBackdrop panel = new PanelBackdrop(surface, root);
         assertFalse(panel.open(20f));
         assertEquals(PanelBackdropPolicy.Kind.STORED, panel.kind());
         assertEquals(0, recorder.size());
         // Live comes on while the panel is open: it is put up again as Live, at the next commit.
         glass.setLiveOn(true);
         shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(GlassKind.LIVE, glass.granted("sheet"));
+        assertEquals(GlassKind.LIVE, glass.grantedOf(surface));
         assertEquals(PanelBackdropPolicy.Kind.LIVE, panel.kind());
         assertEquals(1, recorder.size());
         // And a trim takes it off again: the stored frame, never a Snapshot.
@@ -143,7 +145,7 @@ public class PanelBackdropGlassTest {
     @Test
     public void aPanelsLayeredGlassIsASurfacesPictureAtTheBlurItIsOpenedWith() {
         ImageView surface = surface();
-        PanelBackdrop panel = new PanelBackdrop(surface, root, "drawer");
+        PanelBackdrop panel = new PanelBackdrop(surface, root);
         assertTrue(panel.open(30f));
         assertEquals(PanelBackdropPolicy.Kind.LIVE, panel.kind());
         // Attached as a surface at the stored frame's blur: it draws the backdrop layers.
@@ -151,7 +153,7 @@ public class PanelBackdropGlassTest {
             ReflectionHelpers.ClassParameter.from(View.class, surface));
         assertNotNull(picture);
         assertEquals(30f, picture.radiusPx(), 0f);
-        assertEquals(WindowLayer.SHEETS, glass.entry("drawer").layer);
+        assertEquals(WindowLayer.SHEETS, glass.entryOf(surface).layer);
         // No blur at all: the stored frame only.
         panel.close();
         assertFalse(panel.open(0f));

@@ -200,8 +200,7 @@ public final class PopupGlass {
             surface.setScaleType(ImageView.ScaleType.FIT_XY);
             surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             mRoot.addView(surface, match());
-            PanelBackdrop backdrop = new PanelBackdrop(surface, anchor,
-                "popup@" + Integer.toHexString(System.identityHashCode(surface)));
+            PanelBackdrop backdrop = new PanelBackdrop(surface, anchor);
             final float radiusPx = look.blurDp * context.getResources().getDisplayMetrics().density;
             backdrop.setKindListener(granted -> setLive(granted == PanelBackdropPolicy.Kind.LIVE));
             // Taken each time the popup shows, given back however it goes.

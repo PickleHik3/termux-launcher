@@ -270,7 +270,7 @@ public final class GlassService {
         String element = name(seat);
         WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, seat);
         register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
-        return new GlassHandle(this, element, view, seat, layer, priority, false);
+        return new GlassHandle(this, element, view, seat, layer, priority, false, false);
     }
 
     /**
@@ -281,7 +281,17 @@ public final class GlassService {
     @NonNull
     public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat) {
         return new GlassHandle(this, name(seat), view, seat, layerOf(view, seat), seat.priority,
-            true);
+            true, false);
+    }
+
+    /**
+     * As {@link #join(View, GlassSeat)}, standing in {@code layer} at every want whatever host
+     * draws the view: the Dock's cards are laid out among the pages but stand with the Dock.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
+                            @NonNull WindowLayer layer) {
+        return new GlassHandle(this, name(seat), view, seat, layer, seat.priority, true, true);
     }
 
     @NonNull
@@ -298,7 +308,7 @@ public final class GlassService {
     @NonNull
     public GlassHandle named(@NonNull String element, @NonNull View view, @NonNull WindowLayer layer,
                              int priority) {
-        return new GlassHandle(this, element, view, null, layer, priority, true);
+        return new GlassHandle(this, element, view, null, layer, priority, true, false);
     }
 
     /** The layer {@code view} stands in; while it stands in none, {@code seat}'s. */
@@ -443,6 +453,16 @@ public final class GlassService {
     public GlassKind grantedOf(@NonNull View view) {
         for (int i = 0; i < mRegistry.size(); i++) {
             if (mRegistry.entryAt(i).view == view) return mRegistry.grantedAt(i);
+        }
+        return null;
+    }
+
+    /** {@code view}'s entry; null when it holds none. A scan: for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    public GlassEntry entryOf(@NonNull View view) {
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (mRegistry.entryAt(i).view == view) return mRegistry.entryAt(i);
         }
         return null;
     }
