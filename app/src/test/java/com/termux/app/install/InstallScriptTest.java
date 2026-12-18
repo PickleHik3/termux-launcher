@@ -143,16 +143,12 @@ public class InstallScriptTest {
     }
 
     /**
-     * Runs {@code body} while a process named pacman runs, as another install's would: a copy of
-     * sleep under that name.
+     * Runs {@code body} while a process named pacman runs, as another install's would: a shell
+     * started under that name, waiting on its input. Not a renamed copy of sleep: the Rust
+     * coreutils (Ubuntu 26.04's) pick the program by that name and exit on "pacman".
      */
     private String whilePacmanRuns(java.util.concurrent.Callable<String> body) throws Exception {
-        File dir = tmp.newFolder();
-        File sleep = new File("/usr/bin/sleep").canExecute() ? new File("/usr/bin/sleep") : new File("/bin/sleep");
-        File other = new File(dir, "pacman");
-        Files.copy(sleep.toPath(), other.toPath());
-        assertTrue(other.setExecutable(true));
-        Process running = new ProcessBuilder(other.getPath(), "60").start();
+        Process running = new ProcessBuilder("bash", "-c", "exec -a pacman bash -c 'read -r -t 60'").start();
         try {
             // start() can return before the copy is in /proc under its name (a slow CI runner):
             // the script would then see no pacman run and not wait.
