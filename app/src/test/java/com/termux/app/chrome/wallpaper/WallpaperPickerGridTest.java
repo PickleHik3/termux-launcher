@@ -129,7 +129,7 @@ public class WallpaperPickerGridTest {
         // App-only: the phone-wallpaper switch is handed to the card, one setting with the page's check.
         View row = page.alsoPhoneRow();
         assertNotNull(row);
-        ((android.widget.Switch) row).setChecked(true);
+        ((android.widget.CompoundButton) row).setChecked(true);
         assertTrue(page.alsoPhone().isChecked());
         assertNull(page(2, true).alsoPhoneRow());
     }

@@ -54,7 +54,12 @@ public final class PanePictures {
                 return;
             }
             long[] next = mQueue.pollFirst();
-            if (next != null) take(next[0], (int) next[1]);
+            if (next != null && take(next[0], (int) next[1]) == LATER) {
+                // A Linux window on its own layer comes back to its view first.
+                mQueue.addLast(next);
+                post(com.termux.app.wayland.LinuxWindowTexture.retryMs());
+                return;
+            }
             if (!mQueue.isEmpty()) {
                 mPosted = true;
                 mHost.postDelayed(this, NEXT_MS);
@@ -108,7 +113,7 @@ public final class PanePictures {
     public void leaving(long paneId, int place) {
         if (paneId < 0L) return;
         mQueue.removeIf(q -> q[0] == paneId);
-        if (!take(paneId, place)) left(paneId, place);
+        if (take(paneId, place) != TAKEN) left(paneId, place);
     }
 
     /** Pane {@code paneId} of place {@code place} is on screen as the Switcher or Overview opens: taken next frame. */
@@ -151,9 +156,19 @@ public final class PanePictures {
         mStore.clear();
     }
 
-    private boolean take(long paneId, int place) {
+    /** What {@link #take} did: took the picture, could not, or must wait for a Linux window's view. */
+    private static final int TAKEN = 0;
+    private static final int NOT_TAKEN = 1;
+    private static final int LATER = 2;
+
+    private int take(long paneId, int place) {
         View frame = mFrames.frameOf(paneId);
-        if (frame == null || !frame.isAttachedToWindow() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return false;
+        if (frame == null || !frame.isAttachedToWindow() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return NOT_TAKEN;
+        TextureView texture = textureIn(frame);
+        if (texture instanceof com.termux.app.wayland.LinuxWindowTexture
+            && !((com.termux.app.wayland.LinuxWindowTexture) texture).pictureIsCurrent()) {
+            return LATER;
+        }
         int w = Math.max(1, frame.getWidth() / mDivisor);
         int h = Math.max(1, frame.getHeight() / mDivisor);
         Bitmap old = mStore.get(paneId);
@@ -161,7 +176,6 @@ public final class PanePictures {
             ? old : null;
         try {
             if (bitmap == null) bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            TextureView texture = textureIn(frame);
             if (texture != null && texture.isAvailable()) {
                 texture.getBitmap(bitmap);
             } else {
@@ -175,10 +189,10 @@ public final class PanePictures {
             }
         } catch (RuntimeException | OutOfMemoryError e) {
             mCanvas.setBitmap(null);
-            return false;
+            return NOT_TAKEN;
         }
         mStore.put(paneId, place, bitmap, mFront.getAsInt());
-        return true;
+        return TAKEN;
     }
 
     /** The first texture in {@code view}'s tree: a Linux window's surface. */

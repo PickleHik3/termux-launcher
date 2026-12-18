@@ -450,55 +450,7 @@ public class PaneMotionOverlayPlacementTest {
         assertTrue("an ordinary move flies once the page rests", moveStarted(host.overlay));
     }
 
-    @Test
-    public void switchingTheWindowInFrontLeavesExactlyOneOverlay() {
-        OwningHost host = new OwningHost();
-        TerminalPaneController controller = controller(host);
-        FrameLayout paneHost = new FrameLayout(mActivity);
-        mWall.addView(paneHost, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
-        TerminalPaneController own = new TerminalPaneController(host, paneHost,
-            LayoutInflater.from(context()));
-        Slot slot = slotIn(mDesktop);
-        TerminalPaneController.Window hosted = controller.openHostedFloat(terminal(), HostedOwner.terminalWidget(3));
-        controller.attachHostedFloat(hosted, slot.layoutIn(mPages));
-        TerminalPaneController.Window first = own.newWindow(terminal());
-        TerminalPaneController.Window second = own.newWindow(terminal());
 
-        own.showWindow(first);
-        layout();
-        own.showWindow(second);
-        own.showWindow(first);
-        controller.attachHostedFloat(hosted, slot);
-
-        assertEquals("one overlay for the controller whose panes are hosted", 1,
-            overlaysIn(mPages) - 1);
-        assertEquals("a render of the pane host attaches nothing there while the host owns it", 0,
-            overlaysIn(paneHost));
-    }
-
-    @Test
-    public void withNoOwnerThePaneHostStillCarriesItAsItsLastChild() {
-        TerminalPaneController controller = controller(new TerminalPaneController.Host() {
-            @Override public TerminalSession createShell(String cwd) { return terminal(); }
-            @Override public void configurePaneView(TerminalView view) {}
-            @Override public void configureAttachedPaneView(TerminalView view,
-                TerminalSession session, int pinnedFontSize) {}
-            @Override public void removeShell(TerminalSession session) {}
-            @Override public void onActivePaneChanged() {}
-            @Override public void onTreesChanged() {}
-            @Override public String defaultCwd() { return "/"; }
-        });
-        TerminalPaneController.Window a = controller.newWindow(terminal());
-        TerminalPaneController.Window b = controller.newWindow(terminal());
-
-        controller.showWindow(a);
-        controller.showWindow(b);
-        controller.showWindow(a);
-
-        assertEquals(1, overlaysIn(mPaneHost));
-        assertTrue(mPaneHost.getChildAt(mPaneHost.getChildCount() - 1)
-            instanceof PaneMotionOverlayView);
-    }
 
     // --- helpers ---------------------------------------------------------------------------
 

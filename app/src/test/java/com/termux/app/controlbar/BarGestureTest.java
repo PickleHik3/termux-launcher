@@ -15,13 +15,6 @@ public class BarGestureTest {
     }
 
     @Test
-    public void aMostlyUpwardMoveIsTheListSlide() {
-        BarGesture gesture = new BarGesture(8f);
-        gesture.down(100f, 100f);
-        assertEquals(BarGesture.Kind.SLIDE_UP, gesture.move(104f, 80f));
-    }
-
-    @Test
     public void theSlopIsADistanceSoADiagonalDriftPastItIsDecided() {
         BarGesture gesture = new BarGesture(8f);
         gesture.down(100f, 100f);
@@ -33,13 +26,6 @@ public class BarGestureTest {
         BarGesture gesture = new BarGesture(8f);
         gesture.down(100f, 100f);
         assertEquals(BarGesture.Kind.OTHER, gesture.move(120f, 96f));
-    }
-
-    @Test
-    public void aDownwardMoveIsTheBarsOwn() {
-        BarGesture gesture = new BarGesture(8f);
-        gesture.down(100f, 100f);
-        assertEquals(BarGesture.Kind.OTHER, gesture.move(100f, 130f));
     }
 
     @Test

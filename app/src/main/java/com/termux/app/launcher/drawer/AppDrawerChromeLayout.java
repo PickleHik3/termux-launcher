@@ -59,11 +59,11 @@ public final class AppDrawerChromeLayout {
         /** The bar rests as the round button: the list leaves room for it (bar on top only). */
         public final boolean collapsed;
         /**
-         * The section switch (the category chips) stands above the search bar at the bottom, in
-         * thumb reach (Trmx's sheet). Only with {@code searchAtBottom}: with the bar on top the
-         * switch stays at the top.
+         * Trmx's sheet: the search field and the section switch in one capsule
+         * ({@link AppDrawerCapsuleLayout}), on the sheet's floor with {@code searchAtBottom},
+         * else at its top. Off, the stack: the switch above the search bar.
          */
-        public final boolean switchAtBottom;
+        public final boolean capsule;
 
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx) {
@@ -94,43 +94,43 @@ public final class AppDrawerChromeLayout {
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
-                     boolean switchAtBottom) {
+                     boolean capsule) {
             this(density, availableWidthPx, switchShown, switchHeightPx, searchAtBottom,
-                bottomInsetPx, heightPx, buttonAtLeft, collapsed, switchAtBottom,
+                bottomInsetPx, heightPx, buttonAtLeft, collapsed, capsule,
                 AppDrawerCapsuleLayout.NO_KEYBOARD, 0, false);
         }
 
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
-                     boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
+                     boolean capsule, int keyboardTopPx, int switchWidthPx,
                      boolean queryShown) {
             this(density, availableWidthPx, switchShown, switchHeightPx, searchAtBottom,
-                bottomInsetPx, heightPx, buttonAtLeft, collapsed, switchAtBottom, keyboardTopPx,
+                bottomInsetPx, heightPx, buttonAtLeft, collapsed, capsule, keyboardTopPx,
                 switchWidthPx, queryShown, 0);
         }
 
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
-                     boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
+                     boolean capsule, int keyboardTopPx, int switchWidthPx,
                      boolean queryShown, int foldedWidthPx) {
             this(density, availableWidthPx, switchShown, switchHeightPx, searchAtBottom,
-                bottomInsetPx, heightPx, buttonAtLeft, collapsed, switchAtBottom, keyboardTopPx,
+                bottomInsetPx, heightPx, buttonAtLeft, collapsed, capsule, keyboardTopPx,
                 switchWidthPx, queryShown, foldedWidthPx, 0);
         }
 
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
-                     boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
+                     boolean capsule, int keyboardTopPx, int switchWidthPx,
                      boolean queryShown, int foldedWidthPx, int foldedLeadPx) {
             this.foldedWidthPx = Math.max(0, foldedWidthPx);
             this.foldedLeadPx = Math.max(0, foldedLeadPx);
             this.keyboardTopPx = keyboardTopPx;
             this.switchWidthPx = Math.max(0, switchWidthPx);
             this.queryShown = queryShown;
-            this.switchAtBottom = switchAtBottom && searchAtBottom;
+            this.capsule = capsule;
             this.heightPx = Math.max(0, heightPx);
             this.buttonAtLeft = buttonAtLeft;
             this.collapsed = collapsed;
@@ -262,10 +262,9 @@ public final class AppDrawerChromeLayout {
         int searchWidth = searchWidthPx(betweenMargins, in.density);
         int gap = px(SEARCH_TO_CONTENT_DP, in.density);
         int switchGap = px(SWITCH_TO_SEARCH_DP, in.density);
-        if (in.switchAtBottom) return resolveCapsule(in, side, betweenMargins);
-        boolean switchDown = in.switchShown && in.switchAtBottom;
-        int switchTop = in.switchShown && !switchDown ? top : 0;
-        int topChrome = in.switchShown && !switchDown ? top + switchHeight + switchGap : top;
+        if (in.capsule) return resolveCapsule(in, side, betweenMargins);
+        int switchTop = in.switchShown ? top : 0;
+        int topChrome = in.switchShown ? top + switchHeight + switchGap : top;
         int barLeft = (in.availableWidthPx - searchWidth) / 2;
         // The button keeps the bar's side margin from the card's edge; from the bottom it keeps the
         // bar's own margin when the bar is down there, else at least the side margin.
@@ -274,18 +273,13 @@ public final class AppDrawerChromeLayout {
         int buttonTop = in.heightPx > 0 ? in.heightPx - buttonBottom - searchHeight : 0;
         if (in.searchAtBottom) {
             int barTop = in.heightPx > 0 ? in.heightPx - in.bottomInsetPx - searchHeight : 0;
-            int switchBottom = switchDown ? in.bottomInsetPx + searchHeight + switchGap : 0;
-            int band = in.bottomInsetPx + searchHeight + gap
-                + (switchDown ? switchHeight + switchGap : 0);
+            int band = in.bottomInsetPx + searchHeight + gap;
             // The band is also exactly the button's clearance, so the list's end padding is the
             // band (the content view applies foldBandPx): the last row stops where it did above
             // the full bar, and rows are visible down to the card's edge only while folded.
             return new Result(side, switchTop, switchHeight, betweenMargins, 0, searchHeight,
                 searchWidth, in.bottomInsetPx, topChrome, band, 0, barLeft, barTop,
-                buttonLeft, buttonTop, searchHeight, 0, band, switchBottom,
-                // Trmx's sheet, in every view (the categories and a search's results too, which
-                // show no switch): review of round 3.
-                in.switchAtBottom);
+                buttonLeft, buttonTop, searchHeight, 0, band, 0, false);
         }
         // The bar on top: the round button floats over the list's last rows, so a folded bar has
         // the list keep that much under its last row. The top band is kept as it is.
@@ -301,7 +295,8 @@ public final class AppDrawerChromeLayout {
      * Trmx's sheet: the search bar is the one capsule, laid out by {@link AppDrawerCapsuleLayout}
      * and answered here in the stack's terms, so the content view applies it on the same paths.
      * As the bar at the bottom, it floats over a list that runs to the sheet's floor, the band
-     * its end padding; it folds into the centred pill ({@link #morph}), not the corner button.
+     * its end padding; on top, the list starts under it and its rows scroll up under its glass.
+     * Either way it folds into the centred pill ({@link #morph}), not the corner button.
      */
     @NonNull
     private static Result resolveCapsule(@NonNull Input in, int side, int betweenMargins) {
@@ -317,18 +312,30 @@ public final class AppDrawerChromeLayout {
         AppDrawerCapsuleLayout.Result c = AppDrawerCapsuleLayout.resolve(
             new AppDrawerCapsuleLayout.Input(in.density, 0, 0, in.availableWidthPx, height,
                 keyboardTop, px(AppDrawerCapsuleLayout.HEIGHT_DP, in.density), control,
-                in.switchWidthPx, in.foldedWidthPx, in.foldedLeadPx));
+                in.switchWidthPx, in.foldedWidthPx, in.foldedLeadPx, !in.searchAtBottom));
+        int controlHeight = c.controlBottomPx - c.controlTopPx;
+        int switchMax = AppDrawerCapsuleLayout.switchMaxWidthPx(c.capsuleWidthPx(), in.density);
+        int switchRight = in.availableWidthPx - c.controlRightPx;
+        if (c.atTop) {
+            // On top the capsule and its control are placed from the top edge; the list runs to
+            // the floor and keeps the inset under its last row, as the stack on top did.
+            int floorMargin = height - c.listBottomPx;
+            return new Result(side, c.controlTopPx, controlHeight,
+                Math.min(betweenMargins, switchMax), c.capsuleTopPx, c.capsuleHeightPx(),
+                c.capsuleWidthPx(), 0, c.gridTopPx, floorMargin, in.bottomInsetPx,
+                c.capsuleLeftPx, c.capsuleTopPx, c.capsuleLeftPx, c.capsuleTopPx,
+                c.capsuleHeightPx(), in.bottomInsetPx, 0, 0, false, c, switchRight, 0,
+                floorMargin);
+        }
         int searchBottom = height - c.capsuleBottomPx;
         int contentBottom = height - c.gridBottomPx;
         int listBottom = height - c.listBottomPx;
         int barTop = known ? c.capsuleTopPx : 0;
-        int controlHeight = c.controlBottomPx - c.controlTopPx;
-        int switchMax = AppDrawerCapsuleLayout.switchMaxWidthPx(c.capsuleWidthPx(), in.density);
         return new Result(side, 0, controlHeight, Math.min(betweenMargins, switchMax), 0,
             c.capsuleHeightPx(), c.capsuleWidthPx(), searchBottom, c.gridTopPx, contentBottom, 0,
             c.capsuleLeftPx, barTop, c.capsuleLeftPx, barTop, c.capsuleHeightPx(), 0,
             c.listBottomPx - c.gridBottomPx, height - c.controlBottomPx, false, c,
-            in.availableWidthPx - c.controlRightPx, height - c.noResultsBottomPx, listBottom);
+            switchRight, height - c.noResultsBottomPx, listBottom);
     }
 
     /** The stand-in height {@link #resolveCapsule} solves against before the first layout. */

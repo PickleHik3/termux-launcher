@@ -36,14 +36,6 @@ which is when the user is looking, and the read-out answers the question the liv
 p90 or jank than the build before it; if a reflow over a 4000-line scrollback measures past one
 frame at p99, a guard follows (`docs/agents/performance.md`).
 
-## Considered options
-
-- **Ghostty's live reflow (25 ms).** Most responsive; rejected on the main-thread cost above.
-  Revisit if the reflow moves off the main thread.
-- **Keep one resize on release.** Cheapest; leaves the user guessing the size until they let go.
-- **Adaptive (live while cheap, on pause otherwise).** More code and two behaviours to test, for
-  a difference the read-out mostly covers.
-
 ## Consequences
 
 - A program gets SIGWINCH once per pause during a drag instead of once per drag. A program that

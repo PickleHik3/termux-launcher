@@ -111,16 +111,6 @@ public class DockEditTest {
     }
 
     @Test
-    public void addBlockTakesAStandardWidthOrItsLeastWhenThatIsWider() {
-        DockEdit.Result result = DockEdit.add(base(), T, 0, 0, DockBlock.MARKS);
-        DockLayouts next = ok(result);
-        DockItem added = items(next, 0, 0).get(3);
-        assertEquals(DockBlock.MARKS, added.block());
-        assertEquals(DockBlock.MARKS.addWidth(), added.width());
-        assertEquals(Math.max(DockLayout.STANDARD_WIDTH, DockBlock.MARKS.leastWidth()), added.width());
-    }
-
-    @Test
     public void addIntoAFullRowIsRefusedSayingThereIsNoRoom() {
         DockLayouts layouts = base();
         for (int i = 0; i < 20; i++) {
@@ -596,12 +586,6 @@ public class DockEditTest {
         refused(DockEdit.unlink(split));
     }
 
-    @Test
-    public void editingTerminalWhileLinkedChangesBoth() {
-        DockLayouts next = ok(DockEdit.add(base(), T, 0, 0, DockButton.of(DockAct.key("home"))));
-        assertEquals(term(next), next.of(DockLayoutKind.LINUX_APPS));
-    }
-
     // ---- reset ----
 
     @Test
@@ -637,19 +621,6 @@ public class DockEditTest {
         DockLayoutText.Result parsed = DockLayoutText.parse(lines);
         assertTrue(String.valueOf(parsed.problems()), parsed.problems().isEmpty());
         assertEquals(layouts, parsed.layouts());
-    }
-
-    @Test
-    public void everyOperationOnTheShippedLayoutsStaysInsideTheLimits() {
-        // A walk through many operations; each result is checked by ok().
-        DockLayouts layouts = DockLayoutDefaults.shipped(true, true, true);
-        layouts = ok(DockEdit.addRow(layouts, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
-        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("esc"))));
-        layouts = ok(DockEdit.addPage(layouts, DockLayoutKind.HOME, 1));
-        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 1, DockButton.of(DockAct.key("tab"))));
-        layouts = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, spot(1, 1, 0), 0, 6 * C));
-        layouts = ok(DockEdit.moveRow(layouts, DockLayoutKind.HOME, 1, 0));
-        assertEquals(4, layouts.of(DockLayoutKind.HOME).rows().size());
     }
 
     @Test

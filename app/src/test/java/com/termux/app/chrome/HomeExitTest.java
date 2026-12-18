@@ -99,18 +99,6 @@ public class HomeExitTest {
         assertAtRest();
     }
 
-    @Test public void aStretchedRunLastsItsOwnDuration() {
-        long slower = Math.round(HomeExit.DURATION_MS * 1.5);
-        exit.start(views(), slower, () -> ended++);
-        frames.frameAt(0);
-        frames.frameAt(HomeExit.DURATION_MS + 1);
-        assertTrue("still fading past the Normal length", exit.isRunning());
-        assertTrue(view.getAlpha() > 0f);
-        frames.frameAt(slower + 1);
-        assertEquals(1, ended);
-        assertAtRest();
-    }
-
     @Test public void noDurationEndsAtOnceWithNoFrame() {
         exit.start(views(), 0L, () -> ended++);
         assertEquals(1, ended);

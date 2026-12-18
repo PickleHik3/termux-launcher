@@ -13,9 +13,9 @@ public class AppDrawerArrangementTest {
     private static final AppDrawerLayoutConfig PAGES =
         new AppDrawerLayoutConfig(AppDrawerViewType.HORIZONTAL, 0, 0, 0, 0, 0);
 
-    @Test public void theSwitchStandsWhereTheSearchBarStands() {
-        assertTrue(AppDrawerArrangement.switchAtBottom(true));
-        assertFalse(AppDrawerArrangement.switchAtBottom(false));
+    @Test public void aSearchShowsRowsOnTopAndTheGridAtTheBottom() {
+        assertTrue(AppDrawerArrangement.searchShowsRows(false));
+        assertFalse(AppDrawerArrangement.searchShowsRows(true));
     }
 
     @Test public void defaultKeepsTheSheetsRailWhateverWasChosenAndTheOtherTypesKeepTheChoice() {

@@ -3,8 +3,6 @@ package com.termux.app.terminal;
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
@@ -49,8 +47,7 @@ public class CommandPaletteViewTest {
         view.setRows(shortList(), 1);
         view.draw(new Canvas());
 
-        // Overflowing is the case that draws the fade, the fill that used to overhang both
-        // bottom corner arcs as a near-opaque square-ended band.
+        // Overflowing scrolls the row sideways under the frame's clip.
         view.setRows(overflowingList(), 40);
         view.draw(new Canvas());
     }
@@ -126,67 +123,46 @@ public class CommandPaletteViewTest {
         }
     }
 
-    /**
-     * The top fade's shader is modulated by the paint's alpha. It used to inherit whatever the
-     * previous fill left, so it drew near-opaque on the caret's on half and faint on its off half:
-     * the edge of an overflowing list blinked with the caret.
-     */
+    /** The row starts on the best match, unscrolled, however many chips follow it. */
     @Test
-    public void topFade_drawsAtTheSameAlphaInBothHalvesOfTheCaretBlink() {
-        CommandPaletteView view = palette();
-        view.setRows(overflowingList(), 40);
-
-        ReflectionHelpers.setField(view, "mCaretOn", true);
-        FadeCanvas on = new FadeCanvas();
-        view.draw(on);
-        ReflectionHelpers.setField(view, "mCaretOn", false);
-        FadeCanvas off = new FadeCanvas();
-        view.draw(off);
-
-        assertEquals("one fade with the caret on", 1, on.fadeAlphas.size());
-        assertEquals("one fade with the caret off", 1, off.fadeAlphas.size());
-        assertEquals("the caret's phase does not reach the fade", on.fadeAlphas.get(0),
-            off.fadeAlphas.get(0));
-        assertEquals("the gradient carries its own alpha", 255, (int) off.fadeAlphas.get(0));
-    }
-
-    /** Over the control bar's glass the palette has no glass of its own to deepen. */
-    @Test
-    public void topFade_isNotDrawnOverTheBarsGlass() {
-        CommandPaletteView view = palette();
-        view.setOverBarGlass(true);
-        view.setRows(overflowingList(), 40);
-
-        FadeCanvas canvas = new FadeCanvas();
-        view.draw(canvas);
-
-        assertTrue("no fade band over the bar", canvas.fadeAlphas.isEmpty());
-    }
-
-    /** An overflowing list rests on its last line, where the best match stands by the keyboard. */
-    @Test
-    public void anOverflowingListRestsOnTheBestMatchAtTheBottom() {
+    public void theRowStartsOnTheBestMatch() {
         CommandPaletteView view = palette();
         view.setRows(overflowingList(), 0);
         view.draw(new Canvas());
 
-        float density = view.getResources().getDisplayMetrics().density;
-        float content = (2f * CommandPaletteTiles.VERTICAL_PAD_DP + 60f * CommandPaletteTiles.TILE_H_DP
-            + 59f * CommandPaletteTiles.TILE_GAP_DP) * density;
-        float viewport = FRAME.height() - view.chromeHeight();
-        assertEquals(content - viewport, view.scrollOffset(), 0.5f);
-        assertTrue("rows wait above", view.drawsTopFade());
+        assertEquals(0f, view.scrollOffset(), 0f);
     }
 
-    /** Selecting the topmost row scrolls up to it, and then nothing waits above. */
+    /**
+     * Selecting a chip past the card's edge scrolls the row just far enough to show it whole, and
+     * the results stay one row tall however many there are.
+     */
     @Test
-    public void theTopmostRowSelectedScrollsToTheTop() {
+    public void aChipSelectedPastTheEdgeScrollsIntoView() {
         CommandPaletteView view = palette();
         view.setRows(overflowingList(), 59);
         view.draw(new Canvas());
 
-        assertEquals(0f, view.scrollOffset(), 0f);
-        assertFalse(view.drawsTopFade());
+        float density = view.getResources().getDisplayMetrics().density;
+        assertTrue("the row scrolled", view.scrollOffset() > FRAME.width());
+        assertEquals("one row for sixty results", CommandPaletteTiles.rowHeight(1) * density,
+            view.wantedResultsHeight(), 0.01f);
+    }
+
+    /** Walking back to a chip already in view keeps the row where it is (review P2). */
+    @Test
+    public void walkingBackToAChipInViewKeepsTheScroll() {
+        CommandPaletteView view = palette();
+        java.util.List<CommandPaletteView.Row> rows = overflowingList();
+        view.setRows(rows, 20);
+        view.draw(new Canvas());
+        float scrolled = view.scrollOffset();
+        assertTrue("the row scrolled", scrolled > 0f);
+
+        view.setRows(rows, 19);
+        view.draw(new Canvas());
+
+        assertEquals("the chip before was in view", scrolled, view.scrollOffset(), 0.01f);
     }
 
     /**
@@ -238,18 +214,6 @@ public class CommandPaletteViewTest {
         }
     }
 
-    /** Records the paint alpha of each rectangle drawn with a linear gradient: the top fade. */
-    private static final class FadeCanvas extends Canvas {
-        final List<Integer> fadeAlphas = new ArrayList<>();
-
-        @Override
-        public void drawRect(float left, float top, float right, float bottom, Paint paint) {
-            // The colour's alpha: legacy graphics keep getAlpha() apart from setColor().
-            if (paint.getShader() instanceof LinearGradient) fadeAlphas.add(Color.alpha(paint.getColor()));
-            super.drawRect(left, top, right, bottom, paint);
-        }
-    }
-
     /** The open frame on this screen: the full width less the controller's 14 dp sides. */
     private static RectF openFrame(CommandPaletteView view) {
         float density = view.getResources().getDisplayMetrics().density;
@@ -278,7 +242,7 @@ public class CommandPaletteViewTest {
             CommandPaletteView.Row.entry("mail", null, "", false));
     }
 
-    /** Enough rows that the list overflows its viewport and draws the top fade. */
+    /** Enough rows that the row overflows the card's width. */
     private static List<CommandPaletteView.Row> overflowingList() {
         List<CommandPaletteView.Row> rows = new ArrayList<>();
         for (int i = 0; i < 60; i++)

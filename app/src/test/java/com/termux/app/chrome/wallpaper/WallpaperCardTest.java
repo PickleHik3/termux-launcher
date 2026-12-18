@@ -10,7 +10,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Switch;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -534,7 +534,7 @@ public class WallpaperCardTest {
         row.show(DepthRow.of(false, false, true, null, 0));
         assertTrue(row.door().isEnabled());
         assertEquals("", row.lineText().toString());
-        Switch toggle = firstSwitch(row);
+        MaterialSwitch toggle = firstSwitch(row);
         assertNotNull(toggle);
         assertEquals("nothing made: no switch to turn", View.GONE, toggle.getVisibility());
     }
@@ -562,7 +562,7 @@ public class WallpaperCardTest {
         assertTrue("a tap on the row opens the Depth card", opened[0]);
 
         row.show(DepthRow.of(false, true, true, null, 0));
-        Switch toggle = firstSwitch(row);
+        MaterialSwitch toggle = firstSwitch(row);
         assertNotNull(toggle);
         assertEquals(View.VISIBLE, toggle.getVisibility());
         toggle.setChecked(true);
@@ -672,12 +672,12 @@ public class WallpaperCardTest {
     }
 
     @Nullable
-    private static Switch firstSwitch(@NonNull ViewGroup group) {
+    private static MaterialSwitch firstSwitch(@NonNull ViewGroup group) {
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
-            if (child instanceof Switch) return (Switch) child;
+            if (child instanceof MaterialSwitch) return (MaterialSwitch) child;
             if (child instanceof ViewGroup) {
-                Switch found = firstSwitch((ViewGroup) child);
+                MaterialSwitch found = firstSwitch((ViewGroup) child);
                 if (found != null) return found;
             }
         }

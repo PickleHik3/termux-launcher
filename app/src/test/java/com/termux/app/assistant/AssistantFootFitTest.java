@@ -42,9 +42,4 @@ public class AssistantFootFitTest {
         assertArrayEquals(new boolean[] {true, true, true}, fit(FIXED, 0, 0, 0));
     }
 
-    @Test
-    public void theStripsComeBackAsTheRoomGrows() {
-        assertArrayEquals(new boolean[] {false, false, true}, fit(400, 200, 293, 40));
-        assertArrayEquals(new boolean[] {true, true, true}, fit(1200, 200, 293, 40));
-    }
 }

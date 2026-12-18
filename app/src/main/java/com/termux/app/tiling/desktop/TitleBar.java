@@ -96,6 +96,18 @@ final class TitleBar {
         return atBottom ? new Box(0f, h - b, w, h) : new Box(0f, 0f, w, b);
     }
 
+    /**
+     * As {@link #bar(float, float, float, boolean)}, a top bar standing {@code topOffsetPx} down the
+     * frame: a bare pane reaches under the Workspace's top bar, and its own bar stands below that.
+     */
+    @NonNull
+    static Box bar(float width, float height, float barPx, boolean atBottom, float topOffsetPx) {
+        Box box = bar(width, height, barPx, atBottom);
+        if (atBottom || topOffsetPx <= 0f) return box;
+        float shift = Math.min(topOffsetPx, Math.max(0f, height) - box.bottom);
+        return shift <= 0f ? box : new Box(box.left, box.top + shift, box.right, box.bottom + shift);
+    }
+
     /** The bar's edge facing the pane's content, px. */
     static float contentEdgeY(@NonNull Box bar, boolean atBottom) {
         return atBottom ? bar.top : bar.bottom;
@@ -225,6 +237,21 @@ final class TitleBar {
      */
     static float litRadiusPx(float cornerPx, float height) {
         return Math.max(0f, Math.min(cornerPx, Math.max(0f, height) / 2f));
+    }
+
+    /**
+     * A Float's buttons placed outside it: {@code inside} (as {@link #buttons} or
+     * {@link #tabControls} placed them) moved to the bar's far side, above a bar at the top and
+     * below one at the bottom, when they fit between {@code roomTop} and {@code roomBottom} (the
+     * room Floats stand in, the frame's coordinates); else {@code inside} as it is. NaN: no room
+     * given, as a tiled pane's, whose buttons stay inside it.
+     */
+    @NonNull
+    static Box outsideWhereRoom(@NonNull Box inside, @NonNull Box bar, float density, boolean atBottom,
+                                float roomTop, float roomBottom) {
+        if (Float.isNaN(roomTop) || Float.isNaN(roomBottom)) return inside;
+        Box outside = floating(inside.left, inside.right, bar, density, !atBottom);
+        return outside.top >= roomTop && outside.bottom <= roomBottom ? outside : inside;
     }
 
     @NonNull

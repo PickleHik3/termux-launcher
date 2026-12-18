@@ -6,7 +6,8 @@ amends: 0020 §6 (the status bar's compact or expanded state is global, not per 
 
 # The chrome stays put; pages carry their own
 
-Spec: [`project-docs/active/swipe-model-2026-11-08.md`](../../project-docs/active/swipe-model-2026-11-08.md).
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
+
 
 On 2026-11-08, after rounds 17–22 of swipe measurement on pong, every page swipe still had two
 main-thread stalls: a 37–51 ms frame at the first finger movement, where the chrome's look and
@@ -67,20 +68,6 @@ terminal drawing or holds back widget updates on pages off screen.
 
 A switch in Settings → Performance, off by default, renders the blur at lower resolution while a
 page moves and at full resolution at rest.
-
-## Considered options
-
-- **A hidden second copy of the chrome, laid out for the destination during the swipe.** Rejected:
-  a second view tree held for the life of the process, layout done twice per swipe, and a
-  one-frame flash whenever the copies differ.
-- **Prepare the destination's arrangement during the drag on the shared views.** Rejected
-  (round 22): those views are on screen mid-swipe, so moving them early changes what is seen.
-- **Keep per-page panel and dock geometry.** Rejected: it is what makes every landing re-lay out,
-  and a desktop panel does not move between workspaces.
-- **A lower blur for everyone.** Rejected: glass may cost battery, never look (glass UX stance);
-  it stays opt-in.
-- **One fixed glass budget.** Rejected: one number either starves big phones or pushes apps out
-  of memory on small ones.
 
 ## Consequences
 

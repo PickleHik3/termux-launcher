@@ -15,13 +15,12 @@ public class PageTickStripTest {
 
     @Test
     public void capsulesOverTheWallpaperTakeItsGround() {
-        // Above the slab (Tray, Strip, Peek's card) or on a dock of beads: the bare wallpaper.
-        assertTrue(PageTickStrip.standsOnWallpaper(true, true, false));
-        assertTrue(PageTickStrip.standsOnWallpaper(true, false, true));
+        // Above the slab: the bare wallpaper.
+        assertTrue(PageTickStrip.standsOnWallpaper(true, true));
         // In the slab's own air: the dock surface.
-        assertFalse(PageTickStrip.standsOnWallpaper(true, false, false));
+        assertFalse(PageTickStrip.standsOnWallpaper(true, false));
         // Off the dock the host's surface stands, whatever the dock's style.
-        assertFalse(PageTickStrip.standsOnWallpaper(false, true, true));
+        assertFalse(PageTickStrip.standsOnWallpaper(false, true));
     }
 
     @Test

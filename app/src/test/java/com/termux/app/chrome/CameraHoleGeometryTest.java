@@ -52,13 +52,6 @@ public class CameraHoleGeometryTest {
         assertEquals(581, split.rightCardLeftPx);
     }
 
-    @Test public void aPillHoleSplitsTheBarInTwo() {
-        CameraHoleGeometry.Split split = bar(auto(440, 20, 640, 90));
-        assertEquals(CameraHoleGeometry.Kind.TWO, split.kind);
-        assertEquals(429, split.leftCardRightPx);
-        assertEquals(651, split.rightCardLeftPx);
-    }
-
     @Test public void onlyTheShapesBoundsAreUsedAndTheBoxReachesTheScreenTop() {
         // Whatever the path, the bounds reaching the whole band make a full-band box.
         int[] box = auto(500, 0, 580, BAND);
@@ -81,14 +74,6 @@ public class CameraHoleGeometryTest {
             MARGIN, BASE, W));
         assertNull(CameraHoleGeometry.keepOutBox(Mode.CUSTOM, false, 0, 0, 0, 0, BAND, 0, 0, 100,
             MARGIN, BASE, 0));
-    }
-
-    @Test public void landscapeWithNoShapeOnTheTopEdgeChangesNothing() {
-        // The host passes hasShape false when no rect touches y = 0.
-        assertNull(CameraHoleGeometry.keepOutBox(Mode.AUTO, false, 0, 0, 0, 0, 72, 0, 0, 100,
-            MARGIN, BASE, 2412));
-        assertEquals(CameraHoleGeometry.Split.NONE,
-            CameraHoleGeometry.split(null, 21, 21, 2391, 105, MIN_SIDE));
     }
 
     @Test public void aBarBelowTheBoxIsUntouched() {

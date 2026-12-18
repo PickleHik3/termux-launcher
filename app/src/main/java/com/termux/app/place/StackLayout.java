@@ -5,7 +5,6 @@ import androidx.annotation.NonNull;
 import com.termux.app.chrome.ChromePolicy;
 import com.termux.app.dock.DockGeometry;
 import com.termux.app.dock.DockLayout;
-import com.termux.app.dock.DockPlacement;
 import com.termux.app.dock.DockRows;
 import com.termux.app.dock.DockSurfaceSpec;
 import com.termux.app.dock.UnderKeyboardBand;
@@ -25,7 +24,7 @@ import com.termux.app.wall.PageRef;
  * anyway, so when nothing overflows there is exactly one DockLayout per pass.
  *
  * <p>Travel asks the same module for a half's rest ({@link #restDockRowsPx},
- * {@link #restReservationPx}): each half's own rows, with its own Search field and Wall strip
+ * {@link #restReservationPx}): each half's own rows, with its own Search field
  * wholly in or out, never the live eases of the half that is committed.
  */
 public final class StackLayout {
@@ -216,12 +215,8 @@ public final class StackLayout {
      * edge gap and the IME's lift under the stack, whether bands stand under the keyboard and the
      * air they keep there, and the dock's content (its rows, the status band and that air).
      *
-     * <p>The edge gap is the dock's placement's ({@link DockPlacement#floats}): the half's Style,
-     * except that a standing Peek glass card is flush with the screen's edge under Floating too.
-     * Whether the card stands is read off the facts the activity reads it from: the half's
-     * design, the layout the stack stands, the dock shown, the keyboard, the IME's lift and the
-     * Search field in the dock measured here. A joined Docked frame is not asked: under Floating
-     * none stands, and Docked the dock is flush whatever the card does.</p>
+     * <p>The edge gap is the half's Style's: the Floating card's gap under the dock, none while
+     * the dock is Docked and flush with the screen's edge.</p>
      */
     private static final class Base {
         final int edgeGapPx;
@@ -237,13 +232,7 @@ public final class StackLayout {
         Base(@NonNull DockLayout dock, @NonNull DockGeometry.Half half,
              @NonNull PlaceLayout arrangement, boolean toolbarShown, boolean keyboardShown,
              int imeLiftPx, @NonNull PageKind rowsPage, boolean homeKeyboardAlwaysOn) {
-            // On Home the card stands on the keyboard too (D11), so Floating's gap goes with it.
-            // Read for the page whose rows the stack stands, as the activity dresses the dock.
-            boolean peekCardStands = DockPlacement.peekCardStandsOn(rowsPage,
-                homeKeyboardAlwaysOn, DockSurfaceSpec.forStyle(half.design).peek, toolbarShown, arrangement, false,
-                keyboardShown, imeLiftPx > 0, dock.promptFieldBandPx > 0);
-            edgeGapPx = ChromePolicy.bottomEdgeGapPx(
-                DockPlacement.floats(half.floating, peekCardStands), dock.capsuleBottomGapPx);
+            edgeGapPx = ChromePolicy.bottomEdgeGapPx(half.floating, dock.capsuleBottomGapPx);
             lifted = (toolbarShown || keyboardShown) && HomeKeyboardCover.liftsRows(rowsPage, homeKeyboardAlwaysOn);
             marginPx = (lifted ? imeLiftPx : 0) + edgeGapPx;
             bandsUnderKeyboard = toolbarShown
@@ -288,7 +277,7 @@ public final class StackLayout {
 
     /**
      * {@code page}'s dock rows at rest, less the extra keys row itself: its own rows in its own
-     * arrangement, its own Search field and Wall strip wholly in or out as its dress has them,
+     * arrangement, its own Search field wholly in or out as its dress has them,
      * nothing squeezed. Worked out apart from the memo, which keeps the frame's answers. Whichever
      * half is committed, the answer is the same: a half's rest is its own.
      */

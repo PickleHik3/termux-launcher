@@ -1,6 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -47,6 +48,8 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
     private static final int CATEGORY_ALPHA = 0x73;
 
     @NonNull public final TextView category;
+    /** The glass this row adds under a see-through sheet ({@link AppDrawerResultVeil}); 0 for none. */
+    private int mVeil;
 
     public AppDrawerSearchResultRowView(@NonNull Context context) {
         super(context);
@@ -99,10 +102,20 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
     @Override
     protected void refreshBackground() {
         float density = getResources().getDisplayMetrics().density;
-        // The row keeps its own wash under the bead, which hugs the icon and both text lines.
+        // The row keeps its own wash under the bead, which spans the row at the icon's inset.
         setBackground(isKeyboardHighlighted()
-            ? new LayerDrawable(new Drawable[] {rowBackground(density), beadDrawable()})
-            : rowBackground(density));
+            ? new LayerDrawable(new Drawable[] {rowBackground(density, mVeil), beadDrawable()})
+            : rowBackground(density, mVeil));
+    }
+
+    /**
+     * The glass the row adds so its two lines read over a see-through sheet, in the sheet's own
+     * colour; 0 keeps the plain wash. Set on bind and when the drawer's look changes.
+     */
+    public void setReadingVeil(int veil) {
+        if (mVeil == veil) return;
+        mVeil = veil;
+        refreshBackground();
     }
 
     @Override
@@ -116,7 +129,7 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
     }
 
     @NonNull
-    private static StateListDrawable rowBackground(float density) {
+    private static StateListDrawable rowBackground(float density, int veil) {
         float radius = RADIUS_DP * density;
         GradientDrawable pressed = new GradientDrawable();
         pressed.setCornerRadius(radius);
@@ -125,8 +138,21 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
         rest.setCornerRadius(radius);
         rest.setColor(ChromeShade.fill(REST_FILL));
         StateListDrawable background = new StateListDrawable();
-        background.addState(new int[] {android.R.attr.state_pressed}, pressed);
-        background.addState(new int[0], rest);
+        if (Color.alpha(veil) == 0) {
+            background.addState(new int[] {android.R.attr.state_pressed}, pressed);
+            background.addState(new int[0], rest);
+            return background;
+        }
+        // Under a see-through sheet the wash stands on the veil, so the press still shows.
+        GradientDrawable under = new GradientDrawable();
+        under.setCornerRadius(radius);
+        under.setColor(veil);
+        GradientDrawable underPressed = new GradientDrawable();
+        underPressed.setCornerRadius(radius);
+        underPressed.setColor(veil);
+        background.addState(new int[] {android.R.attr.state_pressed},
+            new LayerDrawable(new Drawable[] {underPressed, pressed}));
+        background.addState(new int[0], new LayerDrawable(new Drawable[] {under, rest}));
         return background;
     }
 

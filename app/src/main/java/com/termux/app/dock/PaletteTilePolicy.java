@@ -36,9 +36,7 @@ public final class PaletteTilePolicy {
      * The row's columns that hold a tile rather than a page's app, ascending: the Drawer tile's
      * where {@code drawer} stands (null for none) and the palette tile's where it is on, around a
      * page of {@code appSlots} apps. Neither tile is any page's, so a page swipe or switch holds
-     * both still where they stand and each keeps its own Lens bead
-     * ({@link LensBeadGeometry#follow(LensBeadGeometry.Beads, float, float[], int, float[], int,
-     * float, float, float)}); the staged page's apps stand around them as they will once it lands.
+     * both still where they stand; the staged page's apps stand around them as they will once it lands.
      * A rail ({@code vertical}) lays neither tile, so it holds none.
      */
     @NonNull

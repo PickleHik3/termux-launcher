@@ -14,7 +14,6 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.chrome.surface.PhysicalSurfaceDrawable;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneSpec;
@@ -108,15 +107,6 @@ public class PaneMenuViewTest {
         assertEquals(Arrays.asList(false, false, true, true, true), card.actionsEnabled());
         card.clickAction(0);
         assertEquals("a quiet action takes no tap", new ArrayList<String>(), chosen);
-    }
-
-    @Test public void theCardWearsThePhysicalSurface() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        PaneMenuView card = card(activity, new ArrayList<>());
-        card.showBelow(new View(activity), new Rect(), PaneMenu.subjectOf(threePanes(), 1, false), "Terminal");
-
-        View surface = ((ViewGroup) card.getChildAt(0)).getChildAt(0);
-        assertTrue(surface.getBackground() instanceof PhysicalSurfaceDrawable);
     }
 
     @Test public void theCardStandsAboveTheWholeBarNeverOverIt() {

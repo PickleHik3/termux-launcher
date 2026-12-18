@@ -3,6 +3,7 @@ package com.termux.app.launcher.popup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.look.TrmxGlass;
 import com.termux.app.window.WindowLayer;
 
 /**
@@ -69,6 +70,26 @@ public final class PopupGlassPolicy {
      */
     public static boolean asksLive(boolean hostedInLayer, int blurDp) {
         return hostedInLayer && blurDp > 0;
+    }
+
+    /**
+     * Whether a popup stands on another glass surface: it opens from a sheet (Overview, the
+     * drawer, the palette), which it always stands on, or a glass surface lies under its middle
+     * once it is placed (a window, the dock, the bar, a widget). There it is a fill, not more
+     * glass ({@link #fillFloorPercent}), so it stands clearly above the glass it opens over; over
+     * the bare wallpaper it wears the Look.
+     */
+    public static boolean standsOnGlass(@Nullable WindowLayer anchorLayer, boolean glassUnderMiddle) {
+        return glassUnderMiddle || anchorLayer == WindowLayer.SHEETS;
+    }
+
+    /**
+     * The opacity, percent, a popup wears over the Look's {@code lookOpacityPercent}: on glass at
+     * least {@link TrmxGlass#ELEMENT_FILL_PERCENT}, as every element on glass; elsewhere the Look's.
+     */
+    public static int fillFloorPercent(boolean onGlass, int lookOpacityPercent) {
+        if (!onGlass) return lookOpacityPercent;
+        return Math.min(100, Math.round(TrmxGlass.elementFillPercent(lookOpacityPercent)));
     }
 
     /**

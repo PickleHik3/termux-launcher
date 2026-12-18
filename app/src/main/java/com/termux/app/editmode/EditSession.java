@@ -302,10 +302,14 @@ public final class EditSession {
         String TILE_GAP = "tile_gap";
         /** The panes' own corner radius, in dp (number); Global's Corners rule everything else. */
         String PANE_CORNERS = "window_corners";
-        /** The side of its pane the titlebar sits on: "top" or "bottom" (choice). */
+        /** The side of its pane the titlebar sits on: "top", "bottom" or "off" (choice). */
         String TITLE_BAR = "title_bar";
+        /** Whether a window of one tile keeps its frame: "on" or "off" (choice, {@code windows.frame_single_pane}). */
+        String FRAME_SINGLE_PANE = "frame_single_pane";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
+        /** Whether the other windows fold into tabs while the keyboard is up (number 0/1, {@code windows.keyboard}). */
+        String FOLD_TABS = "fold_tabs";
         /** The Dock clock's face key (choice, {@code dock.clock_face}); its card's Face row. */
         String DOCK_CLOCK_FACE = "dock_clock_face";
         /** The rim's colour name (choice). */
@@ -340,6 +344,11 @@ public final class EditSession {
         String IDLE_TEAR_RATE = "idle_tear_rate";
         /** Whether the terminal's colours move with what is behind the glass, 1 or 0 (number, a switch). */
         String ADAPTIVE_LEGIBILITY = "adaptive_legibility";
+        /**
+         * The Global card's Shape tab: whether Android's status and navigation bars are hidden, so
+         * the app takes the whole screen, 1 or 0 (number, a switch).
+         */
+        String FULL_SCREEN = "full_screen";
         /** The Workspace card's Display tab: the Display's touch mode, "1" trackpad, "2" touch, "3" direct (choice). */
         String TOUCH_MODE = "touch_mode";
         /** The Display tab: whether Linux apps type with the phone's own keyboard, 1 or 0 (number, a switch). */

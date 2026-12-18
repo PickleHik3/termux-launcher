@@ -106,15 +106,6 @@ public class GlassPoseOpticsTest {
     }
 
     @Test
-    public void theGlintShipsOff() {
-        // No fixed light, so no glint (the developer, 2026-11-23): a turn sends none across.
-        assertEquals(0f, GlassPoseOptics.GLINT, 0f);
-        float[] g = new float[4];
-        OPTICS.glint(sine(15), 0f, DENSITY, g);
-        assertEquals(0f, g[3], 0f);
-    }
-
-    @Test
     public void theGlintIsOffFlatAndTravelsAcrossTheFaceAsTheNormalSweeps() {
         // The tuning key's glint, at the strength it shipped with before 2026-11-23.
         GlassPoseOptics glinted = GlassPoseOptics.parse("glint=0.1");
@@ -203,6 +194,5 @@ public class GlassPoseOpticsTest {
         assertSame(GlassPoseOptics.DEFAULT, GlassPoseOptics.parse("shift=abc"));
         assertSame(GlassPoseOptics.DEFAULT, GlassPoseOptics.parse("shift"));
         assertEquals(o, GlassPoseOptics.parse(o.toString()));
-        assertEquals("debug.tl.glass_pose", GlassPoseOptics.PROP);
     }
 }

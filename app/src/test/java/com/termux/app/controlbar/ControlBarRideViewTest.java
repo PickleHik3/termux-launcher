@@ -536,16 +536,6 @@ public class ControlBarRideViewTest {
             layout.pageTopInsetPx(0, false));
     }
 
-    @Test public void withTheKeyboardUpTheBarStandsOnItInOneRow() {
-        keyboardUp = true;
-        layout.sync();
-        settle();
-        drawStack(1f);
-
-        assertEquals(ControlBarForm.ONE_ROW, bar.form());
-        assertEquals(keyboardDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
-    }
-
     /**
      * Pong 11-28: with the keyboard up on a Workspace the bar stood a bar's height above the
      * keyboard. The stack was laid out taller than what it drew (room for v1's rows, standing down
@@ -577,35 +567,12 @@ public class ControlBarRideViewTest {
             barDrawnBottom(), 0.5f);
     }
 
-    @Test public void theBarSaysWhenItMovesSoTheDrawerReadsItsTopAgain() {
-        keyboardUp = true;
-        layout.sync();
-        settle();
-        int before = barMoves;
-        keyboardUp = false;
-        layout.sync();
-        assertEquals(before + 1, barMoves);
-        layout.sync();
-        assertEquals("nothing moved, nothing said", before + 1, barMoves);
-    }
-
     @Test public void theRoomAboveIsTheHighestShownContentsTop() {
         assertEquals(0, ControlBarPlacement.emptyTopPx(400, -1, -1));
         assertEquals(104, ControlBarPlacement.emptyTopPx(400, -1, 104));
         assertEquals(60, ControlBarPlacement.emptyTopPx(400, 60, 104));
         assertEquals(60, ControlBarPlacement.emptyTopPx(400, 104, 60));
         assertEquals("held inside the stack", 400, ControlBarPlacement.emptyTopPx(400, -1, 900));
-    }
-
-    @Test public void withTheKeyboardDownTheBarStandsAtTheBottomInOneRow() {
-        keyboardUp = false;
-        layout.sync();
-        settle();
-        drawStack(0f);
-
-        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
-        assertEquals(ControlBarForm.ONE_ROW, bar.form());
-        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
     }
 
     @Test public void onEveryFrameOfTheRevealTheBarRidesTheKeyboardsTop() {

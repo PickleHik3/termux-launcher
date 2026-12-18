@@ -32,15 +32,6 @@ and corner tabs, and terminals and apps answer differently.
    it is held. Amended by ADR 0042: the leader is the Terl key (or Ctrl+Alt, or a custom chord), not
    Super, which Android takes from hardware keyboards.
 
-## Considered
-
-- **A top bar like waybar.** Familiar, but out of thumb reach on a phone.
-- **Two-finger gestures anywhere.** No bar at all, but hard one-handed, and apps lose pinch.
-- **Screen-edge swipes.** No bar, but Android's Back owns both side edges.
-- **One row always.** Thinnest, but in portrait only about two tools or pinned apps fit.
-- **Terminals keep body swipes.** Keeps a habit, but terminals and apps then answer the same
-  gesture differently.
-
 ## Consequences
 
 - The dock styles, the status row and its expanded form, the extra-keys row's default place, the

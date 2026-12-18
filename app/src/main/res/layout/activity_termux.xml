@@ -36,7 +36,7 @@
             android:clipToPadding="false">
 
         <!-- Layer 0, GROUND (ADR 0028 section 6): what the shell draws behind its content. -->
-        <com.termux.app.chrome.LiveBackdropFrameLayout
+        <com.termux.app.chrome.GroundLayerLayout
             android:id="@+id/window_layer_ground"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -112,7 +112,7 @@
             android:importantForAccessibility="no"
             android:visibility="gone" />
 
-        </com.termux.app.chrome.LiveBackdropFrameLayout>
+        </com.termux.app.chrome.GroundLayerLayout>
 
         <com.termux.app.chrome.LiveBackdropRelativeLayout
             android:id="@+id/activity_termux_root_relative_layout"
@@ -862,8 +862,7 @@
                 android:layout_height="match_parent"
                 android:visibility="invisible" />
 
-            <!-- The dock's glass host. Drawn as Lens beads, everything in it is clipped to the
-                 beads (DockSurfaceHostLayout.setBeads); otherwise a plain FrameLayout. -->
+            <!-- The dock's glass host: the dock's rows, its Search field and its glass stand in it. -->
             <com.termux.app.DockSurfaceHostLayout
                 android:id="@+id/accessory_surface_host"
                 android:layout_width="match_parent"
@@ -1565,11 +1564,11 @@
                 android:layout_height="match_parent"
                 android:visibility="invisible">
 
-                <!-- The Dock's glass, worn by a palette standing apart from the Dock (beside a
-                     rail) under Trmx: placed by the controller round the palette's frame, and the
-                     lowest view, so nothing of the panel is in its own picture. -->
+                <!-- The floating card's glass under Trmx: placed by the controller round the
+                     palette's frame, and the lowest view, so nothing of the panel is in its own
+                     picture. -->
                 <View
-                    android:id="@+id/command_palette_dock_glass"
+                    android:id="@+id/command_palette_card_glass"
                     android:layout_width="0dp"
                     android:layout_height="0dp"
                     android:layout_gravity="top|left"

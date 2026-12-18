@@ -1000,62 +1000,6 @@ public class PlaceLayoutStoreTest {
             store.keyboardChinDp(PlaceOrientation.PORTRAIT));
     }
 
-    // ------------------------------------------------------------------ the Wall strip's row
-
-    @Test
-    public void theWallStripsRowIsTodaysHeightUntilItIsSet_andNothingIsWrittenForIt() {
-        PlaceLayoutStore store = store();
-        for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            assertEquals(orientation + " row", com.termux.app.dock.WallStripRowPolicy
-                .DEFAULT_HEIGHT_DP, store.wallStripHeightDp(orientation));
-        }
-        assertFalse("reading it migrates nothing",
-            prefs.contains("layout.portrait.wall_strip_height"));
-        assertFalse(prefs.contains("layout.landscape.wall_strip_height"));
-    }
-
-    @Test
-    public void theWallStripsRowIsTheOrientationsAndClamped() {
-        PlaceLayoutStore store = store();
-        store.setWallStripHeightDp(PlaceOrientation.PORTRAIT, 104);
-        assertEquals(104, store.wallStripHeightDp(PlaceOrientation.PORTRAIT));
-        assertEquals(104, prefs.getInt("layout.portrait.wall_strip_height", -1));
-        assertEquals("landscape is untouched",
-            com.termux.app.dock.WallStripRowPolicy.DEFAULT_HEIGHT_DP,
-            store.wallStripHeightDp(PlaceOrientation.LANDSCAPE));
-
-        store.setWallStripHeightDp(PlaceOrientation.PORTRAIT, 4);
-        assertEquals(com.termux.app.dock.WallStripRowPolicy.MIN_HEIGHT_DP,
-            store.wallStripHeightDp(PlaceOrientation.PORTRAIT));
-        prefs.edit().putInt("layout.landscape.wall_strip_height", 999).commit();
-        assertEquals(com.termux.app.dock.WallStripRowPolicy.MAX_HEIGHT_DP,
-            store.wallStripHeightDp(PlaceOrientation.LANDSCAPE));
-    }
-
-    @Test
-    public void theWallStripsRowIsTheTerminalLayoutsOwn() {
-        PlaceLayoutStore store = store();
-        store.setHomeLayout(true);
-        PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
-        home.setWallStripHeightDp(PlaceOrientation.PORTRAIT, 64);
-        assertEquals(64, home.wallStripHeightDp(PlaceOrientation.PORTRAIT));
-        assertEquals("the Home layout's row is the normal one's (#84)", 64,
-            store.forVariant(LayoutVariant.NORMAL).wallStripHeightDp(PlaceOrientation.PORTRAIT));
-        assertFalse(store.arrangementsDiffer(LayoutVariant.HOME, LayoutVariant.NORMAL));
-        store.forVariant(LayoutVariant.MINIMAL).setWallStripHeightDp(PlaceOrientation.PORTRAIT, 96);
-        assertEquals("one size shared by every kind (ADR 0020 §3)", 96,
-            home.wallStripHeightDp(PlaceOrientation.PORTRAIT));
-    }
-
-    @Test
-    public void clearingAnOrientationGivesTheWallStripsRowBack() {
-        PlaceLayoutStore store = store();
-        store.setWallStripHeightDp(PlaceOrientation.PORTRAIT, 120);
-        store.clear(PlaceOrientation.PORTRAIT);
-        assertEquals(com.termux.app.dock.WallStripRowPolicy.DEFAULT_HEIGHT_DP,
-            store.wallStripHeightDp(PlaceOrientation.PORTRAIT));
-    }
-
     // ------------------------------------------------------------------ under the keyboard
 
     @Test
@@ -1275,15 +1219,16 @@ public class PlaceLayoutStoreTest {
         for (LayoutVariant variant : LayoutVariant.values())
             assertEquals(DockStyle.GLASS_TRAY, store.forVariant(variant).dockStyle());
 
-        // One design for every page, held by Home's document (ADR 0023 §1): the last pick wins.
-        store.forVariant(LayoutVariant.NORMAL).setDockStyle(DockStyle.LENS_BEADS);
-        store.forVariant(LayoutVariant.MINIMAL).setDockStyle(DockStyle.WALL_STRIP);
-        assertEquals("wall_strip", prefs.getString("layout.home.dock_design", null));
-        assertEquals(DockStyle.WALL_STRIP, store().forVariant(LayoutVariant.NORMAL).dockStyle());
-        assertEquals(DockStyle.WALL_STRIP, store.forVariant(LayoutVariant.MINIMAL).dockStyle());
-        assertEquals(DockStyle.WALL_STRIP, store.forVariant(LayoutVariant.HOME).dockStyle());
+        // The designs that were retired (ADR 0057) are stored ids that read as the tray.
+        for (String retired : new String[] {"peek_glass", "lens_beads", "wall_strip"}) {
+            prefs.edit().putString("layout.home.dock_design", retired).commit();
+            assertEquals(retired, DockStyle.GLASS_TRAY,
+                store().forVariant(LayoutVariant.NORMAL).dockStyle());
+            assertEquals(retired, DockStyle.GLASS_TRAY,
+                store().forVariant(LayoutVariant.HOME).dockStyle());
+        }
         store.setMinimal(true);
-        assertEquals("the store follows minimal mode", DockStyle.WALL_STRIP, store.dockStyle());
+        assertEquals("the store follows minimal mode", DockStyle.GLASS_TRAY, store.dockStyle());
     }
 
     /** The Search field is a toggle of its own beside the design, with any design (#96). */
@@ -1295,15 +1240,9 @@ public class PlaceLayoutStoreTest {
         store.setSearchField(true);
         assertTrue(store.searchField());
         assertTrue(prefs.getBoolean("layout.home.search_field", false));
-        for (DockStyle style : DockStyle.CHOICES) {
-            store.setDockStyle(style);
-            assertEquals(style, store.dockStyle());
-            assertTrue("a design picked keeps the field: " + style, store.searchField());
-        }
         store.setSearchField(false);
         assertFalse(store.searchField());
-        assertEquals("the toggle leaves the design",
-            DockStyle.CHOICES.get(DockStyle.CHOICES.size() - 1), store.dockStyle());
+        assertEquals("the toggle leaves the design", DockStyle.GLASS_TRAY, store.dockStyle());
 
         store.setSearchField(true);
         assertTrue("every layout reads the one toggle",
@@ -1321,33 +1260,18 @@ public class PlaceLayoutStoreTest {
         assertTrue(prefs.getBoolean("layout.drawer_tile", false));
         assertTrue(store.drawerTile());
         assertTrue("read back by a fresh store", store().drawerTile());
-        for (DockStyle style : DockStyle.CHOICES) {
-            store.setDockStyle(style);
-            assertEquals(style, store.dockStyle());
-            assertTrue("a design picked keeps the tile: " + style, store.drawerTile());
-        }
         assertFalse("the field is not the tile's", store.searchField());
         store.setSearchField(true);
         assertTrue("the field leaves the tile", store.drawerTile());
         store.setDrawerTile(false);
         assertFalse(store.drawerTile());
         assertTrue("the tile leaves the field", store.searchField());
-        assertEquals("the toggle leaves the design",
-            DockStyle.CHOICES.get(DockStyle.CHOICES.size() - 1), store.dockStyle());
+        assertEquals("the toggle leaves the design", DockStyle.GLASS_TRAY, store.dockStyle());
 
         store.setDrawerTile(true);
         assertTrue("every layout reads the one toggle",
             store.forVariant(LayoutVariant.HOME).drawerTile());
         assertTrue(store.forVariant(LayoutVariant.MINIMAL).drawerTile());
-    }
-
-    /** Picking a design writes nothing for the tile: no stray toggle is materialised. */
-    @Test
-    public void aDesignPickedWritesNoDrawerTile() {
-        PlaceLayoutStore store = store();
-        store.setDockStyle(DockStyle.LENS_BEADS);
-        assertFalse(prefs.contains("layout.drawer_tile"));
-        assertFalse(store.drawerTile());
     }
 
     /** Taskbar users land on the Tray with the Drawer tile on, where they had dragged it (#97). */
@@ -1368,17 +1292,17 @@ public class PlaceLayoutStoreTest {
         assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
         PlaceLayoutStore normal = store.forVariant(LayoutVariant.NORMAL);
         // Home's dock is every page's (ADR 0023 §1): the Taskbar the Terminal wore is gone.
-        assertEquals(DockStyle.LENS_BEADS, normal.dockStyle());
+        assertEquals(DockStyle.GLASS_TRAY, normal.dockStyle());
         assertFalse(normal.drawerTile());
         assertEquals(DrawerTilePolicy.Position.END, normal.drawerTilePosition());
         assertFalse("the field is not the tile's", normal.searchField());
 
         PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
-        assertEquals(DockStyle.LENS_BEADS, minimal.dockStyle());
+        assertEquals(DockStyle.GLASS_TRAY, minimal.dockStyle());
         assertEquals(DrawerTilePolicy.Position.END, minimal.drawerTilePosition());
 
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
-        assertEquals("another design is left as it was", DockStyle.LENS_BEADS,
+        assertEquals("a retired design reads as the tray", DockStyle.GLASS_TRAY,
             home.dockStyle());
         assertFalse(home.drawerTile());
         assertEquals("its stored place is kept for when it is turned on",
@@ -1392,7 +1316,7 @@ public class PlaceLayoutStoreTest {
             .putBoolean("layout.drawer_tile", false)
             .commit();
         PlaceLayoutStore store = store();
-        assertEquals(DockStyle.LENS_BEADS, store.dockStyle());
+        assertEquals(DockStyle.GLASS_TRAY, store.dockStyle());
         assertFalse(store.drawerTile());
         assertFalse(store.forVariant(LayoutVariant.MINIMAL).drawerTile());
     }
@@ -1413,7 +1337,7 @@ public class PlaceLayoutStoreTest {
         // Home's dock is every page's (ADR 0023 §1): the Prompt line the Terminal wore is gone.
         for (LayoutVariant variant : new LayoutVariant[]{LayoutVariant.NORMAL,
             LayoutVariant.MINIMAL, LayoutVariant.HOME}) {
-            assertEquals(variant.toString(), DockStyle.LENS_BEADS,
+            assertEquals(variant.toString(), DockStyle.GLASS_TRAY,
                 store.forVariant(variant).dockStyle());
             assertFalse(variant.toString(), store.forVariant(variant).searchField());
         }
@@ -1426,7 +1350,7 @@ public class PlaceLayoutStoreTest {
             .putBoolean("layout.search_field", false)
             .commit();
         PlaceLayoutStore store = store();
-        assertEquals(DockStyle.WALL_STRIP, store.dockStyle());
+        assertEquals(DockStyle.GLASS_TRAY, store.dockStyle());
         assertFalse(store.searchField());
         assertFalse(prefs.getBoolean("layout.minimal.search_field", false));
     }
@@ -1484,8 +1408,6 @@ public class PlaceLayoutStoreTest {
         assertFalse("the bar moved on every layout",
             store.arrangementsDiffer(LayoutVariant.HOME, LayoutVariant.NORMAL));
         store.setSlot(PORTRAIT, Element.STATUS, bar);
-        // The design is not an arrangement.
-        home.setDockStyle(DockStyle.LENS_BEADS);
         assertFalse(store.arrangementsDiffer(LayoutVariant.HOME, LayoutVariant.NORMAL));
 
         Slot apps = home.slot(LANDSCAPE, Element.APPS);
@@ -1581,7 +1503,7 @@ public class PlaceLayoutStoreTest {
         assertEquals("hidden", prefs.getString("layout.home.portrait.apps_row", null));
         assertTrue(store.resolve(PORTRAIT, PageKind.HOME).slot(Element.APPS).hidden);
         assertFalse(store.resolve(PORTRAIT, PageKind.TERMINAL).slot(Element.APPS).hidden);
-        assertEquals("Home keeps its design", DockStyle.LENS_BEADS,
+        assertEquals("Home keeps its design", DockStyle.GLASS_TRAY,
             store.resolve(PORTRAIT, PageKind.HOME).dockStyle);
     }
 

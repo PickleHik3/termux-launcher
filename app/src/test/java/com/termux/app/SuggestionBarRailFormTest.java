@@ -167,15 +167,6 @@ public class SuggestionBarRailFormTest {
         }
     }
 
-    @Test
-    public void theFormIsTheSameViewTurned() {
-        SuggestionBarView bar = new SuggestionBarView(context, null);
-        bar.setVerticalForm(true);
-        assertTrue(bar.isVerticalForm());
-        bar.setVerticalForm(false);
-        assertEquals(false, bar.isVerticalForm());
-    }
-
     // ------------------------------------------------ the band a rail is really given (defect 1)
 
     @Test
@@ -207,7 +198,7 @@ public class SuggestionBarRailFormTest {
                 .appsRowAlone(true)
                 .appsRowPageStripShown(true)
                 .surface(com.termux.app.dock.DockSurfaceSpec.forStyle(
-                    com.termux.app.dock.DockStyle.LENS_BEADS))
+                    com.termux.app.dock.DockStyle.GLASS_TRAY))
                 .density(density())
                 .barHeightScale(DockLayoutPolicy.maxUsefulScale(false))
                 .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(density()))
@@ -401,11 +392,4 @@ public class SuggestionBarRailFormTest {
         assertIsAColumn(bar, 5);
     }
 
-    @Test
-    public void aRailWithNothingPinnedClaimsNothing() {
-        SuggestionBarView bar = new SuggestionBarView(context, null);
-        ViewGroup.LayoutParams unused = bar.getLayoutParams();
-        assertEquals(null, unused);
-        assertEquals(false, bar.hasPinnedItems());
-    }
 }

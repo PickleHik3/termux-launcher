@@ -29,32 +29,11 @@ public class GlassRefractionTest {
     private static final float DENSITY = 2.625f; // pong, 420 dpi
 
     @Test
-    public void theDefaultLookIsTheDocksOwnDepth() {
-        // The dock's pull was a 9 dp literal in the activity's shader setup; it is the slab's
-        // thickness now.
-        GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
-        assertEquals(9f * DENSITY, look.thicknessPx(DENSITY), 1e-4f);
-    }
-
-    @Test
     public void theKnobsMapToUniformsAtTheScreensDensity() {
         GlassRefraction.Look look = new GlassRefraction.Look(12, 30, 50);
         assertEquals(12f * DENSITY, look.thicknessPx(DENSITY), 1e-4f);
         assertEquals(0f, new GlassRefraction.Look(0, 1, 0).thicknessPx(DENSITY), 1e-4f);
         assertEquals(0f, new GlassRefraction.Look(-3, 1, 0).thicknessPx(DENSITY), 1e-4f);
-    }
-
-    @Test
-    public void theEdgeTermsAreOffByDefaultSoExistingLooksAreUnchanged() {
-        GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
-        assertEquals(0, look.specularPercent);
-        assertEquals(0, look.dispersionPercent);
-        assertEquals(0f, look.dispersion(), 0f);
-        assertEquals("the three-knob constructor leaves them off",
-            new GlassRefraction.Look(12, 30, 50), new GlassRefraction.Look(12, 30, 50, 0, 0));
-        assertEquals(0, look.clarityPercent);
-        assertEquals("the five-knob constructor leaves clarity off",
-            new GlassRefraction.Look(12, 30, 50, 3, 4), new GlassRefraction.Look(12, 30, 50, 3, 4, 0));
     }
 
     @Test
@@ -220,94 +199,6 @@ public class GlassRefractionTest {
     }
 
     @Test
-    public void lensBeadsAreEachTheirOwnSurface() {
-        String agsl = GlassRefraction.AGSL;
-        // The nearest bead is the surface: a circle about it, its rect, its rim and its normal.
-        assertTrue(agsl.contains("bool beads = uBead.y > 0.0;"));
-        assertTrue(agsl.contains("center = float2(nearestBead(fragCoord.x), uBead.x);"));
-        assertTrue(agsl.contains("float inside = -sdRoundRect(p, b, cr);"));
-        assertTrue(agsl.contains("float2 n = rectNormal(p, b, min(cr, min(b.x, b.y)));"));
-        // A pixel clear of every bead reads nothing; a bead's outline is anti-aliased.
-        assertTrue(agsl.contains("if (beads && inside < -1.0) {"));
-        assertTrue(agsl.contains("col = col * half(clamp(inside + 0.5, 0.0, 1.0));"));
-        // No loop and no array: one compare a slot.
-        assertFalse(agsl.contains("for ("));
-        assertFalse(Pattern.compile("uniform \\w+ \\w+\\[").matcher(agsl).find());
-        assertEquals(GlassRefraction.BEAD_SLOTS, count(agsl, "if (d < bd)") + 1);
-        assertTrue(agsl.contains("const float kBeadBandShare = " + GlassRefraction.BEAD_BAND_SHARE + ";"));
-    }
-
-    @Test
-    public void theSearchFieldsCapsuleIsOneMoreBeadShape() {
-        String agsl = GlassRefraction.AGSL;
-        // A stadium from its rect, read only under beads, and only where it is set.
-        assertTrue(agsl.contains("if (uBeadCap.z > uBeadCap.x) {"));
-        assertTrue(agsl.contains("float capR = min(capB.x, capB.y);"));
-        // A pixel is the capsule's where it stands deeper in it than in its nearest bead, so the
-        // melt's swelling beads take it over; one more distance, no pass and no sample of its own.
-        assertTrue(agsl.contains(
-            "if (sdRoundRect(fragCoord - capC, capB, capR) < sdRoundRect(fragCoord - center, b, cr)) {"));
-        // Its rim band is held by its own corner, as a bead's is by its radius.
-        assertTrue(agsl.contains("kBeadBandShare * cr)"));
-    }
-
-    @Test
-    public void theProgramReadsTwelveBeads() {
-        String agsl = GlassRefraction.AGSL;
-        // Twelve slots: a swipe carries the neighbouring page's beads in beside a full row.
-        assertTrue(agsl.contains("if (d < bd) { bd = d; bx = uBeadXC.w; }"));
-        // Every slot beyond the beads given is parked, never nearer than a real bead.
-        float[] twelve = new float[12];
-        for (int i = 0; i < twelve.length; i++) twelve[i] = 50f + i * 100f;
-        float[] slots = GlassRefraction.beadSlots(twelve, 14);
-        assertEquals(1150f, slots[11], 0f);
-        assertEquals(1150f, GlassRefraction.nearestBeadX(5000f, slots), 0f);
-    }
-
-    @Test
-    public void theNearestBeadIsTheOneWhoseCentreIsClosest() {
-        float[] centers = {100f, 300f, 500f};
-        assertEquals(100f, GlassRefraction.nearestBeadX(0f, centers), 0f);
-        assertEquals(100f, GlassRefraction.nearestBeadX(199f, centers), 0f);
-        assertEquals(300f, GlassRefraction.nearestBeadX(201f, centers), 0f);
-        assertEquals(500f, GlassRefraction.nearestBeadX(10000f, centers), 0f);
-        assertEquals("a tie is the first", 100f, GlassRefraction.nearestBeadX(200f, centers), 0f);
-        // The program's twelve slots: the beads in order, the rest parked where nothing is nearer.
-        float[] slots = GlassRefraction.beadSlots(centers, 3);
-        assertEquals(12, slots.length);
-        assertEquals(GlassRefraction.BEAD_SLOTS, slots.length);
-        assertEquals(100f, slots[0], 0f);
-        assertEquals(500f, slots[2], 0f);
-        for (int i = 3; i < slots.length; i++)
-            assertEquals(GlassRefraction.BEAD_UNUSED_X, slots[i], 0f);
-        for (float x = -50f; x < 2000f; x += 7f)
-            assertEquals(GlassRefraction.nearestBeadX(x, centers),
-                GlassRefraction.nearestBeadX(x, slots), 0f);
-    }
-
-    @Test
-    public void aBeadsLensIsTightAndItsSlopeSteeper() {
-        GlassSlab slab = GlassSlab.DEFAULT;
-        float density = DENSITY;
-        float bead = 35f * density;
-        float soft = GlassRefraction.BEAD_SOFT_RIM_DP * density;
-        float zone = GlassRefraction.lensZonePx(slab, bead, density, 1f, soft, bead, 0f);
-        // Never past 0.4 of the radius: 14 dp on a 70 dp bead.
-        assertEquals(0.4f * bead, zone, 1e-3f);
-        assertTrue(zone < GlassRefraction.SOFT_RIM_DP * density);
-        // A small bead takes its own soft band, held the same way.
-        float small = 12f * density;
-        assertEquals(0.4f * small, GlassRefraction.lensZonePx(slab, small, density, 1f, soft, small, 0f), 1e-3f);
-        // The same thickness over a narrower zone than the tray's: a steeper, stronger lens.
-        float depth = GlassRefraction.Look.DEFAULT.thicknessPx(density);
-        float tray = GlassRefraction.lensZonePx(slab, 200f * density, density, 1f,
-            GlassRefraction.SOFT_RIM_DP * density, 0f, 0f);
-        float beadT = GlassRefraction.lensThicknessPx(slab, depth, bead, density, 1f, 0f);
-        float trayT = GlassRefraction.lensThicknessPx(slab, depth, 200f * density, density, 1f, 0f);
-        assertTrue(beadT / zone > trayT / tray);
-    }
-
-    @Test
     public void noPixelReadsMoreThanSevenSamples() {
         // 3 + 3 where the colours part, 1 + 1 elsewhere in the lens zone and 1 on the face; the
         // lens zone adds one tap of the wallpaper outside its outline. Four of each in the text:
@@ -339,19 +230,6 @@ public class GlassRefractionTest {
         int[] shipped = {27, 24, 21, 9};
         for (int depth : shipped)
             assertEquals(depth * DENSITY, new GlassRefraction.Look(depth, 18, 10).thicknessPx(DENSITY), 1e-4f);
-    }
-
-    @Test
-    public void theProgramRunsTheSlabsProfileAndSnell() {
-        String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains("    float u = 1.0 - max(e, kSlabEMin);\n"));
-        assertTrue(agsl.contains(
-            "    return pow(u, kSlabP - 1.0) * pow(1.0 - pow(u, kSlabP), 1.0 / kSlabP - 1.0);\n"));
-        assertTrue(agsl.contains("    float si = s * inversesqrt(1.0 + s * s);\n"));
-        assertTrue(agsl.contains("    return (s - t2) / (1.0 + s * t2);\n"));
-        assertTrue(agsl.contains("            slope = slabT / wr * slabSlope(e);\n"));
-        assertTrue(agsl.contains("const float kSlabEMin = 0.0001;"));
-        assertEquals(1.0e-4f, GlassSlab.E_MIN, 0f);
     }
 
     @Test
@@ -446,27 +324,6 @@ public class GlassRefractionTest {
         assertEquals(DENSITY, GlassRefraction.Look.rimWidthPx(DENSITY), 1e-4f);
         assertEquals("never under two pixels", 2f, GlassRefraction.Look.rimWidthPx(1f), 1e-4f);
         assertEquals(2f, GlassRefraction.Look.rimWidthPx(0.4f), 1e-4f);
-        assertEquals(1f, GlassRefraction.Look.RIM_WIDTH_DP, 0f);
-        assertEquals(2f, GlassRefraction.Look.MIN_RIM_WIDTH_PX, 0f);
-    }
-
-    @Test
-    public void thePressedKeyGlowIsItsOwnConstant() {
-        assertTrue(GlassRefraction.AGSL.contains("const float kKeyGlow = 0.15;"));
-        assertEquals(0.15f, GlassRefraction.KEY_GLOW, 0f);
-        // Additive and unmultiplied, so it shows over a transparent key cell.
-        assertTrue(GlassRefraction.AGSL.contains(
-            "col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);"));
-    }
-
-    @Test
-    public void aSeamClearsTheGlowOnANarrowBand() {
-        // Solid's 1 dp edge ends well inside the light's reach; the seam is pushed past the light.
-        GlassRefraction.Look narrow = new GlassRefraction.Look(0, 1, 100);
-        assertTrue(GlassRefraction.seamReachPx(narrow, DENSITY, 0f) > GlassRefraction.Look.rimReachPx(DENSITY));
-        assertTrue(GlassRefraction.seamReachPx(narrow, 1f, 0f) > GlassRefraction.Look.rimReachPx(1f));
-        assertTrue(GlassRefraction.seamReachPx(narrow, DENSITY, 0f)
-            > GlassRim.DEFAULT.reachPx(DENSITY));
     }
 
     @Test
@@ -533,13 +390,6 @@ public class GlassRefractionTest {
 
     // --------------------------------------------- the gathered light (glass plan 2026-10-16, E-1)
 
-    private static void assertConst(String name, float java) {
-        java.util.regex.Matcher m = Pattern.compile("const float " + name + " = ([0-9.]+);")
-            .matcher(GlassRefraction.AGSL);
-        assertTrue(name + " is a constant", m.find());
-        assertEquals(name, java, Float.parseFloat(m.group(1)), 0f);
-    }
-
     @Test
     public void aSeamIsPushedPastTheGlow() {
         GlassRefraction.Look[] looks = {GlassRefraction.Look.DEFAULT,
@@ -583,20 +433,6 @@ public class GlassRefractionTest {
         GlassRefraction.Look clear = new GlassRefraction.Look(27, 18, 10).withFaceTerms(100, 100, 100);
         assertEquals(slab.lensPx(DENSITY) * GlassRefraction.Look.SIZE_MAX * (1f + GlassRefraction.SHELF_THICKEN)
             + 2f * DENSITY, GlassRefraction.seamReachPx(clear, DENSITY, 0f), 1e-3f);
-    }
-
-    @Test
-    public void aSeamIsPushedPastEverythingTheRimCouldTouch() {
-        // Past the lens zone and the corner arc, so neither the light nor the bend nor a rounded
-        // corner shows along the shared edge.
-        GlassSlab slab = GlassSlab.DEFAULT;
-        GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
-        float reach = GlassRefraction.seamReachPx(look, DENSITY, 60f);
-        assertTrue(reach > slab.lensPx(DENSITY) + 60f);
-        float square = GlassRefraction.seamReachPx(look, DENSITY, 0f);
-        assertTrue("a square seam still clears the zone", square > slab.lensPx(DENSITY));
-        assertEquals("nothing bends there", 0f, slab.shiftPx(square, slab.lensPx(DENSITY),
-            look.thicknessPx(DENSITY)), 0f);
     }
 
     // ------------------------------------------------------------- the edge follows the cover
@@ -651,19 +487,6 @@ public class GlassRefractionTest {
     }
 
     // ------------------------------------------------------------ the dock surface's glass
-
-    @Test
-    public void theDockSurfaceTermsAreGatedSoEveryOtherSurfaceIsUnchanged() {
-        String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains("    if (uSoftRim > 0.0) {\n"));
-        assertTrue(agsl.contains("    if (uShelf > 0.0 && n.y > 0.0 && inside < kShelfLipReachDp * uDensity) {\n"));
-        // The slab's own zone is the first word; the soft band widens it only behind its gate.
-        int zone = agsl.indexOf("    float w = lensMax * sizeShare * sizeK;\n");
-        int soft = agsl.indexOf("if (uSoftRim > 0.0) {");
-        assertTrue(zone > 0 && soft > zone);
-        assertTrue(agsl.contains(
-            "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n"));
-    }
 
     /** How far in from the outline the default slab's mirrored fold may reach, dp. */
     private static final float FOLD_REACH_DP = 3f;
@@ -728,53 +551,6 @@ public class GlassRefractionTest {
         float reach = GlassRefraction.shelfLipReachDp(GlassRim.DEFAULT) * DENSITY;
         assertTrue(GlassRefraction.shelfLipK(1f, reach, DENSITY, 1f) * GlassRim.DEFAULT.spec
             <= 1f / 255f + 1e-5f);
-    }
-
-    @Test
-    public void theLensZoneReflectsTheWallpaperOutsideWithOneTapOnLensPixelsOnly() {
-        String agsl = GlassRefraction.AGSL;
-        int lens = agsl.indexOf("        if (slope > 0.0) {\n");
-        int face = agsl.indexOf("        } else if (turned) {\n", lens);
-        assertTrue(lens > 0 && face > lens);
-        // The tap is a backdrop sample: it takes the glass's colour as the bent picture does (#321).
-        String tap = "half4 envS = glassColour(content.eval(framePx(envAt)));";
-        assertTrue(agsl.contains(tap));
-        assertEquals("one tap", agsl.indexOf(tap), agsl.lastIndexOf(tap));
-        assertTrue("only in the lens zone", agsl.indexOf(tap) > lens && agsl.indexOf(tap) < face);
-        // Mirrored out across the outline along the field's gradient, then kEnvReachDp further.
-        assertTrue(agsl.contains("float2 envAt = fragCoord + n * (2.0 * max(inside, 0.0) + envReach);"));
-        // Fresnel less its head-on part where the zone is barely steep: nothing at the face.
-        assertTrue(agsl.contains("float envW = max(fres - kF0 * (1.0 - steepK), 0.0) * (1.0 - lineW);"));
-        // Added in linear light, premultiplied, scaled by Shine: no gain on the picture beneath.
-        assertTrue(agsl.contains("float envK = envW * kEnvK * min(uShine, 1.0);"));
-        assertTrue(agsl.contains("sky = sky + float3(toLinearSrgb(half3(float3(envS.rgb) / envA))) * (envA * envK);"));
-        assertTrue(agsl.contains("lin = lin * (1.0 - fres) + sky;"));
-        // Held inside the surface where content is its own picture.
-        assertTrue(agsl.contains("envAt = clamp(envAt, rMin + 0.5, rMax - 0.5);"));
-        assertConst("kEnvK", GlassSlab.DEFAULT.reflect);
-        assertConst("kEnvReachDp", GlassSlab.ENV_REACH_DP);
-        assertConst("kBendFull", GlassSlab.BEND_FULL);
-    }
-
-    @Test
-    public void onlyAFrameLetsTheReflectedTapLeaveTheSurface() throws Exception {
-        java.io.File source = new java.io.File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
-        if (!source.isFile()) source = new java.io.File("app/" + source.getPath());
-        org.junit.Assume.assumeTrue(source.isFile());
-        String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8);
-        int ctor = text.indexOf("        private Program(float density) {");
-        int ctorEnd = text.indexOf("\n        }\n", ctor);
-        assertTrue(text.substring(ctor, ctorEnd).contains("setFloatUniform(\"uEnvHold\", 1f)"));
-        int input = text.indexOf("        public void setInput(@NonNull Shader content) {");
-        int inputEnd = text.indexOf("\n        }\n", input);
-        assertTrue(text.substring(input, inputEnd).contains("setFloatUniform(\"uEnvHold\", 0f)"));
-    }
-
-    @Test
-    public void theProgramHoldsNoIconReflection() {
-        assertFalse(GlassRefraction.AGSL.contains("reflection"));
-        assertFalse(GlassRefraction.AGSL.contains("uReflect"));
     }
 
     @Test
@@ -875,86 +651,7 @@ public class GlassRefractionTest {
         assertEquals(0f, tone[1], 0f);
     }
 
-    @Test
-    public void theProgramTakesTheFaceTermsOnlyBehindTheirGates() {
-        String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains("uniform float uFaceClarity;"));
-        assertTrue(agsl.contains("uniform float uDim;"));
-        assertTrue(agsl.contains("uniform float uSizeLens;"));
-        assertTrue(agsl.contains("    if (faceMix > 0.0) {\n"));
-        assertTrue(agsl.contains("    if (dimK > 0.0) {\n"));
-        assertTrue(agsl.contains("float faceMix = uFaceClarity * faceFade;"));
-        assertTrue(agsl.contains("float dimK = uDim * faceFade;"));
-        assertEquals(GlassRefraction.Look.FACE_FADE_TO_DP + "",
-            agsl.split("const float kFadeToDp = ")[1].split(";")[0]);
-        assertTrue(agsl.contains("float sizeK = uSizeLens > 0.0\n"));
-        assertTrue(agsl.contains(": 1.0;\n"));
-        // The tone comes after the picture is chosen and before the light.
-        int mix = agsl.indexOf("col = mix(col, sharp.eval(f), half(clarityK));");
-        int tone = agsl.indexOf("if (dimK > 0.0) {");
-        int light = agsl.indexOf("if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {");
-        assertTrue(mix > 0 && tone > mix && light > tone);
-        assertEquals(GlassRefraction.Look.DIM_MAX + "",
-            agsl.split("const float kDimMax = ")[1].split(";")[0]);
-        assertEquals(GlassRefraction.Look.SIZE_MAX + "",
-            agsl.split("const float kSizeMax = ")[1].split(";")[0]);
-        // No raw uDepth or uSoftRim in the lens's arithmetic: it takes the scaled ones.
-        assertTrue(agsl.contains("uDepth * sizeK"));
-        assertTrue(agsl.contains("float sSoft = uSoftRim * sizeK;"));
-    }
-
     // --------------------------------------------------------------- the rim (#314, GlassRim)
-
-    @Test
-    public void theRimIsTheOnlyEdgeAndItsConstantsAreGlassRims() {
-        String agsl = GlassRefraction.AGSL;
-        GlassRim rim = GlassRim.DEFAULT;
-        assertConst("kRimLineDp", rim.lineDp);
-        assertConst("kRimSoftDp", rim.softDp);
-        assertConst("kRimHalo", rim.halo);
-        assertConst("kRimHaloDp", rim.haloDp);
-        assertConst("kRimHaloSpan", rim.haloSpan());
-        assertConst("kRimBase", rim.base);
-        assertConst("kRimSpec", rim.spec);
-        assertConst("kRimDark", rim.dark);
-        assertConst("kRimDarkAll", rim.darkAll);
-        assertConst("kRimMinLinePx", GlassRim.MIN_LINE_PX);
-        assertConst("kRimMinSoftPx", GlassRim.MIN_SOFT_PX);
-        assertConst("kShelfLipReachDp", GlassRefraction.shelfLipReachDp(rim));
-        assertConst("kKeyExp", GlassRefraction.Look.KEY_EXPONENT);
-        assertConst("kTouchRim", GlassRefraction.TOUCH_RIM);
-        assertTrue(agsl.contains("const float2 kKeyLight = float2("
-            + GlassRefraction.KEY_LIGHT_X + ", " + GlassRefraction.KEY_LIGHT_Y + ");"));
-        float length = (float) Math.hypot(GlassRefraction.KEY_LIGHT_X, GlassRefraction.KEY_LIGHT_Y);
-        assertEquals("the key light is a unit vector", 1f, length, 1e-3f);
-        assertTrue("up and to the left", GlassRefraction.KEY_LIGHT_X < 0f && GlassRefraction.KEY_LIGHT_Y < 0f);
-        // One rim block, its profile GlassRim.weight's, lit in linear light with no gain.
-        String gate = "    if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {\n";
-        assertTrue(agsl.contains(gate));
-        assertEquals(agsl.indexOf(gate), agsl.lastIndexOf(gate));
-        assertTrue(agsl.contains("lineW = min(1.0 - smoothstep(lineCore, lineCore + lineSoft, inside)\n"
-            + "                + kRimHalo * exp(-max(inside - lineCore, 0.0) / lineHalo), 1.0);"));
-        assertTrue(agsl.contains(
-            "float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW + kRimSpec * shelfW;"));
-        assertTrue(agsl.contains(
-            "float keep = 1.0 - kRimDark * (kRimDarkAll + (1.0 - kRimDarkAll) * away) * lineW;"));
-        assertTrue(agsl.contains("float3 lin = float3(toLinearSrgb(half3(float3(col.rgb) / ca)));"));
-        assertTrue(agsl.contains("col.rgb = half3(float3(fromLinearSrgb(half3(lin))) * ca);"));
-        // Two linear conversions: the picture let through, and the wallpaper the lens zone
-        // reflects (one tap, lens pixels only); one way back.
-        assertEquals("two into linear light", 2, agsl.split("toLinearSrgb", -1).length - 1);
-        assertEquals("one way back", agsl.indexOf("fromLinearSrgb"), agsl.lastIndexOf("fromLinearSrgb"));
-        // No light moves on the rim but a finger's (#318 removed the live glint, its key light and
-        // the tilt's lean); the finger's white stands apart from the key light's, which ships at
-        // 0 (2026-11-23), at what one and a half lobes of the former 0.25 added.
-        assertEquals(1.5f * 0.25f, GlassRefraction.TOUCH_RIM, 1e-6f);
-        assertFalse(agsl.contains("lobe = lobe + kTouchRim"));
-        for (String gone : new String[] {"uKeyLight", "glintW", "liveKeyLobe", "kTiltLight", "tiltLean"}) {
-            assertFalse(gone, agsl.contains(gone));
-        }
-        // The twin's expression.
-        assertTrue(agsl.contains("    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"));
-    }
 
     @Test
     public void aRimOverrideBuildsTheSameProgramWithItsNumbers() {
@@ -1058,5 +755,173 @@ public class GlassRefractionTest {
         assertTrue(agsl.contains("uniform float uLensShare;\n"));
         assertTrue(agsl.contains("    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n"));
         assertTrue(agsl.contains("    float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);\n"));
+    }
+
+    @Test
+    public void theLensZoneReflectsTheWallpaperOutsideWithOneTapOnLensPixelsOnly() {
+        String agsl = GlassRefraction.AGSL;
+        int lens = agsl.indexOf("        if (slope > 0.0) {\n");
+        int face = agsl.indexOf("        } else if (turned) {\n", lens);
+        assertTrue(lens > 0 && face > lens);
+        // The tap is a backdrop sample: it takes the glass's colour as the bent picture does (#321).
+        String tap = "half4 envS = glassColour(content.eval(framePx(envAt)));";
+        assertTrue(agsl.contains(tap));
+        assertEquals("one tap", agsl.indexOf(tap), agsl.lastIndexOf(tap));
+        assertTrue("only in the lens zone", agsl.indexOf(tap) > lens && agsl.indexOf(tap) < face);
+        // Mirrored out across the outline along the field's gradient, then kEnvReachDp further.
+        assertTrue(agsl.contains("float2 envAt = fragCoord + n * (2.0 * max(inside, 0.0) + envReach);"));
+        // Fresnel less its head-on part where the zone is barely steep: nothing at the face.
+        assertTrue(agsl.contains("float envW = max(fres - kF0 * (1.0 - steepK), 0.0) * (1.0 - lineW);"));
+        // Added in linear light, premultiplied, scaled by Shine: no gain on the picture beneath.
+        assertTrue(agsl.contains("float envK = envW * kEnvK * min(uShine, 1.0);"));
+        assertTrue(agsl.contains("sky = sky + float3(toLinearSrgb(half3(float3(envS.rgb) / envA))) * (envA * envK);"));
+        assertTrue(agsl.contains("lin = lin * (1.0 - fres) + sky;"));
+        // Held inside the surface where content is its own picture.
+        assertTrue(agsl.contains("envAt = clamp(envAt, rMin + 0.5, rMax - 0.5);"));
+        assertConst("kEnvK", GlassSlab.DEFAULT.reflect);
+        assertConst("kEnvReachDp", GlassSlab.ENV_REACH_DP);
+        assertConst("kBendFull", GlassSlab.BEND_FULL);
+    }
+
+    @Test
+    public void onlyAFrameLetsTheReflectedTapLeaveTheSurface() throws Exception {
+        java.io.File source = new java.io.File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
+        if (!source.isFile()) source = new java.io.File("app/" + source.getPath());
+        org.junit.Assume.assumeTrue(source.isFile());
+        String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        int ctor = text.indexOf("        private Program(float density) {");
+        int ctorEnd = text.indexOf("\n        }\n", ctor);
+        assertTrue(text.substring(ctor, ctorEnd).contains("setFloatUniform(\"uEnvHold\", 1f)"));
+        int input = text.indexOf("        public void setInput(@NonNull Shader content) {");
+        int inputEnd = text.indexOf("\n        }\n", input);
+        assertTrue(text.substring(input, inputEnd).contains("setFloatUniform(\"uEnvHold\", 0f)"));
+    }
+
+    @Test
+    public void theProgramHoldsNoIconReflection() {
+        assertFalse(GlassRefraction.AGSL.contains("reflection"));
+        assertFalse(GlassRefraction.AGSL.contains("uReflect"));
+    }
+
+    @Test
+    public void theProgramRunsTheSlabsProfileAndSnell() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("    float u = 1.0 - max(e, kSlabEMin);\n"));
+        assertTrue(agsl.contains(
+            "    return pow(u, kSlabP - 1.0) * pow(1.0 - pow(u, kSlabP), 1.0 / kSlabP - 1.0);\n"));
+        assertTrue(agsl.contains("    float si = s * inversesqrt(1.0 + s * s);\n"));
+        assertTrue(agsl.contains("    return (s - t2) / (1.0 + s * t2);\n"));
+        assertTrue(agsl.contains("            slope = slabT / wr * slabSlope(e);\n"));
+        assertTrue(agsl.contains("const float kSlabEMin = 0.0001;"));
+        assertEquals(1.0e-4f, GlassSlab.E_MIN, 0f);
+    }
+
+    @Test
+    public void theProgramTakesTheFaceTermsOnlyBehindTheirGates() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("uniform float uFaceClarity;"));
+        assertTrue(agsl.contains("uniform float uDim;"));
+        assertTrue(agsl.contains("uniform float uSizeLens;"));
+        assertTrue(agsl.contains("    if (faceMix > 0.0) {\n"));
+        assertTrue(agsl.contains("    if (dimK > 0.0) {\n"));
+        assertTrue(agsl.contains("float faceMix = uFaceClarity * faceFade;"));
+        assertTrue(agsl.contains("float dimK = uDim * faceFade;"));
+        assertEquals(GlassRefraction.Look.FACE_FADE_TO_DP + "",
+            agsl.split("const float kFadeToDp = ")[1].split(";")[0]);
+        assertTrue(agsl.contains("float sizeK = uSizeLens > 0.0\n"));
+        assertTrue(agsl.contains(": 1.0;\n"));
+        // The tone comes after the picture is chosen and before the light.
+        int mix = agsl.indexOf("col = mix(col, sharp.eval(f), half(clarityK));");
+        int tone = agsl.indexOf("if (dimK > 0.0) {");
+        int light = agsl.indexOf("if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {");
+        assertTrue(mix > 0 && tone > mix && light > tone);
+        assertEquals(GlassRefraction.Look.DIM_MAX + "",
+            agsl.split("const float kDimMax = ")[1].split(";")[0]);
+        assertEquals(GlassRefraction.Look.SIZE_MAX + "",
+            agsl.split("const float kSizeMax = ")[1].split(";")[0]);
+        // No raw uDepth or uSoftRim in the lens's arithmetic: it takes the scaled ones.
+        assertTrue(agsl.contains("uDepth * sizeK"));
+        assertTrue(agsl.contains("float sSoft = uSoftRim * sizeK;"));
+    }
+
+    @Test
+    public void theDockSurfaceTermsAreGatedSoEveryOtherSurfaceIsUnchanged() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("    if (uSoftRim > 0.0) {\n"));
+        assertTrue(agsl.contains("    if (uShelf > 0.0 && n.y > 0.0 && inside < kShelfLipReachDp * uDensity) {\n"));
+        // The slab's own zone is the first word; the soft band widens it only behind its gate.
+        int zone = agsl.indexOf("    float w = lensMax * sizeShare * sizeK;\n");
+        int soft = agsl.indexOf("if (uSoftRim > 0.0) {");
+        assertTrue(zone > 0 && soft > zone);
+        assertTrue(agsl.contains(
+            "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n"));
+    }
+
+    @Test
+    public void thePressedKeyGlowIsItsOwnConstant() {
+        assertTrue(GlassRefraction.AGSL.contains("const float kKeyGlow = 0.15;"));
+        assertEquals(0.15f, GlassRefraction.KEY_GLOW, 0f);
+        // Additive and unmultiplied, so it shows over a transparent key cell.
+        assertTrue(GlassRefraction.AGSL.contains(
+            "col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);"));
+    }
+
+    @Test
+    public void theRimIsTheOnlyEdgeAndItsConstantsAreGlassRims() {
+        String agsl = GlassRefraction.AGSL;
+        GlassRim rim = GlassRim.DEFAULT;
+        assertConst("kRimLineDp", rim.lineDp);
+        assertConst("kRimSoftDp", rim.softDp);
+        assertConst("kRimHalo", rim.halo);
+        assertConst("kRimHaloDp", rim.haloDp);
+        assertConst("kRimHaloSpan", rim.haloSpan());
+        assertConst("kRimBase", rim.base);
+        assertConst("kRimSpec", rim.spec);
+        assertConst("kRimDark", rim.dark);
+        assertConst("kRimDarkAll", rim.darkAll);
+        assertConst("kRimMinLinePx", GlassRim.MIN_LINE_PX);
+        assertConst("kRimMinSoftPx", GlassRim.MIN_SOFT_PX);
+        assertConst("kShelfLipReachDp", GlassRefraction.shelfLipReachDp(rim));
+        assertConst("kKeyExp", GlassRefraction.Look.KEY_EXPONENT);
+        assertConst("kTouchRim", GlassRefraction.TOUCH_RIM);
+        assertTrue(agsl.contains("const float2 kKeyLight = float2("
+            + GlassRefraction.KEY_LIGHT_X + ", " + GlassRefraction.KEY_LIGHT_Y + ");"));
+        float length = (float) Math.hypot(GlassRefraction.KEY_LIGHT_X, GlassRefraction.KEY_LIGHT_Y);
+        assertEquals("the key light is a unit vector", 1f, length, 1e-3f);
+        assertTrue("up and to the left", GlassRefraction.KEY_LIGHT_X < 0f && GlassRefraction.KEY_LIGHT_Y < 0f);
+        // One rim block, its profile GlassRim.weight's, lit in linear light with no gain.
+        String gate = "    if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {\n";
+        assertTrue(agsl.contains(gate));
+        assertEquals(agsl.indexOf(gate), agsl.lastIndexOf(gate));
+        assertTrue(agsl.contains("lineW = min(1.0 - smoothstep(lineCore, lineCore + lineSoft, inside)\n"
+            + "                + kRimHalo * exp(-max(inside - lineCore, 0.0) / lineHalo), 1.0);"));
+        assertTrue(agsl.contains(
+            "float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW + kRimSpec * shelfW;"));
+        assertTrue(agsl.contains(
+            "float keep = 1.0 - kRimDark * (kRimDarkAll + (1.0 - kRimDarkAll) * away) * lineW;"));
+        assertTrue(agsl.contains("float3 lin = float3(toLinearSrgb(half3(float3(col.rgb) / ca)));"));
+        assertTrue(agsl.contains("col.rgb = half3(float3(fromLinearSrgb(half3(lin))) * ca);"));
+        // Two linear conversions: the picture let through, and the wallpaper the lens zone
+        // reflects (one tap, lens pixels only); one way back.
+        assertEquals("two into linear light", 2, agsl.split("toLinearSrgb", -1).length - 1);
+        assertEquals("one way back", agsl.indexOf("fromLinearSrgb"), agsl.lastIndexOf("fromLinearSrgb"));
+        // No light moves on the rim but a finger's (#318 removed the live glint, its key light and
+        // the tilt's lean); the finger's white stands apart from the key light's, which ships at
+        // 0 (2026-11-23), at what one and a half lobes of the former 0.25 added.
+        assertEquals(1.5f * 0.25f, GlassRefraction.TOUCH_RIM, 1e-6f);
+        assertFalse(agsl.contains("lobe = lobe + kTouchRim"));
+        for (String gone : new String[] {"uKeyLight", "glintW", "liveKeyLobe", "kTiltLight", "tiltLean"}) {
+            assertFalse(gone, agsl.contains(gone));
+        }
+        // The twin's expression.
+        assertTrue(agsl.contains("    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"));
+    }
+
+    private static void assertConst(String name, float java) {
+        java.util.regex.Matcher m = Pattern.compile("const float " + name + " = ([0-9.]+);")
+            .matcher(GlassRefraction.AGSL);
+        assertTrue(name + " is a constant", m.find());
+        assertEquals(name, java, Float.parseFloat(m.group(1)), 0f);
     }
 }

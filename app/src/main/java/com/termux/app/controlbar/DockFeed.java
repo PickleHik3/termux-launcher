@@ -120,6 +120,7 @@ final class DockFeed {
     final Slot<Inks> inks;
     final Slot<Integer> tint;
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);
+    final Slot<ControlBarView.PaneIcons> paneIcons = slot(ControlBarView::setPaneIcons);
     final Slot<ControlBarRows> rows = slot(ControlBarView::setRows);
     final Slot<DockNotes> notes = slot(ControlBarView::setDockNotes);
     final Slot<ReadingGlyphs> glyphs = slot(ControlBarView::setReadingGlyphs);

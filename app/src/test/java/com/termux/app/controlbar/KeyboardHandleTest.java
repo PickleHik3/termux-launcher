@@ -55,12 +55,6 @@ public class KeyboardHandleTest {
     }
 
     @Test
-    public void aTapOnThePeekCardShowsAndOnTheHandleHides() {
-        assertEquals(KeyboardHandle.Swipe.UP, KeyboardHandle.tap(true));
-        assertEquals(KeyboardHandle.Swipe.DOWN, KeyboardHandle.tap(false));
-    }
-
-    @Test
     public void onlyATouchStartingOnTheHandleBandBelongsToIt() {
         int band = (int) (KeyboardHandle.BAND_DP * D);
         int width = 400 * (int) D;

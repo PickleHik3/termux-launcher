@@ -1,6 +1,6 @@
 package com.termux.app.chrome;
 
-import static org.junit.Assert.assertArrayEquals;
+import java.util.regex.Pattern;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.shared.termux.settings.preferences.GlassMaterial;
 
-import java.util.regex.Pattern;
 
 import org.junit.Test;
 
@@ -30,27 +29,6 @@ public class GlassColourShaderTest {
 
     private static GlassRefraction.Look look() {
         return GlassRefraction.Look.DEFAULT.withShine(GlassMaterial.SHINE_DEFAULT);
-    }
-
-    @Test
-    public void theTintUnderTestIsReal() {
-        assertNotEquals(GlassFrameTint.NONE, TINT);
-    }
-
-    @Test
-    public void theProgramDeclaresAndAppliesTheColour() {
-        String agsl = GlassRefraction.AGSL;
-        for (String name : new String[] {"uColourOn", "uColourR", "uColourG", "uColourB"}) {
-            assertTrue(name + " is declared",
-                Pattern.compile("uniform \\w+ " + name + ";").matcher(agsl).find());
-        }
-        // Every backdrop sample takes it: the bent and sharp picture, the concave lens and the
-        // reflected tap.
-        assertTrue(agsl.contains("    col = glassColour(col);\n"));
-        assertTrue(agsl.contains("return glassColour(content.eval(framePx(fragCoord + cn * concavePull("));
-        assertTrue(agsl.contains("half4 envS = glassColour(content.eval(framePx(envAt)));"));
-        // Off, it reads nothing and hands the sample back.
-        assertTrue(agsl.contains("if (uColourOn <= 0.0) { return c; }"));
     }
 
     @Test
@@ -126,5 +104,21 @@ public class GlassColourShaderTest {
         float[] matrix = look().withColour(150, TINT).colourMatrix();
         GlassRefraction.colourOf(matrix, 0.5f, 0.1f, 0.05f, 0.5f, out);
         for (float c : out) assertTrue(c >= 0f && c <= 0.5f);
+    }
+
+    @Test
+    public void theProgramDeclaresAndAppliesTheColour() {
+        String agsl = GlassRefraction.AGSL;
+        for (String name : new String[] {"uColourOn", "uColourR", "uColourG", "uColourB"}) {
+            assertTrue(name + " is declared",
+                Pattern.compile("uniform \\w+ " + name + ";").matcher(agsl).find());
+        }
+        // Every backdrop sample takes it: the bent and sharp picture, the concave lens and the
+        // reflected tap.
+        assertTrue(agsl.contains("    col = glassColour(col);\n"));
+        assertTrue(agsl.contains("return glassColour(content.eval(framePx(fragCoord + cn * concavePull("));
+        assertTrue(agsl.contains("half4 envS = glassColour(content.eval(framePx(envAt)));"));
+        // Off, it reads nothing and hands the sample back.
+        assertTrue(agsl.contains("if (uColourOn <= 0.0) { return c; }"));
     }
 }

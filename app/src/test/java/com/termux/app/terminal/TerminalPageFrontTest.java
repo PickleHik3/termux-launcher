@@ -85,8 +85,8 @@ public class TerminalPageFrontTest {
         pages = new Pages(PageHost.NONE, () -> asks++);
         pages.put(HOME_CELL, home);
         pages.putStops(TERMINAL_CELL, terminalPages);
-        w1 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null));
-        w2 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null));
+        w1 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null), HostedOwner.workspacePane(1L));
+        w2 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null), HostedOwner.workspacePane(1L));
         host.active = w1;
     }
 

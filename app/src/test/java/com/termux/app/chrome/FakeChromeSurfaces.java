@@ -30,6 +30,7 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     boolean fullStatusBar;
     boolean rounded;
     int dockBlurRadiusDp = 12;
+    boolean wallpaperSampleable = true;
     int statusBlurRadiusDp = 12;
     int orientation = Configuration.ORIENTATION_PORTRAIT;
     int glassBase = 0xFF1C1B1F;
@@ -143,6 +144,27 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     /**
+     * A bare window's glass tint (ARGB) and its Blur: a glass no blurrier sees the tint over the
+     * ground, as the ground strip draws it ({@link ChromeRenderer.Surfaces#groundUnder(android.graphics.Rect, int)}).
+     */
+    int bareTint;
+    int bareTintBlurDp;
+
+    @Override
+    public int groundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+        return seenThrough(groundUnder(screenRect), glassBlurDp);
+    }
+
+    @Override
+    public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+        return seenThrough(chromeGroundUnder(screenRect), glassBlurDp);
+    }
+
+    private int seenThrough(int ground, int glassBlurDp) {
+        return glassBlurDp <= bareTintBlurDp ? WorkspaceGround.over(ground, bareTint) : ground;
+    }
+
+    /**
      * {@link ChromeRenderer.Surfaces#windowGroundUnder}: the ground as the strip draws it, windows
      * cut out of the tint; null leaves it at {@link #groundUnder}.
      */
@@ -151,6 +173,23 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public int windowGroundUnder(@NonNull android.graphics.Rect screenRect) {
         return windowGround != null ? windowGround : groundUnder(screenRect);
+    }
+
+    /**
+     * {@link ChromeRenderer.Surfaces#chromeGroundUnder}: the ground as a chrome hole shows it; null leaves
+     * it at {@link #groundUnder}. Read while {@link #barHole}.
+     */
+    Integer barGround;
+    boolean barHole;
+
+    @Override
+    public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect) {
+        return barGround != null ? barGround : groundUnder(screenRect);
+    }
+
+    @Override
+    public boolean barIsChromeHole() {
+        return barHole;
     }
 
     /** {@link ChromeRenderer.Surfaces#homeGround}; null leaves it at the wall-wide dim. */
@@ -299,5 +338,10 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public boolean isBlurHealthy(@NonNull ChromeSpec spec) {
         return blurHealthy;
+    }
+
+    @Override
+    public boolean wallpaperSampleable() {
+        return wallpaperSampleable;
     }
 }

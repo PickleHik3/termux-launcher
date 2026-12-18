@@ -32,10 +32,20 @@ public final class ShownLayout {
         /** A full-screen pane's room. */
         public final float fullWidth;
         public final float fullHeight;
+        /** The capsules' room a folded page keeps ({@link KeyboardFold.Reserve}). */
+        @NonNull public final KeyboardFold.Reserve foldReserve;
 
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
                     float fullHeight) {
+            this(keyboardMode, viewWidth, viewportWidth, viewportHeight, visibleBottom, gap, density, barAtBottom,
+                fullWidth, fullHeight, KeyboardFold.Reserve.NONE);
+        }
+
+        public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
+                    float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
+                    float fullHeight, @NonNull KeyboardFold.Reserve foldReserve) {
+            this.foldReserve = foldReserve;
             this.keyboardMode = keyboardMode;
             this.viewWidth = viewWidth;
             this.viewportWidth = viewportWidth;
@@ -46,6 +56,15 @@ public final class ShownLayout {
             this.barAtBottom = barAtBottom;
             this.fullWidth = fullWidth;
             this.fullHeight = fullHeight;
+        }
+
+        /**
+         * How far a bare window's pane folded alone reaches down under the capsules, px: their
+         * row's room, where its lines pass under them while the transcript is scrolled back. None
+         * with the title bar at the bottom, which stands there.
+         */
+        public float bareBelow() {
+            return barAtBottom ? 0f : foldReserve.bottom;
         }
 
         /** The room {@code metrics} describe with the keyboard down. */
@@ -66,13 +85,37 @@ public final class ShownLayout {
         @Nullable public final KeyboardFold.Arranged covered;
         /** What the page places. */
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
+        /** How far a bare window's folded pane reaches under the capsules ({@link Room#bareBelow}); 0 unfolded. */
+        public final float bareBelow;
 
         Shown(@NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout maxed,
-              @Nullable KeyboardFold.Arranged covered) {
+              @Nullable KeyboardFold.Arranged covered, float bareBelow) {
             this.row = row;
             this.maxed = maxed;
             this.covered = covered;
             this.layout = covered != null ? covered.layout : maxed;
+            this.bareBelow = covered != null && covered.folded() ? Math.max(0f, bareBelow) : 0f;
+        }
+
+        /**
+         * {@link #layout} as the page stands it when some windows are bare ({@code bare}, by window
+         * index, pane {@code focused} in focus): folded alone, a bare window's pane stands edge to
+         * edge as at rest, reaching down under the capsules ({@link #bareBelow}); over the keyboard
+         * a shortened one keeps its reach under the top row (not
+         * a lone pane only lifted clear of the keyboard, nor a maximised one, which wears its frame).
+         * The page and the landing frame's plan both read it.
+         */
+        @NonNull
+        public ScrollingLayoutPolicy.Layout overBare(long focused, @NonNull boolean[] bare,
+                                                     @NonNull Windows.Metrics metrics) {
+            if (covered == null) return layout;
+            boolean anyBare = false;
+            for (boolean b : bare) anyBare |= b;
+            if (!anyBare) return layout;
+            if (covered.folded()) return Windows.bareOverFold(layout, focused, bare, metrics, bareBelow);
+            if (covered.shortened() && covered.scaleY < 1f && maxed == row)
+                return Windows.bareOverShorten(layout, bare, metrics, covered.scaleY);
+            return layout;
         }
 
         /** Whether pane {@code id} is placed and not folded away under the keyboard. */
@@ -101,8 +144,8 @@ public final class ShownLayout {
             : MaximisedLayout.over(row, max, scroll, room.viewportWidth, room.viewportHeight);
         KeyboardFold.Arranged covered = full ? null
             : KeyboardFold.arrange(room.keyboardMode, maxed, focused, scroll, room.viewWidth, room.viewportHeight,
-                room.visibleBottom, room.gap, room.density, room.barAtBottom);
-        return new Shown(row, maxed, covered);
+                room.visibleBottom, room.gap, room.density, room.barAtBottom, room.foldReserve);
+        return new Shown(row, maxed, covered, room.bareBelow());
     }
 
     /**

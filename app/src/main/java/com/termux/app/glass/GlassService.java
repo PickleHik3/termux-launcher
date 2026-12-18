@@ -94,6 +94,29 @@ public final class GlassService {
     @Nullable private BroadcastReceiver mPowerSave;
     private boolean mLiveHeld;
 
+    /**
+     * The ink text on raised glass wears where it stands: {@code themeInk} where it reads on the
+     * face that glass shows at {@code screenRect} (the wallpaper there under a fill of
+     * {@code tintRgb} at {@code opacity}, 0..1), else the nearest tone that does, held to the
+     * user's Contrast.
+     */
+    public interface InkSource {
+        int inkAt(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb, int themeInk);
+    }
+
+    @Nullable private InkSource mInkSource;
+
+    /** Where popups in this window learn their ink ({@link InkSource}); null for none. */
+    public void setInkSource(@Nullable InkSource source) {
+        mInkSource = source;
+    }
+
+    /** The window's {@link InkSource}; null while none is set. */
+    @Nullable
+    public InkSource inkSource() {
+        return mInkSource;
+    }
+
     /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */
     public static void install(@NonNull View decor, @Nullable GlassService service) {
         decor.setTag(R.id.glass_service, service);
@@ -349,6 +372,44 @@ public final class GlassService {
     /** How many policy events moved a kind: the guards' count. */
     public int policyEvents() {
         return mPolicyEvents;
+    }
+
+    /**
+     * A registered view whose glass covers only part of it, or none (one that only keeps other
+     * glass aimed): it says where, so a popup over the rest of it is not counted as on glass.
+     */
+    public interface Shape {
+        /** Whether the view shows glass at {@code (x, y)} of its own, px. */
+        boolean showsGlassAt(float x, float y);
+    }
+
+    /**
+     * Whether a registered glass surface shown in {@code popup}'s window lies under the point
+     * {@code (x, y)} of that window, leaving out {@code popup} and what is in it (its own
+     * backdrop). Read when a popup is placed ({@code PopupGlassPolicy#standsOnGlass}).
+     */
+    public boolean holdsGlassAt(int x, int y, @NonNull View popup) {
+        int[] at = new int[2];
+        for (int i = 0; i < mRegistry.size(); i++) {
+            View surface = mRegistry.entryAt(i).view;
+            if (!surface.isShown() || surface.getRootView() != popup.getRootView()) continue;
+            if (isWithin(surface, popup)) continue;
+            surface.getLocationInWindow(at);
+            if (x >= at[0] && x < at[0] + surface.getWidth()
+                && y >= at[1] && y < at[1] + surface.getHeight()
+                && (!(surface instanceof Shape) || ((Shape) surface).showsGlassAt(x - at[0], y - at[1]))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWithin(@NonNull View view, @NonNull View ancestor) {
+        for (View at = view; at != null;
+             at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            if (at == ancestor) return true;
+        }
+        return false;
     }
 
     /** How many surfaces are registered. */

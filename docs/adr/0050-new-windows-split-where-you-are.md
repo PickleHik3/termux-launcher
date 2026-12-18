@@ -43,15 +43,6 @@ users the keys were made for already know.
 By hand nothing changes: dragging a window or a gap keeps ADR 0048 §3, and splits from the window
 card or leader+J still go down to the least pane.
 
-## Considered
-
-- **Keep the loop and add a right-hand key.** Fixes the missing chord but keeps windows landing
-  away from the focus.
-- **Plain dwindle with no cap.** The fourth window in portrait would be an eighth of a phone; the
-  cap opens a new bay instead, as the loop did.
-- **leader+Alt+N for window N.** Wanted by the spec, but the binding store has no room for it
-  without a new stroke form for every leader; left for a later change if window N is missed.
-
 ## Consequences
 
 - Rotating keeps a bay's tree (stored in its portrait form), so a portrait T becomes left, top

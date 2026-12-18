@@ -25,16 +25,6 @@ edited, and a dotfile user expects the file to win, as it does in most Linux pro
 4. **A save is one update**: every line lands together or none does, rolled back on any failure,
    with a notice naming the line.
 
-## Considered
-
-- **The file is the truth both ways**: every UI change rewrites its line, keeping comments. The file
-  in git would always be the setup, but Terl would edit a file the user keeps by hand, and an
-  editor's save could collide with a write from the screens.
-- **The file wins at every start**, as most Linux configs do. Every UI edit to a setting the file
-  names would revert on the next restart, which reads as the app forgetting.
-- **Absent means default**: deleting a line would reset it, but a pasted snippet or a short file
-  would reset everything else.
-
 ## Consequences
 
 - terl.conf can drift behind the screens until it is exported; that is the price of never writing

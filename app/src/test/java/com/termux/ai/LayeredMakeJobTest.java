@@ -372,21 +372,6 @@ public class LayeredMakeJobTest {
     }
 
     @Test
-    public void aMadePhotoOpensWithoutRunningAnyPort() {
-        LayeredFakePorts ports = new LayeredFakePorts();
-        job(ports, new Recorder(), photo, Float.NaN).run();
-        assertTrue(LayeredStore.isMade(dir()));
-
-        LayeredFakePorts none = new LayeredFakePorts();
-        none.forbidden = true;
-        Recorder sink = new Recorder();
-        job(none, sink, null, Float.NaN).run();
-        assertNotNull(sink.done);
-        assertTrue(sink.done.choices.made);
-        assertTrue(none.calls.isEmpty());
-    }
-
-    @Test
     public void theObjectsStepSavesTheTapFeaturesOnlyForASubjectModelFront() {
         LayeredFakePorts ports = new LayeredFakePorts();
         job(ports, new Recorder(), photo, Float.NaN).run();

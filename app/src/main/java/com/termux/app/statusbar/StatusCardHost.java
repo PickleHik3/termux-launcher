@@ -202,6 +202,8 @@ public final class StatusCardHost {
                 new com.termux.app.launcher.popup.PopupGlass(context, anchor, look,
                     com.termux.app.launcher.popup.PopupGlassPolicy.kind(layered,
                         look.blurDp));
+            // The content stands beside the slab, on its glass: it takes the ink the slab learns.
+            glass.inkOver(container);
             container.addView(glass.root(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {

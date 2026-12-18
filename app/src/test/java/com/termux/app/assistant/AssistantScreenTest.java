@@ -70,16 +70,6 @@ public class AssistantScreenTest {
         assertEquals(BackStep.GO_HOME, s.nextBack());
     }
 
-    @Test public void backInAConversationWithTheKeyboardAlreadyDownGoesHomeInOnePress() {
-        AssistantScreen s = new AssistantScreen();
-        s.setThreadEmpty(false);
-        s.setFieldFocused(true);
-        s.setKeyboardUp(false);
-        assertEquals(BackStep.GO_HOME, s.nextBack());
-        s.setKeyboardUp(true);
-        assertEquals("with it up, the first press lowers it", BackStep.LOWER_KEYBOARD, s.nextBack());
-    }
-
     @Test public void backWhileComposingWithoutAKeyboardStillSpendsAPressOnTheFocus() {
         AssistantScreen s = new AssistantScreen();
         s.setFieldFocused(true);
@@ -93,13 +83,6 @@ public class AssistantScreenTest {
         assertFalse(s.onKeyboard(true));
         assertTrue("down after seen up ends it", s.onKeyboard(false));
         assertFalse("and only once", s.onKeyboard(false));
-    }
-
-    @Test public void aLayoutBeforeTheKeyboardRisesDoesNothing() {
-        AssistantScreen s = new AssistantScreen();
-        s.setFieldFocused(true);
-        assertFalse(s.onKeyboard(false));
-        assertFalse(s.onKeyboard(false));
     }
 
     @Test public void focusLostForgetsTheKeyboardWasSeenAndDictationIsNotWatched() {

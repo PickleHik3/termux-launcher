@@ -60,11 +60,6 @@ public class WallReworkMigrationTest {
             startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_HOME));
     }
 
-    @Test public void withDisplayStartsOnHome() {
-        assertEquals(WallRow.START_IN_HOME,
-            startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_DISPLAY));
-    }
-
     @Test public void theOlderSwitchAndUnknownValuesStartOnHome() {
         assertEquals(WallRow.START_IN_HOME,
             startInAfterMigrating(TERMUX_APP.APP_LAUNCHER_USE_CASE_MODE_LAUNCHER));

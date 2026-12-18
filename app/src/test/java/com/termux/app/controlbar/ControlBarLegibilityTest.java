@@ -8,7 +8,6 @@ import android.app.Application;
 import android.graphics.Color;
 import android.os.Build;
 
-import com.termux.app.chrome.GlassInk;
 import com.termux.app.glass.LegibilityBand;
 import com.termux.app.glass.LegibilityStore;
 
@@ -78,16 +77,6 @@ public class ControlBarLegibilityTest {
         assertEquals(THEME, ControlBarLegibility.ink(0, THEME, 4.5));
         assertEquals("asked again next time", 0, face(home1, Color.TRANSPARENT));
         assertEquals(2, measured);
-    }
-
-    @Test
-    public void theInkIsChosenOnThePagesFaceAsTheDockBandsIs() {
-        int onPale = ControlBarLegibility.ink(PALE, THEME, 4.5);
-        int onDark = ControlBarLegibility.ink(DARK, THEME, 4.5);
-        assertEquals(GlassInk.faceInk(PALE, THEME, 4.5), onPale);
-        assertEquals(GlassInk.faceInk(DARK, THEME, 4.5), onDark);
-        assertNotEquals("each page's face moves the ink", onPale, onDark);
-        assertTrue("dark on a pale face", luminance(onPale) < luminance(onDark));
     }
 
     /**

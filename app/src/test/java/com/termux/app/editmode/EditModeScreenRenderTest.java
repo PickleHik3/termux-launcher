@@ -321,41 +321,34 @@ public class EditModeScreenRenderTest extends SweepBase {
         return rig;
     }
 
-    private void shootSelected(@NonNull String name, int first, boolean form) throws IOException {
+    /** A picked item opens as its card, alone under the board. */
+    private void shootSelected(@NonNull String name, int first) throws IOException {
         ArrangeRig rig = selected(first);
-        if (form) {
-            rig.things.toggleItemFormForTest();
-            rig.settle();
-        }
         write(name, rig.shot());
         rig.controller.leave();
     }
 
     @Test public void arrangeSelectedKey() throws IOException {
-        shootSelected("portrait-arrange-key", 7, false);
+        shootSelected("portrait-arrange-key", 7);
     }
 
     @Config(qualifiers = "w411dp-h891dp-night-xhdpi")
     @Test public void arrangeSelectedKeyDark() throws IOException {
-        shootSelected("dark-arrange-key", 7, false);
+        shootSelected("dark-arrange-key", 7);
     }
 
     @Test public void arrangeSelectedBlock() throws IOException {
-        shootSelected("portrait-arrange-block", 1, false);
-    }
-
-    @Test public void arrangeSelectedForm() throws IOException {
-        shootSelected("portrait-arrange-form", 7, true);
+        shootSelected("portrait-arrange-block", 1);
     }
 
     @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)
     @Test public void arrangeSelectedKeyLargeText() throws IOException {
-        shootSelected("large-text-arrange-key", 7, false);
+        shootSelected("large-text-arrange-key", 7);
     }
 
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     @Test public void arrangeSelectedKeyLandscape() throws IOException {
-        shootSelected("landscape-arrange-key", 7, false);
+        shootSelected("landscape-arrange-key", 7);
     }
 
     /** A long custom label cuts the name, never the size, at large text. */

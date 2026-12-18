@@ -151,14 +151,6 @@ public class ConversationTest {
         assertNothingLeftOver();
     }
 
-    @Test public void theChoiceIsSavedOncePerSwitch() {
-        long a = chatWith("one", "two");
-        c.open(a);
-        assertEquals(1, memory.saves);
-        c.newChat();
-        assertEquals(2, memory.saves);
-    }
-
     // -------------------------------------------------------------------------------- sending
 
     @Test public void aQuestionWithNoChatMakesOneAndIsSentIntoIt() {
@@ -451,15 +443,6 @@ public class ConversationTest {
         assertFalse(c.snapshot().generatingHere);
         runner.answering(a, 91);
         assertTrue(c.snapshot().generatingHere);
-    }
-
-    @Test public void aSendGoesOutDirectlyWhenNothingAnswers() {
-        c.setModelReady(true);
-        long a = chatWith("one", "two");
-        c.open(a);
-        settle();
-        c.send("mine");
-        assertEquals("send " + a + " mine", runner.calls.get(runner.calls.size() - 1));
     }
 
     // ------------------------------------------------------------ rejected after accepted

@@ -45,10 +45,10 @@ public class StackSceneCardsTest {
         return end;
     }
 
-    private static StackEnd sharedPeekEnd(PageRef page, Box box) {
+    private static StackEnd sharedCardEnd(PageRef page, Box box) {
         StackEnd end = new StackEnd(page);
         end.rest.containerWidthPx = WIDTH;
-        end.setCard(StackView.HOST, CardId.PEEK, StackEnd.STACK_SIDE, true, box);
+        end.setCard(StackView.HOST, CardId.DOCK, StackEnd.STACK_SIDE, true, box);
         return end;
     }
 
@@ -117,8 +117,8 @@ public class StackSceneCardsTest {
     }
 
     @Test public void aCardBothEndsDrawAlikeKeepsItsRest() {
-        StackEnd home = sharedPeekEnd(PageRef.HOME, HOME_CARD);
-        StackEnd terminal = sharedPeekEnd(PageRef.TERMINAL, HOME_CARD);
+        StackEnd home = sharedCardEnd(PageRef.HOME, HOME_CARD);
+        StackEnd terminal = sharedCardEnd(PageRef.TERMINAL, HOME_CARD);
         mMotion.homeCoverPx = 30f;
         for (float p : new float[] {0f, 0.3f, 0.7f, 1f}) {
             at(home, terminal, p);
@@ -132,8 +132,8 @@ public class StackSceneCardsTest {
     }
 
     @Test public void twoDifferentCardsOnOneViewAreAMorphAndStayPut() {
-        StackEnd home = sharedPeekEnd(PageRef.HOME, HOME_CARD);
-        StackEnd terminal = sharedPeekEnd(PageRef.TERMINAL, TERMINAL_CARD);
+        StackEnd home = sharedCardEnd(PageRef.HOME, HOME_CARD);
+        StackEnd terminal = sharedCardEnd(PageRef.TERMINAL, TERMINAL_CARD);
         at(home, terminal, 0.5f);
         assertTrue(mFrame.cardMorphs[HOST]);
         assertEquals(0f, mFrame.cardTx[HOST], 0f);

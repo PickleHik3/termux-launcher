@@ -1580,6 +1580,18 @@ public final class DockEditorController {
         step(DockEdit.setEveryPage(layouts(), mKind, mSelection.row, everyPage), null);
     }
 
+    /** The Pinned apps item's Reflection and Outline switches in the layout edited. */
+    @NonNull
+    public com.termux.app.controlbar.dock.PinnedLook pinnedLook() {
+        return isOpen() ? layout().look() : com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
+    }
+
+    /** A switch turned: one step of the visit. */
+    public void setPinnedLook(@NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+        if (!isOpen() || layout().look().equals(look)) return;
+        step(DockEdit.setPinnedLook(layouts(), mKind, look), null);
+    }
+
     /** Whether the layout edited keeps its keyboard-down rows while a keyboard is up. */
     public boolean steady() {
         return isOpen() && layout().steady();

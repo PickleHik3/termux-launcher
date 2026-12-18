@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Every switch an edit card builds is tinted by {@code EditSurfaceLook.tintSwitch}, one call each. */
+/** Every switch an edit card builds is a Material 3 switch, made by {@code EditSurfaceLook.newSwitch}, which also guards the theme. */
 public class EditSwitchTintTest {
 
     @Test
@@ -33,8 +33,10 @@ public class EditSwitchTintTest {
                 String source = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
                 int built = count(source, "new android.widget.Switch(") + count(source, "new Switch(")
                     + count(source, "new SwitchCompat(") + count(source, "new MaterialSwitch(");
-                int tinted = count(source, "EditSurfaceLook.tintSwitch(");
-                assertTrue(file + " builds " + built + " switches but tints " + tinted, tinted >= built);
+                // Material 3 switches only: the platform's older switch draws a small thumb on a thin track.
+                assertTrue(file + " builds the platform's switch", count(source, "new android.widget.Switch(")
+                    + count(source, "new Switch(") + count(source, "new SwitchCompat(") == 0);
+                assertTrue(file + " builds " + built + " switches of its own, not through newSwitch", built == 0);
             }
         }
     }

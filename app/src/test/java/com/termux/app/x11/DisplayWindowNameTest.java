@@ -1,6 +1,10 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+import java.util.Arrays;
+import java.util.Collections;
 
 import org.junit.Test;
 
@@ -37,5 +41,22 @@ public class DisplayWindowNameTest {
     @Test public void displayOnlyWhenNothingNamesAnApp() {
         assertEquals("Display", DisplayWindowName.of(null, null, "Display"));
         assertEquals("Display", DisplayWindowName.of("", " ", "Display"));
+    }
+
+    // The Display pane's Settings opened the display's page whatever app was in front, so an app
+    // that opens on Single screen had no way to its own page from its window.
+    @Test public void settingsOpenTheFrontAppsPage() {
+        assertEquals("herdr-app", DisplayWindowName.settingsApp(
+            Arrays.asList("xterm", "herdr-app"), 1, c -> true));
+        assertEquals("the newest, with nothing focused", "herdr-app", DisplayWindowName.settingsApp(
+            Arrays.asList("xterm", "herdr-app"), -1, c -> true));
+    }
+
+    @Test public void settingsOpenTheDisplaysPageWithoutAKnownApp() {
+        assertNull("nothing open", DisplayWindowName.settingsApp(Collections.emptyList(), -1, c -> true));
+        assertNull("no installed app claims the window", DisplayWindowName.settingsApp(
+            Arrays.asList("xeyes"), 0, c -> false));
+        assertNull("a window with no class", DisplayWindowName.settingsApp(
+            Arrays.asList(""), 0, c -> true));
     }
 }

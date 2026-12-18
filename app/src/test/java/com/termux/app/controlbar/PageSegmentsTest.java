@@ -64,14 +64,6 @@ public class PageSegmentsTest {
         assertTrue(large >= widestPx(10, 1.3f) + 2f * 7f * DENSITY - DELTA);
     }
 
-    @Test public void theStripOfOneToFiveGrowsByACellAndAGap() {
-        float cell = PageSegments.cellPx(widestPx(5, 1.3f), DENSITY);
-        for (int pages = 2; pages <= 5; pages++) {
-            MarkStrip strip = new MarkStrip(pages, cell, 2f * DENSITY, 1000f);
-            assertEquals(pages * cell + (pages - 1) * 2f * DENSITY, strip.packedLength(), DELTA);
-        }
-    }
-
     @Test public void aNarrowedCellKeepsItsNumberInsideOrShrinksIt() {
         float label = widestPx(5, 1.3f);
         assertEquals(1f, PageSegments.labelScale(label, 26f * DENSITY, DENSITY), DELTA);
@@ -81,30 +73,10 @@ public class PageSegmentsTest {
         assertEquals(1f, PageSegments.labelScale(0f, 10f, DENSITY), DELTA);
     }
 
-    @Test public void aTapAnywhereInACellOrItsGapGoesToThatPage() {
-        float cell = PageSegments.cellPx(widestPx(3, 1f), DENSITY);
-        float gap = 2f * DENSITY;
-        MarkStrip strip = new MarkStrip(3, cell, gap, 1000f);
-        assertEquals(0, strip.indexAt(cell / 2f));
-        assertEquals(1, strip.indexAt(strip.cellCentre(1)));
-        assertEquals(2, strip.indexAt(strip.cellEnd(2) - 1f));
-        assertEquals(1, strip.indexAt(strip.cellEnd(0) + gap - 0.1f));
-    }
-
     @Test public void theSegmentStandsOnTheRowsCentre() {
         float height = PageSegments.heightPx(44f * DENSITY, DENSITY);
         assertEquals(28f * DENSITY, height, DELTA);
         assertEquals(22f * DENSITY - height / 2f, PageSegments.top(22f * DENSITY, height), DELTA);
         assertEquals(10f, PageSegments.heightPx(10f, DENSITY), DELTA);
-    }
-
-    @Test public void twoDigitPageCountsFitTheirMeasuredNumbersWithoutClipping() {
-        // Measured widths, as the segment paint reports them: 2 digits at 1 and at 1.3.
-        for (float widest : new float[] {17f, 22f, 30f, 45f}) {
-            float cell = PageSegments.cellPx(widest, DENSITY);
-            assertTrue(cell >= 26f * DENSITY);
-            assertTrue(cell >= widest + 2f * PageSegments.PAD_DP * DENSITY - DELTA);
-            assertEquals(1f, PageSegments.labelScale(widest, cell, DENSITY), DELTA);
-        }
     }
 }

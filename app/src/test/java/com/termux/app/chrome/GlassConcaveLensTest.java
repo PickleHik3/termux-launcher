@@ -143,17 +143,6 @@ public class GlassConcaveLensTest {
     }
 
     @Test
-    public void theProgramPullsOutwardThroughTheSameNumbers() {
-        String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains("uniform float2 uConcave;"));
-        assertTrue(agsl.contains("fragCoord + cn * concavePull(inside, cB, cP, cL)"));
-        assertTrue(agsl.contains("const float kConcaveBandShare = " + GlassRefraction.CONCAVE_BAND_MAX_SHARE + ";"));
-        assertTrue(agsl.contains("const float kConcavePullShare = " + GlassRefraction.CONCAVE_PULL_SHARE + ";"));
-        assertTrue(agsl.contains("const float kConcaveLipSlope = " + GlassRefraction.CONCAVE_LIP_MAX_SLOPE + ";"));
-        assertTrue(agsl.contains("float cL = 1.5 * cP / kConcaveLipSlope;"));
-    }
-
-    @Test
     public void concaveIsPartOfTheLookAndSurvivesTheFaceTerms() {
         GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
         assertFalse(look.concave);

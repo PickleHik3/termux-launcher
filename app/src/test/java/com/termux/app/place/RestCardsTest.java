@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import com.termux.app.dock.DockGeometry;
 import com.termux.app.dock.DockLayout;
-import com.termux.app.dock.PeekGlassGeometry;
 import com.termux.app.dock.DockStyle;
 import com.termux.app.place.ChromeShape.EdgeKind;
 import com.termux.app.place.PlaceLayout.Edge;
@@ -44,7 +43,6 @@ public class RestCardsTest {
         RestCards cards = rest(TRAY, PageRef.HOME, false, false);
         RestCards.Card dock = cards.card(CardId.DOCK);
         assertNotNull(dock);
-        assertNull(cards.card(CardId.PEEK));
         assertNull(cards.card(CardId.KEYBOARD));
         assertEquals(StackView.HOST, dock.view);
         assertEquals(0f, dock.box.left, 0f);
@@ -75,35 +73,6 @@ public class RestCardsTest {
         for (Edge edge : Edge.values()) assertEquals(EdgeKind.RIM, dock.edge(edge));
     }
 
-    @Test public void floatingPeekOnHomeIsTheScreenWidePeekCardAndNoDockCard() {
-        LayoutFixtures.Fixture peek = PONG.withDesign(DockStyle.PEEK_GLASS);
-        RestCards cards = rest(peek, PageRef.HOME, false, true);
-        RestCards.Card card = cards.card(CardId.PEEK);
-        assertNotNull(card);
-        assertNull(cards.card(CardId.DOCK));
-        assertEquals(PeekGlassGeometry.sideInsetPx(PONG.widthPx), card.box.left, 0f);
-        assertEquals(PONG.widthPx - PeekGlassGeometry.sideInsetPx(PONG.widthPx), card.box.right,
-            0f);
-        assertEquals(PONG.heightPx, card.box.bottom, 0f);
-        float radius = PeekGlassGeometry.cornerRadiusPx(card.box.width(), PONG.density);
-        assertEquals(radius, card.corners.topLeft, 0f);
-        assertEquals(radius, card.corners.topRight, 0f);
-        assertEquals(0f, card.corners.bottomLeft, 0f);
-        assertEquals(EdgeKind.SCREEN, card.edge(Edge.BOTTOM));
-        assertEquals(EdgeKind.RIM, card.edge(Edge.TOP));
-        assertTrue(card.pieces.contains(ChromeShape.PieceId.APPS));
-    }
-
-    @Test public void floatingPeekOnTheTerminalIsTheFloatingDockCardSinceTheExtraKeysRefuseIt() {
-        LayoutFixtures.Fixture peek = PONG.withDesign(DockStyle.PEEK_GLASS);
-        RestCards cards = rest(peek, PageRef.TERMINAL, false, true);
-        assertNull(cards.card(CardId.PEEK));
-        RestCards.Card dock = cards.card(CardId.DOCK);
-        assertNotNull(dock);
-        assertEquals(EdgeKind.RIM, dock.edge(Edge.BOTTOM));
-        assertTrue(dock.box.left > 0f);
-    }
-
     /**
      * The Terminal's dock and keyboard are one surface (Home's are not since #309: its keyboard
      * covers the dock, see {@link #homeKeyboardUpDrawsOverTheDockAtItsKeyboardDownRect}).
@@ -128,21 +97,15 @@ public class RestCardsTest {
         return RestCards.of(rest);
     }
 
-    private static RestCards.Card dockOrPeek(RestCards cards) {
-        RestCards.Card card = cards.card(CardId.DOCK);
-        return card != null ? card : cards.card(CardId.PEEK);
-    }
-
     /** #309: Home's rows stand at their keyboard-down rect and the keyboard's card covers them. */
     @Test public void homeKeyboardUpDrawsOverTheDockAtItsKeyboardDownRect() {
-        for (LayoutFixtures.Fixture f : new LayoutFixtures.Fixture[] {TRAY,
-                PONG.withDesign(DockStyle.PEEK_GLASS)})
+        for (LayoutFixtures.Fixture f : new LayoutFixtures.Fixture[] {TRAY})
             for (boolean floating : new boolean[] {false, true}) {
                 String at = f.name + " " + f.homeDesign + (floating ? " floating" : " docked");
                 RestCards down = homeRest(f, false, floating, false);
                 RestCards up = homeRest(f, true, floating, false);
-                RestCards.Card downDock = dockOrPeek(down);
-                RestCards.Card upDock = dockOrPeek(up);
+                RestCards.Card downDock = down.card(CardId.DOCK);
+                RestCards.Card upDock = up.card(CardId.DOCK);
                 assertNotNull(at, downDock);
                 assertNotNull(at, upDock);
                 assertEquals(at + " same card", downDock.id, upDock.id);
@@ -316,8 +279,6 @@ public class RestCardsTest {
                 assertNotNull(at, look);
                 assertEquals(at + " dressed as the keyboard-down rest", false, look.keyboardUp);
                 assertEquals(at, down.homeHostLook().foot, look.foot);
-                assertEquals(at, String.valueOf(down.homeHostLook().peekCut),
-                    String.valueOf(look.peekCut));
                 assertEquals(at, String.valueOf(down.homeHostRect()),
                     String.valueOf(up.homeHostRect()));
                 if (up.card(CardId.KEYBOARD) != null)
@@ -326,17 +287,11 @@ public class RestCardsTest {
                             assertTrue(at + " covered " + card, up.covered().contains(card));
             } else {
                 together++;
-                // Together only where the Terminal's rest wears Home's Peek card (#305).
-                assertNotNull(at, RestCards.of(f.cardsRestOf(PageRef.TERMINAL, false, floating))
-                    .card(CardId.PEEK));
-                assertEquals(at + " top", was.top, now.top, 0f);
-                if (was.bottom != now.bottom)
-                    assertTrue(at + " only the foot changes hands", f.keptBandPx > 0);
             }
         }
         assertTrue("some fixtures stand apart", apart > 0);
-        // Since #305 every fixture stands apart but a Terminal wearing Home's Peek card.
-        assertTrue("a Terminal wearing the Peek card stands together", together > 0);
+        // Since #305 every fixture stands apart.
+        assertEquals("every fixture stands apart", 0, together);
     }
 
     private static String hostCards(RestCards cards) {
@@ -407,11 +362,10 @@ public class RestCardsTest {
      * Floating with the apps row or A-Z beside the keys (#305): the cards stand apart and the
      * Terminal's card is its own back host, the one host's Floating card at the Terminal's rest
      * (box, corners, edges, pieces: the rows beside the keys included), never the keys row's
-     * card; Home's host keeps Home's card (the Peek card, or the apps row's) at Home's rest.
+     * card; Home's host keeps Home's card (the apps row's) at Home's rest.
      */
     @Test public void floatingWithRowsBesideTheKeysTheTerminalsHostIsTheOneHostsCard() {
         int cases = 0;
-        int peeks = 0;
         for (LayoutFixtures.Fixture base : LayoutFixtures.cardFixtures()) {
             if (SideCards.keysAlone(base.layoutOf(PageRef.TERMINAL))) continue;
             for (DockStyle design : DockStyle.CHOICES) {
@@ -433,13 +387,11 @@ public class RestCardsTest {
                     RestCards homeAlone = RestCards.of(f.cardsRestOf(PageRef.HOME, false, true));
                     assertEquals(label + " home", cardsOn(homeAlone.cards(), StackView.HOST),
                         cardsOn(home.cards(), StackView.HOST));
-                    if (home.card(CardId.PEEK) != null) peeks++;
                     cases++;
                 }
             }
         }
         assertTrue("some Floating rests with rows beside the keys stand apart", cases > 0);
-        assertTrue("Home wears the Peek card in some", peeks > 0);
     }
 
     /**
@@ -480,13 +432,10 @@ public class RestCardsTest {
      * the dock's plank. Home's card travels with Home and is Home's rest's; the Terminal's card,
      * where it has one, is its own host's, the one host's card at the Terminal's rest (box,
      * corners, edges, pieces), under either Style. A Terminal with no card of its own shows none.
-     * The one case left on the one host: a Terminal whose rest wears the Peek card, which is
-     * Home's card at Home's rect, so it stays put.
      */
     @Test public void theLayoutsThatSharedTheHostStandApartEachSideWithItsOwnCard() {
         int own = 0;
         int none = 0;
-        int peek = 0;
         LayoutFixtures.Fixture[] shared = {LayoutFixtures.NO_KEYS_ROW, LayoutFixtures.KEYS_UNDER,
             LayoutFixtures.STATUS_ON_PLANK};
         assertTrue(LayoutFixtures.STATUS_ON_PLANK.cardsRestOf(PageRef.TERMINAL, false, false)
@@ -500,17 +449,6 @@ public class RestCardsTest {
             RestCards terminal = RestCards.of(f.cardsRest(PageRef.TERMINAL, up, false, floating));
             RestCards alone = RestCards.of(f.cardsRestOf(PageRef.TERMINAL, up, floating));
             String want = cardsOn(alone.cards(), StackView.HOST);
-            if (alone.card(CardId.PEEK) != null) {
-                // The Terminal's rest wears the Peek card, Home's at Home's rect: one card both
-                // ends draw in one place, so it stays put on the one host (ADR 0032, 3).
-                assertTrue(label + " together", !terminal.apart());
-                assertEquals(label, want, cardsOn(terminal.cards(), StackView.HOST));
-                RestCards homeAlone = RestCards.of(f.cardsRestOf(PageRef.HOME, false, floating));
-                assertEquals(label + " Home's card", cardsOn(homeAlone.cards(), StackView.HOST),
-                    want);
-                peek++;
-                continue;
-            }
             assertTrue(label + " apart", terminal.apart());
             assertEquals(label, StackView.TERMINAL_HOST, RestCards.terminalCardView(floating,
                 f.window, f.cardsRestOf(PageRef.TERMINAL, up, floating).statusOnDockPlank));
@@ -528,54 +466,6 @@ public class RestCardsTest {
         }
         assertTrue("some Terminals carry a card of their own", own > 0);
         assertTrue("some Terminals have none", none > 0);
-        assertTrue("some Terminals wear Home's Peek card", peek > 0);
-    }
-    /**
-     * The one host stays shared only while the Terminal's Peek card is Home's card at Home's rect
-     * (ADR 0032, 2026-11-24): wherever Home's rest draws no Peek card, or draws it elsewhere (its
-     * own design or its keyboard up), the two cards stand apart, whichever page is in front.
-     */
-    @Test public void theTerminalsPeekCardStaysSharedOnlyAtHomesRect() {
-        int together = 0;
-        int apart = 0;
-        for (LayoutFixtures.Fixture base : LayoutFixtures.cardFixtures())
-            for (DockStyle homeDesign : DockStyle.CHOICES)
-                for (DockStyle terminalDesign : DockStyle.CHOICES)
-                    for (boolean floating : new boolean[] {false, true})
-                        for (boolean homeUp : new boolean[] {false, true}) {
-            LayoutFixtures.Fixture f = base.withDesign(terminalDesign).withHomeDesign(homeDesign);
-            RestCards.Card mine = RestCards.of(f.cardsRestOf(PageRef.TERMINAL, false, floating))
-                .card(CardId.PEEK);
-            if (mine == null) continue;
-            RestCards.Card home = RestCards.of(f.cardsRestOf(PageRef.HOME, homeUp, floating))
-                .card(CardId.PEEK);
-            boolean shared = home != null && home.toString().equals(mine.toString());
-            String label = f.name + " " + homeDesign + "/" + terminalDesign
-                + (floating ? " FLOATING" : " DOCKED") + " home kb=" + homeUp;
-            RestCards terminal = RestCards.of(f.cardsRest(PageRef.TERMINAL, false, homeUp,
-                floating));
-            RestCards front = RestCards.of(f.cardsRest(PageRef.HOME, homeUp, false, floating));
-            assertEquals(label, !shared, terminal.apart());
-            assertEquals(label + " Home in front", !shared, front.apart());
-            // Apart, the Terminal's own host wears the Peek dress: its cut, whichever page is in
-            // front, the same cut its own rest makes, and its card's box is that cut's.
-            if (!shared) {
-                PeekGlassGeometry.Card cut = terminal.terminalPeekCut();
-                assertNotNull(label, cut);
-                assertEquals(label + " parked", cut, front.terminalPeekCut());
-                RestCards.Card card = terminal.cardOn(StackView.TERMINAL_HOST);
-                assertNotNull(label, card);
-                assertEquals(label, CardId.PEEK, card.id);
-                assertEquals(label, cut.left, card.box.left, 0f);
-                assertEquals(label, cut.right, card.box.right, 0f);
-            } else {
-                assertNull(label, terminal.terminalPeekCut());
-            }
-            if (shared) together++;
-            else apart++;
-        }
-        assertTrue("some Terminals wear Home's Peek card at Home's rect", together > 0);
-        assertTrue("some Terminals wear a Peek card Home's rest does not draw there", apart > 0);
     }
     /**
      * While the cards stand apart with two keyboard cards, each keyboard view is one side's at

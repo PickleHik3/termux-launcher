@@ -23,6 +23,8 @@ Appearance editor's fields, a quick-reply or widget field:
 
 **Down by you is "away for now"**: a terminal tap (not a scroll) or a Wayland text field taking focus brings it back,
 and so does a pull-up on the peek card. There is no lock: nothing keeps it away from terminal taps.
+A tap that moves focus to another pane is not such a tap (decided 2026-12-17): it only focuses the pane, so you
+can switch panes with the keyboard down; the next tap, on the pane now focused, brings it back.
 
 ## Places
 

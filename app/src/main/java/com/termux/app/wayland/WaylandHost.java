@@ -54,11 +54,22 @@ public final class WaylandHost {
         void onSurfacePresented(long id, int token);
         /** The window's posted pixels became all opaque, or no longer are. */
         void onWindowOpaque(long id, boolean opaque);
+        /** The side, in view pixels, of the corner squares the window's posted pixels leave see-through. */
+        void onWindowClearCorner(long id, int px);
         /**
          * The window's first and last row are each one solid opaque colour ({@code 0xFFRRGGBB}) or
          * not (0): what a titlebar facing the row may wear. Told on a change only.
          */
         void onWindowEdgeRows(long id, int top, int bottom);
+        /** The window's own layer holds {@code bytes} of buffers now (0: it has none). */
+        void onLayerBytes(long id, long bytes);
+        /** The window's own layer could not be made or failed: its frames are on its view again. */
+        void onLayerLost(long id);
+        /**
+         * The pointer over the window should look like Android's pointer icon {@code icon} (a
+         * {@code PointerIcon.TYPE_*}, 0 for none), as the app under it asked. Told on a change only.
+         */
+        void onPointerIcon(long id, int icon);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -115,6 +126,14 @@ public final class WaylandHost {
     private static native void nativeStop();
     /** {@code token}: told back through {@link Listener#onSurfacePresented} after the first frame on it; 0 for none. */
     public static native void nativeSetSurface(long id, @Nullable Surface surface, int token);
+    /**
+     * Makes window {@code id}'s own layer under the SurfaceView {@code surface} and shows the window
+     * there ({@code token} told back through {@link Listener#onSurfacePresented} once its first
+     * frame is on it); null lets the layer go.
+     */
+    public static native void nativeSetLayer(long id, @Nullable Surface surface, int token);
+    /** Window {@code id}'s frames go to its view again; its layer keeps its last frame until let go. */
+    public static native void nativeUseView(long id);
     public static native void nativeConfigure(long id, int width, int height, float scale);
     /** The page slot a new full-page window gets, and its scale. */
     public static native void nativeSetPageSize(int width, int height, float scale);
@@ -143,6 +162,8 @@ public final class WaylandHost {
     public static native void nativeSetCopyLog(boolean on);
     /** Debug: write window id's shown pixels as a PNG to path (already checked). */
     public static native void nativeDumpWindow(long id, String path);
+    /** Debug: write the lent-frames check line of the newest window of appId to path (already checked). */
+    public static native void nativeLentCheck(String appId, String path);
 
     // Called from native code on the compositor thread.
 
@@ -285,6 +306,24 @@ public final class WaylandHost {
     }
 
     @Keep
+    static void onLayerBytes(long id, long bytes) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onLayerBytes(id, bytes);
+        });
+    }
+
+    @Keep
+    static void onLayerLost(long id) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onLayerLost(id);
+        });
+    }
+
+    @Keep
     static void onWindowOpaque(long id, boolean opaque) {
         final int generation = sGeneration;
         MAIN.post(() -> {
@@ -294,11 +333,29 @@ public final class WaylandHost {
     }
 
     @Keep
+    static void onWindowClearCorner(long id, int px) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onWindowClearCorner(id, px);
+        });
+    }
+
+    @Keep
     static void onWindowEdgeRows(long id, int top, int bottom) {
         final int generation = sGeneration;
         MAIN.post(() -> {
             Listener l = sListener;
             if (l != null && generation == sGeneration) l.onWindowEdgeRows(id, top, bottom);
+        });
+    }
+
+    @Keep
+    static void onPointerIcon(long id, int icon) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onPointerIcon(id, icon);
         });
     }
 

@@ -9,7 +9,9 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.shared.termux.TermuxConstants;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -203,9 +205,27 @@ public final class X11AppSettingsStore {
         return new TreeSet<>(load().keySet());
     }
 
-    /** Whether any of the four settings differs from what the display does. */
-    public boolean differsFromDisplay(@NonNull String appId) {
-        return load().containsKey(appId) || opacity(appId) != null || drawsInSoftware(appId) || hiddenInDrawer(appId);
+    /** One setting on an app's page that can differ from what the display does, in the page's order. */
+    public enum Setting { OPENS_IN, VIA_X11, GRAPHICS, TOUCH_MODE, SCALE, OPACITY, PASTE_SHORTCUT, HIDDEN }
+
+    /** Every setting of the app's own that differs from what the display does, in the page's order. */
+    @NonNull
+    public List<Setting> differing(@NonNull String appId) {
+        X11AppSettings.Overrides o = load().get(appId);
+        List<Setting> out = new ArrayList<>();
+        if (display(appId).value != null) out.add(Setting.OPENS_IN);
+        // Kept while the app opens in Single screen, but its row shows only while it opens in Windows.
+        if (viaX11(appId).value != null && LinuxAppDisplayRow.opensInWindows(context, this, appId,
+                !X11Apps.containerOf(appId).isEmpty())) {
+            out.add(Setting.VIA_X11);
+        }
+        if ((o != null && o.gpu != null) || drawsInSoftware(appId)) out.add(Setting.GRAPHICS);
+        if (o != null && o.touchMode != null) out.add(Setting.TOUCH_MODE);
+        if (o != null && o.scale != null) out.add(Setting.SCALE);
+        if (opacity(appId) != null) out.add(Setting.OPACITY);
+        if (o != null && o.pasteShortcut != null) out.add(Setting.PASTE_SHORTCUT);
+        if (hiddenInDrawer(appId)) out.add(Setting.HIDDEN);
+        return out;
     }
 
     @NonNull

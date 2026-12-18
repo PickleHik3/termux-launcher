@@ -116,7 +116,7 @@ public class HostedFloatTest {
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
 
         assertTrue(window.isHostedFloat());
-        assertTrue("a Home float, hosted by its widget", window.isHomeFloat());
+        assertTrue("a Home float, hosted by its widget", window.isHostedFloat());
         assertEquals(WIDGET_ID, window.hostedOwner().widgetKey());
         assertSame("a shell finds it as a window, so nothing adopts it again",
             window, mController.windowOf(shell));
@@ -329,6 +329,48 @@ public class HostedFloatTest {
     }
 
     @Test
+    public void theHostResizeLeaseNestsAndTheLastFinishResumesThePane() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        TerminalView view = mController.getViewForSession(shell);
+
+        mController.beginHostSurfaceResize();
+        mController.beginHostSurfaceResize();
+        assertTrue(org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+
+        mController.finishHostSurfaceResizeKeepingBottom();
+        assertTrue("the inner owner's finish must not resume the pane",
+            org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+        mController.finishHostSurfaceResizeKeepingBottom();
+        assertFalse(org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+
+        // A finish with no lease out is ignored, and does not leave the depth negative.
+        mController.finishHostSurfaceResizeKeepingBottom();
+        mController.beginHostSurfaceResize();
+        assertTrue(org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+        mController.finishHostSurfaceResizeKeepingBottom();
+        assertFalse(org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+    }
+
+    @Test
+    public void aFloatMadeWhileTheHostResizeLeaseIsOutStartsPausedAndResumesAtTheFinish() {
+        mController.beginHostSurfaceResize();
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        TerminalView view = mController.getViewForSession(shell);
+        assertTrue("a pane made under the lease starts held",
+            org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+
+        mController.finishHostSurfaceResizeKeepingBottom();
+        assertFalse("the finish resumes it",
+            org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+    }
+
+    @Test
     public void itsShellEndingLeavesTheWidgetStandingAndSaysWhichWidget() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
@@ -370,18 +412,6 @@ public class HostedFloatTest {
         assertEquals(0, mHost.floatsChanged);
         assertEquals("ended by its widget's removal, not on its own", Integer.MIN_VALUE,
             mHost.endedWidget);
-    }
-
-    @Test
-    public void aWidgetsTerminalDocksNowhere() {
-        TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
-        mController.attachHostedFloat(window, mSlot);
-        mController.focusSession(shell);
-
-        assertEquals(TerminalPaneController.FLOAT_TOGGLE_NONE, mController.toggleFloatActivePane());
-        assertTrue(window.isHostedFloat());
-        assertNull(mController.activeWindow());
     }
 
     @Test

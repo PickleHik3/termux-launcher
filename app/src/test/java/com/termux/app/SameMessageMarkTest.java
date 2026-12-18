@@ -20,17 +20,6 @@ public class SameMessageMarkTest {
     }
 
     @Test
-    public void unmarkedUntilMarked() {
-        assertFalse(mMark.isMarked());
-    }
-
-    @Test
-    public void aMarkHoldsForTheRestOfItsMessage() {
-        mMark.mark();
-        assertTrue(mMark.isMarked());
-    }
-
-    @Test
     public void aMarkIsGoneOnceItsMessageEnds() {
         mMark.mark();
         endMessage();

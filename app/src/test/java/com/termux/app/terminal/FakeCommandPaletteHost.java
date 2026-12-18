@@ -69,8 +69,13 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         return null;
     }
 
+    /** The in-app keyboard's space bar on screen; null while no keyboard is up. */
+    @Nullable Rect spaceBar;
+
     @Override public boolean inAppKeyboardSpaceBarRect(@NonNull Rect out) {
-        return false;
+        if (spaceBar == null) return false;
+        out.set(spaceBar);
+        return true;
     }
 
     @Override public boolean isInAppKeyboardEnabled() {
@@ -97,12 +102,9 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         sheetDismissals++;
     }
 
-    @NonNull @Override public TerminalSheetController terminalSheet() {
-        throw new AssertionError("no sheet plane behind the fake host");
-    }
-
-    @NonNull @Override public List<SessionBrowserModel.Session> sessionBrowserSessions() {
-        return Collections.emptyList();
+    @Override public void confirm(@NonNull String title, @NonNull String message,
+                                  @NonNull String confirmLabel, @NonNull Runnable onConfirm) {
+        throw new AssertionError("no confirm card behind the fake host");
     }
 
     @Nullable @Override public TerminalSession currentSession() {

@@ -41,7 +41,6 @@ public class PlaceLayoutStoreHomePageDockTest {
         store = routed(new PlaceLayoutStore(new TermuxAppSharedPreferences(app, prefs, null)));
         // Home's own dock, in Home's document (ADR 0020 §5): the flat page keys are never read.
         PlaceLayoutStore homeLayout = store.forVariant(LayoutVariant.HOME);
-        homeLayout.setDockStyle(DockStyle.PEEK_GLASS);
         homeLayout.setSearchField(false);
         homeLayout.setDrawerTile(false);
     }
@@ -53,8 +52,8 @@ public class PlaceLayoutStoreHomePageDockTest {
     @Test
     public void aHomePageWithItsOwnDockKeysReadsHomes() {
         PlaceLayoutStore page = home(1);
-        assertEquals(DockStyle.PEEK_GLASS, page.dockStyle());
-        assertEquals(DockStyle.PEEK_GLASS,
+        assertEquals(DockStyle.GLASS_TRAY, page.dockStyle());
+        assertEquals(DockStyle.GLASS_TRAY,
             store.homePageDockDesign(LayoutVariant.page(1, PageKind.HOME)));
         assertFalse(page.searchField());
         assertFalse(page.drawerTile());
@@ -65,7 +64,6 @@ public class PlaceLayoutStoreHomePageDockTest {
     @Test
     public void aWriteFromAHomePageLandsOnHomes() {
         PlaceLayoutStore page = home(1);
-        page.setDockStyle(DockStyle.GLASS_TRAY);
         page.setSearchField(true);
         page.setDrawerTile(true);
         page.setAzRowShown(PlaceOrientation.PORTRAIT, false);
@@ -78,17 +76,6 @@ public class PlaceLayoutStoreHomePageDockTest {
         assertFalse(home(2).azRowShown(PlaceOrientation.PORTRAIT));
         assertTrue("the Terminal reads the one dock (ADR 0023 §1)",
             store.forVariant(LayoutVariant.NORMAL).searchField());
-    }
-
-    @Test
-    public void aTerminalPageWearsTheOneDockHomeHolds() {
-        store.forVariant(LayoutVariant.NORMAL).setDockStyle(DockStyle.LENS_BEADS);
-        PlaceLayoutStore terminal = store.forVariant(LayoutVariant.page(3, PageKind.TERMINAL));
-        assertEquals("a design picked on the Terminal is Home's too", DockStyle.LENS_BEADS,
-            terminal.dockStyle());
-        terminal.setDockStyle(DockStyle.GLASS_TRAY);
-        assertEquals(DockStyle.GLASS_TRAY, store.forVariant(LayoutVariant.NORMAL).dockStyle());
-        assertEquals(DockStyle.GLASS_TRAY, store.forVariant(LayoutVariant.HOME).dockStyle());
     }
 
     /** Reads and writes of layout keys go where the store keeps them now: the documents (ADR 0020). */

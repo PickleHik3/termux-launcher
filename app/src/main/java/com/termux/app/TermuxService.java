@@ -1026,11 +1026,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             updateNotification();
     }
 
+    /** Where a tap on the session notification goes: the launcher as it is, nothing opened. */
+    @NonNull
+    public static PendingIntent tapIntent(@NonNull Context context) {
+        return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.SESSION.code(),
+            TermuxActivity.newInstance(context), PendingIntent.FLAG_IMMUTABLE);
+    }
+
     private Notification buildNotification() {
         Resources res = getResources();
-        // Set pending intent to be launched when notification is clicked
-        Intent notificationIntent = TermuxActivity.newInstance(this);
-        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, notificationIntent, PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent contentIntent = tapIntent(this);
 
 
         // Set notification text. Prefer the activity-reported session-list count: the raw shell

@@ -29,8 +29,8 @@ import com.termux.app.window.WindowLayers;
 /**
  * What floats off a pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
  * the pill's buttons (settings for an app that has them, minimise, maximise, float, close) or a
- * tab's Close pill. Real popup glass
- * ({@link PopupGlass}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
+ * tab's Close pill. Real popup glass held legible in every Look
+ * ({@link PopupGlass#trmxLook}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
  * the solid Tint card where there is no Live picture. One slab carries every button, so it takes
  * one Live slot. It goes on a tap anywhere else, Back, {@link #IDLE_MS} without a touch, or once a
  * button is used.

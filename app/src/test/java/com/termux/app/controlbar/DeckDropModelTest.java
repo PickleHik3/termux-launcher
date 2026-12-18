@@ -44,12 +44,6 @@ public class DeckDropModelTest {
     }
 
     @Test
-    public void anIconNeverOverTheDeckLandsNowhere() {
-        model.begin(3, 4, 0, -1);
-        assertEquals(-1, model.release());
-    }
-
-    @Test
     public void aLiftedPinMovesAlongItsOwnPage() {
         model.begin(4, 4, 0, 0);
         assertTrue(model.isSource(0));

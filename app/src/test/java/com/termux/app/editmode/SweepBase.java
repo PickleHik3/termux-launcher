@@ -201,6 +201,8 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.PANE_CORNERS, 12);
             keyedOthers.put(EditSession.Keyed.TITLE_BAR, "top");
             keyedOthers.put(EditSession.Keyed.WORKSPACES_PLACE, "below");
+            keyedOthers.put(EditSession.Keyed.FOLD_TABS, 1);
+            keyedOthers.put(EditSession.Keyed.FRAME_SINGLE_PANE, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.RIM_COLOUR, "accent");
             keyedOthers.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
             keyedOthers.put(EditSession.Keyed.CONTRAST, "default");
@@ -214,6 +216,7 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.IDLE_ANIMATIONS, 1);
             keyedOthers.put(EditSession.Keyed.IDLE_TEAR_RATE, "sometimes");
             keyedOthers.put(EditSession.Keyed.ADAPTIVE_LEGIBILITY, 0);
+            keyedOthers.put(EditSession.Keyed.FULL_SCREEN, 0);
             keyedOthers.put(EditSession.Keyed.KEYBOARD_HEIGHT, 100);
             keyedOthers.put(EditSession.Keyed.KEY_SPACING, 10);
             keyedOthers.put(EditSession.Keyed.KEY_CORNERS, -1);

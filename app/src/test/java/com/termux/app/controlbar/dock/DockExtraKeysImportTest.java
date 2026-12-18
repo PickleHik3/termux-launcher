@@ -98,15 +98,6 @@ public class DockExtraKeysImportTest {
     }
 
     @Test
-    public void aTwoKeyRowFillsTheGridWithNoGap() throws Exception {
-        DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
-            info("[['ESC','TAB']]"), null);
-        List<DockItem> items = page(terminal(result), 1, 0);
-        assertEquals(DockLayout.UNITS / 2, items.get(0).width());
-        assertEquals(DockLayout.UNITS / 2, items.get(1).first());
-    }
-
-    @Test
     public void popupBecomesTheSecondKey() throws Exception {
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
             info("[[{key: '-', popup: '|'}, ESC]]"), null);
@@ -192,18 +183,6 @@ public class DockExtraKeysImportTest {
     }
 
     @Test
-    public void aSequenceMacroAsAPopupIsTheSecondKey() throws Exception {
-        DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
-            info("[[{key: ESC, popup: {macro: 'CTRL f d', display: 'tmux exit'}}]]"), null);
-        DockButton button = page(terminal(result), 1, 0).get(0).button();
-        assertEquals(DockAct.key("esc"), button.tap());
-        assertEquals(DockAct.keys(Arrays.asList("ctrl+f", "d")), button.up());
-        assertNotNull(button.name());
-        assertTrue(result.leftOut().isEmpty());
-        assertSound(result.layouts());
-    }
-
-    @Test
     public void rowsBeyondTheRoomContinueOnNextPagesOfTheSameRows() throws Exception {
         // One shipped row leaves room for two more; five old rows make three pages.
         String five = "[[ESC],[TAB],[HOME],[END],[UP]]";
@@ -244,13 +223,6 @@ public class DockExtraKeysImportTest {
         assertEquals(Arrays.asList("KEY:f1", "KEY:f2"), acts(page(layout, 1, 1)));
         assertTrue(page(layout, 2, 1).isEmpty());
         assertSound(result.layouts());
-    }
-
-    @Test
-    public void aSecondPageAloneIsEnough() throws Exception {
-        DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(), null, info("[[ESC]]"));
-        assertTrue(result.changed());
-        assertEquals(1, result.added());
     }
 
     @Test

@@ -57,18 +57,6 @@ public class DockPlacementCaseTest {
     }
 
     @Test
-    public void theAzStripIsARowOfTheGridLikeAnyOther() {
-        DockLayout bare = DockTestHomes.home(true, false, false);
-        DockLayout strip = DockTestHomes.home(true, false, true);
-        for (boolean typing : new boolean[] {false, true}) {
-            assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(strip, typing));
-            assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(bare, typing));
-        }
-        DockLayout between = with(strip, 1, keys(DockRow.Show.ALWAYS, "esc"));
-        assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(between, false));
-    }
-
-    @Test
     public void aMovedBlockOrRemovedMarksStillStandOnTheGrid() {
         DockLayout home = DockTestHomes.home(true, false, false);
         // The place chip moved to the right end of the status row.

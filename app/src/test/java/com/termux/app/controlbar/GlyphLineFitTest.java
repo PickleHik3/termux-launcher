@@ -67,12 +67,6 @@ public class GlyphLineFitTest {
         assertFalse(fit.bare);
     }
 
-    /** The least size is the smallest a reading's number is drawn anywhere: the pane row's. */
-    @Test public void theLeastSizeIsThePaneRowsReadingSize() {
-        assertEquals(com.termux.app.statusbar.PaneRowPolicy.READING_SP,
-            BarType.READING_SP * GlyphLineFit.LEAST_SCALE, 1e-4f);
-    }
-
     /**
      * A larger font never takes a number away: the least size stays the pane row's at font scale
      * 1, so as the font grows the pair may shrink further before its number goes (pong 2026-12-11:

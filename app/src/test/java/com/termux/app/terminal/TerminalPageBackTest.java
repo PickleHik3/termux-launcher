@@ -130,7 +130,7 @@ public class TerminalPageBackTest {
         chain.setHomeDefault(() -> { home[0]++; return true; });
         TerminalPages windows = new TerminalPages(host);
         chain.putStops(7, windows);
-        host.active = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null));
+        host.active = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null), HostedOwner.workspacePane(1L));
         chain.landed(7, PageKind.TERMINAL);
         chain.applyFront();
         host.keyboardUp = true;

@@ -16,6 +16,8 @@
     <string name="overview_stack_saved_empty">No saved Workspaces</string>
     <string name="overview_stack_go_to">Go to %1$s</string>
     <string name="overview_stack_card">%1$s in %2$s</string>
+    <string name="overview_stack_close">Close</string>
+    <string name="overview_stack_trash_description">Drop here to close</string>
     <string name="overview_stack_move_to">Move to %1$s</string>
     <string name="pages_view_workspaces">Workspaces</string>
     <string name="pages_view_add_home_page">Add a page</string>

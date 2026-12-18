@@ -67,11 +67,6 @@ public class StatusPopoverPageTest {
         assertEquals(ReadingKind.WEATHER, StatusPopoverPage.settledTab(ReadingKind.WEATHER, false));
     }
 
-    @Test public void theTabsAreTheFourGlyphs() {
-        assertEquals(4, StatusPopoverPage.TABS.length);
-        for (ReadingKind tab : StatusPopoverPage.TABS) assertEquals(true, tab.isGlyph());
-    }
-
     @Test public void cpuShowsUseTemperatureCoresAndTopSpeedAndItsLastMinute() {
         ReadingDetails d = new ReadingDetails();
         d.onStats(stats(), 4000L);

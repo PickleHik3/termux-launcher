@@ -23,7 +23,8 @@ import com.termux.R;
  *
  * <p>It draws the Wallpaper tint whole ({@link GroundStripView#drawUnder}), windows included, so
  * it belongs on glass that stands over the page, never on a surface inside a Workspace window:
- * what is behind a pane is the panes' own look's to decide.</p>
+ * what is behind a pane is the panes' own look's to decide. Base chrome in the Floating style lays
+ * none of a Workspace's tint ({@link #setChrome}).</p>
  *
  * <p>Every draw reads the strip's bands where the glass stands now, over its bounds; the strip
  * redraws its riders when the bands move ({@link GroundStripView#addRider}). Allocates nothing in
@@ -44,12 +45,35 @@ public final class GroundUnderGlass extends Drawable {
     @NonNull private final String mTag;
     @Nullable private GroundStripView mStrip;
     private boolean mCarried;
+    /** Base chrome in the Floating style: it lays no Workspace tint ({@link #setChrome}). */
+    private boolean mChrome;
     private int mAlpha = 255;
+    /** {@link #setOwnBlurDp}. */
+    private int mOwnBlurDp;
+    /** {@link #setFrameBends}: the Blur of the frame that bends under it, dp; -1 for none. */
+    private int mBendingFrameBlurDp = -1;
 
     /** A glass that is {@code host} itself, or its overlay: the bars and the dock's backdrop. */
     public GroundUnderGlass(@NonNull View host, @NonNull String tag) {
         mFixedHost = host;
         mTag = tag;
+    }
+
+    /**
+     * A ground laid in {@code host}'s overlay, over what the view draws (a stored frost), kept to
+     * its bounds as it lays out, and riding the strip. Made once per view, by its owner; null
+     * while the gate is off.
+     */
+    @Nullable
+    public static GroundUnderGlass onOverlay(@NonNull View host, @NonNull String tag) {
+        if (!GlassGround.ON) return null;
+        GroundUnderGlass ground = new GroundUnderGlass(host, tag);
+        host.getOverlay().add(ground);
+        ground.setBounds(0, 0, host.getWidth(), host.getHeight());
+        host.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+            ground.setBounds(0, 0, r - l, b - t));
+        ground.attach();
+        return ground;
     }
 
     /** A layer of a glass stack: its view is the one its callbacks lead to. */
@@ -130,6 +154,40 @@ public final class GroundUnderGlass extends Drawable {
         if (mStrip != null) mStrip.removeRider(this);
     }
 
+    /**
+     * Whether this glass is base chrome in the Floating style (the Dock, the top bar, the fold
+     * pills, the keyboard), a hole in the Workspaces' tint as the windows are
+     * ({@link WorkspaceGround#chromeAlpha}).
+     */
+    public void setChrome(boolean chrome) {
+        if (chrome == mChrome) return;
+        mChrome = chrome;
+        redraw();
+    }
+
+    /**
+     * The Blur of the glass's own frost, dp: a bare window's glass no less blurred is drawn under
+     * the ground in its place, so the glass sees through the window (spec bare-window-glass).
+     */
+    public void setOwnBlurDp(int blurDp) {
+        if (blurDp == mOwnBlurDp) return;
+        mOwnBlurDp = blurDp;
+        redraw();
+    }
+
+    /**
+     * The glass's own frame bends ({@link SharedFrameDrawable#refracts}) and is taken at
+     * {@code frameBlurDp}; -1 when it does not. The bend, edge and rim are drawn in that frame,
+     * under this ground: over a bare window whose glass is no blurrier than the frame, the ground
+     * lays that glass's tint only, never its picture over them.
+     */
+    public void setFrameBends(int frameBlurDp) {
+        int blur = Math.max(-1, frameBlurDp);
+        if (blur == mBendingFrameBlurDp) return;
+        mBendingFrameBlurDp = blur;
+        redraw();
+    }
+
     /** The glass's picture already holds the strip (a Live recording): draw nothing more. */
     public void setCarried(boolean carried) {
         if (carried == mCarried) return;
@@ -147,7 +205,7 @@ public final class GroundUnderGlass extends Drawable {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
         strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
-            mAlpha);
+            mAlpha, mChrome, mOwnBlurDp, mBendingFrameBlurDp);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */

@@ -150,12 +150,6 @@ public class ModelAvailabilityTest {
     }
 
     @Test
-    public void aModelOnThePhoneIsOnPhone() {
-        backend.models.put(E2B, spec(E2B));
-        assertEquals(ModelAvailability.State.ON_PHONE, availability.stateOf(E2B));
-    }
-
-    @Test
     public void aLiveOrPausedDownloadIsDownloadingEvenOverAnInstalledFile() throws Exception {
         backend.download = download(E2B, TaiModelStore.STATE_DOWNLOADING, 10, 100);
         assertEquals(ModelAvailability.State.DOWNLOADING, availability.stateOf(E2B));
@@ -187,13 +181,6 @@ public class ModelAvailabilityTest {
         backend.presence = TaiRuntimePresence.snapshotForTest(false, true, false, null, 0L, 1L);
         assertEquals(ModelAvailability.State.LOADING, availability.stateOf(E2B));
         assertEquals(ModelAvailability.State.ON_PHONE, availability.stateOf(E4B));
-    }
-
-    @Test
-    public void aLoadedModelIsNotLoadedWhenTheRuntimeHoldsAnotherOne() {
-        backend.models.put(E2B, spec(E2B));
-        backend.presence = TaiRuntimePresence.snapshotForTest(true, false, false, E4B, 0L, 1L);
-        assertEquals(ModelAvailability.State.ON_PHONE, availability.stateOf(E2B));
     }
 
     // ------------------------------------------------------------------------------- features

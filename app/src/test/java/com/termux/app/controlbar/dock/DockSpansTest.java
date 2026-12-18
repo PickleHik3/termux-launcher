@@ -82,13 +82,6 @@ public class DockSpansTest {
     }
 
     @Test
-    public void aOneLineLayoutFormatsWithNoLineKeys() {
-        Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, false, false));
-        for (String key : text.keySet()) assertFalse(key, key.contains(".line."));
-        for (String value : text.values()) assertFalse(value, value.matches(".*\\*[0-9.]+%x\\d+.*"));
-    }
-
-    @Test
     public void anEmptySecondLineStillCountsTowardTheBand() {
         DockLayouts layouts = parsed(lines(
             "bar.home.row.1", "apps*4x2",

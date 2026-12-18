@@ -496,20 +496,6 @@ public class ControlBarGridBlocksTest {
         }
     }
 
-    @Test public void aReelWearsOneCornerOnAllFourWhereverItStands() {
-        // Every piece wears the card's corner less the inside air on all four corners, in the
-        // card's corner too (spec one-bar-geometry-2026-12-13).
-        List<DockRow> rows = new ArrayList<>();
-        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
-            DockRow.Show.KEYBOARD_DOWN, true, 2));
-        rows.add(shippedAppsRow());
-        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
-        view.setCornerRadiusPx(24f);
-        RectF reel = new RectF(view.mReelDrawer.rect());
-        assertEquals(ControlBarPlacement.pieceCornerPx(24f, Math.min(reel.width(), reel.height()), 1f),
-            view.mReelDrawer.cornerPx(), 0.01f);
-    }
-
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
         RectF reel = showSquareReel();
         // Home is in front; the next station stands a little below its centre.

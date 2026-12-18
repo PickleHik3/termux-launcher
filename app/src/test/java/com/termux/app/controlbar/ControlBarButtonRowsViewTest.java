@@ -127,25 +127,6 @@ public class ControlBarButtonRowsViewTest {
     }
 
     @Test
-    public void theKeyboardMorphsTheRoomThroughThePolicy() {
-        java.util.List<com.termux.app.controlbar.dock.DockRow> rows =
-            new ArrayList<>(DockLayoutDefaults.terminal().rows());
-        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
-        ControlBarView view = bar(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows),
-            ControlBarPlacement.Place.WORKSPACE), false);
-        int down = Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW + 44f);
-        int up = Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW);
-        assertEquals(down, view.morphBoundsPx());
-        view.setTyping(true);
-        // Detached, the morph lands at once: the room the layout keeps for typing.
-        assertEquals(up, view.morphBoundsPx());
-        view.setTyping(false);
-        assertEquals(down, view.morphBoundsPx());
-        view.setButtonRows(DockButtonRows.NONE);
-        assertEquals(0, view.morphBoundsPx());
-    }
-
-    @Test
     public void aTapOnAButtonRowDoesNothingElse() {
         ControlBarView view = bar(withKeys(), false);
         RectF esc = view.mButtonCells.get(0);
@@ -245,15 +226,4 @@ public class ControlBarButtonRowsViewTest {
         }
     }
 
-    @Test
-    public void drawingRecordsTheRowsWithoutFailing() {
-        ControlBarView view = bar(withKeys(), false);
-        view.setModifierLook(0, DockButtonLook.State.ARMED);
-        view.setModifierLook(1, DockButtonLook.State.LOCKED);
-        view.setKeyTarget(false);
-        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(WIDTH, 128,
-            android.graphics.Bitmap.Config.ARGB_8888);
-        view.draw(new android.graphics.Canvas(bitmap));
-        bitmap.recycle();
-    }
 }

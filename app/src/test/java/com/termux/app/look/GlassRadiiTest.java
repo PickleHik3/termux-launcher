@@ -27,12 +27,12 @@ public class GlassRadiiTest {
                 Set<Integer> wanted = GlassRadii.wanted(look);
                 assertTrue(id, wanted.contains(0));
                 for (TrmxSurface surface : TrmxSurface.values())
-                    assertTrue(id + " " + surface,
-                        wanted.contains(TrmxGlass.resolve(surface, look).blurDp));
-                assertTrue(id + " float", wanted.contains(TrmxGlass.floatBlurDp(look)));
+                    for (TrmxGlass.Stand stand : TrmxGlass.Stand.values())
+                        assertTrue(id + " " + surface + " " + stand,
+                            wanted.contains(TrmxGlass.resolve(surface, stand, look).blurDp));
                 assertTrue(id + " drawer", wanted.contains(TrmxGlass.resolveFloored(look).blurDp));
                 assertTrue(id + " editor",
-                    wanted.contains(TrmxGlass.resolveEditFloored(look).blurDp));
+                    wanted.contains(TrmxGlass.resolveEditor(look).blurDp));
             }
         }
     }

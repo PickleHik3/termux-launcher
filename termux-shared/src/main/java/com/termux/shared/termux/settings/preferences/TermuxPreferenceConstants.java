@@ -1758,6 +1758,16 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_WINDOWS_TITLE_BAR = "terl_windows_title_bar";
         public static final String TRMX_WINDOWS_TITLE_BAR_TOP = "top";
         public static final String TRMX_WINDOWS_TITLE_BAR_BOTTOM = "bottom";
+        /** No title bars at all: keys and Overview move, tab and close panes. */
+        public static final String TRMX_WINDOWS_TITLE_BAR_OFF = "off";
+        /**
+         * Whether a window of one tile keeps the frame and title bar a split wears. Off (the
+         * default) leaves it bare, edge to edge; existing installs are pinned on ({@code PaneLookPin}).
+         */
+        public static final String KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE = "terl_windows_frame_single_pane";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE = false;
+        /** Set once an existing install has Frame a single pane pinned on, as it looked before. */
+        public static final String KEY_TRMX_FRAME_SINGLE_PANE_PINNED = "terl_frame_single_pane_pinned";
         public static final String DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR = TRMX_WINDOWS_TITLE_BAR_TOP;
         /** Set once an existing install has its Gap and window Corners pinned to what it wore. */
         public static final String KEY_TRMX_WINDOW_LOOK_PINNED = "terl_window_look_pinned";
@@ -1803,14 +1813,15 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_TRMX_WORKSPACES_PLACE = TRMX_WORKSPACES_PLACE_BELOW;
 
         /**
-         * Under the Trmx desktop, whether the other windows of a tiled Workspace fold into tabs while
-         * the keyboard is up (#487, {@code windows.keyboard}); off shortens every window instead.
+         * Under the Trmx desktop, Fold panes into tabs (#487, {@code windows.keyboard}): the pane in
+         * front takes the room and every other pane waits as a capsule above the Dock, with the
+         * keyboard up or down; off, panes stand as laid out (the keyboard shortens them). Off for
+         * everyone: the switch once folded only with the keyboard up, under
+         * {@code terl_windows_fold_tabs} (on by default), and a new key turns it off once on every
+         * install (spec dock-folders-workspace-view-2026-12-16).
          */
-        public static final String KEY_TRMX_WINDOWS_FOLD_TABS = "terl_windows_fold_tabs";
-        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS = true;
-        /** The key before the switch held {@code stay} or {@code fold}; read once, for {@code stay}. */
-        public static final String KEY_TRMX_WINDOWS_KEYBOARD_LEGACY = "terl_windows_keyboard";
-        public static final String TRMX_WINDOWS_KEYBOARD_LEGACY_STAY = "stay";
+        public static final String KEY_TRMX_WINDOWS_FOLD_TABS = "terl_windows_fold_mode";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS = false;
 
         /**
          * Under the Trmx desktop, the tools the control bar's bottom row holds for Home, a

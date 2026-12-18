@@ -94,6 +94,9 @@ public final class EditModeControls {
         // Form shapes both bars and the keyboard, so it stands on Global beside Corners and Margin.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), global,
             "dock.style", R.string.dock_things_form));
+        // Full screen: Android's bars hidden, under Shape after Form.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FULL_SCREEN), global,
+            null, R.string.edit_mode_full_screen));
         list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
@@ -130,21 +133,26 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));
-        // Workspace: the Pane tab, then the Terminal tab. The rim is always drawn: Rim colour has
-        // no switch (its alpha is the opacity).
+        // Workspace: the Look tab (its Opacity and Blur are listed with the surfaces' own above),
+        // the Shape tab, then the Terminal tab. The rim is always drawn: Rim colour has no switch
+        // (its alpha is the opacity).
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
             "windows.rim_colour", R.string.edit_mode_rim_colour));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), win,
-            "windows.tile_gap", R.string.edit_mode_gap));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS), win,
-            "windows.corners", R.string.edit_mode_corners));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
-            "windows.title_bar", R.string.edit_mode_title_bar));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
-            "workspaces.place", R.string.edit_mode_workspaces_place));
         list.add(new Control(EditSession.Setting.DIM, win, null, R.string.edit_mode_dim));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), win,
             "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS), win,
+            "windows.corners", R.string.edit_mode_corners));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), win,
+            "windows.tile_gap", R.string.edit_mode_gap));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
+            "windows.title_bar", R.string.edit_mode_title_bar));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FRAME_SINGLE_PANE), win,
+            "windows.frame_single_pane", R.string.edit_mode_frame_single_pane));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
+            "workspaces.place", R.string.edit_mode_workspaces_place));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), win,
+            "windows.keyboard", R.string.edit_mode_fold_tabs));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,
             R.string.edit_mode_font));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_TRAIL), win, null,

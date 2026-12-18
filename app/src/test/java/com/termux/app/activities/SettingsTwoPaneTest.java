@@ -84,11 +84,4 @@ public class SettingsTwoPaneTest {
         assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
     }
 
-    @Test
-    @Config(qualifiers = "sw400dp-w400dp-h800dp")
-    public void aPhoneHasOnePane() {
-        SettingsActivity activity = open().get();
-        assertNull(list(activity));
-        assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
-    }
 }

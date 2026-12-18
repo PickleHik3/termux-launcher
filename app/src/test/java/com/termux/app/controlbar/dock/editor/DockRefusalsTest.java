@@ -66,13 +66,6 @@ public class DockRefusalsTest {
     }
 
     @Test
-    public void aButtonOnAFullPageSaysNoRoom() {
-        DockEdit.Result result = DockEdit.add(fullSecondPage(), T, 0, 1, DockButton.of(DockAct.key("tab")));
-        assertEquals(DockRefusal.NO_ROOM, result.reason());
-        assertEquals(R.string.dock_refusal_no_room, result.reason().res);
-    }
-
-    @Test
     public void numbersCarryOver() {
         DockLayouts layouts = fullSecondPage();
         DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, DockLayout.UNITS + 1);

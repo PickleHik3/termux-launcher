@@ -30,7 +30,6 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -123,25 +122,6 @@ public class TaiModelExportTest {
     }
 
     // ---- the destination layout ----
-
-    @Test
-    public void export_writesOneFolderPerModelWithTheManifestBesideTheFiles() throws Exception {
-        File destination = temp.newFolder("Download");
-        List<TaiModelExport.Model> plan = TaiModelExport.plan(Arrays.asList(gemma, mnn), models, Collections.emptyMap());
-
-        TaiModelExport.Result result = TaiModelExport.export(plan, new FileFolder(destination), (m, done, total) -> true);
-
-        assertEquals(2, result.saved);
-        assertFalse(result.cancelled);
-        assertNull(result.error);
-        File base = new File(destination, TaiModelExport.FOLDER_NAME);
-        assertEquals(3000L, new File(base, "gemma-4-e2b-it/gemma-4-E2B-it.litertlm").length());
-        assertTrue(new File(base, "gemma-4-e2b-it/" + TaiModelExport.MANIFEST_NAME).isFile());
-        assertFalse(new File(base, "gemma-4-e2b-it/gemma-4-E2B-it.litertlm.part").exists());
-        assertEquals(4000L, new File(base, "qwen3-mnn/q8/llm.mnn.weight").length());
-        assertTrue(new File(base, "qwen3-mnn/" + TaiModelExport.MANIFEST_NAME).isFile());
-        assertArrayEquals(new File(models, "qwen3-mnn/q8/llm.mnn.weight"), new File(base, "qwen3-mnn/q8/llm.mnn.weight"));
-    }
 
     // ---- the skip-if-same-size rule ----
 

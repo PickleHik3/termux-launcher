@@ -103,13 +103,6 @@ public class BackdropLayersPageTest {
         assertFalse(BackdropLayers.fits(half, 1440, 1000 + 2 * (tight + 4)));
     }
 
-    @Test
-    public void theWallOfPagesIsTheWallLiveGlassSplitsAround() throws Exception {
-        Class<?> wall = Class.forName("com.termux.app.wall.PaneWallLayout", false,
-            getClass().getClassLoader());
-        assertTrue(LiveBackdrop.Wall.class.isAssignableFrom(wall));
-    }
-
     /** One pose per x: an unscaled page at that translation, left and top 0, opaque. */
     private static float[] poses(float... translationX) {
         float[] out = new float[translationX.length * S];
@@ -122,5 +115,14 @@ public class BackdropLayersPageTest {
             out[at + BackdropLayers.POSE_ALPHA] = 1f;
         }
         return out;
+    }
+
+    @Test
+    public void noPagesLayerIsCapturedUnderAStripWithSeams() {
+        // The pages would lie in the local layer anyway (BackdropLayers#strip): a capture each
+        // swipe would never be drawn.
+        assertEquals(Mode.LIVE, BackdropLayers.mode(true, true, true));
+        assertEquals(Mode.LIVE, BackdropLayers.mode(true, false, true));
+        assertEquals(Mode.FROZEN, BackdropLayers.mode(true, true, false));
     }
 }

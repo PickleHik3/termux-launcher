@@ -102,9 +102,11 @@ final class WindowPipDrawer {
             ControlBarRows.Mark mark = rows.marks.get(first + i);
             float start = stripStart + strip.cellStart(i);
             float end = stripStart + strip.cellEnd(i);
-            // A tab's picture stands in a pip's square at its start; its words take the rest.
+            // A tab's picture stands in a pip's square near its start, clear of the lit fill's
+            // edge by the tab's own air; its words take the rest.
             float pipEnd = tab ? Math.min(end, start + height) : end;
-            WindowPips.disc(start, pipEnd, top, height, density, mEdges);
+            if (tab) WindowPips.tabDisc(start, end, top, height, density, mEdges);
+            else WindowPips.disc(start, pipEnd, top, height, density, mEdges);
             set(mDisc, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
             float scale = WindowPips.scale(pipEnd - start, height, density);
             boolean carriedHere = mark.target == carried;
@@ -120,15 +122,15 @@ final class WindowPipDrawer {
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
             TileMiniature picture = mark.picture;
             if (picture == null || mark.tile < 0 || picture.alone()) {
-                mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, WindowPips.GLYPH_DP * density * scale, ink);
+                mTools.drawIcon(canvas, glyphOf(mark), mDisc, WindowPips.GLYPH_DP * density * scale, ink);
             } else {
                 WindowPips.miniatureBox(mDisc.centerX(), mDisc.centerY(), scale, density, mBox);
                 drawMiniature(canvas, picture, mark.tile, scale, ink, ink);
             }
             if (tab && mark.label != null) {
-                float left = mDisc.right + LABEL_GAP_DP * density;
-                drawLabel(canvas, i, mark.label, left, end - LABEL_END_DP * density, top + height / 2f, ink,
-                    Paint.Align.LEFT);
+                float left = WindowPips.tabWordsStart(start, end, top, height, density);
+                drawLabel(canvas, i, mark.label, left, WindowPips.tabWordsEnd(start, end, top, height, density),
+                    top + height / 2f, ink, Paint.Align.LEFT);
             }
             if (PaneMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }
@@ -168,7 +170,6 @@ final class WindowPipDrawer {
     float tabWantPx(@Nullable String label, float bandPx) {
         float density = mKit.density;
         float height = PageSegments.heightPx(bandPx, density);
-        WindowPips.disc(0f, height, 0f, height, density, mEdges);
         if (label == null || label.isEmpty()) return 0f;
         Paint text = mKit.text;
         float size = text.getTextSize();
@@ -178,12 +179,35 @@ final class WindowPipDrawer {
         float words = (float) Math.ceil(text.measureText(label));
         text.setTypeface(face);
         text.setTextSize(size);
-        return mEdges[2] + (LABEL_GAP_DP + LABEL_END_DP) * density + words;
+        return WindowPips.tabWantPx(words, height, density);
     }
 
-    /** Between a tab's picture and its words, and after the words, dp. */
-    private static final float LABEL_GAP_DP = 2f;
-    private static final float LABEL_END_DP = 8f;
+    /**
+     * Each shown pane's own icon (a Linux app's), by the pane a mark targets; a mark without one
+     * wears its kind's glyph. Set by the view when the rows or the icons change, never per frame.
+     */
+    @NonNull private java.util.Map<Long, Drawable> mPaneIcons = java.util.Collections.emptyMap();
+
+    /** The panes' own icons now worn, by pane. */
+    @NonNull
+    java.util.Map<Long, Drawable> paneIcons() {
+        return mPaneIcons;
+    }
+
+    /** The panes' own icons as they now stand; whether any changed. */
+    boolean setPaneIcons(@NonNull java.util.Map<Long, Drawable> icons) {
+        if (icons.equals(mPaneIcons)) return false;
+        mPaneIcons = icons;
+        return true;
+    }
+
+    /** The glyph a window of one pane wears: its pane's own icon, else its kind's. */
+    @Nullable
+    private Drawable glyphOf(@NonNull ControlBarRows.Mark mark) {
+        Drawable own = mPaneIcons.isEmpty() ? null : mPaneIcons.get(mark.target);
+        return own != null ? own : mKindIcons.get(mark.kind);
+    }
+
     /** Around a card's miniature and between it and its words, dp. */
     private static final float CARD_PAD_DP = 5f;
     /** A card's miniature is never taller than this, dp. */
@@ -237,7 +261,7 @@ final class WindowPipDrawer {
                 mScratch.set(mDisc.left + stroke / 2f, mDisc.top + stroke / 2f, mDisc.right - stroke / 2f, mDisc.bottom - stroke / 2f);
                 canvas.drawRoundRect(mScratch, corner, corner, mFill);
                 mFill.setStyle(Paint.Style.FILL);
-                mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, Math.min(boxHeight * 0.6f, WindowPips.GLYPH_DP * density * 1.4f),
+                mTools.drawIcon(canvas, glyphOf(mark), mDisc, Math.min(boxHeight * 0.6f, WindowPips.GLYPH_DP * density * 1.4f),
                     mark.lit ? WindowPips.onAccent(mKit.accent) : ink);
             } else {
                 drawMiniature(canvas, picture, mark.tile, Math.min(scale, CARD_MOST_LINE_SCALE), ink, own);

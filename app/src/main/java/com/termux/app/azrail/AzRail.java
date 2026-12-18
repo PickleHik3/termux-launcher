@@ -41,6 +41,14 @@ public final class AzRail {
 
         int ink();
 
+        /**
+         * The ink for the letters and names on {@code panel}'s glass, where it stands: the glass is
+         * clear, so it follows what shows through. {@link #ink} until told.
+         */
+        default int inkAt(@NonNull View panel) {
+            return ink();
+        }
+
         int accent();
 
         /** Puts the bar's search away when it is open (raising the rail takes its place). */

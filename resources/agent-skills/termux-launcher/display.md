@@ -14,10 +14,13 @@ launcherctl launch <name>       # see launcherctl.md
 
 ## Opening a Linux (X11) app
 
-The launcher has an embedded X11 display (no separate Termux:X11 app needed). Two ways in:
+The launcher has an embedded X11 display (no separate Termux:X11 app needed). The drawer's Linux
+apps are the ones to open by id:
 
 ```sh
-launcherctl launch gimp                     # starts the display if it was off, switches to it
+launcherctl linux-apps | cut -f1,2          # id and name of every Linux app the drawer shows
+launcherctl linux-app open distro:arch:firefox   # as a tap in the drawer, on the display the user chose
+launcherctl launch gimp                     # or by name, like an Android app
 ```
 
 or by hand:
@@ -28,17 +31,22 @@ export DISPLAY=:0
 gimp &
 ```
 
-`launcherctl launch <query>` matches a Linux app on the display the same way it matches an
-Android one, and starts the display first if needed; this is the route to prefer since it also
-switches the user to the Display place.
+`linux-app open` prints `opened ID` once the launch is handed over; it does not wait for a window.
+It exits 1 with a one-line reason when the id is unknown or Linux apps are unavailable (the
+launcher's Home has to have been shown since it started). `launcherctl launch <query>` matches a
+Linux app the same way it matches an Android one.
 
 ## GPU acceleration
 
 ```sh
 launcherctl x11 gpu           # which acceleration row fits this phone, JSON
 launcherctl x11 gpu --env     # same, as KEY=value lines
+launcherctl x11 gpu --table   # the profiles the graphics benchmark tries
 eval "$(launcherctl x11 gpu --env)"
 ```
+
+The environment a Linux app gets (display, sound, graphics) is listed in
+`docs/Linux_Environment.md`; whole desktops are in `docs/Desktops.md`.
 
 Or let it self-test: `termux-x11-gpu-setup`.
 
@@ -54,4 +62,5 @@ launcherctl keyboard hide --hold     # keep it down while a full-screen program 
 
 - No screenshot of the display or of anything else; you cannot verify what it looks like.
 - No clipboard read from an X11 app beyond the same OSC 52 rules as the terminal.
-- No layout/theme control routes — those are user settings, not something `launcherctl` exposes.
+- Settings, the look and layouts can be changed (`launcherctl.md` → *Settings, the look and
+  layouts*), but only when the user asks.

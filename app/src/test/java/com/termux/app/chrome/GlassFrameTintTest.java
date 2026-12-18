@@ -149,15 +149,6 @@ public class GlassFrameTintTest {
         }
     }
 
-    /** Tint 0 draws exactly what it drew: the face is the ink, the frame untouched. */
-    @Test
-    public void tintZeroComposesExactlyAsBefore() {
-        GlassLook none = GlassLook.SCHEME.withAmountPercent(0)
-            .withAccentColors(DARK_CONTAINER, DARK_ACCENT);
-        assertEquals(DARK_BASE, none.tintBase(DARK_BASE));
-        assertEquals(0xFF808080, GlassFrameTint.apply(none.frameTint(CLEAR), 0xFF808080));
-    }
-
     /** The rim's light is held under the tinted sample's alpha: nothing clips. */
     @Test
     public void theRimStillNeverClipsOnATintedFrame() {

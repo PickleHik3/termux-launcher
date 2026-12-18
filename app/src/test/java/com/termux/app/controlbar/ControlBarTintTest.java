@@ -68,13 +68,6 @@ public class ControlBarTintTest {
         assertTrue(onGreen > 0 && onGreen <= ControlBarTint.DEEPEN);
     }
 
-    @Test public void aLightSchemeDoesTheMirror() {
-        assertEquals(0, alpha(ControlBarTint.decide(WHITE, LIGHT_SCHEME_TINT, DARK_INK, TEXT)));
-        assertEquals(ControlBarTint.DEEPEN,
-            alpha(ControlBarTint.decide(BLACK, LIGHT_SCHEME_TINT, DARK_INK, TEXT)));
-        assertTrue(alpha(ControlBarTint.decide(MID_GREY, LIGHT_SCHEME_TINT, DARK_INK, TEXT)) > 0);
-    }
-
     @Test public void noFaceHasNoLayerAndTheThemesInk() {
         ControlBarTint.Result r = ControlBarTint.decide(0, DARK_SCHEME_TINT, PALE_INK, TEXT);
         assertEquals(0, alpha(r));

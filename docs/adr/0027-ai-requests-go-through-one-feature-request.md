@@ -79,20 +79,6 @@ remote request is cancelled by closing its connection.
   from a person.
 - An HTTP request that names no Feature is served as the Assistant Feature, with the Default model.
 
-## Considered options
-
-- **Build Feature request first, rework the seams under it later**: rejected. It would be written
-  against today's TaiManager and then rewired twice.
-- **"Loaded" read over IPC**: rejected. Model availability would then depend on the runtime seam
-  and wake the runtime just to read status.
-- **Remote as a `TaiRuntime` adapter in `:tai_runtime`**: rejected. Remote calls do not wake the
-  native process (remote provider design §4.2).
-- **Every op typed at once**: rejected. Feature request needs only generation and residency.
-- **Any request that names a Feature jumps the queue**: rejected. Any program could tag itself to
-  skip the queue.
-- **A separate Feature for untagged HTTP requests**: rejected. It would add one more picker for
-  little gain.
-
 ## Consequences
 
 - Front ends stop parsing OpenAI JSON; the Assistant's status line reads its stage from events.

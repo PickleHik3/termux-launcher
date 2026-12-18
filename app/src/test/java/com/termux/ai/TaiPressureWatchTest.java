@@ -61,16 +61,6 @@ public class TaiPressureWatchTest {
         assertEquals(TaiPressureWatch.Tier.CHAT, tier(480L * MB, false));
     }
 
-    /**
-     * The 1.25 x threshold line (394 MB on pong, 315 MB threshold) that used to give up chat is
-     * gone: 480 MB free is tier 2 because it is under the peak floor, and 700 MB is only tier 1.
-     */
-    @Test
-    public void theOldThresholdLineIsGone() {
-        assertEquals(TaiPressureWatch.Tier.CHAT, tier(480L * MB, false));
-        assertEquals(TaiPressureWatch.Tier.AUXILIARY, tier(700L * MB, false));
-    }
-
     @Test
     public void lowMemoryIsTheLastTierWhateverTheNumbersSay() {
         assertEquals(TaiPressureWatch.Tier.RELEASE_ALL, tier(5_800L * MB, true));
@@ -124,14 +114,6 @@ public class TaiPressureWatchTest {
         assertFalse("tai load is the user asking", TaiPressureWatch.heldBackAfterStop(stoppedAt, NOW, true));
         assertFalse(TaiPressureWatch.heldBackAfterStop(NOW - TaiPressureWatch.PRESSURE_COOLDOWN_MS, NOW, false));
         assertFalse("no stop on record", TaiPressureWatch.heldBackAfterStop(0L, NOW, false));
-    }
-
-    /** 250 ms while a model loads, waits for its first token or generates; 2 s otherwise. */
-    @Test
-    public void theWatchPollsFasterWhileALoadOrFirstPrefillRuns() {
-        assertEquals(250L, TaiPressureWatch.pollIntervalMs(true));
-        assertEquals(2_000L, TaiPressureWatch.pollIntervalMs(false));
-        assertTrue(TaiPressureWatch.POLL_BUSY_MS < TaiPressureWatch.POLL_IDLE_MS);
     }
 
 

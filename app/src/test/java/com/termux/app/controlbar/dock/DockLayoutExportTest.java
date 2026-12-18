@@ -78,6 +78,23 @@ public class DockLayoutExportTest {
         assertTrue(DockLayoutText.parse(all).layouts().of(DockLayoutKind.TERMINAL).steady());
     }
 
+    /** A switched-off Reflection or Outline survives the paste: its off line is not undone by a default after it. */
+    @Test
+    public void theLookLinesSayOffOnlyWhenOffAndTakeAReadersOffAwayWhenOn() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
+        String on = DockLayoutExport.lines(shipped, DockLayoutKind.TERMINAL);
+        assertTrue(on.contains("bar.terminal.reflection = default"));
+        assertTrue(on.contains("bar.terminal.outline = default"));
+        DockLayouts bare = shipped.with(DockLayoutKind.TERMINAL,
+            shipped.of(DockLayoutKind.TERMINAL).withLook(PinnedLook.of(false, false)));
+        String off = DockLayoutExport.lines(bare, DockLayoutKind.TERMINAL);
+        assertFalse(off.contains("bar.terminal.reflection = default"));
+        assertFalse(off.contains("bar.terminal.outline = default"));
+        Map<String, String> all = new LinkedHashMap<>();
+        for (DockLayoutKind kind : DockLayoutKind.values()) all.putAll(parseLines(DockLayoutExport.lines(bare, kind)));
+        assertEquals(PinnedLook.of(false, false), DockLayoutText.parse(all).layouts().of(DockLayoutKind.TERMINAL).look());
+    }
+
     @Test
     public void whatIsExportedReadsBackAsTheSameLayout() {
         DockLayouts layouts = DockLayoutDefaults.shipped(true, true, true);

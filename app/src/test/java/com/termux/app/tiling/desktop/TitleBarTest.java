@@ -2,6 +2,7 @@ package com.termux.app.tiling.desktop;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -130,6 +131,42 @@ public class TitleBarTest {
         TitleBar.Box buttons = TitleBar.buttons(400f, bar, pill, D, true);
         assertEquals(bar.top - TitleBar.FLOAT_GAP_DP * D, buttons.bottom, 0f);
         assertEquals(pill.right, buttons.right, 0f);
+    }
+
+    /** A Float's buttons stand outside it, above its bar, where its room has space for them. */
+    @Test public void aFloatsButtonsStandAboveItsBarWhereTheRoomHasSpace() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
+        TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
+        TitleBar.Box inside = TitleBar.buttons(400f, bar, pill, D, false);
+        TitleBar.Box placed = TitleBar.outsideWhereRoom(inside, bar, D, false, -200f, 900f);
+        assertEquals(bar.top - TitleBar.FLOAT_GAP_DP * D, placed.bottom, 0f);
+        assertEquals(inside.left, placed.left, 0f);
+        assertEquals(inside.right, placed.right, 0f);
+    }
+
+    @Test public void aFloatAtTheTopOfItsRoomKeepsItsButtonsInside() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
+        TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
+        TitleBar.Box inside = TitleBar.buttons(400f, bar, pill, D, false);
+        // Only a little room above the frame: less than the buttons and their gap.
+        assertSame(inside, TitleBar.outsideWhereRoom(inside, bar, D, false, -10f, 900f));
+    }
+
+    @Test public void aBarAtTheBottomPutsAFloatsButtonsBelowIt() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, true);
+        TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
+        TitleBar.Box inside = TitleBar.buttons(400f, bar, pill, D, true);
+        TitleBar.Box placed = TitleBar.outsideWhereRoom(inside, bar, D, true, -200f, 900f);
+        assertEquals(bar.bottom + TitleBar.FLOAT_GAP_DP * D, placed.top, 0f);
+        assertSame("no room below: inside", inside,
+            TitleBar.outsideWhereRoom(inside, bar, D, true, -200f, 310f));
+    }
+
+    @Test public void withNoRoomGivenTheButtonsStayInside() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
+        TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
+        TitleBar.Box inside = TitleBar.buttons(400f, bar, pill, D, false);
+        assertSame(inside, TitleBar.outsideWhereRoom(inside, bar, D, false, Float.NaN, Float.NaN));
     }
 
     @Test public void aNarrowFrameKeepsTheButtonsInsideItsLeft() {

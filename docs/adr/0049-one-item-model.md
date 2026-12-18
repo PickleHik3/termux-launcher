@@ -55,21 +55,6 @@ container (research §1).
    reads and writes the one store through an adapter in the old shape and gets no new features. It
    is deleted when Terl becomes the default (the switch-over, #444), on every edition.
 
-## Considered
-
-- **Stop at a keyed dock store** (research §4.3 steps 1-6, without step 7). Fixes the dock's writers
-  and Undo, but every Home-to-dock move stays a conversion, and folders keep two shapes and two
-  order rules (`HomeFolderPolicy`, `FolderDragOrder`). Rejected by the developer: the bridges are
-  the cost.
-- **Store dock page and slot.** Matches "dock pages" literally, but a pin's page then depends on the
-  shape the phone was in when it was placed: rotating or opening the keyboard would show pins on
-  other pages or leave gaps. A rank with derived pages keeps the order the user made everywhere.
-- **SQLite as Launcher3 does.** Transactions and partial writes, but a second persistence technology
-  beside the preferences store every other setting uses, and the item count here is in the
-  hundreds. Kept as an option if the store outgrows one document.
-- **Migrate and delete the old keys at once.** Simplest, but a downgrade (pre-release testers move
-  between drops) would open an empty Home and dock.
-
 ## Consequences
 
 - Moving anything anywhere is the same operation, so features that today need a bridge (folders on

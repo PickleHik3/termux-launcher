@@ -31,16 +31,54 @@ public final class AgentResume {
         return names.toString();
     }
 
-    /** One agent: its name as {@link AgentStatus} spells it, and the words before the id. */
+    /**
+     * One agent: its name as {@link AgentStatus} spells it, the words before the id, and every word
+     * of its own command line that names a conversation to resume.
+     */
     public static final class Row {
         @NonNull public final String agent;
         @NonNull public final String displayName;
         @NonNull private final List<String> resumeWords;
+        @NonNull private final List<String> conversationWords;
 
-        private Row(@NonNull String agent, @NonNull String displayName, @NonNull String... words) {
+        private Row(@NonNull String agent, @NonNull String displayName, @NonNull String[] words,
+                    @NonNull String... conversationWords) {
             this.agent = agent;
             this.displayName = displayName;
             this.resumeWords = Collections.unmodifiableList(Arrays.asList(words));
+            this.conversationWords = Collections.unmodifiableList(Arrays.asList(conversationWords));
+        }
+
+        /**
+         * {@code command} (a saved command of this agent) without the conversation it named, so a
+         * fresh start does not ask for the one that is gone: {@code claude --resume x --model m}
+         * starts as {@code claude --model m}. A word naming a conversation takes the next word as
+         * its id unless that is an option ({@code claude --resume} alone picks from a list).
+         */
+        @NonNull
+        public List<String> fresh(@NonNull List<String> command) {
+            List<String> kept = new ArrayList<>(command.size());
+            for (int i = 0; i < command.size(); i++) {
+                String word = command.get(i);
+                if (i == 0) {
+                    kept.add(word);
+                    continue;
+                }
+                if (conversationWords.contains(word)) {
+                    if (i + 1 < command.size() && !command.get(i + 1).startsWith("-")) i++;
+                    continue;
+                }
+                if (namesConversationInline(word)) continue;
+                kept.add(word);
+            }
+            return kept;
+        }
+
+        private boolean namesConversationInline(@NonNull String word) {
+            for (String option : conversationWords) {
+                if (option.startsWith("--") && word.startsWith(option + "=")) return true;
+            }
+            return false;
         }
 
         /** The command that reopens conversation {@code id}. */
@@ -55,9 +93,9 @@ public final class AgentResume {
     }
 
     private static final Row[] ROWS = {
-        new Row(AgentStatus.AGENT_CLAUDE, "Claude", "--resume"),
-        new Row(AgentStatus.AGENT_CODEX, "Codex", "resume"),
-        new Row(AgentStatus.AGENT_OPENCODE, "OpenCode", "--session"),
+        new Row(AgentStatus.AGENT_CLAUDE, "Claude", new String[] {"--resume"}, "--resume", "-r"),
+        new Row(AgentStatus.AGENT_CODEX, "Codex", new String[] {"resume"}, "resume"),
+        new Row(AgentStatus.AGENT_OPENCODE, "OpenCode", new String[] {"--session"}, "--session", "-s"),
     };
 
     /** Whether the agent's hook or plugin has been installed, asked per agent name. */

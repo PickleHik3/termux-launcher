@@ -12,6 +12,10 @@ import com.termux.app.chrome.ConcentricCorner;
  * (the sheet's bottom, or the keyboard's top), so rows scroll under the capsule's glass; its end
  * padding lets the last row rest {@link #TO_CONTENT_DP} above the capsule ({@link Result#gridBottomPx}).
  *
+ * <p>With the search on top ({@link Input#atTop}) the same capsule stands {@link #EDGE_DP} under the
+ * sheet's top instead, where the keyboard never reaches: the grid starts {@link #TO_CONTENT_DP}
+ * under it, rows scroll up under its glass, and the list still ends at the floor.
+ *
  * <p>Browsing folds the capsule into a centred search pill as tall as the capsule
  * ({@link Result#foldedLeftPx}, {@link Result#foldedRightPx}): as wide as the pill's folded content,
  * never narrower than a circle nor wider than the capsule. With the switch at its right end the
@@ -40,7 +44,7 @@ public final class AppDrawerCapsuleLayout {
     public static final float CONTENT_TOP_DP = 12f;
     /** The field keeps at least this much; the switch gives way first (labels shrink, then cut). */
     public static final float FIELD_MIN_DP = 120f;
-    /** The no-results line stands this far above the capsule. */
+    /** The no-results line stands this far from the capsule: above it, or under it on top. */
     public static final float NO_RESULTS_ABOVE_DP = 28f;
     /** No keyboard is up. */
     public static final int NO_KEYBOARD = Integer.MAX_VALUE;
@@ -79,6 +83,8 @@ public final class AppDrawerCapsuleLayout {
          * {@link #CONTROL_GAP_DP}, when the folded pill keeps it.
          */
         public final int foldedLeadPx;
+        /** The capsule stands at the sheet's top rather than on its floor. */
+        public final boolean atTop;
 
         public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
                      int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
@@ -98,6 +104,15 @@ public final class AppDrawerCapsuleLayout {
                      int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
                      @NonNull Control control, int switchWidthPx, int foldedWidthPx,
                      int foldedLeadPx) {
+            this(density, sheetLeftPx, sheetTopPx, sheetRightPx, sheetBottomPx, keyboardTopPx,
+                capsuleHeightPx, control, switchWidthPx, foldedWidthPx, foldedLeadPx, false);
+        }
+
+        public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
+                     int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
+                     @NonNull Control control, int switchWidthPx, int foldedWidthPx,
+                     int foldedLeadPx, boolean atTop) {
+            this.atTop = atTop;
             this.foldedWidthPx = Math.max(0, foldedWidthPx);
             this.foldedLeadPx = Math.max(0, foldedLeadPx);
             this.density = density;
@@ -142,15 +157,22 @@ public final class AppDrawerCapsuleLayout {
          * capsule's right edge instead of fading.
          */
         public final boolean foldKeepsSwitch;
-        /** The no-results line's bottom. */
+        /** The no-results line's bottom, above the capsule; unused on top. */
         public final int noResultsBottomPx;
+        /** The no-results line's top, under the capsule on top; unused at the bottom. */
+        public final int noResultsTopPx;
+        /** The capsule stands at the sheet's top ({@link Input#atTop}). */
+        public final boolean atTop;
         @NonNull public final Control control;
 
         Result(int capsuleLeftPx, int capsuleTopPx, int capsuleRightPx, int capsuleBottomPx,
                int controlLeftPx, int controlTopPx, int controlRightPx, int controlBottomPx,
                int fieldLeftPx, int fieldRightPx, int gridTopPx, int gridBottomPx,
                int listBottomPx, int foldedLeftPx, int foldedRightPx, boolean foldKeepsSwitch,
-               int noResultsBottomPx, @NonNull Control control) {
+               int noResultsBottomPx, int noResultsTopPx, boolean atTop,
+               @NonNull Control control) {
+            this.noResultsTopPx = noResultsTopPx;
+            this.atTop = atTop;
             this.foldKeepsSwitch = foldKeepsSwitch;
             this.listBottomPx = listBottomPx;
             this.foldedLeftPx = foldedLeftPx;
@@ -203,9 +225,10 @@ public final class AppDrawerCapsuleLayout {
         int floor = Math.min(in.sheetBottomPx, in.keyboardTopPx);
         int bottom = floor - edge;
         int top = bottom - in.capsuleHeightPx;
-        // A sheet too short for the capsule keeps it at the sheet's top rather than above it.
+        // A sheet too short for the capsule keeps it at the sheet's top rather than above it; on
+        // top it always stands there.
         int highest = in.sheetTopPx + edge;
-        if (top < highest) {
+        if (in.atTop || top < highest) {
             top = highest;
             bottom = top + in.capsuleHeightPx;
         }
@@ -232,10 +255,22 @@ public final class AppDrawerCapsuleLayout {
             controlLeft = controlRight;
         }
 
-        int gridBottom = Math.max(contentTop, top - px(TO_CONTENT_DP, in.density));
-        // The list reaches the floor (rows pass under the capsule), never under the keyboard.
-        int listBottom = Math.max(gridBottom, floor);
-        int noResultsBottom = top - px(NO_RESULTS_ABOVE_DP, in.density);
+        int toContent = px(TO_CONTENT_DP, in.density);
+        int noResultsGap = px(NO_RESULTS_ABOVE_DP, in.density);
+        int gridBottom;
+        int listBottom;
+        if (in.atTop) {
+            // Under the capsule; the last row rests at the floor, the list ends there.
+            contentTop = bottom + toContent;
+            listBottom = Math.max(contentTop, floor);
+            gridBottom = listBottom;
+        } else {
+            gridBottom = Math.max(contentTop, top - toContent);
+            // The list reaches the floor (rows pass under the capsule), never under the keyboard.
+            listBottom = Math.max(gridBottom, floor);
+        }
+        int noResultsBottom = top - noResultsGap;
+        int noResultsTop = bottom + noResultsGap;
         int capsuleWidth = right - left;
         // The folded pill keeps the switch: the magnifier, the gap, the switch, the padding.
         boolean keepsSwitch = in.control == Control.SWITCH && controlWidth > 0;
@@ -246,7 +281,7 @@ public final class AppDrawerCapsuleLayout {
         return new Result(left, top, right, bottom, controlLeft, controlTop, controlRight,
             controlTop + controlSize, left, Math.max(left, fieldRight), contentTop, gridBottom,
             listBottom, foldedLeft, foldedLeft + foldedWidth, keepsSwitch, noResultsBottom,
-            in.control);
+            noResultsTop, in.atTop, in.control);
     }
 
     /**

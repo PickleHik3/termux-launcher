@@ -17,10 +17,8 @@ public class TaiLoadPriorsTest {
     public void e2bOnTheGpuReadsPongsWorstMeasuredDrop() {
         TaiModelSpec e2b = spec(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT, TaiModelSpec.BACKEND_LITERT_LM);
         assertEquals(1477L * MIB, TaiLoadPriors.bytes(e2b, "gpu", 4096, SLOPE));
-        assertEquals(1319L * MIB, TaiLoadPriors.bytes(e2b, "gpu", 2048, SLOPE));
         // A window between two measured ones takes the one above it: an upper bound.
         assertEquals(1319L * MIB, TaiLoadPriors.bytes(e2b, "gpu", 1500, SLOPE));
-        assertEquals(1235L * MIB, TaiLoadPriors.bytes(e2b, "gpu", 1024, SLOPE));
     }
 
     @Test

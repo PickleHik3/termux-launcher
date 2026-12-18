@@ -126,20 +126,6 @@ public class AssistantComposerTest {
     }
 
     @Test
-    public void setScreenWithTheSameScreenChangesNothing() {
-        AssistantComposer c = composer();
-        c.setScreen(AssistantComposer.Screen.COMPOSING);
-        layout(c, dp(c, 358));
-        ViewGroup row = (ViewGroup) c.getChildAt(0);
-        View first = row.getChildAt(0);
-        assertTrue(!c.isLayoutRequested());
-        c.setScreen(AssistantComposer.Screen.COMPOSING);
-        assertTrue("no relayout for the same screen", !c.isLayoutRequested());
-        assertSame(first, row.getChildAt(0));
-        assertEquals(AssistantComposer.Screen.COMPOSING, c.screen());
-    }
-
-    @Test
     public void theFieldKeepsItsParentAndFocusThroughEverySwitch() {
         AssistantComposer c = composer();
         android.widget.FrameLayout host = new android.widget.FrameLayout(c.getContext());

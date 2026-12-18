@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
@@ -655,7 +656,14 @@ public final class LauncherCategorySortService extends Service {
 
     @NonNull
     private PendingIntent settingsIntent() {
-        return PendingIntent.getActivity(this, 0, com.termux.app.activities.SettingsDoor.plain(this),
+        return settingsTap(this);
+    }
+
+    /** Where a tap on a sorting notification goes: Settings. */
+    @NonNull
+    public static PendingIntent settingsTap(@NonNull Context context) {
+        return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.APP_SORTING.code(),
+            com.termux.app.activities.SettingsDoor.plain(context),
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
     }
 
@@ -668,13 +676,7 @@ public final class LauncherCategorySortService extends Service {
 
     private Notification buildNotification(String text, int percent, boolean indeterminate,
                                            boolean ongoing) {
-        Intent settingsIntent = com.termux.app.activities.SettingsDoor.plain(this);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            settingsIntent,
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0
-        );
+        PendingIntent pendingIntent = settingsIntent();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle("Sorting apps into categories")

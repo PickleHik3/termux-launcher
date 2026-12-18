@@ -54,6 +54,15 @@ public final class MesaWaylandOverlay {
             this.mesaVersion = mesaVersion;
             this.vulkanIcd = vulkanIcd;
         }
+
+        /**
+         * This answer without the overlay's Turnip: for a profile that only needs the patched
+         * EGL library (the virgl ones, whose software Wayland path draws into lent buffers).
+         */
+        @NonNull
+        public Answer libraryOnly() {
+            return vulkanIcd == null ? this : new Answer(state, libDir, overlayVersion, mesaVersion, null);
+        }
     }
 
     private MesaWaylandOverlay() {}

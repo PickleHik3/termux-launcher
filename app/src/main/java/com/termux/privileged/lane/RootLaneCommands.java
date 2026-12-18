@@ -20,6 +20,16 @@ final class RootLaneCommands {
 
     static final int SHELL_UID = 2000;
 
+    /** The PATH su is looked up on, for the spawn and the group probe alike. */
+    static final String SU_PATH = "/system/bin:/system/xbin";
+
+    /**
+     * Android's {@code readproc} group. {@code /proc} is mounted {@code hidepid=2,gid=3009}, so a
+     * uid 2000 process outside it sees only its own processes; adb's shell carries it, and a bare
+     * {@code su 2000} does not.
+     */
+    static final int READPROC_GID = 3009;
+
     private RootLaneCommands() {
     }
 
@@ -118,12 +128,64 @@ final class RootLaneCommands {
     /** {@code su 2000 -c <script>}. */
     @NonNull
     static String[] spawnArgv(@NonNull String path, String[] args, String[] extraEnv) {
+        return spawnArgv(path, args, extraEnv, false);
+    }
+
+    /**
+     * {@code su [-g 2000 -G 3009] 2000 -c <script>}: with {@code readproc}, the tool also gets
+     * the group adb's shell has for reading every process. Only for an su that
+     * {@link #groupProbeOk} said honours the group options.
+     */
+    @NonNull
+    static String[] spawnArgv(@NonNull String path, String[] args, String[] extraEnv, boolean readproc) {
         List<String> argv = new ArrayList<>();
-        argv.add("su");
-        argv.add(String.valueOf(SHELL_UID));
+        addSuAsShell(argv, readproc);
         argv.add("-c");
         argv.add(spawnScript(path, args, extraEnv));
         return argv.toArray(new String[0]);
+    }
+
+    /**
+     * Asks su for uid 2000 with {@code readproc} and prints the identity it actually got. Run
+     * through {@code sh} with {@link #SU_PATH} as its PATH, so su is looked up the way the spawn's
+     * {@code execvp} looks it up: a bare name given to {@code ProcessBuilder} is searched on the
+     * launcher's own PATH instead.
+     */
+    @NonNull
+    static String[] groupProbeArgv() {
+        List<String> su = new ArrayList<>();
+        addSuAsShell(su, true);
+        su.add("-c");
+        su.add("id -u; id -G");
+        StringBuilder script = new StringBuilder("exec");
+        for (String word : su) script.append(' ').append(quote(word));
+        return new String[] {"/system/bin/sh", "-c", script.toString()};
+    }
+
+    /**
+     * Whether the probe's output shows uid 2000 holding {@code readproc}. An su without the
+     * group options fails, prints usage or ignores them, and each of those reads as no.
+     */
+    static boolean groupProbeOk(String output) {
+        if (output == null) return false;
+        String[] lines = output.trim().split("\\s*\\n\\s*");
+        if (lines.length < 2 || !lines[0].trim().equals(String.valueOf(SHELL_UID))) return false;
+        for (String gid : lines[1].trim().split("\\s+")) {
+            if (gid.equals(String.valueOf(READPROC_GID))) return true;
+        }
+        return false;
+    }
+
+    private static void addSuAsShell(@NonNull List<String> argv, boolean readproc) {
+        argv.add("su");
+        if (readproc) {
+            // -g sets the primary group; -G adds a supplementary one (Magisk and KernelSU).
+            argv.add("-g");
+            argv.add(String.valueOf(SHELL_UID));
+            argv.add("-G");
+            argv.add(String.valueOf(READPROC_GID));
+        }
+        argv.add(String.valueOf(SHELL_UID));
     }
 
     /** Whether the staging command's output says it ran to the end. */

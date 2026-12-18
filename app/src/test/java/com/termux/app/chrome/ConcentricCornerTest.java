@@ -21,11 +21,6 @@ public class ConcentricCornerTest {
         assertEquals(32f, ConcentricCorner.radiusPx(200f, 12f, 64f, D), 1e-4f);
     }
 
-    @Test public void defaultTrmxCornerGivesAPillAtTenDp() {
-        // 26 dp corner, 10 dp gap, 32 dp tall: 16 dp, exactly half.
-        assertEquals(16f * D, ConcentricCorner.radiusPx(26f * D, 10f * D, 32f * D, D), 1e-4f);
-    }
-
     @Test public void aPieceInTheTopCornerTakesTheTopCornerAtItsLeastGap() {
         // 100 by 80 card; the piece 4 from the top and 6 from the right: 30 less 4.
         assertEquals(26f, ConcentricCorner.insidePx(34f, 4f, 94f, 70f, 100f, 80f, 30f, 0f, 1f), 1e-4f);

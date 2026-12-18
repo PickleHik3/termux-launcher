@@ -42,14 +42,24 @@ public final class TipCardView extends FrameLayout {
         float cornerRadiusPx();
 
         int ink();
+
+        /**
+         * The ink for the card's words where {@code card} stands: its glass is clear, so it
+         * follows what shows through. {@link #ink} until told.
+         */
+        default int inkAt(@NonNull View card) {
+            return ink();
+        }
     }
 
     @NonNull private final Style mStyle;
     @NonNull private final LinearLayout mCard;
     @NonNull private final TextView mText;
     /** The ×: Home's three hints only; a situation's hint is a pill that takes no touch. */
-    @NonNull private final View mClose;
+    @NonNull private final ImageView mClose;
     private final float mDensity;
+    /** The ink the words and the × wear ({@link #reink}). */
+    private int mInk;
 
     public TipCardView(@NonNull Context context, @NonNull Style style, @NonNull Runnable onDismiss) {
         super(context);
@@ -62,6 +72,7 @@ public final class TipCardView extends FrameLayout {
         mCard.setPadding(pad, pad / 2, pad / 2, pad / 2);
         mCard.setClickable(true);
         int ink = style.ink();
+        mInk = ink;
         mText = new TextView(context);
         mText.setTextColor(ink);
         mText.setTextSize(15f);
@@ -81,6 +92,7 @@ public final class TipCardView extends FrameLayout {
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
         mCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) v.post(this::dress);
+            else if (l != ol || t != ot) v.post(this::reink);
         });
         // The wrapper is no touch target: whatever is under it keeps its touches.
         setClickable(false);
@@ -250,12 +262,23 @@ public final class TipCardView extends FrameLayout {
             glass = plain;
         }
         mCard.setBackground(glass);
+        reink();
         mCard.setClipToOutline(true);
         mCard.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
             }
         });
+    }
+
+    /** The words and the × take the ink that reads where the card stands; colours only. */
+    private void reink() {
+        if (mCard.getWidth() <= 0 || mCard.getHeight() <= 0 || !isOpen()) return;
+        int ink = mStyle.inkAt(mCard);
+        if (ink == mInk) return;
+        mInk = ink;
+        mText.setTextColor(ink);
+        mClose.setColorFilter(ColorUtils.setAlphaComponent(ink, 220));
     }
 
     @Override

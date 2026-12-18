@@ -312,9 +312,9 @@ installed, and `launcherctl x11 gpu --env` prints the exports to paste or `eval`
 is installed and its last benchmark score, and you pick one (**Automatic** follows the ranking
 above) or switch single apps to **Draw in software**. Where a chip is known to freeze with virgl
 (a Mali-G52 so far), the page says so and software is ranked first.
+Firefox opened from the app drawer draws in software on the two **Phone's OpenGL** rows, because it draws a broken picture there; a Graphics choice you make on Firefox's own settings page overrides this.
 
-To let the phone decide by trying, tap **Run benchmark** on that page: it opens the terminal and
-runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
+With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and you can run it again. To let the phone decide by trying, tap **Run benchmark** on that page: it runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
 that fits this phone, runs a short 3D test with each on a private display, keeps the fastest that
 really uses the GPU and is clearly faster than software, removes the rest again, and leaves every
 row's result for the page. The list of rows comes from the launcher (`launcherctl x11 gpu
@@ -330,6 +330,38 @@ no surface and the number is meaningless.
 
 Mesa 26 picks its own path unless all three of `LIBGL_ALWAYS_SOFTWARE`, `GALLIUM_DRIVER` and
 `MESA_LOADER_DRIVER_OVERRIDE` agree, so set every variable a row lists, not just one.
+
+### Better for battery
+<!-- asked: which graphics setting saves battery | linux games drain my battery | best gpu profile for battery life -->
+
+On some phones an app in a Linux window can draw straight into the picture the screen shows,
+instead of the launcher copying every frame. That saves the processor work of the copy, and the
+app draws only as many frames as the screen can show, so the phone does less work and lasts
+longer on a charge.
+
+| Phones | Choose | Also needs | Status |
+|---|---|---|---|
+| Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone and, where it works, marks **Adreno driver** on the Graphics acceleration page **Less battery, same smoothness** |
+| Any phone | **Phone's OpenGL** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone and, where it works, marks it **Less battery, same smoothness** |
+| Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone and marked the same way where it works |
+
+**Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
+**X11 Display**, and installs what the one you choose needs. When you tap **Done** on the last step you
+land on the home screen, where a short graphics check runs and, on a phone where a way proves itself,
+sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
+there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way
+to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
+and your pick stays. If you switch **Linux apps open in** and the new display needs more pieces, you are
+offered **Set up Linux apps**, and its row says so until they are installed.
+
+It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
+OpenGL** and **Phone's OpenGL, compatible**, while the window rests on
+the screen; a window you are moving or resizing is copied until it settles. Apps on **Software**
+and X11 apps are copied as before. To run one app the old way, start
+it from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command
+([Linux environment](Linux_Environment.md)). A
+game's frame counter shows at most the screen's refresh rate this way: that is the point, not a
+slowdown.
 
 ## Apps on the display
 <!-- asked: how do I find my installed Linux apps in the app drawer | my Linux app opened in a terminal instead of the display | Linux apps drawer -->

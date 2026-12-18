@@ -57,6 +57,11 @@ public final class QuickReply {
 
         int ink();
 
+        /** The ink for the card's text where {@code card} stands; {@link #ink} until told. */
+        default int inkAt(@NonNull View card) {
+            return ink();
+        }
+
         int accent();
 
         /**
@@ -132,6 +137,7 @@ public final class QuickReply {
             }
             @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
             @Override public int ink() { return mHost.ink(); }
+            @Override public int inkAt(@NonNull View card) { return mHost.inkAt(card); }
             @Override public int accent() { return mHost.accent(); }
             @Override public boolean onKeyboard(float rawX, float rawY) { return mHost.onKeyboard(rawX, rawY); }
         }, new QuickReplyView.Listener() {

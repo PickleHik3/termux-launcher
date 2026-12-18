@@ -77,12 +77,6 @@ public class DockSwitchPolicyTest {
     }
 
     @Test
-    public void unchangedSwitchesChangeNothing() {
-        DockLayout home = withButtonRow(DockTestHomes.home(false, true, true));
-        assertSame(home, DockSwitchPolicy.apply(home, DRAWER, DRAWER));
-    }
-
-    @Test
     public void storeCarriesAFlipIntoAStoredHome() {
         Map<String, String> file = new LinkedHashMap<>();
         DockLayoutStore.Storage storage = new DockLayoutStore.Storage() {

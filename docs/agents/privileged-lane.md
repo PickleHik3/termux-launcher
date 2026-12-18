@@ -24,6 +24,12 @@ app's own uid. The client is `tl-priv` in the tlstore repo (PickleHik3/tlstore,
 - **The root lane** (`RootLane`) serves the same `IPrivilegedLane` on a rooted phone without
   Shizuku (or with Shizuku unusable). It lives in the launcher process, so calls are direct, and
   runs each tool through `su 2000 -c` on a pty the launcher allocates: uid 2000, never uid 0.
+  A bare `su 2000` drops the `readproc` group (3009) adb's shell has, and `/proc` is
+  `hidepid=2,gid=3009`, so a tool would see only its own processes. The first spawn asks su once
+  (`su -g 2000 -G 3009 2000 -c 'id -u; id -G'`, checked by `RootLaneCommands.groupProbeOk`) and
+  passes the group options from then on when su honoured them; an su without them gets the bare
+  form. A tester's Shizuku started through root showed the same gap (btop ran as `shell` and saw
+  only itself); the launcher cannot add the group there.
   The only uid 0 work is staging file operations (one root command: copy, `chown -R 2000:2000`
   on `/data/local/tmp/tl`, `chmod 0700` on the root and bin directories, `chmod 0755` on the
   binary). Full root for tools is not offered. Magisk and KernelSU keep `su 2000` in their own

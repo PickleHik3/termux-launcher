@@ -141,11 +141,6 @@ public class WindowPipsTest {
     }
 
     @Test
-    public void theTabsMostIsAFifthUnderTheWidestShare() {
-        org.junit.Assert.assertEquals(WindowPips.TAB_MOST_DP * 0.8f, WindowPips.TAB_NAME_MOST_DP, 0.5f);
-    }
-
-    @Test
     public void tooLittleRoomCutsTheWidestTabsFirst() {
         float d = 1f;
         float[] out = new float[3];
@@ -154,5 +149,44 @@ public class WindowPipsTest {
         org.junit.Assert.assertEquals("the short one stays whole", 50f, out[0], 0.01f);
         org.junit.Assert.assertEquals(60f, out[1], 0.01f);
         org.junit.Assert.assertEquals(60f, out[2], 0.01f);
+    }
+
+    /**
+     * A tab's glyph and words keep their air inside the lit fill whatever its corner: the glyph
+     * stood 3.5 dp from the fill's start and the number 5 dp from its end, which only a capsule's
+     * round ends made look roomy; with a smaller Workspace corner the fill's edge crowded both.
+     */
+    @Test public void aTabsGlyphAndWordsKeepTheirAirInsideTheLitFill() {
+        float d = 2.625f;
+        float band = 44f * d;
+        float height = PageSegments.heightPx(band, d);
+        float top = PageSegments.top(band / 2f, height);
+        float start = 100f;
+        float end = start + 70f * d;
+        float[] lit = new float[4];
+        WindowPips.lit(start, end, top, height, d, lit);
+        float[] disc = new float[4];
+        WindowPips.tabDisc(start, end, top, height, d, disc);
+        float glyph = WindowPips.GLYPH_DP * d;
+        float glyphStart = (disc[0] + disc[2]) / 2f - glyph / 2f;
+        assertEquals("the glyph stands its lead in from the fill", WindowPips.TAB_LEAD_DP * d, glyphStart - lit[0], 0.01f);
+        assertEquals("the words start a gap after the glyph", WindowPips.TAB_GAP_DP * d,
+            WindowPips.tabWordsStart(start, end, top, height, d) - (glyphStart + glyph), 0.01f);
+        assertEquals("the words end their trail before the fill's end", WindowPips.TAB_TRAIL_DP * d,
+            lit[2] - WindowPips.tabWordsEnd(start, end, top, height, d), 0.01f);
+        assertEquals("the disc keeps the pip's size", disc[3] - disc[1], disc[2] - disc[0], 0.01f);
+    }
+
+    /** A tab asks for the room its glyph, its air and its words take, so the words are never cut by the air. */
+    @Test public void aTabWantsItsWordsWithTheirAir() {
+        float d = 2f;
+        float band = 44f * d;
+        float height = PageSegments.heightPx(band, d);
+        float words = 20f * d;
+        float want = WindowPips.tabWantPx(words, height, d);
+        float room = WindowPips.tabWordsEnd(0f, want, 0f, height, d) - WindowPips.tabWordsStart(0f, want, 0f, height, d);
+        assertEquals(words, room, 0.01f);
+        assertTrue("the least tab holds a one-digit number (about 7 dp)",
+            WindowPips.tabWantPx(7f * d, height, d) <= WindowPips.TAB_LEAST_DP * d);
     }
 }

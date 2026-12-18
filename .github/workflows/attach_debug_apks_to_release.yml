@@ -146,7 +146,9 @@ jobs:
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
           export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT" # Used by app/build.gradle
           export TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1 # Used by app/build.gradle: one APK per ABI plus universal
-          if ! ./gradlew :app:verifyReleaseHardening :app:processReleaseMainManifest; then
+          # Maven Central's Google mirror first: Central answers the runners with 429 at times.
+          MIRROR=(--init-script "$PWD/.github/scripts/central-mirror.init.gradle")
+          if ! ./gradlew "${MIRROR[@]}" :app:verifyReleaseHardening :app:processReleaseMainManifest; then
             exit_on_error "Release hardening checks failed."
           fi
           RELEASE_MANIFEST_PATH="$(find ./app/build/intermediates -name AndroidManifest.xml | grep -E '/release(/|$)' | head -n 1)"
@@ -156,7 +158,7 @@ jobs:
           if grep -q 'android:debuggable="true"' "$RELEASE_MANIFEST_PATH"; then
             exit_on_error "Merged release manifest is debuggable: $RELEASE_MANIFEST_PATH"
           fi
-          if ! ./gradlew -Pghostty=true :app:assembleRelease; then
+          if ! ./gradlew "${MIRROR[@]}" -Pghostty=true :app:assembleRelease; then
             exit_on_error "Build failed for '$APK_VERSION_TAG' release."
           fi
 

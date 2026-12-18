@@ -12,7 +12,6 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.app.chrome.DressResolver;
 import com.termux.app.dock.DockStyle;
 import com.termux.app.dock.DrawerTilePolicy;
-import com.termux.app.dock.WallStripRowPolicy;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
@@ -167,14 +166,6 @@ public final class PlaceLayoutStore {
     private static final String KEY_DOCK_HEIGHT = "dock_height";
     private static final String KEY_KEYBOARD_HEIGHT = "keyboard_height";
     private static final String KEY_KEYBOARD_CHIN = "keyboard_chin";
-    /**
-     * The Wall strip's first row's height in dp, beside the dock's: {@code
-     * layout.<orientation>.wall_strip_height}, per layout like every size. Absent is the shipped
-     * row ({@link WallStripRowPolicy#DEFAULT_HEIGHT_DP}); nothing is written until the Layout
-     * editor's Strip handle is dragged.
-     */
-    private static final String KEY_WALL_STRIP_HEIGHT = "wall_strip_height";
-
     private static final String KEY_STATUS_COMPACT = "status_compact";
 
     /**
@@ -282,7 +273,7 @@ public final class PlaceLayoutStore {
         KEY_STATUS_BAR, KEY_APPS_ROW, KEY_AZ_ROW, KEY_AZ_BAR, KEY_EXTRA_KEYS,
         KEY_KEYBOARD_MODE,
         KEY_KEYBOARD_FORM, KEY_WIDGET_COLUMNS, KEY_WIDGET_ROWS,
-        KEY_DOCK_HEIGHT, KEY_KEYBOARD_HEIGHT, KEY_KEYBOARD_CHIN, KEY_WALL_STRIP_HEIGHT,
+        KEY_DOCK_HEIGHT, KEY_KEYBOARD_HEIGHT, KEY_KEYBOARD_CHIN,
         // The stack positions ride with the placements they belong to, so the Layout editor's
         // Discard and its reset put a re-order back the same way they put a move back.
         orderKeyName(Element.STATUS), orderKeyName(Element.APPS), orderKeyName(Element.AZ),
@@ -311,7 +302,7 @@ public final class PlaceLayoutStore {
      * Home. The keyboard's form is an arrangement, not a size, and stays Home's own.
      */
     private static final String[] LINKED_KEYS = {
-        KEY_DOCK_HEIGHT, KEY_WALL_STRIP_HEIGHT, KEY_KEYBOARD_HEIGHT, KEY_KEYBOARD_CHIN
+        KEY_DOCK_HEIGHT, KEY_KEYBOARD_HEIGHT, KEY_KEYBOARD_CHIN
     };
 
     /**
@@ -380,8 +371,8 @@ public final class PlaceLayoutStore {
 
     /**
      * The Home layout switch and this view's Dock design as last read, and the revision (and for
-     * the design the variant) they were read at: the travel's per-frame reads (the bead melt, the
-     * shape each surface wears) compare an int rather than read and parse preferences.
+     * the design the variant) they were read at: the travel's per-frame reads (the shape each
+     * surface wears) compare an int rather than read and parse preferences.
      */
     private int mHomeLayoutRevision = Integer.MIN_VALUE;
     private boolean mHomeLayout;
@@ -858,8 +849,7 @@ public final class PlaceLayoutStore {
                     return true;
             }
             if (Float.compare(first.dockHeightScale(orientation),
-                    second.dockHeightScale(orientation)) != 0
-                || first.wallStripHeightDp(orientation) != second.wallStripHeightDp(orientation))
+                    second.dockHeightScale(orientation)) != 0)
                 return true;
         }
         return false;
@@ -1195,7 +1185,7 @@ public final class PlaceLayoutStore {
      * The Dock design this view's layout holds, whether or not it is drawn yet; what the Layout
      * editor's picker shows. What a page's dock draws is its dress's ({@link
      * DockStyle#effectiveStyle} of it), on the resolved layout as {@link PlaceLayout#dockStyle}. Read
-     * on travel frames (the bead melt), so it is read once per revision.
+     * on travel frames, so it is read once per revision.
      */
     @NonNull
     public DockStyle dockStyle() {
@@ -1209,17 +1199,6 @@ public final class PlaceLayoutStore {
             mDockDesignVariant = variant;
         }
         return mDockDesign;
-    }
-
-    /**
-     * A design picked for this view's layout. The Search field and the Drawer tile are toggles of
-     * their own and stay as they are ({@link #setSearchField}, {@link #setDrawerTile}).
-     */
-    public void setDockStyle(@NonNull DockStyle style) {
-        if (mStore == null || style == dockStyle()) return;
-        mStore.edit().putString(layoutWideKey(dockVariant(), KEY_DOCK_DESIGN),
-            style.storageValue()).apply();
-        mRevision.incrementAndGet();
     }
 
     /**
@@ -1825,23 +1804,6 @@ public final class PlaceLayoutStore {
     public void setKeyboardChinDp(@NonNull PlaceOrientation orientation, int dp) {
         writeInt(variantKey(orientation, KEY_KEYBOARD_CHIN),
             TermuxAppSharedPreferences.clampInAppKeyboardBottomPadding(dp));
-    }
-
-    /**
-     * How tall the Wall strip's first row stands over the apps row, in dp: the layout's own, the
-     * shipped row while it has none. Read only where a dock wears the Wall strip.
-     */
-    public int wallStripHeightDp(@NonNull PlaceOrientation orientation) {
-        String key = readKey(variantKey(orientation, KEY_WALL_STRIP_HEIGHT));
-        int value = mStore != null && mStore.contains(key)
-            ? mStore.getInt(key, WallStripRowPolicy.DEFAULT_HEIGHT_DP)
-            : WallStripRowPolicy.DEFAULT_HEIGHT_DP;
-        return WallStripRowPolicy.clampHeightDp(value);
-    }
-
-    public void setWallStripHeightDp(@NonNull PlaceOrientation orientation, int dp) {
-        writeInt(variantKey(orientation, KEY_WALL_STRIP_HEIGHT),
-            WallStripRowPolicy.clampHeightDp(dp));
     }
 
     /**

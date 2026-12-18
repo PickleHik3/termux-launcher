@@ -492,7 +492,7 @@ public class EditModeStripTest {
         TextView font = labelled(layer, label(com.termux.R.string.edit_mode_font));
         assertNotNull("the Terminal tab's Font row is there", font);
         assertFalse(font.isLongClickable());
-        find(layer, label(com.termux.R.string.edit_mode_tab_pane)).performClick();
+        find(layer, label(com.termux.R.string.edit_mode_tab_look)).performClick();
         idle();
         TextView dim = labelled(layer, label(com.termux.R.string.edit_mode_unfocused_dim));
         assertNotNull(dim);

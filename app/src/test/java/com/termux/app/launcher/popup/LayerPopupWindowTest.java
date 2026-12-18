@@ -242,7 +242,8 @@ public class LayerPopupWindowTest {
     @Test
     public void theGlassIsSolidWithoutALivePicture() {
         PopupGlass.Look look = new PopupGlass.Look(60, 12, 0, 24f, 0x00336699);
-        PopupGlass glass = new PopupGlass(activity, owner, look, false);
+        // Off glass, so the Look's opacity is worn as it is.
+        PopupGlass glass = new PopupGlass(activity, new View(activity), look, false);
         assertFalse(glass.isLive());
         assertEquals(0xFF336699, glass.fillColorForTest());
         glass.setLiveForTest(true);
@@ -265,6 +266,27 @@ public class LayerPopupWindowTest {
         popup.dismiss();
         idle();
         assertFalse("its picture and entry go with it", glass.root().isAttachedToWindow());
+    }
+
+    /**
+     * A slab left to wrap (the status popover) is as big as what is in it: its Live picture is a
+     * whole window's, and once stretched the card down to the Dock (2026-12-17).
+     */
+    @Test
+    public void aWrappingSlabTakesItsContentsSizeNotItsPictures() {
+        PopupGlass.Look look = new PopupGlass.Look(60, 12, 0, 24f, 0x00336699);
+        PopupGlass glass = new PopupGlass(activity, owner, look, PopupGlassPolicy.Kind.LIVE);
+        android.widget.ImageView picture = (android.widget.ImageView) glass.root().getChildAt(0);
+        picture.setImageBitmap(android.graphics.Bitmap.createBitmap(720, 1280,
+            android.graphics.Bitmap.Config.ALPHA_8));
+        View content = new View(activity);
+        glass.root().addView(content, new FrameLayout.LayoutParams(300, 140));
+
+        glass.root().measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+
+        assertEquals(140, glass.root().getMeasuredHeight());
+        assertEquals("the picture fills the card it stands in", 140, picture.getMeasuredHeight());
     }
 
     @Test
@@ -435,11 +457,65 @@ public class LayerPopupWindowTest {
         assertNotEquals(null, frame.getBackground());
     }
 
+    @Test
+    public void aPopupOverAWindowIsAFillAndOverTheWallpaperWearsTheLook() {
+        // A window's glass in the pages; the menu opens from a view in the pages beside it.
+        FrameLayout root = (FrameLayout) sheets.getParent();
+        FrameLayout pages = new FrameLayout(activity);
+        pages.setId(R.id.activity_termux_root_relative_layout);
+        root.addView(pages, 0, new FrameLayout.LayoutParams(720, 1280));
+        View pane = new View(activity);
+        pages.addView(pane, new FrameLayout.LayoutParams(720, 600));
+        View anchor = new View(activity);
+        pages.addView(anchor, new FrameLayout.LayoutParams(10, 10, Gravity.BOTTOM));
+        com.termux.app.glass.GlassService glass = new com.termux.app.glass.GlassService(null);
+        com.termux.app.glass.GlassService.install(activity.getWindow().getDecorView(), glass);
+        glass.register(new com.termux.app.glass.GlassEntry("pane", pane,
+            com.termux.app.glass.GlassKind.LIVE, 1), null);
+        // A view registered over the whole page that shows glass only in a tab elsewhere (the
+        // pane controls): over the rest of it is the wallpaper.
+        View tabbed = new TabbedGlass(activity);
+        pages.addView(tabbed, new FrameLayout.LayoutParams(720, 1280));
+        glass.register(new com.termux.app.glass.GlassEntry("tabbed", tabbed,
+            com.termux.app.glass.GlassKind.WALLPAPER, 1), null);
+        idle();
+
+        assertEquals("over the window: 85%", Math.round(255 * 0.85f), fillAlphaOfPopupAt(anchor, 100));
+        assertEquals("over the wallpaper: the Look's 20%", Math.round(255 * 0.2f),
+            fillAlphaOfPopupAt(anchor, 900));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static MotionEvent event(int action, float x, float y) {
         long now = SystemClock.uptimeMillis();
         return MotionEvent.obtain(now, now, action, x, y, 0);
+    }
+
+    /** A view whose glass is a tab in its top 40 px. */
+    private static final class TabbedGlass extends View implements com.termux.app.glass.GlassService.Shape {
+        TabbedGlass(android.content.Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean showsGlassAt(float x, float y) {
+            return y < 40;
+        }
+    }
+
+    /** The fill alpha of a Prism-thin (20%) popup opened from {@code anchor} and placed at {@code y}. */
+    private int fillAlphaOfPopupAt(View anchor, int y) {
+        PopupGlass glass = new PopupGlass(activity, anchor,
+            new PopupGlass.Look(20, 0, 0, 24f, 0x00336699), PopupGlassPolicy.Kind.CLEAR);
+        LayerPopupWindow popup = new LayerPopupWindow(anchor, glass.root(), 200, 120);
+        popup.setAnimationStyle(0);
+        popup.showAtLocation(anchor, Gravity.TOP | Gravity.LEFT, 40, y);
+        idle();
+        int alpha = glass.fillColorForTest() >>> 24;
+        popup.dismiss();
+        idle();
+        return alpha;
     }
 
     private LayerPopupWindow shown(int width, int height) {
@@ -467,7 +543,7 @@ public class LayerPopupWindowTest {
     @Test
     public void aClearSlabWearsTheLooksOpacityAndTakesNoPicture() {
         PopupGlass.Look look = new PopupGlass.Look(4, 0, 0, 24f, 0x00336699);
-        PopupGlass glass = new PopupGlass(activity, owner, look, PopupGlassPolicy.Kind.CLEAR);
+        PopupGlass glass = new PopupGlass(activity, new View(activity), look, PopupGlassPolicy.Kind.CLEAR);
         assertFalse(glass.isLive());
         assertEquals("Prism's 4%", 0x0A336699, glass.fillColorForTest());
         glass.setLiveForTest(false);

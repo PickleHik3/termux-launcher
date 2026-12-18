@@ -44,7 +44,6 @@ public class X11AppSettingsStoreTest {
         assertEquals(Integer.valueOf(20), store.opacity(APP));
         store.setOpacity(APP, 500);
         assertEquals(Integer.valueOf(100), store.opacity(APP));
-        assertTrue(store.differsFromDisplay(APP));
         store.setOpacity(APP, null);
         assertNull(store.opacity(APP));
     }
@@ -54,7 +53,7 @@ public class X11AppSettingsStoreTest {
         assertNull(store.touchMode(APP));
         assertNull(store.scale(APP));
         assertTrue(store.appsWithOverrides().isEmpty());
-        assertFalse(store.differsFromDisplay(APP));
+        assertTrue(store.differing(APP).isEmpty());
     }
 
     @Test public void setAndClearReachANewInstance() {
@@ -131,23 +130,5 @@ public class X11AppSettingsStoreTest {
         assertTrue(store.appsWithOverrides().isEmpty());
         store.setHiddenInDrawer(APP, false);
         assertFalse(store.hiddenInDrawer(APP));
-    }
-
-    @Test public void differsFromDisplayCountsAllFour() {
-        X11AppSettingsStore store = new X11AppSettingsStore(context);
-        store.setTouchMode(APP, "3");
-        assertTrue(store.differsFromDisplay(APP));
-        store.setTouchMode(APP, null);
-        assertFalse(store.differsFromDisplay(APP));
-        store.setScale(APP, "2");
-        assertTrue(store.differsFromDisplay(APP));
-        store.setScale(APP, null);
-        store.setDrawsInSoftware(APP, true);
-        assertTrue(store.differsFromDisplay(APP));
-        store.setDrawsInSoftware(APP, false);
-        store.setHiddenInDrawer(APP, true);
-        assertTrue(store.differsFromDisplay(APP));
-        store.setHiddenInDrawer(APP, false);
-        assertFalse(store.differsFromDisplay(APP));
     }
 }

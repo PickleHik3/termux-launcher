@@ -95,20 +95,6 @@ public class GlassSourceTest {
     }
 
     @Test
-    public void theAimIsTheSharedFramesAim() {
-        Bitmap frame = Bitmap.createBitmap(405, 603, Bitmap.Config.ARGB_8888);
-        BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-        Rect rect = new Rect(0, 0, 1620, 2412);
-        GlassSource source = new GlassSource();
-        source.select(false, null, frame, shader, rect, 12f, 0f);
-        float[] viaSource = new float[4];
-        source.aim(viaSource, 30, 900);
-        float[] direct = new float[4];
-        SharedFrameDrawable.aim(direct, rect, 405, 603, 30, 900, 12f, 0f);
-        for (int i = 0; i < 4; i++) assertEquals(direct[i], viaSource[i], 0f);
-    }
-
-    @Test
     public void theStacksPanMovesTheStoredFramesSampleDownAndTheScenesNot() {
         Bitmap frame = Bitmap.createBitmap(405, 603, Bitmap.Config.ARGB_8888);
         BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);

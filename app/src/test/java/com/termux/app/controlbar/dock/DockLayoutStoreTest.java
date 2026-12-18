@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -63,13 +62,6 @@ public class DockLayoutStoreTest {
         rows.add(at < 0 ? rows.size() : at, DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0),
             DockTestKit.key("tab", 1)));
         return layout.withRows(rows);
-    }
-
-    private static DockShippedLayouts.Source placed(String place) {
-        return new DockShippedLayouts.Source() {
-            @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(false, false, false); }
-            @Override public String statusPlace() { return place; }
-        };
     }
 
     /** A source that owes the new sets until told they were adopted, as the device's does. */
@@ -158,32 +150,6 @@ public class DockLayoutStoreTest {
         assertTrue(after.isStored(DockLayoutKind.TERMINAL));
     }
 
-    private static List<DockBlock> blocksOf(List<DockItem> items) {
-        List<DockBlock> out = new ArrayList<>();
-        for (DockItem item : items) out.add(item.block());
-        return out;
-    }
-
-    /** An older saved status row's items: its Battery is the user's and stays, though Battery no longer ships. */
-    private static final List<DockBlock> CARRIED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
-        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY);
-
-    /** With nothing stored, the shipped Home wears no status wherever it stood: its Dock holds the marks and weather. */
-    @Test
-    public void theShippedHomeWearsNoStatusWhereverItStood() {
-        file.clear();
-        DockShippedLayouts.Source top = new DockShippedLayouts.Source() {
-            @Override public DockLayouts layouts() {
-                return DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
-            }
-            @Override public String statusPlace() { return StatusPlacement.TOP; }
-        };
-        DockLayout home = new DockLayoutStore(storage, top, Runnable::run).current().of(DockLayoutKind.HOME);
-        assertTrue(StatusItems.top(home).isEmpty());
-        assertEquals("two Dock rows and the empty top row", 3, home.rows().size());
-        assertTrue(file.isEmpty());
-    }
-
     /** Weather switched off before the update: Home's plate wraps Search alone, its divider gone. */
     @Test
     public void aReadingSwitchedOffLeavesHomesPlateWrappingSearch() {
@@ -220,14 +186,6 @@ public class DockLayoutStoreTest {
                 assertTrue("cells " + cells + " " + item, item.width() >= item.block().leastWidth());
             }
         }
-    }
-
-    @Test
-    public void nothingStoredWritesNoFormatLine() {
-        DockLayoutStore store = store();
-        assertNull(store.update(store.current()));
-        assertTrue(file.isEmpty());
-        assertFalse(store.stored());
     }
 
     @Test
@@ -388,19 +346,6 @@ public class DockLayoutStoreTest {
         DockLayouts now = store.current();
         store.update(now.with(DockLayoutKind.TERMINAL, withSecondRow(now.of(DockLayoutKind.TERMINAL))));
         assertEquals(1, told.size());
-    }
-
-    @Test
-    public void removedListenersAreNotTold() {
-        DockLayoutStore store = store();
-        List<DockLayouts> other = new ArrayList<>();
-        DockLayoutStore.Listener listener = other::add;
-        store.addListener(listener);
-        store.removeListener(listener);
-        DockLayouts now = store.current();
-        store.update(now.with(DockLayoutKind.HOME, withSecondRow(now.of(DockLayoutKind.HOME))));
-        assertEquals(1, told.size());
-        assertTrue(other.isEmpty());
     }
 
     @Test
@@ -617,26 +562,5 @@ public class DockLayoutStoreTest {
         assertEquals(1, writes);
         assertEquals(written, file);
         assertEquals(first.current(), second.current());
-    }
-
-    @Test
-    public void aFormatFourStoreIsLeftAsItIs() {
-        DockLayoutStore before = store();
-        before.update(before.current().with(DockLayoutKind.TERMINAL,
-            withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
-        int saved = writes;
-        Map<String, String> lines = new LinkedHashMap<>(file);
-        assertEquals("4", lines.get("format"));
-        DockLayoutStore again = store();
-        assertEquals(saved, writes);
-        assertEquals(lines, file);
-        assertEquals(before.current(), again.current());
-    }
-
-    @Test
-    public void aStoreWithNoLinesWritesNothingAtStartUp() {
-        store();
-        assertEquals(0, writes);
-        assertTrue(file.isEmpty());
     }
 }

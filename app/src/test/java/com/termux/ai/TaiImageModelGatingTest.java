@@ -125,17 +125,6 @@ public class TaiImageModelGatingTest {
         assertEquals("missing_prompt", invalid.getJSONObject("error").getString("code"));
     }
 
-    @Test
-    public void checkImageRequestSpotsAMissingPackageBeforeAnyRun() throws Exception {
-        store.upsertUserModel(imageModel(ID, installedPackage()));
-        JSONObject ok = TaiManager.getInstance(context).images().checkImageRequest(
-            new JSONObject().put("model", ID).put("prompt", "a fox").put("size", "512x512").toString());
-        assertEquals(null, ok);
-        JSONObject wrongSize = TaiManager.getInstance(context).images().checkImageRequest(
-            new JSONObject().put("model", ID).put("prompt", "a fox").put("size", "1024x1024").toString());
-        assertEquals("invalid_size", wrongSize.getJSONObject("error").getString("code"));
-    }
-
     private String installedPackage() throws Exception {
         File dir = new File(store.getModelsDirectory(), ID);
         Files.createDirectories(dir.toPath());

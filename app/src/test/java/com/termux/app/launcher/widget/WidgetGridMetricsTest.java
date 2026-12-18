@@ -150,8 +150,7 @@ public class WidgetGridMetricsTest {
         int gap = Math.round(WidgetGridMetrics.GAP_DP * density);
         WidgetGridDefinition grid = new WidgetGridDefinition(5, 4);
         WidgetCellRect lastRow = new WidgetCellRect(0, 4, 2, 5);
-        DockSurfaceSpec[] designs = {DockSurfaceSpec.PLAIN, DockSurfaceSpec.GLASS_TRAY,
-            DockSurfaceSpec.LENS_BEADS, DockSurfaceSpec.WALL_STRIP};
+        DockSurfaceSpec[] designs = {DockSurfaceSpec.PLAIN, DockSurfaceSpec.GLASS_TRAY};
         for (DockSurfaceSpec design : designs) {
             for (boolean capsule : new boolean[] {false, true}) {
                 for (boolean extraKeys : new boolean[] {false, true}) {
@@ -160,7 +159,7 @@ public class WidgetGridMetricsTest {
                         .density(density).barHeightScale(DockLayoutPolicy.sizePreset(0))
                         .configuredCornerRadiusDp(-1).appsRowEnabledPref(true)
                         .azRowEnabledPref(true).baseToolbarHeightPx(toolbarPx)
-                        .surface(design).wallStripReveal(1f).build());
+                        .surface(design).build());
                     int dockPx = dock.combinedHeight(toolbarPx, extraKeys);
                     int edgeGap = ChromePolicy.bottomEdgeGapPx(capsule, dock.capsuleBottomGapPx);
                     int dockTop = height - edgeGap - dockPx;

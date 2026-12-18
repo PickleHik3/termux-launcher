@@ -85,7 +85,7 @@ public class CrossingControllerTest {
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     private static ResolvedArrangement home(PlaceLayout layout, PageRef page, LayoutVariant v) {
-        return ResolvedArrangement.of(layout, LayoutStyle.DOCKED, DockStyle.LENS_BEADS, true,
+        return ResolvedArrangement.of(layout, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, true,
             true, PlaceOrientation.PORTRAIT, v, page);
     }
 
@@ -100,7 +100,7 @@ public class CrossingControllerTest {
         @Override public boolean minimal() { return false; }
         @Override public boolean homeLayout() { return true; }
         @NonNull @Override public DockStyle dockDesign(@NonNull LayoutVariant variant) {
-            return variant == LayoutVariant.HOME ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY;
+            return variant == LayoutVariant.HOME ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY;
         }
         @Override public boolean searchField(@NonNull LayoutVariant variant) {
             return variant == LayoutVariant.HOME;
@@ -281,7 +281,7 @@ public class CrossingControllerTest {
                     return (PlaceChromeTravel.States) place -> restOfPlace(place);
                 case "keyboardDownLaidOutPx":
                 case "travelKeyboardLaidOutPx": return keyboardDownLaidOutPx;
-                case "frameStandsDown": return (SeamCrossing.FrameGlass) () -> false;
+                
                 case "chromeTravelMoved": return chromeTravelMoved;
                 case "setChromeTravelMoved":
                     chromeTravelMoved = (Boolean) a[0];

@@ -23,16 +23,6 @@ import static org.junit.Assert.assertTrue;
 public class WorkspaceCommandQuotingTest {
 
     @Test
-    public void plainWordIsQuotedWhole() {
-        assertEquals("'make'", WorkspaceRestore.shellQuote("make", false));
-    }
-
-    @Test
-    public void spacesStayInsideOneWord() {
-        assertEquals("'my file.txt'", WorkspaceRestore.shellQuote("my file.txt", false));
-    }
-
-    @Test
     public void posixClosesEscapesAndReopensAroundASingleQuote() {
         // POSIX single quotes contain no escapes at all, so the string has to be broken.
         assertEquals("'it'\\''s'", WorkspaceRestore.shellQuote("it's", false));

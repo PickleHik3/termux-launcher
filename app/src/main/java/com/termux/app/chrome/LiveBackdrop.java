@@ -117,6 +117,15 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     }
 
     /**
+     * A container whose children a recording counts as its parent's own, in its place: the window's
+     * ground layer host ({@link GroundLayerLayout}), so the wallpaper and the ground strip inside
+     * it are known as the ground and the pages' ground, as they were when they stood in the root.
+     * Its children are taken as they are: a flattened container inside one is not opened again.
+     */
+    public interface Flattened extends Container {
+    }
+
+    /**
      * The wall of pages: a container whose children are the pages a swipe moves together, which
      * a live surface over them holds in a page layer of their own ({@link BackdropLayers}).
      */
@@ -146,12 +155,19 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     public interface WallGround {
         /**
-         * Whether the ground must be drawn under the pages: the pages' grounds differ, so a seam
-         * travels across a surface that stays (the dock, a bar, a float) while the pages move,
-         * or the ground paints anything (a tint), which drawn above a frozen pages layer would
-         * darken the pages' content.
+         * Whether the strip paints more than one colour: the pages' grounds differ, so a seam
+         * travels across a surface that stays (the dock, a bar, a float) while the pages move, or
+         * the Workspaces' tint is in sight. It is then drawn under the pages, never above a
+         * frozen pages layer, which it would cover.
          */
         boolean groundsDiffer();
+
+        /**
+         * The one colour the strip paints over the whole window while its grounds do not differ
+         * (Home's Wallpaper tint); transparent for none. The ground layer carries it, under the
+         * pages ({@link BackdropLayers#strip}).
+         */
+        int evenGround();
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -166,6 +182,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final ArrayList<View> mBeneath = new ArrayList<>();
     @NonNull private final Matrix mMatrix = new Matrix();
     @NonNull private final Matrix mInverse = new Matrix();
+    /** Scratch for {@link #paintsBeneath}: the wall's and a view's bounds. */
+    @NonNull private final RectF mPaintsWall = new RectF();
+    @NonNull private final RectF mPaintsView = new RectF();
+    /** Scratch for a flattened container's children ({@link #collectLevel}). */
+    @NonNull private final ArrayList<View> mFlat = new ArrayList<>();
     @NonNull private int[] mPreorder = new int[16];
     @NonNull private float[] mZ = new float[16];
     @NonNull private boolean[] mDrawn = new boolean[16];
@@ -305,6 +326,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     // Scratch for the backdrop layers; UI thread only.
     @Nullable private android.graphics.Bitmap mGroundBitmap;
+    /** The ground strip's one colour the ground layer carries this frame; 0 for none. */
+    private int mGroundTint;
     @NonNull private final Rect mFrameRect = new Rect();
     @NonNull private final Rect mGroundRect = new Rect();
     @NonNull private final Rect mSceneRegion = new Rect();
@@ -1073,6 +1096,23 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * own clip of the view ({@link Container#clipChildForBackdrop}) holds however it is drawn.
      */
     private void drawBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        ViewParent own = below.getParent();
+        if (own != parent && own instanceof Flattened) {
+            // Collected in its flattened container's place: drawn by that container, where it is.
+            View host = (View) own;
+            int save = canvas.save();
+            canvas.translate(host.getLeft(), host.getTop());
+            Matrix matrix = host.getMatrix();
+            if (!matrix.isIdentity()) canvas.concat(matrix);
+            canvas.translate(-host.getScrollX(), -host.getScrollY());
+            drawOwnBeneath((Container) own, canvas, below);
+            canvas.restoreToCount(save);
+            return;
+        }
+        drawOwnBeneath(parent, canvas, below);
+    }
+
+    private void drawOwnBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
         int clip = canvas.save();
         try {
             parent.clipChildForBackdrop(canvas, below);
@@ -1243,6 +1283,24 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     @VisibleForTesting
     void collectLevel(@NonNull ViewGroup parent, @Nullable View pathChild, @NonNull ArrayList<View> out) {
+        int from = out.size();
+        collectOwnLevel(parent, pathChild, out);
+        // A flattened container's children stand in its place, bottom first (never the path
+        // child: a glass inside one is walked into, level by level).
+        for (int i = from; i < out.size(); i++) {
+            View view = out.get(i);
+            if (!(view instanceof Flattened)) continue;
+            mFlat.clear();
+            collectOwnLevel((ViewGroup) view, null, mFlat);
+            out.remove(i);
+            for (int k = 0; k < mFlat.size(); k++) out.add(i + k, mFlat.get(k));
+            i += mFlat.size() - 1;
+        }
+        mFlat.clear();
+    }
+
+    private void collectOwnLevel(@NonNull ViewGroup parent, @Nullable View pathChild,
+                                 @NonNull ArrayList<View> out) {
         int count = parent.getChildCount();
         if (mPreorder.length < count) {
             mPreorder = new int[count];
@@ -1364,7 +1422,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         // so none is captured for it.
         if (wall != null && mPath.indexOf(wall) < 0) {
             want = BackdropLayers.mode(splittable(picture, wall, surface, margin, reach, moving),
-                moving);
+                moving, paintedBeneath(wall));
         }
         if (!moving) picture.mSwipeCaptures = 0;
         if (want == BackdropLayers.Mode.LIVE) {
@@ -1374,6 +1432,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return want;
         }
         return preparePageLayer(picture, want, moving) ? want : BackdropLayers.Mode.LIVE;
+    }
+
+    /**
+     * Whether the local layer paints beneath the pages of {@code wall}: a ground strip beneath the
+     * surface paints more than one colour ({@link WallGround}), or another view beneath the wall
+     * paints ({@link #paintsBeneath}).
+     */
+    private boolean paintedBeneath(@NonNull ViewGroup wall) {
+        for (int i = 0; i < mBeneath.size(); i++) {
+            View below = mBeneath.get(i);
+            if (below instanceof WallGround && ((WallGround) below).groundsDiffer()) return true;
+        }
+        View holder = wallHolder(wall);
+        return holder != null && paintsBeneath(mBeneath, holder, wall, mPaintsWall, mPaintsView);
     }
 
     /**
@@ -1956,19 +2028,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             }
             View holder = onPage || wall == null ? null : wallHolder(wall);
             mRoot.getLocationInWindow(mRootLocation);
-            // A ground strip whose seams travel under a surface that stays, or that paints a tint,
-            // lies under the pages: drawn in the local layer, above a frozen pages layer, it would
-            // cover them.
-            boolean seams = false;
+            WallGround strip = null;
             if (!onPage) {
-                for (int i = 0; i < mBeneath.size() && !seams; i++) {
+                for (int i = 0; i < mBeneath.size() && strip == null; i++) {
                     View below = mBeneath.get(i);
-                    seams = below instanceof WallGround && ((WallGround) below).groundsDiffer();
+                    if (below instanceof WallGround) strip = (WallGround) below;
                 }
             }
             boolean frozenReady = picture.holdsFrozen() && picture.hasPageLayer();
-            boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
-                BackdropLayers.Move.SHIFT, frozenReady, seams);
             LiveSceneFrame.Frame scene = LiveSceneFrame.current();
             boolean groundReady;
             if (scene != null) {
@@ -1986,6 +2053,18 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 groundReady = frame != null && !frame.isRecycled() && !mFrameRect.isEmpty();
                 mGroundBitmap = groundReady ? frame : null;
             }
+            // A ground strip lies under the pages. One colour over the whole window (Home's tint)
+            // goes into the ground layer, so the pages may stay frozen above it; seams that travel,
+            // or a tint with no ground layer to carry it, keep the pages in the local layer above
+            // the strip, as a frozen pages layer under it would be covered.
+            boolean seams = strip != null && strip.groundsDiffer();
+            int even = strip == null || seams ? 0 : strip.evenGround();
+            BackdropLayers.Strip lies = BackdropLayers.strip(seams, groundReady, even);
+            boolean tintInGround = lies == BackdropLayers.Strip.GROUND;
+            mGroundTint = tintInGround ? even : 0;
+            boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
+                BackdropLayers.Move.SHIFT, frozenReady, lies == BackdropLayers.Strip.UNDER_PAGES
+                    || paintsBeneath(mBeneath, holder, wall, mPaintsWall, mPaintsView));
             boolean fixed = false;
             mLocal.clear();
             int next = 0;
@@ -1997,6 +2076,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     boolean ground = below instanceof WallpaperBackdropView
                         || below instanceof SceneLayerView;
                     boolean rides = below instanceof WallGround;
+                    // Its one colour is the ground layer's: nothing of it is left to draw.
+                    if (rides && tintInGround) continue;
                     // Measured only where the answer turns on it.
                     boolean beneathWall = onPage && tier == BackdropLayers.Tier.BENEATH_WALL;
                     boolean band = beneathWall && !ground && !rides && bandOf(next - 1, below);
@@ -2094,14 +2175,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 // Recorded again only for a new frame or a region it does not hold.
                 Trace.beginSection("Glass.layers.ground");
                 picture.groundScene(scene.bitmap, scene.generation, scene.sigmaPx, mGroundRect,
-                    mSceneRegion);
+                    mSceneRegion, mGroundTint);
                 Trace.endSection();
             } else {
                 android.graphics.Bitmap frame = mGroundBitmap;
                 if (frame == null) return false;
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
-                picture.groundStored(frame, mGroundRect);
+                picture.groundStored(frame, mGroundRect, mGroundTint);
                 // The parallax carries the wallpaper left under the surface, the stack's pan up.
                 mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }
@@ -2225,6 +2306,53 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         if (!own.isIdentity()) own.mapRect(mBounds);
         mBounds.offset(page.getLeft(), page.getTop());
         return RectF.intersects(mBounds, mNeededWall);
+    }
+
+    /**
+     * Whether a view drawn before {@code holder} (the view holding the wall) in {@code beneath}
+     * paints over the pages in the local layer: one that is neither the ground (the wallpaper, the
+     * scene) nor the ground strip ({@link BackdropLayers#strip} places that), is recorded, is not
+     * clear and lies over {@code wall}, such as a joined Docked frame's glass behind the whole
+     * screen. The local layer draws over a frozen pages layer, so such a view would cover the
+     * pages it lies under; the status bar's strip above the pages does not. Main thread; no
+     * allocation ({@code wallRect} and {@code viewRect} are scratch).
+     */
+    @VisibleForTesting
+    static boolean paintsBeneath(@NonNull List<View> beneath, @NonNull View holder,
+                                 @NonNull View wall, @NonNull RectF wallRect,
+                                 @NonNull RectF viewRect) {
+        int at = beneath.indexOf(holder);
+        boolean wallPlaced = false;
+        for (int i = 0; i < at; i++) {
+            View view = beneath.get(i);
+            if (view == null || view instanceof WallpaperBackdropView
+                    || view instanceof SceneLayerView || view instanceof WallGround
+                    || !BackdropRecording.mayRecord(view) || view.getAlpha() <= 0f) {
+                continue;
+            }
+            if (!wallPlaced) {
+                rootRect(wall, wallRect);
+                wallPlaced = true;
+            }
+            rootRect(view, viewRect);
+            if (RectF.intersects(viewRect, wallRect)) return true;
+        }
+        return false;
+    }
+
+    /** {@code view}'s drawn bounds in its topmost parent's coordinates, into {@code out}. */
+    private static void rootRect(@NonNull View view, @NonNull RectF out) {
+        out.set(0f, 0f, view.getWidth(), view.getHeight());
+        View at = view;
+        while (true) {
+            Matrix own = at.getMatrix();
+            if (!own.isIdentity()) own.mapRect(out);
+            out.offset(at.getLeft(), at.getTop());
+            ViewParent parent = at.getParent();
+            if (!(parent instanceof View)) return;
+            at = (View) parent;
+            out.offset(-at.getScrollX(), -at.getScrollY());
+        }
     }
 
     /** The view beneath a surface off the wall that holds the wall: the wall, or an ancestor. */

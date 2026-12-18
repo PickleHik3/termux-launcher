@@ -39,8 +39,8 @@ final class DockThingCards {
     /** The card of what is selected in the Dock: one item, one row, or several items. */
     static void selection(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
                           @NonNull DockEditorApps apps, @NonNull Runnable replace,
-                          @NonNull DockThings.EditMode editMode, boolean arranging, boolean open,
-                          @NonNull Runnable toggle) {
+                          @NonNull DockThings.EditMode editMode, boolean arranging,
+                          @NonNull Runnable close) {
         Context context = holder.getContext();
         Selection selection = controller.selection();
         if (selection.row >= 0) {
@@ -64,20 +64,12 @@ final class DockThingCards {
             ImageButton replaceGlyph = glyph(context, R.drawable.ic_ms_find_replace, R.string.dock_things_replace, replace);
             ImageButton removeGlyph = glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
                 controller::removeSelected);
-            if (arranging && !open) {
-                strip(context, holder, item, hasForm(item), toggle, replaceGlyph, removeGlyph);
-                return;
-            }
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
             else DockEditorCards.build(Card.BUTTON, holder, controller, apps);
             if (arranging) {
-                // The form's title line is the strip again: a tap on it closes the form.
-                ImageButton chevron = chevron(context, true, toggle);
-                head(holder, chevron, replaceGlyph, removeGlyph);
-                LinearLayout column = firstColumn(holder);
-                if (column != null && column.getChildAt(0) instanceof LinearLayout) {
-                    column.getChildAt(0).setOnClickListener(v -> toggle.run());
-                }
+                // The picked item's card stands alone in the sheet; Close lets it go and the table is back.
+                ImageButton closeGlyph = glyph(context, R.drawable.ic_rl_close, R.string.dock_board_close, close);
+                head(holder, replaceGlyph, removeGlyph, closeGlyph);
             } else {
                 head(holder, replaceGlyph, removeGlyph);
             }
@@ -116,67 +108,6 @@ final class DockThingCards {
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /**
-     * Whether an item's form holds more than its size (which the board's corner sets): a button's
-     * Tap, Swipe up and Label, a block's own options. Without it the strip has no chevron.
-     */
-    static boolean hasForm(@NonNull DockItem item) {
-        if (!item.isBlock()) return true;
-        DockBlock block = item.block();
-        return block == DockBlock.PINNED_APPS
-            // A clock two rows tall wears a face, picked in its form.
-            || (block == DockBlock.CLOCK && item.height() > 1);
-    }
-
-    /** The chevron that says the strip opens its form (down), or closes it (up). */
-    @NonNull
-    private static ImageButton chevron(@NonNull Context context, boolean up, @NonNull Runnable toggle) {
-        ImageButton button = DockEditorLook.glyphButton(context, R.drawable.ic_editor_expand_more,
-            context.getString(up ? R.string.dock_board_form_close : R.string.dock_board_form_open),
-            DockEditorLook.ink(context));
-        button.setRotation(up ? 180f : 0f);
-        button.setOnClickListener(v -> toggle.run());
-        return button;
-    }
-
-    /**
-     * Arrange's strip for one selected item, one line: its name, its size in muted type, a chevron
-     * where a form lies beyond the size, then the Replace and Remove glyphs. A tap on the line opens the form.
-     */
-    private static void strip(@NonNull Context context, @NonNull ViewGroup holder, @NonNull DockItem item,
-                              boolean form, @NonNull Runnable toggle, @NonNull View... glyphs) {
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = DockEditorLook.dp(context, 16);
-        line.setPadding(pad, DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4));
-        String name = DockThings.nameOf(context, item);
-        String size = context.getString(R.string.dock_editor_size_tag, sharePercent(item.width()), item.height());
-        int muted = com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF);
-        // The name gives way to a long label; the size has a view of its own and keeps its words.
-        TextView title = DockEditorLook.text(context, name, STRIP_NAME_SP);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView dims = DockEditorLook.text(context, size, Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
-        dims.setTextColor(muted);
-        dims.setEllipsize(null);
-        LinearLayout.LayoutParams dimsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT);
-        dimsParams.setMarginStart(DockEditorLook.dp(context, 12));
-        line.addView(dims, dimsParams);
-        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
-        if (form) line.addView(chevron(context, false, toggle), new LinearLayout.LayoutParams(touch, touch));
-        for (View glyph : glyphs) line.addView(glyph, new LinearLayout.LayoutParams(touch, touch));
-        if (form) {
-            line.setOnClickListener(v -> toggle.run());
-            line.setContentDescription(name + ", " + size);
-        }
-        holder.addView(line, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
-
     /** {@code units} as a whole percent of the Dock's width, as its card shows a width. */
     static int sharePercent(int units) {
         return Math.round(100f * units / com.termux.app.controlbar.dock.DockLayout.UNITS);
@@ -187,8 +118,9 @@ final class DockThingCards {
     private static final float STRIP_SIZE_SCALE = 0.85f;
 
     /**
-     * A block's card: its width as a share of the line, stepped a twelfth at a time (the corners
-     * size it freely; the stepper is the way without dragging). It has no tap to change.
+     * A block's card: its Size (the width as a share of the line, stepped a twelfth at a time, and
+     * the height where it may be tall; the corners size it freely), then the Pinned apps' Apps
+     * group. Each group's rows are capsules under a quiet heading. It has no tap to change.
      */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
@@ -197,21 +129,49 @@ final class DockThingCards {
         int width = item.width();
         int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
         int share = sharePercent(width);
-        DockEditorCards.stepper(context, column, R.string.dock_things_width,
+        groupLabel(context, column, R.string.dock_card_group_size);
+        LinearLayout size = DockEditorLook.capsuleRows(context, column);
+        DockEditorCards.stepper(context, size, R.string.dock_things_width,
             context.getString(R.string.dock_editor_width_share, share),
             width > item.block().leastWidth(),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(),
                 Math.max(item.block().leastWidth(), width - step))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + step)));
-        if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
-        if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, column, editMode);
+        if (DockLimits.mayBeTall(item.block())) height(context, size, controller, spot, item);
+        if (item.block() == DockBlock.CLOCK && item.height() > 1) {
+            clockFace(context, DockEditorLook.capsuleRows(context, column), editMode);
+        }
         // On the top row the pins are one line on one page: no A-Z strip, no apps per page, no
-        // Frequent apps, so their controls stay off the card.
+        // Frequent apps, so their group stays off the card.
         if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
-            azOption(context, column, controller, spot);
-            moveInto(column, editMode.appsRows());
+            groupLabel(context, column, R.string.dock_card_group_apps);
+            LinearLayout apps = DockEditorLook.capsuleRows(context, column);
+            moveInto(apps, editMode.appsRows());
+            azOption(context, apps, controller, spot);
+        }
+        // The deck draws its plane and reflections on any row, the top one included.
+        if (item.block() == DockBlock.PINNED_APPS) {
+            groupLabel(context, column, R.string.dock_card_group_look);
+            lookOptions(context, DockEditorLook.capsuleRows(context, column), controller);
         }
     }
+
+    /** A group's heading on an item's card: smaller and quieter than a row, with no capsule of its own. */
+    private static void groupLabel(@NonNull Context context, @NonNull LinearLayout column, int words) {
+        TextView label = DockEditorLook.text(context, context.getString(words), GROUP_LABEL_SP);
+        label.setTextColor(com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
+        label.setPadding(DockEditorLook.dp(context, GROUP_LABEL_INSET_DP), DockEditorLook.dp(context, GROUP_LABEL_TOP_DP),
+            0, DockEditorLook.dp(context, 2));
+        androidx.core.view.ViewCompat.setAccessibilityHeading(label, true);
+        com.termux.app.editmode.RowCapsules.header(label);
+        column.addView(label);
+    }
+
+    /** A group heading's text, sp, its air above, and its inset to stand over the rows' text, dp. */
+    private static final int GROUP_LABEL_SP = 13;
+    private static final int GROUP_LABEL_TOP_DP = 14;
+    private static final int GROUP_LABEL_INSET_DP = 4;
 
     /**
      * The clock's Face row, once it stands two rows tall and so wears one: the Clock widget's eight
@@ -252,18 +212,50 @@ final class DockThingCards {
     }
 
     /**
-     * The Pinned apps' A–Z option: on while the layout holds an A–Z anywhere, in every layout.
+     * The Pinned apps' A–Z row, a switch: on while the layout holds an A–Z anywhere, in every
+     * layout; on adds the A–Z row under the apps, off takes it away.
      */
-    private static void azOption(@NonNull Context context, @NonNull LinearLayout column,
+    private static void azOption(@NonNull Context context, @NonNull LinearLayout group,
                                  @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
         if (spot.page != 0) return;
-        LinearLayout chips = new LinearLayout(context);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        chips.setTag(Boolean.TRUE);
-        column.addView(chips);
-        boolean on = controller.hasAzStrip(spot.row);
-        DockEditorLook.chip(context, chips, context.getString(R.string.dock_apps_az), on,
-            v -> controller.setAzStrip(spot.row, !on));
+        switchRow(context, group, R.string.dock_apps_az, controller.hasAzStrip(spot.row), (button, checked) -> {
+            // A refused change (the layout's row limit) leaves the layout as it was: the switch follows it.
+            if (!controller.setAzStrip(spot.row, checked)) button.setChecked(controller.hasAzStrip(spot.row));
+        });
+    }
+
+    /** A switch row on an item's card: its words, then the switch at the row's end. */
+    private static void switchRow(@NonNull Context context, @NonNull LinearLayout group, int words, boolean on,
+                                  @NonNull android.widget.CompoundButton.OnCheckedChangeListener changed) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
+        String said = context.getString(words);
+        row.addView(DockEditorLook.text(context, said, 15),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        com.google.android.material.materialswitch.MaterialSwitch toggle = EditSurfaceLook.newSwitch(context);
+        toggle.setChecked(on);
+        toggle.setContentDescription(said);
+        toggle.setOnCheckedChangeListener(changed);
+        row.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /**
+     * The Pinned apps' Reflection and Outline switches, kept for the layout edited
+     * ({@link com.termux.app.controlbar.dock.PinnedLook}). Each change reads the look as it stands,
+     * so flipping one keeps the other's last change.
+     */
+    private static void lookOptions(@NonNull Context context, @NonNull LinearLayout group,
+                                    @NonNull DockEditorController controller) {
+        com.termux.app.controlbar.dock.PinnedLook look = controller.pinnedLook();
+        switchRow(context, group, R.string.dock_apps_reflection, look.reflection(), (button, checked) ->
+            controller.setPinnedLook(controller.pinnedLook().withReflection(checked)));
+        switchRow(context, group, R.string.dock_apps_outline, look.outline(), (button, checked) ->
+            controller.setPinnedLook(controller.pinnedLook().withOutline(checked)));
     }
 
     /**

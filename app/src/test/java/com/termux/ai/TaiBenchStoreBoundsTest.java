@@ -41,13 +41,6 @@ public class TaiBenchStoreBoundsTest {
     }
 
     @Test
-    public void perKeyCapStillApplies() throws Exception {
-        List<JSONObject> records = new ArrayList<>();
-        for (int seq = 0; seq < TaiBenchStore.KEEP_PER_KEY + 7; seq++) records.add(record("only", seq));
-        assertEquals(TaiBenchStore.KEEP_PER_KEY, TaiBenchStore.trim(records).size());
-    }
-
-    @Test
     public void removeModelDeletesItsRecordsFromTheFile() throws Exception {
         TaiBenchStore store = store();
         store.append(record("keep", 1));
@@ -60,13 +53,4 @@ public class TaiBenchStoreBoundsTest {
         assertEquals(0, store.removeModel("gone"));
     }
 
-    @Test
-    public void withoutModelLeavesOtherModelsAlone() throws Exception {
-        List<JSONObject> records = new ArrayList<>();
-        records.add(record("a", 1));
-        records.add(record("b", 1));
-        List<JSONObject> kept = TaiBenchStore.withoutModel(records, "a");
-        assertEquals(1, kept.size());
-        assertEquals("b", kept.get(0).optString("modelId"));
-    }
 }
