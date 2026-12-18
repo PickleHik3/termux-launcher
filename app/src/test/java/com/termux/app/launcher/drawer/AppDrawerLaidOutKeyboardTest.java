@@ -104,34 +104,36 @@ public class AppDrawerLaidOutKeyboardTest {
     }
 
     /**
-     * Pong 12-19: Back put the drawer's search keyboard down, a second Back closed the drawer, and
-     * the close went on moving the band it had captured with the keyboard up: the keyboard's empty
-     * glass slid down over Home as a dark block. A keyboard put down since the pull is the stack's
-     * again, for the close's frames and for the hand-back after them.
+     * Pong 12-19: Back slid the drawer's search keyboard out (its band ending at alpha 0) and put
+     * it down, a second Back closed the drawer, and the close went on moving the band it had
+     * captured with the keyboard up: it faded the keyboard's empty glass back in and slid it down
+     * over Home as a dark block. The close leaves the writer's clip alone, and hands the keyboard
+     * back at full alpha, or the next keyboard raised comes up invisible (review of 0edf538297).
      */
-    @Test public void aKeyboardPutDownWhileTheDrawerIsOpenIsLeftAloneByTheClose() {
+    @Test public void aKeyboardPutDownWhileTheDrawerIsOpenIsLeftToTheStackByTheClose() {
         host.inAppKeyboardShown = true;
         capture();
         assertTrue("captured while up", hasKeyboardBand());
 
-        // Back: the keyboard goes down; the stack's writer cuts it away.
+        // Back: the reveal slides it out, ending invisible, and it goes down for real.
+        keyboard.setAlpha(0f);
+        keyboard.setTranslationY(KEYBOARD);
+        ReflectionHelpers.callInstanceMethod(controller, "payKeyboardDown");
         host.inAppKeyboardShown = false;
         keyboard.setClipBounds(new Rect(writerClip));
-        keyboard.setTranslationY(0f);
+
+        // The close's frames, then its hand-back.
         applyBands(0.5f);
+        assertEquals("the close does not fade it back in", 0f, keyboard.getAlpha(), 0f);
         applyBands(0f);
-        ReflectionHelpers.callInstanceMethod(controller, "applyBand",
-            ReflectionHelpers.ClassParameter.from(View.class,
-                ReflectionHelpers.callInstanceMethod(controller, "keyboardBandView")),
-            ReflectionHelpers.ClassParameter.from(float.class, 0f),
-            ReflectionHelpers.ClassParameter.from(float.class, 0f),
-            ReflectionHelpers.ClassParameter.from(float.class, 1f));
+        ReflectionHelpers.callInstanceMethod(controller, "onClosed",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
 
         Rect clip = new Rect();
         assertTrue("the writer's clip stands", keyboard.getClipBounds(clip));
         assertEquals(writerClip, clip);
         assertEquals(0f, keyboard.getTranslationY(), 0f);
-        assertEquals(1f, keyboard.getAlpha(), 0f);
+        assertEquals("handed back visible for the next raise", 1f, keyboard.getAlpha(), 0f);
     }
 
     @Test public void aKeyboardThatIsUpIsStillTheDrawersToMove() {
