@@ -287,7 +287,11 @@ final class LinuxPresenter implements SurfaceHolder.Callback, View.OnAttachState
         layer = null;
         if (t != null) {
             t.removeOnAttachStateChangeListener(this);
-            if (t.getVisibility() != View.VISIBLE) t.setVisibility(View.VISIBLE);
+            if (t.getVisibility() != View.VISIBLE) {
+                t.setVisibility(View.VISIBLE);
+                // Glass recorded while the window was on its layer holds a hole there: record again.
+                BackdropRecording.changed();
+            }
         }
         if (s != null) {
             s.getHolder().removeCallback(this);

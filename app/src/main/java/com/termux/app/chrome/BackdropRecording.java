@@ -19,13 +19,35 @@ public final class BackdropRecording {
 
     private static final java.util.ArrayList<SurfaceView> sSurfaces = new java.util.ArrayList<>(2);
 
+    private static int sGeneration;
+
+    /**
+     * Moves whenever a SurfaceView a recording leaves out joined or went ({@link #register},
+     * {@link #unregister}), or its owner showed the view that stands in for it ({@link #changed}).
+     * A view left out (a window switch's frost) does not move it: glass keeps what it sampled
+     * before. A recording made at another generation may hold a hole where there is now a
+     * picture: a Linux window back on its view from its own layer is drawn only by a recording
+     * made after.
+     */
+    public static int generation() {
+        return sGeneration;
+    }
+
+    /** What a recording would leave out changed without a register or unregister: see {@link #generation}. */
+    public static void changed() {
+        sGeneration++;
+    }
+
     /** A SurfaceView joined the window: containers above it are descended, never drawn whole. */
     public static void register(SurfaceView surface) {
-        if (!sSurfaces.contains(surface)) sSurfaces.add(surface);
+        if (!sSurfaces.contains(surface)) {
+            sSurfaces.add(surface);
+            sGeneration++;
+        }
     }
 
     public static void unregister(SurfaceView surface) {
-        sSurfaces.remove(surface);
+        if (sSurfaces.remove(surface)) sGeneration++;
     }
 
     private static final java.util.ArrayList<View> sLeftOut = new java.util.ArrayList<>(1);

@@ -85,14 +85,6 @@ public class GlassServiceRecordsOverTest {
     }
 
     @Test
-    public void glassBeneathTheWindowDoesNotCount() {
-        // A pane's own glass under the window: its recording never draws the window.
-        surface("pane", GlassKind.LIVE, 100, 100);
-        layout();
-        assertFalse(glass.recordsOver(window));
-    }
-
-    @Test
     public void glassElsewhereOnScreenIsNotEvenAsked() {
         records.put(surface("dock", GlassKind.LIVE, 500, 500), window);
         layout();

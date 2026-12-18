@@ -808,7 +808,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             && picture.mRecordedMargin == margin
             && picture.mRecordedMatrix.equals(mMatrix)
             && sameViews(picture.mRecordedBeneath, mBeneath)
-            && picture.mRecordedSceneGen == sceneGeneration()) {
+            && picture.mRecordedSceneGen == sceneGeneration()
+            && picture.mRecordedSkipsGen == BackdropRecording.generation()) {
             return;
         }
         int width = surface.getWidth() + 2 * margin;
@@ -824,6 +825,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         picture.mRecordedMargin = margin;
         picture.mRecordedReach = reach;
         picture.mRecordedSceneGen = sceneGeneration();
+        picture.mRecordedSkipsGen = BackdropRecording.generation();
         picture.mRecordedParallax = parallaxPx();
         // The first whole recording: its holder swaps the stored frame for it in this frame.
         picture.recorded();
@@ -2139,7 +2141,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
                     && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
                 picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
-                !onPage && !mLocal.isEmpty() && displaced);
+                !onPage && !mLocal.isEmpty() && displaced,
+                picture.mLocalSkipsGen == BackdropRecording.generation());
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -2180,6 +2183,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
                 picture.mLocalSceneLive = mPlanSceneLive;
+                picture.mLocalSkipsGen = BackdropRecording.generation();
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
