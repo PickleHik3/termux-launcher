@@ -147,6 +147,18 @@ public class CommandPaletteStripTest {
         assertEquals(SPLIT, CommandPaletteStrip.identityOf(SPLIT));
     }
 
+    /** An app opened from the Dock, the drawer or Home ranks as one opened from the palette. */
+    @Test
+    public void tiles_rankAppsByTheirLaunchesAnywhere() {
+        Map<String, Double> palette = usage(app("whatsapp"), 2.0, SPLIT, 3.0);
+        Map<String, Double> launcher = new HashMap<>();
+        launcher.put("instagram", 9.0);   // opened from Home only
+        launcher.put("whatsapp", 1.0);    // fewer launches counted than palette runs: the higher stands
+        Map<String, Double> tiles = CommandPaletteStrip.tileUsage(palette, launcher);
+        assertEquals(Arrays.asList(app("instagram"), SPLIT, app("whatsapp")),
+            CommandPaletteStrip.pickKeys(tiles, EVERYTHING, NO_FALLBACKS, LIMIT));
+    }
+
     /** The strip resolves keys the way the palette writes them. */
     @Test
     public void keysMatchTheRowsThePaletteBuilds() {

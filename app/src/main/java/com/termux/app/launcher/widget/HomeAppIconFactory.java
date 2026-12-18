@@ -234,7 +234,7 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
             // its reference; the artwork lands when the catalogue does.
             LauncherAppEntry stored = new LauncherAppEntry(ref, label, null);
             view.bind(defaultIcon(), label, false);
-            view.setOnClickListener(v -> LauncherAppLauncher.launchEntry(v.getContext(), stored));
+            view.setOnClickListener(v -> LauncherAppLauncher.launchEntryCounted(v.getContext(), stored));
             return;
         }
         if (entry == null) {
@@ -244,7 +244,7 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
             return;
         }
         view.bind(ownCopy(LauncherAppDataProvider.artworkFor(context, entry)), label, false);
-        view.setOnClickListener(v -> LauncherAppLauncher.launchEntry(v.getContext(), entry));
+        view.setOnClickListener(v -> LauncherAppLauncher.launchEntryCounted(v.getContext(), entry));
     }
 
     /** Draws every live icon again from the catalogue as it stands now. */

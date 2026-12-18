@@ -1433,13 +1433,14 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The empty query: the rows the user runs most (actions, apps, contacts,
-     * by decayed use, {@link CommandPaletteStrip#pickTileKeys} ranking them), All apps as one tile
+     * The empty query: the rows the user uses most (actions and contacts run here, apps opened
+     * anywhere, by decayed use, {@link CommandPaletteStrip#pickTileKeys} ranking them), All apps as one tile
      * among them. Typing replaces them with the results.
      */
     private void buildMostUsedTiles(@NonNull List<CommandPaletteView.Row> rows) {
         TileResolver resolver = new TileResolver();
-        List<String> keys = CommandPaletteStrip.pickTileKeys(mRowUsage, resolver::canResolve,
+        List<String> keys = CommandPaletteStrip.pickTileKeys(
+            CommandPaletteStrip.tileUsage(mRowUsage, mAppUsage), resolver::canResolve,
             DEFAULT_TILE_TOOLS, BAR_TILE_COUNT, CommandPaletteTrmxSet.TOOL_ALL_APPS);
         for (String key : keys) {
             CommandPaletteFilter.Entry entry = resolver.resolved.get(key);

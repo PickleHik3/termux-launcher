@@ -163,7 +163,7 @@ final class DisplayPlaceEmpty extends FrameLayout {
         cell.setClickable(true);
         cell.setFocusable(true);
         cell.setContentDescription(app.label);
-        cell.setOnClickListener(v -> LauncherAppLauncher.launchEntry(v.getContext(), app));
+        cell.setOnClickListener(v -> LauncherAppLauncher.launchEntryCounted(v.getContext(), app));
 
         ImageView icon = new ImageView(context);
         int size = Math.round(ICON_DP * density);
