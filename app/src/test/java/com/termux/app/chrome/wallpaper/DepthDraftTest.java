@@ -174,15 +174,6 @@ public class DepthDraftTest {
             1L, true, new ArrayList<LayeredTaps.Tap>(), 0);
         DepthDraft.Values values = DepthDraft.Values.of(true, "l1", null, choices, DepthLook.FIRST);
         assertEquals(0.35f, values.level, 0f);
-        assertFalse(values.defaultLevel());
-    }
-
-    @Test public void theDefaultLevelIsItsOwnValue() {
-        DepthDraft.Values saved = saved().withLevel(0.35f);
-        DepthDraft.Values reset = saved.withLevel(DepthDraft.Values.DEFAULT_LEVEL);
-        assertTrue(reset.defaultLevel());
-        assertFalse(saved.equals(reset));
-        assertFalse(Float.isNaN(reset.level));
     }
 
     @Test public void valuesAreForOnePhoto() {

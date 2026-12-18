@@ -301,8 +301,8 @@ final class DepthCards {
                 : mOwner.tappable() ? R.string.layered_photo_tap_hint
                 : R.string.layered_photo_tap_objects;
             setText(mHint, hint);
-            if (mUndo != null) mUndo.setEnabled(!now.taps.isEmpty());
-            if (mStartOver != null) mStartOver.setEnabled(mOwner.canStartOver());
+            enable(mUndo, !now.taps.isEmpty());
+            enable(mStartOver, mOwner.canStartOver());
             check(mClock, now.look.clock.on);
             check(mTilt, now.look.tilt);
             if (mStrength != null && !mStrength.isPressed()) {
@@ -603,6 +603,16 @@ final class DepthCards {
         }
         if (view.getVisibility() != visibility) view.setVisibility(visibility);
     }
+
+    /** Disabled reads as disabled: the button greys as Material's own do. */
+    private static void enable(@Nullable View view, boolean on) {
+        if (view == null || view.isEnabled() == on) return;
+        view.setEnabled(on);
+        view.setAlpha(on ? 1f : DISABLED_ALPHA);
+    }
+
+    /** Material's disabled content alpha. */
+    private static final float DISABLED_ALPHA = 0.38f;
 
     private static void setShown(@Nullable View view, boolean shown) {
         if (view == null) return;

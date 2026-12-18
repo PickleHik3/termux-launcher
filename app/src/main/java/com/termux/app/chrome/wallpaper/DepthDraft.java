@@ -19,16 +19,13 @@ import java.util.List;
  * Nothing is written while edit mode is open; each change previews and is one Undo step
  * ({@link WallpaperSteps}), and Done writes what {@link #now} holds. Pure; main thread.
  *
- * <p>A drag (the clock's place, a slider) previews as it moves ({@link #preview}) and becomes one
+ * <p>A drag (the clock's place, Tilt's strength) previews as it moves ({@link #preview}) and becomes one
  * step when the finger lifts ({@link #settle}).</p>
  */
 public final class DepthDraft {
 
     /** One state of Depth effects; immutable. */
     public static final class Values {
-        /** {@link #level} for "the default the depth map gives"; no real level is negative. */
-        public static final float DEFAULT_LEVEL = -1f;
-
         /** Depth effects is on for the photo. */
         public final boolean on;
         /** The Layered photo these values are for; empty while none is made. */
@@ -40,8 +37,7 @@ public final class DepthDraft {
         @Nullable public final File photo;
         /**
          * Where a depth cut is taken (0..1). NaN: none stored (a subject-model front, or an older
-         * make); {@link #DEFAULT_LEVEL}: the reset arrow asked for the level a make takes from the
-         * depth map, which is only known where the map is read.
+         * make whose cut is the one the depth map gives).
          */
         public final float level;
         /** The taps that put things in front or take them out, oldest first. */
@@ -57,11 +53,6 @@ public final class DepthDraft {
             this.level = level;
             this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
             this.look = look;
-        }
-
-        /** True when {@link #level} asks for the default cut. */
-        public boolean defaultLevel() {
-            return level == DEFAULT_LEVEL;
         }
 
         /** Off, with no Layered photo, wearing {@code look}. */

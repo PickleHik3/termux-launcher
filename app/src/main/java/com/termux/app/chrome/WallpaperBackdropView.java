@@ -197,7 +197,7 @@ public final class WallpaperBackdropView extends View {
 
     /**
      * Draws {@code live} as the subject's matte, over the pictures held now, until new pictures
-     * arrive; null goes back to theirs. The slider in Depth effects, seen as it moves.
+     * arrive; null goes back to theirs. A front Depth effects cut or tapped, seen at once.
      */
     public void setLiveMatte(@Nullable LayeredPhotoPictures.LiveMatte live) {
         if (mLive == live) return;
@@ -545,8 +545,9 @@ public final class WallpaperBackdropView extends View {
     static final int SHADE_ALPHA = 0x8C;
 
     /**
-     * Dims what stands behind the subject (the photo and the clock), or stops. It needs the
-     * subject's own pictures, so the layers are drawn apart while it is on.
+     * Dims what stands behind the subject (the photo and the clock), or stops: the layers are
+     * drawn apart while it is on, the subject over the shade. With no subject's pictures (nothing
+     * is in front) the whole photo dims.
      */
     public void setBackShaded(boolean shaded) {
         if (mBackShaded == shaded) return;
@@ -775,7 +776,9 @@ public final class WallpaperBackdropView extends View {
     private boolean drawsLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
         if (!canvas.isHardwareAccelerated()) return false;
         if (clockShown()) return true;
-        return subjectDrawn(frame) && (layersMoved() || mBackShaded);
+        // Choose front's shade goes between the layers, or over the whole photo when nothing is in front.
+        if (mBackShaded) return true;
+        return subjectDrawn(frame) && layersMoved();
     }
 
     /** True while the subject's pictures are made for this frame and can be drawn. */
@@ -799,7 +802,6 @@ public final class WallpaperBackdropView extends View {
         }
         canvas.restoreToCount(save);
         drawBetweenLayers(canvas);
-        if (layers == null || mSubjectRect.isEmpty()) return;
         if (mBackShaded) {
             if (mShadePaint == null) {
                 mShadePaint = new Paint();
@@ -807,6 +809,7 @@ public final class WallpaperBackdropView extends View {
             }
             canvas.drawPaint(mShadePaint);
         }
+        if (layers == null || mSubjectRect.isEmpty()) return;
         save = canvas.save();
         canvas.translate(-mSubjectX, mSubjectY);
         canvas.drawRect(mSubjectRect, mSubjectPaint);

@@ -1079,24 +1079,22 @@ public class DepthEffectsTest {
         return b == null ? -1 : n;
     }
 
-    @Test public void resetCommitsDefaultCut() throws IOException {
+    /**
+     * Start over takes the taps off a depth cut and keeps the cut its make chose: nothing on the
+     * card moves the level, and an untouched photo has nothing to start over (review, 2026-12-19).
+     */
+    @Test public void startOverKeepsADepthCutsLevel() throws IOException {
         made("act", LayeredStore.Front.DEPTH, 0.3f, WallpaperClock.FIRST);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
-        assertEquals("the saved level is shown", 0.3f, depth.values().level, 0f);
+        assertFalse("nothing to start over", depth.canStartOver());
+        List<LayeredTaps.Tap> taps = new ArrayList<>();
+        taps.add(new LayeredTaps.Tap(1, 0.1f, 0.1f, true));
+        depth.change(depth.values().withTaps(taps));
+        assertTrue(depth.canStartOver());
         depth.reset();
-        assertTrue(depth.values().defaultLevel());
-        assertTrue(journal.undo());
-        assertEquals(0.3f, depth.values().level, 0f);
-
-        byte[] ramp = new byte[16];
-        for (int i = 0; i < 16; i++) ramp[i] = (byte) (i * 16);
-        LayeredPlanes.Gray gray = new LayeredPlanes.Gray(ramp, 4, 4);
-        float def = com.termux.ai.LayeredRecut.defaultLevel(ramp);
-        assertEquals("Done commits the default cut, not nothing", def,
-            DepthEffects.levelToWrite(depth.values().withLevel(DepthDraft.Values.DEFAULT_LEVEL), gray), 0f);
-        assertTrue(Float.isNaN(DepthEffects.levelToWrite(depth.values().withLevel(Float.NaN), gray)));
-        assertEquals(0.3f, DepthEffects.levelToWrite(depth.values(), gray), 0f);
+        assertTrue(depth.values().taps.isEmpty());
+        assertEquals("the make's cut stays", 0.3f, depth.values().level, 0f);
     }
 
     @Test public void stopWinsOverQueuedCompletion() throws IOException {
@@ -1417,23 +1415,6 @@ public class DepthEffectsTest {
         drain();
         assertEquals("one write for the cut and its taps",
             java.util.Arrays.asList("front act 0.5 taps 0", "apply act after 0 set"), writes.calls);
-    }
-
-    /** A depth cut made where no subject was found resets to the depth map's own cut and keeps its slider alone without the objects. */
-    @Test public void aCutWithNoSubjectBehindItResetsToTheMapsOwnCut() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.3f, WallpaperClock.FIRST);
-        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
-        LayeredPlanes.Taps loaded = subjectTaps();
-        loaded.autoPlane = null;
-        planes.taps = loaded;
-        open();
-        select(ThingIds.DEPTH);
-        drain();
-        assertTrue(depth.depthCut());
-        assertFalse("no objects were found in this photo: the slider alone", depth.tappable());
-        assertFalse("and nothing is wrong with it", depth.tapsUnavailable());
-        depth.reset();
-        assertTrue(depth.values().defaultLevel());
     }
 
     /** Where the make found the photo's objects, taps choose over a cut with no subject behind it. */
@@ -2527,6 +2508,27 @@ public class DepthEffectsTest {
         select(ThingIds.DEPTH);
         drain();
         assertTrue(depth.tapsUnavailable());
+    }
+
+    /**
+     * A depth-cut photo whose make saved no objects cannot change its front: the card says so and
+     * offers no Choose front that would wait for taps forever (review, 2026-12-19).
+     */
+    @Test public void aDepthCutWithoutObjectsOffersNoChooseFront() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        LayeredPlanes.Taps loaded = subjectTaps();
+        loaded.autoPlane = null;
+        loaded.tapFeatures = false;
+        planes.taps = loaded;
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        View card = depthCardView();
+        depth.card(depth.find(ThingIds.DEPTH)).refresh();
+        assertTrue(depth.tapsUnavailable());
+        assertFalse("no door to a Choose front that cannot work",
+            textShown(card, app.getString(com.termux.R.string.depth_effects_choose_front)));
     }
 
     /** "Clock ›" opens the Clock card, turning a clock that is off on first. */
