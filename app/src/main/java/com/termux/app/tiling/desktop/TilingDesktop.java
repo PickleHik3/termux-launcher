@@ -4116,6 +4116,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Where a bare window's title line stands over its pane, and whether the window in front is bare.
         TilingDesktopView.BareLine bareLine = bareLine();
         long frontLined = TilingStack.NO_PANE;
+        long frontWindow = TilingStack.NO_PANE;
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
@@ -4207,6 +4208,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
                 frontLined = state.focused;
             }
+            // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
+            // the focused tile's, or with a Float focused the tile focused last while it is held,
+            // else the first held tile shown (none known after a restart, or the last one closed).
+            if (state.focused != TilingStack.NO_PANE) mLastFocusedTile.put(number, state.focused);
+            if (number == current && fullScreen == null && !fills) {
+                frontWindow = state.focused;
+                Long last = mLastFocusedTile.get(number);
+                if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)) frontWindow = last;
+                for (int i = 0; frontWindow == TilingStack.NO_PANE && i < shown.placements.size(); i++) {
+                    long tile = shown.placements.get(i).paneId;
+                    if (live.contains(tile)) frontWindow = tile;
+                }
+            }
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
@@ -4240,6 +4254,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         tellTitleLine(current, frontLined);
         mBareFront = frontLined;
         mBareFrontPage = current;
+        mWindowFront = frontWindow;
         tellTitleLineShare();
         tellBareGround();
         mView.startSplitSlides();
@@ -5266,9 +5281,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
 
-    /** Takes what a bare window in front wears, for the screen around it; null for none. */
+    /**
+     * Takes what the window in front wears ({@code ground}, null for none) and whether it stands
+     * bare ({@code bare}): a bare window's runs on to the screen's edges; a split window's lies
+     * under the Floating chrome only (the developer, 2026-12-18).
+     */
     public interface BareGroundSink {
-        void wear(@Nullable BareGround ground);
+        void wear(@Nullable BareGround ground, boolean bare);
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
@@ -5288,7 +5307,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Integer, Set<Long>> mPagePanes = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
+    /** Each page's tile focused last: the chrome's window while a Float holds the focus. */
+    @NonNull private final Map<Integer, Long> mLastFocusedTile = new HashMap<>();
+    /** The focused pane of the window in front, bare or split; none in full screen or on a Display. */
+    private long mWindowFront = TilingStack.NO_PANE;
     @Nullable private BareGround mBareGroundTold;
+    private boolean mBareTold;
 
     public void setBareGroundSink(@Nullable BareGroundSink sink) {
         mBareGroundSink = sink;
@@ -5301,7 +5325,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             tellTitleLineShare();
             tellBareGround();
         });
-        if (sink != null) sink.wear(null);
+        if (sink != null) sink.wear(null, false);
         tellBareGround();
     }
 
@@ -5316,15 +5340,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (hosted != null) panes.attachHostedFloat(hosted, frame);
     }
 
-    /** Tells the sink the front bare window's ground, only when it changed. */
+    /** Tells the sink the front window's ground and whether it is bare, only when either changed. */
     private void tellBareGround() {
         BareGroundSink sink = mBareGroundSink;
         if (sink == null) return;
-        BareGround ground = mBareFront == TilingStack.NO_PANE ? null
-            : mView.bareGround(mBareFrontPage, mBareFront);
-        if (BareGround.same(ground, mBareGroundTold)) return;
+        boolean bare = mBareFront != TilingStack.NO_PANE;
+        long front = bare ? mBareFront : mWindowFront;
+        BareGround ground = front == TilingStack.NO_PANE ? null : mView.bareGround(mBareFrontPage, front);
+        if (ground == null) bare = false;
+        if (BareGround.same(ground, mBareGroundTold) && bare == mBareTold) return;
         mBareGroundTold = ground;
-        sink.wear(ground);
+        mBareTold = bare;
+        sink.wear(ground, bare);
     }
 
     // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----
