@@ -19,7 +19,6 @@ import android.view.View;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 
-import com.termux.app.DockGlassRendering;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -444,19 +443,19 @@ public class ChromeInkTest {
     @Test
     public void theFootIsMeasuredAtTheRowItDarkens() {
         int under = 0xFF9A9A9A;
-        int top = DockGlassRendering.topSheenAlpha(1f);
-        int mid = DockGlassRendering.midSheenAlpha(1f);
-        int footed = DockGlassRendering.footAlpha(1f, true);
-        int footless = DockGlassRendering.footAlpha(1f, false);
+        int top = GlassLightModel.topSheenAlpha(1f);
+        int mid = GlassLightModel.midSheenAlpha(1f);
+        int footed = GlassLightModel.footAlpha(1f, true);
+        int footless = GlassLightModel.footAlpha(1f, false);
         int baseAlpha = ChromePolicy.dockGlassBaseAlpha(1f);
 
-        float worst = DockGlassRendering.worstLightModelStop(LIGHT_INK, under, LIGHT_BASE,
+        float worst = GlassLightModel.worstLightModelStop(LIGHT_INK, under, LIGHT_BASE,
             baseAlpha, surfaces.accentColor(), top, mid, footed, 0f, 1f);
         assertEquals("a dark ink is worst off where the black foot is", 1f, worst, 0f);
 
-        int withFoot = DockGlassRendering.glassTintAt(1f, LIGHT_BASE, baseAlpha,
+        int withFoot = GlassLightModel.glassTintAt(1f, LIGHT_BASE, baseAlpha,
             surfaces.accentColor(), top, mid, footed);
-        int withoutFoot = DockGlassRendering.glassTintAt(1f, LIGHT_BASE, baseAlpha,
+        int withoutFoot = GlassLightModel.glassTintAt(1f, LIGHT_BASE, baseAlpha,
             surfaces.accentColor(), top, mid, footless);
         assertNotEquals("the foot is part of the tint that was measured", withFoot, withoutFoot);
         assertTrue("and it darkens it",
@@ -468,12 +467,12 @@ public class ChromeInkTest {
     @Test
     public void aSliceIsOnlyMeasuredOverItsOwnRows() {
         int under = 0xFF9A9A9A;
-        int top = DockGlassRendering.topSheenAlpha(1f);
-        int mid = DockGlassRendering.midSheenAlpha(1f);
-        int foot = DockGlassRendering.footAlpha(1f, true);
+        int top = GlassLightModel.topSheenAlpha(1f);
+        int mid = GlassLightModel.midSheenAlpha(1f);
+        int foot = GlassLightModel.footAlpha(1f, true);
         int baseAlpha = ChromePolicy.dockGlassBaseAlpha(1f);
 
-        float upper = DockGlassRendering.worstLightModelStop(LIGHT_INK, under, LIGHT_BASE,
+        float upper = GlassLightModel.worstLightModelStop(LIGHT_INK, under, LIGHT_BASE,
             baseAlpha, surfaces.accentColor(), top, mid, foot, 0f, 0.5f);
         assertTrue("the top slice never reaches the foot", upper <= 0.5f);
     }
@@ -672,14 +671,14 @@ public class ChromeInkTest {
         int veil = drawn.getNumberOfLayers() > 2
             ? ((GradientDrawable) drawn.getDrawable(2)).getColor().getDefaultColor()
             : Color.TRANSPARENT;
-        int top = DockGlassRendering.topSheenAlpha(opacity);
-        int mid = DockGlassRendering.midSheenAlpha(opacity);
-        int foot = DockGlassRendering.footAlpha(opacity, true);
+        int top = GlassLightModel.topSheenAlpha(opacity);
+        int mid = GlassLightModel.midSheenAlpha(opacity);
+        int foot = GlassLightModel.footAlpha(opacity, true);
         int worstSurface = Color.WHITE;
         double worstRatio = Double.MAX_VALUE;
-        for (float stop : DockGlassRendering.lightModelStops()) {
+        for (float stop : GlassLightModel.lightModelStops()) {
             if (stop < sliceStart || stop > sliceEnd) continue;
-            int model = DockGlassRendering.lightModelColorAt(stop, surfaces.accentColor(),
+            int model = GlassLightModel.lightModelColorAt(stop, surfaces.accentColor(),
                 top, mid, foot);
             int surface = OnGlass.opaque(OnGlass.composite(veil,
                 OnGlass.composite(model, OnGlass.composite(baseColor, OnGlass.opaque(wallpaperUnder)))));

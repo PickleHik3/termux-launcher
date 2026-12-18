@@ -66,7 +66,7 @@ final class DockSurface {
      * Docked no surface carries a radius of its own: the frame's outer corners are the model's.
      */
     float resolveDockCapsuleCornerRadiusPx(int surfaceHeightPx) {
-        return CapsuleGlass.radiusPx(mHost.layoutCornersPx(), surfaceHeightPx);
+        return FloatingHostGlass.radiusPx(mHost.layoutCornersPx(), surfaceHeightPx);
     }
 
     /** What the dock material's tint covers of the frost under it, 0..1. */

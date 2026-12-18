@@ -156,7 +156,7 @@ public final class TerminalHostDress {
         if (glow != null && glow.getVisibility() != View.VISIBLE) glow.setVisibility(View.VISIBLE);
         View edgeFx = mHost.findViewById(R.id.terminal_dock_top_edge_fx);
         if (edgeFx != null) {
-            CapsuleGlass.dressTopEdge(edgeFx, (mRimEdges & ChromeEdgeRule.TOP) != 0, barAlpha,
+            FloatingHostGlass.dressTopEdge(edgeFx, (mRimEdges & ChromeEdgeRule.TOP) != 0, barAlpha,
                 mSource.outlineColor());
         }
         dressShape(host, card);

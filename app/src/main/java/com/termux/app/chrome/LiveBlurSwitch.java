@@ -10,8 +10,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The Live blur switch as it stands: the user's own choice, else the default
- * ({@link LiveBlurPolicy#switchOn}: on with more than 6 GiB of RAM). The RAM is read
- * once per process.
+ * ({@link LiveBlurPolicy#switchOn}: on with more than 6 GiB of RAM). It is where the glass reads
+ * the phone's RAM, once per process: the page pool's tier ({@code GlassPagePool}) and the window
+ * residency tier read it here too.
  */
 public final class LiveBlurSwitch {
 

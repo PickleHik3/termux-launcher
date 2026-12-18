@@ -7794,7 +7794,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (edgeFx == null) {
             return;
         }
-        com.termux.app.dock.CapsuleGlass.dressTopEdge(edgeFx, visible, barAlpha,
+        com.termux.app.dock.FloatingHostGlass.dressTopEdge(edgeFx, visible, barAlpha,
             resolveAccessoryOutlineColor());
     }
 
@@ -9939,7 +9939,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return false;
         }
         int horizontalOverscanPx = computeAccessoryBackdropHorizontalOverscanPx(state.blurRadiusDp);
-        int seamOverscanPx = com.termux.app.dock.CapsuleGlass.seamOverscanPx(hostFootPx(),
+        int seamOverscanPx = com.termux.app.dock.FloatingHostGlass.seamOverscanPx(hostFootPx(),
             horizontalOverscanPx);
         Rect currentTarget = buildAccessoryBackdropTargetRect(
             surfaceHost, horizontalOverscanPx, seamOverscanPx);
@@ -10084,12 +10084,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int computeAccessoryBackdropHorizontalOverscanPx(int blurRadiusDp) {
         float blurRadiusPx = ViewUtils.dpToPx(this, Math.max(0, blurRadiusDp));
         float density = getResources().getDisplayMetrics().density;
-        return com.termux.app.dock.CapsuleGlass.horizontalOverscanPx(blurRadiusPx, density);
+        return com.termux.app.dock.FloatingHostGlass.horizontalOverscanPx(blurRadiusPx, density);
     }
 
     private void applyAccessoryBackdropOverscan(@NonNull ImageView backdrop, @NonNull View surfaceHost,
                                                 int horizontalOverscanPx, int bottomOverscanPx) {
-        com.termux.app.dock.CapsuleGlass.applyOverscan(backdrop, surfaceHost.getWidth(),
+        com.termux.app.dock.FloatingHostGlass.applyOverscan(backdrop, surfaceHost.getWidth(),
             surfaceHost.getHeight(), horizontalOverscanPx, bottomOverscanPx);
     }
 
@@ -10097,7 +10097,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Rect buildAccessoryBackdropTargetRect(@NonNull View surfaceHost, int horizontalOverscanPx,
                                                   int bottomOverscanPx) {
         surfaceHost.getLocationOnScreen(mTmpViewLocation);
-        return com.termux.app.dock.CapsuleGlass.targetRect(mTmpViewLocation, surfaceHost.getWidth(),
+        return com.termux.app.dock.FloatingHostGlass.targetRect(mTmpViewLocation, surfaceHost.getWidth(),
             surfaceHost.getHeight(), horizontalOverscanPx, bottomOverscanPx);
     }
 
@@ -10593,7 +10593,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // When the under-pill decor strip abuts the dock/keyboard bottom (default dock only), overscan
         // the view downward past that seam so the refraction edge band lands below it — the strip
         // overscans upward by the same amount, so the two surfaces' blurred wallpaper meets seamlessly.
-        int seamOverscanPx = com.termux.app.dock.CapsuleGlass.seamOverscanPx(hostFootPx(),
+        int seamOverscanPx = com.termux.app.dock.FloatingHostGlass.seamOverscanPx(hostFootPx(),
             horizontalOverscanPx);
         applyAccessoryBackdropOverscan(backdrop, surfaceHost, horizontalOverscanPx, seamOverscanPx);
         // The dock's own overscan is what the ImageView is sized to. The drawable inside samples
@@ -10676,7 +10676,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : com.termux.app.chrome.LiveChromeShape.seamEdges(
                 chromeShape(), dockPieceIds(shouldUseUnifiedDefaultKeyboardGlassSurface(state)));
             float[] capRect = new float[4];
-            com.termux.app.dock.CapsuleGlass.capRect(capRect, horizontalOverscanPx,
+            com.termux.app.dock.FloatingHostGlass.capRect(capRect, horizontalOverscanPx,
                 surfaceHost.getWidth(), surfaceHost.getHeight(), seamOverscanPx,
                 com.termux.app.chrome.GlassRefraction.seamReachPx(
                     com.termux.app.chrome.GlassStack.lookFor(mFancierGlassLook),

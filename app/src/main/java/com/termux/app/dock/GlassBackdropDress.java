@@ -146,16 +146,16 @@ final class GlassBackdropDress {
             return;
         }
         boolean managed = mSource.managedSource();
-        int hOver = CapsuleGlass.horizontalOverscanPx(
+        int hOver = FloatingHostGlass.horizontalOverscanPx(
             mHost.dpToPx(Math.max(0, state.blurRadiusDp)), mHost.density());
         // The foot under the gesture pill is the surface's own bottom: the backdrop reaches past it.
-        int seamOver = CapsuleGlass.seamOverscanPx(mSource.footPx(), hOver);
+        int seamOver = FloatingHostGlass.seamOverscanPx(mSource.footPx(), hOver);
         int width = surface.getWidth();
         int height = surface.getHeight();
-        CapsuleGlass.applyOverscan(backdrop, width, height, hOver, seamOver);
+        FloatingHostGlass.applyOverscan(backdrop, width, height, hOver, seamOver);
         // The laid-out origin: the lane's slide and the rows' lift are the anchor's, not the key.
         GlassAnchor.layoutOriginOnScreen(surface, mOrigin, mRoot);
-        Rect target = CapsuleGlass.targetRect(mOrigin, width, height, hOver, seamOver);
+        Rect target = FloatingHostGlass.targetRect(mOrigin, width, height, hOver, seamOver);
         SharedFrameDrawable installed = SharedFrameDrawable.of(backdrop.getDrawable());
         SurfaceDirtyLedger ledger = mHost.chrome().ledger();
         float cover = mDock.dockGlassCover();
@@ -195,7 +195,7 @@ final class GlassBackdropDress {
             float reach = GlassRefraction.seamReachPx(GlassStack.lookFor(mSource.fancierLook()),
                 mHost.density(), radius);
             if (!mOwner.cutRect(mCap, hOver, reach))
-                CapsuleGlass.capRect(mCap, hOver, width, height, seamOver, reach, mOwner.seams());
+                FloatingHostGlass.capRect(mCap, hOver, width, height, seamOver, reach, mOwner.seams());
             RenderEffect glass = mEffects.buildDockAndRemember(0f, mCap[0], mCap[1], mCap[2],
                 mCap[3], radius);
             backdrop.setRenderEffect(glass);

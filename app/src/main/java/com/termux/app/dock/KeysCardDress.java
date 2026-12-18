@@ -22,7 +22,7 @@ import com.termux.app.chrome.SurfaceDirtyLedger;
 /**
  * The Terminal's extra-keys card wearing the dock capsule's glass (ADR 0032, #302): the same
  * steps the activity runs for the host when the host is the capsule, on the card's own views
- * ({@code extra_keys_card_*}). The numbers come from {@link CapsuleGlass}, the shape, the
+ * ({@code extra_keys_card_*}). The numbers come from {@link FloatingHostGlass}, the shape, the
  * program's slab glass, the shelf rule and the plank layers from {@link DockSurface} and
  * {@link DockController}, so the card and the capsule are one code and cannot drift; what is
  * single-instance state on the host's side is a second instance here (the effect's remembered
@@ -175,7 +175,7 @@ public final class KeysCardDress {
         // At rest the rim glow stands lit; the plank's own controller owns it once it is bound.
         if (glow != null && glow.getVisibility() != View.VISIBLE) glow.setVisibility(View.VISIBLE);
         View edgeFx = mHost.findViewById(R.id.extra_keys_card_top_edge_fx);
-        if (edgeFx != null) CapsuleGlass.dressTopEdge(edgeFx, true, barAlpha, mSource.outlineColor());
+        if (edgeFx != null) FloatingHostGlass.dressTopEdge(edgeFx, true, barAlpha, mSource.outlineColor());
         dressShape(card, radiusPx);
         mBackdrop.updateBackdrop(state, card, backdrop, atRest);
     }

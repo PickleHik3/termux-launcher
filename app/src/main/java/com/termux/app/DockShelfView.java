@@ -19,10 +19,12 @@ import android.view.ViewTreeObserver;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.GlassLightModel;
+
 /**
  * The shelf under the Glass tray's floating slab: a soft contact shadow on the wallpaper right
  * under the slab's lower edge, and inside it a faint glow of the light the slab lets out of its
- * lower face ({@link DockGlassRendering#SHELF_SHADOW_ALPHA} and its neighbours). It stands behind
+ * lower face ({@link GlassLightModel#SHELF_SHADOW_ALPHA} and its neighbours). It stands behind
  * the dock's glass host as its sibling, so its pixels outside its own bounds reach the wallpaper
  * under the dock, and it is clipped out of the slab itself.
  *
@@ -145,15 +147,15 @@ public final class DockShelfView extends View {
         mSlabPath.reset();
         mSlabPath.addRoundRect(mSlab, radiusPx, radiusPx, Path.Direction.CW);
         float density = getResources().getDisplayMetrics().density;
-        float rise = DockGlassRendering.SHELF_SHADOW_RISE_DP * density;
-        mShadow.setShader(ellipse(Color.BLACK, DockGlassRendering.SHELF_SHADOW_ALPHA,
+        float rise = GlassLightModel.SHELF_SHADOW_RISE_DP * density;
+        mShadow.setShader(ellipse(Color.BLACK, GlassLightModel.SHELF_SHADOW_ALPHA,
             mSlab.centerX(), mSlab.bottom - rise,
-            DockGlassRendering.shelfShadowHalfWidthPx(mSlab.width(), radiusPx),
-            DockGlassRendering.SHELF_SHADOW_DEPTH_DP * density + rise));
-        mGlow.setShader(ellipse(Color.WHITE, DockGlassRendering.SHELF_GLOW_ALPHA,
+            GlassLightModel.shelfShadowHalfWidthPx(mSlab.width(), radiusPx),
+            GlassLightModel.SHELF_SHADOW_DEPTH_DP * density + rise));
+        mGlow.setShader(ellipse(Color.WHITE, GlassLightModel.SHELF_GLOW_ALPHA,
             mSlab.centerX(), mSlab.bottom,
-            DockGlassRendering.shelfGlowHalfWidthPx(mSlab.width(), radiusPx),
-            DockGlassRendering.SHELF_GLOW_DEPTH_DP * density));
+            GlassLightModel.shelfGlowHalfWidthPx(mSlab.width(), radiusPx),
+            GlassLightModel.SHELF_GLOW_DEPTH_DP * density));
         invalidate();
     }
 
@@ -161,8 +163,8 @@ public final class DockShelfView extends View {
     @NonNull
     private Shader ellipse(int color, float alpha, float cx, float cy, float rx, float ry) {
         RadialGradient gradient = new RadialGradient(0f, 0f, 1f,
-            DockGlassRendering.shelfFalloffColors(color, alpha),
-            DockGlassRendering.shelfFalloffStops(), Shader.TileMode.CLAMP);
+            GlassLightModel.shelfFalloffColors(color, alpha),
+            GlassLightModel.shelfFalloffStops(), Shader.TileMode.CLAMP);
         mScratch.reset();
         mScratch.setScale(Math.max(1f, rx), Math.max(1f, ry));
         mScratch.postTranslate(cx, cy);
@@ -175,17 +177,17 @@ public final class DockShelfView extends View {
         super.onDraw(canvas);
         if (!mHasSlab || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         float density = getResources().getDisplayMetrics().density;
-        float reach = DockGlassRendering.SHELF_SHADOW_DEPTH_DP * density;
+        float reach = GlassLightModel.SHELF_SHADOW_DEPTH_DP * density;
         int save = canvas.save();
         // The slab's own glass is not the wallpaper: nothing of the shelf is drawn under it.
         canvas.clipOutPath(mSlabPath);
-        float halfShadow = DockGlassRendering.shelfShadowHalfWidthPx(mSlab.width(), mRadiusPx);
+        float halfShadow = GlassLightModel.shelfShadowHalfWidthPx(mSlab.width(), mRadiusPx);
         canvas.drawRect(mSlab.centerX() - halfShadow, mSlab.bottom - mRadiusPx,
             mSlab.centerX() + halfShadow, mSlab.bottom + reach, mShadow);
-        float halfGlow = DockGlassRendering.shelfGlowHalfWidthPx(mSlab.width(), mRadiusPx);
+        float halfGlow = GlassLightModel.shelfGlowHalfWidthPx(mSlab.width(), mRadiusPx);
         canvas.drawRect(mSlab.centerX() - halfGlow, mSlab.bottom,
             mSlab.centerX() + halfGlow,
-            mSlab.bottom + DockGlassRendering.SHELF_GLOW_DEPTH_DP * density, mGlow);
+            mSlab.bottom + GlassLightModel.SHELF_GLOW_DEPTH_DP * density, mGlow);
         canvas.restoreToCount(save);
     }
 }

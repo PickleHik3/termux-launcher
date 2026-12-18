@@ -229,7 +229,7 @@ public final class PopupGlass {
         mRoot.addView(fill, match());
         if (look.grainPercent > 0) {
             View grain = new View(context);
-            grain.setBackground(com.termux.app.DockGlassRendering.createGrainLayer(
+            grain.setBackground(com.termux.app.chrome.GlassLightModel.createGrainLayer(
                 context.getResources(), look.grainPercent));
             mRoot.addView(grain, match());
         }
