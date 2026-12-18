@@ -9,8 +9,8 @@ import com.termux.app.terminal.inappkeyboard.KeyEdits;
 
 /**
  * The key card's Undo: each change to the keys is one step of edit mode's history, holding the
- * edits as they were before it. Revert puts back the edits edit mode opened with. Steps live with
- * the window (a rebuild drops them; the edits themselves are stored). Pure.
+ * edits as they were before it. Revert puts back the edits edit mode opened with. Steps live in
+ * memory; a rebuild of the window under edit mode parks them for the rebuilt window's steps.
  */
 public final class KeyEditSteps implements EditJournal.Domain {
 
