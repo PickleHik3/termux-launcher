@@ -6,14 +6,13 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.look.Wearer;
 import com.termux.app.window.WindowLayer;
 
 import java.util.Collections;
 
 /**
  * A surface's place in the Glass service, handed out by {@link GlassService#join} (ADR 0063): the
- * surface names its view and its wearer, and the service decides its element, its layer, its place
+ * surface names its view and its wearer's seat ({@link GlassSeat}), and the service decides its element, its layer, its place
  * in the budget and the kind it is granted. The surface keeps the handle while it is attached and
  * lets it go with {@link #release}.
  *
@@ -26,9 +25,9 @@ public final class GlassHandle {
     @NonNull private final GlassService mService;
     @NonNull private final String mElement;
     @NonNull private final View mView;
-    /** Whose glass it is; null for a place still named by its caller ({@link GlassService#named}). */
-    @Nullable private final Wearer mWearer;
-    /** A named place's layer and budget place, as its caller last said; a wearer's are the service's. */
+    /** Where it sits; null for a place still named by its caller ({@link GlassService#named}). */
+    @Nullable private final GlassSeat mSeat;
+    /** A named place's layer and budget place, as its caller last said; a seat's are the service's. */
     @NonNull private WindowLayer mLayer;
     private int mPriority;
     @Nullable private GlassRegistry.Routing mRouting;
@@ -37,12 +36,12 @@ public final class GlassHandle {
     private boolean mReleased;
 
     GlassHandle(@NonNull GlassService service, @NonNull String element, @NonNull View view,
-                @Nullable Wearer wearer, @NonNull WindowLayer layer, int priority, boolean declares) {
+                @Nullable GlassSeat seat, @NonNull WindowLayer layer, int priority, boolean declares) {
         mDeclares = declares;
         mService = service;
         mElement = element;
         mView = view;
-        mWearer = wearer;
+        mSeat = seat;
         mLayer = layer;
         mPriority = priority;
     }
@@ -71,8 +70,8 @@ public final class GlassHandle {
             mService.undeclare(mElement);
             return;
         }
-        WindowLayer layer = mWearer != null ? GlassService.layerOf(mView, mWearer) : mLayer;
-        int priority = mWearer != null ? GlassService.priorityOf(mWearer) : mPriority;
+        WindowLayer layer = mSeat != null ? GlassService.layerOf(mView, mSeat) : mLayer;
+        int priority = mSeat != null ? mSeat.priority : mPriority;
         mService.declare(mElement, Collections.singletonList(new GlassEntry(mElement, mView, wants,
             priority, layer, null, redress)), false);
     }

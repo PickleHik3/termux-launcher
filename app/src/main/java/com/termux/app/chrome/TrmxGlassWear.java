@@ -516,7 +516,7 @@ public final class TrmxGlassWear {
                 place = null;
             }
             if (place == null) {
-                place = wearer != null ? glass.join(anchor, wearer)
+                place = wearer != null ? glass.join(anchor, wearer.seat())
                     : glass.named(element, anchor, layer, priority);
                 placeService = glass;
             }

@@ -234,56 +234,59 @@ public final class GlassService {
         }
     }
 
-    /** Joins so far: each join's name is its wearer and this number. */
+    /** Joins so far: each join's name is its seat and this number. */
     private int mJoined;
 
     /**
-     * {@code view} joins as the glass {@code wearer} wears, as a frame follower: it stands on the
-     * stored wallpaper frame, never takes a Live slot, and {@code frame} is asked on every drawn
-     * frame whether its place or the wallpaper's pan moved. It stands behind the widgets of its
-     * layer ({@link #followerPriority}). Each call is a new place: the caller holds one handle at
-     * a time.
+     * {@code view} joins as a frame follower standing at {@code seat}: it stands on the stored
+     * wallpaper frame, never takes a Live slot, and {@code frame} is asked on every drawn frame
+     * whether its place or the wallpaper's pan moved. It stands behind the widgets of its layer
+     * ({@link #followerPriority}). Each call is a new place: the caller holds one handle at a time.
      */
     @NonNull
-    public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
                             @NonNull GlassEntry.Frame frame) {
-        return join(view, wearer, GlassKind.WALLPAPER, followerPriority(view, wearer), frame, null);
+        return join(view, seat, GlassKind.WALLPAPER, followerPriority(view, seat), frame, null);
     }
 
     /**
-     * {@code view} joins as the glass {@code wearer} wears, asking for {@code wants}: the kind it
-     * is granted now is {@link GlassHandle#kind}, and {@code redress} hears each move after.
-     * {@code frame}, when given, is asked on every drawn frame. The service names and places it:
-     * in the layer the view stands in, else its wearer's ({@link #layerOf}); a Compositor glass
-     * on the ground, under the window, where the system draws it.
+     * {@code view} joins at {@code seat}, asking for {@code wants}: the kind it is granted now is
+     * {@link GlassHandle#kind}, and {@code redress} hears each move after. {@code frame}, when
+     * given, is asked on every drawn frame. The service names and places it: in the layer the view
+     * stands in, else its seat's ({@link #layerOf}); a Compositor glass on the ground, under the
+     * window, where the system draws it.
      */
     @NonNull
-    public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
                             @NonNull GlassKind wants, @Nullable GlassEntry.Frame frame,
                             @Nullable Redress redress) {
-        return join(view, wearer, wants, priorityOf(wearer), frame, redress);
+        return join(view, seat, wants, seat.priority, frame, redress);
     }
 
     @NonNull
-    private GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer,
+    private GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
                              @NonNull GlassKind wants, int priority,
                              @Nullable GlassEntry.Frame frame, @Nullable Redress redress) {
-        String element = wearer.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
-        WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, wearer);
+        String element = name(seat);
+        WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, seat);
         register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
-        return new GlassHandle(this, element, view, wearer, layer, priority, false);
+        return new GlassHandle(this, element, view, seat, layer, priority, false);
     }
 
     /**
-     * {@code view} joins as the glass {@code wearer} wears with nothing registered yet: it says
-     * what it wants each time it is dressed ({@link GlassHandle#want}), and the service places it
-     * in the layer the view stands in then.
+     * {@code view} joins at {@code seat} with nothing registered yet: it says what it wants each
+     * time it is dressed ({@link GlassHandle#want}), and the service places it in the layer the
+     * view stands in then.
      */
     @NonNull
-    public GlassHandle join(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer) {
-        String element = wearer.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
-        return new GlassHandle(this, element, view, wearer, layerOf(view, wearer),
-            priorityOf(wearer), true);
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat) {
+        return new GlassHandle(this, name(seat), view, seat, layerOf(view, seat), seat.priority,
+            true);
+    }
+
+    @NonNull
+    private String name(@NonNull GlassSeat seat) {
+        return seat.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
     }
 
     /**
@@ -297,53 +300,19 @@ public final class GlassService {
         return new GlassHandle(this, element, view, null, layer, priority, true);
     }
 
-    /** The layer {@code view} stands in; while it stands in none, {@code wearer}'s. */
+    /** The layer {@code view} stands in; while it stands in none, {@code seat}'s. */
     @NonNull
-    static WindowLayer layerOf(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer) {
+    static WindowLayer layerOf(@NonNull View view, @NonNull GlassSeat seat) {
         WindowLayer actual = com.termux.app.window.WindowLayers.layerOf(view);
-        return actual != null ? actual : layerOf(wearer);
-    }
-
-    /**
-     * A Live-capable glass's place in the budget: the Dock, the keyboard and the sheets first,
-     * then Floats, tiles, and Home's widgets last.
-     */
-    static int priorityOf(@NonNull com.termux.app.look.Wearer wearer) {
-        switch (wearer) {
-            case FLOAT:
-                return GlassEntry.PRIORITY_FLOAT;
-            case TILED_WINDOW:
-                return GlassEntry.PRIORITY_TILE;
-            case HOME_WIDGET:
-                return GlassEntry.PRIORITY_WIDGET;
-            default:
-                return GlassEntry.PRIORITY_DOCK;
-        }
-    }
-
-    /**
-     * The window layer {@code wearer}'s glass draws in: the Dock and the keyboard on the chrome,
-     * the sheets on theirs, windows and Home's widgets on the pages.
-     */
-    @NonNull
-    static WindowLayer layerOf(@NonNull com.termux.app.look.Wearer wearer) {
-        switch (wearer.surface) {
-            case CONTROL_BAR:
-            case KEYBOARD:
-                return WindowLayer.CHROME;
-            case SHEETS:
-                return WindowLayer.SHEETS;
-            default:
-                return WindowLayer.PAGES;
-        }
+        return actual != null ? actual : seat.layer;
     }
 
     /**
      * A frame follower's place in the commit within its layer: on the chrome with the Dock's own
      * glass, else behind widgets and Floats, the worst, as it never takes a Live slot.
      */
-    static int followerPriority(@NonNull View view, @NonNull com.termux.app.look.Wearer wearer) {
-        return layerOf(view, wearer) == WindowLayer.CHROME ? GlassEntry.PRIORITY_DOCK
+    static int followerPriority(@NonNull View view, @NonNull GlassSeat seat) {
+        return layerOf(view, seat) == WindowLayer.CHROME ? GlassEntry.PRIORITY_DOCK
             : GlassEntry.PRIORITY_WIDGET;
     }
 

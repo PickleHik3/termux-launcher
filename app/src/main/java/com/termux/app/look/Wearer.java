@@ -59,6 +59,22 @@ public enum Wearer {
         this.floors = floors;
     }
 
+    /** Where its glass sits in the Glass service: its fallback layer and its place in the Live budget. */
+    @NonNull
+    public com.termux.app.glass.GlassSeat seat() {
+        switch (this) {
+            case FLOAT:
+                return com.termux.app.glass.GlassSeat.FLOAT;
+            case TILED_WINDOW:
+                return com.termux.app.glass.GlassSeat.TILE;
+            case HOME_WIDGET:
+                return com.termux.app.glass.GlassSeat.WIDGET;
+            default:
+                return surface == TrmxSurface.SHEETS ? com.termux.app.glass.GlassSeat.SHEETS
+                    : com.termux.app.glass.GlassSeat.CHROME;
+        }
+    }
+
     /** Whether it stands on the stored wallpaper frame, never a Live picture: the floored sheets. */
     public boolean standsOnFrame() {
         return floors != Floors.AS_LOOK;
