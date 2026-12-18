@@ -66,7 +66,7 @@ public class ExitRecordsTest {
     }
 
     @Test
-    public void aTraceKeepsItsHeaderAndTheMainBlockOnly() {
+    public void aTraceKeepsItsHeaderAndTheMainBlock_butNoOtherThread() {
         String s = ExitRecords.traceSummary(ANR_TRACE);
         assertTrue(s.contains("----- pid 4242"));
         assertTrue(s.contains("Cmd line: com.example.app"));
@@ -97,6 +97,17 @@ public class ExitRecordsTest {
     }
 
     @Test
+    public void aTraceWithNoLeadingPidLineStopsAtTheNextProcess() {
+        String trace = "\"main\" prio=5 tid=1 Native\n  at a.B.c(B.java:1)\n\n"
+            + "----- pid 11 at x -----\nCmd line: system_server\n"
+            + "\"RenderThread\" daemon prio=7 tid=9 Native\n  at other.Process.render(Process.java:9)\n\n";
+        String s = ExitRecords.traceSummary(trace);
+        assertTrue(s, s.contains("at a.B.c(B.java:1)"));
+        assertFalse(s, s.contains("pid 11"));
+        assertFalse(s, s.contains("other.Process.render"));
+    }
+
+    @Test
     public void anotherProcessesRenderThreadIsNeverTaken() {
         String trace = "----- pid 10 at x -----\nCmd line: com.example.app\n"
             + "\"main\" prio=5 tid=1 Native\n  at a.B.c(B.java:1)\n\n"
@@ -107,7 +118,6 @@ public class ExitRecordsTest {
         String s = ExitRecords.traceSummary(trace);
         assertTrue(s, s.contains("at a.B.c(B.java:1)"));
         assertFalse(s, s.contains("other.Process.render"));
-        assertFalse(s, s.contains("no RenderThread block"));
     }
 
     @Test

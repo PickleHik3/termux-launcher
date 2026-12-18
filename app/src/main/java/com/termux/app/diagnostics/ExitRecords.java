@@ -258,8 +258,10 @@ public final class ExitRecords {
         boolean sawPid = false, sawCmd = false, sawSubject = false;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
-            // One process's part ends here: a later thread would be another process's.
-            if (sawPid && line.startsWith("----- end ")) break;
+            // One process's part ends here: a later thread would be another process's. A trace
+            // with no leading pid line still ends its part at the next process once main is seen.
+            boolean inPart = sawPid || mainAt >= 0;
+            if (inPart && (line.startsWith("----- end ") || line.startsWith("----- pid "))) break;
             if (line.startsWith("\"main\"")) { if (mainAt < 0) mainAt = i; }
             else if (line.startsWith("\"RenderThread\"")) { if (renderAt < 0) renderAt = i; }
             else if (!sawPid && line.startsWith("----- pid ")) { sawPid = true; out.append(line).append('\n'); }
