@@ -190,6 +190,26 @@ public final class KeyEdits implements KeyboardData.MapKey {
         return arguments.isEmpty() ? id : id + ':' + arguments;
     }
 
+    /** The registry tool a tool key's id runs: {@code a?b=c} runs {@code a}. */
+    @NonNull
+    public static String toolIdOf(@NonNull String toolKeyId) {
+        int mark = toolKeyId.indexOf('?');
+        return mark < 0 ? toolKeyId : toolKeyId.substring(0, mark);
+    }
+
+    /** The arguments a tool key's id hands its tool, in order: {@code a?b=c&d=e} gives b=c, d=e. */
+    @NonNull
+    public static Map<String, String> toolArguments(@NonNull String toolKeyId) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        int mark = toolKeyId.indexOf('?');
+        if (mark < 0) return arguments;
+        for (String pair : toolKeyId.substring(mark + 1).split("&")) {
+            int equals = pair.indexOf('=');
+            if (equals > 0) arguments.put(pair.substring(0, equals), pair.substring(equals + 1));
+        }
+        return arguments;
+    }
+
     private static boolean allNull(@NonNull String[] slots) {
         for (String slot : slots) if (slot != null) return false;
         return true;

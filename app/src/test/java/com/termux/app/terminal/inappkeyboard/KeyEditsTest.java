@@ -123,5 +123,9 @@ public class KeyEditsTest {
             KeyEdits.dockAction(value.getLauncherTool().toolId));
         assertEquals("pane.split", KeyEdits.dockAction(
             KeyValue.getKeyByName(KeyEdits.toolKey("pane.split")).getLauncherTool().toolId));
+        // What the tool itself is handed when the key runs.
+        String toolId = value.getLauncherTool().toolId;
+        assertEquals("keyboard.set_form", KeyEdits.toolIdOf(toolId));
+        assertEquals(java.util.Collections.singletonMap("form", "split"), KeyEdits.toolArguments(toolId));
     }
 }

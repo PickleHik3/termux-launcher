@@ -44,7 +44,6 @@ import com.termux.shared.data.DataUtils;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
 
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import juloo.keyboard2.KeyValue;
@@ -690,19 +689,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     public void runLauncherTool(@NonNull String toolKeyId) {
         // A key set from the key card carries its action's arguments: id?name=value&name=value.
-        int mark = toolKeyId.indexOf('?');
-        String toolId = mark < 0 ? toolKeyId : toolKeyId.substring(0, mark);
-        JSONObject arguments = new JSONObject();
-        if (mark >= 0) {
-            for (String pair : toolKeyId.substring(mark + 1).split("&")) {
-                int equals = pair.indexOf('=');
-                if (equals <= 0) continue;
-                try {
-                    arguments.put(pair.substring(0, equals), pair.substring(equals + 1));
-                } catch (JSONException ignored) {
-                }
-            }
-        }
+        String toolId = com.termux.app.terminal.inappkeyboard.KeyEdits.toolIdOf(toolKeyId);
+        JSONObject arguments = new JSONObject(
+            com.termux.app.terminal.inappkeyboard.KeyEdits.toolArguments(toolKeyId));
         if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(toolId)) {
             Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " is palette-only");
             return;
