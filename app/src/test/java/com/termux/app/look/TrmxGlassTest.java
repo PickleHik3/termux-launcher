@@ -364,7 +364,6 @@ public class TrmxGlassTest {
         int prismBlur = TrmxBlurStops.blurDpOf(TrmxLooks.PRISM_BLUR_STOP);
         assertEquals(prismBlur, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, store).blurDp);
         assertEquals(prismBlur, TrmxGlass.resolve(TrmxSurface.WINDOWS, store).blurDp);
-        assertEquals(prismBlur, TrmxGlass.global(store).blurDp);
         store.pick(TrmxLooks.CLEAR, true);
         int clearBlur = TrmxBlurStops.blurDpOf(TrmxLooks.CLEAR_BLUR_STOP);
         assertEquals(clearBlur, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, store).blurDp);
@@ -485,18 +484,6 @@ public class TrmxGlassTest {
         assertEquals(80, prism.shine);
         assertEquals(40, prism.edgeWidth);
         assertEquals(0, TrmxLooks.PRISM_FLOOR_SHARE);
-    }
-
-    @Test
-    public void globalIsTheLooksOwnGlassWithNoFloor() {
-        store.pick(TrmxLooks.PRISM, true);
-        TrmxGlass.Worn global = TrmxGlass.global(store);
-        assertEquals(TrmxLooks.PRISM_OPACITY, global.opacityPercent);
-        assertEquals(TrmxBlurStops.blurDpOf(TrmxLooks.PRISM_BLUR_STOP), global.blurDp);
-        store.setCustomValue(TrmxProperty.OPACITY, 12);
-        store.pick(TrmxLookStore.CUSTOM, true);
-        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 90);
-        assertEquals(12, TrmxGlass.global(store).opacityPercent);
     }
 
     @Test

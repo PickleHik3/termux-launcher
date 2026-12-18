@@ -20664,11 +20664,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
                 @Nullable @Override public com.termux.app.statusbar.MarksLineView.WindowControls windowControls() { return windowControlRouter(); }
 
-                @Override public int globalGlassTint() {
+                @Override public int titleGlassTint() {
                     if (mPreferences == null) return Color.TRANSPARENT;
-                    // The capsule wears the worn Look's own glass (no floor).
-                    com.termux.app.look.TrmxGlass.Worn worn =
-                        com.termux.app.look.TrmxGlass.global(trmxLooks());
+                    // The capsule stands over the Dock's marks: raised, as a popup (ADR 0063).
+                    com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
+                        com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
                     return androidx.core.graphics.ColorUtils.setAlphaComponent(
                         trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn))
                             .tintBase(worn.tintAmountPercent),
@@ -20676,15 +20676,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
 
                 @Nullable @Override
-                public Drawable globalGlass(float cornerRadiusPx, @NonNull View anchor) {
-                    // Global's own cells (no element), as every chrome glass wears them, over the
-                    // stored wallpaper frame: never a Live picture, which would show the readings
-                    // standing under the capsule as ghosts.
+                public Drawable titleGlass(float cornerRadiusPx, @NonNull View anchor) {
+                    // Global's material cells (no element), over the stored wallpaper frame: never a
+                    // Live picture, which would show the readings standing under the capsule as ghosts.
                     com.termux.app.chrome.ElementGlass global =
                         com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
                     if (mPreferences == null) return null;
-                    // The worn Look's own glass (no floor), its Tint colour mixed in.
-                    com.termux.app.look.TrmxGlass.Worn trmx = com.termux.app.look.TrmxGlass.global(trmxLooks());
+                    // A popup's glass (raised, floored as the Look lets it), its Tint colour mixed in.
+                    com.termux.app.look.TrmxGlass.Worn trmx = com.termux.app.look.TrmxGlass.resolve(
+                        com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
                     int blurDp = trmx.blurDp;
                     com.termux.app.chrome.SharedFrameDrawable backdrop = null;
                     View wallpaperFrame = findViewById(R.id.activity_termux_root_view);

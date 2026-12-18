@@ -311,19 +311,6 @@ public final class TrmxGlass {
     }
 
     /**
-     * The worn Look's own glass, no floor: what a transient control that wore v1's Global wears
-     * under Trmx (the Marks title capsule). Global's Opacity and Blur, never a surface's own.
-     */
-    @NonNull
-    public static Worn global(@NonNull TrmxLookStore look) {
-        int blur = look.global(TrmxProperty.BLUR);
-        String tint = look.tint();
-        String hue = TrmxLookStore.tintAmountPercent(tint) == 0 ? null : tint;
-        return new Worn(look.global(TrmxProperty.OPACITY), blur, TrmxBlurStops.grainPercent(blur), hue,
-            look.tintAmountPercent(), look.cornerRadiusDp(), true);
-    }
-
-    /**
      * What the drawer wears: a sheet that carries text over busy content, so the sheets' raised
      * glass with its Opacity lifted toward the sheets' floor and its Blur toward {@link
      * #FLOOR_BLUR_DP}, as far as the worn Look lets the floors lift it ({@link
