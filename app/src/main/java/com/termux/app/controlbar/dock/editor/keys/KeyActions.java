@@ -23,6 +23,9 @@ public final class KeyActions {
         if (act == null) return null;
         switch (act.kind()) {
             case ACTION:
+                // The window menu opens over its own Dock button: a key has nowhere to open it.
+                if (com.termux.app.controlbar.ControlBarToolOrder.tool(act.value())
+                    == com.termux.app.controlbar.ControlBarTool.WINDOW_MENU) return null;
                 return KeyEdits.toolKey(act.value());
             case MODIFIER:
                 return act.value();

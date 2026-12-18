@@ -3,6 +3,7 @@ package com.termux.app.controlbar.dock.editor.keys;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.dock.DockAct;
@@ -36,5 +37,11 @@ public class KeyActionsTest {
             }
         }
         assertTrue("the table offers keys", keys > 20);
+    }
+
+    /** The window menu opens over its Dock button; from a key it would have nowhere to open. */
+    @Test
+    public void aKeyIsNotOfferedTheWindowMenu() {
+        assertNull(KeyActions.keyNameOf(DockAct.action("window_menu")));
     }
 }
