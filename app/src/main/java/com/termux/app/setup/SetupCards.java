@@ -40,14 +40,12 @@ public final class SetupCards {
     public static final String DISPLAY = "display";
     public static final String AI = "ai";
     public static final String HOME = "home";
-    /** The note for upgrading users: the page indicator became the page switcher key. */
-    public static final String PAGE_INDICATOR = "pageIndicator";
     /** Graphics for Linux apps, installed by itself after the bootstrap ({@link MesaFirstSetup}). */
     public static final String GRAPHICS = "graphics";
 
     /** Every card id, in the order the sheet lists them. */
     static final String[] ORDER = {SHIZUKU, ACCESSIBILITY, NOTIFICATIONS, NOTIFICATION_ACCESS,
-        PINNED, DISPLAY, GRAPHICS, AI, HOME, PAGE_INDICATOR};
+        PINNED, DISPLAY, GRAPHICS, AI, HOME};
 
     public enum State { OPEN, DONE, DISMISSED }
 
@@ -254,9 +252,7 @@ public final class SetupCards {
         for (String id : ORDER) {
             if (!exists(id, facts)) continue;
             int[] steps = stepsOf(id);
-            int completed = PAGE_INDICATOR.equals(id)
-                ? (systemDone.contains(id) ? steps.length : stored.manualCount(id, steps.length))
-                : isSystemChecked(id) ? (systemDone.contains(id) ? steps.length : 0)
+            int completed = isSystemChecked(id) ? (systemDone.contains(id) ? steps.length : 0)
                 : systemDone.contains(id) ? steps.length : stored.manualCount(id, steps.length);
             State state = completed >= steps.length ? State.DONE
                 : stored.isDismissed(id) ? State.DISMISSED : State.OPEN;
@@ -335,8 +331,7 @@ public final class SetupCards {
             case DISPLAY: return R.string.setup_card_display_name;
             case GRAPHICS: return R.string.setup_card_graphics_name;
             case AI: return R.string.setup_card_ai_name;
-            case HOME: return R.string.setup_card_home_name;
-            default: return R.string.setup_card_page_indicator_name;
+            default: return R.string.setup_card_home_name;
         }
     }
 
@@ -366,8 +361,7 @@ public final class SetupCards {
             case DISPLAY: return R.string.setup_card_display_description;
             case GRAPHICS: return R.string.setup_card_graphics_waiting;
             case AI: return R.string.setup_card_ai_description;
-            case HOME: return R.string.setup_card_home_description;
-            default: return R.string.setup_card_page_indicator_description;
+            default: return R.string.setup_card_home_description;
         }
     }
 
@@ -383,9 +377,8 @@ public final class SetupCards {
                 R.string.setup_card_display_step_install, R.string.setup_card_display_step_gpu};
             case AI: return new int[] {R.string.setup_card_ai_step_choose,
                 R.string.setup_card_ai_step_download};
-            case HOME: return new int[] {R.string.setup_card_home_step};
             case GRAPHICS: return new int[] {R.string.setup_card_graphics_step};
-            default: return new int[] {R.string.setup_card_page_indicator_step};
+            default: return new int[] {R.string.setup_card_home_step};
         }
     }
 }

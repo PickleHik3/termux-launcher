@@ -4034,10 +4034,6 @@
     <string name="setup_card_home_name">Default launcher</string>
     <string name="setup_card_home_description">Set the default home app.</string>
     <string name="setup_card_home_step">Set default home app</string>
-    <string name="setup_card_page_indicator_name">Page indicator is now a key</string>
-    <string name="setup_card_page_indicator_description">The page indicator at the screen edge is gone. Switch pages from the page bar on Home, or add the Page switcher key to your extra keys to switch from anywhere.</string>
-    <string name="setup_card_page_indicator_step">Add the Page switcher key</string>
-    <string name="setup_card_page_indicator_open">Open extra keys</string>
     <string name="stats_hw_gpu">GPU</string>
     <string name="stats_hw_load">%1$d%%</string>
     <string name="stats_hw_mhz">%1$d MHz</string>

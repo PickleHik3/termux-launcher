@@ -81,7 +81,6 @@ public final class SetupCardSystem {
             done.add(SetupCards.PINNED);
         if (isDefaultHome(context))
             done.add(SetupCards.HOME);
-        done.add(SetupCards.PAGE_INDICATOR);
         if (MesaSetupRun.cardState(context) == MesaFirstSetup.CardState.DONE)
             done.add(SetupCards.GRAPHICS);
         Set<String> selected = AiModelDownloads.selected(context);

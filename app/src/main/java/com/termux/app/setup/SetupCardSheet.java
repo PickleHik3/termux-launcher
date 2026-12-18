@@ -270,9 +270,7 @@ final class SetupCardSheet extends LinearLayout {
         }
         MaterialButton primary = new MaterialButton(context);
         primary.setAllCaps(false);
-        primary.setText(done ? R.string.setup_cards_review
-            : SetupCards.PAGE_INDICATOR.equals(card.id) ? R.string.setup_card_page_indicator_open
-            : R.string.setup_cards_continue);
+        primary.setText(done ? R.string.setup_cards_review : R.string.setup_cards_continue);
         primary.setOnClickListener(v -> {
             // Review of a done permission or home card has no page class: the stub says Done.
             if (done && SetupCards.isSystemChecked(card.id)
