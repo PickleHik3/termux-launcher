@@ -10,6 +10,7 @@ import com.termux.app.chrome.wallpaper.WallpaperMutationLock;
 import java.io.File;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Re-fits a stored home view record the way {@link HomeViewPolicy} says and writes it beside the
@@ -27,8 +28,11 @@ public final class WallCanvasRefit {
         @NonNull HomeViewPolicy.Kind kind();
     }
 
-    /** The picture a re-fit was tried for ({@code stamp:size}), so a failed write is not retried. */
-    @Nullable private String mTried;
+    /**
+     * The picture a re-fit was tried for ({@code stamp:size}), so a failed write is not retried. A
+     * re-fit held back because the kind changed is not a try: the worker lets the picture go.
+     */
+    private final AtomicReference<String> mTried = new AtomicReference<>();
     @Nullable private Executor mExecutor;
 
     public WallCanvasRefit() {
@@ -57,8 +61,8 @@ public final class WallCanvasRefit {
             height, screenShortPx, screenLongPx, scratch);
         if (next == record) return record;
         String key = picture.lastModified() + ":" + picture.length();
-        if (key.equals(mTried)) return record;
-        mTried = key;
+        if (key.equals(mTried.get())) return record;
+        mTried.set(key);
         if (mExecutor == null) {
             mExecutor = Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "wall-canvas-refit");
@@ -69,8 +73,12 @@ public final class WallCanvasRefit {
         }
         final int scratchSize = scratch.length;
         mExecutor.execute(() -> {
-            if (writeIfStillRefits(picture, width, height, record, kind, workspacesBelow,
-                screenShortPx, screenLongPx, new float[scratchSize])) {
+            Boolean wrote = writeIfStillRefits(picture, width, height, record, kind,
+                workspacesBelow, screenShortPx, screenLongPx, new float[scratchSize]);
+            if (wrote == null) {
+                // Not a try: the same picture is re-fitted when its kind asks for it again.
+                mTried.compareAndSet(key, null);
+            } else if (wrote) {
                 onWritten.run();
             }
         });
@@ -78,8 +86,10 @@ public final class WallCanvasRefit {
         return record;
     }
 
+    /** Whether the re-fit was written; null when the kind no longer re-fits (nothing was tried). */
     @WorkerThread
-    private static boolean writeIfStillRefits(@NonNull File picture, int width, int height,
+    @Nullable
+    private static Boolean writeIfStillRefits(@NonNull File picture, int width, int height,
                                               @Nullable WallCanvasRecord record,
                                               @NonNull KindNow kind, boolean workspacesBelow,
                                               int screenShortPx, int screenLongPx,
@@ -88,8 +98,8 @@ public final class WallCanvasRefit {
         try {
             WallCanvasRecord next = HomeViewPolicy.shown(kind.kind(), workspacesBelow, record, width,
                 height, screenShortPx, screenLongPx, scratch);
-            return next != record && next != null
-                && WallCanvasRecord.writeIfCurrent(picture, record, next);
+            if (next == record || next == null) return null;
+            return WallCanvasRecord.writeIfCurrent(picture, record, next);
         } finally {
             WallpaperMutationLock.unlock();
         }
