@@ -92,7 +92,8 @@ public class GlassProgramGoldenTest {
                 // draws plain: the floats written are the ones declared.
                 float[] written = record.get(name);
                 org.junit.Assert.assertNotNull(name + " is written", written);
-                int declared = type.length() == 5 ? 1 : type.charAt(type.length() - 1) - '0';
+                char last = type.charAt(type.length() - 1);
+                int declared = Character.isDigit(last) ? last - '0' : 1;
                 assertEquals(name + " is a " + type, declared, written.length);
             }
         }
