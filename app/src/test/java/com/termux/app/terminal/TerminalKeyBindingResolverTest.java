@@ -21,12 +21,9 @@ import android.app.Application;
 import org.robolectric.annotation.Config;
 
 /**
- * Parity tests for the registry-driven binding table.
- *
- * <p>Every expectation below is the behavior the two hand-written chains had before
- * they were replaced: the multiplexer {@code switch} (split panes on) and the legacy
- * {@code Ctrl+Alt}+character sequence (both modes). The point of these tests is that
- * moving the table into the registry did not change what any stroke does.
+ * The binding table's mechanics: sequences, leaders, a user's file over Trmx's defaults
+ * ({@link com.termux.launcherctl.TrmxDefaultBindings}), conditions and modes. The defaults
+ * themselves are {@code TrmxDefaultBindingsTest}'s.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -68,115 +65,24 @@ public class TerminalKeyBindingResolverTest {
 
     // ---------------------------------------------------------------- splits on
 
-    @Test
-    public void multiplexerBinds_matchPreviousSwitch() {
-        assertEquals("pane.split", tool(KeyEvent.KEYCODE_ENTER, CTRL_ALT, SPLITS_ON));
-        assertNull("the orientation splits are one split now", tool(KeyEvent.KEYCODE_H, CTRL_ALT, SPLITS_ON));
-        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
-        assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, SPLITS_ON));
-        assertEquals("pane.close_focused", tool(KeyEvent.KEYCODE_W, CTRL_ALT, SPLITS_ON));
-        assertEquals("window.previous", tool(KeyEvent.KEYCODE_LEFT_BRACKET, CTRL_ALT, SPLITS_ON));
-        assertEquals("window.next", tool(KeyEvent.KEYCODE_RIGHT_BRACKET, CTRL_ALT, SPLITS_ON));
-        assertEquals("pane.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_ON));
-    }
-
-    @Test
-    public void arrowsNestOutwardsFromPanesToWorkspaces() {
-        int[] arrows = {KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN};
-        String[] focus = {"pane.focus_left", "pane.focus_right", "pane.focus_up", "pane.focus_down"};
-        for (int i = 0; i < arrows.length; i++) {
-            // Innermost move, shortest stroke: Alt alone. Not Ctrl — that is word motion in
-            // every line editor.
-            assertEquals(focus[i], tool(arrows[i], KeyEvent.META_ALT_ON, SPLITS_ON));
-            assertNull(tool(arrows[i], KeyEvent.META_CTRL_ON, SPLITS_ON));
-        }
-        // Prefixed horizontal arrows walk the windows, vertical ones the Workspaces.
-        assertEquals("window.previous", tool(KeyEvent.KEYCODE_DPAD_LEFT, CTRL_ALT, SPLITS_ON));
-        assertEquals("window.next", tool(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL_ALT, SPLITS_ON));
-        assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_DPAD_UP, CTRL_ALT, SPLITS_ON));
-        assertEquals("workspace.next", tool(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT, SPLITS_ON));
-        // Pane focus needs panes: with splits off the Alt arrows stay the shell's.
-        assertNull(tool(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_ALT_ON, SPLITS_OFF));
-    }
-
     // ---------------------------------------------------------------- splits off
-
-    @Test
-    public void verticalArrowsStepWorkspacesWhenSplitsAreOff() {
-        // The legacy chain: Down/Up switched sessions; the sideways arrows' drawer is gone.
-        assertEquals("workspace.next", tool(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT, SPLITS_OFF));
-        assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_DPAD_UP, CTRL_ALT, SPLITS_OFF));
-        assertNull(tool(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL_ALT, SPLITS_OFF));
-    }
-
-    @Test
-    public void conditionalStrokes_meanDifferentThingsPerMode() {
-        // Ctrl+Alt+V pastes with panes off and is free with them on.
-        assertNull(tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_ON));
-        assertEquals("clipboard.paste", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_OFF));
-        // Ctrl+Alt+C: a new window with panes on, a new pane with them off.
-        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
-        assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_OFF));
-        // Ctrl+Alt+R names the pane either way.
-        assertEquals("pane.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_ON));
-        assertEquals("pane.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_OFF));
-    }
-
-    @Test
-    public void splitBindsAreInertInCompatibilityMode() {
-        // Ctrl+Alt+H had no legacy meaning, so it must resolve to nothing.
-        assertNull(tool(KeyEvent.KEYCODE_H, CTRL_ALT, SPLITS_OFF));
-        assertNull(tool(KeyEvent.KEYCODE_LEFT_BRACKET, CTRL_ALT, SPLITS_OFF));
-        assertNull(tool(KeyEvent.KEYCODE_RIGHT_BRACKET, CTRL_ALT, SPLITS_OFF));
-    }
 
     // ---------------------------------------------------------------- mode-free
 
     @Test
-    public void legacyCharacterBinds_workInBothModes() {
-        for (LauncherToolRegistry.ActionContext ctx : new LauncherToolRegistry.ActionContext[]{SPLITS_ON, SPLITS_OFF}) {
-            assertEquals("workspace.next", tool(KeyEvent.KEYCODE_N, CTRL_ALT, ctx));
-            assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_P, CTRL_ALT, ctx));
-            assertEquals("terminal.toggle_soft_keyboard", tool(KeyEvent.KEYCODE_K, CTRL_ALT, ctx));
-            assertEquals("terminal.action_sheet", tool(KeyEvent.KEYCODE_M, CTRL_ALT, ctx));
-            assertEquals("terminal.hints", tool(KeyEvent.KEYCODE_U, CTRL_ALT, ctx));
-            assertEquals("terminal.search_scrollback", tool(KeyEvent.KEYCODE_S, CTRL_ALT, ctx));
-            assertEquals("terminal.font_size_decrease", tool(KeyEvent.KEYCODE_MINUS, CTRL_ALT, ctx));
-            assertEquals("terminal.font_size_increase", tool(KeyEvent.KEYCODE_PLUS, CTRL_ALT, ctx));
-            assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, ctx));
-        }
-    }
-
-    @Test
-    public void shiftedEqualsAlsoIncreasesFontSize() {
-        // The legacy chain accepted the shifted '+' because layouts differ.
-        assertEquals("terminal.font_size_increase",
-            tool(KeyEvent.KEYCODE_EQUALS, CTRL_ALT_SHIFT, SPLITS_ON));
-    }
-
-    @Test
-    public void commandPaletteHasABindingNow() {
-        // Ctrl+Alt+Shift+P is unambiguous once shift is part of the stroke: the
-        // previous-Workspace bind is Ctrl+Alt+P without shift.
-        assertEquals("app.command_palette", tool(KeyEvent.KEYCODE_P, CTRL_ALT_SHIFT, SPLITS_ON));
-        assertEquals("app.command_palette", tool(KeyEvent.KEYCODE_P, CTRL_ALT_SHIFT, SPLITS_OFF));
-        assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_P, CTRL_ALT, SPLITS_ON));
-    }
-
-    @Test
-    public void commandPaletteLeaderChord_waitsThenMatches() {
+    public void aTwoStrokeChord_waitsThenMatches() {
+        installSequence();
         TerminalKeyBindingResolver.Step first = resolver.advance(
-            key(KeyEvent.KEYCODE_SPACE, CTRL_ALT), SPLITS_ON);
+            key(KeyEvent.KEYCODE_Y, CTRL_ALT), SPLITS_ON);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING, first.kind);
-        assertEquals("ctrl+alt+space", first.pendingSequence);
+        assertEquals("ctrl+alt+y", first.pendingSequence);
         assertTrue(resolver.hasPendingSequence());
 
         TerminalKeyBindingResolver.Step second = resolver.advance(key(KeyEvent.KEYCODE_P, 0), SPLITS_ON);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, second.kind);
         assertNotNull(second.match);
         assertEquals("app.command_palette", second.match.toolName);
-        assertEquals("ctrl+alt+space>p", second.match.stroke);
+        assertEquals("ctrl+alt+y>p", second.match.stroke);
         org.junit.Assert.assertFalse(resolver.hasPendingSequence());
     }
 
@@ -193,10 +99,10 @@ public class TerminalKeyBindingResolverTest {
         // Prefix, then the same key the Ctrl+Alt stroke uses.
         assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING,
             resolver.advance(key(KeyEvent.KEYCODE_SPACE, KeyEvent.META_CTRL_ON), SPLITS_ON).kind);
-        TerminalKeyBindingResolver.Step sheet =
-            resolver.advance(key(KeyEvent.KEYCODE_M, 0), SPLITS_ON);
-        assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, sheet.kind);
-        assertEquals("terminal.action_sheet", sheet.match.toolName);
+        TerminalKeyBindingResolver.Step close =
+            resolver.advance(key(KeyEvent.KEYCODE_W, 0), SPLITS_ON);
+        assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, close.kind);
+        assertEquals("pane.close_focused", close.match.toolName);
 
         // Shift is part of the second stroke, exactly as it is part of the Ctrl+Alt one.
         assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING,
@@ -208,9 +114,9 @@ public class TerminalKeyBindingResolverTest {
         assertEquals("ctrl+space>shift+p", palette.match.stroke);
 
         // The chord the prefix mirrors keeps working untouched.
-        assertEquals("terminal.action_sheet", tool(KeyEvent.KEYCODE_M, CTRL_ALT, SPLITS_ON));
+        assertEquals("pane.close_focused", tool(KeyEvent.KEYCODE_W, CTRL_ALT, SPLITS_ON));
         // And the legend the hint slab draws lists the prefixed table.
-        assertTrue(resolver.hintsForPrefix("ctrl+space>", SPLITS_ON).containsKey("m"));
+        assertTrue(resolver.hintsForPrefix("ctrl+space>", SPLITS_ON).containsKey("w"));
     }
 
     @Test
@@ -295,19 +201,19 @@ public class TerminalKeyBindingResolverTest {
     public void toolStrokes_putTheUsersOwnChordBeforeTheDefault() {
         // A palette row shows the first stroke, so a chord bound from the palette must win the
         // shortcut column over the built-in one it sits beside.
-        assertEquals("ctrl+alt+m",
-            resolver.getStrokesForTool("terminal.action_sheet", SPLITS_ON).get(0));
+        assertEquals("ctrl+alt+w",
+            resolver.getStrokesForTool("pane.close_focused", SPLITS_ON).get(0));
 
         TerminalBindingConfig.Result config = TerminalBindingConfig.parse(
-            "map --label \"Action sheet\" ctrl+alt+shift+k terminal.action_sheet\n",
+            "map --label Close ctrl+alt+shift+k pane.close_focused\n",
             LauncherToolRegistry.getInstance(), true);
         assertTrue(config.errors.toString(), config.errors.isEmpty());
         TerminalKeyBindingResolver.installConfigForTesting(config);
         resolver = TerminalKeyBindingResolver.getInstance();
 
-        List<String> strokes = resolver.getStrokesForTool("terminal.action_sheet", SPLITS_ON);
+        List<String> strokes = resolver.getStrokesForTool("pane.close_focused", SPLITS_ON);
         assertEquals("ctrl+alt+shift+k", strokes.get(0));
-        assertTrue(strokes.contains("ctrl+alt+m"));
+        assertTrue(strokes.contains("ctrl+alt+w"));
     }
 
     @Test
@@ -370,8 +276,9 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void unknownContinuation_cancelsAndConsumesTheSequence() {
+        installSequence();
         assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING,
-            resolver.advance(key(KeyEvent.KEYCODE_SPACE, CTRL_ALT), SPLITS_ON).kind);
+            resolver.advance(key(KeyEvent.KEYCODE_Y, CTRL_ALT), SPLITS_ON).kind);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.CANCELLED,
             resolver.advance(key(KeyEvent.KEYCODE_Q, 0), SPLITS_ON).kind);
         org.junit.Assert.assertFalse(resolver.hasPendingSequence());
@@ -379,10 +286,11 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void escapeAndTimeoutCancellation_discardPendingKeys() {
-        resolver.advance(key(KeyEvent.KEYCODE_SPACE, CTRL_ALT), SPLITS_ON);
+        installSequence();
+        resolver.advance(key(KeyEvent.KEYCODE_Y, CTRL_ALT), SPLITS_ON);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.CANCELLED,
             resolver.advance(key(KeyEvent.KEYCODE_ESCAPE, 0), SPLITS_ON).kind);
-        resolver.advance(key(KeyEvent.KEYCODE_SPACE, CTRL_ALT), SPLITS_ON);
+        resolver.advance(key(KeyEvent.KEYCODE_Y, CTRL_ALT), SPLITS_ON);
         assertTrue(resolver.cancelPendingSequence());
         org.junit.Assert.assertFalse(resolver.cancelPendingSequence());
         assertEquals(TerminalKeyBindingResolver.Step.Kind.NONE,
@@ -455,26 +363,26 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void nonArgumentBinds_carryNoArguments() {
-        assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_C, CTRL_ALT), SPLITS_ON).arguments.length());
-        assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_K, CTRL_ALT), SPLITS_ON).arguments.length());
+        assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_W, CTRL_ALT), SPLITS_ON).arguments.length());
+        assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_ENTER, CTRL_ALT), SPLITS_ON).arguments.length());
     }
 
     // ---------------------------------------------------------------- guards
 
     @Test
     public void requiresBothCtrlAndAlt() {
-        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_C, KeyEvent.META_ALT_ON, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_C, 0, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_C, KeyEvent.META_SHIFT_ON, SPLITS_ON));
+        assertEquals("pane.close_focused", tool(KeyEvent.KEYCODE_W, CTRL_ALT, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_W, KeyEvent.META_CTRL_ON, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_W, KeyEvent.META_ALT_ON, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_W, 0, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_W, KeyEvent.META_SHIFT_ON, SPLITS_ON));
     }
 
     @Test
     public void unmappableAndUnboundStrokesResolveToNothing() {
         assertNull(tool(KeyEvent.KEYCODE_F1, CTRL_ALT, SPLITS_ON));
         assertNull(tool(KeyEvent.KEYCODE_CAMERA, CTRL_ALT, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_0, CTRL_ALT, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_Q, CTRL_ALT, SPLITS_ON));
     }
 
     @Test
@@ -505,21 +413,29 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void conditionsAreEvaluatedPerResolveNotCached() {
-        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
-        assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_OFF));
-        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
+        installModal("map --when splits-on ctrl+alt+k terminal.reset\n"
+            + "map --when splits-off ctrl+alt+k terminal.hints\n");
+        assertEquals("terminal.reset", tool(KeyEvent.KEYCODE_K, CTRL_ALT, SPLITS_ON));
+        assertEquals("terminal.hints", tool(KeyEvent.KEYCODE_K, CTRL_ALT, SPLITS_OFF));
+        assertEquals("terminal.reset", tool(KeyEvent.KEYCODE_K, CTRL_ALT, SPLITS_ON));
     }
 
     @Test
     public void matchReportsStrokeAndCondition() {
-        TerminalKeyBindingResolver.Match match = resolver.resolve(key(KeyEvent.KEYCODE_V, CTRL_ALT), SPLITS_OFF);
+        installModal("map --when splits-off ctrl+alt+k clipboard.paste\n");
+        TerminalKeyBindingResolver.Match match = resolver.resolve(key(KeyEvent.KEYCODE_K, CTRL_ALT), SPLITS_OFF);
         assertNotNull(match);
-        assertEquals("ctrl+alt+v", match.stroke);
+        assertEquals("ctrl+alt+k", match.stroke);
         assertEquals("clipboard.paste", match.toolName);
         assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_OFF, match.condition);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** A two-stroke chord on a key Trmx's table leaves free: Ctrl+Alt+Y, then P. */
+    private void installSequence() {
+        installModal("map ctrl+alt+y>p app.command_palette\n");
+    }
 
     private void installModal(String configText) {
         TerminalBindingConfig.Result config = TerminalBindingConfig.parse(configText,

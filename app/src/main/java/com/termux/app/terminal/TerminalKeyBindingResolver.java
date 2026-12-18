@@ -163,17 +163,6 @@ public final class TerminalKeyBindingResolver {
     private static TerminalKeyBindingResolver instance;
     /** The leader the next table is built for; {@link #setLeader} rebuilds the live one. */
     @NonNull private static Leader sLeader = Leader.TRMX_KEY;
-    /**
-     * Whether Trmx's desktop is on. Off, an unbound leader chord is swallowed in the terminal, as
-     * v1 swallowed every unbound Ctrl+Alt stroke; on, it goes to whatever is in front (ADR 0042).
-     */
-    private static volatile boolean sTrmxDesktop;
-    /**
-     * Whether the table is Trmx's: the desktop is running (it is built at launch, so a flip of the
-     * switch waits for the next one), not merely switched on. Follows {@link #sTrmxDesktop} unless
-     * {@link #setLeader(Leader, boolean, boolean)} says otherwise.
-     */
-    private static volatile boolean sTrmxTable;
 
     /**
      * The prefix the hint card asks {@link #hintsForPrefix} for while the Trmx key is down: the
@@ -184,8 +173,6 @@ public final class TerminalKeyBindingResolver {
     @NonNull private final LauncherToolRegistry registry;
     @NonNull private final TerminalBindingConfig.Result config;
     @NonNull private final Leader leader;
-    /** Whether the table was built from Trmx's defaults ({@link TrmxDefaultBindings}), not v1's. */
-    private final boolean trmxDefaults;
     /**
      * Root bindings as they are stored, leader-relative ones under {@link Leader#CANONICAL_PREFIX}:
      * what the Trmx key asks, and what the hint card lists under the leader.
@@ -216,14 +203,12 @@ public final class TerminalKeyBindingResolver {
         this.registry = registry;
         this.config = config;
         this.leader = leader;
-        this.trmxDefaults = sTrmxTable;
         Map<String, List<Claim>> map = new LinkedHashMap<>();
         Map<String, List<String>> clashes = new LinkedHashMap<>();
-        // With Trmx's desktop on its own table owns its strokes (#439): a v1 default on one of
-        // them gives way, and the table's bindings come first in the order Settings lists them.
+        // Trmx's table comes first in the order Settings lists the bindings (#439).
         Map<String, DroppedDefault> dropped = new LinkedHashMap<>();
-        Map<String, List<LauncherToolRegistry.Binding>> defaults = defaultBindings(registry, sTrmxTable,
-            leader, clashes, dropped);
+        Map<String, List<LauncherToolRegistry.Binding>> defaults = defaultBindings(registry, leader,
+            clashes, dropped);
         for (Map.Entry<String, List<LauncherToolRegistry.Binding>> tool : defaults.entrySet()) {
             for (LauncherToolRegistry.Binding binding : tool.getValue()) {
                 String stroke = normalizeSequenceSpec(binding.stroke);
@@ -260,15 +245,15 @@ public final class TerminalKeyBindingResolver {
         // Mentioning a sequence in the user file replaces all defaults for that
         // exact sequence. Repeating map lines for the same condition creates one
         // ordered action list; unmap leaves the sequence absent.
-        // Under Trmx's table a line that only names the classic wall's orientation splits
-        // (Ctrl+Alt+V and H, kept in a file written for the classic wall) does not resolve, and
-        // the sequence it names keeps Trmx's default (Float on V) instead of losing it.
-        Set<String> classic = trmxDefaults ? classicSplitSequences(config) : new HashSet<>();
+        // A line that only names the classic wall's orientation splits (Ctrl+Alt+V and H, kept in
+        // a file written for the classic wall) does not resolve, and the sequence it names keeps
+        // Trmx's default (Float on V) instead of losing it.
+        Set<String> classic = classicSplitSequences(config);
         for (String sequence : config.overriddenSequences)
             if (!classic.contains(sequence)) map.remove(sequence);
         for (TerminalBindingConfig.Mapping mapping : config.mappings) {
             if (!mapping.mode.isEmpty()) continue;
-            if (trmxDefaults && classicSplitLine(mapping.actions)) continue;
+            if (classicSplitLine(mapping.actions)) continue;
             List<Claim> claims = map.get(mapping.sequence);
             if (claims == null) {
                 claims = new ArrayList<>(2);
@@ -437,24 +422,18 @@ public final class TerminalKeyBindingResolver {
     }
 
     /**
-     * The default bindings by tool: the registry's (v1's) with the switch off. With it on, Trmx's
-     * table ({@link TrmxDefaultBindings}) replacing v1's Ctrl+Alt defaults wholly (#439), beside
-     * v1's defaults that are not leader chords;
-     * a user's file still adds to and overrides it. A Trmx binding that Android takes on a
-     * hardware keyboard under {@code leader} is left out, recorded in {@code clashes} and
-     * {@code dropped} (Settings says so in the row) instead of bound silently.
+     * The default bindings by tool: Trmx's table ({@link TrmxDefaultBindings}, #439) beside the
+     * registry's own defaults for tools the table does not bind (Ctrl+Shift+V paste); a user's file
+     * still adds to and overrides it. A Trmx binding that Android takes on a hardware keyboard
+     * under {@code leader} is left out, recorded in {@code clashes} and {@code dropped} (Settings
+     * says so in the row) instead of bound silently.
      */
     @NonNull
     private static Map<String, List<LauncherToolRegistry.Binding>> defaultBindings(
-            @NonNull LauncherToolRegistry registry, boolean trmxDesktop, @NonNull Leader leader,
+            @NonNull LauncherToolRegistry registry, @NonNull Leader leader,
             @NonNull Map<String, List<String>> clashes,
             @NonNull Map<String, DroppedDefault> dropped) {
         Map<String, List<LauncherToolRegistry.Binding>> out = new LinkedHashMap<>();
-        if (!trmxDesktop) {
-            for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(false))
-                out.put(tool.name, tool.defaultBindings);
-            return out;
-        }
         for (Map.Entry<String, List<String>> entry : TrmxDefaultBindings.table().entrySet()) {
             List<LauncherToolRegistry.Binding> bindings = new ArrayList<>();
             for (String stored : entry.getValue()) {
@@ -475,14 +454,9 @@ public final class TerminalKeyBindingResolver {
             }
             out.put(entry.getKey(), bindings);
         }
-        // Only v1's Ctrl+Alt (leader-relative) defaults are replaced; its others (Ctrl+Shift+V
-        // paste, Ctrl+Shift+C copy, ...) are not the leader's and stay.
-        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true)) {
-            if (TrmxDefaultBindings.table().containsKey(tool.name)) continue;
-            List<LauncherToolRegistry.Binding> kept = new ArrayList<>();
-            for (LauncherToolRegistry.Binding binding : tool.defaultBindings)
-                if (!normalizeSequenceSpec(binding.stroke).startsWith(Leader.CANONICAL_PREFIX)) kept.add(binding);
-            if (!kept.isEmpty()) out.put(tool.name, kept);
+        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools()) {
+            if (TrmxDefaultBindings.table().containsKey(tool.name) || tool.defaultBindings.isEmpty()) continue;
+            out.put(tool.name, tool.defaultBindings);
         }
         return out;
     }
@@ -584,42 +558,10 @@ public final class TerminalKeyBindingResolver {
      * file it was built from; a leader already in force changes nothing.
      */
     public static synchronized void setLeader(@NonNull Leader leader) {
-        setLeader(leader, sTrmxDesktop);
-    }
-
-    /**
-     * {@link #setLeader(Leader)} for the stored leader and the Trmx desktop switch: with the switch
-     * off the leader in force is v1's Ctrl+Alt ({@link Leader#effective}).
-     */
-    public static synchronized void setLeader(@NonNull Leader stored, boolean trmxDesktop) {
-        setLeader(stored, trmxDesktop, trmxDesktop);
-    }
-
-    /**
-     * As {@link #setLeader(Leader, boolean)} with the table given apart from the switch: Trmx's
-     * table follows the running desktop, the leader follows the switch.
-     */
-    public static synchronized void setLeader(@NonNull Leader stored, boolean trmxDesktop,
-                                              boolean trmxTable) {
-        sTrmxDesktop = trmxDesktop;
-        sTrmxTable = trmxTable;
-        LauncherToolRegistry.setTrmxDesktop(trmxTable);
-        Leader leader = Leader.effective(stored, trmxDesktop);
-        boolean tableChanged = instance != null && instance.trmxDefaults != trmxTable;
-        if (leader.equals(sLeader) && !tableChanged) return;
+        if (leader.equals(sLeader)) return;
         sLeader = leader;
         if (instance != null)
             instance = new TerminalKeyBindingResolver(instance.registry, instance.config, leader);
-    }
-
-    /** Whether the table in force is Trmx's (#439) rather than v1's. */
-    public static boolean trmxTableInForce() {
-        return sTrmxTable;
-    }
-
-    /** Whether an unbound leader chord is swallowed in the terminal: only with Trmx's desktop off. */
-    public static boolean swallowsUnboundLeaderChords() {
-        return !sTrmxTable;
     }
 
     /**
@@ -657,11 +599,9 @@ public final class TerminalKeyBindingResolver {
 
     /**
      * A chord from the launcher's keyboard while an app window (the Display, a Linux window) has
-     * the keys: whether it goes to the binding table first ({@code AppWindowStrokes}). Only with
-     * the Trmx desktop on; off it the app keeps every chord, as it always has.
+     * the keys: whether it goes to the binding table first ({@code AppWindowStrokes}).
      */
     public static boolean offersKeyboardChordOverAppWindow(@NonNull KeyEvent chord) {
-        if (!trmxTableInForce()) return false;
         TerminalKeyBindingResolver resolver = getInstance();
         return com.termux.app.leader.AppWindowStrokes.offeredToLauncher(resolver.isLeaderStroke(chord),
             true, resolver.userBinds(chord, TerminalActionDispatcher.getInstance().actionContext()));
@@ -684,9 +624,6 @@ public final class TerminalKeyBindingResolver {
     static synchronized void resetForTesting() {
         instance = null;
         sLeader = Leader.TRMX_KEY;
-        sTrmxDesktop = false;
-        sTrmxTable = false;
-        LauncherToolRegistry.setTrmxDesktop(false);
     }
 
     static synchronized void installConfigForTesting(@NonNull TerminalBindingConfig.Result config) {

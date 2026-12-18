@@ -83,7 +83,7 @@ public class TrmxDefaultBindingsTest {
     @Test
     public void leaderLIsFreeAndWindowNHasNoDefaultChord() {
         // ADR 0050: leader+Alt+N cannot be told from leader+N, so window N keeps no chord.
-        TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
+        TerminalKeyBindingResolver resolver = under("ctrl+alt", null);
         assertNull(tool(resolver, KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON));
         for (String tool : TrmxDefaultBindings.tools())
             assertFalse(tool, tool.startsWith(LauncherToolRegistry.TOOL_PANE_GO_PREFIX));
@@ -101,7 +101,7 @@ public class TrmxDefaultBindingsTest {
     @Test
     public void qIsNoLongerBoundUnderTrmx() {
         // K4: Omarchy's close is W, leader+Q is free for whatever is in front.
-        TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
+        TerminalKeyBindingResolver resolver = under("ctrl+alt", null);
         assertNull(tool(resolver, KeyEvent.KEYCODE_Q, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON));
     }
 
@@ -112,9 +112,9 @@ public class TrmxDefaultBindingsTest {
         return new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, meta);
     }
 
-    private static TerminalKeyBindingResolver under(String choice, String chord, boolean trmx) {
+    private static TerminalKeyBindingResolver under(String choice, String chord) {
         TerminalKeyBindingResolver.getInstance();
-        TerminalKeyBindingResolver.setLeader(Leader.of(choice, chord), trmx);
+        TerminalKeyBindingResolver.setLeader(Leader.of(choice, chord));
         return TerminalKeyBindingResolver.getInstance();
     }
 
@@ -134,7 +134,7 @@ public class TrmxDefaultBindingsTest {
 
     @Test
     public void ctrlAltTypesTheTable() {
-        TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
+        TerminalKeyBindingResolver resolver = under("ctrl+alt", null);
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
         for (Object[] row : EXPECTED)
             assertEquals(row[2].toString(), row[2],
@@ -144,7 +144,7 @@ public class TrmxDefaultBindingsTest {
 
     @Test
     public void theTrmxKeyAsksForTheTable() {
-        TerminalKeyBindingResolver resolver = under("terl", null, true);
+        TerminalKeyBindingResolver resolver = under("terl", null);
         for (Object[] row : EXPECTED) {
             TerminalKeyBindingResolver.Step step = resolver.advanceLeaderKey(
                 key((Integer) row[0], (Boolean) row[1] ? SHIFT : 0), CONTEXT);
@@ -157,7 +157,7 @@ public class TrmxDefaultBindingsTest {
     public void aCustomLeaderTypesTheTableExceptWhatAndroidTakes() {
         // Ctrl+Shift: leader+Space is Ctrl+Shift+Space, which Android takes; leader+Shift+N is
         // the same keys as leader+N, so the sends clash with the goes and the goes keep them.
-        TerminalKeyBindingResolver resolver = under("custom", "ctrl+shift", true);
+        TerminalKeyBindingResolver resolver = under("custom", "ctrl+shift");
         int meta = KeyEvent.META_CTRL_ON | SHIFT;
         assertEquals("pane.new", tool(resolver, KeyEvent.KEYCODE_ENTER, meta));
         assertEquals("pane.fullscreen", tool(resolver, KeyEvent.KEYCODE_F, meta));
@@ -169,7 +169,7 @@ public class TrmxDefaultBindingsTest {
 
     @Test
     public void ctrlAltShiftIsNotAltTabSoOverviewKeepsItsKey() {
-        TerminalKeyBindingResolver resolver = under("custom", "ctrl+alt+shift", true);
+        TerminalKeyBindingResolver resolver = under("custom", "ctrl+alt+shift");
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | SHIFT;
         assertEquals("overview.toggle", tool(resolver, KeyEvent.KEYCODE_TAB, meta));
         assertEquals("pane.tab", tool(resolver, KeyEvent.KEYCODE_G, meta));
@@ -178,7 +178,7 @@ public class TrmxDefaultBindingsTest {
     @Test
     public void aClashIsShownInSettingsAndLeftOutOfTheTable() {
         // Custom Ctrl+Shift: leader+Space is Ctrl+Shift+Space, which Android takes.
-        TerminalKeyBindingResolver resolver = under("custom", "ctrl+shift", true);
+        TerminalKeyBindingResolver resolver = under("custom", "ctrl+shift");
         TerminalKeyBindingResolver.DroppedDefault dropped = resolver.droppedDefault("bar.search");
         assertNotNull(dropped);
         assertEquals("ctrl+alt+space", dropped.stored);
@@ -190,7 +190,7 @@ public class TrmxDefaultBindingsTest {
 
     @Test
     public void aPrefixCustomLeaderTypesTheTable() {
-        TerminalKeyBindingResolver resolver = under("custom", "ctrl+b", true);
+        TerminalKeyBindingResolver resolver = under("custom", "ctrl+b");
         assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING,
             resolver.advance(key(KeyEvent.KEYCODE_B, KeyEvent.META_CTRL_ON), CONTEXT).kind);
         TerminalKeyBindingResolver.Step step = resolver.advance(key(KeyEvent.KEYCODE_F, 0), CONTEXT);
@@ -198,29 +198,8 @@ public class TrmxDefaultBindingsTest {
     }
 
     @Test
-    public void v1sTableIsUnchangedWithTheSwitchOff() {
-        TerminalKeyBindingResolver resolver = under("terl", null, false);
-        int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        assertEquals("pane.split", tool(resolver, KeyEvent.KEYCODE_ENTER, meta));
-        assertEquals("window.new", tool(resolver, KeyEvent.KEYCODE_C, meta));
-        assertEquals("pane.close_focused", tool(resolver, KeyEvent.KEYCODE_W, meta));
-        assertEquals("workspace.next", tool(resolver, KeyEvent.KEYCODE_N, meta));
-        assertNull("the Trmx-only Float has no v1 chord", tool(resolver, KeyEvent.KEYCODE_F, meta));
-        assertNull(tool(resolver, KeyEvent.KEYCODE_Q, meta));
-        assertNull(tool(resolver, KeyEvent.KEYCODE_TAB, meta));
-    }
-
-    @Test
-    public void switchingTheDesktopOnRebuildsEvenWithCtrlAltStored() {
-        int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        assertEquals("window.new", tool(under("ctrl+alt", null, false), KeyEvent.KEYCODE_C, meta));
-        assertEquals("pane.float", tool(under("ctrl+alt", null, true), KeyEvent.KEYCODE_V, meta));
-        assertEquals("window.new", tool(under("ctrl+alt", null, false), KeyEvent.KEYCODE_C, meta));
-    }
-
-    @Test
     public void theTrmxTableReplacesV1sCtrlAltDefaultsWholly() {
-        TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
+        TerminalKeyBindingResolver resolver = under("ctrl+alt", null);
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
         assertNull("v1's scratchpad is not bound under Trmx", tool(resolver, KeyEvent.KEYCODE_GRAVE, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_H, meta));
@@ -236,7 +215,7 @@ public class TrmxDefaultBindingsTest {
 
     @Test
     public void aUsersFileStillAddsToTheTrmxTable() {
-        under("ctrl+alt", null, true);
+        under("ctrl+alt", null);
         TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
             "map ctrl+alt+h terminal.reset\n", LauncherToolRegistry.getInstance(), true));
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
@@ -246,28 +225,8 @@ public class TrmxDefaultBindingsTest {
     }
 
     @Test
-    public void theTrmxToolsAreListedOnlyWhileTheSwitchIsOn() {
-        under("ctrl+alt", null, false);
-        assertFalse(LauncherToolRegistry.getInstance().getUiTools().stream()
-            .anyMatch(t -> t.name.equals("workspace.go.1")));
-        under("ctrl+alt", null, true);
-        assertTrue(LauncherToolRegistry.getInstance().getUiTools().stream()
-            .anyMatch(t -> t.name.equals("workspace.go.1")));
-    }
-
-    @Test
-    public void theTableFollowsTheRunningDesktopNotTheSwitchAlone() {
-        TerminalKeyBindingResolver.getInstance();
-        int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        TerminalKeyBindingResolver.setLeader(Leader.CTRL_ALT, true, false);
-        assertEquals("window.new", tool(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_C, meta));
-        TerminalKeyBindingResolver.setLeader(Leader.CTRL_ALT, true, true);
-        assertEquals("pane.float", tool(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_V, meta));
-    }
-
-    @Test
     public void rebindingCloseToAnotherKeyLeavesOnlyThatKeyAndNeverUnmapsV1sDefault() {
-        under("ctrl+alt", null, true);
+        under("ctrl+alt", null);
         java.util.List<String> lines = new java.util.ArrayList<>();
         TerminalBindingConfigWriter.Edit moved = TerminalBindingConfigWriter.move(lines,
             "ctrl+alt+k", "pane.close_focused", java.util.Collections.singletonList("ctrl+alt+w"));

@@ -12823,7 +12823,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mBlurReleaseHandler.removeCallbacks(mBlurRelease);
         if (mTilingDesktop != null) {
             mTilingDesktop.onDestroy();
-            com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, false);
             if (mTrmxHintCard != null) mTrmxHintCard.reset();
         }
         if (mSavedWorkspaces != null) mSavedWorkspaces.release();
@@ -31286,8 +31285,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * them unchanged.
      */
     private boolean offerLeaderGate(@NonNull KeyEvent event) {
-        if (com.termux.app.terminal.TerminalKeyBindingResolver.swallowsUnboundLeaderChords()
-            || mTermuxTerminalViewClient == null) return false;
+        if (mTermuxTerminalViewClient == null) return false;
         // The Display's view may read a key before the activity does (its scancode workaround
         // off) and ask here first: the activity's own pass over that same key asks nothing again.
         if (mLeaderGateSeen.sameAs(event)) return false;
@@ -36585,10 +36583,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable private com.termux.app.tiling.desktop.TilingDesktop mTilingDesktop;
 
-    /** This activity's identity for LeaderSetting's running desktop: a token, never the activity. */
-    @NonNull private final com.termux.app.terminal.keybind.LeaderSetting.Owner mDesktopToken =
-        new com.termux.app.terminal.keybind.LeaderSetting.Owner();
-
     @Nullable private com.termux.app.tiling.desktop.PaneLookSettings mPaneLook;
 
     /** Gives the tiling desktop its pane look (#423), made on first use, and again after a change. */
@@ -36885,8 +36879,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 -1, null, -1, null, null);
         });
         applyPaneLook();
-        // Trmx's default bindings (#439) belong to the running desktop.
-        com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, true);
         // With no Linux windows host running nothing will replay: saved Linux windows close.
         if (!com.termux.BuildConfig.WAYLAND_DISPLAY || !isLinuxWindowsHostRunning()) {
             mTilingDesktop.linuxReplayEnded();
