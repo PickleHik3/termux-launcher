@@ -3441,6 +3441,24 @@ public class TilingDesktopTest {
         assertEquals("the app is asked to close", Arrays.asList(70L), host.linux.asked);
     }
 
+    /** Overview's trash on a Linux app: it is asked to close, and Overview hears once it has gone. */
+    @Test public void aLinuxAppClosedWhereItStandsIsHeardGoneWhenItCloses() {
+        TilingDesktop desktop = withFirefox();
+        long firefox = desktop.paneOfLinux(70);
+        int[] closed = {0};
+
+        desktop.closeWhereItStands(firefox, false, () -> closed[0]++);
+        idle();
+        assertEquals("the app is asked to close", Arrays.asList(70L), host.linux.asked);
+        assertEquals("nothing gone yet", 0, closed[0]);
+
+        desktop.linuxWindowGone(70);
+        idle();
+
+        assertNull(desktop.stack().pane(firefox));
+        assertEquals("heard once it went", 1, closed[0]);
+    }
+
     @Test public void aHomeFloatsTitlebarCloseClosesIt() {
         TilingDesktop desktop = start();
         desktop.newFloatHere();

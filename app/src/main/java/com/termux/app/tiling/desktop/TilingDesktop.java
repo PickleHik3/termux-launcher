@@ -2623,6 +2623,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        mClosingWatches.clear();
         restoreSettled();
         if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
         mFollowing = null;
@@ -3782,8 +3783,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * {@link #closeAsked(long)}, running {@code closed} once the pane has gone; not when the user
-     * keeps it, nor when a Linux app was only asked to close (it goes when the app closes).
+     * {@link #closeAsked(long)}, running {@code closed} once the pane has gone, not when the user
+     * keeps it: a Linux app asked to close runs it when it does ({@link #mClosingWatches}).
      */
     private void closeAsked(long id, @Nullable Runnable closed) {
         TilingPane pane = mStack.pane(id);
@@ -3793,7 +3794,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // A Linux window still waiting for its app has nothing to ask: it closes.
             boolean waiting = pane.kind() == PaneKind.LINUX_APP && contentId == LinuxWindowReturn.NO_LINUX_ID;
             if (waiting || content == null || content.close(id, contentId)) closePane(id);
-            if (closed != null && mStack.pane(id) == null) closed.run();
+            if (closed == null) return;
+            if (mStack.pane(id) == null) closed.run();
+            else mClosingWatches.put(id, closed);
             return;
         }
         TerminalSession shell = shellOf(id);
@@ -4021,8 +4024,28 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * Lays the live Workspaces' panes into their pages, gives each live pane its shell and
      * parks the rest, then hands the keyboard to the focused pane of the place in front.
      */
+    /**
+     * What waits on a pane asked to close that goes in its own time (a Linux app): each runs once
+     * its pane has left the stack, read on the render the leaving brings. One per pane, the latest.
+     */
+    private final Map<Long, Runnable> mClosingWatches = new HashMap<>();
+
+    /** Runs the watches whose panes have gone. */
+    private void runClosingWatches() {
+        if (mClosingWatches.isEmpty()) return;
+        List<Runnable> gone = new ArrayList<>();
+        for (Iterator<Map.Entry<Long, Runnable>> it = mClosingWatches.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Long, Runnable> watch = it.next();
+            if (mStack.pane(watch.getKey()) != null) continue;
+            gone.add(watch.getValue());
+            it.remove();
+        }
+        for (Runnable closed : gone) closed.run();
+    }
+
     private void render() {
         if (mDestroyed) return;
+        runClosingWatches();
         // A listener the pass calls can ask for another (the top bar's band): it runs after this one.
         if (mRendering) {
             mRenderAgain = true;
