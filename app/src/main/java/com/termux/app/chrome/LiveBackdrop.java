@@ -808,7 +808,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             && picture.mRecordedMargin == margin
             && picture.mRecordedMatrix.equals(mMatrix)
             && sameViews(picture.mRecordedBeneath, mBeneath)
-            && picture.mRecordedSceneGen == sceneGeneration()) {
+            && picture.mRecordedSceneGen == sceneGeneration()
+            && picture.mRecordedSkipsGen == BackdropRecording.generation()) {
             return;
         }
         int width = surface.getWidth() + 2 * margin;
@@ -824,6 +825,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         picture.mRecordedMargin = margin;
         picture.mRecordedReach = reach;
         picture.mRecordedSceneGen = sceneGeneration();
+        picture.mRecordedSkipsGen = BackdropRecording.generation();
         picture.mRecordedParallax = parallaxPx();
         // The first whole recording: its holder swaps the stored frame for it in this frame.
         picture.recorded();
@@ -1029,6 +1031,33 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             canvas.restoreToCount(save);
         }
         return true;
+    }
+
+    /**
+     * Whether recording {@code surface} draws {@code view}'s place: the view, or a container that
+     * holds it, is among the views {@link #recordBelow} draws beneath the surface. A surface in a
+     * window of its own (a popup menu) records the whole root ({@link #recordWindowBeneath}), so
+     * every view in it.
+     */
+    @Override
+    public boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+        if (!isWithin(view, mRoot)) return false;
+        if (surface.getRootView() != mRoot.getRootView()) return canDrawWindowBeneath(surface);
+        if (!collect(surface)) return false;
+        for (int i = 0; i < mBeneath.size(); i++) {
+            View below = mBeneath.get(i);
+            if (below != null && isWithin(view, below)) return true;
+        }
+        return false;
+    }
+
+    /** Whether {@code view} is {@code ancestor} or inside it. */
+    private static boolean isWithin(@NonNull View view, @NonNull View ancestor) {
+        for (View at = view; at != null;
+             at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            if (at == ancestor) return true;
+        }
+        return false;
     }
 
     private boolean canDrawWindowBeneath(@NonNull View surface) {
@@ -2112,7 +2141,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
                     && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
                 picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
-                !onPage && !mLocal.isEmpty() && displaced);
+                !onPage && !mLocal.isEmpty() && displaced,
+                picture.mLocalSkipsGen == BackdropRecording.generation());
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -2153,6 +2183,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
                 picture.mLocalSceneLive = mPlanSceneLive;
+                picture.mLocalSkipsGen = BackdropRecording.generation();
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);

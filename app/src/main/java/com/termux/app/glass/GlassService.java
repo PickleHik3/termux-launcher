@@ -51,6 +51,15 @@ public final class GlassService {
                                @NonNull android.view.View from) {
             return 0;
         }
+
+        /**
+         * Whether a recording of what is beneath {@code surface} would draw {@code view}'s place:
+         * the view, or a container holding it, draws before the surface. False when the view is
+         * not in what this core records.
+         */
+        default boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+            return false;
+        }
     }
 
     /**
@@ -400,6 +409,43 @@ public final class GlassService {
                 && (!(surface instanceof Shape) || ((Shape) surface).showsGlassAt(x - at[0], y - at[1]))) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    @NonNull private final int[] mAt = new int[2];
+
+    /**
+     * Whether glass that records what is beneath it stands over {@code view} now: a shown surface
+     * granted Live or a Snapshot, whose rect on screen meets the view's, and whose recording draws
+     * the view's place ({@link LiveCore#recordsBeneath}). A surface not laid out yet counts
+     * wherever it records the view: it is opening, and its rect is not known until its layout.
+     * Glass beneath the view (a pane's own slab) and glass elsewhere on screen do not count. Read
+     * before every drawn frame while a Linux window stands on its own layer, which a recording
+     * cannot draw (ADR 0058); no allocation.
+     */
+    public boolean recordsOver(@NonNull View view) {
+        LiveCore core = mCore;
+        // Not isShown: a Linux window on its layer keeps its view attached but INVISIBLE.
+        if (core == null || !view.isAttachedToWindow()) return false;
+        view.getLocationOnScreen(mWhere);
+        int left = mWhere[0];
+        int top = mWhere[1];
+        int right = left + view.getWidth();
+        int bottom = top + view.getHeight();
+        for (int i = 0; i < mRegistry.size(); i++) {
+            GlassKind kind = mRegistry.grantedAt(i);
+            if (kind != GlassKind.LIVE && kind != GlassKind.SNAPSHOT) continue;
+            View surface = mRegistry.entryAt(i).view;
+            if (surface == view || !surface.isShown()) continue;
+            if (surface.isLaidOut()) {
+                surface.getLocationOnScreen(mAt);
+                if (mAt[0] >= right || mAt[0] + surface.getWidth() <= left
+                    || mAt[1] >= bottom || mAt[1] + surface.getHeight() <= top) {
+                    continue;
+                }
+            }
+            if (core.recordsBeneath(surface, view)) return true;
         }
         return false;
     }

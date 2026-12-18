@@ -27,6 +27,13 @@ public class LinuxLayerPolicyTest {
     }
 
     @Test
+    public void glassThatRecordsTheWindowKeepsItOnItsView() {
+        LinuxLayerPolicy.Inputs in = allowed();
+        in.underGlass = true;
+        assertEquals("glass", LinuxLayerPolicy.firstNo(in));
+    }
+
+    @Test
     public void aTileMustStandWholeOnScreenAndItsFrameAtRest() {
         LinuxLayerPolicy.Inputs in = allowed();
         in.tile = true;

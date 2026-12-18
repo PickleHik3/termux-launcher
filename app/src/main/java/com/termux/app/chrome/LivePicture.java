@@ -76,6 +76,10 @@ public final class LivePicture implements GlassPicture {
     int mRecordedReach = -1;
     /** The scene frame generation the recording drew (0: none); a new one re-records. */
     int mRecordedSceneGen;
+    /** {@link BackdropRecording#generation} when the one picture was recorded; a new one re-records. */
+    int mRecordedSkipsGen;
+    /** {@link BackdropRecording#generation} when the local layer was recorded; a new one re-records it. */
+    int mLocalSkipsGen;
     /** Its place in the budget's order ({@link LiveBackdrop#RANK_CHROME}); set by the recorder. */
     int mRank = LiveBackdrop.RANK_CHROME;
     /** The parallax offset the one picture was recorded at. */
