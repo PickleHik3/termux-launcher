@@ -10207,7 +10207,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int width, int height, @Nullable com.termux.app.chrome.WallCanvasRecord record) {
         if (mPreferences == null) return record;
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-        return mWallCanvasRefit.request(picture, width, height, record, wallpaperHomeViewKind(),
+        return mWallCanvasRefit.request(picture, width, height, record, this::wallpaperHomeViewKind,
             // The stored place, not mStackAxis: that field reads Below until the desktop is set up,
             // and a re-fit written in that window would zoom a Beside framing for good.
             com.termux.app.tiling.StackAxis.read(mPreferences.getTrmxWorkspacesPlace()).wallpaperDriftsDown(),

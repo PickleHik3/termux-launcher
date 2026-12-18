@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -143,6 +144,49 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(ID, LayeredPhotoWallpaper.activeId(sharedPrefs()));
         assertFalse("the framed copy is removed once set",
             new File(app.getCacheDir(), LayeredPhotoWallpaper.FRAMED_FILE).exists());
+    }
+
+    @Test
+    public void homeReadDuringTheSetKeepsTheLayeredHomeViewAsFramed() throws Exception {
+        madeFolder(ID);
+        File exact = new File(filesDir, "exact.png");
+        java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        com.termux.app.chrome.WallCanvasRefit refit = new com.termux.app.chrome.WallCanvasRefit(worker);
+        int[] portrait = com.termux.app.chrome.ManagedWallpaper.portraitSize(app);
+        int[] size = new int[2];
+        WallCanvasRecord[] landed = new WallCanvasRecord[1];
+        // The Workspaces are below Home: a plain photo is re-fitted to the reach below, a Layered
+        // photo never is. Home reads the new picture as soon as it lands, before the set returns.
+        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed, recentAs) -> {
+            LayeredPhotoWallpaper.forget(sharedPrefs());
+            try {
+                com.termux.app.chrome.FramedPicture.copy(framed, exact);
+            } catch (IOException e) {
+                return "wallpaper_failed";
+            }
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(exact.getPath(), o);
+            size[0] = o.outWidth;
+            size[1] = o.outHeight;
+            landed[0] = WallCanvasRecord.read(exact, size[0], size[1]);
+            assertNotSame("a plain photo framed so would be re-fitted", landed[0],
+                com.termux.app.chrome.HomeViewPolicy.shown(
+                    com.termux.app.chrome.HomeViewPolicy.Kind.PLAIN_PHOTO, true, landed[0],
+                    size[0], size[1], portrait[0], portrait[1], new float[4]));
+            refit.request(exact, size[0], size[1], landed[0],
+                () -> com.termux.app.chrome.HomeViewPolicy.kindOf(
+                    !LayeredPhotoWallpaper.activeId(sharedPrefs()).isEmpty(), false),
+                true, portrait[0], portrait[1], new float[4], () -> { });
+            return null;
+        }));
+        worker.shutdown();
+        assertTrue(worker.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertNotNull(landed[0]);
+        WallCanvasRecord now = WallCanvasRecord.read(exact, size[0], size[1]);
+        assertNotNull(now);
+        assertEquals("the home view stays where the Layered cut put it", landed[0].format(),
+            now.format());
     }
 
     @Test
