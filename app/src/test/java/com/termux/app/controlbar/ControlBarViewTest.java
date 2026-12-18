@@ -144,9 +144,9 @@ public class ControlBarViewTest {
     /**
      * Pong 12-19: a home press the system animates cuts Home's page back to the first, and the
      * thumb glided after it for a fifth of a second. Told the page lands at once, the thumb lands
-     * with it; the page change after that travels again.
+     * with it; a page change after the press travels again.
      */
-    @Test public void aPageThatLandsAtOnceTakesTheThumbWithItAndOnlyThatOnce() {
+    @Test public void aPageThatLandsAtOnceTakesTheThumbWithItAndOnlyThen() {
         activity.setContentView(view);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
@@ -154,8 +154,9 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, 120);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
 
-        view.landThumbAtOnce();
+        view.setThumbLandsAtOnce(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.setThumbLandsAtOnce(false);
         assertEquals(0, view.pillThumb().lit());
         org.junit.Assert.assertFalse("it stands on the page at once", view.pillThumb().movingAt(now));
 

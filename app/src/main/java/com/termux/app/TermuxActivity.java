@@ -3007,8 +3007,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (step == HomeExitPolicy.Step.GO_HOME && mPaneWallController != null) {
             boolean animates = HomeExitPolicy.animatesWall(motion);
             // The page cuts under the system's motion: the pill's thumb cuts with it.
-            if (!animates && mControlBar != null) mControlBar.landPagesAtOnce();
-            mPaneWallController.goHome(animates);
+            if (!animates && mControlBar != null) {
+                com.termux.app.wall.PaneWallController wall = mPaneWallController;
+                mControlBar.landPagesAtOnce(() -> wall.goHome(false));
+            } else {
+                mPaneWallController.goHome(animates);
+            }
             // Home floats stay on their pages; a focused one gives the keyboard back.
             if (mPaneController != null) mPaneController.releaseHomeFloatFocus(
                 com.termux.app.terminal.TerminalFocus.Cause.HOME_LEFT);
