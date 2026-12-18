@@ -66,7 +66,8 @@ import java.util.Set;
  * touch does; this view only draws and reports.
  */
 @SuppressLint("ViewConstructor")
-public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach {
+public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach,
+    com.termux.app.chrome.GroundStripView.GlassSpan {
 
     /** What a touch on the bar asks for. */
     public interface Listener {
@@ -451,6 +452,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * Android's status bar ({@link #topSpot}); null for the Dock.
      */
     @Nullable private final TopSpot mTopSpot;
+
+    /** The top spot split round the camera wears glass on one side only ({@link TopSpot#wornFromPx}). */
+    @Override
+    public int glassFromPx() {
+        return mTopSpot == null ? -1 : mTopSpot.wornFromPx();
+    }
+
+    @Override
+    public int glassToPx() {
+        return mTopSpot == null ? -1 : mTopSpot.wornToPx();
+    }
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     /** The button drawer for the layout's buttons on the grid (ADR 0051). */
@@ -753,9 +765,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
 
         @Override public boolean reflections() {
-            return mReflections;
+            return mPinnedLook.drawsReflection(mReflections);
         }
     };
+
+    /** The Pinned apps item's Reflection and Outline switches of the layout in front. */
+    @NonNull private com.termux.app.controlbar.dock.PinnedLook mPinnedLook =
+        com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
+
+    /** The layout in front's switches for the Pinned apps item; the deck is drawn again when they change. */
+    void setPinnedLook(@NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+        if (look.equals(mPinnedLook)) return;
+        mPinnedLook = look;
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
 
     // The finger.
     private static final int TOUCH_NONE = 0;
@@ -839,6 +863,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         super(context);
         mListener = listener;
         mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
+        if (mTopSpot != null) mTopSpot.setGapSink(this::setCameraGap);
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
@@ -862,6 +887,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mToolLabels, mPinnedCells);
+        mTools.setPlates(mButtonPills);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
@@ -923,12 +949,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mTopSpot != null) {
                     // The top spot wears Global's Corners, half its height at most; Docked, its
                     // top runs square behind Android's status bar.
-                    if (mFlush == ControlBarPlacement.FlushEdge.NONE) {
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelow) {
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
                     } else {
                         float[] radii = mOutlineRadii;
                         java.util.Arrays.fill(radii, topCornerPx());
                         mFlush.squareIn(radii);
+                        // A bare window's title line is joined under it: the two meet square.
+                        if (mLineBelow) ControlBarPlacement.FlushEdge.BOTTOM.squareIn(radii);
                         mOutlinePath.reset();
                         mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
                             android.graphics.Path.Direction.CW);
@@ -970,11 +998,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     outline.setPath(mOutlinePath);
                     return;
                 }
-                if (mFlush != ControlBarPlacement.FlushEdge.NONE) {
-                    // Flush on a screen edge (Docked): the corners there are square, the rest round.
+                if (mFlush != ControlBarPlacement.FlushEdge.NONE || mLineAbove) {
+                    // Flush on a screen edge (Docked): the corners there are square, the rest round;
+                    // a bare window's title line on its top squares that too.
                     float[] radii = mOutlineRadii;
                     java.util.Arrays.fill(radii, top);
                     mFlush.squareIn(radii);
+                    if (mLineAbove) ControlBarPlacement.FlushEdge.TOP.squareIn(radii);
                     mOutlinePath.reset();
                     mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
                         mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
@@ -1014,6 +1044,49 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     // ---- what the controller sets ----------------------------------------------------------------
 
+    /** Where a pane's own icon comes from: a Linux app's, white on clear for tinting; null for its kind's glyph. */
+    public interface PaneIcons {
+        @Nullable android.graphics.Bitmap icon(long paneId);
+    }
+
+    @Nullable private PaneIcons mPaneIconSource;
+
+    /** Where the window marks get a pane's own icon (a Linux app's) for a window of one pane. */
+    public void setPaneIcons(@Nullable PaneIcons source) {
+        mPaneIconSource = source;
+        paneIconsChanged();
+    }
+
+    /** A pane's icon may have resolved or changed: the marks wear what the source now answers. */
+    public void paneIconsChanged() {
+        if (resolvePaneIcons()) invalidate();
+    }
+
+    /**
+     * Each shown Workspace mark's own icon, read from the source as the rows or the icons change,
+     * never per frame; a wrapper is kept while its pixels stay the same, so an unchanged answer
+     * draws nothing new. Returns whether any icon changed.
+     */
+    private boolean resolvePaneIcons() {
+        ControlBarRows rows = mRows;
+        PaneIcons source = mPaneIconSource;
+        if (rows == null || rows.home || source == null) {
+            return mPips.setPaneIcons(java.util.Collections.<Long, Drawable>emptyMap());
+        }
+        java.util.Map<Long, Drawable> was = mPips.paneIcons();
+        java.util.Map<Long, Drawable> icons = new java.util.HashMap<>();
+        for (ControlBarRows.Mark mark : rows.marks) {
+            if (mark.kind == null || mark.kind == com.termux.app.tiling.PaneKind.SHELL) continue;
+            android.graphics.Bitmap bitmap = source.icon(mark.target);
+            if (bitmap == null) continue;
+            Drawable kept = was.get(mark.target);
+            icons.put(mark.target, kept instanceof android.graphics.drawable.BitmapDrawable
+                && ((android.graphics.drawable.BitmapDrawable) kept).getBitmap() == bitmap ? kept
+                : new android.graphics.drawable.BitmapDrawable(getResources(), bitmap));
+        }
+        return mPips.setPaneIcons(icons.isEmpty() ? java.util.Collections.<Long, Drawable>emptyMap() : icons);
+    }
+
     /** The rows to show; nothing happens when they are the ones shown. */
     public void setRows(@NonNull ControlBarRows rows) {
         if (rows.equals(mRows)) return;
@@ -1022,6 +1095,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
         mRows = rows;
+        resolvePaneIcons();
         mKit.form = placedForm(mForm);
         if (placeChanged) retargetMorph(true);
         place();
@@ -1113,7 +1187,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return FoldTabRow.paletteClearPx(standing && !mKit.form.isRail(), mFoldRowPx);
     }
 
-    /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
+    /** Runs when {@link #foldRowPx} changed: what rides above the bar clears the pills. */
     void setFoldRowListener(@Nullable Runnable listener) {
         mFoldRowListener = listener;
     }
@@ -1128,20 +1202,72 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopSpot == null && mRows != null && mRows.folded() && getVisibility() != GONE;
     }
 
-    /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
+    /** Whether the capsules stood for a folded Workspace at the last sync. */
+    private boolean mFoldRowOn;
+    /** The place in front at the last sync and whether it was folded: the capsules' motion reads both ({@link FoldTabRow#motion}). */
+    private int mFoldPlace = FoldTabRow.NO_PLACE;
+    private boolean mFoldPlaceFolded;
+
+    /** The place in front as {@link FoldTabRow#motion} names it: Home one number, each Workspace its own. */
+    private int foldPlace() {
+        if (mRows == null) return FoldTabRow.NO_PLACE;
+        return mRows.home ? -1 : mRows.workspaceNumber;
+    }
+
+    /**
+     * The capsules' room a folded Workspace keeps under the bar's form now ({@link FoldTabRow#reserve}):
+     * the row's room, or the column's on the rail's side.
+     */
+    @NonNull
+    com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+        float gap = dp(FoldTabRow.GAP_DP);
+        return FoldTabRow.reserve(mKit.form.isRail(), railOnLeft,
+            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(dp(TOOL_DP)), gap)),
+            Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap)));
+    }
+
+    /**
+     * Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed.
+     * The capsules arrive when the Workspace in front folds (its first split) and leave when it
+     * unfolds, once each ({@link FoldTabRow#motion}); going to another place shows or hides them at
+     * once. The Workspaces' room is not theirs to move: a folded Workspace keeps the capsules'
+     * reserve whatever is in front ({@link #foldReserve}).
+     */
     private void syncFoldRow() {
         if (mFoldRow == null) return;
         boolean on = foldFloats();
+        mFoldRowOn = on;
+        int place = foldPlace();
+        boolean placeFolded = mRows != null && mRows.folded();
+        FoldTabRow.Motion motion = FoldTabRow.motion(mFoldPlace, mFoldPlaceFolded, place, placeFolded);
+        mFoldPlace = place;
+        mFoldPlaceFolded = placeFolded;
         // Hidden behind the drawer (INVISIBLE) the pills stop drawing but keep their room, so the
         // Workspaces' bottom does not move.
         boolean shown = on && getVisibility() == VISIBLE;
         float height = FoldTabRow.heightPx(dp(TOOL_DP));
         float gap = dp(FoldTabRow.GAP_DP);
         boolean column = mKit.form.isRail();
-        mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
-            height, gap, column);
-        int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
-        if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+        boolean leaving = !on && motion == FoldTabRow.Motion.LEAVE && mFoldRow.getVisibility() == VISIBLE;
+        // Folded again while leaving: the leave is cut short. A running arrival goes on.
+        if (on) mFoldRow.stay();
+        if (leaving) {
+            // The capsules fade out where they stood, then go; their room is given back now.
+            mFoldRow.leave(() -> {
+                if (mFoldRowOn) return;
+                mFoldRow.setTabs(java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
+                mFoldRow.setVisibility(GONE);
+            });
+        } else if (!mFoldRow.leaving()) {
+            mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs
+                : java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
+            int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
+            boolean arriving = on && motion == FoldTabRow.Motion.ARRIVE && visibility == VISIBLE;
+            // Hidden at once (another place in front): whatever motion ran ends where it would.
+            if (!on) mFoldRow.settle();
+            if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+            if (arriving) mFoldRow.arrive();
+        }
         android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
         // A row is as wide as the bar's room and a pill tall; a column is the column's width and as
         // tall as the rail (the layout's rules, ControlBarLayout#syncFoldRowAnchor).
@@ -1883,6 +2009,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
     }
 
+    /** Whether the pinned apps stand among {@code items} on exactly {@code item}'s lines. */
+    private static boolean besideApps(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+                                      @NonNull com.termux.app.controlbar.dock.DockItem item) {
+        for (com.termux.app.controlbar.dock.DockItem other : items) {
+            if (other != item && other.isBlock()
+                    && other.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS
+                    && other.line() == item.line() && other.height() == item.height()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
      * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
@@ -1916,9 +2055,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private float gridRowPx(boolean typing, int index) {
         float px = dp(mButtonRows.gridRowDp(typing, index));
-        // In the top spot the row keeps the inside air above and below it, as at its ends.
-        return mTopSpot != null && getHeight() > 0
-            ? Math.min(px, Math.max(0f, topBandPx() - 2f * dp(ControlBarPlacement.INSIDE_AIR_DP))) : px;
+        // In the top spot the row is the band: no air above or below it (StatusPlacement#topBarHeightPx).
+        return mTopSpot != null && getHeight() > 0 ? Math.min(px, topBandPx()) : px;
     }
 
     /** The board's top row standing apart (DockButtonRows#splitsTop), content px; empty when it does not. */
@@ -1927,6 +2065,77 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mApartTopHolds;
     /** Where the Dock's card starts under a top row standing apart, content px; NaN when none does. */
     private float mApartDockTop = Float.NaN;
+
+    /** The camera's gap across the top spot, its own x ({@link TopBarCamera}); equal when it has none. */
+    private int mGapFromPx;
+    private int mGapToPx;
+    /** {@link #rowGrid}'s runs: each item's and plate's first cell and end, {@link #mRunCount} of them. */
+    @NonNull private int[] mRunFirsts = new int[16];
+    @NonNull private int[] mRunEnds = new int[16];
+    private int mRunCount;
+    /** Whether the part before the camera's gap, and the part after it, hold anything: a card each. */
+    private boolean mCardBefore;
+    private boolean mCardAfter;
+
+    /**
+     * The camera's gap across the top spot, in its own x, from {@code fromPx} to {@code toPx}
+     * (equal for none): its cells stand either side of it, its glass as a card each side. Compares
+     * first: placed again only on a change.
+     */
+    void setCameraGap(int fromPx, int toPx) {
+        int from = Math.max(0, fromPx);
+        int to = Math.max(from, toPx);
+        if (to <= from) {
+            from = 0;
+            to = 0;
+        }
+        if (from == mGapFromPx && to == mGapToPx) return;
+        mGapFromPx = from;
+        mGapToPx = to;
+        place();
+        invalidate();
+    }
+
+    /**
+     * The grid {@code row}'s cells stand on from {@code left} to {@code right}: across the camera's
+     * gap while the top spot has one, its cards' padding ({@code side}) kept at the gap as at the
+     * ends, split where no item or plate is cut ({@link TopBarCamera#splitCell}). Gathers the
+     * row's runs into {@link #mRunFirsts} and {@link #mRunEnds} for the cards' count.
+     */
+    @NonNull
+    private com.termux.app.controlbar.dock.DockGrid rowGrid(@NonNull com.termux.app.controlbar.dock.DockRow row,
+                                                           float left, float right, float gap, float side) {
+        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        mRunCount = 0;
+        if (mTopSpot == null || mGapToPx <= mGapFromPx) {
+            return new com.termux.app.controlbar.dock.DockGrid(left, right, gap, units);
+        }
+        int page = DockPages.rowPage(row, mDockPage);
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
+            if (!item.isBlock()) addRun(item.first(), item.end());
+        }
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            if (item.isBlock()) addRun(item.first(), item.end());
+        }
+        for (com.termux.app.controlbar.dock.DockGroup group : row.trimOf(page).groups()) {
+            addRun(group.first(), group.end());
+        }
+        float gapFrom = mGapFromPx - side;
+        float gapTo = mGapToPx + side;
+        int split = TopBarCamera.splitCell(mRunFirsts, mRunEnds, mRunCount, units, gapFrom - left, right - gapTo);
+        return com.termux.app.controlbar.dock.DockGrid.holed(left, right, gap, units, gapFrom, gapTo, split);
+    }
+
+    private void addRun(int first, int end) {
+        if (first < 0 || end <= first) return;
+        if (mRunCount == mRunFirsts.length) {
+            mRunFirsts = java.util.Arrays.copyOf(mRunFirsts, mRunCount * 2);
+            mRunEnds = java.util.Arrays.copyOf(mRunEnds, mRunCount * 2);
+        }
+        mRunFirsts[mRunCount] = first;
+        mRunEnds[mRunCount] = end;
+        mRunCount++;
+    }
 
     private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
         boolean typing = placedTyping();
@@ -1940,8 +2149,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float right = width - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
         float tool = dp(TOOL_DP);
-        com.termux.app.controlbar.dock.DockGrid cellsGrid =
-            new com.termux.app.controlbar.dock.DockGrid(left, right, gap, com.termux.app.controlbar.dock.DockLayout.UNITS);
+        boolean cardBefore = false;
+        boolean cardAfter = false;
         // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
@@ -1966,7 +2175,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             int placed = mButtonItems.size();
             int pillsBefore = mButtonPills.size();
-            placeRow(row, left, right, y, bottom, gap);
+            // The row's cells, round the camera's gap while the top spot has one (TopBarCamera).
+            com.termux.app.controlbar.dock.DockGrid cellsGrid = rowGrid(row, left, right, gap, side);
+            int split = cellsGrid.splitCell();
+            if (split >= 0) {
+                cardBefore |= TopBarCamera.holdsBefore(mRunFirsts, mRunCount, split);
+                cardAfter |= TopBarCamera.holdsAfter(mRunEnds, mRunCount, split);
+            }
+            placeRow(row, cellsGrid, left, right, y, bottom, gap);
             // The row's group pills wear the piece corner from the start: what stands at their ends
             // keeps clear of their curve by it (below, StatusItemCells#padOnPlates).
             stampPlates(pillsBefore);
@@ -1987,8 +2203,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour; at the card's sides
                 // the card's padding is its air.
                 float air = dp(DockButtonRows.ITEM_AIR_DP);
-                float airFrom = room.from > left + 0.5f ? air : 0f;
-                float airTo = room.to < right - 0.5f ? air : 0f;
+                float airFrom = cellsGrid.startsPart(room.from) ? 0f : air;
+                float airTo = cellsGrid.endsPart(room.to) ? 0f : air;
                 com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid.Span(
                     room.from + airFrom, Math.max(room.from + airFrom, room.to - airTo));
                 float blockTop = linesGrid.from(item.line()) + air;
@@ -2017,19 +2233,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     to = Math.max(from, to);
                 }
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
-                    placeReel(rows, item, from, to, blockTop, blockBottom);
+                    // Beside the pinned apps on their lines the chip stands as tall as their capsule
+                    // (AppDeckLayout#INSET_DP), as the groups there do (matchAppsLine): two capsules
+                    // side by side are never of two heights.
+                    float inset = besideApps(own, item) ? dp(AppDeckLayout.INSET_DP) : 0f;
+                    placeReel(rows, item, from, to, blockTop + inset, Math.max(blockTop + inset, blockBottom - inset));
                 } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
                     // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
                     // row, and the groups on its line wear its height and corner: two capsules
                     // side by side, never touching, never of two heights.
                     // Their neighbour keeps its own air, so the apps keep the rest of the gap.
                     float inner = dp(INNER_GAP_DP) - air;
-                    float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
-                    float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
+                    float appsFrom = !cellsGrid.startsPart(room.from) ? room.from + inner : span.from;
+                    float appsTo = !cellsGrid.endsPart(room.to) ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
                         cardPad, tool, capsule, scale, item.height());
-                    // Group plates stand the line's full height (their air is at their sides only).
-                    matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
+                    // Group plates stand the line's height less their air above and below (none in
+                    // the Dock, their own in the top bar: plateLineAirPx).
+                    float lineAir = plateLineAirPx();
+                    matchAppsLine(pillsBefore, linesGrid.from(item.line()) + lineAir,
+                        linesGrid.to(item.line(), item.height()) - lineAir);
                 } else {
                     placeBlock(rows, item.block(), from, to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale, item.height());
@@ -2059,11 +2282,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             invalidateOutline();
         }
         mPlacingTopRow = false;
+        // The top spot's glass stands as cards round the camera's gap, one per side that holds anything.
+        mCardBefore = cardBefore;
+        mCardAfter = cardAfter;
+        if (mTopSpot != null) mTopSpot.setCards(mGapToPx > mGapFromPx, cardBefore, cardAfter, mGapFromPx, mGapToPx);
         // The press band is the rows' own: the letters' thin band at the foot is not one of them.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
-        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
     }
 
     /**
@@ -2141,7 +2368,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
-        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
     }
 
     /** The one-zone lines a rail column places a block as ({@link #placeLine}). */
@@ -2166,7 +2393,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The group pills from {@code from} on wear the bar's piece corner ({@link ControlBarPlacement#pieceCornerPx}). */
     private void stampPlates(int from) {
-        float corner = ControlBarPlacement.pieceCornerPx(topCornerPx(), Float.MAX_VALUE, mKit.density);
+        float corner = pieceCornerPx(topCornerPx(), Float.MAX_VALUE);
         for (int p = Math.max(0, from); p < mButtonPills.size(); p++) {
             RectF pill = mButtonPills.get(p);
             if (pill instanceof DockPlate) ((DockPlate) pill).cornerPx = corner;
@@ -2687,8 +2914,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * turning row's page in front and its neighbours go to the turning lists instead, each a
      * row's span along from the next, so the swipe only translates them.
      */
-    private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row, float left, float right,
+    private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row,
+                          @NonNull com.termux.app.controlbar.dock.DockGrid grid, float left, float right,
                           float top, float bottom, float gap) {
+        float lineAir = plateLineAirPx();
+        top += lineAir;
+        bottom = Math.max(top, bottom - lineAir);
         boolean turns = mDockPages > 1 && DockPages.turns(row);
         if (turns) {
             mTurnBands.add(new RectF(left, top, right, bottom));
@@ -2720,10 +2951,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             return;
         }
-        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), grid, top, bottom, gap,
             dp(DockButtonRows.ITEM_AIR_DP), mButtonItems,
             mButtonCells, mButtonPills);
-        mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+        mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), grid, top, bottom, gap,
             dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mButtonDividers);
     }
 
@@ -2817,7 +3048,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
         // Once, as the swipe starts: the pages either side are placed and only move from here.
         place();
-        mTurnDrawer.prepare(mTurnItems, mTurnCells);
+        mTurnDrawer.prepare(mTurnItems, mTurnCells, mTurnPills);
         invalidate();
     }
 
@@ -3936,7 +4167,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */
     private float topCornerPx() {
-        return ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        float corner = ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        // Docked, small corners on the top row are none at all: what stands under it is cut straight.
+        return mTopSpot != null && mFlush != ControlBarPlacement.FlushEdge.NONE
+            ? ControlBarMorph.dockedRowCornerPx(mCornerPx, corner, dp(1f)) : corner;
     }
 
     /**
@@ -3953,6 +4187,57 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The room behind Android's status bar the top spot reaches into (Docked), px. */
     int topInsetPx() {
         return mTopInsetPx;
+    }
+
+    /** Whether a bare window's title line is joined under the top spot (spec bare-single-window 2026-12-16). */
+    private boolean mLineBelow;
+    /** Whether a bare window's title line stands on the Dock's top. */
+    private boolean mLineAbove;
+
+    /** A title line stands on the Dock, or no longer: its top corners go square. Compares first. */
+    void setLineAbove(boolean above) {
+        if (above == mLineAbove) return;
+        mLineAbove = above;
+        invalidateOutline();
+    }
+
+    boolean lineAbove() {
+        return mLineAbove;
+    }
+
+    /** The Dock's outline's top as drawn now, px down the view (the morph's, bottom-anchored). */
+    float outlineTopPx() {
+        ControlBarMorph.outline(mOutlineRect, getWidth(), getHeight(), outlineHeightPx());
+        return mOutlineRect[1];
+    }
+
+    /** The Dock's top corners as drawn now, px. */
+    float outlineCornerPx() {
+        return ControlBarMorph.topCornerPx(mCornerPx, getHeight() - outlineTopPx());
+    }
+
+    /** The top spot's corner as drawn, px ({@link #topCornerPx}): a line joined under it carries it on. */
+    float shownCornerPx() {
+        return topCornerPx();
+    }
+
+    /** The bar's ink. */
+    int inkColour() {
+        return mKit.ink;
+    }
+
+    /**
+     * A title line is joined under the top spot, or no longer: its bottom corners go square, and
+     * its glass runs on past its bottom edge where the outline cuts it. Compares first.
+     */
+    void setLineBelow(boolean below) {
+        if (below == mLineBelow) return;
+        mLineBelow = below;
+        invalidateOutline();
+        if (mTopSpot != null) {
+            mTopSpot.setLineBelow(below);
+            mTopSpot.dressGlass();
+        }
     }
 
     /**
@@ -3985,13 +4270,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void updateCapsuleRadii() {
         float density = dp(1f);
         // The pills stand in the top corners; the capsules and the deck in the bottom ones.
-        // Every piece wears the card's rest corner less the inside air, wherever it stands
-        // (ControlBarPlacement#pieceCornerPx): Docked's square edge too.
+        // Every piece wears the card's rest corner less the air it stands in from the card's edge,
+        // wherever it stands (pieceAirPx): Docked's square edge too.
         float card = topCornerPx();
         float pill = mPillGapPx <= 0f ? -1f
-            : ControlBarPlacement.pieceCornerPx(card, dp(BADGE_HEIGHT_DP), density);
+            : pieceCornerPx(card, dp(BADGE_HEIGHT_DP));
         float capsule = mCapsuleGapPx <= 0f ? -1f
-            : ControlBarPlacement.pieceCornerPx(card, mCapsuleHeightPx, density);
+            : pieceCornerPx(card, mCapsuleHeightPx);
         boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
@@ -4002,12 +4287,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // The reel is a piece like any other, wherever on the grid it stands.
             RectF reel = mReelDrawer.rect();
             float was = mReelDrawer.cornerPx();
-            mReelDrawer.setCornerPx(ControlBarPlacement.pieceCornerPx(card,
-                Math.min(reel.width(), reel.height()), density));
+            mReelDrawer.setCornerPx(pieceCornerPx(card,
+                Math.min(reel.width(), reel.height())));
             changed |= mReelDrawer.cornerPx() != was;
         }
         // The groups' pills: the piece corner, held to half each one's height as it is drawn.
-        float plates = ControlBarPlacement.pieceCornerPx(card, Float.MAX_VALUE, density);
+        float plates = pieceCornerPx(card, Float.MAX_VALUE);
         for (RectF plated : mButtonPills) {
             if (plated instanceof DockPlate && ((DockPlate) plated).cornerPx != plates) {
                 ((DockPlate) plated).cornerPx = plates;
@@ -4049,7 +4334,29 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
     private void followDeckCorner() {
-        mDeck.followCorner(topCornerPx(), dp(ControlBarPlacement.INSIDE_AIR_DP), mKit.density);
+        mDeck.followCorner(topCornerPx(), pieceAirPx(), mKit.density);
+    }
+
+    /**
+     * The air a piece stands in from the card's edge, px: the inside air in the Dock and the rail,
+     * the items' own in the top bar, which is its row ({@link StatusPlacement#topBarHeightPx}).
+     */
+    private float pieceAirPx() {
+        return dp(mTopSpot != null ? DockButtonRows.ITEM_AIR_DP : ControlBarPlacement.INSIDE_AIR_DP);
+    }
+
+    /** The corner a piece {@code acrossPx} across wears in a card of {@code cardCornerPx} ({@link ControlBarPlacement#pieceCornerPx}). */
+    private float pieceCornerPx(float cardCornerPx, float acrossPx) {
+        return ControlBarPlacement.pieceCornerPx(cardCornerPx, acrossPx, pieceAirPx(), mKit.density);
+    }
+
+    /**
+     * How far a button row's plates stand in from its line above and below, px: in the top spot the
+     * row is the band, so its plates keep their own air from its edges, as its blocks do; in the
+     * Dock 0, the card's padding being their air.
+     */
+    private float plateLineAirPx() {
+        return mTopSpot != null ? dp(DockButtonRows.ITEM_AIR_DP) : 0f;
     }
 
     /**
@@ -4446,7 +4753,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // the view clips to (the morph's, flush or floating).
         if ((mTint >>> 24) != 0) {
             mTintPaint.setColor(mTint);
-            canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
+            if (mTopSpot != null && mGapToPx > mGapFromPx && (mCardBefore || mCardAfter)) {
+                // Split round the camera: the tint lies on the cards only, as their glass does.
+                float corner = topCornerPx();
+                if (mCardBefore) canvas.drawRoundRect(0f, 0f, mGapFromPx, getHeight(), corner, corner, mTintPaint);
+                if (mCardAfter) canvas.drawRoundRect(mGapToPx, 0f, getWidth(), getHeight(), corner, corner, mTintPaint);
+            } else {
+                canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
+            }
         }
         drawSheetSeams(canvas);
         if (mRows == null) return;
@@ -4535,7 +4849,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
         if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
         if (mDeckShown && !deckEmpty) {
-            mDeckDrawer.drawPlanes(canvas, mDeck);
+            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline());
             int armed = mDrop.armed();
             if (armed >= 0) {
                 // A pin armed to take the carried app as a folder grows, as Home's icon does.
@@ -5594,7 +5908,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether reflections are drawn now, for tests. */
     boolean reflectionsShown() {
-        return mDeckShown && mReflections;
+        return mDeckShown && mPinnedLook.drawsReflection(mReflections);
     }
 
     // ---- an app carried over the deck (Trmx's dock) ------------------------------------------------

@@ -17,6 +17,10 @@ while [ "$attempt" -le "$max_attempts" ]; do
   echo "Gradle attempt ${attempt}/${max_attempts}"
 
   cmd=("$@")
+  # Maven Central rate-limits the runners; its Google mirror is asked first (see the init script).
+  if [ -n "${CI:-}" ]; then
+    cmd+=(--init-script "$(dirname "$0")/central-mirror.init.gradle")
+  fi
   if [ "$attempt" -ge "$refresh_from_attempt" ]; then
     cmd+=(--refresh-dependencies)
   fi

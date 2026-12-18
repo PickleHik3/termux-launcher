@@ -15,11 +15,11 @@ public final class TopStatusBar {
     private TopStatusBar() {}
 
     /**
-     * The air inside the bar at each end, px: the inside air ({@link
-     * ControlBarPlacement#INSIDE_AIR_DP}), the same as above and below its row.
+     * The air inside the bar at each end, px: its items' own ({@link DockButtonRows#ITEM_AIR_DP}),
+     * the same as above and below them ({@link StatusPlacement#topBarHeightPx}).
      */
     public static float endPadPx(float density) {
-        return ControlBarPlacement.INSIDE_AIR_DP * density;
+        return DockButtonRows.ITEM_AIR_DP * density;
     }
 
     /**

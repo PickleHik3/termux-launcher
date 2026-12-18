@@ -1,0 +1,14 @@
+--- a/src/xwayland/xserver.rs
++++ b/src/xwayland/xserver.rs
+@@ -357,7 +357,10 @@
+             trace!(?res, "read from XWayland displayfd");
+ 
+             match res {
+-                Ok(0) => return Ok(None),
++                // Every write end is closed: Xwayland exited before it wrote its display number.
++                // Reporting "not ready yet" here would leave the level-triggered EOF waking the
++                // event loop for ever, a spin; it is a failed start, like a read error.
++                Ok(0) => return Err(std::io::ErrorKind::UnexpectedEof.into()),
+                 Ok(len) if (buf[..len]).contains(&b'\n') => return Ok(self.x11_socket.take()),
+                 Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => return Ok(None),
+                 Err(err) => return Err(err.into()),

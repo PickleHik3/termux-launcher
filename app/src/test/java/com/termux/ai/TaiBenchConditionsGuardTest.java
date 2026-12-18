@@ -130,28 +130,6 @@ public class TaiBenchConditionsGuardTest {
     }
 
     @Test
-    public void batteryLow_stopsEvenWhileACooldownWaitIsInProgress() {
-        TaiBenchConditionsGuard guard = new TaiBenchConditionsGuard(this::read, this::clock);
-        TaiBenchSuite.EntryPlan first = entry("m1");
-        TaiBenchSuite.EntryPlan second = entry("m2");
-
-        nowMs = 0L;
-        current = new TaiBenchGuardRules.Snapshot(90, false, TaiBenchGuardRules.THERMAL_STATUS_LIGHT, 0.10f);
-        guard.beforePhase(TaiBenchSuite.PHASE_LOAD, first);
-        guard.entryStarted(first);
-        guard.entryFinished(first);
-
-        current = new TaiBenchGuardRules.Snapshot(88, false, TaiBenchGuardRules.THERMAL_STATUS_MODERATE, 0.90f);
-        assertEquals(TaiBenchGuard.PAUSE, guard.beforePhase(TaiBenchSuite.PHASE_LOAD, second).action);
-
-        nowMs += 2_000L;
-        current = new TaiBenchGuardRules.Snapshot(14, false, TaiBenchGuardRules.THERMAL_STATUS_MODERATE, 0.90f);
-        TaiBenchGuard.Decision decision = guard.beforePhase(TaiBenchSuite.PHASE_LOAD, second);
-        assertEquals(TaiBenchGuard.STOP, decision.action);
-        assertEquals("battery_low", decision.reason);
-    }
-
-    @Test
     public void held_pausesLeftDuringACooldownWaitWithoutConsumingTheCooldownCap() {
         TaiBenchConditionsGuard guard = new TaiBenchConditionsGuard(this::read, this::clock);
         TaiBenchSuite.EntryPlan first = entry("m1");

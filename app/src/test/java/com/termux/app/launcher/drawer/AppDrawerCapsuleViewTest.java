@@ -54,7 +54,7 @@ public class AppDrawerCapsuleViewTest {
         edge = Math.round(AppDrawerCapsuleLayout.EDGE_DP * density);
         content.setViewType(AppDrawerViewType.DEFAULT);
         content.setSearchAtBottom(true);
-        content.setSwitchAtBottom(true);
+        content.setCapsule(true);
         content.setVerticalMetrics(AppDrawerGridMetrics.resolve(WIDTH, density, 16f, 0, 0));
         content.setCategoryMetrics(AppDrawerCategoryGridMetrics.resolve(WIDTH,
             content.horizontalPagerUsableHeight(HEIGHT), density, 16, 16, 24, 8 * 1024 * 1024));
@@ -140,6 +140,19 @@ public class AppDrawerCapsuleViewTest {
         assertTrue(none.getBottom() <= content.getSearchPill().getTop());
     }
 
+    /** On top, Categories' rows: the capsule's own line is the empty state, never a second one. */
+    @Test public void noMatchOnTopShowsOneNoResultsState() {
+        content.setSearchAtBottom(false);
+        content.setSection(AppDrawerSection.CATEGORIES);
+        idle();
+        layout();
+        for (char c : "zzqx".toCharArray()) search.handleCodePoint(c, false);
+        layout();
+        assertEquals(View.VISIBLE, content.getNoResultsView().getVisibility());
+        assertEquals("no results band over the capsule's line", View.GONE,
+            content.getResultsLabel().getVisibility());
+    }
+
     @Test public void theKeyboardsTopIsTheCapsulesFloorAndItsFocusRing() {
         int keyboardTop = 420;
         content.setKeyboardTopPx(keyboardTop);
@@ -159,7 +172,7 @@ public class AppDrawerCapsuleViewTest {
     }
 
     @Test public void offTheSheetTheStackedSwitchIsBack() {
-        content.setSwitchAtBottom(false);
+        content.setCapsule(false);
         layout();
         AppDrawerSearchPillView pill = content.getSearchPill();
         assertEquals(Math.round(AppDrawerSearchPillView.HEIGHT_DP * density()), pill.getHeight());
@@ -303,7 +316,7 @@ public class AppDrawerCapsuleViewTest {
 
     /** Off the sheet the bar still folds into the round button in its corner. */
     @Test public void offTheSheetTheBarStillFoldsToTheRoundButton() {
-        content.setSwitchAtBottom(false);
+        content.setCapsule(false);
         layout();
         AppDrawerSearchPillView pill = content.getSearchPill();
         content.browseForTest();

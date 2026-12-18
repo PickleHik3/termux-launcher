@@ -4,9 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The folded windows' tabs (#487) in the bar's row (spec terl-tiling-rework, decision 7), pure:
- * with the keyboard up and Fold into tabs the tabs take the Workspace's row whole, sharing it
- * equally with a gap between, and each reads "number · name", the name cut to what fits.
+ * The folded panes' tabs (#487), pure: while Fold panes into tabs folds the Workspace the tabs
+ * share their row equally with a gap between, and each reads "number · name", the name cut to
+ * what fits.
  * Positions run along the row (x) or down the rail (y). Worked out when the tabs or the bar's size
  * change, never per draw.
  */
@@ -24,27 +24,60 @@ public final class FoldTabs {
     /** The kind glyph's size on a tab, in dp: a pip's ({@link WindowPips#GLYPH_DP}). */
     public static final float GLYPH_DP = WindowPips.GLYPH_DP;
 
+    /** The focused pane's capsule: its wash and rim, as alphas (0-255) of the bar's ink. */
+    public static final int LIT_FILL = 0x2E;
+    public static final int LIT_RIM = 0x8C;
+    /** The lit capsule's rim, dp. */
+    public static final float LIT_RIM_DP = 1f;
+
     /** The least a tab is long, in dp: with less room the tabs are a window of them and "+n". */
     public static final float MIN_TAB_DP = 48f;
 
     /**
-     * Which tabs show: {@code shown} of them from {@code first}, and a "+n" cell for the {@code
-     * hidden} others (the Switcher's), which takes the last slot of the line.
+     * Which tabs show: {@code shown} of them from {@code first}, and "+n" cells for the {@code
+     * hidden} others (the Switcher's): {@code before} of them in a cell ahead of the tabs, the rest
+     * ({@code after}) in a cell behind them, each cell on the side its tabs are hidden on.
      */
     public static final class Window {
         public final int first;
         public final int shown;
         public final int hidden;
+        /** How many of the hidden tabs the cell ahead of the shown ones counts; 0: no such cell. */
+        public final int before;
+        /** How many the cell behind them counts; 0: no such cell. */
+        public final int after;
 
+        /** Every hidden tab in one cell behind the shown ones (the window pips' "+n"). */
         public Window(int first, int shown, int hidden) {
-            this.first = first;
-            this.shown = shown;
-            this.hidden = hidden;
+            this(first, shown, 0, hidden);
         }
 
-        /** The cells the line holds: the tabs shown, and "+n" when any are hidden. */
+        public Window(int first, int shown, int before, int after) {
+            this.first = first;
+            this.shown = shown;
+            this.before = Math.max(0, before);
+            this.after = Math.max(0, after);
+            this.hidden = this.before + this.after;
+        }
+
+        /** The cells the line holds: a "+n" ahead when any hide there, the tabs, a "+n" behind. */
         public int slots() {
-            return shown + (hidden > 0 ? 1 : 0);
+            return shown + (before > 0 ? 1 : 0) + (after > 0 ? 1 : 0);
+        }
+
+        /** Whether slot {@code slot} is the "+n" cell ahead of the tabs. */
+        public boolean moreBefore(int slot) {
+            return before > 0 && slot == 0;
+        }
+
+        /** Whether slot {@code slot} is the "+n" cell behind them. */
+        public boolean moreAfter(int slot) {
+            return after > 0 && slot == slots() - 1;
+        }
+
+        /** The tab index slot {@code slot} shows; meaningful only for a slot that is not "+n". */
+        public int tabAt(int slot) {
+            return first + slot - (before > 0 ? 1 : 0);
         }
     }
 
@@ -64,13 +97,44 @@ public final class FoldTabs {
     }
 
     /**
-     * Where the focused pane stands among the tabs: the focused pane has no tab, so its place
-     * is the first number missing from 1, 2, ... in {@code numbers} (the tabs' own, ascending);
-     * the tab index the focused pane would sit before.
+     * {@link #window}, with each "+n" on the side its tabs are hidden on: those before the window in
+     * a cell ahead of it, those after in a cell behind it. Hidden on both sides, the window gives one
+     * more slot to the second cell; a line too short for a tab between two cells keeps one, on the
+     * side that hides more (ahead on a tie).
      */
-    public static int anchor(@NonNull int[] numbers, int count) {
+    @NonNull
+    public static Window sided(int count, int anchor, float lengthPx, float gapPx, float minPx) {
+        Window one = window(count, anchor, lengthPx, gapPx, minPx);
+        if (one.hidden == 0) return one;
+        int fit = (int) Math.floor((lengthPx + gapPx) / Math.max(1f, minPx + gapPx));
+        int before = one.first;
+        int after = count - one.first - one.shown;
+        if (before == 0 || after == 0) return new Window(one.first, one.shown, before, after);
+        int shown = fit - 2;
+        if (shown < 1) {
+            // No room for two cells and a tab between: one cell, on the side that hides more.
+            return before >= after
+                ? new Window(one.first, one.shown, one.hidden, 0)
+                : new Window(one.first, one.shown, 0, one.hidden);
+        }
+        int first = Math.max(0, Math.min(count - shown, anchor - shown / 2));
+        return new Window(first, shown, first, count - first - shown);
+    }
+
+    /**
+     * Where the focused pane stands among the tabs: its own tab's index {@code focusedIndex} when
+     * it has one; else its place is the first number missing from 1, 2, ... in {@code numbers}
+     * (the tabs' own, ascending), the tab index the focused pane would sit before.
+     */
+    public static int anchor(@NonNull int[] numbers, int count, int focusedIndex) {
+        if (focusedIndex >= 0 && focusedIndex < count) return focusedIndex;
         for (int i = 0; i < count; i++) if (numbers[i] != i + 1) return i;
         return count;
+    }
+
+    /** {@link #anchor(int[], int, int)} for tabs without the focused pane's. */
+    public static int anchor(@NonNull int[] numbers, int count) {
+        return anchor(numbers, count, -1);
     }
 
     /** Measures a label's length in px. */

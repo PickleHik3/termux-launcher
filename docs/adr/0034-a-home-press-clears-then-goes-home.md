@@ -8,7 +8,6 @@ date: 2026-11-24
 Amended by ADR 0056: §3's Home exit plays only on a press whose motion is the launcher's
 (button navigation), at General › Animation speed; under gesture navigation everything lands at once.
 
-Spec: `project-docs/active/launcher-screens-host-2026-11-24.md`.
 
 A home press used to mean different things to different surfaces. `OverlayRegistry.closeAll(HOME)`
 dropped each open surface with no motion, the wall then went to the home page whatever was open, the
@@ -30,15 +29,6 @@ Settings page two or three deep was torn down on screen and flashed before Home 
    screen.
 
 Back and ✕ are unchanged: they step out one layer at a time.
-
-## Considered
-
-- **Unwind each layer with its own exit.** Every close looks the same, but each layer underneath is
-  seen in turn: the wrong order this decision exists to remove.
-- **A new host beside `OverlayRegistry`.** A clean start, but two owners of Back and Home, and the
-  ordering bugs live in the hand-off between them.
-- **A home press from a screen goes to the home page.** Home would mean one place everywhere, but
-  the developer wants a press that closes a screen to stay on the page the screen was opened from.
 
 ## Consequences
 

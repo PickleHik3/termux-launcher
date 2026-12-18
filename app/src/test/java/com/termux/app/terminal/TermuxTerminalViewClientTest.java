@@ -321,6 +321,30 @@ public class TermuxTerminalViewClientTest {
         keyboard.onDestroy();
     }
 
+    /**
+     * A keyboard you put away stays down through a tap that moved focus to another pane; the next
+     * tap, on the pane now focused, brings it back.
+     */
+    @Test
+    public void aTapThatSwitchesPanesLeavesAPutAwayKeyboardDownAndTheNextTapRaisesIt() throws Exception {
+        FakeTerminalHost host = host();
+        host.currentSession = shellWithEmulator();
+        TermuxTerminalViewClient client = client(host);
+        TermuxInAppKeyboard keyboard = keyboard(host);
+        client.setInAppKeyboardController(keyboard);
+        keyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+        host.focusMovingTouch = 100L;
+
+        client.onSingleTapUp(MotionEvent.obtain(100L, 120L, MotionEvent.ACTION_UP, 5f, 5f, 0));
+        assertFalse("the switching tap only focuses", keyboard.isVisible());
+        client.onMouseTrackingTap(MotionEvent.obtain(100L, 120L, MotionEvent.ACTION_UP, 5f, 5f, 0));
+        assertFalse("over a program that tracks the mouse too", keyboard.isVisible());
+
+        client.onSingleTapUp(MotionEvent.obtain(300L, 320L, MotionEvent.ACTION_UP, 5f, 5f, 0));
+        assertTrue("a tap on the focused pane brings it back", keyboard.isVisible());
+        keyboard.onDestroy();
+    }
+
     @Test
     public void aTapWithNoShellOrWithTheKeyboardTurnedOffRaisesNothing() throws Exception {
         FakeTerminalHost host = host();

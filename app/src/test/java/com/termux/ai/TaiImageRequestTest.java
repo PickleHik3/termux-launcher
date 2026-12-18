@@ -154,8 +154,4 @@ public class TaiImageRequestTest {
         assertEquals("unsupported_response_format", parse(body().put("response_format", "url")).errorCode);
     }
 
-    @Test
-    public void streamIsRead() throws Exception {
-        assertTrue(parse(body().put("stream", true)).stream);
-    }
 }

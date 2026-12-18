@@ -64,9 +64,9 @@ public class CommandPaletteControlBarTest {
         assertEquals(1, trmx.drawers);
     }
 
-    /** Up walks away from the best match on the bottom edge, Down back to it; the ends hold. */
+    /** Down walks along the row away from the best match, Up back to it; the ends hold. */
     @Test
-    public void upAndDownWalkTheResultsFromTheBestMatch() {
+    public void downAndUpWalkTheRowFromTheBestMatch() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         palette.setTrmxHost(new RecordingTrmxHost());
@@ -75,16 +75,16 @@ public class CommandPaletteControlBarTest {
         palette.handleSoftKeyboardCodePoint('>', false);
         int best = focus(palette);
 
-        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
-        assertEquals("nothing under the best match", best, (int) focus(palette));
         press(palette, KeyEvent.KEYCODE_DPAD_UP);
-        int above = focus(palette);
-        assertTrue("Up takes a later row", above > best);
+        assertEquals("nothing before the best match", best, (int) focus(palette));
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        int next = focus(palette);
+        assertTrue("Down takes a later chip", next > best);
         // Left and Right are the caret's, so the selection holds.
         press(palette, KeyEvent.KEYCODE_DPAD_LEFT);
         press(palette, KeyEvent.KEYCODE_DPAD_RIGHT);
-        assertEquals(above, (int) focus(palette));
-        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals(next, (int) focus(palette));
+        press(palette, KeyEvent.KEYCODE_DPAD_UP);
         assertEquals(best, (int) focus(palette));
     }
 
@@ -185,7 +185,7 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void itStandsAboveTheBarAndGrowsWithItsResults() {
+    public void itStandsInTheDocksPlaceAndGrowsWithItsResults() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         RecordingTrmxHost trmx = new RecordingTrmxHost();
@@ -199,8 +199,8 @@ public class CommandPaletteControlBarTest {
         palette.toggle();
 
         float anchor = ReflectionHelpers.<Float>getField(palette, "mAnchorY");
-        assertTrue("the glass ends on the bar's row, no strip under it",
-            anchor <= paletteHost.getHeight() - 300);
+        assertTrue("the glass stands in the Dock's place, never below its foot",
+            anchor <= paletteHost.getHeight() - 100);
         float height = target(palette);
         for (char c : "zzzz".toCharArray()) palette.handleSoftKeyboardCodePoint(c, false);
         // The empty query offers only a few most-used tiles; a query with no match shows its one
@@ -300,8 +300,9 @@ public class CommandPaletteControlBarTest {
 
         assertTrue(palette.isOpen());
         assertEquals(CommandPaletteTrmxSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
-        assertFalse("no bar to stand in: its own glass",
-            (Boolean) ReflectionHelpers.getField(palette, "mBarGlass"));
+        assertFalse("no host glass to wear: its own",
+            (Boolean) ReflectionHelpers.getField(
+                ReflectionHelpers.<CommandPaletteView>getField(palette, "mView"), "mOverHostGlass"));
         palette.dismissImmediately();
     }
 

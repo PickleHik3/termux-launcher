@@ -11,7 +11,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.app.chrome.DressResolver;
-import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.KindFixtures;
 import com.termux.app.place.PlaceLayoutStore;
@@ -61,60 +60,40 @@ public class LayoutEditorPlanHomeDockTest {
     @Test
     public void aHomePageWithNoLayoutEditsHomesDockAndDrawsIt() {
         LayoutEditorPlan plan = open(PageKind.HOME);
-        plan.setDockStyle(DockStyle.PEEK_GLASS);
         plan.setSearchField(true);
         plan.setDrawerTile(true);
 
-        assertEquals("peek_glass", prefs.getString("layout.home.dock_design", null));
         assertTrue(prefs.getBoolean("layout.home.search_field", false));
         assertTrue(prefs.getBoolean("layout.home.drawer_tile", false));
         assertFalse("no page layout of its own", prefs.contains("layout.page1.dock_design"));
-        assertEquals(DockStyle.PEEK_GLASS, plan.dockStyle());
-        assertEquals(DockStyle.PEEK_GLASS, dresses().dressOf(PageKind.HOME).dockDesign());
         assertTrue(dresses().dressOf(PageKind.HOME).searchField());
         assertTrue(dresses().dressOf(PageKind.HOME).drawerTile());
         assertTrue(dresses().searchFieldOf(PageKind.HOME));
         assertTrue(dresses().drawerTileOf(PageKind.HOME));
         assertTrue("the Terminal wears the same dock (ADR 0023 §1)",
             dresses().searchFieldOf(PageKind.TERMINAL));
-        assertEquals("the Terminal wears the same dock (ADR 0023 §1)", DockStyle.PEEK_GLASS,
-            dresses().dockDesignOf(PageKind.TERMINAL));
     }
 
     @Test
     public void aHomePageWithItsOwnLayoutEditsTheSameDock() {
         places.setShownPages(KindFixtures.pages(1, 1, 1, 8));
         LayoutEditorPlan plan = open(PageKind.HOME);
-        plan.setDockStyle(DockStyle.PEEK_GLASS);
         plan.setSearchField(true);
         plan.setDrawerTile(true);
 
-        assertEquals("peek_glass", prefs.getString("layout.home.dock_design", null));
         assertTrue(prefs.getBoolean("layout.home.search_field", false));
         assertTrue(prefs.getBoolean("layout.home.drawer_tile", false));
         assertFalse(prefs.contains("layout.page1.dock_design"));
-        assertEquals(DockStyle.PEEK_GLASS, dresses().dockDesignOf(PageKind.HOME));
         assertTrue(dresses().searchFieldOf(PageKind.HOME));
     }
 
     @Test
     public void aTerminalPageEditorWritesTheOneDockHomeHolds() {
         LayoutEditorPlan plan = open(PageKind.TERMINAL);
-        plan.setDockStyle(DockStyle.PEEK_GLASS);
         plan.setSearchField(true);
 
         // Whatever page the editor opened on, the dock is Home's one (ADR 0023 §1).
-        assertEquals("peek_glass", prefs.getString("layout.home.dock_design", null));
         assertTrue(prefs.getBoolean("layout.home.search_field", false));
-    }
-
-    @Test
-    public void discardingPutsHomesDockBack() {
-        LayoutEditorPlan plan = open(PageKind.HOME);
-        plan.setDockStyle(DockStyle.PEEK_GLASS);
-        assertTrue(plan.isDirty());
-        plan.revert();
-        assertEquals(DockStyle.GLASS_TRAY, dresses().dockDesignOf(PageKind.HOME));
     }
 
     /** Reads and writes of layout keys go where the store keeps them now: the documents (ADR 0020). */

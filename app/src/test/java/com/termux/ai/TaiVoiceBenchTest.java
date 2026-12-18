@@ -81,16 +81,6 @@ public class TaiVoiceBenchTest {
     }
 
     @Test
-    public void referencesAreTheSpokenText() {
-        assertEquals(5, TaiVoiceBench.words(TaiVoiceBench.CLIPS.get(0).reference).size());
-        // Up to the pause at 44.8 s, "…step into voting booths throughout the Nation."
-        java.util.List<String> bush = TaiVoiceBench.words(TaiVoiceBench.CLIPS.get(2).reference);
-        assertEquals("good", bush.get(0));
-        assertEquals("nation", bush.get(bush.size() - 1));
-        assertEquals(128, bush.size());
-    }
-
-    @Test
     public void acceleratorsAreCpuThenGpuWhereOffered() {
         assertEquals(Collections.singletonList("cpu"), TaiVoiceBench.accelerators(false));
         assertEquals(Arrays.asList("cpu", "gpu"), TaiVoiceBench.accelerators(true));

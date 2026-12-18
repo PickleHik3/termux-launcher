@@ -42,10 +42,17 @@ final class FoldTabDrawer {
     @NonNull private final float[] mBadge = new float[4];
     @NonNull private final RectF mGlyph = new RectF();
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
-    /** The "+n" cell for the tabs that did not fit: empty with none; a tap on it opens the Switcher. */
+    /**
+     * The "+n" cell for the tabs hidden after the shown ones (right, or below in a column): empty
+     * with none; a tap on it opens the Switcher.
+     */
     @NonNull final RectF more = new RectF();
-    /** How many tabs the "+n" cell stands for. */
+    /** How many tabs the "+n" cell behind stands for. */
     int hidden;
+    /** The "+n" cell for the tabs hidden before the shown ones (left, or above): empty with none. */
+    @NonNull final RectF moreBefore = new RectF();
+    /** How many tabs the "+n" cell ahead stands for. */
+    int hiddenBefore;
     @NonNull private int[] mNumbers = new int[8];
 
     FoldTabDrawer(@NonNull android.view.View host, @NonNull BarDrawKit kit,
@@ -62,33 +69,39 @@ final class FoldTabDrawer {
         mLabels.clear();
         more.setEmpty();
         hidden = 0;
+        moreBefore.setEmpty();
+        hiddenBefore = 0;
     }
 
     /**
-     * Places {@code tabs} as floating pills ({@link FoldTabRow}) in a row {@code rowPx} wide and
-     * {@code heightPx} tall, {@code gapPx} between two: each as long as its content, the row
-     * centred, in the row view's own coordinates. Their glass is their own views'.
+     * Places {@code tabs} as floating capsules ({@link FoldTabRow#fill}) in a row {@code rowPx}
+     * wide and {@code heightPx} tall, {@code gapPx} between two: each an equal share of the row,
+     * corners {@code cornerPx}, in the row view's own coordinates. Their glass is their own views'.
      */
-    void placeFloating(@NonNull List<ControlBarFront.FoldTab> tabs, float rowPx, float heightPx, float gapPx) {
+    void placeFloating(@NonNull List<ControlBarFront.FoldTab> tabs, float rowPx, float heightPx, float gapPx,
+                       float cornerPx) {
         clear();
-        mCorner = heightPx / 2f;
+        mCorner = cornerPx;
         noteStates(tabs);
         float density = mKit.density;
         int count = tabs.size();
         if (mNumbers.length < count) mNumbers = new int[count];
-        float[] natural = new float[count];
-        float fixed = 2f * FoldTabs.PAD_DP * density + FoldTabs.GLYPH_DP * density;
+        int focused = -1;
         for (int i = 0; i < count; i++) {
-            ControlBarFront.FoldTab tab = tabs.get(i);
-            mNumbers[i] = tab.number;
-            String label = FoldTabs.label(tab.number, tab.name, Float.MAX_VALUE, mKit.text::measureText);
-            natural[i] = fixed + (label == null ? 0f : FoldTabs.LABEL_GAP_DP * density + mKit.text.measureText(label))
-                + (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
+            mNumbers[i] = tabs.get(i).number;
+            if (tabs.get(i).focused) focused = i;
         }
-        FoldTabRow.Layout layout = FoldTabRow.layout(natural, count, FoldTabs.anchor(mNumbers, count), rowPx, gapPx,
-            FoldTabs.MIN_TAB_DP * density, FoldTabRow.MAX_DP * density);
-        for (int i = 0; i < layout.shown; i++) {
-            ControlBarFront.FoldTab tab = tabs.get(layout.first + i);
+        float fixed = 2f * FoldTabs.PAD_DP * density + FoldTabs.GLYPH_DP * density;
+        FoldTabRow.Layout layout = FoldTabRow.fill(count, FoldTabs.anchor(mNumbers, count, focused), rowPx, gapPx,
+            FoldTabs.MIN_TAB_DP * density);
+        int ahead = layout.window.before > 0 ? 1 : 0;
+        if (ahead > 0) {
+            moreBefore.set(layout.lefts[0], 0f, layout.lefts[0] + layout.widths[0], heightPx);
+            hiddenBefore = layout.window.before;
+        }
+        for (int t = 0; t < layout.shown; t++) {
+            int i = t + ahead;
+            ControlBarFront.FoldTab tab = tabs.get(layout.first + t);
             RectF cell = new RectF(layout.lefts[i], 0f, layout.lefts[i] + layout.widths[i], heightPx);
             cells.add(cell);
             mTabs.add(tab);
@@ -96,44 +109,55 @@ final class FoldTabDrawer {
                 - (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
             mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
         }
-        if (layout.hidden > 0) {
-            int i = layout.shown;
+        if (layout.window.after > 0) {
+            int i = layout.slots() - 1;
             more.set(layout.lefts[i], 0f, layout.lefts[i] + layout.widths[i], heightPx);
-            hidden = layout.hidden;
+            hidden = layout.window.after;
         }
     }
 
     /**
      * Places {@code tabs} as floating pills in a column ({@link FoldTabRow#columnLayout}):
      * {@code columnPx} wide, from the top of a view {@code availPx} tall, in the view's own
-     * coordinates. Their glass is their own views'.
+     * coordinates, corners the panes' {@code paneCornerPx} (negative: half the shortest pill).
+     * Their glass is their own views'.
      */
     void placeColumn(@NonNull List<ControlBarFront.FoldTab> tabs, float columnPx, float availPx, float heightPx,
-                     float gapPx) {
+                     float gapPx, float paneCornerPx) {
         clear();
         float density = mKit.density;
         noteStates(tabs);
         int count = tabs.size();
         if (mNumbers.length < count) mNumbers = new int[count];
-        for (int i = 0; i < count; i++) mNumbers[i] = tabs.get(i).number;
-        FoldTabRow.Layout layout = FoldTabRow.columnLayout(count, FoldTabs.anchor(mNumbers, count), availPx, heightPx,
-            gapPx, FoldTabRow.MIN_COLUMN_PILL_DP * density);
+        int focused = -1;
+        for (int i = 0; i < count; i++) {
+            mNumbers[i] = tabs.get(i).number;
+            if (tabs.get(i).focused) focused = i;
+        }
+        FoldTabRow.Layout layout = FoldTabRow.columnLayout(count, FoldTabs.anchor(mNumbers, count, focused), availPx,
+            heightPx, gapPx, FoldTabRow.MIN_COLUMN_PILL_DP * density);
         float fixed = 2f * FoldTabs.PAD_DP * density + FoldTabs.GLYPH_DP * density;
         float shortest = heightPx;
         for (int i = 0; i < layout.slots(); i++) shortest = Math.min(shortest, layout.widths[i]);
-        mCorner = shortest / 2f;
-        for (int i = 0; i < layout.shown; i++) {
-            ControlBarFront.FoldTab tab = tabs.get(layout.first + i);
+        mCorner = FoldTabRow.cornerPx(paneCornerPx < 0f ? shortest / 2f : paneCornerPx, shortest);
+        int ahead = layout.window.before > 0 ? 1 : 0;
+        if (ahead > 0) {
+            moreBefore.set(0f, layout.lefts[0], columnPx, layout.lefts[0] + layout.widths[0]);
+            hiddenBefore = layout.window.before;
+        }
+        for (int t = 0; t < layout.shown; t++) {
+            int i = t + ahead;
+            ControlBarFront.FoldTab tab = tabs.get(layout.first + t);
             cells.add(new RectF(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]));
             mTabs.add(tab);
             float room = columnPx - fixed - FoldTabs.LABEL_GAP_DP * density
                 - (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
             mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
         }
-        if (layout.hidden > 0) {
-            int i = layout.shown;
+        if (layout.window.after > 0) {
+            int i = layout.slots() - 1;
             more.set(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]);
-            hidden = layout.hidden;
+            hidden = layout.window.after;
         }
     }
 
@@ -187,7 +211,15 @@ final class FoldTabDrawer {
 
     private float mCorner;
 
-    /** The tabs: each a capsule of the bar's glass, concentric with the bar's corner. */
+    /** The capsules' corner radius now, px: the panes' in a row, half the shortest in a column. */
+    float corner() {
+        return mCorner;
+    }
+
+    /**
+     * The tabs: each a capsule of the bar's glass, its corner the panes'; the focused pane's lit
+     * ({@link FoldTabs#LIT_FILL}, {@link FoldTabs#LIT_RIM}).
+     */
     void draw(@NonNull Canvas canvas) {
         float density = mKit.density;
         Paint text = mKit.text;
@@ -195,6 +227,7 @@ final class FoldTabDrawer {
             RectF cell = cells.get(i);
             float corner = mCorner;
             ControlBarFront.FoldTab tab = mTabs.get(i);
+            if (tab.focused) drawLit(canvas, cell, corner, density);
             drawAttention(canvas, tab, cell, corner, density);
             String label = mLabels.get(i);
             float glyph = FoldTabs.GLYPH_DP * density;
@@ -220,14 +253,37 @@ final class FoldTabDrawer {
                     cell.top + mBadge[3], density);
             }
         }
-        if (!more.isEmpty()) {
-            float corner = mCorner;
-            String label = moreLabel(hidden);
-            text.setColor(mKit.ink);
-            text.getFontMetrics(mMetrics);
-            canvas.drawText(label, more.centerX() - text.measureText(label) / 2f,
-                more.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
-        }
+        drawMore(canvas, text, moreBefore, hiddenBefore);
+        drawMore(canvas, text, more, hidden);
+    }
+
+    /** A "+n" cell's count, centred in {@code cell}; nothing for an empty cell. */
+    private void drawMore(@NonNull Canvas canvas, @NonNull Paint text, @NonNull RectF cell, int count) {
+        if (cell.isEmpty()) return;
+        String label = moreLabel(count);
+        text.setColor(mKit.ink);
+        text.getFontMetrics(mMetrics);
+        canvas.drawText(label, cell.centerX() - text.measureText(label) / 2f,
+            cell.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
+    }
+
+    @NonNull private final Paint mLit = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final RectF mLitRect = new RectF();
+
+    /** The focused pane's capsule: a wash and a rim of the bar's ink over its glass. */
+    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell, float corner, float density) {
+        int ink = mKit.ink;
+        mLit.setStyle(Paint.Style.FILL);
+        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, FoldTabs.LIT_FILL));
+        canvas.drawRoundRect(cell, corner, corner, mLit);
+        float stroke = FoldTabs.LIT_RIM_DP * density;
+        mLit.setStyle(Paint.Style.STROKE);
+        mLit.setStrokeWidth(stroke);
+        mLit.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, FoldTabs.LIT_RIM));
+        mLitRect.set(cell);
+        mLitRect.inset(stroke / 2f, stroke / 2f);
+        float inner = Math.max(0f, corner - stroke / 2f);
+        canvas.drawRoundRect(mLitRect, inner, inner, mLit);
     }
 
     /**

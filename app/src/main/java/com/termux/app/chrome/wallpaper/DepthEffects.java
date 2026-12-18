@@ -272,8 +272,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private int mPhotoSeq;
     /** The Layered photo on the phone when edit mode opened; empty for none. */
     @NonNull private String mActiveId = "";
-    /** The chosen copies (by path) that took their saved layers back in this visit: each does once. */
-    @NonNull private final java.util.Set<String> mTakenBack = new java.util.HashSet<>();
     /**
      * Each Layered photo of this visit as its folder holds it (its kind of front, its level and
      * taps): the draft can move between them (a make, its Undo), and each keeps its own.
@@ -841,39 +839,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return now != null && now.on && !now.id.isEmpty() && sameFile(now.photo, mShown);
     }
 
-    /**
-     * A photo chosen again comes back with the layers made of it before and the choices made over
-     * them (front, clock, tilt), Depth effects on: nothing is made again. A photo never made, or
-     * one whose layers the draft holds already, is left as it is. It happens once per chosen copy:
-     * after that Undo and Redo own it, and the photo shown again by an Undo stays as Undo left it.
-     */
-    @MainThread
-    private void takeSavedFor(@NonNull File tried) {
-        DepthDraft.Values held = mDraft.now();
-        if (held != null && !held.id.isEmpty() && sameFile(held.photo, tried)) return;
-        if (mTakenBack.contains(tried.getPath())) return;
-        final int visit = mVisit;
-        final int seq = mPhotoSeq;
-        final int request = mRequest;
-        final String active = mActiveId;
-        mWallpaper.queue(() -> {
-            String saved = mMaker.saved(tried, active);
-            LayeredStore.Choices choices = saved == null ? null : choicesOf(saved);
-            if (saved == null || choices == null) return;
-            mMain.post(() -> {
-                // Another photo shows by now, or the switch was touched meanwhile: not this one's.
-                if (visit != mVisit || seq != mPhotoSeq || request != mRequest || mMaking) return;
-                DepthDraft.Values now = mDraft.now();
-                if (now == null || (!now.id.isEmpty() && sameFile(now.photo, tried))) return;
-                mTakenBack.add(tried.getPath());
-                mFolders.put(saved, choices);
-                change(DepthDraft.Values.of(true, saved, tried, choices));
-                renderRow();
-                notifyChanged();
-            });
-        });
-    }
-
     @MainThread
     @Override
     public void shown(@Nullable File tried) {
@@ -881,8 +846,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mShown = tried;
         mPhotoSeq++;
         if (tried != null) {
+            // A photo chosen again comes back plain, whatever was made of it before: the switch
+            // takes its saved layers back.
             mHasPhoto = true;
-            takeSavedFor(tried);
         } else {
             final int visit = mVisit;
             final int seq = mPhotoSeq;
@@ -1341,7 +1307,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDraft.close();
         dropFront();
         mFolders.clear();
-        mTakenBack.clear();
         mMaking = false;
         mRequest++;
         mMake = null;
@@ -1420,7 +1385,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     mMaking = false;
                     mMake = null;
                     mFolders.put(saved, savedChoices);
-                    if (tried != null) mTakenBack.add(tried.getPath());
                     if (mDraft.now() != null) change(DepthDraft.Values.of(true, saved, tried, savedChoices));
                     renderRow();
                     notifyChanged();
@@ -1607,8 +1571,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             return;
         }
         mMadeId = id;
-        // Its layers are the draft's from here: Undo and Redo own them, as for layers taken back.
-        if (mMakeFor != null) mTakenBack.add(mMakeFor.getPath());
         if (choices != null) mFolders.put(id, choices);
         if (mDraft.now() != null) change(DepthDraft.Values.of(true, id, mMakeFor, choices));
         renderRow();

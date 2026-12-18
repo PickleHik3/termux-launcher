@@ -199,6 +199,7 @@ public class TermuxInAppKeyboardTest {
         final List<String> asks = new java.util.ArrayList<>();
         boolean moving;
         boolean opening;
+        boolean held;
 
         @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
             asks.add((show ? "show " : "hide ") + reason.name());
@@ -206,6 +207,7 @@ public class TermuxInAppKeyboardTest {
         }
         @Override public boolean moving() { return moving; }
         @Override public boolean opening() { return opening; }
+        @Override public boolean held() { return held; }
     }
 
     @Test
@@ -247,6 +249,28 @@ public class TermuxInAppKeyboardTest {
         // At rest the keyboard's own state decides, as before.
         mover.moving = false;
         assertFalse(mController.isHeadingUp());
+    }
+
+    @Test
+    public void onlyAClosingMoveNoHandHoldsIsGoingDown() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        FakeMover mover = new FakeMover();
+        mController.setMover(mover);
+        mover.moving = true;
+        mover.opening = false;
+        assertTrue("a close running on its own", mController.isGoingDown());
+
+        // A handle drag reads as not opening until it is fully up, whichever way the finger goes.
+        mover.held = true;
+        assertFalse("a move a hand holds", mController.isGoingDown());
+
+        mover.held = false;
+        mover.opening = true;
+        assertFalse("an opening move", mController.isGoingDown());
+
+        mover.moving = false;
+        assertFalse("at rest", mController.isGoingDown());
     }
 
     /** An owner store in memory. */

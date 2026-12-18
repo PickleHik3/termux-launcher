@@ -64,22 +64,15 @@ public class LayoutEditorDrawerTileTest {
     @Test
     public void theToggleWritesTheEditedLayoutAndLeavesTheDesignAndTheField() {
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        plan.setDockStyle(DockStyle.LENS_BEADS);
         plan.setSearchField(true);
         assertFalse(plan.drawerTile());
 
         assertEquals(LayoutEditorPlan.Drop.LIVE, plan.setDrawerTile(true));
         assertTrue(plan.drawerTile());
         assertTrue(places.forVariant(LayoutVariant.NORMAL).drawerTile());
-        assertEquals(DockStyle.LENS_BEADS, plan.dockStyle());
         assertTrue("the field stays", plan.searchField());
         assertEquals("the same state again writes nothing", LayoutEditorPlan.Drop.NONE,
             plan.setDrawerTile(true));
-
-        for (DockStyle style : DockStyle.CHOICES) {
-            plan.setDockStyle(style);
-            assertTrue("a design picked keeps the tile: " + style, plan.drawerTile());
-        }
     }
 
     @Test
@@ -134,12 +127,4 @@ public class LayoutEditorDrawerTileTest {
         assertFalse(plan.isDirty());
     }
 
-    @Test
-    public void thePickerNeverWritesTheTaskbar() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        assertEquals(LayoutEditorPlan.Drop.NONE, plan.setDockStyle(DockStyle.TASKBAR));
-        assertEquals(DockStyle.GLASS_TRAY, plan.dockStyle());
-        assertFalse(plan.drawerTile());
-        assertFalse(plan.isDirty());
-    }
 }

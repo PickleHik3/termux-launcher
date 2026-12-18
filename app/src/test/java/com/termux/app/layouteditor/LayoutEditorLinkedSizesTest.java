@@ -62,11 +62,9 @@ public class LayoutEditorLinkedSizesTest {
         LayoutEditorPlan plan = open(PageKind.HOME);
         assertEquals(com.termux.app.place.KindFixtures.HOME_PAGE, plan.variant());
         plan.setDockHeightScale(1.4f);
-        plan.setWallStripHeightDp(60);
         plan.setKeyboardHeightScale(1.2f);
         plan.setKeyboardChinDp(20);
         assertEquals(1.4f, normal().dockHeightScale(PORTRAIT), 0.001f);
-        assertEquals(60, normal().wallStripHeightDp(PORTRAIT));
         assertEquals(1.2f, normal().keyboardHeightScale(PORTRAIT), 0.001f);
         assertEquals(20, normal().keyboardChinDp(PORTRAIT));
     }

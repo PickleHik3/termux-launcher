@@ -117,7 +117,7 @@ final class InstallNotice implements InstallRun.Listener {
                 // session notification, and a tap on that bundle opens the launcher, not this run.
                 .setGroup(GROUP);
             android.content.Intent open = InstallScreen.intent(app);
-            if (open != null) builder.setContentIntent(PendingIntent.getActivity(app, NOTIFICATION_ID, open, flags));
+            if (open != null) builder.setContentIntent(PendingIntent.getActivity(app, com.termux.app.notice.NotificationTap.INSTALL.code(), open, flags));
             if (text != null) builder.setContentText(text);
             if (percent >= 0) builder.setProgress(100, percent, false);
             else if (percent == -1) builder.setProgress(0, 0, true);

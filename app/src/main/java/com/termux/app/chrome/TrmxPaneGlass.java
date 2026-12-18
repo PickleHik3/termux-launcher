@@ -44,6 +44,26 @@ public final class TrmxPaneGlass {
 
         /** Over the recorder's picture {@code live}. */
         @NonNull Drawable live(float radiusPx, int blurDp, int tintPercent, @NonNull LivePicture live);
+
+        /** As {@link #live(float, int, int, LivePicture)}, for {@code anchor} (an {@link Edgeless} pane wears no edge). */
+        @NonNull
+        default Drawable live(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
+                              @NonNull LivePicture live) {
+            return live(radiusPx, blurDp, tintPercent, live);
+        }
+    }
+
+    /**
+     * A pane whose glass may wear no edge: a bare window's runs to the screen's sides and the
+     * Dock, where the glass's bent edge would draw a line along them (spec bare-single-window).
+     */
+    public interface Edgeless {
+        boolean glassWearsNoEdge();
+    }
+
+    /** Whether {@code anchor}'s glass is bent at its edges as every Trmx glass is: all but an {@link Edgeless} one. */
+    public static boolean bentAt(@NonNull View anchor) {
+        return !(anchor instanceof Edgeless) || !((Edgeless) anchor).glassWearsNoEdge();
     }
 
     @NonNull private final TrmxGlassWear mWear;
@@ -82,7 +102,7 @@ public final class TrmxPaneGlass {
         return mWear.wear(anchor, TrmxGlassWear.paneElement(paneId), WindowLayer.PAGES, priority,
             blurDp * mDensity, true, new TrmxGlassWear.Builder() {
                 @Nullable @Override public Drawable build(@Nullable LivePicture live) {
-                    if (live != null) return mDress.live(radiusPx, blurDp, tintPercent, live);
+                    if (live != null) return mDress.live(radiusPx, anchor, blurDp, tintPercent, live);
                     // A Float stands over tiles, widgets and other Floats: where no still can ever be
                     // made it has no picture to blur them with, so its glass covers with its fill
                     // (titlebar included). A frame only baking leaves the tint as it is.

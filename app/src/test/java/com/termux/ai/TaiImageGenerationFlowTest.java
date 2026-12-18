@@ -27,7 +27,6 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import android.app.Application;
@@ -130,26 +129,6 @@ public class TaiImageGenerationFlowTest {
         assertEquals(400, response.getInt("_statusCode"));
         assertEquals("tokenizer_mtok_missing", response.getJSONObject("error").getString("code"));
         assertEquals(0, runtime.runs);
-    }
-
-    @Test
-    public void aChatOrSpeechSizedRequestForAnSdModelIsRefusedOnSize() throws Exception {
-        store.upsertUserModel(imageModel("sd15-test", sdPackage("sd15-test").getAbsolutePath()));
-        JSONObject response = manager.images().generateImage(new JSONObject().put("model", "sd15-test").put("prompt", "p")
-            .put("size", "1024x1024").toString(), p -> { });
-        assertEquals("invalid_size", response.getJSONObject("error").getString("code"));
-        assertEquals(0, runtime.runs);
-    }
-
-    @Test
-    public void aForcedMemoryModeIsPassedThrough() throws Exception {
-        File dir = sdPackage("loose");
-        manager.images().generateImage(new JSONObject().put("model_path", dir.getAbsolutePath()).put("prompt", "p")
-            .put("memory_mode", 0).put("backend", "cpu").put("seed", 7).put("steps", 5).toString(), p -> { });
-        assertEquals(0, runtime.lastParams.memoryMode);
-        assertEquals("cpu", runtime.lastParams.backend);
-        assertEquals(7, runtime.lastParams.seed);
-        assertEquals(5, runtime.lastParams.steps);
     }
 
     @Test

@@ -98,6 +98,8 @@ public class TermuxApplication extends Application {
         // last process was running when it died is found here, and its notice says so.
         com.termux.app.install.InstallScreen.setDoor(
             com.termux.app.fragments.settings.termux.InstallRunFragment::intent);
+        // A change of Linux apps open in, from any door, offers what that display lacks.
+        com.termux.app.x11.LinuxAppsMissingOffer.watchDisplayChoice(context);
         com.termux.app.install.InstallRun.get(context);
         // Before any shell, restored sessions included (ADR 0036); a no-op until the prefix exists.
         com.termux.app.x11.ShellEnvironmentFiles.ensurePrefix(context);

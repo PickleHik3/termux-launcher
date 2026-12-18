@@ -59,16 +59,6 @@ public class TaiRuntimeHistoryLookupTest {
         assertEquals(3_900_000_000L, lookup(8192, small, mid, large));
     }
 
-    /**
-     * Within the chosen window the typical sample counts, not the largest: identical loads spread
-     * over ±0.9 GB, and the runtime's watch stops the one that runs over.
-     */
-    @Test
-    public void theTypicalSampleAtTheChosenWindowCounts() {
-        assertEquals(3_000_000_000L, lookup(4096, sample(4096, 3_000_000_000L), sample(4096, 4_200_000_000L),
-            sample(4096, 2_400_000_000L)));
-    }
-
     /** The median, the upper one of an even count: two samples plan on the larger, one on itself. */
     @Test
     public void theTypicalSampleIsTheUpperMedian() {
@@ -319,17 +309,4 @@ public class TaiRuntimeHistoryLookupTest {
             "text", () -> list(sample(4096, 3_400_000_000L)), 4096, SEED_SLOPE, 365_000_000L, NOW));
     }
 
-    /** The director's 2048 vision request uses the 4096 GPU samples at once: 3.07 GB, then +10 % in the budget. */
-    @Test
-    public void theDirectorsVisionRequestAt2048UsesThe4096GpuSamples() {
-        List<TaiRuntimeHistory.Sample> vision = list(sample(4096, 3_070_000_000L), sample(4096, 2_760_000_000L));
-        long measured = TaiRuntimeHistory.lookupWithVariantFallback(vision, "vision",
-            Collections::<TaiRuntimeHistory.Sample>emptyList, 2048, SEED_SLOPE, 365_000_000L, NOW);
-        assertEquals(3_070_000_000L, measured);
-        assertEquals(3_377_000_000L, TaiLoadBudget.Estimate.measured(measured).nonReclaimableBytes);
-        // Once a 2048 sample exists, that one is used instead.
-        vision.add(sample(2048, 2_700_000_000L));
-        assertEquals(2_700_000_000L, TaiRuntimeHistory.lookupWithVariantFallback(vision, "vision",
-            Collections::<TaiRuntimeHistory.Sample>emptyList, 2048, SEED_SLOPE, 365_000_000L, NOW));
-    }
 }

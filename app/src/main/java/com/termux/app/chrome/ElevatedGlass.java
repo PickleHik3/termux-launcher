@@ -49,16 +49,17 @@ public final class ElevatedGlass {
     }
 
     /**
-     * The raised glass over the Trmx sheets' glass ({@code sheets}, from {@code TrmxGlass.resolve}
-     * for the sheets: its body, tint and corners), on {@code material}'s ink and rim: the page
-     * bar's popup under Trmx.
+     * The page bar's popup under Trmx: the sheets' glass ({@code sheets}, from {@code
+     * TrmxGlass.resolve} for the sheets: its body, tint and corners) as it is, on {@code
+     * material}'s ink and rim. The sheets already stand raised ({@code TrmxGlass.Stand#OVER}), and
+     * one rule decides how raised glass wears (the developer, 2026-12-17): no gain on top of it.
      */
     @NonNull
     public static ElementGlass ofTrmx(@NonNull ElementGlass material,
                                       @NonNull com.termux.app.look.TrmxGlass.Worn sheets) {
         // The sheets' tint and corners too: a Look pick reaches the raised glass whole.
-        return of(material.withBody(sheets.blurDp, sheets.opacityPercent, sheets.grainPercent)
-            .withTintAndCorners(sheets.tintAmountPercent, sheets.cornersDp));
+        return material.withBody(sheets.blurDp, sheets.opacityPercent, sheets.grainPercent)
+            .withTintAndCorners(sheets.tintAmountPercent, sheets.cornersDp);
     }
 
     /** {@code sheet} raised: denser in blur, grain and body, by {@link #blurDp}, {@link #grainPercent} and {@link #opacityPercent}. */

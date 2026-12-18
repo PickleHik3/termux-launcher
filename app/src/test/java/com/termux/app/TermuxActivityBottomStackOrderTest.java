@@ -163,31 +163,6 @@ public class TermuxActivityBottomStackOrderTest {
 
     // ---------------------------------------------------------------- above the keyboard
 
-    @Test
-    public void theRowsStandAboveTheDockedKeyboard() {
-        activity.applyEdgeStacks(bottom(Element.APPS, Element.AZ, Element.EXTRA_KEYS));
-        layoutContainer();
-        View keyboard = activity.findViewById(R.id.inapp_keyboard_container);
-        assertTrue(topIn(container, rows) + rows.getHeight() <= topIn(container, keyboard));
-    }
-
-    @Test
-    public void theRowsFallBackToTheDocksBottomWhenTheKeyboardIsGoneOrLiftedOut() {
-        activity.applyEdgeStacks(bottom(Element.APPS, Element.AZ, Element.EXTRA_KEYS));
-
-        // Closed.
-        View keyboard = activity.findViewById(R.id.inapp_keyboard_container);
-        keyboard.setVisibility(View.GONE);
-        layoutContainer();
-        assertEquals("keyboard down", HEIGHT, topIn(container, rows) + rows.getHeight());
-
-        // Floating or split: the controller takes the keyboard container out of the accessory
-        // stack entirely, and the rows must still land on the stack's own bottom.
-        ((ViewGroup) keyboard.getParent()).removeView(keyboard);
-        layoutContainer();
-        assertEquals("keyboard lifted out", HEIGHT, topIn(container, rows) + rows.getHeight());
-    }
-
     // ---------------------------------------------------------------- under the keyboard
 
     @Test

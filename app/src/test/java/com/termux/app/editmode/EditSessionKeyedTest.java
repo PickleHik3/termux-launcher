@@ -46,6 +46,16 @@ public class EditSessionKeyedTest {
     }
 
     @Test
+    public void foldingWindowsIntoTabsWritesAtOnceAndUndoes() {
+        fake.values.put(EditSession.Keyed.FOLD_TABS, 1);
+        EditSession session = begin();
+        session.set(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), 0);
+        assertEquals(0, fake.values.get(EditSession.Keyed.FOLD_TABS));
+        session.undo();
+        assertEquals(1, fake.values.get(EditSession.Keyed.FOLD_TABS));
+    }
+
+    @Test
     public void marginAppliesAtOnceAndOneDragIsOneStep() {
         EditSession session = begin();
         EditSession.Setting gap = EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN);

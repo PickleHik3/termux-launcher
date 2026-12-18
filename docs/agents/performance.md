@@ -33,6 +33,7 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
    | `WallpaperBlurCache` (the shared frame) | 81 MB (72 MB grown by Trmx's reach below, an eighth), at most 8 radii (Blur's eight stops, `FrostStops` and `TrmxBlurStops`), about 1.1 MB per radius at quarter resolution | `WallpaperBlurCacheTest`, `TrmxBlurStopsTest` |
    | `WallpaperThumbs` (the wallpaper picker's photo thumbnails) | 8 MiB by `getAllocationByteCount`, least recently used out first; one over the whole budget is shown and not kept; released with the picker | `ByteBudgetLruTest` |
    | `GlassPagePool` (frozen pages of every glass surface, one pool) | 6 MiB at a quarter scale above 4 GiB RAM, 2 MiB at an eighth otherwise or on a low-RAM device | `GlassPagePoolTest`, `LiveBackdropBudgetTest` |
+   | `LinuxLayerBudget` (Linux windows' own layers, held in `:linuxwindows`) | RAM ÷ 64, between 32 and 128 MiB; a layer holds 4 buffers of its window's size, as the host tells; past it a window stays on its view; a trim drops every layer | `LinuxLayerBudgetTest`, `LinuxLayerPolicyTest` |
 
    Work out the cost from the pixels a drawable actually holds (AGENTS.md has the
    `AdaptiveIconDrawable` trap). A store gives memory back on `clear`, when a pane closes and under

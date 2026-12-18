@@ -73,6 +73,8 @@ public class ControlBarStackDrawnTest {
     private int barMoves;
     private int barRides;
     private Place front = Place.workspace(1);
+    /** Docked, the launcher's keyboard wearing plain glass the bar's sheet can stand for. */
+    private boolean dockedOnSheet;
     private final List<Runnable> posted = new ArrayList<>();
 
     /**
@@ -92,6 +94,8 @@ public class ControlBarStackDrawnTest {
                 StackDrawnTop.keyboardTopPx(column, rest));
         }
         @Override public boolean held() { return held; }
+        @Override public boolean docked() { return dockedOnSheet; }
+        @Override public boolean keyboardOnSheet() { return dockedOnSheet; }
         // The drawer's band slide, as the launcher's host rides it: down to the down rest.
         @Override public float heldTranslationPx(float restPx) {
             return drawerSlide < 0f ? restPx : Math.min(drawerSlide, KEYBOARD);
@@ -195,16 +199,45 @@ public class ControlBarStackDrawnTest {
         return stack.getTop() + stack.getTranslationY() + rows.getTop() + rows.getTranslationY();
     }
 
-    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
-        front = Place.workspace(1);
-        bar.onFrontChanged();
-        bar.setForm(ControlBarForm.ONE_ROW);
-        assertTrue(bar.keyboardHandleShown());
-        bar.setForm(ControlBarForm.RAIL);
-        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
-        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
-        bar.setForm(ControlBarForm.ONE_ROW);
-        assertTrue(bar.keyboardHandleShown());
+    /**
+     * Review P1, 12-17: Docked, the bar's glass is the sheet behind the keys. The palette opened
+     * from it fades it aside; the keys must not keep standing on that faded glass, so the sheet
+     * is no longer behind them while it is open (they dress their own), and is again after.
+     */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void theDockAsideForThePaletteIsNoSheetBehindTheKeys() {
+        dockedOnSheet = true;
+        restAt(true);
+        assertTrue("Docked, the bar's glass runs on behind the keys", layout.sheetBehindNow(false));
+        bar.setPaletteShown(true);
+        assertFalse("aside for the palette, it stands behind nothing", layout.sheetBehindNow(false));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        bar.setPaletteShown(false);
+        // Office, 12-17: handed over as the palette shut, the keys stood bare for a frame while
+        // the Dock was still faint.
+        assertFalse("fading back in, the keys keep their own glass", layout.sheetBehindNow(false));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertTrue("whole again, its glass runs on behind them", layout.sheetBehindNow(false));
+    }
+
+    /**
+     * Review P2, 12-17: the letters' row joined to the Dock fades aside with it and comes back to
+     * its own opacity at rest: Faint letters come back faint, not full.
+     */
+    @Test public void faintLettersComeBackFaintAfterThePalette() {
+        com.termux.app.AzScrubRowView letters = new com.termux.app.AzScrubRowView(host.getContext());
+        letters.setRestingAlpha(0.3f);
+        bar.setAzRow(letters);
+        bar.setPaletteShown(true);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("aside with the Dock", 0f, letters.getAlpha(), 0.01f);
+        bar.setPaletteShown(false);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("back faint", 0.3f, letters.getAlpha(), 0.01f);
     }
 
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {
@@ -393,16 +426,6 @@ public class ControlBarStackDrawnTest {
         assertTrue("open", ControlBar.underSheetAt(1f));
     }
 
-    @Test public void rowsWithNothingShownTakeNoRoomUnderTheBar() {
-        azRow.setVisibility(View.GONE);
-        settle();
-        restAt(true);
-        assertEquals(keyboardDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
-
-        restAt(false);
-        assertEquals("on the screen's bottom", H - BAND - MARGIN, barDrawnBottom(), 0.5f);
-    }
-
     @Test public void rowsSlidOffTheStackDrawNothingThere() {
         restAt(true);
         rows.setTranslationY(0f);
@@ -516,5 +539,17 @@ public class ControlBarStackDrawnTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { }
+    }
+
+    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
+        bar.setForm(ControlBarForm.RAIL);
+        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
+        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
     }
 }

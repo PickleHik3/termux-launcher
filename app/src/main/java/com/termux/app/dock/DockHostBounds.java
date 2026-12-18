@@ -21,7 +21,7 @@ public final class DockHostBounds {
 
     /**
      * The margin the host keeps from each side of the stack: the Floating card's inset while the
-     * dock is placed as the card ({@link DockPlacement#floats}), none while it is flush.
+     * dock is placed as the card (Floating), none while it is flush (Docked).
      */
     public static int sideMarginPx(boolean dockFloats, int horizontalInsetPx) {
         return dockFloats ? horizontalInsetPx : 0;

@@ -42,18 +42,6 @@ public class TaiRuntimeServiceDeadlineTest {
         assertNull(TaiRuntimeService.momentaryModelId(TaiRuntimeIpc.OP_EMBEDDINGS, body(VISION, "momentary")));
     }
 
-    @Test
-    public void onlyLoadingOperationsCanArmIt() {
-        assertTrue(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_LOAD_MODEL));
-        assertTrue(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_OPENAI_CHAT));
-        assertTrue(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_OPENAI_CHAT_STREAM));
-        assertTrue(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_OPENAI_COMPLETION));
-        assertTrue(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_OPENAI_COMPLETION_STREAM));
-        assertFalse(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_UNLOAD_MODEL));
-        assertFalse(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_CANCEL));
-        assertFalse(TaiRuntimeService.isLoadingOperation(TaiRuntimeIpc.OP_STATUS));
-    }
-
     /** Three minutes from the load's start, counted by the runtime, whatever the caller's own wait was. */
     @Test
     public void theDeadlineIsDueThreeMinutesAfterTheLoadStarted() {

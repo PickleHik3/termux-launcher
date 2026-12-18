@@ -449,6 +449,14 @@
     <string name="settings_gui_apps_row_with_both">%1$s with a browser and a file manager</string>
     <string name="settings_gui_apps_row_with_browser">%1$s with a browser</string>
     <string name="settings_gui_apps_row_with_files">%1$s with a file manager</string>
+    <!-- The row while the display Linux apps open in lacks a piece of its own; a tap opens the guide. -->
+    <string name="settings_gui_apps_row_missing_wayland">Wayland Display needs a few more pieces. Open to set them up.</string>
+    <string name="settings_gui_apps_switch_title_wayland">Wayland Display needs a few more pieces</string>
+    <string name="settings_gui_apps_switch_title_x11">X11 Display needs a few more pieces</string>
+    <string name="settings_gui_apps_switch_message">Set up Linux apps to add them.</string>
+    <string name="settings_gui_apps_switch_setup">Set up</string>
+    <string name="settings_gui_apps_switch_later">Not now</string>
+    <string name="settings_gui_apps_row_missing_x11">X11 Display needs a few more pieces. Open to set them up.</string>
     <string name="settings_gui_apps_starter_browser">Browser</string>
     <string name="settings_gui_apps_starter_files">File manager</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
@@ -485,6 +493,15 @@
     <string name="settings_gui_apps_command_headline">Install</string>
     <string name="settings_gui_apps_command_sentence">Downloads what you picked and sets it up. You can leave while it runs.</string>
     <string name="settings_gui_apps_install_button">Install</string>
+    <string name="settings_gui_apps_display_wayland">Wayland Display</string>
+    <string name="settings_gui_apps_display_wayland_summary">Each app opens in its own window and uses less battery.</string>
+    <string name="settings_gui_apps_display_x11">X11 Display</string>
+    <string name="settings_gui_apps_display_x11_summary">Apps share one screen, as before.</string>
+    <string name="settings_gui_apps_check_picked">Linux apps will draw with %1$s. %2$s.</string>
+    <string name="settings_gui_apps_check_nothing">Graphics stay on automatic.</string>
+    <string name="settings_x11_gpu_bench_unchanged">Graphics stay as they were.</string>
+    <string name="settings_x11_gpu_bench_interrupted">The graphics test was interrupted when you left the home screen. Run it again to finish.</string>
+    <string name="settings_gui_apps_check_later">After Done, a short graphics check runs on the home screen. A test window may open for a moment.</string>
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
     <string name="settings_gui_apps_graphics_open">Choose graphics</string>
@@ -631,6 +648,14 @@
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
     <string name="linux_xwayland_missing_tap_sub">Tap to install it so this app opens under Wayland Display.</string>
     <string name="linux_missing_nothing">Nothing is missing now.</string>
+    <!-- After Linux apps open in changes, when that display lacks pieces set-up did not install. -->
+    <string name="linux_display_switch_missing_wayland_title">Wayland Display needs a few more pieces</string>
+    <string name="linux_display_switch_missing_x11_title">X11 Display needs a few more pieces</string>
+    <string name="linux_display_switch_missing_tap_sub">Tap to install them.</string>
+    <!-- A whole desktop under Wayland Display with no Xwayland: it cannot open. -->
+    <string name="linux_desktop_xwayland_missing_title">This desktop needs one more part</string>
+    <string name="linux_desktop_xwayland_missing_sub">Run Linux apps set-up to open this desktop under Wayland Display.</string>
+    <string name="linux_desktop_xwayland_missing_tap_sub">Tap to install it.</string>
     <string name="linux_keymap_missing_title">Keyboard layout missing</string>
     <string name="linux_keymap_missing_sub">Run Linux apps set-up so keys reach Linux apps.</string>
     <string name="linux_mesa_missing_title">Graphics add-on not installed</string>
@@ -731,6 +756,8 @@
     <string name="settings_x11_gpu_hint_title">Apps have frozen phones with this chip</string>
     <string name="settings_x11_gpu_hint_body">On this graphics chip, apps drawing through the phone\'s OpenGL have frozen the whole phone until it was restarted. Software is the safe choice here, and the benchmark tries only that.</string>
     <string name="settings_x11_gpu_hint_pill">Froze phones like this one</string>
+    <string name="settings_x11_gpu_battery_pill">Less battery, same smoothness</string>
+    <string name="settings_x11_gpu_battery_summary">Linux apps draw in step with your screen\'s refresh rate and use less battery.</string>
     <string name="settings_x11_gpu_untested_pill">Untested on phones like this one</string>
     <string name="settings_x11_gpu_section_advanced">Advanced</string>
     <string name="settings_x11_gpu_section_profiles">Draw Linux apps with</string>
@@ -778,7 +805,9 @@
     <string name="settings_x11_apps_summary">Choose graphics, touch and scale for each app.</string>
     <string name="settings_x11_apps_loading">Loading your Linux apps…</string>
     <string name="settings_x11_apps_empty">No Linux apps installed yet.</string>
-    <string name="settings_x11_apps_custom">Custom settings</string>
+    <!-- A Per-app settings row names what differs for the app, joined by " · ". -->
+    <string name="settings_x11_apps_tag_opens_in">Opens in %1$s</string>
+    <string name="settings_x11_apps_tag_hidden">Hidden from app drawer</string>
     <string name="settings_x11_app_follow">Follow display setting</string>
     <string name="settings_x11_app_follow_named">%1$s (%2$s)</string>
     <string name="settings_x11_app_display_title">Opens in</string>
@@ -820,7 +849,7 @@
     <string name="settings_x11_gpu_confirm_unknown">The sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_partial">Some sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_note">Updates your installed packages first. Takes about 5 minutes.</string>
-    <string name="settings_x11_gpu_confirm_windows">Test windows open for a moment near the end.</string>
+    <string name="settings_x11_gpu_confirm_windows">It runs on your home screen: stay there, with the screen on, until it finishes.</string>
     <string name="settings_x11_gpu_confirm_run">Run</string>
     <string name="permission_x11_display_description">Lets the display server started from your shell show its screen in the launcher.</string>
     <string name="termux_wall_tile_widgets">Widgets</string>
@@ -2657,10 +2686,6 @@
 
                 <!-- The editor's unsaved-changes question. -->
                 <string name="termux_layout_editor_unsaved_message">Discard your changes, or save them?</string>
-                <!-- The Dock types, on the Dock card's Dock type tiles. -->
-                <string name="layout_editor_dock_style_glass_tray">Tray</string>
-                <string name="layout_editor_dock_style_lens_beads">Beads</string>
-                <string name="layout_editor_dock_style_wall_strip">Strip</string>
                 <string name="termux_dock_tuning_value_dp">%1$d dp</string>
                 <string name="termux_dock_tuning_value_percent">%1$d%%</string>
 
@@ -2793,10 +2818,9 @@
     <string name="palette_home_open_terminal_hint">A terminal floating over this page</string>
     <string name="palette_home_go_to_terminal">Go to Terminal</string>
     <string name="palette_home_go_to_terminal_hint">Slide over to your windows</string>
-    <!-- The dock's Search field and the Wall strip's tiles. -->
+    <!-- The dock's Search field. -->
     <string name="dock_prompt_line_hint">Search apps, commands, settings</string>
     <string name="dock_run_strip_attention">%1$s, needs attention</string>
-    <string name="dock_wall_strip_new_terminal">New terminal</string>
     <!-- The Drawer tile (#97), spoken: it opens the app drawer; hold to move it. -->
     <string name="dock_drawer_tile">All apps</string>
     <string name="dock_command_palette_tile">Command palette</string>
@@ -2902,6 +2926,7 @@
     <string name="tool_pane_split_other">Split pane the other way</string>
     <string name="tool_pane_size_next">Next pane size</string>
     <string name="tool_pane_size_previous">Previous pane size</string>
+    <string name="tool_pane_fit">Fit panes</string>
     <string name="tool_pane_width_decrease">Decrease pane width</string>
     <string name="tool_pane_width_increase">Increase pane width</string>
     <string name="tool_pane_height_decrease">Decrease pane height</string>
@@ -4045,12 +4070,10 @@
     <string name="setup_colours">Colours from wallpaper</string>
     <string name="setup_colours_helper">Terminal colours follow the wallpaper.</string>
     <string name="setup_trail">Cursor trail</string>
-    <string name="setup_dock_design">Dock design</string>
     <string name="setup_group_appearance">Appearance</string>
     <string name="setup_tag_already_applied">Already applied</string>
     <string name="setup_row_wallpaper">Wallpaper</string>
     <string name="setup_row_look">Look</string>
-    <string name="setup_row_dock_design">Dock design</string>
     <string name="setup_row_colours_trail">Wallpaper colours / cursor trail</string>
     <string name="setup_value_system_wallpaper">System wallpaper</string>
     <string name="setup_value_in_app">In-app</string>

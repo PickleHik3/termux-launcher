@@ -48,15 +48,6 @@ opens that tab. The word Arrange, its "Arrange items" row, the grid glyph, the q
 a held empty cell, the Add sheet's Dock section and the Dock card's own Cells, Rows and Row height
 rows are gone; the Grid row on the tab is the one place the grid is set.
 
-## Considered
-
-- **Full-size editing with the card over the screen, kept** (ADR 0052). The card hides its own
-  subject; the developer chose the miniature after four prototype rounds.
-- **Dock items as targets in the miniature.** At the miniature's scale an item is smaller than a
-  finger; the developer asked for a board like a game's inventory, at full size.
-- **A picture of the desktop in place of the live shell.** It would go stale with every change and
-  hold its pixels; the transform shows the real thing at no kept memory.
-
 ## Consequences
 
 - Geometry is pure in `editmode/MiniatureGeometry` (rest, raised, side by side in landscape, and

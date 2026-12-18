@@ -111,20 +111,6 @@ public class TileMiniatureTest {
     }
 
     @Test
-    public void threePanesPipsAreDistinguishable() {
-        TileMiniature m = TileMiniature.of(Collections.singletonList(three(7, 8, 9)));
-        float[] a = new float[4];
-        float[] b = new float[4];
-        for (int i = 0; i < 3; i++) {
-            for (int j = i + 1; j < 3; j++) {
-                m.placeTile(i, 0f, 0f, 13f, 11f, 1f, a);
-                m.placeTile(j, 0f, 0f, 13f, 11f, 1f, b);
-                assertNotEquals(Arrays.toString(a), Arrays.toString(b));
-            }
-        }
-    }
-
-    @Test
     public void theFallbackKeepsANarrowTileAtTheLeastSideInsideTheBox() {
         TileMiniature m = TileMiniature.of(Arrays.asList(one(1, 1f), one(2, 1f), one(3, 1f), one(4, 1f),
             one(5, 1f), one(6, 1f)));

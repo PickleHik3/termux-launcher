@@ -236,6 +236,14 @@ public final class EditModeController {
         default boolean terminalGlassOn() {
             return false;
         }
+
+        /**
+         * Whether the window in front stands bare (one pane, no frame): the Workspace card's rows
+         * for frames (rim, tint, dim, corners, padding) then show only on split windows.
+         */
+        default boolean bareWindowInFront() {
+            return false;
+        }
     }
 
     /**
@@ -478,9 +486,9 @@ public final class EditModeController {
     private static final class KeyedSwitch {
         final String key;
         final boolean choice;
-        final android.widget.Switch view;
+        final com.google.android.material.materialswitch.MaterialSwitch view;
 
-        KeyedSwitch(String key, boolean choice, android.widget.Switch view) {
+        KeyedSwitch(String key, boolean choice, com.google.android.material.materialswitch.MaterialSwitch view) {
             this.key = key;
             this.choice = choice;
             this.view = view;
@@ -569,10 +577,10 @@ public final class EditModeController {
     private boolean mHomeCardOn;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
     @NonNull private final List<Chip> mThemeChips = new ArrayList<>();
-    @Nullable private android.widget.Switch mDriftSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDriftSwitch;
     /** The Reading tab's Thicker glass behind text, while the Global card is built. */
-    @Nullable private android.widget.Switch mReadableGlassSwitch;
-    @Nullable private android.widget.Switch mColoursSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mReadableGlassSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mColoursSwitch;
     /** A refresh is setting a switch: its listener must not write. */
     private boolean mSettingSwitch;
     /** The Global card's Look tiles, in filmstrip order. */
@@ -593,10 +601,10 @@ public final class EditModeController {
     @Nullable private Stepper mAppsStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
-    @Nullable private android.widget.Switch mLabelsSwitch;
-    @Nullable private android.widget.Switch mMonochromeSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLabelsSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mMonochromeSwitch;
     /** The Dock card's Frequent apps in dock switch. */
-    @Nullable private android.widget.Switch mFrequentAppsSwitch;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mFrequentAppsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
     @Nullable private String mAskedLook;
     /** The icon packs' listing and parsing, off the main thread; made on open, shut on leave. */
@@ -1194,6 +1202,9 @@ public final class EditModeController {
         mKeyboardSplitRows = null;
         mKeyboardOwnLookRows = null;
         mKeyboardBarLookRows = null;
+        mSplitOnlyGroups.clear();
+        mSplitOnlyNotes.clear();
+        mSplitOnlyDimmed = null;
         mRimDots.clear();
         mRimCustomDot = null;
         mRimField = null;
@@ -1749,9 +1760,9 @@ public final class EditModeController {
      * or with {@code choice} a choice written "on" or "off". Each flip is one Undo step.
      */
     @NonNull
-    private android.widget.Switch keyedSwitch(@NonNull Context context, @NonNull LinearLayout card,
+    private com.google.android.material.materialswitch.MaterialSwitch keyedSwitch(@NonNull Context context, @NonNull LinearLayout card,
                                               int labelRes, @NonNull String key, boolean choice) {
-        android.widget.Switch toggle = addSwitchRow(context, card, labelRes, on -> {
+        com.google.android.material.materialswitch.MaterialSwitch toggle = addSwitchRow(context, card, labelRes, on -> {
             if (mSession == null) return;
             if (choice) mSession.setKeyedChoice(key, on ? "on" : "off");
             else mSession.set(EditSession.Setting.keyedNumber(key), on ? 1 : 0);
@@ -1904,6 +1915,8 @@ public final class EditModeController {
                 new String[] {EditSession.Keyed.DOCK_DOCKED, EditSession.Keyed.DOCK_FLOATING},
                 new String[] {context.getString(R.string.appearance_form_docked),
                     context.getString(R.string.appearance_form_floating)}));
+            // Full screen hides Android's bars, so the top bar and the panes take their row.
+            keyedSwitch(context, shapeTab, R.string.edit_mode_full_screen, EditSession.Keyed.FULL_SCREEN, false);
         }
 
         // Colour: the Theme and Colours from wallpaper (they rebuild the window; the tab is carried),
@@ -1929,8 +1942,8 @@ public final class EditModeController {
         }
 
         // Reading (#500): Contrast, the one reading control for every surface (ADR 0014), Adaptive
-        // legibility, and Thicker glass behind text: off, a Look wears the same on every surface;
-        // on, the bar, keyboard and sheets lift toward their floors (developer, 2026-12-12).
+        // legibility, and Thicker glass behind text: on, glass that carries text lifts to its
+        // Opacity floor (TrmxGlass; raised glass blurs either way, developer 2026-12-17).
         LinearLayout readingTab = tabGroup(context);
         if (keyed != null) {
             labelled(context, readingTab, R.string.edit_mode_contrast, contrastRow(context));
@@ -2568,7 +2581,7 @@ public final class EditModeController {
     }
 
     /** A switch showing a {@link EditSession.Keyed} on/off choice; only when it changed. */
-    private static void showSwitch(@Nullable android.widget.Switch toggle,
+    private static void showSwitch(@Nullable com.google.android.material.materialswitch.MaterialSwitch toggle,
                                    @NonNull EditSession.Keyed keyed, @NonNull String key) {
         if (toggle == null) return;
         boolean on = EditSession.ON.equals(keyed.get(key));
@@ -2580,7 +2593,7 @@ public final class EditModeController {
     }
 
     @NonNull
-    private android.widget.Switch addSwitchRow(@NonNull Context context, @NonNull LinearLayout card,
+    private com.google.android.material.materialswitch.MaterialSwitch addSwitchRow(@NonNull Context context, @NonNull LinearLayout card,
                                                int labelRes, @NonNull SwitchListener listener) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -2588,8 +2601,7 @@ public final class EditModeController {
         row.setMinimumHeight(dp(TOUCH_DP + 8));
         row.addView(text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(context);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = com.termux.app.surfaces.EditSurfaceLook.newSwitch(context);
         toggle.setContentDescription(context.getString(labelRes));
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (!mSettingSwitch) listener.changed(checked);
@@ -3426,8 +3438,8 @@ public final class EditModeController {
     }
 
     /**
-     * What stands under the board: the table with the strip over it; the item's form alone while
-     * its strip is open; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
+     * What stands under the board: the table; the picked item's card alone while an item is
+     * picked; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
      * arrow, its tiles filling the item's slot. They swap with no motion.
      */
     private void showItemForm() {
@@ -5461,6 +5473,11 @@ public final class EditModeController {
         mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
             R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
             EditSession.Setting.BAR_APPS);
+        // On the Pinned apps card, one pill as the card's own Width and Height steppers.
+        if (mAppsStepper.value.getParent() instanceof LinearLayout) {
+            StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
+                mAppsStepper.more);
+        }
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
@@ -5587,11 +5604,13 @@ public final class EditModeController {
     // ---------------------------------------------------------------- the Workspace card
 
     /**
-     * The Workspace card (#451, the Windows card until #482), one card for every pane kind.
-     * Pane tab: Opacity and Blur (the
-     * panes' own, with Follow Global), Gap and Corners (the panes' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every pane at
-     * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
-     * written where Settings writes them, so every terminal wears them as the card changes.
+     * The Workspace card (#451, the Windows card until #482), one card for every pane kind, its tabs
+     * named as the Global card's are. Look: Opacity and Blur (the panes' own, with Follow Global),
+     * Rim colour, Wallpaper tint and Unfocused dim. Shape: Corner radius (the panes' own, with Follow
+     * Global), Padding between panes (Global's Margin is the air at the screen's edges), the Title
+     * bar's side and where the Workspaces stand. Terminal: the terminals' text size, font, cursor
+     * and screen effect, written where Settings writes them, so every terminal wears them as the
+     * card changes. Display: the Display's scale, touch and keyboard.
      */
     @NonNull
     private View buildPanesCard(@NonNull Context context) {
@@ -5606,12 +5625,24 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null) return scroll;
 
-        LinearLayout pane = tabGroup(context);
-        mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
+        // Look and Shape, as the Global card has them: the panes' glass first, their geometry beside it.
+        LinearLayout look = tabGroup(context);
+        mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
+        mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
-        addRimColourRow(context, pane);
+        // What a bare window wears none of: dimmed while one stands in front, still movable.
+        LinearLayout framesLook = splitOnlyGroup(context, look);
+        addRimColourRow(context, framesLook);
+        addWorkspaceTint(context, framesLook);
+        mRows.add(addSliderRow(context, framesLook,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
+            R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
+            () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
+        splitOnlyNote(context, look);
+
+        LinearLayout shape = tabGroup(context);
+        LinearLayout framesShape = splitOnlyGroup(context, shape);
         // The windows' Corners follow Global's until moved; the marker puts them back.
         EditSession.Setting paneCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS);
         Follow paneCornersFollow = new Follow() {
@@ -5624,34 +5655,37 @@ public final class EditModeController {
                         .TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL);
             }
         };
-        mRows.add(addSliderRow(context, pane, paneCorners, null, null, paneCornersFollow, 0,
+        mRows.add(addSliderRow(context, framesShape, paneCorners, null, null, paneCornersFollow, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
             () -> com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
                 keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS), mHost.looks())));
-        mRows.add(addSliderRow(context, pane,
+        mRows.add(addSliderRow(context, framesShape,
             EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP,
             1, R.string.edit_mode_dp, R.string.edit_mode_gap,
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
-        labelled(context, pane, R.string.edit_mode_title_bar,
+        splitOnlyNote(context, shape);
+        labelled(context, shape, R.string.edit_mode_title_bar,
             choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
-                new String[] {"top", "bottom"}, new String[] {
+                new String[] {"top", "bottom", "off"}, new String[] {
                     context.getString(R.string.edit_mode_title_bar_top),
-                    context.getString(R.string.edit_mode_title_bar_bottom)}));
+                    context.getString(R.string.edit_mode_title_bar_bottom),
+                    context.getString(R.string.edit_mode_title_bar_off)}));
+        // A window of one tile goes bare unless this is on (2026-12-16).
+        keyedSwitch(context, shape, R.string.edit_mode_frame_single_pane, EditSession.Keyed.FRAME_SINGLE_PANE, true);
         // Where the Workspaces stand against Home: the setting Settings has, switched here too.
         if (keyed.get(EditSession.Keyed.WORKSPACES_PLACE) != null) {
-            labelled(context, pane, R.string.edit_mode_workspaces_place,
+            labelled(context, shape, R.string.edit_mode_workspaces_place,
                 choiceRow(context, mWorkspacesPlaceChips, EditSession.Keyed.WORKSPACES_PLACE,
                     new String[] {"below", "beside"}, new String[] {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
         }
-        addWorkspaceTint(context, pane);
-        mRows.add(addSliderRow(context, pane,
-            EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
-            R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
-            () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
+        // The setting Settings > Workspace has, switched here too.
+        if (keyed.get(EditSession.Keyed.FOLD_TABS) != null) {
+            keyedSwitch(context, shape, R.string.edit_mode_fold_tabs, EditSession.Keyed.FOLD_TABS, false);
+        }
 
         // Terminal: the terminals' text look, written where Settings writes it. Their colours and
         // Adaptive legibility are Global's Colour and Reading tabs.
@@ -5695,9 +5729,69 @@ public final class EditModeController {
         mEffectsBox = effects;
         setVisible(effects, false);
         LinearLayout displayTab = displayTab(context, keyed);
-        addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_pane,
-            R.string.edit_mode_tab_text, R.string.edit_mode_tab_display}, pane, textTab, displayTab);
+        addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_look,
+            R.string.edit_mode_tab_shape, R.string.edit_mode_tab_text, R.string.edit_mode_tab_display},
+            look, shape, textTab, displayTab);
         return scroll;
+    }
+
+    /** The Workspace card's rows for frames, which a bare window wears none of ({@link #refreshSplitOnly}). */
+    @NonNull private final List<View> mSplitOnlyGroups = new ArrayList<>();
+    /** The line under them that says so, shown while they are dimmed. */
+    @NonNull private final List<View> mSplitOnlyNotes = new ArrayList<>();
+    /** Whether they show dimmed now; null before the first refresh. */
+    @Nullable private Boolean mSplitOnlyDimmed;
+
+    /** A group in {@code tab} for rows only framed (split) windows wear. */
+    @NonNull
+    private LinearLayout splitOnlyGroup(@NonNull Context context, @NonNull LinearLayout tab) {
+        LinearLayout group = new LinearLayout(context);
+        group.setOrientation(LinearLayout.VERTICAL);
+        tab.addView(group, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSplitOnlyGroups.add(group);
+        return group;
+    }
+
+    /** "Shows on split windows.", under a {@link #splitOnlyGroup}; gone until they dim. */
+    private void splitOnlyNote(@NonNull Context context, @NonNull LinearLayout tab) {
+        TextView note = new TextView(context);
+        note.setText(R.string.edit_mode_split_windows_only);
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        note.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
+        note.setPadding(0, dp(2), 0, dp(8));
+        note.setVisibility(View.GONE);
+        tab.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSplitOnlyNotes.add(note);
+    }
+
+    /**
+     * Dims the rows for frames while a bare window stands in front (spec bare-window-glass
+     * 2026-12-17): still movable, for split windows, the line under them saying so. A change while
+     * the card shows fades them over the window's own change; the first refresh sets them.
+     */
+    private void refreshSplitOnly() {
+        boolean dim = mHost instanceof PanesHost && ((PanesHost) mHost).bareWindowInFront();
+        if (mSplitOnlyDimmed != null && mSplitOnlyDimmed == dim) return;
+        boolean fade = mSplitOnlyDimmed != null;
+        mSplitOnlyDimmed = dim;
+        float alpha = dim ? DISABLED_ALPHA : 1f;
+        for (View group : mSplitOnlyGroups) {
+            group.animate().cancel();
+            if (fade && group.isAttachedToWindow()) {
+                group.animate().alpha(alpha).setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS).start();
+            } else {
+                group.setAlpha(alpha);
+            }
+        }
+        for (View note : mSplitOnlyNotes) setVisible(note, dim);
+    }
+
+    /** The window in front turned bare or framed: the Workspace card's rows follow. */
+    public void bareWindowChanged() {
+        if (mOpenCard == Card.WINDOWS) refreshSplitOnly();
     }
 
     /**
@@ -6069,6 +6163,7 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null || mOpenCard != Card.WINDOWS) return;
         refreshRimDots(mHost.context(), keyed, accent);
+        refreshSplitOnly();
         refreshFontName(keyed);
         for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mDisplayChips) showKeyedChip(chip, keyed, accent);

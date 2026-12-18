@@ -105,7 +105,7 @@ public class TerminalFocusTest {
 
     /** Which releases the host hears of; the keyboard's answer is KeyboardOwnerTest's table. */
     @Test public void everyCauseSaysWhetherTheHostHearsIt() {
-        Cause[] heard = {Cause.TAPPED_BESIDE, Cause.HOME_LEFT, Cause.HOME_EDIT, Cause.MINIMISED,
+        Cause[] heard = {Cause.TAPPED_BESIDE, Cause.HOME_LEFT, Cause.HOME_EDIT,
             Cause.LEFT_SLOT, Cause.WORKSPACE_RELEASED, Cause.PAGE_TURNED, Cause.WORKSPACE_HANDOVER,
             Cause.CLOSED};
         for (Cause cause : Cause.values()) {
@@ -115,8 +115,7 @@ public class TerminalFocusTest {
     }
 
     @Test public void aCauseThatTakesFocusIsNeverToldToTheHost() {
-        for (Cause cause : new Cause[] {Cause.TAP, Cause.OPENED, Cause.PAGE_RETURNED,
-            Cause.WORKSPACE, Cause.HEIR}) {
+        for (Cause cause : new Cause[] {Cause.TAP, Cause.WORKSPACE, Cause.HEIR}) {
             assertFalse(cause.name(), cause.tellsHost());
         }
     }

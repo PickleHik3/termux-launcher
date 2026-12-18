@@ -38,6 +38,11 @@ final class ToolDrawer {
     @NonNull private final RectF mLit = new RectF();
     /** How far the lit tool's disc stands in from its cell: a capsule's cells fill its height. */
     private float mLitInsetPx;
+    /** The groups' plates the tools may stand in ({@link #setPlates}); none until told. */
+    @NonNull private List<RectF> mPlates = java.util.Collections.emptyList();
+    @NonNull private final RectF mPlate = new RectF();
+    @NonNull private final android.graphics.Path mLitPath = new android.graphics.Path();
+    @NonNull private final android.graphics.Path mPlatePath = new android.graphics.Path();
 
     /** A drawer whose tools carry no Label: they draw their glyphs. */
     ToolDrawer(@NonNull BarDrawKit kit, @NonNull Map<ControlBarTool, Drawable> toolIcons,
@@ -64,6 +69,14 @@ final class ToolDrawer {
         return mKit.dp(value);
     }
 
+    /**
+     * The groups' plates as the view places them: a lit tool standing in one is lit within the plate,
+     * never past its sides or round its ends (a rail's cell is wider than its plate).
+     */
+    void setPlates(@NonNull List<RectF> plates) {
+        mPlates = plates;
+    }
+
     /** The lit disc's inset from its cell; the Workspace's capsules set it, every other form 0. */
     void setLitInset(float px) {
         mLitInsetPx = Math.max(0f, px);
@@ -79,11 +92,7 @@ final class ToolDrawer {
               @NonNull Set<String> dotPackages, boolean pinnedToo) {
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = mToolOrder.get(i) == litTool;
-            if (lit) {
-                float r = litShape(mToolCells.get(i), mLit);
-                mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
-                canvas.drawRoundRect(mLit, r, r, mFill);
-            }
+            if (lit) drawLit(canvas, mToolCells.get(i));
             int ink = lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220);
             Layout label = mToolLabels.get(mToolOrder.get(i));
             if (label != null) {
@@ -126,6 +135,23 @@ final class ToolDrawer {
         out.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
             cell.bottom - mLitInsetPx);
         return Math.min(out.width(), out.height()) / 2f;
+    }
+
+    /** The lit tool's disc over {@code cell}, in the accent; cut to the plate it stands in. */
+    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell) {
+        float r = litShape(cell, mLit);
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
+        float plate = DockButtonDrawer.plateOf(cell, mPlates, dp(DockButtonLook.PLATE_DP), mPlate);
+        if (plate < 0f) {
+            canvas.drawRoundRect(mLit, r, r, mFill);
+            return;
+        }
+        mLitPath.rewind();
+        mLitPath.addRoundRect(mLit, r, r, android.graphics.Path.Direction.CW);
+        mPlatePath.rewind();
+        mPlatePath.addRoundRect(mPlate, plate, plate, android.graphics.Path.Direction.CW);
+        mLitPath.op(mPlatePath, android.graphics.Path.Op.INTERSECT);
+        canvas.drawPath(mLitPath, mFill);
     }
 
     void drawIcon(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell,

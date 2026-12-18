@@ -93,16 +93,19 @@ public final class KeyboardHandle {
     /** How fast a shorter swipe is flicked to count, in dp per second. */
     public static final float FLING_DP_PER_SEC = 500f;
 
-    /** The handle's bar, as the pane pill's at rest, in dp. */
+    /** The handle's line: a hairline at rest, in dp. */
     public static final float BAR_WIDTH_DP = 44f;
-    public static final float BAR_HEIGHT_DP = 5f;
+    public static final float BAR_HEIGHT_DP = 2f;
+    /** The line while a finger is on it: thicker, and lit in the accent. */
+    public static final float BAR_PRESSED_HEIGHT_DP = 4f;
     /** How wide a touch around the bar belongs to the handle, in dp. */
     public static final float TOUCH_WIDTH_DP = 120f;
     /**
      * The band at the keyboard's top that holds the handle, in dp: the room above the keys, and
-     * the peek card's height, so the card is the keyboard's top border to the pixel.
+     * the peek card's height, so the card is the keyboard's top border to the pixel. Thin, so the
+     * Dock and the keyboard under it read as one surface.
      */
-    public static final float BAND_DP = 16f;
+    public static final float BAND_DP = 8f;
 
     /**
      * The swipe a release asks for, {@code dy} px travelled (positive down) at {@code vy} px per

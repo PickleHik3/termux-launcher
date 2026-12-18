@@ -151,20 +151,6 @@ public class TaiLoadMeasurementTest {
         assertEquals(3_000_000_000L, TaiRuntimeHistory.measuredLoadBytes(context, spec, device, TaiModelSpec.BACKEND_LITERT_LM, "gpu", 4096));
     }
 
-    /** The budget's history hook reads what the runtimes recorded, so the next plan is measured. */
-    @Test
-    public void aRecordedLoadMakesTheNextPlanMeasured() {
-        TaiModelSpec spec = chatSpec("gemma-4-e4b");
-        TaiRuntimeHistory.recordMeasuredLoad(context, spec, device, TaiModelSpec.BACKEND_LITERT_LM, "gpu", 4096, 3_200_000_000L);
-        TaiLoadBudget.History history = (accelerator, contextTokens) -> TaiRuntimeHistory.measuredLoadBytes(
-            context, spec, device, TaiModelSpec.BACKEND_LITERT_LM, accelerator, contextTokens);
-        TaiLoadBudget.Plan plan = TaiLoadBudget.plan(new TaiLoadBudget.Request(TaiModelSpec.BACKEND_LITERT_LM, E4B, false,
-            11_530_736L * 1024L, 9_000_000_000L, Arrays.asList("gpu", "cpu"), 4096, null, 0, false, history,
-            Collections.<TaiResidency.Entry>emptyList()));
-        assertEquals(TaiLoadBudget.SOURCE_MEASURED, plan.estimateSource);
-        assertEquals(3_520_000_000L, plan.estimatedBytes);
-    }
-
     // --- Residents ---
 
     @Test

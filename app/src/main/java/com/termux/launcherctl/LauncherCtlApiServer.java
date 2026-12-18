@@ -678,6 +678,22 @@ public class LauncherCtlApiServer {
                 LinuxAppsRoutes.Result dns = DnsRoutes.handle(context, request.path);
                 return new HttpResponse(dns.status, dns.contentType,
                     dns.body.getBytes(StandardCharsets.UTF_8), null);
+            } else if ("GET".equals(request.method) && "/v1/x11/gpu".equals(request.path)
+                    && ("lent-ready".equals(queryParameters(request.query).get("format"))
+                        || "lent-check".equals(queryParameters(request.query).get("format")))) {
+                // The graphics benchmark's check that lent frames look right (LinuxLentCheck). Waits
+                // for the window host on this worker, never on the UI thread.
+                Map<String, String> lentQuery = queryParameters(request.query);
+                String lent;
+                if ("lent-ready".equals(lentQuery.get("format"))) {
+                    lent = com.termux.app.wayland.LinuxLentCheck.ready(context);
+                } else {
+                    String app = lentQuery.get("app");
+                    lent = com.termux.app.wayland.LinuxLentCheck.validAppId(app)
+                        ? com.termux.app.wayland.LinuxLentCheck.query(context, app) : "unavailable";
+                }
+                return new HttpResponse(200, "text/plain; charset=utf-8",
+                    (lent + "\n").getBytes(StandardCharsets.UTF_8), null);
             } else if ("GET".equals(request.method) && "/v1/x11/gpu".equals(request.path)) {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
@@ -1300,7 +1316,7 @@ public class LauncherCtlApiServer {
     private JSONObject panesApiRefusal(Context context) throws JSONException {
         if (TermuxAppSharedPreferences.build(context).isAgentPanesEnabled()) return null;
         JSONObject error = jsonError("panes_api_disabled",
-            "Pane access for scripts is switched off in Settings > Terminal & Status > Sessions and panes");
+            "Programs may not control panes: Let programs and agents control panes is off in Settings");
         error.put("_statusCode", 403);
         return error;
     }
@@ -3298,6 +3314,7 @@ public class LauncherCtlApiServer {
             "  launcherctl window focus <id>\n" +
             "  launcherctl window close <id>\n" +
             "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
+            "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "  launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body> | ... < file\n" +
             "  launcherctl notify --close ID [--pane ID]\n" +
@@ -3314,11 +3331,12 @@ public class LauncherCtlApiServer {
             "  launcherctl motion-log dump|clear\n" +
             "  launcherctl look get|set|reset ...\n" +
             "  launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE\n" +
+            "  launcherctl layout get <kind> | set <kind> FILE\n" +
             "  launcherctl volume [STREAM VALUE]\n" +
             "  launcherctl toast [--short] <text>\n" +
             "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
             "  launcherctl wallpaper get\n" +
-            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\n" +
             "  launcherctl linux-apps [--json]\n" +
             "  launcherctl linux-app open ID\n" +
             "  launcherctl dns [sync]\n" +
@@ -3326,7 +3344,8 @@ public class LauncherCtlApiServer {
             "\n" +
             "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
-            "battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns and media.\n" +
+            "battery, motion-log, look, config, layout, volume, toast, wallpaper, x11, linux-apps,\n" +
+            "linux-app, dns and media.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl launch whatsapp\n" +
@@ -3389,7 +3408,7 @@ public class LauncherCtlApiServer {
             "  --from ID              accepted and ignored: the focused pane is the one that splits\n" +
             "  --direction SIDE       accepted and ignored: the desktop places the new pane itself\n" +
             "  --size 0.1-0.9         accepted and ignored, like --split, --columns and --rows\n" +
-            "  --columns N, --rows N  accepted and ignored (pane resize still takes them)\n" +
+            "  --columns N, --rows N  accepted and ignored, like --size\n" +
             "\n" +
             "pane current prints the pane this runs in ($TERMUX_LAUNCHER_PANE) the way pane get\n" +
             "prints any pane of the current session: which window holds it, whether it floats,\n" +
@@ -3400,6 +3419,7 @@ public class LauncherCtlApiServer {
             "write, read, wait, resize and close only work on panes opened through pane open or\n" +
             "window open; current, get, list and focus work on every pane. write types the text;\n" +
             "--enter presses Enter after it. read prints the last N lines (default 60, at most 500).\n" +
+            "Auto tile sizes the panes: pane resize is accepted and answers no_split.\n" +
             "\n" +
             "pane wait returns as soon as one of the pane's last N lines (default 60) contains\n" +
             "TEXT, or matches the regular expression RE (Java syntax), and output already there\n" +
@@ -3442,6 +3462,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Usage:\n" +
             "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
+            "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "\n" +
             "The state shows on the window chips and in the sessions browser, so a pane that needs\n" +
@@ -3563,11 +3584,11 @@ public class LauncherCtlApiServer {
             "  launcherctl motion-log dump\n" +
             "  launcherctl motion-log clear\n" +
             "\n" +
-            "With Settings > Debugging > Motion log on, the launcher notes page changes and\n" +
-            "resizes, one line each with its uptime in milliseconds. dump prints the last 2,000\n" +
-            "lines, then a --- counters --- line and the counter table (every hold and guard with\n" +
-            "its count, first and last time and last detail, kept past the 2,000); clear empties\n" +
-            "both.\n" +
+            "With Settings > System > Diagnostics > Motion log on, the launcher notes page\n" +
+            "changes and resizes, one line each with its uptime in milliseconds. dump prints the\n" +
+            "last 2,000 lines, then a --- counters --- line and the counter table (every hold and\n" +
+            "guard with its count, first and last time and last detail, kept past the 2,000);\n" +
+            "clear empties both.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    look) cat <<'EOF'\n" +
@@ -3620,6 +3641,24 @@ public class LauncherCtlApiServer {
             "  launcherctl config set theme.mode dark\n" +
             "EOF\n" +
             "      ;;\n" +
+            "    layout) cat <<'EOF'\n" +
+            "launcherctl layout - where things sit on each kind of page\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl layout get <kind>\n" +
+            "  launcherctl layout set <kind> FILE\n" +
+            "\n" +
+            "<kind> is home, terminal, terminal_minimal, or sizes (the sizes every kind shares);\n" +
+            "display is the Terminal's. get prints the layout as JSON. set replaces the whole\n" +
+            "layout with FILE: a field left out goes back to its default, so start from get. A\n" +
+            "file with a value the launcher cannot use is refused with the field named, and\n" +
+            "nothing changes.\n" +
+            "\n" +
+            "Examples:\n" +
+            "  launcherctl layout get home > home.json\n" +
+            "  launcherctl layout set home home.json\n" +
+            "EOF\n" +
+            "      ;;\n" +
             "    volume) cat <<'EOF'\n" +
             "launcherctl volume - stream volumes\n" +
             "\n" +
@@ -3654,13 +3693,18 @@ public class LauncherCtlApiServer {
             "launcherctl x11 - Linux apps on the display\n" +
             "\n" +
             "Usage:\n" +
-            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\n" +
             "\n" +
             "gpu says which graphics profile fits this phone and whether its packages are\n" +
             "installed, and which one you picked; --env prints the exports instead, ready to\n" +
             "eval; --table prints the profile list the graphics benchmark tries;\n" +
             "--wayland-env prints the exports an app picked to PROFILE gets when Linux apps\n" +
             "open in Windows (XDISPLAY: the number of the X server windows share, if any).\n" +
+            "--lent-ready prints \"ready\" when the benchmark can check, on this phone, that\n" +
+            "frames lent to Linux apps look right (else sdk, switch-off or no-program).\n" +
+            "--lent-check asks the window host about the newest window of APPID (default\n" +
+            "tl-gl-check) and prints one line: posts=N lent=M pattern=ok|bad:WHY, or\n" +
+            "window=none, or unavailable. Waits a few seconds at most.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    linux-apps) cat <<'EOF'\n" +
@@ -4286,7 +4330,7 @@ public class LauncherCtlApiServer {
             "esac\n" +
             "if [ \"$#\" -eq 1 ]; then\n" +
             "  case \"$cmd\" in\n" +
-            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config)\n" +
+            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
             "      group_help \"$cmd\" >&2\n" +
             "      exit 2\n" +
             "      ;;\n" +
@@ -4422,11 +4466,13 @@ public class LauncherCtlApiServer {
             "        case \"${2:-}\" in\n" +
             "          --env) api GET \"/v1/x11/gpu?format=env\" ;;\n" +
             "          --table) api GET \"/v1/x11/gpu?format=table\" ;;\n" +
+            "          --lent-ready) api GET \"/v1/x11/gpu?format=lent-ready\" ;;\n" +
+            "          --lent-check) api GET \"/v1/x11/gpu?format=lent-check&app=${3:-tl-gl-check}\" ;;\n" +
             "          --wayland-env) api GET \"/v1/x11/gpu?format=wayland-env&profile=${3:-}&x=${4:-}\" ;;\n" +
             "          *) api GET /v1/x11/gpu ;;\n" +
             "        esac\n" +
             "        ;;\n" +
-            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\" >&2; exit 2 ;;\n" +
+            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\" >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
             "  linux-apps)\n" +

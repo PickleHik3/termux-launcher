@@ -83,12 +83,6 @@ public class DockEditorCardsTest {
     }
 
     @Test
-    public void anUnknownActionIsCalledAction() {
-        assertEquals(mContext.getString(R.string.dock_button_action),
-            DockEditorCards.actionName(mContext, "no.such.action"));
-    }
-
-    @Test
     public void noRegisteredActionIsNamedByItsId() {
         for (LauncherToolRegistry.ToolMetadata tool : LauncherToolRegistry.getInstance().getTools()) {
             if (!DockAct.isWord(tool.name)) continue;

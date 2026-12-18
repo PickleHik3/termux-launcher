@@ -67,7 +67,8 @@ Everything is on the Depth effects card:
   less and the background least, all the same way. **Strength** sets how far. Off by default.
 - **Set lock screen** puts the layered picture on the lock screen too.
 
-Choosing the same photo again brings back the layers you made.
+Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the layers
+you made, with your taps and clock, without making them again.
 
 ## Moving photos
 <!-- asked: how do i make my photo move | my picture does not move or animate | moving photo -->

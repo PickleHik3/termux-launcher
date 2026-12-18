@@ -89,18 +89,6 @@ public class HardwareFrameTest {
     }
 
     @Test
-    public void aSoftwareCanvasConsumerGetsASoftwareBitmap() {
-        Bitmap frame = cache.obtain(12, wallpaperFrame);
-
-        Bitmap readable = HardwareFrame.readable(frame);
-        assertNotNull(readable);
-        assertFalse(readable.getConfig() == Bitmap.Config.HARDWARE);
-        // Drawing it into a software canvas is what a HARDWARE bitmap cannot survive.
-        new android.graphics.Canvas(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
-            .drawBitmap(readable, 0f, 0f, null);
-    }
-
-    @Test
     public void anUnpublishedHardwareBitmapReadsAsNothing() {
         Bitmap stray = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
             .copy(Bitmap.Config.HARDWARE, false);

@@ -127,3 +127,10 @@ leave it open for a few seconds. If it does not recover, check that the page say
 
 Shizuku must be running and Termux Launcher granted in it, and **Allow catalog tools to run as shell
 via Shizuku** must be on. **Lane status** names what is missing.
+
+### btop lists only its own processes
+<!-- asked: why does btop only show btop? | btop process list is empty except itself | btop cannot see other apps -->
+
+Shizuku started through root, and on some phones Shizuku itself, cannot see other apps'
+processes. Start Shizuku through Wireless debugging instead, or on a rooted phone set **Use** to
+**Root**. Some root tools still keep btop to its own processes.

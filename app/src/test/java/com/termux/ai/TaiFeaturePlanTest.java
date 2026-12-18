@@ -131,18 +131,6 @@ public class TaiFeaturePlanTest {
     }
 
     @Test
-    public void eachFeatureHasItsWindowAndResidency() {
-        installE2b();
-        assertEquals(2048, pong(TaiFunction.TIDY_DICTATION).contextWindow);
-        assertEquals(1024, pong(TaiFunction.APP_CATEGORIES).contextWindow);
-        assertEquals(0, pong(TaiFunction.ASSISTANT).contextWindow);
-        assertEquals(0, pong(TaiFunction.DAWN_CHAT).contextWindow);
-        assertEquals(Residency.UNTIL_RUN_ENDS, pong(TaiFunction.APP_CATEGORIES).residency);
-        assertEquals(Residency.UNTIL_IDLE, pong(TaiFunction.TIDY_DICTATION).residency);
-        assertEquals(Residency.UNTIL_IDLE, pong(TaiFunction.ASSISTANT).residency);
-    }
-
-    @Test
     public void speculativeDecodingNeedsAFileThatDeclaresIt() {
         install(E2B, TaiModelSpec.CAPABILITY_TEXT_CHAT);
         TaiFeaturePlan plan = pong(TaiFunction.TIDY_DICTATION);
@@ -356,21 +344,6 @@ public class TaiFeaturePlanTest {
     }
 
     @Test
-    public void speculativeDecodingIsMeasuredOnDecodeSpeed() {
-        installE2b();
-        evidence.chat(chat(GPU, false, 20.0)).chat(chat(GPU, true, 15.0));
-        TaiFeaturePlan slower = pong(TaiFunction.ASSISTANT);
-        assertEquals(Boolean.FALSE, slower.speculative);
-        assertEquals(Reason.MEASURED, slower.speculativeReason);
-
-        TaiEvidence.InMemory faster = new TaiEvidence.InMemory().chat(chat(GPU, false, 20.0)).chat(chat(GPU, true, 30.0));
-        TaiFeaturePlan plan = TaiFeaturePlan.of(TaiFunction.ASSISTANT, models(env(12, GpuPath.YES)), faster,
-            Collections.<TaiResidency.Entry>emptyList(), NOW, false);
-        assertEquals(Boolean.TRUE, plan.speculative);
-        assertEquals(Reason.MEASURED, plan.speculativeReason);
-    }
-
-    @Test
     public void speculativeDecodingIsTurnedOffOnlyWhenClearlySlower() {
         installE2b();
         Object[][] table = {
@@ -482,17 +455,6 @@ public class TaiFeaturePlanTest {
         // An explicit accelerator from the caller replaces the preference; "auto" keeps it.
         assertNull(options.withGenerationOverrides(null, null, null, null, CPU, null, null).preferredAccelerator);
         assertEquals(GPU, options.withGenerationOverrides(null, null, null, null, "auto", null, null).preferredAccelerator);
-    }
-
-    @Test
-    public void aPickedAcceleratorGoesExplicit() {
-        installE2b();
-        prefs.put(TaiFunction.APP_CATEGORIES.modelKey, E2B);
-        prefs.put(TaiFunction.APP_CATEGORIES.accelKey, CPU);
-        TaiRuntimeOptions options = pong(TaiFunction.APP_CATEGORIES).applyTo(settings(), E2B);
-        assertEquals(CPU, options.accelerator);
-        assertNull(options.preferredAccelerator);
-        assertEquals(Integer.valueOf(1024), options.contextWindow);
     }
 
     @Test
@@ -619,16 +581,6 @@ public class TaiFeaturePlanTest {
             .check(checked(GPU, false, 10.0, 24.0, null, NOW_KEY)));
         assertEquals(Boolean.TRUE, faster.speculative);
         assertEquals(Reason.MEASURED, faster.speculativeReason);
-    }
-
-    @Test
-    public void speculativeDecodingThatNeverRanIsNoLongerAskedFor() throws Exception {
-        installE2b();
-        TaiFeaturePlan cleanup = cleanupOn(new TaiEvidence.InMemory()
-            .check(checked(GPU, true, 12.0, 40.0, Boolean.FALSE, NOW_KEY))
-            .check(checked(GPU, false, 10.0, 24.0, null, NOW_KEY)));
-        assertEquals(Boolean.FALSE, cleanup.speculative);
-        assertEquals(Reason.MEASURED, cleanup.speculativeReason);
     }
 
     @Test

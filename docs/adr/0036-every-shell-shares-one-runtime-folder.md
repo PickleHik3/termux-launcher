@@ -31,19 +31,6 @@ on the first command.
    are in use. It does not follow a setting.
 5. It is in place before the first shell of a launcher start is opened.
 
-## Considered
-
-- **Keep it unset and tell users to add a line.** No risk to existing set-ups, but every desktop's
-  guide gains a first step that is ours, and a desktop opened from the drawer could not start
-  without the launcher setting the variable for it alone.
-- **Set it only for the desktops the launcher starts.** Ordinary shells stay untouched, but this is
-  the shape that split Herdr, and the desktop's command typed in a terminal still fails.
-- **Write it only while Wayland Display is chosen.** Users who never choose it see no change, but
-  changing the setting leaves old and new shells disagreeing, and a Wayland desktop chosen per app
-  under X11 Display would not start.
-- **Ask when the first Wayland desktop is installed.** Only users who want one get the change, but
-  the question is about something users should not need to understand.
-
 ## Consequences
 
 - A desktop's documented command works as written; a desktop inside Wayland Display takes the next

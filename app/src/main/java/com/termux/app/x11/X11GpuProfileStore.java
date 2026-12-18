@@ -118,10 +118,32 @@ public final class X11GpuProfileStore {
     public static final class Results {
         public final long timestamp;
         @NonNull public final Map<String, Score> byProfile;
+        /**
+         * The profiles this phone proved better for battery: apps drawing with one are shown on
+         * the screen without a copy of every frame, and the picture was checked. Each proof is its
+         * own line in the script's file ({@code battery <tab> profile <tab> proven}).
+         */
+        @NonNull private final Set<String> batteryProven;
 
         public Results(long timestamp, @NonNull Map<String, Score> byProfile) {
+            this(timestamp, byProfile, Collections.emptySet());
+        }
+
+        public Results(long timestamp, @NonNull Map<String, Score> byProfile, @NonNull Set<String> batteryProven) {
             this.timestamp = timestamp;
             this.byProfile = Collections.unmodifiableMap(new LinkedHashMap<>(byProfile));
+            this.batteryProven = Collections.unmodifiableSet(new TreeSet<>(batteryProven));
+        }
+
+        /** Whether this phone proved {@code profile} better for battery (the page marks it so). */
+        public boolean provenForBattery(@NonNull String profile) {
+            return batteryProven.contains(profile);
+        }
+
+        /** Every profile proved better for battery. */
+        @NonNull
+        public Set<String> batteryProven() {
+            return batteryProven;
         }
 
         @Nullable
@@ -131,18 +153,26 @@ public final class X11GpuProfileStore {
 
         /**
          * The script's file: {@code profile <tab> outcome <tab> score <tab> renderer} per line,
-         * {@code #} lines ignored, unknown profiles or outcomes skipped. Null when no line reads.
+         * {@code #} lines ignored, unknown profiles or outcomes skipped. Null when no line reads (a file with
+         * only battery lines, from the setup's graphics check, reads).
          * A run under Windows adds six columns, the native window's then the X11 window's
          * {@code outcome <tab> score <tab> renderer}, empty where it was not measured; a reader
-         * that knows only the first four still reads the line.
+         * that knows only the first four still reads the line. A {@code battery <tab> profile <tab>
+         * proven} line marks a profile the phone proved better for battery ({@link #provenForBattery}).
          */
         @Nullable
         public static Results parse(@NonNull String text, long timestamp) {
             Map<String, Score> scores = new LinkedHashMap<>();
+            Set<String> proven = new TreeSet<>();
             for (String line : text.split("\n")) {
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 String[] fields = line.split("\t", -1);
                 if (fields.length < 3) continue;
+                if ("battery".equals(fields[0].trim())) {
+                    X11GpuProbe.Profile named = X11GpuProbe.Profile.of(fields[1].trim());
+                    if (named != null && "proven".equals(fields[2].trim())) proven.add(named.id);
+                    continue;
+                }
                 X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(fields[0].trim());
                 Outcome outcome = Outcome.of(fields[1].trim());
                 if (profile == null || outcome == null) continue;
@@ -156,7 +186,7 @@ public final class X11GpuProfileStore {
                 scores.put(profile.id, new Score(profile.id, outcome, Math.max(0, score), renderer,
                     windowed(profile.id, fields, 4), windowed(profile.id, fields, 7)));
             }
-            return scores.isEmpty() ? null : new Results(timestamp, scores);
+            return scores.isEmpty() && proven.isEmpty() ? null : new Results(timestamp, scores, proven);
         }
 
         /** The windowed run in {@code fields} from {@code at} (outcome, score, renderer), or null. */
@@ -201,7 +231,9 @@ public final class X11GpuProfileStore {
                 if (score.xWindow != null) item.put("x_window", runJson(score.xWindow));
                 array.put(item);
             }
-            return new JSONObject().put("timestamp", timestamp).put("profiles", array);
+            // Added after the profiles: an older launcher ignores it.
+            return new JSONObject().put("timestamp", timestamp).put("profiles", array)
+                .put("battery_proven", new JSONArray(batteryProven));
         }
 
         @Nullable
@@ -219,7 +251,14 @@ public final class X11GpuProfileStore {
                     item.optString("renderer", ""), runFromJson(profile.id, item.optJSONObject("window")),
                     runFromJson(profile.id, item.optJSONObject("x_window"))));
             }
-            return scores.isEmpty() ? null : new Results(json.optLong("timestamp", 0L), scores);
+            Set<String> proven = new TreeSet<>();
+            JSONArray provenArray = json.optJSONArray("battery_proven");
+            for (int i = 0; provenArray != null && i < provenArray.length(); i++) {
+                X11GpuProbe.Profile named = X11GpuProbe.Profile.of(provenArray.optString(i, ""));
+                if (named != null) proven.add(named.id);
+            }
+            return scores.isEmpty() && proven.isEmpty() ? null
+                : new Results(json.optLong("timestamp", 0L), scores, proven);
         }
     }
 
@@ -343,7 +382,22 @@ public final class X11GpuProfileStore {
         }
         Results read = Results.parse(text, modified);
         if (read == null) return false;
+        // A graphics check that only replaced the battery lines leaves the benchmark's own rows as
+        // they were: "last benchmark" keeps its time.
+        if (kept != null && !kept.byProfile.isEmpty() && sameRun(kept, read)) {
+            read = new Results(kept.timestamp, read.byProfile, read.batteryProven);
+        }
         saveResults(read);
+        return true;
+    }
+
+    /** Whether {@code a} and {@code b} hold the same benchmark rows (only the battery lines may differ). */
+    private static boolean sameRun(@NonNull Results a, @NonNull Results b) {
+        if (!a.byProfile.keySet().equals(b.byProfile.keySet())) return false;
+        for (Score x : a.byProfile.values()) {
+            Score y = b.byProfile.get(x.profile);
+            if (y == null || x.outcome != y.outcome || x.score != y.score || !x.renderer.equals(y.renderer)) return false;
+        }
         return true;
     }
 }

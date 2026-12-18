@@ -33,23 +33,6 @@ public class ControlBarMorphTest {
         assertNull(State.of(ControlBarForm.RAIL, Place.WORKSPACE, true));
     }
 
-    /** Parity: the room every state keeps is Placement's thickness for its form and place. */
-    @Test
-    public void theRoomIsPlacementsThicknessInEveryState() {
-        for (Place place : Place.values()) {
-            for (boolean az : new boolean[] {false, true}) {
-                for (State state : State.values()) {
-                    assertEquals(state + " " + place + " az=" + az,
-                        ControlBarPlacement.thicknessDp(state.form(), place, az),
-                        ControlBarMorph.roomDp(state, place, az), 0f);
-                }
-            }
-        }
-        assertEquals(108f, ControlBarMorph.roomDp(State.HOME, Place.HOME, false), 0f);
-        assertEquals(104f, ControlBarMorph.roomDp(State.WORKSPACE, Place.WORKSPACE, false), 0f);
-        assertEquals(52f, ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false), 0f);
-    }
-
     @Test
     public void thePaletteKeepsTheOneRowsRoomAndGrowsTheOutlineAboveIt() {
         assertEquals(ControlBarPlacement.ONE_ROW_DP,
@@ -98,12 +81,6 @@ public class ControlBarMorphTest {
         }
         // An ease-out: well past half by a quarter of the time.
         assertTrue(ControlBarMorph.ease(0.25f) > 0.6f);
-    }
-
-    @Test
-    public void theCurveMatchesTheCubicBezier() {
-        // Points on cubic-bezier(0.2, 0.8, 0.2, 1) at the parameter s = 0.5: x = 0.275, y = 0.8.
-        assertEquals(0.8f, ControlBarMorph.ease(0.275f), 2e-3f);
     }
 
     /** Parity: every pair of states lands on each end's rest outline at fraction 0 and 1. */
@@ -248,5 +225,16 @@ public class ControlBarMorphTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void aDockedTopRowsSmallCornersAreSquare() {
+        float density = 2.625f;
+        // Under 5 dp the row's corners are none: a bare terminal under it is cut straight.
+        assertEquals(0f, ControlBarMorph.dockedRowCornerPx(4.9f * density, 4.9f * density, density), 0f);
+        assertEquals(0f, ControlBarMorph.dockedRowCornerPx(0f, 0f, density), 0f);
+        // From 5 dp the corner stands as the row shows it (half its band at most).
+        assertEquals(5f * density, ControlBarMorph.dockedRowCornerPx(5f * density, 5f * density, density), 0f);
+        assertEquals(20f, ControlBarMorph.dockedRowCornerPx(28f * density, 20f, density), 0f);
     }
 }

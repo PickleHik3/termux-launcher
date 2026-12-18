@@ -164,6 +164,8 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WINDOWS_CORNERS.id, Fate.FRESH);
         m.put(SettingDeclarations.KEYBOARD_KEY_CORNERS.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_TITLE_BAR.id, Fate.FRESH);
+        // New with bare single windows: an existing install is pinned framed by PaneLookPin.
+        m.put(SettingDeclarations.WINDOWS_FRAME_SINGLE_PANE.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_UNFOCUSED_DIM.id, Fate.FRESH);
@@ -238,8 +240,8 @@ public final class TrmxUpgradeFates {
         // font path, is carried below): in the Appearance editor's set, but Trmx keeps them.
         carry(m, TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, TERMUX_APP.KEY_IN_APP_KEYBOARD_THEME,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_COLOR_SCHEME);
-        // Fold windows into tabs, and the key it replaced (read once, for "stay").
-        carry(m, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS, TERMUX_APP.KEY_TRMX_WINDOWS_KEYBOARD_LEGACY);
+        // Fold panes into tabs.
+        carry(m, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS);
 
         carry(m,
             // The keyboard: on or off, layouts, extra keys, font, typing, voice input.
@@ -322,7 +324,8 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_TERMINAL_MARGIN_ADJUSTMENT_DEFAULT_MIGRATION_DONE,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MIGRATED, TERMUX_APP.KEY_WALL_MIGRATION_VERSION,
             TERMUX_APP.KEY_KEYBOARD_OPACITY_SENTINEL_HEALED, TERMUX_APP.KEY_X11_DEFAULTS_APPLIED,
-            TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, TERMUX_APP.KEY_TRMX_WINDOWS_RIM_FOLDED,
+            TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, TERMUX_APP.KEY_TRMX_FRAME_SINGLE_PANE_PINNED,
+            TERMUX_APP.KEY_TRMX_WINDOWS_RIM_FOLDED,
             TERMUX_APP.KEY_OLD_SHAPE_KEYS_DROPPED,
             TERMUX_APP.KEY_DISPLAY_ENABLE_PROMPTED, TERMUX_APP.KEY_WALLPAPER_READ_PERMISSION_PROMPTED,
             TERMUX_APP.KEY_EXTRA_KEYS_ASSISTANT_ROW_WRITTEN, TERMUX_APP.KEY_EXTRA_KEYS_DEFAULT_OFFERED,

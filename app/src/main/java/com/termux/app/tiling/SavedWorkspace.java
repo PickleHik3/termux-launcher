@@ -134,6 +134,22 @@ public final class SavedWorkspace {
         return preview.panes().size();
     }
 
+    /**
+     * The agents ({@link com.termux.app.terminal.AgentResume}) its panes run, each once, in pane
+     * order: those Save asks to set up for resume.
+     */
+    @NonNull
+    public List<String> agents() {
+        List<String> agents = new ArrayList<>();
+        for (TilingPane pane : preview.panes()) {
+            PaneProgram program = pane.program();
+            com.termux.app.terminal.AgentResume.Row row = program == null ? null
+                : com.termux.app.terminal.AgentResume.forCommand(program.command);
+            if (row != null && !agents.contains(row.agent)) agents.add(row.agent);
+        }
+        return agents;
+    }
+
     /** The text it is kept as. */
     @NonNull
     public String encode() {

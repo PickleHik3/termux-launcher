@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -407,6 +408,44 @@ public class WindowsTest {
         // A double tap undoes pushes only: the new home stays.
         Windows.Arranged after = Windows.arrange(Windows.unpush(shrunk, Windows.edgeBetween(shrunk, 2, 3, PHONE)), PHONE);
         assertRect(at(after, 2), 0, 404, 146, H);
+    }
+
+    @Test
+    public void fitPanesScalesEveryWindowsPushedPanesBackInsideKeepingTheirProportions() {
+        Windows.State state = Windows.beginDrag(open(1, 2, 3), Windows.edgeBetween(open(1, 2, 3), 2, 3, PHONE), 1,
+            PHONE).to(60f);
+        state = Windows.split(Windows.newWindow(state, 4), 4, 5, false, PHONE);
+        state = Windows.beginDrag(state, Windows.edgeBetween(state, 4, 5, PHONE), 1, PHONE).to(100f);
+        Windows.Arranged pushed = Windows.arrange(state, PHONE);
+        assertTrue("pushed past its window", at(pushed, 3).right > W);
+        assertTrue("pushed past its window", at(pushed, 5).bottom > H);
+
+        Windows.Arranged fit = Windows.arrange(Windows.fit(state, PHONE), PHONE);
+        // Bottom left was 256 and bottom right 196 (452 for 392 of room): both scaled by 392/452.
+        assertRect(at(fit, 2), 0, 404, 222.02f, H);
+        assertRect(at(fit, 3), 230.02f, 404, W, H);
+        // The second window: 4 above 5, 4 pushed 100 down. Both stay inside its box.
+        for (long id : new long[] {4, 5}) {
+            Windows.Placed p = at(fit, id);
+            Windows.Box box = fit.windows.get(1);
+            assertTrue(p.left >= box.left - EPS && p.right <= box.right + EPS);
+            assertTrue(p.top >= box.top - EPS && p.bottom <= box.bottom + EPS);
+        }
+        assertTrue("the grown pane stays the bigger one",
+            at(fit, 4).bottom - at(fit, 4).top > at(fit, 5).bottom - at(fit, 5).top);
+        // Nested: 1 pushed down over the bottom row, whose 2 is pushed right over 3, in one window.
+        Windows.State nested = Windows.beginDrag(open(1, 2, 3), Windows.edgeBetween(open(1, 2, 3), 2, 3, PHONE), 1,
+            PHONE).to(60f);
+        nested = Windows.beginDrag(nested, Windows.edgeBetween(nested, 1, 2, PHONE), 1, PHONE).to(100f);
+        Windows.Arranged both = Windows.arrange(Windows.fit(nested, PHONE), PHONE);
+        for (long id : new long[] {1, 2, 3}) {
+            Windows.Placed p = at(both, id);
+            assertTrue("inside: " + id, p.left >= -EPS && p.right <= W + EPS && p.top >= -EPS && p.bottom <= H + EPS);
+        }
+        assertTrue(at(both, 2).right - at(both, 2).left > at(both, 3).right - at(both, 3).left);
+        // Nothing pushed: the same state back.
+        Windows.State home = open(1, 2, 3);
+        assertSame(home, Windows.fit(home, PHONE));
     }
 
     @Test
@@ -827,5 +866,112 @@ public class WindowsTest {
             assertRect(at(after, id), at(before, id).left, at(before, id).top, at(before, id).right,
                 at(before, id).bottom);
         }
+    }
+
+    // ---- a window of one tile goes bare (2026-12-16) -----------------------------------------------
+
+    /** The phone's room reaching 8 px to each side, 40 px up to the bar and 8 px down: the screen. */
+    private static final Windows.Metrics BARE = PHONE.withBare(8f, 40f, 8f, 8f);
+
+    @Test
+    public void aLonePaneReachesTheScreensEdges() {
+        Windows.Arranged a = Windows.arrange(open(1), BARE);
+        assertRect(at(a, 1), -8f, -40f, W + 8f, H + 8f);
+        assertEquals(-8f, a.windows.get(0).left, EPS);
+        assertEquals(-40f, a.windows.get(0).top, EPS);
+        assertTrue(Windows.bareWindows(open(1), BARE)[0]);
+    }
+
+    @Test
+    public void aSplitWindowKeepsItsFrameAndRoom() {
+        Windows.State split = open(1, 2);
+        assertEquals(2, split.windows.get(0).size());
+        Windows.Arranged bare = Windows.arrange(split, BARE);
+        Windows.Arranged framed = Windows.arrange(split, PHONE);
+        for (long id : new long[] {1, 2}) {
+            assertRect(at(bare, id), at(framed, id).left, at(framed, id).top, at(framed, id).right,
+                at(framed, id).bottom);
+        }
+        assertFalse(Windows.bareWindows(split, BARE)[0]);
+    }
+
+    @Test
+    public void windowsStandAScreenApartSoABareOneNeverCoversItsNeighbour() {
+        // Window 1 split, window 2 alone: each new window starts bare.
+        Windows.State state = Windows.newWindow(open(1, 2), 3);
+        Windows.Arranged a = Windows.arrange(state, BARE);
+        boolean[] bare = Windows.bareWindows(state, BARE);
+        assertFalse(bare[0]);
+        assertTrue(bare[1]);
+        float stride = W + 16f;
+        assertRect(at(a, 3), stride - 8f, -40f, stride + W + 8f, H + 8f);
+        // The split window's right edge and the bare one's reach meet no closer than the gap.
+        assertTrue(a.windows.get(0).right + 8f <= a.windows.get(1).left + EPS);
+        assertEquals(stride, a.scroll, EPS);
+    }
+
+    @Test
+    public void framedWindowsKeepTheTilesGapBetweenThem() {
+        Windows.State state = Windows.newWindow(open(1), 2);
+        Windows.Arranged a = Windows.arrange(state, PHONE);
+        assertEquals(W + GAP, at(a, 2).left, EPS);
+        assertFalse(Windows.bareWindows(state, PHONE)[1]);
+    }
+
+    @Test
+    public void aWideViewShowingTwoWindowsKeepsThemFramed() {
+        Windows.Metrics wide = new Windows.Metrics(2000f, 800f, GAP, 1f, 0f, 0f);
+        assertTrue(Windows.windowsShown(2000f, 1f, GAP) > 1);
+        Windows.Metrics bare = wide.withBare(8f, 40f, 8f, 8f);
+        Windows.State state = Windows.sync(tiles(1), null, 1, wide);
+        assertFalse(Windows.bareWindows(state, bare)[0]);
+    }
+
+    @Test
+    public void aBarePaneFoldedOverTheKeyboardStaysEdgeToEdgeAboveIt() {
+        ScrollingLayoutPolicy.Layout folded = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
+            new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, W, 600f),
+            new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, H)), 2 * W + 16f);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverFold(folded, 1L, new boolean[] {true, false}, BARE);
+        // Out to the sides and up under the top row; its bottom stays where the keyboard's room ends.
+        ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
+        assertEquals(-8f, p.left, EPS);
+        assertEquals(-40f, p.top, EPS);
+        assertEquals(W + 8f, p.right, EPS);
+        assertEquals(600f, p.bottom, EPS);
+        // The folded-away pane is left where it stands.
+        assertEquals(W + 16f, shown.placements.get(1).left, EPS);
+    }
+
+    @Test
+    public void aFramedPaneFoldedOverTheKeyboardKeepsItsRoom() {
+        ScrollingLayoutPolicy.Layout folded = new ScrollingLayoutPolicy.Layout(java.util.Collections.singletonList(
+            new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, W, 600f)), W);
+        assertEquals(folded, Windows.bareOverFold(folded, 1L, new boolean[] {false}, BARE));
+        assertEquals(folded, Windows.bareOverFold(folded, 1L, new boolean[] {true}, PHONE));
+    }
+
+    /**
+     * Fold panes into tabs off (the default), the keyboard shortens every pane: a bare window's
+     * reach above the room was shortened with it, which took its grid and title line down from the
+     * top. It reaches up under the top row as at rest; its bottom ends where the keyboard's room ends.
+     */
+    @Test
+    public void aBarePaneShortenedOverTheKeyboardStillReachesUnderTheTopRow() {
+        float k = 0.6f;
+        // Laid out bare (reach 8, 40, 8, 8) over a 1000 px room, then every top and bottom times k.
+        ScrollingLayoutPolicy.Layout shortened = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
+            new ScrollingLayoutPolicy.Placement(1L, 0, 0, -8f, -40f * k, W + 8f, (1000f + 8f) * k),
+            new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, 1000f * k)), 2 * W + 16f);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverShorten(shortened, new boolean[] {true, false}, BARE, k);
+        ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
+        assertEquals(-8f, p.left, EPS);
+        assertEquals(-40f, p.top, EPS);
+        assertEquals(W + 8f, p.right, EPS);
+        assertEquals(1000f * k, p.bottom, EPS);
+        // A framed window's pane is left as shortened.
+        assertEquals(shortened.placements.get(1), shown.placements.get(1));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k));
     }
 }

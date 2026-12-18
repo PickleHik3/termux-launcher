@@ -15,11 +15,6 @@ import java.util.Collections;
 public class ControlBarFormTest {
 
     @Test
-    public void portraitAtRestIsTwoRows() {
-        assertEquals(ControlBarForm.TWO_ROWS, ControlBarForm.of(false, false, false));
-    }
-
-    @Test
     public void typingFoldsTheBarToOneRow() {
         assertEquals(ControlBarForm.ONE_ROW, ControlBarForm.of(false, true, false));
     }

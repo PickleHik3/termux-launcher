@@ -4,27 +4,36 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.inputmethod.EditorInfo;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.terminal.AgentResume;
+import com.termux.app.terminal.AgentStatus;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.SavedWorkspaceStore;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingWorkspace;
+import com.termux.launcherctl.AgentResumeSetup;
 import com.termux.shared.logger.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -62,6 +71,7 @@ public final class SavedWorkspaces {
     @NonNull private final Executor mFiles;
     @NonNull private final Executor mMain;
     @NonNull private final Runnable mBeforeTyping;
+    @Nullable private AgentResumeSetup mResumeSetup;
 
     /**
      * {@code beforeTyping} runs before a name field asks for the system keyboard (the activity's
@@ -81,6 +91,11 @@ public final class SavedWorkspaces {
         mFiles = files;
         mMain = main;
         sLive = this;
+    }
+
+    /** Where Save offers to set up resume for the agents a Workspace runs; null offers nothing. */
+    public void setResumeSetup(@Nullable AgentResumeSetup setup) {
+        mResumeSetup = setup;
     }
 
     /** The activity goes: Open at start no longer loads onto this one. */
@@ -113,12 +128,12 @@ public final class SavedWorkspaces {
         });
     }
 
-    /** Loads saved Workspace {@code name} as a new Workspace and goes there. */
+    /** Goes to saved Workspace {@code name}: the copy already open, else a new one loaded from it. */
     public void open(@NonNull String name) {
         mFiles.execute(() -> {
             SavedWorkspace saved = mStore.load(name);
             mMain.execute(() -> {
-                if (saved == null || !mDesktop.loadSaved(saved, name, true)) {
+                if (saved == null || !mDesktop.openSaved(saved, name)) {
                     notice(mActivity.getString(R.string.saved_workspace_not_opened, name));
                 }
             });
@@ -151,14 +166,82 @@ public final class SavedWorkspaces {
 
     // ---- Save, from the Workspace's menu ---------------------------------------------------------
 
-    /** Asks for a name and saves the Workspace in front under it; nothing on Home or in an empty Workspace. */
+    /**
+     * Asks for a name and saves the Workspace in front under it; nothing on Home or in an empty
+     * Workspace. When it runs an agent that cannot resume yet, the dialog says so and offers to
+     * set it up.
+     */
     public void askToSave() {
         SavedWorkspace saved = mDesktop.frontAsSaved();
         TilingPane main = mDesktop.frontMainPane();
         if (saved == null || main == null) return;
         long paneId = main.id();
+        List<String> agents = saved.agents();
         askName(mActivity.getString(R.string.saved_workspace_save_title), mDesktop.frontName(),
-            R.string.saved_workspace_save, name -> save(name, saved, paneId, false));
+            R.string.saved_workspace_save, name -> save(name, saved, paneId, false),
+            agents.isEmpty() ? null : (dialog, box) -> offerResumeSetup(dialog, box, agents));
+    }
+
+    /**
+     * Below Save's name field: one line naming the agents that would start a new conversation,
+     * and Set up resume, shown once the file thread has found any not set up.
+     */
+    private void offerResumeSetup(@NonNull AlertDialog dialog, @NonNull LinearLayout box,
+                                  @NonNull List<String> agents) {
+        AgentResumeSetup setup = mResumeSetup;
+        if (setup == null) return;
+        TextView line = new TextView(dialog.getContext());
+        line.setTextColor(MaterialColors.getColor(dialog.getContext(),
+            com.google.android.material.R.attr.colorOnSurfaceVariant, line.getCurrentTextColor()));
+        line.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lineParams.topMargin = Math.round(12 * mActivity.getResources().getDisplayMetrics().density);
+        box.addView(line, lineParams);
+        MaterialButton button = new MaterialButton(dialog.getContext(), null,
+            androidx.appcompat.R.attr.borderlessButtonStyle);
+        button.setText(R.string.saved_workspace_resume_set_up);
+        button.setVisibility(View.GONE);
+        box.addView(button, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        showResumeSetup(dialog, setup, agents, line, button);
+    }
+
+    private void showResumeSetup(@NonNull AlertDialog dialog, @NonNull AgentResumeSetup setup,
+                                 @NonNull List<String> agents, @NonNull TextView line,
+                                 @NonNull MaterialButton button) {
+        mFiles.execute(() -> {
+            List<String> missing = setup.notSetUp(agents);
+            mMain.execute(() -> {
+                if (!dialog.isShowing()) return;
+                int shown = missing.isEmpty() ? View.GONE : View.VISIBLE;
+                line.setVisibility(shown);
+                button.setVisibility(shown);
+                button.setEnabled(true);
+                if (missing.isEmpty()) return;
+                line.setText(mActivity.getString(R.string.saved_workspace_resume_line,
+                    AgentResume.names(missing)));
+                button.setOnClickListener(v -> {
+                    button.setEnabled(false);
+                    mFiles.execute(() -> {
+                        boolean ok = setup.setUp(missing);
+                        mMain.execute(() -> {
+                            if (!dialog.isShowing()) return;
+                            if (!ok) {
+                                button.setEnabled(true);
+                                line.setText(R.string.saved_workspace_resume_failed);
+                                return;
+                            }
+                            // Codex runs a new hook only once it is trusted, in Codex itself.
+                            if (missing.contains(AgentStatus.AGENT_CODEX)) {
+                                notice(mActivity.getString(R.string.saved_workspace_resume_codex));
+                            }
+                            showResumeSetup(dialog, setup, agents, line, button);
+                        });
+                    });
+                });
+            });
+        });
     }
 
     private void save(@NonNull String name, @NonNull SavedWorkspace saved, long paneId, boolean replace) {
@@ -254,6 +337,13 @@ public final class SavedWorkspaces {
     /** A name field titled {@code title}, holding {@code initial}; {@code onName} gets what is typed, trimmed. */
     private void askName(@NonNull String title, @Nullable String initial, @StringRes int confirm,
                          @NonNull Consumer<String> onName) {
+        askName(title, initial, confirm, onName, null);
+    }
+
+    /** As above, with {@code below} adding to the dialog under the field once it shows. */
+    private void askName(@NonNull String title, @Nullable String initial, @StringRes int confirm,
+                         @NonNull Consumer<String> onName,
+                         @Nullable BiConsumer<AlertDialog, LinearLayout> below) {
         if (mActivity.isFinishing()) return;
         float density = mActivity.getResources().getDisplayMetrics().density;
         EditText input = new EditText(mActivity);
@@ -265,7 +355,8 @@ public final class SavedWorkspaces {
             input.setText(start);
             input.setSelection(start.length());
         }
-        FrameLayout box = new FrameLayout(mActivity);
+        LinearLayout box = new LinearLayout(mActivity);
+        box.setOrientation(LinearLayout.VERTICAL);
         int side = Math.round(24 * density);
         box.setPadding(side, Math.round(8 * density), side, 0);
         box.addView(input);
@@ -283,6 +374,7 @@ public final class SavedWorkspaces {
         mBeforeTyping.run();
         dialog.show();
         input.requestFocus();
+        if (below != null) below.accept(dialog, box);
     }
 
     private void confirm(@NonNull String title, @StringRes int message, @StringRes int action,

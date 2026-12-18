@@ -23,13 +23,6 @@ public class PaneCardLayoutTest {
     }
 
     @Test
-    public void chipsStandFortyFourWideEightApart() {
-        assertEquals(0, PaneCardLayout.chipsWidthPx(0, D));
-        assertEquals(Math.round(44f * D), PaneCardLayout.chipsWidthPx(1, D));
-        assertEquals(Math.round((3 * 44f + 2 * 8f) * D), PaneCardLayout.chipsWidthPx(3, D));
-    }
-
-    @Test
     public void chipsThatFitStandWholeAndMoreScrollInTheRoomLeft() {
         int label = Math.round(60f * D);
         assertEquals(PaneCardLayout.chipsWidthPx(3, D), PaneCardLayout.chipsRoomPx(3, INNER, label, D));

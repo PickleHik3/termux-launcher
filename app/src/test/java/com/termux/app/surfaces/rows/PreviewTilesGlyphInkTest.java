@@ -40,7 +40,7 @@ public class PreviewTilesGlyphInkTest {
         Context context = RuntimeEnvironment.getApplication();
         context.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight);
         List<PreviewTilesRow.Tile> tiles = new ArrayList<>();
-        for (String name : new String[] {"Tray", "Beads", "Strip"}) {
+        for (String name : new String[] {"One", "Two", "Three"}) {
             ImageView glyph = new ImageView(context);
             glyph.setImageResource(android.R.drawable.ic_menu_add);
             tiles.add(new PreviewTilesRow.Tile(name, glyph));

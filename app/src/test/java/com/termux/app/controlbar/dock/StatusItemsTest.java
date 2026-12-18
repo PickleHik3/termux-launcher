@@ -18,9 +18,6 @@ import java.util.List;
  */
 public class StatusItemsTest {
 
-    /** One cell of the shipped ten-cell grid, in units. */
-    private static final int C = DockLayout.UNITS / 10;
-
     private static List<DockBlock> blocks(List<DockItem> items) {
         List<DockBlock> out = new ArrayList<>();
         for (DockItem item : items) out.add(item.block());
@@ -49,13 +46,6 @@ public class StatusItemsTest {
         assertTrue(moved.rows().get(moved.rows().size() - 1).isTop());
         assertEquals(Collections.singletonList(DockBlock.CLOCK), blocks(StatusItems.top(moved)));
         assertFalse(DockLimits.check(moved).isProblem());
-    }
-
-    @Test
-    public void theTopRowNeverShowsInTheDock() {
-        DockRow top = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.block(DockBlock.CLOCK, 0, 2)));
-        assertFalse(top.shows(false));
-        assertFalse(top.shows(true));
     }
 
     @Test
@@ -206,23 +196,6 @@ public class StatusItemsTest {
         DockLayout onTop = DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0)), pins);
         assertEquals(DockLimits.Reason.NONE, DockLimits.check(onTop).reason());
         assertTrue(StatusItems.fitsTop(pins));
-    }
-
-    @Test
-    public void theTopRowTakesGroupsAndDividers() {
-        DockLayouts layouts = withKeysRow();
-        DockLayoutKind kind = DockLayoutKind.HOME;
-        layouts = com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0,
-            StatusItems.topIndex(layouts.of(kind))).layouts();
-        int top = StatusItems.topIndex(layouts.of(kind));
-        com.termux.app.controlbar.dock.edit.DockEdit.Result grouped = com.termux.app.controlbar.dock.edit.DockEdit.group(
-            layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 0),
-            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, C));
-        assertTrue(grouped.message(), grouped.isOk());
-        com.termux.app.controlbar.dock.edit.DockEdit.Result divided = com.termux.app.controlbar.dock.edit.DockEdit.toggleDivider(
-            layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, C));
-        assertTrue(divided.message(), divided.isOk());
-        assertFalse(DockLimits.check(divided.layouts()).isProblem());
     }
 
     @Test

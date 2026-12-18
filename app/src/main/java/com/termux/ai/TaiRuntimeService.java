@@ -1179,14 +1179,16 @@ public final class TaiRuntimeService extends Service {
         }
     }
 
+    /** Where a tap on the runtime's notification goes: Settings. */
+    @NonNull
+    public static PendingIntent settingsTap(@NonNull Context context) {
+        return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.AI_RUNTIME.code(),
+            com.termux.app.activities.SettingsDoor.plain(context),
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+    }
+
     private Notification buildNotification(@NonNull String title, @NonNull String text) {
-        Intent settingsIntent = com.termux.app.activities.SettingsDoor.plain(this);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            settingsIntent,
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0
-        );
+        PendingIntent pendingIntent = settingsTap(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(title)

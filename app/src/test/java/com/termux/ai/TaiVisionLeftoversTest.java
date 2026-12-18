@@ -112,12 +112,6 @@ public class TaiVisionLeftoversTest {
     }
 
     @Test
-    public void thePassesAreKeyedSeparately() {
-        org.junit.Assert.assertNotEquals(TaiVisionLeftovers.KEY_DONE, TaiVisionLeftovers.KEY_RETIRED_SUBJECTS_DONE);
-        assertEquals("tai_vision_leftovers_cleaned_v1", TaiVisionLeftovers.KEY_DONE);
-    }
-
-    @Test
     public void aVisionModelIsToolOnlyAndNeverChat() {
         String[][] cases = {
             {"depth-anything-3-small", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION},

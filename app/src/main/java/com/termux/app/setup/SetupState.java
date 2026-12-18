@@ -9,7 +9,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.AnimationSpeed;
-import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayoutStore;
@@ -60,7 +59,6 @@ final class SetupState {
         @Nullable String lookId;
         boolean colours;
         boolean trail;
-        @NonNull DockStyle dockStyle = DockStyle.GLASS_TRAY;
 
         @NonNull
         Values copy() {
@@ -80,7 +78,6 @@ final class SetupState {
             v.lookId = lookId;
             v.colours = colours;
             v.trail = trail;
-            v.dockStyle = dockStyle;
             return v;
         }
     }
@@ -304,14 +301,6 @@ final class SetupState {
             prefs.setTerminalCursorTrailEnabled(on);
     }
 
-    void setDockStyle(@NonNull DockStyle style) {
-        mTouched = true;
-        mValues.dockStyle = style;
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mContext);
-        if (prefs != null)
-            new PlaceLayoutStore(prefs).setDockStyle(style);
-    }
-
     /** Runs a look write and remembers what each key it moved held before, for a restore. */
     private void tracked(@NonNull Runnable write) {
         SharedPreferences store = store(mContext);
@@ -342,7 +331,6 @@ final class SetupState {
             prefs.setTerminalDynamicColorsEnabled(v.colours);
         if (prefs.isTerminalCursorTrailEnabled() != v.trail)
             prefs.setTerminalCursorTrailEnabled(v.trail);
-        new PlaceLayoutStore(prefs).setDockStyle(v.dockStyle);
         SharedPreferences store = prefs.getSharedPreferences();
         if (store != null && !mLookUndo.isEmpty()) {
             SharedPreferences.Editor editor = store.edit();
@@ -364,7 +352,6 @@ final class SetupState {
         mValues.lookId = v.lookId;
         mValues.colours = v.colours;
         mValues.trail = v.trail;
-        mValues.dockStyle = v.dockStyle;
     }
 
     // ---- tier ------------------------------------------------------------------------------
@@ -452,7 +439,6 @@ final class SetupState {
         v.useSystemWallpaper = prefs.isUseSystemWallpaperEnabled();
         v.colours = prefs.isTerminalDynamicColorsEnabled();
         v.trail = prefs.isTerminalCursorTrailEnabled();
-        v.dockStyle = places.dockStyle();
         v.lookId = wornLook(prefs);
         return v;
     }

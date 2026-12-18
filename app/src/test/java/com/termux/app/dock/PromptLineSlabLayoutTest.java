@@ -176,74 +176,29 @@ public class PromptLineSlabLayoutTest {
     public void theWellNestsInTheSlab() {
         DockLayout line = line(true, true, 2.18f, 1f);
         float dockRadius = line.capsuleCornerRadiusPx(line.appsBarHeightPx + line.promptFieldBandPx);
-        float well = WallStripRowPolicy.tileRadiusPx(dockRadius, line.promptFieldWellGapPx);
+        float well = dockRadius - line.promptFieldWellGapPx;
         assertEquals(dockRadius - line.promptFieldWellGapPx, well, 1e-3f);
         assertTrue(well > 0f);
     }
 
     private static DockLayout design(DockSurfaceSpec spec, float fieldReveal) {
         return DockLayoutPolicy.compute(inputs(true, true, 2.18f).surface(spec)
-            .promptFieldReveal(fieldReveal).wallStripReveal(spec.wallStrip ? 1f : 0f).build());
+            .promptFieldReveal(fieldReveal).build());
     }
 
     /**
-     * The Search field stands under the apps row with every design (#96): the same band whatever
-     * the design (Lens beads add the capsule's air over it, #84), the stack taller by it and
-     * nothing else, and the Strip with the field the tallest dock of all.
+     * The Search field stands under the apps row (#96): the stack is taller by its band and
+     * nothing else.
      */
     @Test
-    public void theFieldStandsUnderTheAppsRowOfEveryDesign() {
-        DockSurfaceSpec[] designs = {DockSurfaceSpec.GLASS_TRAY, DockSurfaceSpec.LENS_BEADS,
-            DockSurfaceSpec.WALL_STRIP};
-        int band = design(DockSurfaceSpec.GLASS_TRAY, 1f).promptFieldBandPx;
-        assertTrue(band > 0);
-        int tallest = 0;
-        for (DockSurfaceSpec spec : designs) {
-            DockLayout without = design(spec, 0f);
-            DockLayout with = design(spec, 1f);
-            int specBand = band + (spec.beads ? LensBeadGeometry.capsuleTopPadPx(DENSITY) : 0);
-            assertEquals(spec.name, specBand, with.promptFieldBandPx);
-            assertEquals(spec.name, 0, without.promptFieldBandPx);
-            assertEquals(spec.name, without.wallStripBandPx, with.wallStripBandPx);
-            assertEquals(spec.name, without.appsBarHeightPx, with.appsBarHeightPx);
-            assertEquals(spec.name, without.combinedHeight(BASE_TOOLBAR_PX, false) + specBand,
-                with.combinedHeight(BASE_TOOLBAR_PX, false));
-            tallest = Math.max(tallest, with.combinedHeight(BASE_TOOLBAR_PX, false));
-        }
-        assertEquals("the Strip with the field is the tallest",
-            design(DockSurfaceSpec.WALL_STRIP, 1f).combinedHeight(BASE_TOOLBAR_PX, false), tallest);
-    }
-
-    /**
-     * The Strip and the Search field together (#84 item 3): at every size preset, floating or
-     * docked, alone or with the index, each keeps its own band, neither eats the other's or the
-     * apps row's, and the stack is taller by exactly the two of them.
-     */
-    @Test
-    public void theStripAndTheFieldFitTogetherAtEverySize() {
-        for (boolean capsule : new boolean[] {false, true}) {
-            for (boolean alone : new boolean[] {false, true}) {
-                for (int preset = 0; preset < DockLayoutPolicy.sizePresetCount(); preset++) {
-                    float scale = DockLayoutPolicy.sizePreset(preset);
-                    String what = "capsule=" + capsule + " alone=" + alone + " preset=" + preset;
-                    DockLayout tray = tray(capsule, alone, scale);
-                    DockLayout field = line(capsule, alone, scale, 1f);
-                    DockLayout strip = DockLayoutPolicy.compute(inputs(capsule, alone, scale)
-                        .surface(DockSurfaceSpec.WALL_STRIP).wallStripReveal(1f).build());
-                    DockLayout both = DockLayoutPolicy.compute(inputs(capsule, alone, scale)
-                        .surface(DockSurfaceSpec.WALL_STRIP).wallStripReveal(1f)
-                        .promptFieldReveal(1f).build());
-                    assertEquals(what, field.promptFieldBandPx, both.promptFieldBandPx);
-                    assertEquals(what, strip.wallStripBandPx, both.wallStripBandPx);
-                    assertEquals(what, tray.appsBarHeightPx, both.appsBarHeightPx);
-                    assertTrue(what, both.promptFieldBandPx > 0 && both.wallStripBandPx > 0);
-                    for (boolean keys : new boolean[] {false, true}) {
-                        assertEquals(what, tray.combinedHeight(BASE_TOOLBAR_PX, keys)
-                                + both.promptFieldBandPx + both.wallStripBandPx,
-                            both.combinedHeight(BASE_TOOLBAR_PX, keys));
-                    }
-                }
-            }
-        }
+    public void theFieldStandsUnderTheAppsRow() {
+        DockSurfaceSpec spec = DockSurfaceSpec.GLASS_TRAY;
+        DockLayout without = design(spec, 0f);
+        DockLayout with = design(spec, 1f);
+        assertTrue(with.promptFieldBandPx > 0);
+        assertEquals(0, without.promptFieldBandPx);
+        assertEquals(without.appsBarHeightPx, with.appsBarHeightPx);
+        assertEquals(without.combinedHeight(BASE_TOOLBAR_PX, false) + with.promptFieldBandPx,
+            with.combinedHeight(BASE_TOOLBAR_PX, false));
     }
 }

@@ -17,7 +17,6 @@ import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
-import com.termux.app.editmode.EditModeController;
 import com.termux.app.editmode.EditSession;
 import com.termux.app.editmode.SweepBase;
 import com.termux.app.editmode.WidgetEditBar;
@@ -316,13 +315,6 @@ public class DockCardsSweepTest extends SweepBase {
             Math.round(stageRow.xOf((cell + 1) * unit)), stageRow.bounds.bottom);
     }
 
-    private static void sendTo(@NonNull android.view.View view, int action, float x, float y) {
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now, action, x, y, 0);
-        view.dispatchTouchEvent(event);
-        event.recycle();
-    }
-
     @Test public void gestureSelectMoveResize() {
         String section = "WS: Dock gestures (Terminal page)";
         scenario(section, "select a key (tap)", 1, rig -> {
@@ -465,11 +457,6 @@ public class DockCardsSweepTest extends SweepBase {
     /** Types {@code text} into the card's Label field one character at a time, as the keyboard does. */
     @NonNull
     private static android.widget.EditText typeLabel(@NonNull DockRig rig, @NonNull String text) {
-        // In Arrange the selected key is a strip until a tap on it opens its form.
-        if (rig.things.arranging() && !rig.things.itemFormOpen()) {
-            rig.things.toggleItemFormForTest();
-            rig.idle();
-        }
         android.widget.EditText field = labelField(rig.layer);
         if (field == null) throw new AssertionError("no Label field on the key's card");
         field.requestFocus();

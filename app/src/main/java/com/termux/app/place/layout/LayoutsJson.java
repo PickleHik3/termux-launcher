@@ -58,7 +58,6 @@ import java.util.Map;
  *     dock_height             float    multiple of the unscaled apps row
  *     keyboard_height         float    multiple of the unscaled keyboard
  *     keyboard_chin           int      dp
- *     wall_strip_height       int      dp
  * </pre>
  *
  * An absent field reads its shipped default. Unknown fields are kept on rewrite and ignored on
@@ -103,7 +102,6 @@ public final class LayoutsJson {
     public static final String DOCK_HEIGHT = "dock_height";
     public static final String KEYBOARD_HEIGHT = "keyboard_height";
     public static final String KEYBOARD_CHIN = "keyboard_chin";
-    public static final String WALL_STRIP_HEIGHT = "wall_strip_height";
 
     /** The values a kind document holds once for both orientations. */
     public static final List<String> WIDE_FIELDS = Collections.unmodifiableList(java.util.Arrays.asList(
@@ -124,9 +122,9 @@ public final class LayoutsJson {
     public static final List<String> SHARED_ORIENTATION_FIELDS = Collections.unmodifiableList(
         java.util.Arrays.asList(STATUS_EDGE, STATUS_COMPACT));
 
-    /** The four sizes, per orientation, in the {@code sizes} document. */
+    /** The three sizes, per orientation, in the {@code sizes} document. */
     public static final List<String> SIZE_FIELDS = Collections.unmodifiableList(java.util.Arrays.asList(
-        DOCK_HEIGHT, KEYBOARD_HEIGHT, KEYBOARD_CHIN, WALL_STRIP_HEIGHT));
+        DOCK_HEIGHT, KEYBOARD_HEIGHT, KEYBOARD_CHIN));
 
     /** The widget grid, which only the Home document holds. */
     public static final List<String> GRID_FIELDS = Collections.unmodifiableList(java.util.Arrays.asList(
@@ -328,8 +326,7 @@ public final class LayoutsJson {
             wanted = String.class;
         } else if (key.endsWith(ORDER_SUFFIX) || GRID_FIELDS.contains(key)
             || KEYBOARD_ROWS.equals(key) || KEYBOARD_CHIN.equals(key)
-            || WALL_STRIP_HEIGHT.equals(key) || DOCK_HEIGHT.equals(key)
-            || KEYBOARD_HEIGHT.equals(key)) {
+            || DOCK_HEIGHT.equals(key) || KEYBOARD_HEIGHT.equals(key)) {
             wanted = Number.class;
         } else if (WIDE_FIELDS.contains(key) || ORIENTATION_FIELDS.contains(key)) {
             wanted = String.class;
@@ -351,11 +348,8 @@ public final class LayoutsJson {
      */
     @Nullable
     private static String valueError(@NonNull String key, @NonNull Object value) {
-        if (DOCK_DESIGN.equals(key)) {
-            for (com.termux.app.dock.DockStyle style : com.termux.app.dock.DockStyle.values())
-                if (style.storageValue().equals(value)) return null;
-            return badValue(key, value, dockDesigns());
-        }
+        // Held and ignored: the dock has one design (ADR 0057), so any stored id is fine.
+        if (DOCK_DESIGN.equals(key)) return null;
         if (DRAWER_TILE_POSITION.equals(key)) {
             if (com.termux.app.dock.DrawerTilePolicy.isPlaceValue((String) value)) return null;
             return badValue(key, value, "start, middle, end, or a column number");
@@ -396,9 +390,6 @@ public final class LayoutsJson {
             TERMUX_APP.MIN_IN_APP_KEYBOARD_HEIGHT_SCALE, TERMUX_APP.MAX_IN_APP_KEYBOARD_HEIGHT_SCALE);
         if (KEYBOARD_CHIN.equals(key)) return rangeError(key, value,
             TERMUX_APP.MIN_IN_APP_KEYBOARD_BOTTOM_PADDING, TERMUX_APP.MAX_IN_APP_KEYBOARD_BOTTOM_PADDING);
-        if (WALL_STRIP_HEIGHT.equals(key)) return rangeError(key, value,
-            com.termux.app.dock.WallStripRowPolicy.MIN_HEIGHT_DP,
-            com.termux.app.dock.WallStripRowPolicy.MAX_HEIGHT_DP);
         return null;
     }
 
@@ -406,16 +397,6 @@ public final class LayoutsJson {
         for (Element element : Element.values())
             if (element.storageKey().equals(key)) return true;
         return false;
-    }
-
-    @NonNull
-    private static String dockDesigns() {
-        StringBuilder out = new StringBuilder();
-        for (com.termux.app.dock.DockStyle style : com.termux.app.dock.DockStyle.values()) {
-            if (out.length() > 0) out.append(", ");
-            out.append(style.storageValue());
-        }
-        return out.toString();
     }
 
     @NonNull

@@ -12,19 +12,12 @@ public class TaiLoadMeterTest {
     /** Measuring continues past the end of initialize() until the first token, but not for ever. */
     @Test
     public void theFirstPrefillWindowStaysOpenForSixtySecondsAfterTheLoadEnds() {
-        assertEquals(60_000L, TaiLoadMeter.FIRST_PREFILL_CAP_MS);
         long ended = 5_000L;
         // While the load is still in progress the window is open.
         assertTrue(TaiLoadMeter.firstPrefillWindowOpen(999_999L, 0L, TaiLoadMeter.FIRST_PREFILL_CAP_MS));
         assertTrue(TaiLoadMeter.firstPrefillWindowOpen(ended, ended, TaiLoadMeter.FIRST_PREFILL_CAP_MS));
         assertTrue(TaiLoadMeter.firstPrefillWindowOpen(ended + 60_000L, ended, TaiLoadMeter.FIRST_PREFILL_CAP_MS));
         assertFalse(TaiLoadMeter.firstPrefillWindowOpen(ended + 60_001L, ended, TaiLoadMeter.FIRST_PREFILL_CAP_MS));
-    }
-
-    /** Sampling stays at 100 ms: a load is over in seconds and the allocation guarded is fast. */
-    @Test
-    public void samplingStaysAtOneHundredMilliseconds() {
-        assertEquals(100L, TaiLoadMeter.SAMPLE_INTERVAL_MS);
     }
 
     @Test

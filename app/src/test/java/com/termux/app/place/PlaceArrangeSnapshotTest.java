@@ -76,17 +76,6 @@ public class PlaceArrangeSnapshotTest {
         assertNotEquals(entrySignature, PlaceArrangeSnapshot.capture(places).signature());
     }
 
-    /** The Wall strip's row height is as unsaved as the dock's, and Discard puts it back. */
-    @Test
-    public void theWallStripsRowHeightIsSomethingToLose() {
-        places.setWallStripHeightDp(PORTRAIT, 96);
-        PlaceArrangeSnapshot entry = PlaceArrangeSnapshot.capture(places);
-        String entrySignature = entry.signature();
-        places.setWallStripHeightDp(PORTRAIT, 120);
-        places.setWallStripHeightDp(LANDSCAPE, 64);
-        assertNotEquals(entrySignature, PlaceArrangeSnapshot.capture(places).signature());
-    }
-
     /** A band moved under the keyboard is as unsaved as any move, and Discard takes it back. */
     @Test
     public void aBandUnderTheKeyboardIsSomethingToLose() {

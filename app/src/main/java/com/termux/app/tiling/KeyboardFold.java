@@ -10,18 +10,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the panes of a tiled Workspace do while the keyboard is up (#487, Settings › Workspace ›
- * Fold panes into tabs). Off ({@link Mode#SHORTEN}) minimises nothing: every pane keeps its
- * place and width and the whole tiling shortens to end at the keyboard's top. On, the default, gives the focused pane the whole room above the keyboard; every other pane
- * becomes one tab, in the Workspace's order, which the control bar shows in its own row in place of
- * its parts (spec terl-tiling-rework, decision 7), and its frame is hidden at the size it was laid
- * out at, so its content neither resizes nor restarts. A tap on a tab focuses its pane, and the
- * fold is worked out again for the new focus.
+ * Fold panes into tabs (#487, Settings › Workspace and edit mode's Shape card; spec
+ * dock-folders-workspace-view-2026-12-16). On ({@link Mode#FOLD}), with the keyboard up or down,
+ * a Workspace of two or more panes gives the focused pane the whole room; every pane, the focused
+ * one too, is a tab in the Workspace's order, which the control bar shows as capsules above the
+ * Dock, and every other pane's frame is hidden at the size it was laid out at, so its content
+ * neither resizes nor restarts. A tap on a tab focuses its pane, and the fold is worked out again
+ * for the new focus. One pane is never folded: it has no tabs. Off ({@link Mode#SHORTEN})
+ * minimises nothing: with the keyboard up every pane keeps its place and width and the whole
+ * tiling shortens to end at the keyboard's top.
  *
  * <p>Pure, and worked out at every render from the layout for the room with the keyboard down:
- * nothing it answers is stored, so with the keyboard down ({@link #arrange} answers null) the
- * panes stand exactly as they were laid out. The answer is the fold's state only; a motion
- * between the states is the view's.
+ * nothing it answers is stored, so when it answers null the panes stand exactly as they were
+ * laid out. The answer is the fold's state only; a motion between the states is the view's.
  *
  * <p>Coordinates are {@link KeyboardRoom}'s: panes along the strip, x from the strip's start and
  * y from the room's top.
@@ -41,26 +42,33 @@ public final class KeyboardFold {
         }
     }
 
-    /** One folded pane's tab: its pane and its place in the Workspace, from 1. */
+    /** One pane's tab while folded: its pane, its place in the Workspace from 1, and whether it is the one in front. */
     public static final class Tab {
         public final long paneId;
         public final int number;
+        /** The focused pane's tab: the one shown, lit among the others. */
+        public final boolean focused;
 
         public Tab(long paneId, int number) {
+            this(paneId, number, false);
+        }
+
+        public Tab(long paneId, int number, boolean focused) {
             this.paneId = paneId;
             this.number = number;
+            this.focused = focused;
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Tab)) return false;
             Tab that = (Tab) other;
-            return paneId == that.paneId && number == that.number;
+            return paneId == that.paneId && number == that.number && focused == that.focused;
         }
 
         @Override
         public int hashCode() {
-            return Long.hashCode(paneId) * 31 + number;
+            return (Long.hashCode(paneId) * 31 + number) * 2 + (focused ? 1 : 0);
         }
     }
 
@@ -70,14 +78,50 @@ public final class KeyboardFold {
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
         /** Each covered pane's move and clip, by its id: a strip or sliver, or (folded) nothing shown. */
         @NonNull public final Map<Long, KeyboardRoom.Shown> covers;
-        /** The folded panes' tabs, in the Workspace's order; empty unless folded. */
+        /** Every pane's tab, the focused one's too, in the Workspace's order; empty unless folded. */
         @NonNull public final List<Tab> tabs;
+        /**
+         * Shortened ({@link Mode#SHORTEN}): what every top and bottom was multiplied by, so the edges
+         * between panes stand where the panes now meet. 1 when the panes were not shortened.
+         */
+        public final float scaleY;
+        /** The room's height the panes were laid out for, with the keyboard down; 0 when not shortened. */
+        private final float mLaidHeight;
 
         Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
                  @NonNull List<Tab> tabs) {
+            this(layout, covers, tabs, 1f, 0f);
+        }
+
+        Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
+                 @NonNull List<Tab> tabs, float scaleY, float laidHeight) {
             this.layout = layout;
             this.covers = covers;
             this.tabs = tabs;
+            this.scaleY = scaleY;
+            mLaidHeight = laidHeight;
+        }
+
+        /** Whether every pane still shows whole, shortened to end above the keyboard: their edges can be dragged. */
+        public boolean shortened() {
+            return covers.isEmpty() && tabs.isEmpty() && scaleY > 0f;
+        }
+
+        /**
+         * The windows {@code laid} as they stand: shortened, each as much shorter as its panes
+         * ({@link #scaleY}), so a pane pushed past its window's edge is still cut there and dissolves
+         * (PushedEdge); otherwise as laid. A bare window's reach past the room is kept as its
+         * pane's is ({@link #shortenY}); where a swipe stops at each window stays.
+         */
+        @NonNull
+        public List<Windows.Box> windows(@NonNull List<Windows.Box> laid) {
+            if (scaleY == 1f || !shortened()) return laid;
+            List<Windows.Box> out = new ArrayList<>(laid.size());
+            for (Windows.Box box : laid) {
+                out.add(new Windows.Box(box.left, shortenY(box.top, scaleY, mLaidHeight), box.right,
+                    shortenY(box.bottom, scaleY, mLaidHeight), box.stop));
+            }
+            return out;
         }
 
         /** Whether the other panes are folded into tabs. */
@@ -89,11 +133,71 @@ public final class KeyboardFold {
     private KeyboardFold() {}
 
     /**
+     * The capsules' room a folded Workspace keeps (spec dock-folders-workspace-view-2026-12-16): the
+     * Dock's row of capsules under the focused pane, or their column beside a rail, in px. Only a
+     * Workspace that folds keeps it, and its focused pane ends short of it ({@link #arrange}); a
+     * lone pane keeps the whole room. It is the bar's form that sets it, never the place in front,
+     * so a Workspace's panes resize only when its own fold changes (its first split, its last pane
+     * back alone), not on a trip Home or a swipe to another Workspace.
+     */
+    public static final class Reserve {
+        public static final Reserve NONE = new Reserve(0f, 0f, 0f);
+
+        public final float left;
+        public final float right;
+        public final float bottom;
+
+        public Reserve(float left, float right, float bottom) {
+            this.left = Math.max(0f, left);
+            this.right = Math.max(0f, right);
+            this.bottom = Math.max(0f, bottom);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Reserve)) return false;
+            Reserve r = (Reserve) o;
+            return Float.compare(left, r.left) == 0 && Float.compare(right, r.right) == 0
+                && Float.compare(bottom, r.bottom) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return (Float.floatToIntBits(left) * 31 + Float.floatToIntBits(right)) * 31
+                + Float.floatToIntBits(bottom);
+        }
+
+        @Override
+        public String toString() {
+            return "Reserve(" + left + ", " + right + ", " + bottom + ")";
+        }
+    }
+
+    /** No tab that way: {@link #stepTab} at either end. */
+    public static final long NO_TAB = -1L;
+
+    /**
+     * The pane {@code step} tabs from the focused one's among {@code tabs} (-1 the one before, 1
+     * the one after), as a Dock swipe or an arrow moves between the capsules while folded;
+     * {@link #NO_TAB} past either end, or with no focused tab.
+     */
+    public static long stepTab(@NonNull List<Tab> tabs, int step) {
+        for (int i = 0; i < tabs.size(); i++) {
+            if (!tabs.get(i).focused) continue;
+            int to = i + Integer.signum(step);
+            return step == 0 || to < 0 || to >= tabs.size() ? NO_TAB : tabs.get(to).paneId;
+        }
+        return NO_TAB;
+    }
+
+    /**
      * {@code layout}, laid out for a room {@code laidHeight} tall, as it stands while the keyboard
-     * leaves only {@code visibleBottom} of it, in {@code mode}; the view, {@code viewWidth} wide,
-     * shows the strip from {@code scroll}. Null when the keyboard leaves the room whole (it is
-     * down), or leaves every pane whole, or {@code focused} is not in the layout: the layout
-     * then shows as laid out.
+     * leaves only {@code visibleBottom} of it (all of it with the keyboard down), in {@code mode};
+     * the view, {@code viewWidth} wide, shows the strip from {@code scroll}. Folded whenever
+     * {@code mode} folds and there are two or more panes, the keyboard up or down. Otherwise null
+     * when the keyboard leaves the room whole (it is down), or leaves every pane whole, or
+     * {@code focused} is not in the layout: the layout then shows as laid out.
      */
     @Nullable
     public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
@@ -107,12 +211,24 @@ public final class KeyboardFold {
     public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
                                    float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
                                    float density, boolean barAtBottom) {
-        if (visibleBottom >= laidHeight - EPS) return null;
-        if (mode == Mode.SHORTEN) return shorten(layout, laidHeight, visibleBottom);
-        if (layout.placements.size() > 1) {
-            Arranged folded = fold(layout, focused, scroll, viewWidth, visibleBottom);
+        return arrange(mode, layout, focused, scroll, viewWidth, laidHeight, visibleBottom, gap, density,
+            barAtBottom, Reserve.NONE);
+    }
+
+    /**
+     * As above; folded, the focused pane ends short of the capsules' {@code reserve}, which a
+     * Workspace that does not fold never gives up.
+     */
+    @Nullable
+    public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                   float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
+                                   float density, boolean barAtBottom, @NonNull Reserve reserve) {
+        if (mode == Mode.FOLD && layout.placements.size() > 1) {
+            Arranged folded = fold(layout, focused, scroll, viewWidth, Math.min(laidHeight, visibleBottom), reserve);
             if (folded != null) return folded;
         }
+        if (visibleBottom >= laidHeight - EPS) return null;
+        if (mode == Mode.SHORTEN) return shorten(layout, laidHeight, visibleBottom);
         KeyboardRoom.Covered covered = KeyboardRoom.over(layout, focused, scroll, viewWidth, visibleBottom, gap,
             density, barAtBottom);
         return covered == null ? null
@@ -130,26 +246,40 @@ public final class KeyboardFold {
                 p.right, p.bottom * k));
         }
         return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth),
-            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList());
+            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(), k, laidHeight);
+    }
+
+    /**
+     * A window's edge {@code y}, laid out for a room {@code laidHeight} tall, in the room the
+     * keyboard leaves ({@code k} of it). Windows tile the room, so only a bare window's reaches past
+     * it: its reach above (under the top row) stays as it is, and its reach below ends where the
+     * keyboard's room ends, as its pane's does ({@code Windows#bareOverShorten}). A pane's own edges
+     * are only scaled: one pushed past its window's edge stays past it, to dissolve there.
+     */
+    static float shortenY(float y, float k, float laidHeight) {
+        if (y <= 0f) return y;
+        return Math.min(y, laidHeight) * k;
     }
 
     @Nullable
     private static Arranged fold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
-                                 float viewWidth, float visibleBottom) {
+                                 float viewWidth, float visibleBottom, @NonNull Reserve reserve) {
         int shown = -1;
         for (int i = 0; i < layout.placements.size(); i++) {
             if (layout.placements.get(i).paneId == focused) shown = i;
         }
         if (shown < 0) return null;
-        int count = layout.placements.size() - 1;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         Map<Long, KeyboardRoom.Shown> covers = new HashMap<>();
-        List<Tab> tabs = new ArrayList<>(count);
+        List<Tab> tabs = new ArrayList<>(layout.placements.size());
         for (int i = 0; i < layout.placements.size(); i++) {
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             if (i == shown) {
-                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, scroll, 0f,
-                    scroll + viewWidth, Math.max(0f, visibleBottom)));
+                float left = scroll + Math.min(reserve.left, viewWidth);
+                float right = Math.max(left, scroll + viewWidth - reserve.right);
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, left, 0f,
+                    right, Math.max(0f, visibleBottom - reserve.bottom)));
+                tabs.add(new Tab(p.paneId, i + 1, true));
                 continue;
             }
             placements.add(p);

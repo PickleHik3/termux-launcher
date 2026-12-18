@@ -94,18 +94,6 @@ public class KeyboardPeekUnderPillTest {
     }
 
     @Test
-    public void theCardRunsFromTheScreensEdgeToTheBarsFloorWhichStaysPut() {
-        for (int[] inset : INSETS) {
-            int kept = inset[0], gesture = inset[1];
-            int floor = Math.max(kept, gesture) + BAND;
-            assertEquals("the bar's floor, terminal room and dock lift: as before", floor,
-                KeyboardHandle.peekTopPx(kept, gesture, BAND));
-            assertEquals("the card from the edge to the floor", floor,
-                KeyboardHandle.peekCardHeightPx(kept, gesture, BAND));
-        }
-    }
-
-    @Test
     public void atRestDownTheCardIsWholeFromTheEdge() {
         for (int[] inset : INSETS) {
             for (Keyboard keyboard : Keyboard.values()) {
@@ -210,5 +198,17 @@ public class KeyboardPeekUnderPillTest {
         assertEquals(alone, KeyboardHandle.peekTopRadiusPx(large, (int) band + 72, band), 0f);
         assertEquals(10f, KeyboardHandle.peekTopRadiusPx(10f, (int) band + 72, band), 0f);
         assertEquals(0f, KeyboardHandle.peekTopRadiusPx(10f, 0, band), 0f);
+    }
+
+    @Test
+    public void theCardRunsFromTheScreensEdgeToTheBarsFloorWhichStaysPut() {
+        for (int[] inset : INSETS) {
+            int kept = inset[0], gesture = inset[1];
+            int floor = Math.max(kept, gesture) + BAND;
+            assertEquals("the bar's floor, terminal room and dock lift: as before", floor,
+                KeyboardHandle.peekTopPx(kept, gesture, BAND));
+            assertEquals("the card from the edge to the floor", floor,
+                KeyboardHandle.peekCardHeightPx(kept, gesture, BAND));
+        }
     }
 }

@@ -130,6 +130,16 @@ pub fn convert(
     }
 }
 
+/// Converts the `rect` (x, y, width, height) part of a frame: `src` and `dst` both start at the
+/// frame's top-left pixel. Nothing outside `rect` is written; an empty `rect` writes nothing.
+pub fn convert_rect(src: &[u8], src_stride: usize, dst: &mut [u8], dst_stride: usize, rect: crate::geometry::Rect, format: PixelFormat) {
+    if rect.0 < 0 || rect.1 < 0 || rect.2 <= 0 || rect.3 <= 0 {
+        return;
+    }
+    let (x, y) = (rect.0 as usize, rect.1 as usize);
+    convert(&src[y * src_stride + x * 4..], src_stride, &mut dst[y * dst_stride + x * 4..], dst_stride, rect.2 as usize, rect.3 as usize, format);
+}
+
 /// Rows apart that `content_hash` reads: a dmabuf read costs about 1 ms per megabyte (the mapping
 /// is uncached), so a full 1038 x 1798 frame took 6 to 8 ms of every 11 ms tick. A change at least
 /// this many rows tall is always seen; a thinner one is missed only in rows between two read, and
@@ -160,6 +170,29 @@ pub fn content_hash(src: &[u8], stride: usize, row_bytes: usize, rows: usize) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn convert_rect_writes_only_its_rectangle() {
+        // A 4x3 XRGB frame of distinct pixels; the destination is 6 pixels wide (padded rows).
+        let format = XRGB;
+        let mut src = Vec::new();
+        for i in 0..12u32 {
+            src.extend_from_slice(&(0x0010_2030 + i).to_le_bytes());
+        }
+        let mut whole = vec![0u8; 6 * 4 * 3];
+        convert(&src, 16, &mut whole, 24, 4, 3, format);
+        let mut part = vec![7u8; 6 * 4 * 3];
+        convert_rect(&src, 16, &mut part, 24, (1, 1, 2, 2), format);
+        for y in 0..3 {
+            for x in 0..6 {
+                let at = y * 24 + x * 4;
+                let inside = (1..3).contains(&x) && (1..3).contains(&y);
+                let want = if inside { &whole[at..at + 4] } else { &[7u8; 4][..] };
+                assert_eq!(&part[at..at + 4], want, "pixel {x},{y}");
+            }
+        }
+        convert_rect(&src, 16, &mut part, 24, (0, 0, 0, 0), format);
+    }
 
     /// One pixel as the client's 32-bit word, in memory.
     fn word(v: u32) -> [u8; 4] {

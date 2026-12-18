@@ -14,24 +14,32 @@ import androidx.annotation.NonNull;
  */
 final class FlushGlass extends DrawableWrapper {
 
-    @NonNull private final ControlBarPlacement.FlushEdge mEdge;
-    private final int mExtraPx;
+    private final int mLeftPx;
+    private final int mTopPx;
+    private final int mRightPx;
+    private final int mBottomPx;
 
     FlushGlass(@NonNull Drawable glass, @NonNull ControlBarPlacement.FlushEdge edge, int extraPx) {
+        this(glass, edge == ControlBarPlacement.FlushEdge.LEFT ? extraPx : 0,
+            edge == ControlBarPlacement.FlushEdge.TOP ? extraPx : 0,
+            edge == ControlBarPlacement.FlushEdge.RIGHT ? extraPx : 0,
+            edge == ControlBarPlacement.FlushEdge.BOTTOM ? extraPx : 0);
+    }
+
+    /** Laid past each edge by its own amount: square on every edge given more than the corner. */
+    FlushGlass(@NonNull Drawable glass, int leftPx, int topPx, int rightPx, int bottomPx) {
         super(glass);
-        mEdge = edge;
-        mExtraPx = Math.max(0, extraPx);
+        mLeftPx = Math.max(0, leftPx);
+        mTopPx = Math.max(0, topPx);
+        mRightPx = Math.max(0, rightPx);
+        mBottomPx = Math.max(0, bottomPx);
     }
 
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
         Drawable glass = getDrawable();
         if (glass == null) return;
-        int extra = mExtraPx;
-        glass.setBounds(
-            bounds.left - (mEdge == ControlBarPlacement.FlushEdge.LEFT ? extra : 0),
-            bounds.top - (mEdge == ControlBarPlacement.FlushEdge.TOP ? extra : 0),
-            bounds.right + (mEdge == ControlBarPlacement.FlushEdge.RIGHT ? extra : 0),
-            bounds.bottom + (mEdge == ControlBarPlacement.FlushEdge.BOTTOM ? extra : 0));
+        glass.setBounds(bounds.left - mLeftPx, bounds.top - mTopPx, bounds.right + mRightPx,
+            bounds.bottom + mBottomPx);
     }
 }

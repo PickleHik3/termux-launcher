@@ -31,6 +31,22 @@ public class PlaceLayoutLiveDocumentsTest {
     private Application app;
     private PlaceLayoutStore store;
 
+    @Test
+    public void aRetiredDesignAndStripHeightWrittenOutsideAreReadAsTheTrayAndIgnored() {
+        PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
+        for (String retired : new String[] {"peek_glass", "lens_beads", "wall_strip"}) {
+            LayoutStore.shared(app).update(LayoutKind.HOME,
+                layout -> layout.withWide(LayoutsJson.DOCK_DESIGN, retired));
+            assertEquals(retired, DockStyle.GLASS_TRAY, home.dockStyle());
+            assertEquals(retired, DockStyle.GLASS_TRAY,
+                store.forVariant(LayoutVariant.NORMAL).dockStyle());
+        }
+        // The Wall strip's height is a key nobody reads any more: it parses and is ignored.
+        LayoutStore.shared(app).updateSizes(sizes ->
+            sizes.with(PlaceOrientation.PORTRAIT, "wall_strip_height", 64));
+        assertEquals(DockStyle.GLASS_TRAY, home.dockStyle());
+    }
+
     @Before
     public void setUp() {
         app = RuntimeEnvironment.getApplication();
@@ -41,26 +57,4 @@ public class PlaceLayoutLiveDocumentsTest {
         store = new PlaceLayoutStore(new TermuxAppSharedPreferences(app, prefs, null));
     }
 
-    @Test
-    public void aWriteThroughTheLayoutStoreIsReadAtOnce() {
-        PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
-        DockStyle before = home.dockStyle();
-        DockStyle other = before == DockStyle.LENS_BEADS ? DockStyle.GLASS_TRAY : DockStyle.LENS_BEADS;
-
-        LayoutStore.shared(app).update(LayoutKind.HOME,
-            layout -> layout.withWide(LayoutsJson.DOCK_DESIGN, other.storageValue()));
-
-        assertEquals(other, home.dockStyle());
-        assertEquals("every page reads the dock Home holds (ADR 0023 §1)", other,
-            store.forVariant(LayoutVariant.NORMAL).dockStyle());
-    }
-
-    @Test
-    public void aSizeWrittenOutsideIsReadAtOnce() {
-        float before = store.wallStripHeightDp(PlaceOrientation.PORTRAIT);
-        int want = Math.round(before) == 60 ? 64 : 60;
-        LayoutStore.shared(app).updateSizes(sizes -> sizes.with(PlaceOrientation.PORTRAIT,
-            LayoutsJson.WALL_STRIP_HEIGHT, want));
-        assertEquals(want, store.forVariant(LayoutVariant.HOME).wallStripHeightDp(PlaceOrientation.PORTRAIT), 0f);
-    }
 }

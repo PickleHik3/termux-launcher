@@ -285,7 +285,7 @@ public class DockRowsSeamTest {
 
     @Test
     public void midCrossingTheStackShowsTheRowsOfTheHalfItStands() {
-        Snapshot.Builder device = device(half(HOME, DockStyle.LENS_BEADS),
+        Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
             half(WINDOW, DockStyle.GLASS_TRAY));
         // From a window toward Home: the seam stands Home's rows in the window's arrangement.
         PlaceLayout towardHome = SeamTravel.withDockOf(WINDOW, HOME);
@@ -307,73 +307,12 @@ public class DockRowsSeamTest {
         assertTrue("the window's extra keys come with its rows", views.row(Element.EXTRA_KEYS));
     }
 
-    // ---- the design is the shown half's, never the committed one ----
-
-    @Test
-    public void theCommittedDesignIsNeverReadWhileACrossingShowsTheOtherHalfsRows() {
-        for (boolean homeBeads : new boolean[] {true, false}) {
-            DockStyle homeDesign = homeBeads ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY;
-            DockStyle windowDesign = homeBeads ? DockStyle.GLASS_TRAY : DockStyle.LENS_BEADS;
-            Snapshot.Builder device = device(half(HOME, homeDesign), half(WINDOW, windowDesign));
-            FakeViews views = new FakeViews();
-            DockRows rows = new DockRows(views);
-
-            // Resting in a window: the window's design.
-            rows.applyLayout(rest(device, PageRef.TERMINAL));
-            rows.apply(chrome(WINDOW, false), false);
-            assertSame(DockSurfaceSpec.forStyle(windowDesign), rows.surface());
-
-            // A slide toward Home stands Home's rows while the window is still committed: the
-            // dock is dressed in Home's design from that frame, though nothing told the rows
-            // which half is committed.
-            PlaceLayout towardHome = SeamTravel.withDockOf(WINDOW, HOME);
-            rows.applyLayout(DockGeometry.compute(device.rows(PageRef.HOME)
-                .arrangement(towardHome).build()));
-            rows.apply(chrome(towardHome, false), false);
-            assertSame("home beads " + homeBeads, DockSurfaceSpec.forStyle(homeDesign),
-                rows.surface());
-            assertSame(rows.surface(), rows.shown().surface);
-        }
-    }
-
-    @Test
-    public void whileACrossingStandsTheRowsWearTheirOwnHalfsDesignNeverTheCommittedOne() {
-        for (boolean homeBeads : new boolean[] {true, false}) {
-            DockStyle homeDesign = homeBeads ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY;
-            DockStyle windowDesign = homeBeads ? DockStyle.GLASS_TRAY : DockStyle.LENS_BEADS;
-            DockSurfaceSpec home = DockSurfaceSpec.forStyle(homeDesign);
-            DockSurfaceSpec window = DockSurfaceSpec.forStyle(windowDesign);
-            Snapshot.Builder device = device(half(HOME, homeDesign), half(WINDOW, windowDesign));
-            DockRows rows = new DockRows(new FakeViews());
-
-            // At rest in a window the committed dress is worn, so a design just picked in the
-            // Layout editor is worn before the pass that lays it out.
-            rows.applyLayout(rest(device, PageRef.TERMINAL));
-            assertSame(window, rows.wornSurface(window, false));
-            assertSame("a pick not laid out yet", home, rows.wornSurface(home, false));
-
-            // A slide toward Home stands Home's rows while the window is committed: the
-            // window's design, which the activity hands as the committed one, is never worn.
-            rows.applyLayout(DockGeometry.compute(device.rows(PageRef.HOME)
-                .arrangement(SeamTravel.withDockOf(WINDOW, HOME)).build()));
-            assertSame("home beads " + homeBeads, home, rows.wornSurface(window, true));
-
-            // And back from Home: the window's rows wear the window's design.
-            rows.applyLayout(DockGeometry.compute(device.rows(PageRef.TERMINAL)
-                .arrangement(SeamTravel.withDockOf(HOME, WINDOW)).build()));
-            assertSame(window, rows.wornSurface(home, true));
-        }
-        // Before any layout a crossing has nothing else to wear.
-        DockSurfaceSpec committed = DockSurfaceSpec.forStyle(DockStyle.GLASS_TRAY);
-        assertSame(committed, new DockRows(new FakeViews()).wornSurface(committed, true));
-    }
-
     // ---- the listener ----
 
     @Test
     public void theListenerFiresOncePerChange() {
         Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
-            half(WINDOW, DockStyle.LENS_BEADS));
+            half(WINDOW, DockStyle.GLASS_TRAY));
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
         Subscriber subscriber = new Subscriber(views);
@@ -409,15 +348,9 @@ public class DockRowsSeamTest {
         assertTrue(rows.underKeyboardBandsShown());
         assertTrue(views.underKeyboard);
 
-        // The design the rows wear changes with the half they show: one announcement.
-        rows.applyLayout(rest(device, PageRef.HOME));
-        assertEquals(5, subscriber.calls);
-        rows.applyLayout(rest(device, PageRef.HOME));
-        assertEquals(5, subscriber.calls);
-
         rows.removeListener(subscriber);
         rows.apply(chrome(WINDOW, false), false);
-        assertEquals("a removed subscriber hears nothing", 5, subscriber.calls);
+        assertEquals("a removed subscriber hears nothing", 4, subscriber.calls);
     }
 
     @Test
@@ -594,13 +527,11 @@ public class DockRowsSeamTest {
     @Test
     public void homesLaneRowsKeepTheirHeightWhenTheLandingIsOnTheTerminal() {
         assertLaneRowsKeepTheirHeightAtTheLanding(true, DockStyle.GLASS_TRAY);
-        assertLaneRowsKeepTheirHeightAtTheLanding(true, DockStyle.LENS_BEADS);
     }
 
     @Test
     public void theTerminalsLaneRowsKeepTheirHeightWhenTheLandingIsOnHome() {
         assertLaneRowsKeepTheirHeightAtTheLanding(false, DockStyle.GLASS_TRAY);
-        assertLaneRowsKeepTheirHeightAtTheLanding(false, DockStyle.LENS_BEADS);
     }
 
     // ---- A lane wears its own side's layout; a keyboard alone keeps the stack ----

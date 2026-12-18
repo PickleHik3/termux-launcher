@@ -52,21 +52,6 @@ nobody else's to read.
    kind, the current kind at full strength; the Display key no longer waits for the display to have
    run.
 
-## Considered options
-
-- **Patch the window** (rebuild on `onWallPageSettled`, make keys and `wall.go` read `WallPages`):
-  rejected as the long-term shape; it fixes the five symptoms found and leaves the concept and its
-  special cases (`emptyStop`, the landing slot, W8) to breed the next one. Acceptable only as a
-  stop-gap if the retirement slips.
-- **One view per page** (a widget frame and a display frame per page): rejected; the X display
-  and the terminal row are single views by nature, and surfaces and memory would multiply.
-- **Slide the real distance on a far jump**, stills flying past: rejected; slower, and every page
-  between would get a "changed" moment it must ignore.
-- **Stills wear the leaving dress** until landing: rejected; the landing would change the chrome,
-  which 0012 forbids.
-- **Full-resolution pictures**: rejected for memory (about 10 MB a page); a still is seen only in
-  motion.
-
 ## Consequences
 
 - `PaneWallLayout` lays out N cells and positions each kind's view at its bound page's cell;

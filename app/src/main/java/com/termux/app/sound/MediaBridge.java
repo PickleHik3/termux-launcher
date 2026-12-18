@@ -349,7 +349,7 @@ final class MediaBridge {
         for (Notification.Action action : actions) builder.addAction(action);
         Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         if (open != null) {
-            builder.setContentIntent(PendingIntent.getActivity(context, 0, open,
+            builder.setContentIntent(PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.MEDIA.code(), open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         try {

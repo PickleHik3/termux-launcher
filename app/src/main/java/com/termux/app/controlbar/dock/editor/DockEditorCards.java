@@ -446,6 +446,7 @@ public final class DockEditorCards {
             if (moreSays) androidx.core.view.ViewCompat.setStateDescription(plus,
                 context.getString(R.string.dock_editor_step_unavailable));
         }
+        com.termux.app.editmode.StepperPill.dress(controls, minus, shown, plus);
     }
 
     // ------------------------------------------------------------------------------ forms
@@ -502,8 +503,28 @@ public final class DockEditorCards {
     private static void appCard(@NonNull Context context, @NonNull ViewGroup holder,
                                 @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_app));
-        // The list scrolls inside its share of the screen.
+        // Every app of the drawer's index, under the editor's one search bar.
         List<DockEditorApps.App> all = apps.allApps();
+        List<DockEditorApps.App> shown = new java.util.ArrayList<>(all);
+        com.google.android.material.textfield.TextInputLayout bar = com.termux.app.editmode.add.SearchBar.box(context);
+        EditText search = new com.google.android.material.textfield.TextInputEditText(bar.getContext());
+        search.setHint(R.string.dock_editor_search_apps);
+        search.setSingleLine(true);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        search.setTextColor(DockEditorLook.ink(context));
+        imeOnFocus(search, apps);
+        bar.addView(search, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams barAt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        barAt.topMargin = DockEditorLook.dp(context, 12);
+        barAt.bottomMargin = DockEditorLook.dp(context, 8);
+        column.addView(bar, barAt);
+        String ownPackage = context.getPackageName();
+        String linuxTag = context.getString(R.string.dock_editor_app_linux);
+        String launcherTag = context.getString(R.string.dock_editor_app_launcher);
         int icon = DockEditorLook.dp(context, 32);
         int rowHeight = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8);
         // Only the rows on screen exist, and each asks the launcher's bounded icon store as it binds.
@@ -525,15 +546,24 @@ public final class DockEditorCards {
                 TextView name = DockEditorLook.text(context, "", 15);
                 name.setPadding(DockEditorLook.dp(context, 12), 0, 0, 0);
                 row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                // Where the app comes from, when it is not an Android app: Linux, or the launcher's own.
+                TextView tag = DockEditorLook.text(context, "", 12);
+                tag.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+                tag.setPadding(DockEditorLook.dp(context, 8), 0, DockEditorLook.dp(context, 4), 0);
+                row.addView(tag);
                 return new RecyclerView.ViewHolder(row) {};
             }
 
             @Override
             public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-                DockEditorApps.App app = all.get(position);
+                DockEditorApps.App app = shown.get(position);
                 LinearLayout row = (LinearLayout) holder.itemView;
                 ((ImageView) row.getChildAt(0)).setImageDrawable(apps.iconOf(app));
                 ((TextView) row.getChildAt(1)).setText(app.label);
+                String tag = com.termux.app.x11.X11Apps.isLinuxApp(app.entry.appRef) ? linuxTag
+                    : ownPackage.equals(app.packageName)
+                    || com.termux.app.launcher.LauncherEntries.PACKAGE.equals(app.packageName) ? launcherTag : "";
+                ((TextView) row.getChildAt(2)).setText(tag);
                 row.setOnClickListener(v -> controller.placeButton(DockButton.of(DockAct.app(app.packageName, app.activity))));
                 row.setContentDescription(app.label);
             }
@@ -545,7 +575,18 @@ public final class DockEditorCards {
 
             @Override
             public int getItemCount() {
-                return all.size();
+                return shown.size();
+            }
+        });
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @SuppressWarnings("NotifyDataSetChanged")
+            @Override public void afterTextChanged(android.text.Editable text) {
+                shown.clear();
+                shown.addAll(DockAppSearch.matching(all, text.toString()));
+                if (list.getAdapter() != null) list.getAdapter().notifyDataSetChanged();
+                list.scrollToPosition(0);
             }
         });
         column.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

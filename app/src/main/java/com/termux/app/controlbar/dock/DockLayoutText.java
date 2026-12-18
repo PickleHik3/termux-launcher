@@ -124,6 +124,11 @@ public final class DockLayoutText {
     private static final String ROW_HEIGHT = ".row_height";
     /** {@code steady}: the Dock does not change as a keyboard comes up ({@link DockLayout#steady}); written then. */
     private static final String KEYBOARD = ".keyboard";
+    /** {@code off}: the Pinned apps' reflections or outline are switched off ({@link PinnedLook}); written only then. */
+    private static final String REFLECTION = ".reflection";
+    private static final String OUTLINE = ".outline";
+    private static final String OFF = "off";
+    private static final String ON = "on";
     private static final String STEADY = "steady";
     /**
      * {@code follows}: the Dock changes with the keyboard, as it does with no line; written only for
@@ -232,6 +237,8 @@ public final class DockLayoutText {
             // Dock reads back as empty rather than missing.
             boolean bare = layout.rows().isEmpty() || (layout.rows().size() == 1 && layout.rows().get(0).isTop()
                 && layout.rows().get(0).isEmpty() && !layout.rows().get(0).hasTrim());
+            if (!layout.look().reflection()) out.put(prefix + REFLECTION, OFF);
+            if (!layout.look().outline()) out.put(prefix + OUTLINE, OFF);
             if (layout.steady()) out.put(prefix + KEYBOARD, STEADY);
             else if (bare) out.put(prefix + KEYBOARD, FOLLOWS);
             int number = FIRST_ROW_NUMBER;
@@ -696,8 +703,20 @@ public final class DockLayoutText {
             if (keyboard != null && !steady && !follows) {
                 problem(prefix + KEYBOARD, "Expected \"steady\", \"follows\" or no line.");
             }
-            DockLayout read = new DockLayout(rows, steady);
+            PinnedLook look = PinnedLook.of(readSwitch(prefix + REFLECTION), readSwitch(prefix + OUTLINE));
+            DockLayout read = new DockLayout(rows, steady, look);
             return old ? DockCellLayouts.toUnits(read, cells) : read;
+        }
+
+        /** A switch line: {@code off} is off; {@code on} or no line is on. */
+        private boolean readSwitch(@NonNull String key) {
+            String line = mLines.get(key);
+            if (line == null) return true;
+            mUsed.add(key);
+            String said = line.trim().toLowerCase(java.util.Locale.ROOT);
+            if (OFF.equals(said)) return false;
+            if (!ON.equals(said)) problem(key, "Expected \"on\" or \"off\".");
+            return true;
         }
 
         private int readNumber(@NonNull String key, int fallback) {

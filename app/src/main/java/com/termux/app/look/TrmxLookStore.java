@@ -207,8 +207,8 @@ public interface TrmxLookStore {
 
     /**
      * Whether the glass behind text is made thicker for reading: the bar, keyboard and sheets
-     * lifted toward their opacity floors and raised surfaces given a least Blur. Off by default
-     * (developer, 2026-12-12), so a Look wears the same numbers on every surface.
+     * lifted toward their opacity floors. Raised glass wears its least Blur either way
+     * ({@link TrmxGlass#RAISED_BLUR_DP}). Off by default (developer, 2026-12-12).
      */
     boolean readableGlass();
 

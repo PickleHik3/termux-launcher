@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -95,6 +96,52 @@ public class X11GpuBenchmarkContractTest {
             results.get("virgl-angle").renderer);
         assertEquals(X11GpuProfileStore.Outcome.TIMED_OUT, results.get("vulkan-wrapper").outcome);
         assertEquals(X11GpuProfileStore.Outcome.NOT_ACCELERATED, results.get("virgl").outcome);
+    }
+
+    @Test
+    public void aProofThatFramesReachTheScreenWithoutACopyIsReadBackPerWay() throws Exception {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(mali("Mali-G78 MP14"));
+        String run = "STATUSES[software]=ok; SCORES[software]=120; RENDERERS[software]=llvmpipe\n"
+            + "write_results\n"
+            + "cat \"$RESULTS_FILE\"\n";
+        X11GpuProfileStore.Results proven = X11GpuProfileStore.Results.parse(bash(gpu, "LENT_PROVEN='turnip-zink virgl-angle'\n" + run), 1L);
+        assertNotNull(proven);
+        assertTrue(proven.provenForBattery("turnip-zink"));
+        assertTrue(proven.provenForBattery("virgl-angle"));
+        assertFalse("a way that was not proven is not marked", proven.provenForBattery("virgl"));
+        assertFalse(proven.provenForBattery("software"));
+        X11GpuProfileStore.Results unproven = X11GpuProfileStore.Results.parse(bash(gpu, run), 1L);
+        assertNotNull(unproven);
+        assertFalse(unproven.provenForBattery("turnip-zink"));
+        assertFalse(unproven.provenForBattery("virgl-angle"));
+    }
+
+    /** The benchmark's verdict on the window host's answer line, by its own functions. */
+    private String lentVerdict(String answer) throws Exception {
+        StringBuilder fns = new StringBuilder();
+        for (String name : new String[] {"lent_verdict", "lent_field"}) {
+            Matcher m = Pattern.compile("(?ms)^" + name + "\\(\\) \\{\\n.*?^\\}\\n").matcher(script);
+            assertTrue("the script has " + name, m.find());
+            fns.append(m.group());
+        }
+        Process process = new ProcessBuilder(Arrays.asList("bash", "-c", fns
+            + "line=$1\n"
+            + "lent_verdict \"$(lent_field \"$line\" posts)\" \"$(lent_field \"$line\" lent)\" \"$(lent_field \"$line\" pattern)\"\n",
+            "bash", answer)).redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        assertTrue(process.waitFor(30, TimeUnit.SECONDS));
+        return output;
+    }
+
+    @Test
+    public void onlyFramesShownWithoutACopyAndTheRightPictureProveThePhone() throws Exception {
+        assertEquals("1", lentVerdict("posts=900 lent=880 pattern=ok"));
+        assertEquals("frames copied, not shown as lent", "0", lentVerdict("posts=900 lent=0 pattern=ok"));
+        assertEquals("mostly copied", "0", lentVerdict("posts=900 lent=300 pattern=ok"));
+        assertEquals("too few to tell", "0", lentVerdict("posts=40 lent=40 pattern=ok"));
+        assertEquals("a wrong picture", "0", lentVerdict("posts=900 lent=880 pattern=bad:top_left_at_3,4"));
+        assertEquals("no window", "0", lentVerdict("window=none"));
+        assertEquals("no host", "0", lentVerdict("unavailable"));
     }
 
     @Test

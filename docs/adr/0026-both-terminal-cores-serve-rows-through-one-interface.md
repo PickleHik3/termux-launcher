@@ -50,23 +50,6 @@ We decided:
    feeds it to a fresh Java emulator. A native crash in the Ghostty core turns the switch off for
    new panes.
 
-## Considered options
-
-- **Keep the copy, move it to a background thread.** Every one of the 21 reader classes reads
-  `TerminalBuffer` on the main thread with no lock, so a background copy needs either a second
-  full buffer (double the transcript) or locks in every reader. It keeps the cost and adds a
-  race. Rejected.
-- **Readers read cells over JNI (`get_multi`, `CELLS_RAW`) with no Java rows at all.** That puts
-  a JNI call per cell or per row into row recording, which is already the 12 ms UI-thread p90 in
-  full-screen redraws, and it rewrites every reader. Rejected; a GPU renderer that reads the
-  render state natively is the place for this (out of scope, seam left).
-- **Use Ghostty's viewport for scroll-back drawing.** Two owners for the scroll position, and
-  Ghostty marks every row dirty after a viewport scroll, which would defeat `RowRenderCache`'s
-  shift path. Rejected.
-- **Ghostty's dirty flags replace `RowRenderCache`'s value compare.** The flags are
-  conservative (a rewritten but identical row is dirty), and the exact compare is what keeps
-  identical rows from being re-recorded. Kept as a fast path only.
-
 ## Consequences
 
 - The Java core's behaviour, tests and numbers stay as they are; readers change their calls once.
@@ -75,7 +58,6 @@ We decided:
 - Ghostty mode loses sixel, iTerm2 images and text sizing until someone builds a translator.
 - ADR 0019 (resize on pause) is untouched: it rejected live reflow for main-thread cost, and
   this ADR does not move reflow off the main thread.
-- The spec is `project-docs/reference/terminal/ghostty-core-wave3-2026-11-09.md`.
 
 ## Outcome (2026-11-09)
 

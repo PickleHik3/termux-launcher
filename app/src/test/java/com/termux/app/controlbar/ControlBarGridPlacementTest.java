@@ -224,13 +224,6 @@ public class ControlBarGridPlacementTest {
     }
 
     @Test
-    public void theDerivedLayoutStandsOnTheGridWithoutButtons() {
-        show(new ArrayList<>(DockTestHomes.home(true, false, false).rows()));
-        assertEquals(DockPlacement.Case.CHANGED, view.placement());
-        assertTrue(view.mButtonItems.isEmpty());
-    }
-
-    @Test
     public void changedHomeAzFollowsTheBlockNotTheLegacySetting() {
         View row = new View(activity);
         bar.setAzRow(row);

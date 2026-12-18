@@ -57,6 +57,7 @@ is a pane. Renaming it is its own change with its own compatibility plan.
 | `pane.width_increase` / `_decrease` | Increase / Decrease pane width | `window.wider` / `window.narrower` |
 | `pane.height_increase` / `_decrease` | Increase / Decrease pane height | `window.taller` / `window.shorter` |
 | `pane.size_next` / `_previous` | Next / Previous pane size | `window.width_next/previous` |
+| `pane.fit` | Fit panes | (new 2026-12-17) |
 | `pane.maximise` | Maximise pane | `window.full_width` |
 | `pane.fullscreen` | Full screen | `window.fullscreen` |
 | `pane.float` | Float pane | `window.float`, `pane.toggle_float` |

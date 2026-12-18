@@ -20,10 +20,8 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.dock.DockGeometry;
 import com.termux.app.dock.DockPlacement;
-import com.termux.app.dock.DockSpec;
+import com.termux.app.dock.DockPlacement;
 import com.termux.app.dock.DockStyle;
-import com.termux.app.dock.DockSurfaceSpec;
-import com.termux.app.dock.WornDockDesign;
 import com.termux.app.place.PlaceChromePolicy;
 import com.termux.app.place.RestCards;
 import com.termux.app.dock.SideCardsController;
@@ -238,8 +236,7 @@ public class SideCardsParityTest {
                         // The rule, from the two rests' own margins.
                         int homeMargin = f.settle(PageRef.HOME, up, floating).bottomMarginPx;
                         int terminalMargin = f.settle(PageRef.TERMINAL, up, floating).bottomMarginPx;
-                        // Every layout stands apart since #305, but a Terminal whose rest
-                        // wears Home's Peek card at Home's rect (RestCards#sharesHomesPeek).
+                        // Every layout stands apart since #305.
                         boolean apart = RestCards.of(f.cardsRest(page, up, floating)).apart();
                         assertEquals(label, apart, controller.apart());
                         int frontMargin = page.isHome() ? homeMargin : terminalMargin;
@@ -275,8 +272,6 @@ public class SideCardsParityTest {
      */
     @Test public void theHostIsDressedAsHomesRestWhicheverPageIsInFront() {
         int looks = 0;
-        int peeks = 0;
-        int tray = 0;
         for (Fixture base : LayoutFixtures.cardFixtures()) {
             for (DockStyle design : DockStyle.CHOICES) {
                 Fixture f = base.withHomeDesign(design);
@@ -300,39 +295,25 @@ public class SideCardsParityTest {
                     }
                     looks++;
                     RestCards.HostLook look = seen[0];
-                    assertSame(label, look.design, seen[1].design);
-                    assertEquals(label, look.peek, seen[1].peek);
                     assertEquals(label, look.floats, seen[1].floats);
                     assertEquals(label, look.foot, seen[1].foot);
                     assertEquals(label, look.keyboardUp, seen[1].keyboardUp);
-                    assertEquals(label, look.peekCut, seen[1].peekCut);
                     assertEquals(label, look.drawn.toString(), seen[1].drawn.toString());
                     PlaceLayout home = f.layoutOf(PageRef.HOME);
-                    DockStyle worn = WornDockDesign.of(f.homeDesign, home);
-                    assertSame(label, worn, look.design);
                     // Under Home's keyboard cover the host is dressed as its keyboard-down rest
                     // (#309); a Home whose keyboard is always on is dressed for the one it has.
                     boolean dressedUp = up && com.termux.app.place.HomeKeyboardCover.liftsRows(
                         com.termux.app.page.PageKind.HOME,
                         f.pass(PageRef.HOME, up, true).homeKeyboardAlwaysOn);
                     assertEquals(label, dressedUp, look.keyboardUp);
-                    // Apart is Floating: the dock is placed as the card unless the Peek card stands.
-                    assertEquals(label, !look.peek, look.floats);
-                    assertEquals(label, look.peek, look.peekCut != null);
-                    assertEquals(label, DockSpec.footExists(PlaceChromePolicy.dockShown(home),
+                    // Apart is Floating: the dock is placed as the card.
+                    assertTrue(label, look.floats);
+                    assertEquals(label, DockPlacement.footExists(PlaceChromePolicy.dockShown(home),
                         look.floats, dressedUp, false, f.keptBandPx), look.foot);
-                    if (look.peek) {
-                        peeks++;
-                        assertTrue(label, DockSurfaceSpec.forStyle(look.design).peek);
-                    } else {
-                        tray++;
-                    }
                 }
             }
         }
         assertTrue("some Home rests wear a look", looks > 0);
-        assertTrue("some wear the Peek card", peeks > 0);
-        assertTrue("some wear the tray", tray > 0);
     }
 
     /**
@@ -345,9 +326,6 @@ public class SideCardsParityTest {
         for (Fixture base : LayoutFixtures.cardFixtures()) {
             for (DockStyle design : DockStyle.CHOICES) {
                 Fixture f = base.withHomeDesign(design);
-                // A Terminal wearing the Peek card at one keyboard state stands together with
-                // Home there (#305), so Home's host is pinned at one state only.
-                if (wearsPeekAtEither(f)) continue;
                 String[] layouts = new String[2];
                 for (boolean up : new boolean[] {false, true}) {
                     StackRenderer renderer = rendererFor(true);
@@ -372,9 +350,8 @@ public class SideCardsParityTest {
         return "pinned=" + controller.hostPinned() + " height=" + controller.hostHeightPx()
             + " margins=" + params.leftMargin + "," + params.rightMargin + "," + params.bottomMargin
             + " rect=" + controller.hostRestRect() + " margin=" + controller.containerMarginPx(-1)
-            + (look == null ? " look=none" : " look=" + look.design + "/" + look.peek + "/"
-                + look.floats + "/" + look.foot + "/" + look.keyboardUp + "/" + look.peekCut
-                + "/" + look.drawn);
+            + (look == null ? " look=none" : " look=" + look.floats + "/" + look.foot + "/"
+                + look.keyboardUp + "/" + look.drawn);
     }
 
     /**
@@ -386,8 +363,6 @@ public class SideCardsParityTest {
     @Test public void homesParkedHostIsHomesOwnRestWhateverTheTerminalsKeyboard() {
         int cases = 0;
         for (Fixture f : LayoutFixtures.cardFixtures()) {
-            // Together where the Terminal's rest wears the Peek card (#305): no parked host.
-            if (wearsPeekAtEither(f)) continue;
             for (boolean homeUp : new boolean[] {false, true}) {
                 SideCardsController atHome = new SideCardsController(hostOf(f, PageRef.HOME,
                     homeUp, false, true, rendererFor(true), null));
@@ -649,15 +624,6 @@ public class SideCardsParityTest {
         assertEquals(7, controller.containerMarginPx(7));
     }
 
-    /** Whether the Terminal's rest wears the Peek card with its keyboard down or up. */
-    private static boolean wearsPeekAtEither(@NonNull Fixture f) {
-        for (boolean up : new boolean[] {false, true})
-            for (boolean floating : new boolean[] {false, true})
-                if (com.termux.app.place.RestCards.of(f.cardsRestOf(PageRef.TERMINAL, up, floating))
-                    .card(com.termux.app.place.RestCards.CardId.PEEK) != null) return true;
-        return false;
-    }
-
     /** A view that counts the layouts asked of it. */
     private static final class CountingFrame extends FrameLayout {
         int layouts;
@@ -722,7 +688,7 @@ public class SideCardsParityTest {
                     if (front.isHome()) {
                         boolean dockCovered = false;
                         for (RestCards.Card c : answer.covered())
-                            dockCovered |= c.id == RestCards.CardId.DOCK || c.id == RestCards.CardId.PEEK;
+                            dockCovered |= c.id == RestCards.CardId.DOCK;
                         assertTrue(label + " Home's dock is under the cover", dockCovered);
                     }
                 } else if (controller.hostPinned()) {

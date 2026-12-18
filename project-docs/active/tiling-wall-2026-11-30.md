@@ -261,7 +261,10 @@ All four steps of the build order, in one branch. Where the build had to choose:
   The two swipes did compete (emulator: a swipe up on a pill in the bar's margin went home), so
   with the keyboard down a Workspace's row keeps 18 dp more under it and the whole pill stands
   there. Over the keyboard the bar keeps only its margin, with the pill centred on it. Pong owed.
-- **Fold into tabs** (#487). Settings › Workspace › Fold windows into tabs: on (the default), or
+- **Fold into tabs** (#487). _History: since 2026-12-16 the switch is "Fold panes into tabs", off
+  by default, and folds with the keyboard up or down into 28 dp capsules above the Dock; see
+  `dock-folders-workspace-view-2026-12-16.md` and the glossary's Folded tabs. What follows is the
+  keyboard-only fold it replaced._ Settings › Workspace › Fold windows into tabs: on (the default), or
   off, which minimises nothing and scales every window's top and bottom so the whole tiling ends at
   the keyboard's top (real resizes; the cover above is reached only by one window). Folded, the focused window takes the whole room
   above a 36 dp row of tabs just above the dock; every other window is one tab, numbered by its

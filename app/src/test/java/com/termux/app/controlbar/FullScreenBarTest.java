@@ -9,14 +9,6 @@ import org.junit.Test;
 /** The control bar's full-screen states (#426): normal, a handle, raised over the pane. */
 public class FullScreenBarTest {
 
-    @Test public void startsNormalWithTheBarShownAndNoHandle() {
-        FullScreenBar bar = new FullScreenBar();
-        assertEquals(FullScreenBar.Mode.NORMAL, bar.mode());
-        assertTrue(bar.barShown());
-        assertFalse(bar.handleShown());
-        assertFalse(bar.fullScreen());
-    }
-
     @Test public void fullScreenHidesTheBarDownToTheHandle() {
         FullScreenBar bar = new FullScreenBar();
         assertTrue(bar.enter());

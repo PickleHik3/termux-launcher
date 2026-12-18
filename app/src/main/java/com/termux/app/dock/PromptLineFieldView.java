@@ -67,8 +67,6 @@ public final class PromptLineFieldView extends View {
     private int mGlassFace;
     private int mPressedWell;
     private float mRadiusPx;
-    /** How far the well stands in from the view's sides ({@link #setWellSideInsetPx}). */
-    private float mWellSideInsetPx;
     @Nullable private Runnable mOnOpen;
 
     public PromptLineFieldView(@NonNull Context context) {
@@ -101,20 +99,6 @@ public final class PromptLineFieldView extends View {
         float radius = Math.max(0f, radiusPx);
         if (radius == mRadiusPx) return;
         mRadiusPx = radius;
-        invalidate();
-    }
-
-    /**
-     * How far the well stands in from the view's sides, px: none on a slab, where the well spans
-     * the field; under Lens beads the view is the field's glass capsule and the well nests in it
-     * as far from its sides as from its top and bottom. The prompt keeps its padding from the
-     * well's edge. Laid out again only on a change.
-     */
-    public void setWellSideInsetPx(float insetPx) {
-        float inset = Math.max(0f, insetPx);
-        if (inset == mWellSideInsetPx) return;
-        mWellSideInsetPx = inset;
-        if (getWidth() > 0 && getHeight() > 0) layoutWell(getWidth(), getHeight());
         invalidate();
     }
 
@@ -209,8 +193,7 @@ public final class PromptLineFieldView extends View {
     private void layoutWell(int w, int h) {
         float wellHeight = Math.min(h, WELL_HEIGHT_DP * mDensity);
         float top = (h - wellHeight) / 2f;
-        float side = Math.min(mWellSideInsetPx, w / 2f);
-        mWellRect.set(side, top, w - side, top + wellHeight);
+        mWellRect.set(0f, top, w, top + wellHeight);
         float textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP,
             getResources().getDisplayMetrics());
         // A raised font scale is what clips fixed chrome: the prompt shrinks to its well instead.

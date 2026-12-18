@@ -86,6 +86,12 @@ public interface TilingPaneContent {
         return false;
     }
 
+    /** The name of the app pane {@code paneId} shows; null for none, or a kind that shows no app. */
+    @Nullable
+    default String appName(long paneId, long contentId) {
+        return null;
+    }
+
     /** Pane {@code paneId}'s own icon (an app's), white on clear for tinting; null for its kind's. */
     @Nullable
     default Bitmap icon(long paneId, long contentId) {

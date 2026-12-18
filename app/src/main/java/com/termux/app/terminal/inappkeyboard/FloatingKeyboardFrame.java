@@ -14,7 +14,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -33,8 +32,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The card a floating keyboard rides in: a grab handle along the top and the keyboard host under
- * it, parked wherever the user last left it.
+ * The card a floating keyboard rides in: the keyboard host, with a grab handle drawn in the card's
+ * thin top rim, parked wherever the user last left it.
  *
  * <p>The frame is deliberately thin. It carries no idea of what a keyboard is — the keyboard's own
  * container is moved into {@link #contentHost()} unchanged, keeps its suggestion strip
@@ -49,19 +48,30 @@ import java.util.List;
  *
  * <p>The card is moved from its two top corners, as every frame on the wall is moved and resized
  * from its corners, and from the pill drawn between them — an affordance that is drawn has to
- * answer where it is drawn. The rest of the handle row is only the gap above the keys.</p>
+ * answer where it is drawn. The handle is part of the card's top border, not a row of its own: it
+ * adds no height, and its band lies over the rim and the keys' own top margin. A touch in that band
+ * away from the corners and the line passes through to the keys.</p>
  *
  * <p>It lives in {@code floating_keyboard_host}, which covers the whole content region. That is
  * what makes a keyboard parked halfway up the screen touchable: a view translated outside its
  * parent's bounds still draws, but never receives a touch.</p>
  */
-public final class FloatingKeyboardFrame extends LinearLayout {
+public final class FloatingKeyboardFrame extends FrameLayout {
 
     /** Narrower than this and there is no keyboard left to type on, whatever the share says. */
     private static final float MIN_WIDTH_DP = 240f;
 
-    /** The strip above the keys the card is dragged by: the {@link GrabHandle} pill in a 12dp row, slimmer than the shared 18dp so the card carries less rim. */
-    static final float HANDLE_ROW_DP = 12f;
+    /**
+     * The card's rim above the keys: the same 3dp it keeps at the sides, so the handle drawn in it
+     * costs the card no height.
+     */
+    static final float TOP_RIM_DP = 3f;
+
+    /**
+     * The band along the card's top a press takes hold of the card in, over the rim and the keys'
+     * own top margin: the docked keyboard's handle band, so the two handles are one size.
+     */
+    static final float HANDLE_BAND_DP = com.termux.app.controlbar.KeyboardHandle.BAND_DP;
 
     /**
      * The corner the card is resized from, mirrored across from the floating terminal pane's,
@@ -109,7 +119,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
     public interface HandleListener {
         void onHandleTap();
 
-        /** {@code owner} is the handle's row, over which the popup stands. */
+        /** {@code owner} is the handle's band, over which the popup stands. */
         void onHandleLongPress(@NonNull View owner);
     }
 
@@ -192,7 +202,6 @@ public final class FloatingKeyboardFrame extends LinearLayout {
 
     public FloatingKeyboardFrame(@NonNull Context context) {
         super(context);
-        setOrientation(VERTICAL);
         setClipChildren(false);
         setClipToPadding(false);
         // The solid card stands until the host dresses the keyboard's glass over it.
@@ -211,30 +220,32 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         // place it is parked over.
         setClickable(true);
 
+        mContentHost = new FrameLayout(context);
+        mContentHost.setClipChildren(false);
+        mContentHost.setClipToPadding(false);
+        mContentHost.setPadding(0, Math.round(dp(TOP_RIM_DP)), 0, 0);
+        addView(mContentHost, new LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        // Added after the keys, so it stands over their top edge and hears a press there first;
+        // not clickable, so a press it does not take (onHandleTouch) goes on to the keys.
         mHandle = new FrameLayout(context);
         mHandle.setContentDescription(
             context.getString(R.string.termux_in_app_keyboard_floating_handle));
-        mHandle.setClickable(true);
         mHandle.setFocusable(true);
         // The same minimal handle as the docked keyboard's (KeyboardHandleDrawable), in the card's
-        // top row: it glows while a finger is on it.
+        // top rim: it glows while a finger is on it.
         mHandleBar = new HandleBar(context);
         mHandle.addView(mHandleBar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mLongPressMs = ViewConfiguration.getLongPressTimeout();
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        addView(mHandle,
-            new LayoutParams(LayoutParams.MATCH_PARENT, Math.round(dp(HANDLE_ROW_DP))));
-
-        mContentHost = new FrameLayout(context);
-        mContentHost.setClipChildren(false);
-        mContentHost.setClipToPadding(false);
-        addView(mContentHost, new LayoutParams(
-            LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        addView(mHandle, new LayoutParams(LayoutParams.MATCH_PARENT,
+            Math.round(dp(HANDLE_BAND_DP)), Gravity.TOP));
 
         mHandle.setOnTouchListener((view, event) -> onHandleTouch(event));
         // An accessibility activation (TalkBack) is the handle's tap. It is not a click listener:
-        // View.onTouchEvent would perform that for a finger that lands on the row beside the bar.
+        // View.onTouchEvent would perform that for a finger that lands in the band beside the line.
         mHandle.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
             public void onInitializeAccessibilityNodeInfo(@NonNull View host,
@@ -299,9 +310,9 @@ public final class FloatingKeyboardFrame extends LinearLayout {
     }
 
     /**
-     * The handle drawn in the card's top row, the same minimal bar as the docked keyboard's (the
+     * The handle drawn in the card's top rim, the same hairline as the docked keyboard's (the
      * host owns the drawable, which lights in {@link android.R.attr#state_pressed}), and how wide
-     * a touch round the row's centre belongs to it, dp.
+     * a touch round the band's centre belongs to it, dp.
      */
     public void setHandleArt(@NonNull Drawable art, float touchWidthDp, float barWidthDp) {
         mHandleBar.setArt(art);
@@ -311,7 +322,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
 
     /**
      * Whether a press {@code xPx} across a frame {@code widthPx} wide is on the drawn bar, widened
-     * by {@code slopPx} on each side; elsewhere in the handle row a press only drags.
+     * by {@code slopPx} on each side; elsewhere in the handle's band a press only drags.
      */
     static boolean isOnBar(float xPx, int widthPx, float barWidthPx, float slopPx) {
         return Math.abs(xPx - widthPx / 2f) <= barWidthPx / 2f + slopPx;
@@ -440,7 +451,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
 
     /**
      * Whether a touch landed in the corner the card is resized from. The zone gives way to the
-     * handle row rather than growing into it, so a card squeezed down to almost nothing still has
+     * handle's band rather than growing into it, so a card squeezed down to almost nothing still has
      * a pill to drag and never two gestures fighting over one pixel.
      *
      * <p>Out from the corner is bigger: left widens the card with its right edge fixed, and
@@ -449,15 +460,14 @@ public final class FloatingKeyboardFrame extends LinearLayout {
      * has any room for.</p>
      */
     /**
-     * Whether a touch on the handle row takes hold of the card: its two top corners, or the pill
-     * in the middle of the row. Everything between them is the gap above the keys and moves
-     * nothing.
+     * Whether a touch in the handle's band takes hold of the card: its two top corners, or the
+     * line in the middle of the band. Everything between them belongs to the keys.
      */
     boolean isInMoveZone(float x, float y) {
         int width = getWidth();
         if (width <= 0) return false;
         float density = getResources().getDisplayMetrics().density;
-        float handle = dp(HANDLE_ROW_DP);
+        float handle = dp(HANDLE_BAND_DP);
         if (y < 0f || y > handle) return false;
         float corner = CornerZones.sizePx(density);
         if (x >= 0f && x <= corner) return true;
@@ -480,7 +490,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         int height = getHeight();
         if (height <= 0) return false;
         float grip = dp(GRIP_DP);
-        float top = Math.max(dp(HANDLE_ROW_DP), height - grip);
+        float top = Math.max(dp(HANDLE_BAND_DP), height - grip);
         return x >= 0f && x <= grip && y >= top && y <= height;
     }
 
@@ -509,7 +519,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         int height = getHeight();
         if (width <= 0 || height <= 0) return rect;
         int grip = Math.round(dp(GRIP_DP));
-        int top = Math.max(Math.round(dp(HANDLE_ROW_DP)), height - grip);
+        int top = Math.max(Math.round(dp(HANDLE_BAND_DP)), height - grip);
         rect.set(0, top, Math.min(width, grip), height);
         return rect;
     }
@@ -604,7 +614,9 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         mResizeStartContentHeightPx = getHeight() + mTravelYPx;
         mPinnedHeightPx = getHeight();
         mPinBottom = true;
-        mResizeStartKeyboardHeightPx = Math.max(1, mContentHost.getHeight());
+        // The keys alone: the rim above them does not grow with their rows.
+        mResizeStartKeyboardHeightPx = Math.max(1,
+            mContentHost.getHeight() - mContentHost.getPaddingTop());
         mResizeStartWidthScale = mWidthScale == null ? 1f : mWidthScale.widthScale();
         mResizeStartHeightScale = mHeightScale == null ? 1f : mHeightScale.heightScale();
         mResizeWidthScale = mResizeStartWidthScale;

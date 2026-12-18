@@ -51,13 +51,22 @@ public class AppDrawerHighlightShapeTest {
         assertEquals(SPARE, out[1]);
     }
 
-    @Test public void rowLayoutHugsIconAndTextWithoutCentring() {
-        // Row 900 x 150: icon 24..156, two text lines ending at 520.
-        int[] out = resolve(900, 150, new int[] {24, 27, 520, 123}, 90, false);
-        assertEquals(24 - PAD, out[0]);
-        assertEquals(520 + PAD, out[2]);
-        assertEquals(27 - PAD, out[1]);
-        assertEquals(123 + PAD, out[3]);
+    @Test public void rowLayoutSpansTheRowWhateverTheNamesLength() {
+        // Row 900 x 150: icon 24..156, two text lines ending at 520 (a long name) or 300.
+        int[] longName = resolve(900, 150, new int[] {24, 27, 520, 123}, 90, false);
+        int[] shortName = resolve(900, 150, new int[] {24, 27, 300, 123}, 90, false);
+        assertEquals(24 - PAD, longName[0]);
+        assertEquals("the same inset on the right", 900 - (24 - PAD), longName[2]);
+        assertEquals(27 - PAD, longName[1]);
+        assertEquals(123 + PAD, longName[3]);
+        assertArrayEquals("one width for every row", longName, shortName);
+    }
+
+    @Test public void rowLayoutSpansTheSameRowRightToLeft() {
+        // The same row mirrored: icon 744..876 on the right, a short name 380..732 before it.
+        int[] rtl = resolve(900, 150, new int[] {380, 27, 876, 123}, 810, false);
+        int[] ltr = resolve(900, 150, new int[] {24, 27, 520, 123}, 90, false);
+        assertArrayEquals("the bead spans the row from the icon's side", ltr, rtl);
     }
 
     @Test public void largerFontTakesTheBeadTallerNotWider() {

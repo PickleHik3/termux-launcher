@@ -8,7 +8,8 @@
 # don't take it and keep running beside a suite. The suite also holds two of the machine's Gradle
 # slots (gradle-slot, from claude-setup) so it shares the cores with other builds; without
 # gradle-slot it runs ./gradlew directly. Prints one line per module from the result XML
-# (tests, skipped, failures + errors, and the first failing classes) and exits with Gradle's code.
+# (tests, skipped, failures + errors), then each failing test (scripts/suite-summary.py), and exits
+# with Gradle's code.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 LOG=${1:-$ROOT/build/full-suite.log}
@@ -34,17 +35,5 @@ echo "gradle exit=$code in $(( $(date +%s) - start )) s; log $LOG"
 rm -f "$LOCK.owner"
 flock -u 9
 
-python3 -I - "$ROOT" <<'PY'
-import glob, sys, xml.etree.ElementTree as E
-root = sys.argv[1]
-for m in ('app', 'inapp-keyboard', 'terminal-emulator', 'terminal-view', 'termux-shared', 'x11-server'):
-    t = s = f = 0
-    bad = []
-    for p in glob.glob(f'{root}/{m}/build/test-results/testDebugUnitTest/*.xml'):
-        r = E.parse(p).getroot()
-        t += int(r.get('tests')); s += int(r.get('skipped'))
-        n = int(r.get('failures')) + int(r.get('errors')); f += n
-        if n: bad.append(r.get('name'))
-    print(f'{m} tests {t} skipped {s} failures {f} {bad[:5]}')
-PY
+python3 -I "$ROOT/scripts/suite-summary.py" "$ROOT"
 exit $code

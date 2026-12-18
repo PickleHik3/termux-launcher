@@ -14,18 +14,24 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
-# The compositor only builds for Android; on the host only the pure pixel code compiles, so
-# `cargo test` runs without smithay or libxkbcommon.
+# The compositor only builds for Android; on the host only the pure pixel code compiles (plus,
+# on Linux, one smithay test that needs the system libxkbcommon), so `cargo test` runs without it.
 [target.'cfg(target_os = "android")'.dependencies]
 smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "xwayland"] }
 jni = "0.21.1"
 libc = "0.2"
 # Only for the driver probe; loads the system libvulkan.so at run time.
 ash = "0.38"
+# Generates the private tl_buffer_pool_v1 protocol (the version smithay's wayland-server uses).
+wayland-scanner = "=0.31.11"
 
 # The clipboard bridge's pipe code runs in the host's tests too.
 [target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
 libc = "0.2"
+
+# The host test of the patched smithay's Xwayland source (tests/xwayland_displayfd_eof.rs).
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "xwayland"] }
 
 # Line tables only, so a tombstone names functions and lines (ndk-stack with the unstripped copy
 # the build script keeps in symbols/<abi>/); the script strips the packaged library itself.

@@ -64,7 +64,7 @@ import java.util.Objects;
  * hands in a {@link FrameSource} instead, and the tab is laid out and drawn inside whichever pane
  * it names, in the overlay's own coordinates.
  */
-public final class PaneControlsView extends View {
+public final class PaneControlsView extends View implements com.termux.app.glass.GlassService.Shape {
 
     /**
      * The tab's one material, the same on every screen: the theme's panel colour as a scrim,
@@ -642,6 +642,14 @@ public final class PaneControlsView extends View {
         if (alert) mAlerted.add(id);
         else mAlerted.remove(Integer.valueOf(id));
         invalidate();
+    }
+
+    /** Its glass is the tab alone, where it is drawn now; the rest of the view is clear. */
+    @Override
+    public boolean showsGlassAt(float x, float y) {
+        if (!mShown || mProgress <= 0f || mActions.isEmpty()) return false;
+        computeGeometry();
+        return mTab.contains(x, y);
     }
 
     /** Out, or on its way out: a retracting tab is already gone to a tap, and show() brings it back. */

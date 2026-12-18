@@ -72,6 +72,151 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   one (tlstore patch `0002`, ICD at `opt/tl-mesa-wayland/share/vulkan/icd.d`), and only drawer
   launches use it (`LinuxWindowsEnv.withMesaOverlay`). Check a client with `WAYLAND_DEBUG=client`:
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
+- The primary selection (select, middle-click to paste) crosses between Wayland and X11 clients
+  only, never to Android's clipboard.
+- Pointer looks: a client's `wp_cursor_shape_v1` name becomes Android's pointer icon on the
+  window's view (`wayland-host/src/cursor.rs`); a cursor picture of the app's own (Xwayland, old
+  toolkits) shows the arrow, and the Trackpad mode's drawn pointer ignores both. Check without an
+  app: `wayland-host/target/<triple>/release/tlwayland-testclient --cursor text` (or `--globals`
+  to list what the host offers), a mouse click over it (`input mouse tap X Y`: a button-less
+  injected move never reaches the view), then `logcat -s TLWayland` shows
+  `pointer: window N shows icon 1008`.
+
+## Own layers (ADR 0058)
+
+A Linux window at rest stands on its own layer; in motion it is on its `TextureView`. Read the
+log with `logcat -s TLWayland`: `layer: own layers on, budget N MiB` at start-up, then per window
+`not promoted: <reason>` (the first "no" of `LinuxLayerPolicy.firstNo`, logged when it changes),
+`may promote; waiting out the dwell`, `promoted`, and from the host `layer: frame WxH fills WxH`
+and `layer: released after N frames`. SurfaceFlinger lists the layer as `TL linux window#N` under
+the window's `SurfaceView` (`dumpsys SurfaceFlinger --list`). A perfetto trace shows
+`Wl.promoted:<id>` (launcher) and the host's `Wl.copy` per frame; at rest the launcher's
+`Texture upload` slices stop. A debuggable build keeps every window on its view with
+`debug_linux_window_view_only` true in the default preferences (edit and force-stop in one adb
+command, `pong.md` memory).
+
+On pong (2026-12-17 spike): about 120 presents/s with no skipped frame, four buffers per layer
+(three ran dry at 120 Hz), the layer followed a keyboard resize, and no blank frame across a
+Workspace switch. A host-created child of a launcher `SurfaceView`'s surface works across
+processes (`ASurfaceControl_createFromWindow`).
+
+## Set up Linux apps: display and graphics check
+
+The guide's Install step shows Wayland Display (recommended; shown as chosen until a choice is stored,
+stored when a card is tapped or Install runs, `GuiAppsSetupGuide.chosenDisplay`/`chooseDisplay`) and
+X11 Display, and builds the command and `LinuxAppsNeeds.setupJob` for that display, so the add-on is
+installed whenever Wayland is chosen. Done (Termux edition) arms `GuiAppsGraphicsCheck` and goes home:
+on the home screen, once the setup install has finished (and within half an hour of Done), it runs
+`termux-x11-gpu-setup --lent-only` (no installs, no scored test; replaces only the `battery` lines of
+`x11-gpu-results.tsv`; a way whose frames never reach the screen, or whose virgl server an app is
+using, keeps its earlier proof), then `GraphicsCheckPolicy` sets the pick to the best-ranked proven
+way, only while the pick is Automatic, and a notice says so. The Graphics step only says the check
+follows Done; Skip and Back run none. Failures are quiet. The test window draws on the home screen, so
+the benchmark run from Settings (the Graphics page) has the same covered-home blind spot (unfixed).
+
+A display change on the Linux apps page (or Trmx's Workspace group) asks, through
+`GuiAppsSetupRow.offerOnSwitch`, to open the guide at the Install step when the new display lacks a
+piece only it uses (`DisplaySwitchPolicy`: Xwayland and the graphics add-on; openbox under X11); the
+row says the same until nothing is missing. Phones that never ran set-up or chose a display get neither.
+
+## Buffers the host lends (ADR 0059)
+
+A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the
+host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a window on its
+layer shows them without a copy. How to tell, in `logcat -s TLWayland`:
+
+- `host buffers: lent WxH stride S (N lent)`: one line per swapchain image;
+  `toplevel <id>: kind=lent ...`: the window's frames are lent buffers, logged once per window by
+  its first lent frame. That frame is copied (a window starts on its view and is promoted after
+  its dwell), so the line never says whether frames are shown with no copy: in a trace, lent
+  frames on the layer are `Wl.postLent`, copied ones `Wl.copy`. (The `(no copy)` form of the line
+  is written only when a window's first lent frame is already on its layer.)
+- `host buffers: no WxH buffer (<why>)`: the host refused and the client keeps its own buffers
+  (`kind=dmabuf` or `shm`). The reasons: `format`, `size`, `unsupported`, `no dmabuf` (the
+  emulators' gralloc), `stride`, `budget`.
+- `host buffers: not offered on this system`: no global (API below 29).
+- Perfetto: a lent frame has `Wl.postLent`, no `Wl.copy`.
+- `TL_NO_HOST_BUFFERS=1` in the client's environment turns lending off for that app (the stock
+  swapchain, the dma-buf copy path). `MESA_VK_WSI_DEBUG=sw` (the launcher's `SHM_PRESENT`) did not
+  change Wayland presents on pong; do not rely on it either way.
+- The test client: `TL_LENT=1 tlwayland-testclient` draws a red left half, a blue right half and
+  a white bar into lent buffers, and falls back to shm with one line when the host lends none.
+
+An app on lent buffers is paced by the display: glmark2 reads 124 fps at 120 Hz, 90 at 90 Hz,
+where unpaced it reported about 270 and the compositor dropped most. A buffer goes back only
+after the display releases it. Check a leak by counting the host's dma-bufs before and after
+closing an app, and after resizing a window (each resize reallocates the swapchain): as the app
+user (`ssh termux`), the `/proc/$(pidof com.termux:linuxwindows)/fd` links named `dmabuf`, with
+each one's `size:` in `fdinfo`. `dumpsys meminfo` Graphics does not count these buffers (0 on pong
+with 18 lent). With no Linux window open the count is 0.
+
+## Which phones get lent buffers (ADR 0060)
+
+- **Adreno:** every GPU Turnip drives, on Android 12 or later (own layers), through the
+  `mesa-wayland-egl` add-on (26.3.1+tl.4 or later), the **Adreno driver** profile and the Wayland
+  Display. Checked on pong (Adreno 730, which Turnip names 725): with `tl-gl-check` promoted, 2143
+  lent frames in 25 s, picture exact on the layer. Each phone proves it in the GPU benchmark (`lent_pass` in `x11-gpu-setup.sh`, below) or, after Set up Linux apps, in the home-screen check (`--lent-only`); only a proven phone gets the **Less battery, same smoothness**
+  mark on the page.
+- **Virgl (ADR 0061):** the two virgl profiles are lent too, through the same add-on: its
+  Mesa EGL Wayland software path asks `tl_buffer_pool_v1` v2 `allocate_cpu` for CPU-writable
+  buffers and writes frames into them (`MesaWaylandOverlay` applies to `virgl` and `virgl-angle`
+  as well as `turnip-zink`: `X11LinuxAppRunner.usesMesaOverlay`, library directory only, never
+  the overlay's Turnip). The host asks gralloc for `CPU_WRITE_OFTEN | CPU_READ_RARELY |
+  COMPOSER_OVERLAY | GPU_SAMPLED_IMAGE` (`lent::usage_for`), public R8G8B8A8 only, same budget.
+  Before it, pong's virgl window was promoted but copied (`kind=shm`, 2.26 ms of host work per
+  frame, 28 % of a core at 89 fps for 519x275). What stays copied is virgl's own read-back of
+  the render server's frame into the app. On pong: `posts=1083 lent=953 pattern=ok`, host 1.47 ms
+  per frame lent; whole-pipeline CPU 69.8 % lent vs 71.3 % copied (ADR 0061).
+- **Mali and other non-Adreno GPUs:** the first choice there is `virgl-angle`, so a Mali tester
+  proves lending by running the benchmark (it checks the virgl profiles, below). The vulkan-wrapper
+  plan below is kept, behind that. The **Phone's Vulkan** profile is a Mesa wrapper
+  (`vulkan-wrapper-android`, today termux-desktop's 25.0.0-3 build); the plan is a tlstore build
+  on the add-on's Mesa that takes lent buffers as `AHardwareBuffer`s, which needs the host to send
+  the hardware buffer itself. Checked only by a tester's phone: there is no Mali device here.
+- **Firefox on virgl draws in software:** `X11VirglBrokenApps` (beside the per-app "Draw in software"
+  decision in `X11LinuxAppRunner.appGraphics`) sends `firefox`, `firefox-esr` and `org.mozilla.firefox`
+  to the software profile whenever their resolved profile is `virgl` or `virgl-angle`, on both
+  displays; WebRender draws black and white tiles on virgl (pong, Adreno 730, stock Mesa too). The
+  user's stored list is untouched, so dropping the entry is the whole fix. `launcherctl x11 gpu
+  --wayland-env` is unaffected.
+- **Never lent:** software (llvmpipe), X11 apps through Xwayland, and any
+  app with `TL_NO_HOST_BUFFERS=1`.
+- **Lent but still copied** (read through the lock: `Wl.copy` in a trace, not `Wl.postLent`): a
+  window off its layer or moving, one with popups, frames over the window's size limit, a tree
+  whose top surface is not a lent buffer filling the window, and every window below Android 12.
+  A shadowed buffer (GTK's margins) or a lent surface that fills the window inside a larger tree
+  is shown with a crop and no copy. Opacity is asked of the shown rectangle, corners allowed
+  ([ADR 0062](../adr/0062-windows-with-shadows-rounded-corners-or-a-content-subsurface-stand-on-their-own-layers.md)):
+  a window whose region leaves only its rounded corners clear stands on its layer where the
+  corner mask paints them over; one that leaves more (or no region on an alpha buffer) is never
+  promoted (`layer: window N not promoted: opaque` or `clearCorners`), so its lent frames are
+  still copied; `tl-gl-check` sets an opaque region for that reason. Firefox 162
+  (`MOZ_ENABLE_WAYLAND=1`, Adreno driver env, test add-on) gets lent buffers (1038x550) in a
+  subsurface over a shm frame; its WebRender surface now covers the window, so it is shown as it
+  is (`posts_lent` rises) when promoted and no popup is open. Owed on a phone.
+- **The per-phone check** (benchmark, Windows route only; needs `tl-gl-check`, in the add-on build after +tl.4, found by the file being there):
+  `lent_pass` runs `lent_check` for each of `turnip-zink`, `virgl`, `virgl-angle` that is
+  available and ran ok in its windows (starting the virgl render server as `windowed_pass`
+  does); for each it runs `$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check --seconds 14` with exactly the env
+  `launcherctl x11 gpu --wayland-env <profile>` gives (overlay included), waits for the window to
+  be promoted, then asks the host (`launcherctl x11 gpu --lent-check`) up to three times, 6, 9 and
+  12 s in. Pass: `lent >= 60`, `lent * 2 >= posts` and `pattern=ok`. It does not use the score rule
+  of `window_fails`. A pass writes `battery<TAB><profile><TAB>proven` to the results file, one line per proven profile; the
+  page reads it (`Results.provenForBattery`) and marks the row. It is skipped, not failed, below
+  Android 12, with the debug view-only switch on, or without the add-on's test program
+  (`launcherctl x11 gpu --lent-ready` says which). By hand, with a window showing:
+  `eval "$(launcherctl x11 gpu --wayland-env turnip-zink)"; $PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check --seconds 20 &`
+  then `launcherctl x11 gpu --lent-check` prints `posts=N lent=M pattern=ok|bad:WHY`
+  (`window=none` with no such window, `unavailable` with no host). The host counts `posts_lent`
+  where `post_lent` succeeds and reads the frame on show through the lock like the debug dump; its
+  answer comes through a file, since the host's binder is one-way (`ILinuxWindowsDebug.lentCheck`).
+  Mali: the same mark is read per profile id, so a later proof for `vulkan-wrapper` writes its own
+  `battery` line.
+- The Mali plan also needs the launcher to give **Phone's Vulkan** apps the add-on overlay and
+  `LIBGL_KOPPER_DRI2=1`, which today only `turnip-zink` gets (`waylandAppEnv`, `gpuEnv`).
+- Owed on a phone: the home-screen check after a Graphics page benchmark (the page benchmark under Wayland Display runs on the home screen as one run: `GraphicsBenchmarkOnHome` goes home, starts the job with `--on-home` and keeps `tl-bench-home-front` / `tl-bench-home-left` in `$TMPDIR`; the script waits for the first before the window test, and a run that finds the second drops its window and less-battery results, keeps the earlier ones (`CARRY`: window columns, proofs of ways that worked in a window, no way that failed there is chosen) and says so; `--lent-only` skips a way whose last window run failed) end to end (a window shown during it, the mark on
+  the page); an app opened from the drawer (which gets `MESA_VK_WSI_DEBUG=sw`) arriving
+  lent; Firefox (WebRender on Zink) on the lent path.
 
 ## Things that start late
 

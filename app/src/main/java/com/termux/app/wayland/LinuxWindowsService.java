@@ -57,9 +57,13 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         int[] layer;
         /** The posted pixels are all opaque, as last told; false until told. */
         boolean opaque;
+        /** The corner squares it leaves see-through, view px, as last told; 0 until told. */
+        int clearCorner;
         /** The solid colours of the first and last row, as last told (0 for none), for replay. */
         int edgeTop;
         int edgeBottom;
+        /** The pointer icon the app last asked for (a {@code PointerIcon.TYPE_*}), for replay. */
+        int pointerIcon = android.view.PointerIcon.TYPE_ARROW;
     }
 
     private interface Call {
@@ -146,6 +150,18 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             if (mRunning) WaylandHost.nativeSetSurface(id, surface, token);
             // Native holds its own reference to the window now.
             if (surface != null) surface.release();
+        }
+
+        @Override
+        public void setLayer(long id, Surface surface, int token) {
+            if (mRunning) WaylandHost.nativeSetLayer(id, surface, token);
+            // Native holds its own reference to the window now.
+            if (surface != null) surface.release();
+        }
+
+        @Override
+        public void useView(long id) {
+            if (mRunning) WaylandHost.nativeUseView(id);
         }
 
         @Override
@@ -286,6 +302,17 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             }
             if (mLoaded && mRunning) WaylandHost.nativeDumpWindow(id, checked);
         }
+
+        @Override
+        public void lentCheck(String appId, String path) {
+            File dataDir = getFilesDir().getParentFile();
+            String checked = dataDir == null ? null : dumpPathInside(dataDir.getPath(), path);
+            if (checked == null || appId == null) {
+                Log.w(LOG_TAG, "lent check: refused path outside the app's data directory: " + path);
+                return;
+            }
+            if (mLoaded && mRunning) WaylandHost.nativeLentCheck(appId, checked);
+        }
     };
 
     /**
@@ -423,10 +450,16 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         mWindows.clear();
     }
 
-    /** The last listener died: detach every Surface, so the host stops drawing into dead queues. */
+    /**
+     * The last listener died: detach every Surface and let every layer go, so the host stops
+     * drawing into dead queues and gives back the layers' buffers.
+     */
     private void detachIfNobodyListens() {
         if (!mRunning || mCallbacks.getRegisteredCallbackCount() > 0) return;
-        for (int i = 0; i < mWindows.size(); i++) WaylandHost.nativeSetSurface(mWindows.keyAt(i), null, 0);
+        for (int i = 0; i < mWindows.size(); i++) {
+            WaylandHost.nativeSetLayer(mWindows.keyAt(i), null, 0);
+            WaylandHost.nativeSetSurface(mWindows.keyAt(i), null, 0);
+        }
     }
 
     private void setState(int state, String message) {
@@ -454,8 +487,10 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
                     callback.onWindowLayer(id, l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
                 }
                 if (w.note != null) callback.onWindowNote(id, w.note);
+                if (w.clearCorner != 0) callback.onWindowClearCorner(id, w.clearCorner);
                 if (w.opaque) callback.onWindowOpaque(id, true);
                 if (w.edgeTop != 0 || w.edgeBottom != 0) callback.onWindowEdgeRows(id, w.edgeTop, w.edgeBottom);
+                if (w.pointerIcon != android.view.PointerIcon.TYPE_ARROW) callback.onPointerIcon(id, w.pointerIcon);
             }
             LongSparseArray<LinuxAppChildren.Child> live = mChildren.live();
             for (int i = 0; i < live.size(); i++) {
@@ -572,11 +607,31 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     }
 
     @Override
+    public void onLayerBytes(long id, long bytes) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onLayerBytes(id, bytes));
+    }
+
+    @Override
+    public void onLayerLost(long id) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onLayerLost(id));
+    }
+
+    @Override
     public void onWindowOpaque(long id, boolean opaque) {
         Window w = mWindows.get(id);
         if (!mRunning || w == null) return;
         w.opaque = opaque;
         broadcast(cb -> cb.onWindowOpaque(id, opaque));
+    }
+
+    @Override
+    public void onWindowClearCorner(long id, int px) {
+        Window w = mWindows.get(id);
+        if (!mRunning || w == null) return;
+        w.clearCorner = px;
+        broadcast(cb -> cb.onWindowClearCorner(id, px));
     }
 
     @Override
@@ -586,6 +641,14 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         w.edgeTop = top;
         w.edgeBottom = bottom;
         broadcast(cb -> cb.onWindowEdgeRows(id, top, bottom));
+    }
+
+    @Override
+    public void onPointerIcon(long id, int icon) {
+        Window w = mWindows.get(id);
+        if (!mRunning || w == null) return;
+        w.pointerIcon = icon;
+        broadcast(cb -> cb.onPointerIcon(id, icon));
     }
 
     @Override

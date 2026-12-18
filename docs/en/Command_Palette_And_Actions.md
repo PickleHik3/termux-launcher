@@ -121,6 +121,7 @@ default); the rest take no arguments.
 | `pane.height_decrease` | Decrease pane height ¹ | `leader+Shift+-` |
 | `pane.size_next` | Next pane size ¹ | `leader+R` |
 | `pane.size_previous` | Previous pane size ¹ | `leader+Shift+R` |
+| `pane.fit` | Fit panes ¹ |  |
 | `pane.maximise` | Maximise pane ¹ | `leader+Shift+F` |
 | `pane.fullscreen` | Full screen ¹ | `leader+F` |
 | `pane.float` | Float pane ¹ | `leader+V` |

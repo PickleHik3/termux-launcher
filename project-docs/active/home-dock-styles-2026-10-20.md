@@ -1,5 +1,7 @@
 # Home dock styles
 
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
+
 > **2026-10-21:** changed by [`chrome-unification-2026-10-21.md`](chrome-unification-2026-10-21.md) (ADR 0009): the dock and its design are shared by both halves, Prompt line and Taskbar become the Search field and Drawer tile toggles, the run strip goes, and the designs are #1 Tray, #2 Beads, #3 Strip.
 
 Home is a conventional launcher with no launcher status bar (ADR 0008), so its dock is where the

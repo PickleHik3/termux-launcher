@@ -464,7 +464,6 @@ public final class StackScene {
     }
     private static final int HOST_VIEW = RestCards.StackView.HOST.ordinal();
     private static final int DOCK_CARD = RestCards.CardId.DOCK.ordinal();
-    private static final int PEEK_CARD = RestCards.CardId.PEEK.ordinal();
 
     /**
      * The cards of the two rests paired by id (ADR 0032 sections 3 and 5): a card both ends draw
@@ -539,7 +538,7 @@ public final class StackScene {
                 out.cardCoverPx[v] = cover;
             }
             int nearCard = near.cardOn[v];
-            if (out.slabView == StackEnd.NO_CARD && (nearCard == DOCK_CARD || nearCard == PEEK_CARD))
+            if (out.slabView == StackEnd.NO_CARD && nearCard == DOCK_CARD)
                 out.slabView = v;
         }
     }

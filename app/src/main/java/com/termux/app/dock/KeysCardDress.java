@@ -193,7 +193,6 @@ public final class KeysCardDress {
         boolean show = state != null && card != null && DockSurface.shelfShown(
             mBackdrop.paramsValid(), mHost.dockRows().surfaceShown(), state.keyboardShown, true,
             mDock.keysCardSlabSpec().contactShadow);
-        shelf.setBeads(null);
         shelf.follow(show ? card : null);
     }
 

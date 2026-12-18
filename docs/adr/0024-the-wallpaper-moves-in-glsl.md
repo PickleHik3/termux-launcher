@@ -6,7 +6,6 @@ amends: live-wallpapers-2026-11-05 decisions 2-4 (first-party AGSL scenes, pure 
 
 # The wallpaper moves in GLSL, fed by the user
 
-Spec: [`project-docs/active/shader-video-wallpapers-2026-11-09.md`](../../project-docs/active/shader-video-wallpapers-2026-11-09.md).
 
 On 2026-11-09 the developer replaced the first-party AGSL Live scenes. AGSL is pinned at GLSL
 ES 1.0 (no derivatives, bit operations, dynamic loops, preprocessor, cubemaps or feedback), which

@@ -35,8 +35,22 @@ public final class PaneLook {
         /** Whether the titlebar sits at the panes' bottom edge rather than the top. */
         default boolean titleBarAtBottom() { return false; }
 
+        /** Whether no pane wears a title bar (Title bar position Off). */
+        default boolean titleBarOff() { return false; }
+
+        /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
+        default boolean frameSinglePane() { return true; }
+
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
+
+        /**
+         * The ink for a Float's title bar standing at {@code screenRect}: a Float is raised and its
+         * glass clear, so its words follow what shows through; {@code themeInk} by default.
+         */
+        default int floatTitleInk(@NonNull android.graphics.Rect screenRect, int themeInk) {
+            return themeInk;
+        }
 
         /** The Panes glass's Blur in dp (Blur of the Trmx look); 0 is none. */
         default int glassBlurDp() { return 0; }
@@ -112,10 +126,11 @@ public final class PaneLook {
         /** The app id of Linux window {@code linuxId}; empty while unknown. */
         @NonNull String appIdOf(long linuxId);
 
-        /** What the other panes do when the keyboard opens (#487): fold into tabs unless set. */
+        /** Fold panes into tabs or not (#487): the switch's default, off, unless set. */
         @NonNull
         default com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
-            return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
+            return com.termux.app.tiling.KeyboardFold.Mode.of(com.termux.shared.termux.settings.preferences
+                .TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS);
         }
     }
 
@@ -143,7 +158,8 @@ public final class PaneLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration();
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + "/" + look.floorGeneration();
     }
 
     public static int clampOpacity(int percent) {
@@ -224,9 +240,28 @@ public final class PaneLook {
             @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
             @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, int blurDp,
             int opacityPercent, int tintAmountPercent) {
-        return groundSpec(element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent),
-            blurDp, opacityPercent);
+        return trmxGroundSpec(element, radiusPx, fancier, true, blurDp, opacityPercent, tintAmountPercent);
     }
+
+    /**
+     * As {@link #trmxGroundSpec(com.termux.app.chrome.ElementGlass, float, com.termux.app.chrome.GlassRefraction.Look, int, int, int)};
+     * not {@code bent}, every edge is a seam (a bare window's glass runs on past the screen's sides
+     * and the bars), so the light model draws no edge along any of them.
+     */
+    @NonNull
+    public static com.termux.app.chrome.GlassStack.Spec trmxGroundSpec(
+            @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
+            @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, boolean bent, int blurDp,
+            int opacityPercent, int tintAmountPercent) {
+        com.termux.app.chrome.GlassStack.Spec spec = groundSpec(
+            element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent), blurDp, opacityPercent);
+        return bent ? spec : spec.withSeams(EDGELESS_SEAMS);
+    }
+
+    /** Every edge a seam: a bare window's glass ({@link #trmxGroundSpec}). */
+    static final int EDGELESS_SEAMS = com.termux.app.chrome.GlassRefraction.SEAM_LEFT
+        | com.termux.app.chrome.GlassRefraction.SEAM_TOP | com.termux.app.chrome.GlassRefraction.SEAM_RIGHT
+        | com.termux.app.chrome.GlassRefraction.SEAM_BOTTOM;
 
     /**
      * {@code background} moved by what the Tint adds: {@code full} less {@code zero} per channel

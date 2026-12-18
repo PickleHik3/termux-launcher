@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** The Layout tab's table: sections under headings, a fold, a search, one fixed grid. */
+/** The Layout tab's table: a chip per section, one section at a time, a search across all, one fixed grid. */
 public class DockShelfTest {
 
     /** Tiles flow left to right and wrap; a heading takes a row of its own. */
@@ -44,32 +44,48 @@ public class DockShelfTest {
         in("MULTIPLEXER", "action:pane.close_focused", "Close pane"), in("EXTRA_KEYS", "key:esc", "Esc"));
 
     @Test
-    public void everySectionStandsUnderItsHeadingInTheCataloguesOrder() {
-        assertEquals(Arrays.asList("# ITEMS", "block:apps", "# MULTIPLEXER", "action:pane.new",
-            "action:pane.close_focused", "# EXTRA_KEYS", "key:esc"),
-            lines(DockShelf.cells(TABLE, item -> true, "", Collections.<String>emptySet())));
+    public void theChipsAreTheSectionsInTheCataloguesOrderLessAnyLeftEmpty() {
+        assertEquals(Arrays.asList("ITEMS", "MULTIPLEXER", "EXTRA_KEYS"), DockShelf.sections(TABLE, item -> true));
+        assertEquals(Arrays.asList("ITEMS", "MULTIPLEXER"),
+            DockShelf.sections(TABLE, item -> !item.key.equals("key:esc")));
     }
 
     @Test
-    public void aFoldedSectionKeepsItsHeadingAlone() {
-        assertEquals(Arrays.asList("# ITEMS", "block:apps", "# MULTIPLEXER", "# EXTRA_KEYS", "key:esc"),
-            lines(DockShelf.cells(TABLE, item -> true, null, Collections.singleton("MULTIPLEXER"))));
+    public void theChosenSectionIsTheKeptOneOrElseTheFirst() {
+        List<String> sections = Arrays.asList("ITEMS", "LAUNCHER", "MULTIPLEXER");
+        assertEquals("LAUNCHER", DockShelf.shown(sections, "LAUNCHER"));
+        assertEquals("ITEMS", DockShelf.shown(sections, null));
+        assertEquals("a kept section the table no longer offers", "ITEMS", DockShelf.shown(sections, "MACRO"));
+        assertEquals(null, DockShelf.shown(Collections.<String>emptyList(), "ITEMS"));
     }
 
     @Test
-    public void aSearchLooksInsideAFoldAndDropsAnEmptySectionsHeading() {
+    public void onlyTheChosenSectionsTilesStandAndNoHeading() {
+        assertEquals(Arrays.asList("action:pane.new", "action:pane.close_focused"),
+            lines(DockShelf.cells(TABLE, item -> true, "", "MULTIPLEXER")));
+        assertEquals(Arrays.asList("block:apps"), lines(DockShelf.cells(TABLE, item -> true, null, "ITEMS")));
+    }
+
+    @Test
+    public void aSearchLooksInEverySectionUnderItsHeadingAndDropsAnEmptySectionsHeading() {
         assertEquals(Arrays.asList("# MULTIPLEXER", "action:pane.new", "action:pane.close_focused"),
-            lines(DockShelf.cells(TABLE, item -> true, "pane", Collections.singleton("MULTIPLEXER"))));
+            lines(DockShelf.cells(TABLE, item -> true, "pane", "ITEMS")));
         assertEquals("by what it sends too", Arrays.asList("# EXTRA_KEYS", "key:esc"),
-            lines(DockShelf.cells(TABLE, item -> true, "esc", Collections.<String>emptySet())));
-        assertTrue(DockShelf.cells(TABLE, item -> true, "nothing here", Collections.<String>emptySet()).isEmpty());
+            lines(DockShelf.cells(TABLE, item -> true, "esc", "ITEMS")));
+        assertTrue(DockShelf.cells(TABLE, item -> true, "nothing here", "ITEMS").isEmpty());
     }
 
     @Test
-    public void whatTheDockRefusesIsNotOfferedAndASectionLeftEmptyHasNoHeading() {
-        assertEquals(Arrays.asList("# ITEMS", "block:apps", "# MULTIPLEXER", "action:pane.new",
-            "action:pane.close_focused"),
-            lines(DockShelf.cells(TABLE, item -> !item.key.equals("key:esc"), "", Collections.<String>emptySet())));
+    public void whatTheDockRefusesIsNotOffered() {
+        assertEquals(Arrays.asList("action:pane.new"),
+            lines(DockShelf.cells(TABLE, item -> !item.key.equals("action:pane.close_focused"), "", "MULTIPLEXER")));
+    }
+
+    @Test
+    public void anEntryWithNoSectionStandsWhicheverIsChosen() {
+        List<AddItem> table = Arrays.asList(in(null, "app:x", "X"), in("ITEMS", "block:apps", "Pinned apps"));
+        assertEquals(Arrays.asList("app:x"), lines(DockShelf.cells(table, item -> true, "", "MULTIPLEXER")));
+        assertEquals(Arrays.asList("ITEMS"), DockShelf.sections(table, item -> true));
     }
 
     /** Four tiles and the three gaps between them share the width. */

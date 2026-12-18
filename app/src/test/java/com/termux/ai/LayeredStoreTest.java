@@ -39,12 +39,6 @@ public class LayeredStoreTest {
         return dir;
     }
 
-    @Test
-    public void aLayeredPhotoLivesBesideTheShadersInItsOwnFolder() {
-        File dir = LayeredStore.dir(context, "lab1");
-        assertEquals(new File(new File(new File(context.getFilesDir(), "wallpaper"), "layered"), "lab1"), dir);
-    }
-
     @Test(expected = IllegalArgumentException.class)
     public void anUnsafeIdIsRefused() {
         LayeredStore.dir(context, "../x");
@@ -200,12 +194,6 @@ public class LayeredStoreTest {
         assertTrue(back.tilt);
         assertEquals("u2net", back.model);
         assertFalse(LayeredStore.writeTilt(folder("tilt2"), true));
-    }
-
-    @Test
-    public void thePlainPhotoKindsPictureIsNotInThisStore() {
-        assertNotEquals(LayeredStore.root(context), new File(context.getFilesDir(), "managed-wallpaper"));
-        assertFalse(LayeredStore.root(context).getPath().contains("managed-wallpaper"));
     }
 
     /** A new make changes the lock screen only when the user turns it on (decided 2026-12-10). */

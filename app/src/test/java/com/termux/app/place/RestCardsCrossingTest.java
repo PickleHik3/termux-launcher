@@ -81,74 +81,20 @@ public class RestCardsCrossingTest {
         "(b) CONTAINER TOP DOCKED GLASS_TRAY HOME->TERMINAL",
         // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (GLASS_TRAY) up=false/false [0.0,1419.0 - 1080.0,2412.0] -> [0.0,1493.0 - 1080.0,2412.0]
         "(b) CONTAINER TOP DOCKED GLASS_TRAY TERMINAL->HOME",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (LENS_BEADS) up=false/false [0.0,1493.0 - 1080.0,2412.0] -> [0.0,1419.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED LENS_BEADS HOME->TERMINAL",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (LENS_BEADS) up=false/false [0.0,1419.0 - 1080.0,2412.0] -> [0.0,1493.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED LENS_BEADS TERMINAL->HOME",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (PEEK_GLASS) up=false/false [0.0,1493.0 - 1080.0,2412.0] -> [0.0,1419.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED PEEK_GLASS HOME->TERMINAL",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (PEEK_GLASS) up=false/false [0.0,1419.0 - 1080.0,2412.0] -> [0.0,1493.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED PEEK_GLASS TERMINAL->HOME",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (WALL_STRIP) up=false/false [0.0,1493.0 - 1080.0,2412.0] -> [0.0,1419.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED WALL_STRIP HOME->TERMINAL",
-        // the Terminal's stack is taller than Home's (bottom status band, rows), so the container's top moves. Fixtures: status bar at the bottom. e.g. status bar at the bottom (WALL_STRIP) up=false/false [0.0,1419.0 - 1080.0,2412.0] -> [0.0,1493.0 - 1080.0,2412.0]
-        "(b) CONTAINER TOP DOCKED WALL_STRIP TERMINAL->HOME",
         // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (GLASS_TRAY) up=false/false [0.0,1479.0 - 1080.0,2396.0] -> [0.0,1468.0 - 1080.0,2396.0]
         "(b) CONTAINER TOP FLOATING GLASS_TRAY HOME->TERMINAL",
         // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (GLASS_TRAY) up=false/false [0.0,1468.0 - 1080.0,2396.0] -> [0.0,1479.0 - 1080.0,2396.0]
         "(b) CONTAINER TOP FLOATING GLASS_TRAY TERMINAL->HOME",
-        // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (LENS_BEADS) up=false/false [0.0,1479.0 - 1080.0,2396.0] -> [0.0,1468.0 - 1080.0,2396.0]
-        "(b) CONTAINER TOP FLOATING LENS_BEADS HOME->TERMINAL",
-        // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (LENS_BEADS) up=false/false [0.0,1468.0 - 1080.0,2396.0] -> [0.0,1479.0 - 1080.0,2396.0]
-        "(b) CONTAINER TOP FLOATING LENS_BEADS TERMINAL->HOME",
-        // the Terminal's stack and Home's differ in height, so the container's top moves (the Peek design's bottom step no longer hides it). Fixtures: floating keyboard, pong, pong with a foot, split keyboard, split pane, status bar at the bottom. e.g. pong (PEEK_GLASS) up=false/false [0.0,1479.0 - 1080.0,2396.0] -> [0.0,1468.0 - 1080.0,2396.0]
-        "(b) CONTAINER TOP FLOATING PEEK_GLASS HOME->TERMINAL",
-        // the Terminal's stack and Home's differ in height, so the container's top moves (the Peek design's bottom step no longer hides it). Fixtures: floating keyboard, pong, pong with a foot, split keyboard, split pane, status bar at the bottom. e.g. pong (PEEK_GLASS) up=false/false [0.0,1468.0 - 1080.0,2396.0] -> [0.0,1479.0 - 1080.0,2396.0]
-        "(b) CONTAINER TOP FLOATING PEEK_GLASS TERMINAL->HOME",
-        // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (WALL_STRIP) up=false/false [0.0,1479.0 - 1080.0,2396.0] -> [0.0,1468.0 - 1080.0,2396.0]
-        "(b) CONTAINER TOP FLOATING WALL_STRIP HOME->TERMINAL",
-        // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (WALL_STRIP) up=false/false [0.0,1468.0 - 1080.0,2396.0] -> [0.0,1479.0 - 1080.0,2396.0]
-        "(b) CONTAINER TOP FLOATING WALL_STRIP TERMINAL->HOME",
         // The shape model parts a split keyboard into two halves 0.4 of the width each, so the extra-keys row's bottom over the parting is a rim, while the keyboard's one host across both halves joins it. Fixtures: split keyboard. e.g. split keyboard (GLASS_TRAY) up=true [0.0,1493.0 - 1080.0,1591.0] RIM | [0.0,1591.0 - 1080.0,2261.0] JOIN
         "(c) DOCK/KEYBOARD EDGES DOCKED GLASS_TRAY TERMINAL",
-        // The shape model parts a split keyboard into two halves 0.4 of the width each, so the extra-keys row's bottom over the parting is a rim, while the keyboard's one host across both halves joins it. Fixtures: split keyboard. e.g. split keyboard (LENS_BEADS) up=true [0.0,1493.0 - 1080.0,1591.0] RIM | [0.0,1591.0 - 1080.0,2261.0] JOIN
-        "(c) DOCK/KEYBOARD EDGES DOCKED LENS_BEADS TERMINAL",
-        // The shape model parts a split keyboard into two halves 0.4 of the width each, so the extra-keys row's bottom over the parting is a rim, while the keyboard's one host across both halves joins it. Fixtures: split keyboard. e.g. split keyboard (PEEK_GLASS) up=true [0.0,1493.0 - 1080.0,1591.0] RIM | [0.0,1591.0 - 1080.0,2261.0] JOIN
-        "(c) DOCK/KEYBOARD EDGES DOCKED PEEK_GLASS TERMINAL",
-        // The shape model parts a split keyboard into two halves 0.4 of the width each, so the extra-keys row's bottom over the parting is a rim, while the keyboard's one host across both halves joins it. Fixtures: split keyboard. e.g. split keyboard (WALL_STRIP) up=true [0.0,1493.0 - 1080.0,1591.0] RIM | [0.0,1591.0 - 1080.0,2261.0] JOIN
-        "(c) DOCK/KEYBOARD EDGES DOCKED WALL_STRIP TERMINAL",
         // The floating-form keyboard parked at the bottom of its room lies over the bands under the keyboard: an overlay card, not a row, whose rim meets their sheet's join. Fixtures: floating keyboard. e.g. floating keyboard (GLASS_TRAY) up=true [54.0,1742.0 - 1026.0,2412.0] RIM | [0.0,2261.0 - 1080.0,2412.0] JOIN
         "(c) KEYBOARD/UNDER EDGES DOCKED GLASS_TRAY TERMINAL",
-        // The floating-form keyboard parked at the bottom of its room lies over the bands under the keyboard: an overlay card, not a row, whose rim meets their sheet's join. Fixtures: floating keyboard. e.g. floating keyboard (LENS_BEADS) up=true [54.0,1742.0 - 1026.0,2412.0] RIM | [0.0,2261.0 - 1080.0,2412.0] JOIN
-        "(c) KEYBOARD/UNDER EDGES DOCKED LENS_BEADS TERMINAL",
-        // The floating-form keyboard parked at the bottom of its room lies over the bands under the keyboard: an overlay card, not a row, whose rim meets their sheet's join. Fixtures: floating keyboard. e.g. floating keyboard (PEEK_GLASS) up=true [54.0,1742.0 - 1026.0,2412.0] RIM | [0.0,2261.0 - 1080.0,2412.0] JOIN
-        "(c) KEYBOARD/UNDER EDGES DOCKED PEEK_GLASS TERMINAL",
-        // The floating-form keyboard parked at the bottom of its room lies over the bands under the keyboard: an overlay card, not a row, whose rim meets their sheet's join. Fixtures: floating keyboard. e.g. floating keyboard (WALL_STRIP) up=true [54.0,1742.0 - 1026.0,2412.0] RIM | [0.0,2261.0 - 1080.0,2412.0] JOIN
-        "(c) KEYBOARD/UNDER EDGES DOCKED WALL_STRIP TERMINAL",
         // The rows view with the A-Z row on both sides' docks lays Home's apps and A-Z rows (219, its apps band the page ticks taller) under the Terminal's extra keys in their lane: 317, taller than either side's own rows (Home 219, the Terminal 291). Fixtures: a-z on the dock. e.g. a-z on the dock (GLASS_TRAY) front HOME band 317 home 219 terminal 291
         "(rows) BAND GLASS_TRAY front HOME",
-        // The rows view with the A-Z row on both sides' docks lays Home's apps and A-Z rows (219, its apps band the page ticks taller) under the Terminal's extra keys in their lane: 317, taller than either side's own rows (Home 219, the Terminal 291). Fixtures: a-z on the dock. e.g. a-z on the dock (LENS_BEADS) front HOME band 317 home 219 terminal 291
-        "(rows) BAND LENS_BEADS front HOME",
-        // The rows view with the A-Z row on both sides' docks lays Home's apps and A-Z rows (219, its apps band the page ticks taller) under the Terminal's extra keys in their lane: 317, taller than either side's own rows (Home 219, the Terminal 291). Fixtures: a-z on the dock. e.g. a-z on the dock (PEEK_GLASS) front HOME band 317 home 219 terminal 291
-        "(rows) BAND PEEK_GLASS front HOME",
-        // The rows view with the A-Z row on both sides' docks lays Home's apps and A-Z rows (219, its apps band the page ticks taller) under the Terminal's extra keys in their lane: 317, taller than either side's own rows (Home 219, the Terminal 291). Fixtures: a-z on the dock. e.g. a-z on the dock (WALL_STRIP) front HOME band 317 home 219 terminal 291
-        "(rows) BAND WALL_STRIP front HOME",
         // Where the Terminal's keyboard is up on the Terminal's host (the unified Docked glass) the host wears the foot with the container undrawn, while Home's keyboard-down host wears it with the container drawn the keyboard's height lower: one foot view would be laid out at two rects (tl16 1667..1730 vs 2337..2400) and a crossing between them moves the container under it, so each host keeps its own foot there (#307). Fixtures: tl16 with a foot, Terminal keyboard up.
         "(g) FOOT OWNERS HOST/TERMINAL_HOST DOCKED GLASS_TRAY HOME->TERMINAL",
-        // As above: the Terminal's unified keyboard-up host and Home's keyboard-down host lay a foot out at two rects. Fixtures: tl16 with a foot, Terminal keyboard up.
-        "(g) FOOT OWNERS HOST/TERMINAL_HOST DOCKED LENS_BEADS HOME->TERMINAL",
         // As above. Fixtures: tl16 with a foot, Terminal keyboard up.
-        "(g) FOOT OWNERS HOST/TERMINAL_HOST DOCKED WALL_STRIP HOME->TERMINAL",
-        // As above. Fixtures: tl16 with a foot, Terminal keyboard up.
-        "(g) FOOT OWNERS TERMINAL_HOST/HOST DOCKED GLASS_TRAY TERMINAL->HOME",
-        // As above. Fixtures: tl16 with a foot, Terminal keyboard up.
-        "(g) FOOT OWNERS TERMINAL_HOST/HOST DOCKED LENS_BEADS TERMINAL->HOME",
-        // As above. Fixtures: tl16 with a foot, Terminal keyboard up.
-        "(g) FOOT OWNERS TERMINAL_HOST/HOST DOCKED WALL_STRIP TERMINAL->HOME",
-        // Home's Peek card wears no foot, so with Home's keyboard up the keyboard wears it, at the rect the Terminal's host's foot stands at: two owners. The foot's own view (#307) takes the hosts' feet only; the keyboard's foot is the keyboard's material and stays the keyboard's. Fixtures: pong with a foot, tl16 with a foot, floating keyboard with a foot.
-        "(g) FOOT OWNERS KEYBOARD_COLUMN/TERMINAL_HOST DOCKED PEEK_GLASS HOME->TERMINAL",
-        // Home's Peek card wears no foot, so with Home's keyboard up the keyboard wears it, at the rect the Terminal's host's foot stands at: two owners. The foot's own view (#307) takes the hosts' feet only; the keyboard's foot is the keyboard's material and stays the keyboard's. Fixtures: pong with a foot, tl16 with a foot, floating keyboard with a foot.
-        "(g) FOOT OWNERS TERMINAL_HOST/KEYBOARD_COLUMN DOCKED PEEK_GLASS TERMINAL->HOME"));
+        "(g) FOOT OWNERS TERMINAL_HOST/HOST DOCKED GLASS_TRAY TERMINAL->HOME"));
 
     private static final PageRef[][] PAIRS = {
         {PageRef.HOME, PageRef.TERMINAL},
@@ -278,9 +224,6 @@ public class RestCardsCrossingTest {
                 StackScene.homeShare(pair[0].isHome(), pair[1].isHome(), 0f), 0f);
             assertEquals(at + " home share at 1", pair[1].isHome() ? 1f : 0f,
                 StackScene.homeShare(pair[0].isHome(), pair[1].isHome(), 1f), 0f);
-            // A Peek card is Home's: on the Terminal only as Home's own, on the one host (#305).
-            if (a.card(CardId.PEEK) != null) assertTrue(at, pair[0].isHome() || !a.apart());
-            if (b.card(CardId.PEEK) != null) assertTrue(at, pair[1].isHome() || !b.apart());
             String tail = " " + style(floating) + " " + f.homeDesign + " " + name(pair[0]) + "->"
                 + name(pair[1]);
             StackScene.Frame rest = new StackScene.Frame();

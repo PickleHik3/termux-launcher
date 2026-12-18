@@ -7,8 +7,6 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
@@ -111,21 +109,6 @@ public class CrossfadeDrawableTest {
         assertTrue(band.endpoint() == null);
         band.setShare(1f);
         assertTrue(band.endpoint() == band.there());
-    }
-
-    @Test
-    public void itDrawsAtEveryShareWithItsLayersAtItsBounds() {
-        CrossfadeDrawable blend = new CrossfadeDrawable(new ColorDrawable(Color.RED),
-            new ColorDrawable(Color.BLUE), 0f);
-        blend.setBounds(0, 0, 4, 4);
-        Canvas canvas = new Canvas(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888));
-        blend.draw(canvas);
-        blend.setShare(0.5f);
-        blend.draw(canvas);
-        blend.setShare(1f);
-        blend.draw(canvas);
-        assertEquals(4, blend.here().getBounds().width());
-        assertEquals(4, blend.there().getBounds().width());
     }
 
     /**

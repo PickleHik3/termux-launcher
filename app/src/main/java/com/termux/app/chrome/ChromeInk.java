@@ -442,7 +442,7 @@ public final class ChromeInk {
     @ColorInt
     private int bandDim(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         if (dimHidden(glassFor(band))) return Color.TRANSPARENT;
-        return mProbing ? mProbeGround : dimUnder(rootRect);
+        return mProbing ? mProbeGround : dimUnder(band, rootRect);
     }
 
     /** A probe runs ({@link #probeOnGlass}): the ground is {@link #mProbeGround}, no vote counts. */
@@ -1136,6 +1136,10 @@ public final class ChromeInk {
 
     /** Windows remembered at once: a split, a resize or the keyboard each make a rect; the eldest goes. */
     static final int MAX_WINDOW_ANSWERS = 8;
+    /** Raised cards remembered at once ({@link #raisedInk}): the few that can be open together. */
+    static final int MAX_RAISED_ANSWERS = 8;
+    @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mRaised =
+        new java.util.LinkedHashMap<>(MAX_RAISED_ANSWERS, 0.75f, true);
 
     /** Each window's wallpaper by its rect, apart from the widgets' so a window never evicts a widget. */
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWindows =
@@ -1272,6 +1276,61 @@ public final class ChromeInk {
         WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
         if (!answer.sampled) return Color.TRANSPARENT;
         return OnGlass.backdrop(answer.wallpaper, windowDimUnder(rootRect), Color.TRANSPARENT);
+    }
+
+    /**
+     * The ink for text on raised glass whose card stands at {@code screenRect} (a popup, the
+     * palette, a card, a Float's title bar), as the Dock's ink is chosen: {@code themeInk} where it
+     * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there
+     * under its own tint at {@code opacity}), held to the user's Contrast. No ground is mixed in:
+     * a framed card stands on the stored frame and lays none, a popup's glass has none, and a
+     * Float is a hole in the Workspace tint. The wallpaper is read through the legibility
+     * scope (the whole picture's unless Adaptive legibility is on, then the rect's own) and
+     * remembered per rect beside the windows' answers. {@code themeInk} while nothing can be read.
+     */
+    @ColorInt
+    public int raisedInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
+                         @ColorInt int themeInk) {
+        int face = raisedFace(screenRect, opacity, tintBase);
+        if (Color.alpha(face) == 0) return themeInk;
+        return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /**
+     * The ink for text on a popup at {@code screenRect} (a menu, a card off the status bar): as
+     * {@link #raisedInk}, but a popup's glass shows what is beneath it, Home's band ground and the
+     * Workspace tint included, so its face is measured over the ground as drawn there: none over a
+     * window, which is a hole in the tint.
+     */
+    @ColorInt
+    public int popupInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
+                        @ColorInt int themeInk) {
+        int face = face(screenRect, opacity, tintBase, true);
+        if (Color.alpha(face) == 0) return themeInk;
+        return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /**
+     * The face raised glass shows at {@code screenRect}, as {@link #raisedInk} measures it, opaque:
+     * for a surface that solves its own inks against it (the command palette).
+     * {@link Color#TRANSPARENT} while nothing can be read there.
+     */
+    @ColorInt
+    public int raisedFace(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase) {
+        return face(screenRect, opacity, tintBase, false);
+    }
+
+    /** The face at {@code screenRect}: the wallpaper, under the ground drawn there if {@code ground}, under the glass's tint. */
+    @ColorInt
+    private int face(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase, boolean ground) {
+        readMode();
+        Rect root = new Rect();
+        toRootSpace(screenRect, root);
+        WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
+        if (!answer.sampled) return Color.TRANSPARENT;
+        float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
+        return WallpaperInk.faceOf(answer.wallpaper, ground ? windowDimUnder(root) : Color.TRANSPARENT,
+            tintBase, clamped);
     }
 
     /**
@@ -1713,7 +1772,7 @@ public final class ChromeInk {
             memo = new BandEvenOut();
             mBandEvenOut.put(band, memo);
         }
-        return measureEvenOut(memo, policy, root, glassFor(band), dimHidden(glassFor(band)));
+        return measureEvenOut(band, memo, policy, root, glassFor(band), dimHidden(glassFor(band)));
     }
 
     /**
@@ -1784,7 +1843,7 @@ public final class ChromeInk {
         memo.generation = mCache.generation();
         memo.measured = true;
         memo.policy = policy;
-        memo.dim = groundDim(framed, dimUnder(mTmpEvenOutRect));
+        memo.dim = groundDim(framed, dimUnder(band, mTmpEvenOutRect));
         memo.tint = tint;
         memo.matrix = matrix;
         if (moved) memo.changes++;
@@ -1808,11 +1867,12 @@ public final class ChromeInk {
     }
 
     @Nullable
-    private android.graphics.ColorMatrix measureEvenOut(@NonNull BandEvenOut memo,
+    private android.graphics.ColorMatrix measureEvenOut(@NonNull GlassBackdropCache.Band band,
+                                                        @NonNull BandEvenOut memo,
                                                         @NonNull EvenOutPolicy policy,
                                                         @NonNull Rect rootRect,
                                                         @NonNull BandGlass glass, boolean framed) {
-        int dim = groundDim(framed, dimUnder(rootRect));
+        int dim = groundDim(framed, dimUnder(band, rootRect));
         int tint = OnGlass.withAlpha(baseOf(glass), ChromePolicy.dockGlassBaseAlpha(glass.opacity));
         boolean sameDress = memo.measured && memo.tint == tint && samePolicy(memo.policy, policy);
         if (sameDress && memo.generation == mCache.generation() && memo.rect.equals(rootRect)
@@ -2196,7 +2256,7 @@ public final class ChromeInk {
         // the same), so the matrix is current before the face is: the legends are chosen on the
         // evened ground, as the pane's palette is.
         bandEvenOutMatrix(band, null);
-        mRowGround = mProbing ? mProbeGround : dimUnder(contract.rect);
+        mRowGround = mProbing ? mProbeGround : dimUnder(band, contract.rect);
         int wallpaper = evened(band, mCache.wallpaperUnder(band, contract.rect));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, contract.rect), Color.TRANSPARENT);
         vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under));
@@ -2760,7 +2820,7 @@ public final class ChromeInk {
         if (contract == null || !contract.seen) return new int[0];
         int veil = resolveBand(band, contract).veil;
         BandGlass glass = glassFor(band);
-        mRowGround = dimUnder(contract.rect);
+        mRowGround = dimUnder(band, contract.rect);
         int[] rows = evenedRows(band, rowWallpapers(band, contract.rect));
         return facesOn(glass, veil, rows);
     }
@@ -2828,7 +2888,7 @@ public final class ChromeInk {
         Contract c = mContracts.get(band);
         if (c == null || !c.seen || !c.fixedInk || !c.eitherTone || !mCache.hasSample(band)) return 0;
         BandGlass real = glassFor(band);
-        if (!mProbing) mRowGround = dimUnder(c.rect);
+        if (!mProbing) mRowGround = dimUnder(band, c.rect);
         BandGlass g = new BandGlass();
         g.opacity = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
         g.withFoot = real.withFoot;
@@ -3091,6 +3151,7 @@ public final class ChromeInk {
         mPanes.clear();
         mWidgets.clear();
         mWindows.clear();
+        mRaised.clear();
         for (Contract contract : mContracts.values()) {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;
@@ -3158,6 +3219,52 @@ public final class ChromeInk {
     @ColorInt
     private int dimUnder(@NonNull Rect rootRect) {
         return mSurfaces.groundUnder(rootRect);
+    }
+
+    /** {@link #dimUnder} under {@code band}'s glass: none of a Workspace's on chrome ({@link #showsChromeGround}). */
+    @ColorInt
+    private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
+        // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
+        int blur = groundBlurDp(band);
+        return showsChromeGround(band, mSurfaces.barIsChromeHole(), mSurfaces.keyboardIsChromeHole(),
+            mSurfaces.dockIsChromeHole())
+            ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
+    }
+
+    /**
+     * The blur {@code band}'s frost is drawn at, as the ground under it is seen through: the blur
+     * its glass noted ({@link #noteBandBlur}), else its surface's own, the bars' for the bands on
+     * the bars, the Dock's for the bands on or off it; 0 for a band on no frost of the chrome's.
+     */
+    private int groundBlurDp(@NonNull GlassBackdropCache.Band band) {
+        int noted = glassFor(band).blurRadiusDp;
+        if (noted >= 0) return noted;
+        switch (band) {
+            case STATUS_BAR:
+            case WINDOW_BAR:
+            case SESSION_CHIP:
+                return Math.max(0, mSurfaces.effectiveStatusBarBlurRadiusDp());
+            case DOCK:
+            case AZ_STRIP:
+                return Math.max(0, mSurfaces.effectiveDockBlurRadiusDp());
+            default:
+                return 0;
+        }
+    }
+
+    /**
+     * Whether {@code band} stands on base chrome's glass that is a hole in the Workspaces' tint
+     * ({@link WorkspaceGround#chromeAlpha}): the status bar's content and the window bar, while the
+     * bar's glass is ({@code barHole}: the Floating style, its frost up), the keyboard while its
+     * card is ({@code keyboardHole}) and the Dock while its card is ({@code dockHole}). Docked,
+     * the joined frame shows it whole.
+     */
+    static boolean showsChromeGround(@NonNull GlassBackdropCache.Band band, boolean barHole,
+                                     boolean keyboardHole, boolean dockHole) {
+        if (band == GlassBackdropCache.Band.KEYBOARD) return keyboardHole;
+        if (band == GlassBackdropCache.Band.DOCK) return dockHole;
+        return barHole && (band == GlassBackdropCache.Band.STATUS_BAR
+            || band == GlassBackdropCache.Band.WINDOW_BAR);
     }
 
     /**

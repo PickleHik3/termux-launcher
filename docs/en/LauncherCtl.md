@@ -69,8 +69,7 @@ launcherctl pane close <id>
 - Where the pane goes: it splits the focused tile, and Auto tile chooses the side and the size. `--from`,
   `--direction`, `--size`, `--columns` and `--rows` are accepted and ignored. On Home, or with a
   floating pane focused, `open` adds a new window instead.
-- `resize` sets a pane's share of the split it sits in (`--size`), or its width (`--columns`) or
-  height (`--rows`) in cells. Only for panes opened with `pane open` or `window open`.
+- Auto tile sizes the panes: `resize` is still accepted, and answers `no_split`.
 - `list` prints every window and pane. Each pane reports its `window`, whether it floats, and its
   `geometry`: left, top, columns and rows in cells within its window. `list` also prints
   `features`, what this launcher's pane commands can do (`info`, `wait` and `print-id` are the
@@ -93,7 +92,6 @@ launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
 launcherctl pane read "$id" --lines 40
 launcherctl pane open --no-focus -- htop   # splits the focused pane
-launcherctl pane resize "$id" --columns 60
 launcherctl pane current | jq .pane.geometry                          # with jq installed
 ```
 
@@ -303,7 +301,7 @@ launcherctl motion-log dump
 launcherctl motion-log clear
 ```
 
-With **Settings > Debugging > Motion log** on, the launcher notes each page change and resize as
+With **Settings → System → Diagnostics → Motion log** on, the launcher notes each page change and resize as
 one line with its uptime in milliseconds, in memory and in `adb logcat -s TermuxMotion`. `dump`
 prints the last 2,000 lines, oldest first; `clear` empties them. Nothing is recorded while the
 switch is off.
@@ -390,10 +388,11 @@ launcherctl layout set <kind> FILE
 ```
 
 Prints or replaces one layout document (ADR 0020). `<kind>` is `home`, `terminal`,
-`terminal_minimal`, `display`, or `sizes` (the sizes every kind shares). `set` checks the file
+`terminal_minimal` or `sizes` (the sizes every kind shares); `display` is accepted and is the
+Terminal's. `set` checks the file
 first and refuses it with the bad field named; nothing changes then. `set` replaces the whole
 document: a field left out falls back to its default, so start from `layout get`. A known field
-with a value the launcher cannot read (an unknown `dock_design`, a placement that is not an
+with a value the launcher cannot read (a placement that is not an
 edge, an `icon_size` outside s/m/l/xl, a negative `*_order`, a size outside its range) is
 refused; a field this build does not know is kept as it is. A good file is written whole and
 shows at once.
@@ -426,14 +425,18 @@ launcherctl wallpaper set ~/pics/a.jpg --lock
 <!-- asked: how do I pick the best gpu profile | x11 gpu env exports are confusing | check gpu profile -->
 
 ```text
-launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]
+launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]
 ```
 
 Says which graphics profile fits this phone for Linux apps on the display, and whether its packages
 are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` follows the
 ranking) and `in_use` / `in_use_env` what an app is started with now. `--env` prints the exports
 instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries.
-`--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window. See
+`--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window.
+`--lent-ready` prints `ready` when the benchmark can check on this phone that frames reach the
+screen without a copy (otherwise `sdk`, `switch-off` or `no-program`); `--lent-check` asks the
+window host about the newest window of `APPID` (default `tl-gl-check`) and prints
+`posts=N lent=M pattern=ok|bad:WHY`, or `window=none`, or `unavailable`. See
 [GPU acceleration for your apps](X11_Display.md#gpu-acceleration-for-your-apps).
 
 ```sh

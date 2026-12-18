@@ -236,13 +236,9 @@ For callers that parse JSON: the new pane's id is `.pane.id` after `POST /v1/pan
 `.pane.geometry` and its size `.pane.columns` and `.pane.rows`, and `.pane.window` is the window's
 `id`. With `jq` installed, `launcherctl pane current | jq .pane.geometry`.
 
-`POST /v1/panes/{id}/resize` takes one of `{"size": 0.7}` (the pane's share of the split it sits
-in, 0.1 to 0.9), `{"columns": 60}` (its width, against the nearest side-by-side split) or
-`{"rows": 12}` (its height, against the nearest stacked split), and answers
-`{"ok": true, "pane": {…}, "layout": …}` with the updated record. Like a dragged divider, it
-switches a window with an automatic layout other than `dwindle` to manual splits. A pane with no
-split of that kind to resize against is HTTP 409 `no_split`; a floating one is HTTP 409
-`pane_not_tiled`.
+`POST /v1/panes/{id}/resize` takes one of `{"size": 0.7}` (0.1 to 0.9), `{"columns": 60}` or
+`{"rows": 12}` and checks it (HTTP 400 `bad_request`), but Auto tile sizes the panes: a tiled pane
+answers HTTP 409 `no_split` and a floating one HTTP 409 `pane_not_tiled`.
 
 `POST /v1/panes/{id}/text-field` takes `{"focused": true}` or `{"focused": false}` and answers
 `{"ok": true, "action": "raised"|"lowered"|"none"}`: a program that draws its own text fields in a
@@ -301,7 +297,6 @@ launcherctl pane current
 launcherctl pane list
 launcherctl pane focus "$id"
 launcherctl pane open --no-focus -- htop
-launcherctl pane resize "$id" --columns 60
 launcherctl pane close "$id"
 ```
 
@@ -590,11 +585,12 @@ One layout document (ADR 0020). Body `{"op":"get","kind":"home"}` answers
 `{"ok":true,"kind":"home","layout":{...}}`. Body `{"op":"set","kind":"home","layout":{...}}`
 validates the document and writes it whole, then re-dresses the live chrome. `set` replaces the
 document: fields left out fall back to their defaults. A known field whose value the launcher
-cannot read (unknown `dock_design`, a bad placement edge, `icon_size` not s/m/l/xl, a negative
+cannot read (a bad placement edge, `icon_size` not s/m/l/xl, a negative
 `*_order`, a size outside its range) answers 400 `invalid_layout` with the field named and the
 stored document unchanged; fields this build does not know are accepted. An unknown kind
 answers 400 `bad_kind`. Kinds:
-`home`, `terminal`, `terminal_minimal`, `display`, `sizes`.
+`home`, `terminal`, `terminal_minimal`, `sizes`; `display` is accepted and is the Terminal's
+document.
 
 ### Device routes: vibrate, torch, battery, volume, toast, wallpaper
 <!-- asked: how do i change the wallpaper using the api | my torch api request keeps returning an error | set wallpaper -->

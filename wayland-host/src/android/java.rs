@@ -33,7 +33,11 @@ struct Methods {
     layer: JStaticMethodID,
     presented: JStaticMethodID,
     opaque: JStaticMethodID,
+    clear_corner: JStaticMethodID,
     edge_rows: JStaticMethodID,
+    layer_bytes: JStaticMethodID,
+    layer_lost: JStaticMethodID,
+    pointer_icon: JStaticMethodID,
 }
 
 pub struct JavaCallbacks {
@@ -79,9 +83,19 @@ pub trait HostEvents {
     fn surface_presented(&mut self, id: i64, token: i32);
     /// The window's posted pixels became all opaque (`opaque`) or not; told on a change only.
     fn window_opaque(&mut self, id: i64, opaque: bool);
+    /// The window's posted pixels are see-through only in corner squares of `px` launcher pixels
+    /// (0: none). Told before `window_opaque` whenever it changes.
+    fn window_clear_corner(&mut self, id: i64, px: i32);
     /// The first and the last row of what the window shows are each one solid opaque colour
     /// (`0xFFRRGGBB`) or not (0); told on a change only.
     fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32);
+    /// The window's own layer holds `bytes` of buffers now (0: it has none).
+    fn layer_bytes(&mut self, id: i64, bytes: u64);
+    /// The window's own layer could not be made or failed: its frames are on its view again.
+    fn layer_lost(&mut self, id: i64);
+    /// The pointer over the window should look like Android's pointer icon `icon` (a
+    /// `PointerIcon.TYPE_*`, 0 for none); told on a change only.
+    fn pointer_icon(&mut self, id: i64, icon: i32);
 }
 
 impl JavaCallbacks {
@@ -106,7 +120,11 @@ impl JavaCallbacks {
             layer: env.get_static_method_id(&local, "onWindowLayer", "(JIIIIIIII)V")?,
             presented: env.get_static_method_id(&local, "onSurfacePresented", "(JI)V")?,
             opaque: env.get_static_method_id(&local, "onWindowOpaque", "(JZ)V")?,
+            clear_corner: env.get_static_method_id(&local, "onWindowClearCorner", "(JI)V")?,
             edge_rows: env.get_static_method_id(&local, "onWindowEdgeRows", "(JII)V")?,
+            layer_bytes: env.get_static_method_id(&local, "onLayerBytes", "(JJ)V")?,
+            layer_lost: env.get_static_method_id(&local, "onLayerLost", "(J)V")?,
+            pointer_icon: env.get_static_method_id(&local, "onPointerIcon", "(JI)V")?,
         };
         let class = env.new_global_ref(&local)?;
         Ok(JavaCallbacks { vm: env.get_java_vm()?, class, methods })
@@ -274,10 +292,30 @@ impl HostEvents for AttachedCallbacks {
         call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { z: flag }]));
     }
 
+    fn window_clear_corner(&mut self, id: i64, px: i32) {
+        let m = self.methods.clear_corner;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: px }]));
+    }
+
     fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32) {
         let m = self.methods.edge_rows;
         // The colours are 0xFFRRGGBB: Java's int, reinterpreted.
         call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: top as i32 }, jvalue { i: bottom as i32 }]));
+    }
+
+    fn layer_bytes(&mut self, id: i64, bytes: u64) {
+        let m = self.methods.layer_bytes;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { j: bytes.min(i64::MAX as u64) as i64 }]));
+    }
+
+    fn layer_lost(&mut self, id: i64) {
+        let m = self.methods.layer_lost;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }]));
+    }
+
+    fn pointer_icon(&mut self, id: i64, icon: i32) {
+        let m = self.methods.pointer_icon;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: icon }]));
     }
 }
 
