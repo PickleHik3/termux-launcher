@@ -17,10 +17,10 @@ public class DrawerCardGlassStyleTest {
     @Test
     public void underTrmxTheSwitchWearsTheCardsOpacity() {
         trmx.pick(TrmxLooks.SOLID, true);
-        SheetLook.Look sheets = SheetLook.sheets(trmx);
+        com.termux.app.look.TrmxGlass.Worn sheets = SheetLook.sheets(trmx);
         assertEquals(sheets.opacityPercent / 100f, DrawerCardGlassStyle.opacityOf(sheets), 0f);
         trmx.pick(TrmxLooks.CLEAR, true);
-        SheetLook.Look clear = SheetLook.sheets(trmx);
+        com.termux.app.look.TrmxGlass.Worn clear = SheetLook.sheets(trmx);
         assertEquals(clear.opacityPercent / 100f, DrawerCardGlassStyle.opacityOf(clear), 0f);
     }
 

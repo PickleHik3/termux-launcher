@@ -71,9 +71,9 @@ public final class PopupGlass {
     public static Look trmxLook(@NonNull Context context, int tintBase) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences == null) return null;
-        SheetLook.Look sheets = SheetLook.sheets(preferences);
+        com.termux.app.look.TrmxGlass.Worn sheets = SheetLook.sheets(preferences);
         float density = context.getResources().getDisplayMetrics().density;
-        int tint = sheets.tinted(context, GlassLook.of(preferences), tintBase,
+        int tint = SheetLook.tinted(sheets, context, GlassLook.of(preferences), tintBase,
             com.google.android.material.color.MaterialColors.getColor(context,
                 androidx.appcompat.R.attr.colorPrimary, tintBase));
         return new Look(sheets.opacityPercent, sheets.blurDp, sheets.grainPercent,

@@ -117,13 +117,13 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
 
     /** The sheets' look as {@code AppDrawerController.prepareOverlay} reads it for the plane. */
     @NonNull
-    private SheetLook.Look sheets() {
+    private com.termux.app.look.TrmxGlass.Worn sheets() {
         return SheetLook.drawer(mHost.preferences());
     }
 
     /** The switch's tint opacity from the sheets' look: the plane's number; 0.5 with no store. */
-    static float opacityOf(@Nullable SheetLook.Look sheets) {
-        return sheets == null ? 0.5f : sheets.tintAlpha();
+    static float opacityOf(@Nullable com.termux.app.look.TrmxGlass.Worn sheets) {
+        return sheets == null ? 0.5f : sheets.opacityPercent / 100f;
     }
 
     /**
@@ -197,7 +197,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
                 androidx.appcompat.R.attr.colorPrimary,
                 androidx.core.content.ContextCompat.getColor(mContext, com.termux.R.color.termux_primary));
             // Under Trmx the base also carries the Tint colour, as the plane's does.
-            base = sheets().tinted(mContext, GlassLook.of(preferences), base, accent);
+            base = SheetLook.tinted(sheets(), mContext, GlassLook.of(preferences), base, accent);
         }
         return base;
     }
