@@ -5585,27 +5585,7 @@
             column="24"/>
     </issue>
 
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            previewName.setText(glyph.name + &quot; · U+&quot; + glyph.hex());"
-        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/io/ExtraKeyGlyphPicker.java"
-            line="328"
-            column="33"/>
-    </issue>
 
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            previewName.setText(opening.name + &quot; · U+&quot; + opening.hex());"
-        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/io/ExtraKeyGlyphPicker.java"
-            line="337"
-            column="33"/>
-    </issue>
 
     <issue
         id="SetTextI18n"

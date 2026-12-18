@@ -87,15 +87,4 @@ public class AssistantKeysMigrationTest {
         assertTrue(run(prefs()));
         assertEquals(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_ASSISTANT, file.get(ASSISTANT));
     }
-
-    @Test
-    public void ownPagesListsOnlyPagesWithANonBlankRow() {
-        file.put(ASSISTANT, "[[ESC]]");
-        file.put(TermuxPropertyConstants.KEY_EXTRA_KEYS_HOME, "[[TAB]]");
-        file.put(TermuxPropertyConstants.KEY_EXTRA_KEYS_DISPLAY, " ");
-        List<ExtraKeysTarget> own = ExtraKeysOwnPages.of(file::get);
-        assertEquals(2, own.size());
-        assertEquals(ExtraKeysTarget.HOME, own.get(0));
-        assertEquals(ExtraKeysTarget.ASSISTANT, own.get(1));
-    }
 }

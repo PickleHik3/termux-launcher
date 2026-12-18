@@ -6459,9 +6459,14 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
 
         @Override public void openExtraKeysEditor() {
-            openSettingsPage(
-                com.termux.app.fragments.settings.termux.ExtraKeysEditorFragment.class,
-                R.string.settings_edit_extra_keys_title);
+            // The extra keys are Dock buttons: the link opens the Dock editor.
+            Context context = mHost.context();
+            try {
+                context.startActivity(com.termux.app.fragments.settings.termux.SettingsEditorDoors
+                    .dockEditorIntent(context));
+            } catch (RuntimeException e) {
+                // Nothing to open: the editor stays as it is.
+            }
         }
 
         @Override public boolean option(
