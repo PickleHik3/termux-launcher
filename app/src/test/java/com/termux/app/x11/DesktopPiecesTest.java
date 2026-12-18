@@ -3,6 +3,7 @@ package com.termux.app.x11;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.AppEdition;
@@ -69,24 +70,48 @@ public class DesktopPiecesTest {
     }
 
     @Test
-    public void onlyTheTermuxXfceSessionInThePrefixIsChecked() {
+    public void onlyACatalogueDesktopInThePrefixIsChecked() {
         ProotDistro.Container prefix = ProotDistro.Container.PREFIX;
-        assertTrue(X11LinuxAppRunner.checksDesktopPieces(
+        assertSame(DesktopCatalogue.XFCE, X11LinuxAppRunner.piecesDesktop(
             session(prefix, "startxfce4", "XFCE"), AppEdition.TERMUX));
         // Termux's xfce.desktop: the session by its program alone, or by its DesktopNames alone.
-        assertTrue(X11LinuxAppRunner.checksDesktopPieces(
+        assertSame(DesktopCatalogue.XFCE, X11LinuxAppRunner.piecesDesktop(
             session(prefix, "xfce4-session", ""), AppEdition.TERMUX));
-        assertTrue(X11LinuxAppRunner.checksDesktopPieces(
+        assertSame(DesktopCatalogue.XFCE, X11LinuxAppRunner.piecesDesktop(
             session(prefix, "my-start", "XFCE"), AppEdition.TERMUX));
-        assertFalse(X11LinuxAppRunner.checksDesktopPieces(
+        assertSame(DesktopCatalogue.PLASMA, X11LinuxAppRunner.piecesDesktop(
             session(prefix, "startplasma-x11", "KDE"), AppEdition.TERMUX));
-        assertFalse(X11LinuxAppRunner.checksDesktopPieces(
+        assertNull(X11LinuxAppRunner.piecesDesktop(
             session(prefix, "startxfce4", "XFCE"), AppEdition.VAJ));
-        assertFalse(X11LinuxAppRunner.checksDesktopPieces(
+        assertNull(X11LinuxAppRunner.piecesDesktop(
             session(new ProotDistro.Container("debian", new File("/d"), "root", "/root"),
                 "startxfce4", "XFCE"), AppEdition.TERMUX));
-        assertFalse(X11LinuxAppRunner.checksDesktopPieces(new LinuxAppCatalog.LinuxApp(prefix,
+        assertNull(X11LinuxAppRunner.piecesDesktop(
+            session(prefix, "startfoo", "Foo"), AppEdition.TERMUX));
+        assertNull(X11LinuxAppRunner.piecesDesktop(new LinuxAppCatalog.LinuxApp(prefix,
             "mousepad.desktop", "Mousepad", "mousepad", "", "", "", false), AppEdition.TERMUX));
+    }
+
+    /** What opening a prefix session offers when only the desktop's first piece is there. */
+    private static java.util.List<String> offeredOn(String exec, String names, String present) {
+        DesktopCatalogue.Desktop desktop = X11LinuxAppRunner.piecesDesktop(
+            session(ProotDistro.Container.PREFIX, exec, names), AppEdition.TERMUX);
+        return DesktopPieces.missingFromInstalledDesktop(desktop.packages(), present::equals);
+    }
+
+    @Test
+    public void aPlasmaWithNoFileManagerIsOfferedDolphin() {
+        // The plasma metapackage has none, yet Plasma opens every folder in Dolphin.
+        assertEquals(Collections.singletonList("dolphin"),
+            offeredOn("startplasma-x11", "KDE", "bin/startplasma-x11"));
+    }
+
+    @Test
+    public void anLxqtWithoutGvfsIsOfferedIt() {
+        // Its desktop's Computer and Network icons open computer:/// and network:///, which only
+        // gvfs serves: without it they fail with "Operation not supported" (pong, 2026-12-18).
+        assertEquals(Collections.singletonList("gvfs"),
+            offeredOn("startlxqt", "LXQt", "bin/startlxqt"));
     }
 
     @Test
