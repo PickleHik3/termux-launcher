@@ -62,8 +62,8 @@ public final class GuiAppsGraphicsCheck {
     private static final long RETRY_MS = 10_000L;
 
     /**
-     * Done was tapped, or the Graphics page's benchmark started: the check runs once the home screen
-     * is in front and the install or benchmark is done.
+     * Done was tapped: the check runs once the home screen is in front and the install is done
+     * (a running benchmark counts as an install: it keeps the home screen to itself).
      */
     @MainThread
     public static void arm(@NonNull Context context) {
@@ -76,6 +76,7 @@ public final class GuiAppsGraphicsCheck {
     @MainThread
     public static void onHome(@NonNull Context context, boolean front) {
         sHomeInFront = front;
+        GraphicsBenchmarkOnHome.onHome(context.getApplicationContext(), front);
         if (front && sArmed) poke(context.getApplicationContext());
     }
 
@@ -109,8 +110,43 @@ public final class GuiAppsGraphicsCheck {
         }
     }
 
+    /** Whether the home screen is in front now. */
+    @MainThread
+    static boolean homeInFront() {
+        return sHomeInFront;
+    }
+
+    /**
+     * A Graphics page benchmark ended on the home screen: sets the pick when a way proved itself and
+     * the pick is automatic, and says what happened in one plain line. Quiet on any failure.
+     */
+    static void afterBenchmark(@NonNull Context context, boolean finished, boolean interrupted) {
+        Context app = context.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            GraphicsCheckPolicy.Answer answer = GraphicsCheckPolicy.nothing();
+            try {
+                answer = GraphicsCheckPolicy.afterBenchmark(finished, interrupted, LinuxDisplayBackend.current(app),
+                    rankedIds(app), provenNow(app));
+            } catch (Throwable e) {
+                Logger.logWarn(LOG_TAG, "The benchmark's answer could not be read: " + e);
+            }
+            finish(app, answer, told -> {
+                try {
+                    notice(app, told, true);
+                } catch (RuntimeException e) {
+                    Logger.logWarn(LOG_TAG, "The notice did not show: " + e);
+                }
+            });
+        });
+    }
+
     /** One plain sentence on the home screen; nothing when the check had nothing to say. */
     private static void notice(@NonNull Context app, @NonNull GraphicsCheckPolicy.Answer answer) {
+        notice(app, answer, false);
+    }
+
+    /** {@code benchmark}: a Graphics page benchmark ended, which also says when graphics stay as they were. */
+    private static void notice(@NonNull Context app, @NonNull GraphicsCheckPolicy.Answer answer, boolean benchmark) {
         if (answer.kind == GraphicsCheckPolicy.Kind.PICKED) {
             X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(answer.profile);
             if (profile == null) return;
@@ -122,9 +158,13 @@ public final class GuiAppsGraphicsCheck {
                 default: name = R.string.settings_x11_gpu_profile_vulkan_wrapper; break;
             }
             com.termux.app.notice.AppNotice.show(app, app.getString(R.string.settings_gui_apps_check_picked,
-                app.getString(name), app.getString(R.string.settings_x11_gpu_battery_pill)));
+                app.getString(name), app.getString(R.string.settings_x11_gpu_battery_pill)), benchmark);
         } else if (answer.kind == GraphicsCheckPolicy.Kind.NOTHING) {
             com.termux.app.notice.AppNotice.show(app, R.string.settings_gui_apps_check_nothing);
+        } else if (answer.kind == GraphicsCheckPolicy.Kind.INTERRUPTED) {
+            com.termux.app.notice.AppNotice.show(app, R.string.settings_x11_gpu_bench_interrupted, true);
+        } else if (benchmark && answer.kind == GraphicsCheckPolicy.Kind.QUIET) {
+            com.termux.app.notice.AppNotice.show(app, R.string.settings_x11_gpu_bench_unchanged, true);
         }
     }
 

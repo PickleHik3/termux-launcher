@@ -499,6 +499,8 @@
     <string name="settings_gui_apps_display_x11_summary">Apps share one screen, as before.</string>
     <string name="settings_gui_apps_check_picked">Linux apps will draw with %1$s. %2$s.</string>
     <string name="settings_gui_apps_check_nothing">Graphics stay on automatic.</string>
+    <string name="settings_x11_gpu_bench_unchanged">Graphics stay as they were.</string>
+    <string name="settings_x11_gpu_bench_interrupted">The graphics test was interrupted when you left the home screen. Run it again to finish.</string>
     <string name="settings_gui_apps_check_later">After Done, a short graphics check runs on the home screen. A test window may open for a moment.</string>
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
@@ -847,7 +849,7 @@
     <string name="settings_x11_gpu_confirm_unknown">The sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_partial">Some sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_note">Updates your installed packages first. Takes about 5 minutes.</string>
-    <string name="settings_x11_gpu_confirm_windows">Test windows open for a moment near the end.</string>
+    <string name="settings_x11_gpu_confirm_windows">It runs on your home screen: stay there, with the screen on, until it finishes.</string>
     <string name="settings_x11_gpu_confirm_run">Run</string>
     <string name="permission_x11_display_description">Lets the display server started from your shell show its screen in the launcher.</string>
     <string name="termux_wall_tile_widgets">Widgets</string>

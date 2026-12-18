@@ -3291,6 +3291,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onResume() {
         super.onResume();
         com.termux.app.x11.GuiAppsGraphicsCheck.onHome(this, true);
+        com.termux.app.x11.GraphicsBenchmarkOnHome.attach(on ->
+            mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.BENCHMARK, on));
         // Edit mode's visit, parked when the window saved its state, is this window's again: it
         // was not rebuilt after all.
         if (mEditWallpaper != null) mEditWallpaper.unpark();
@@ -12633,6 +12635,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        com.termux.app.x11.GraphicsBenchmarkOnHome.detach();
         LifecycleTrail.activity("destroy", "finishing=" + isFinishing() + " configChange=" + isChangingConfigurations());
         // Before anything is torn down: the view still holds the frame, and the store is still ours.
         carryWallpaperBackdrop();

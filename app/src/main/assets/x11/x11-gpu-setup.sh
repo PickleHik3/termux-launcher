@@ -43,8 +43,14 @@
 #                 reach the screen without a copy (Linux apps open in Windows, Android 12 or
 #                 newer, the graphics add-on installed). Replaces only the "less battery" lines of
 #                 the results file; the rest of it stays as the last full run left it.
-#   --no-lent     do not check whether frames reach the screen without a copy (that check
-#                 needs the launcher's home screen in front); earlier proofs stay in the results.
+#   --on-home     the launcher runs this with its home screen in front and keeps two files in
+#                 $TMPDIR up to date: tl-bench-home-front (there while it is in front) and
+#                 tl-bench-home-left (made when it left the front), and tl-bench-tracking while it
+#                 does so. The test in a window waits for the first (and forgets a departure
+#                 before it), a run that finds the second afterwards drops its window and
+#                 less-battery results (a hidden window scores near zero) and keeps the earlier
+#                 ones, writing tl-bench-interrupted for the launcher. Without the third file the
+#                 test in a window is skipped: nobody is watching the home screen.
 #   --estimate    change nothing; work out how much a run would download and need, and print
 #                 four lines on stdout (progress goes to stderr), sizes in bytes:
 #                   download_bytes=N   to download: the upgrade plus the new packages
@@ -63,7 +69,7 @@
 
 set -uo pipefail
 
-KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0; NO_LENT=0
+KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0; ON_HOME=0; CARRY=0; INTERRUPTED=0; WINDOWS_SKIPPED=0
 for arg in "$@"; do
   case "$arg" in
     --keep) KEEP=1 ;;
@@ -74,7 +80,7 @@ for arg in "$@"; do
     --install-wrapper) INSTALL_WRAPPER=1 ;;
     --estimate) ESTIMATE=1 ;;
     --lent-only) LENT_ONLY=1; KEEP=1 ;;
-    --no-lent) NO_LENT=1 ;;
+    --on-home) ON_HOME=1; rm -f "${TMPDIR:-/tmp}/tl-bench-interrupted" ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 2 ;;
   esac
@@ -899,6 +905,44 @@ window_fails() {
   echo 0
 }
 
+# The launcher's two files (--on-home): the home screen is in front / has left the front since the
+# run began. Without --on-home nothing is tracked and the home screen counts as in front.
+HOME_FRONT_FILE=${TMPDIR:-/tmp}/tl-bench-home-front
+HOME_LEFT_FILE=${TMPDIR:-/tmp}/tl-bench-home-left
+HOME_TRACK_FILE=${TMPDIR:-/tmp}/tl-bench-tracking
+HOME_INTERRUPTED_FILE=${TMPDIR:-/tmp}/tl-bench-interrupted
+HOME_WAIT_SECONDS=${TL_HOME_WAIT_SECONDS:-1200}
+home_left() { [ $ON_HOME = 1 ] && [ -e "$HOME_LEFT_FILE" ]; }
+# wait_home: until the home screen is in front (the test windows draw there), then forget any
+# earlier departure (leaving during the upgrade, or to look at the progress, spoils nothing): only
+# a departure from here on counts. Returns 2 when the launcher is not tracking the home screen
+# (a run started again from the install screen), 1 after HOME_WAIT_SECONDS.
+wait_home() {
+  local waited=0
+  [ $ON_HOME = 1 ] || return 0
+  [ -e "$HOME_TRACK_FILE" ] || return 2
+  if [ ! -e "$HOME_FRONT_FILE" ]; then
+    detail "Waiting for the home screen to come to the front: the test windows draw there."
+    while [ ! -e "$HOME_FRONT_FILE" ] && [ $waited -lt "$HOME_WAIT_SECONDS" ]; do sleep 2; waited=$((waited + 2)); done
+  fi
+  [ -e "$HOME_FRONT_FILE" ] || return 1
+  rm -f "$HOME_LEFT_FILE"
+  [ -e "$HOME_FRONT_FILE" ]
+}
+# interrupted: the home screen left the front while windows were being tested, so what they
+# scored says nothing about the ways: drop it (and the less-battery results), keep the earlier ones,
+# and tell the launcher.
+interrupted() {
+  INTERRUPTED=1; CARRY=1; WINDOWED=no; LENT_PROVEN=""; ROUTE_FAIL=()
+  [ $ON_HOME = 1 ] && touch "$HOME_INTERRUPTED_FILE" 2>/dev/null
+  return 0
+}
+# windows_skipped: nobody is watching the home screen, so the windows and the less-battery check
+# are not run; the earlier results stay.
+windows_skipped() {
+  WINDOWS_SKIPPED=1; CARRY=1; WINDOWED=no; LENT_PROVEN=""; ROUTE_FAIL=()
+}
+
 windowed_pass() {
   local c xnum="" exports base_w base_x=0
   [ "$ROUTE" = windows ] || return 0
@@ -916,8 +960,16 @@ windowed_pass() {
     detail "Could not ask the launcher what apps in Windows get; skipping the test in a window."
     return 0
   fi
+  wait_home; case $? in
+    0) ;;
+    2) detail "The test in a window needs the home screen: run the benchmark from Settings > Linux apps > Graphics acceleration to include it."
+       windows_skipped; return 0 ;;
+    *) detail "The home screen did not come to the front, so the test in a window was skipped."
+       interrupted; return 0 ;;
+  esac
   detail "Testing in a window, as Linux apps open: software first. Windows open for a few seconds each."
   run_window software native "$exports"
+  if home_left; then interrupted; return 0; fi
   W_STATUS[software]=$STATUS; W_SCORE[software]=$SCORE; W_RENDERER[software]=$RENDERER
   if [ "$STATUS" != ok ]; then
     WINDOWED=void
@@ -932,6 +984,7 @@ windowed_pass() {
   fi
   if [ -n "$xnum" ] && [ -n "$X_CLIENT" ] && exports=$(wl_exports software "$xnum"); then
     run_window software x11 "$exports"
+    if home_left; then interrupted; return 0; fi
     X_STATUS[software]=$STATUS; X_SCORE[software]=$SCORE; X_RENDERER[software]=$RENDERER
     if [ "$STATUS" = ok ]; then base_x=$SCORE; result "software in an X11 window: score $base_x"
     else result "software in an X11 window: $STATUS; X11 windows are not compared."; fi
@@ -948,11 +1001,12 @@ windowed_pass() {
     fi
     run_window "$c" native "$exports"
     W_STATUS[$c]=$STATUS; W_SCORE[$c]=$SCORE; W_RENDERER[$c]=$RENDERER
-    if [ "$base_x" -gt 0 ]; then
+    if [ "$base_x" -gt 0 ] && ! home_left; then
       run_window "$c" x11 "$exports"
       X_STATUS[$c]=$STATUS; X_SCORE[$c]=$SCORE; X_RENDERER[$c]=$RENDERER
     fi
     stop_virgl
+    if home_left; then interrupted; return 0; fi
     ROUTE_FAIL[$c]=$(window_fails "${W_STATUS[$c]}" "${W_SCORE[$c]}" "$base_w" \
       "${X_STATUS[$c]:-}" "${X_SCORE[$c]:-0}" "$base_x")
     if [ "${ROUTE_FAIL[$c]}" = 1 ]; then
@@ -1085,6 +1139,8 @@ pick_winner() {
   for c in "${AVAILABLE[@]}"; do
     [ "${STATUSES[$c]:-}" = ok ] && [ "${SCORES[$c]:-0}" -ge $((BASE * 2)) ] || continue
     [ "${ROUTE_FAIL[$c]:-0}" = 1 ] && continue
+    # An interrupted run has no window result of its own: an earlier one that failed still counts.
+    [ "${CARRY:-0}" = 1 ] && last_window_failed "$c" && continue
     if [ "$WINNER" = software ] || [ "${SCORES[$c]}" -gt "$WINNER_SCORE" ]; then
       WINNER=$c; WINNER_SCORE=${SCORES[$c]}
     fi
@@ -1097,15 +1153,22 @@ pick_winner() {
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r old= line
+  local c tab=$'\t' cr=$'\r' s r old= line w tail_
+  local -A OLD_TAIL=()
   mkdir -p "$OUT_DIR"
-  # --no-lent leaves the less-battery proofs to the launcher's check on its home screen, so the
-  # ones an earlier run recorded stay as they were.
-  # Only for a way that still works in a window this run.
-  if [ $NO_LENT = 1 ] && [ -f "$RESULTS_FILE" ]; then
+  # An interrupted run (CARRY) has no window or less-battery result of its own, so what an earlier
+  # run recorded stays: each way's window columns, and a battery proof for a way that worked in
+  # a window then (or was never run in one: a file the setup's check wrote has only proofs).
+  if [ "${CARRY:-0}" = 1 ] && [ -f "$RESULTS_FILE" ]; then
+    while IFS= read -r line; do
+      c=${line%%"$tab"*}
+      tail_=$(printf '%s\n' "$line" | awk -F'\t' 'NF >= 8 { print $5 "\t" $6 "\t" $7 "\t" $8 "\t" $9 "\t" $10 }')
+      [ -n "$tail_" ] && OLD_TAIL[$c]=$tail_
+    done < <(grep -av '^#' "$RESULTS_FILE" | grep -av '^battery'"$tab")
     while IFS= read -r line; do
       c=${line#battery"$tab"}; c=${c%%"$tab"*}
-      [ "${W_STATUS[$c]:-}" = ok ] && [ "${ROUTE_FAIL[$c]:-0}" != 1 ] && old="${old:+$old$'\n'}$line"
+      w=${OLD_TAIL[$c]:-}; w=${w%%"$tab"*}
+      if [ -z "${OLD_TAIL[$c]:-}" ] || [ "$w" = ok ]; then old="${old:+$old$'\n'}$line"; fi
     done < <(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
   fi
   {
@@ -1119,21 +1182,33 @@ write_results() {
         printf '\t%s\t%s\t%s' "${s// /-}" "${W_SCORE[$c]:-}" "$r"
         s=${X_STATUS[$c]:-}; r=${X_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
         printf '\t%s\t%s\t%s' "${s// /-}" "${X_SCORE[$c]:-}" "$r"
+      elif [ -n "${OLD_TAIL[$c]:-}" ]; then
+        printf '\t%s' "${OLD_TAIL[$c]}"
       fi
       printf '\n'
     done
     # One line per way this phone shows without a copy of every frame (lent_pass).
     for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
-    [ -n "$old" ] && printf '%s\n' "$old"
+    if [ -n "$old" ]; then printf '%s\n' "$old"; fi
   } > "$RESULTS_FILE"
 }
 
-# last_window_failed WAY: the results file's last benchmark ran WAY in a window (columns 5 and 8)
-# and it did not work there. A way never run in a window is not held back.
+# last_window_failed WAY: the results file's last benchmark ran WAY in a window and it did not work
+# well enough there, by the rule of window_fails (finished, and at least twice software in each
+# window that has a software baseline: columns 5-6 native, 8-9 X11). A way never run in a window is
+# not held back. An interrupted run picks with this, so it holds back what a full run's window test would.
 last_window_failed() {
   [ -f "$RESULTS_FILE" ] || return 1
-  awk -F'\t' -v w="$1" '$1==w && NF>=5 { if ($5 != "" && $5 != "ok") f=1; if (NF>=8 && $8 != "" && $8 != "ok") f=1 }
-    END { exit f ? 0 : 1 }' "$RESULTS_FILE"
+  awk -F'\t' -v w="$1" '
+    $1=="software" && NF>=5 { bw=$6+0; bx=$9+0 }
+    $1==w && NF>=5 { s5=$5; n6=$6+0; s8=(NF>=8 ? $8 : ""); n9=$9+0; seen=1 }
+    END {
+      if (!seen) exit 1
+      f=0
+      if (s5 != "" && (s5 != "ok" || n6 < 2*bw)) f=1
+      if (s8 != "" && bx > 0 && (s8 != "ok" || n9 < 2*bx)) f=1
+      exit f ? 0 : 1
+    }' "$RESULTS_FILE"
 }
 
 # lent_only: --lent-only's whole run. The ways whose packages are all installed are checked, and
@@ -1204,10 +1279,11 @@ for c in "${AVAILABLE[@]}"; do
   esac
 done
 windowed_pass
-if [ $NO_LENT = 1 ]; then
-  [ "$ROUTE" = windows ] && detail "The less-battery check runs when you next go to the home screen."
-else
-  lent_pass
+[ $INTERRUPTED = 1 ] || [ $WINDOWS_SKIPPED = 1 ] || lent_pass
+# The home screen may have left the front during the less-battery check too.
+if [ $INTERRUPTED = 0 ] && [ $WINDOWS_SKIPPED = 0 ] && home_left; then interrupted; fi
+if [ $INTERRUPTED = 1 ]; then
+  say "Interrupted: the home screen was not in front for the test windows, so their results were not kept. Run the benchmark again and leave the home screen in front."
 fi
 pick_winner
 if [ "$WINDOWED" = yes ]; then

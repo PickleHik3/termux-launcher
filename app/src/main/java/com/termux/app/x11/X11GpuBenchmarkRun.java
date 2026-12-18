@@ -38,13 +38,14 @@ public final class X11GpuBenchmarkRun {
 
     /**
      * The test of every profile in {@code tablePath}, as an install-screen job that Stop interrupts.
-     * The less-battery check is left out: it needs the home screen in front, so the launcher runs
-     * it there afterwards ({@link GuiAppsGraphicsCheck}).
+     * {@code --on-home}: under Wayland Display the launcher runs it with the home screen in front
+     * ({@link GraphicsBenchmarkOnHome}), where the test windows get frames.
      */
     @NonNull
-    public static InstallJob testJob(@NonNull String tablePath) {
+    public static InstallJob testJob(@NonNull String tablePath, boolean onHome) {
         return InstallJob.of(InstallJob.Kind.GRAPHICS_TEST,
-            "bash " + quote(X11CliInstaller.GPU_SETUP_SCRIPT_PATH) + " --yes --no-lent --profiles=" + quote(tablePath))
+            "bash " + quote(X11CliInstaller.GPU_SETUP_SCRIPT_PATH) + " --yes" + (onHome ? " --on-home" : "")
+                + " --profiles=" + quote(tablePath))
             .interruptedToStop();
     }
 
