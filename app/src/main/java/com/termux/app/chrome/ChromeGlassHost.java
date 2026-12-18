@@ -73,7 +73,7 @@ public final class ChromeGlassHost {
      * at the Opacity and Blur it wears ({@link TrmxLookStore#wear}: the Dock's own when it holds
      * them; the sheets, the Workspace list and Overview among them, always the Look's), over what the glass service grants
      * ({@link TrmxGlassWear}): the recorder's Live layers of what is beneath, windows included, or
-     * the stored wallpaper frame. The control bar is the dock's entry.
+     * the stored wallpaper frame. Each glass joins the service as its wearer.
      */
     @Nullable
     public Drawable glass(@NonNull Wearer wearer, float radiusPx, @NonNull View anchor) {

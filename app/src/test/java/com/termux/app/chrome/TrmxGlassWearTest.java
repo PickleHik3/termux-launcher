@@ -172,11 +172,27 @@ public class TrmxGlassWearTest {
         wear.wear(sheet, com.termux.app.look.Wearer.SHEET, 24f, true, true, new Counting());
         assertEquals(java.util.Collections.singletonList("SHEET"), wear.elements());
         assertEquals(1, glass.size());
-        // Another wearer on the same view is another place: the first one goes.
-        wear.wear(sheet, com.termux.app.look.Wearer.DRAWER, 24f, true, true, new Counting());
-        assertEquals(1, glass.size());
         wear.letGo(sheet);
         assertEquals(0, glass.size());
+    }
+
+    /**
+     * Review P3 (slice 2b): a keyboard that turns Floating is the same glass, worn another way. It
+     * keeps its place and its Live picture, so it never pops to the stored frame and back.
+     */
+    @Test
+    public void theKeyboardTurningFloatingKeepsItsLivePicture() {
+        View keys = attached();
+        glass.setLiveOn(true);
+        wear.wear(keys, com.termux.app.look.Wearer.DOCKED_KEYBOARD, 24f, true, true, new Counting());
+        frames.flush("test");
+        assertTrue(held.contains(keys));
+        log.clear();
+        wear.wear(keys, com.termux.app.look.Wearer.FLOATING_KEYBOARD, 24f, true, true, new Counting());
+        frames.flush("test");
+        assertFalse("the picture was never let go: " + log, log.contains("detach"));
+        assertTrue(held.contains(keys));
+        assertEquals(1, glass.size());
     }
 
     @Test

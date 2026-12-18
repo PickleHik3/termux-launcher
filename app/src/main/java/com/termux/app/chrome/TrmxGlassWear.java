@@ -32,10 +32,9 @@ import java.util.List;
  * it, windows and pages included, and blurs that, as v1's dock and panels do.
  *
  * <ul>
- *   <li>The control bar is the dock's entry ({@link #BAR_ELEMENT}): one element, the Live
- *   priority, the chrome layer. v1's dock stands down under Trmx and holds no entry.</li>
- *   <li>Every other Trmx glass is a panel in the sheets layer, at the dock's priority, as v1's
- *   drawer, palette and sheet are ({@link PanelBackdrop}), one element per view.</li>
+ *   <li>The chrome (the control bar, the keyboard, the sheets) joins the glass service as its
+ *   wearer ({@link GlassHandle}): the service names it and stands it in the layer its view stands
+ *   in, at the Dock's priority, one place per view. v1's dock stands down under Trmx.</li>
  *   <li>Every window's glass is an entry too ({@link #paneElement}), at the tiles' or the
  *   Floats' priority (live pane residency): granted Live, it draws by the route the desktop
  *   set at rest, the stored frame at the same strength on the parity route (no recorder, no
@@ -52,7 +51,7 @@ import java.util.List;
  */
 public final class TrmxGlassWear {
 
-    /** The control bar's element: the dock's ({@code TermuxActivity.DOCK_GLASS}). */
+    /** The element v1's dock registers under ({@code TermuxActivity.DOCK_GLASS}); Trmx's bar joins as its wearer. */
     public static final String BAR_ELEMENT = "dock";
 
     /** Builds one view's glass for what it is granted. */
@@ -208,7 +207,13 @@ public final class TrmxGlassWear {
         // A glass standing on the scene's frame is dressed again as the scene comes and goes.
         com.termux.app.chrome.scene.LiveSceneFrame.setPresenceListener(mScenePresence);
         Worn worn = mWorn.get(anchor);
-        if (worn != null && !(java.util.Objects.equals(worn.element, element) && worn.wearer == wearer)) {
+        // The same name, or a wearer of the same surface (the keyboard turning Floating, a sheet
+        // worn as the drawer), is the same glass worn another way: it keeps its place and its Live
+        // picture, as it kept its surface's name, and never pops to the stored frame and back.
+        boolean same = worn != null && java.util.Objects.equals(worn.element, element)
+            && (worn.wearer == null) == (wearer == null)
+            && (wearer == null || worn.wearer.surface == wearer.surface);
+        if (worn != null && !same) {
             release(anchor);
             worn = null;
         }
@@ -216,6 +221,7 @@ public final class TrmxGlassWear {
             worn = new Worn(anchor, element, wearer);
             mWorn.put(anchor, worn);
         }
+        worn.wearer = wearer;
         return worn;
     }
 
@@ -464,7 +470,8 @@ public final class TrmxGlassWear {
         @NonNull final View anchor;
         /** The name its caller gave it (a window's), or null for a wearer's, which the service names. */
         @Nullable final String element;
-        @Nullable final com.termux.app.look.Wearer wearer;
+        /** Whose glass it is now; another of the same surface keeps the place it joined with. */
+        @Nullable com.termux.app.look.Wearer wearer;
         /** Its place in the glass service, and the service it is in; null until first dressed in one. */
         @Nullable GlassHandle place;
         @Nullable GlassService placeService;
