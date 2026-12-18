@@ -1,16 +1,16 @@
 name: Unit tests
 
-# The whole unit suite on every push to the feature branch. scripts/merge-gated.sh runs only the
-# contract tests and the patterns a merge names, so this is what notices two merges that pass alone
-# and fail together. scripts/unit-tests-status.sh reads the result back for merge-gated.sh and
+# The whole unit suite on v2-redesign, nightly and on demand, not on every push (a 20-minute suite
+# per push came to ~9 runner hours a day, and GitHub then turned Actions off here). The nightly start
+# is main's nightly_unit_tests.yml: GitHub runs schedules only from the default branch. It skips a
+# night whose v2-redesign head was already tested. scripts/merge-gated.sh runs only the contract
+# tests and the patterns a merge names, so this is what notices two merges that pass alone and fail
+# together. scripts/unit-tests-status.sh reads the result back for merge-gated.sh and
 # cut-prerelease.sh. dev and pre run the same suite inside debug_build.yml.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - v2-redesign
 
-# A newer push cancels the run before it: only the head's result matters.
+# A newer start cancels the run before it: only the head's result matters.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

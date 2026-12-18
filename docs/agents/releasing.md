@@ -173,10 +173,12 @@ encodes; keep them if it changes.
   and prints the edition's difference from `pre`; if it lists any line, `--publish` stops until each
   was read, then takes `--edition-diff-ok`. They are never pushed or merged anywhere; their tags
   carry the commits.
-- **The base's unit tests gate the cut.** CI runs the whole suite on each push to `v2-redesign`
-  (`.github/workflows/unit_tests.yml`); the script reads the result for the base commit
-  (`scripts/unit-tests-status.sh`). Red stops it (`--suite-red-ok` only on the developer's word);
-  none or still running is a warning to settle before `--publish`.
+- **The base's unit tests gate the cut.** CI runs the whole suite on `v2-redesign` nightly, not per
+  push (`.github/workflows/unit_tests.yml`, started by `main`'s `nightly_unit_tests.yml`); the script
+  reads the result for the base commit (`scripts/unit-tests-status.sh`). Red stops it
+  (`--suite-red-ok` only on the developer's word); none or still running is a warning to settle
+  before `--publish`: a base merged since the last night has no run until one is started with
+  `gh workflow run unit_tests.yml --repo PickleHik3/termux-launcher --ref v2-redesign`.
 - **Pong's build gates the publish.** The script reads pong's launcher version through `ad`
   (`PONG_DEVICE`, default pong): `scripts/pong-install.sh` and `dev-install.sh` name a build
   `<versionName>+dev.<sha>`, `.debug` on a debug one. Unless it is the base's own commit as a
