@@ -4829,14 +4829,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The numbers a Home float wears: the Windows surface's raised as a Float's ({@link
-     * com.termux.app.look.TrmxGlass#resolveFloat}); null before the chrome is up.
+     * com.termux.app.look.Wearer#FLOAT}); null before the chrome is up.
      */
     @Nullable
     private com.termux.app.look.TrmxGlass.Worn homeFloatPanesLook() {
         if (mPreferences == null || mChrome == null) return null;
         // Its Opacity is its tint over whatever picture it holds, so it takes no no-picture cover
         // here: one that did would wear 94% over a Live picture or a frame too.
-        return com.termux.app.look.TrmxGlass.resolveFloat(trmxLooks());
+        return trmxLooks().wear(com.termux.app.look.Wearer.FLOAT);
     }
 
     /**
@@ -7918,8 +7918,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int terminalSheetBlurDp() {
         if (mPreferences != null && wallpaperSampleable()) {
-            return Math.max(0, com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.SHEETS, trmxLooks()).blurDp);
+            return Math.max(0, trmxLooks().wear(com.termux.app.look.Wearer.SHEET).blurDp);
         }
         int radiusDp = getEffectiveExtraKeysBlurRadius();
         return radiusDp > 0 ? radiusDp : statusBarBlurRadiusDp();
@@ -7993,7 +7992,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int getEffectiveInAppKeyboardBlurRadius() {
         if (mPreferences == null || !wallpaperSampleable()) return 0;
-        return Math.max(0, trmxKeyboardLook().blurDp());
+        return Math.max(0, trmxKeyboardLook().worn().blurDp);
     }
 
     /**
@@ -8446,7 +8445,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences, stackLookPage(), state.barAlpha, capsule ? cornerRadiusPx : 0f, mFancierGlassLook)
             .withBlur(blurRadiusDp)
             // The grain is the Keyboard Blur stop's (#498).
-            .withGrain(trmxKeyboardLook().grainPercent())
+            .withGrain(trmxKeyboardLook().worn().grainPercent)
             // The tint the Keyboard look wears.
             .withTintAlpha(inAppKeyboardGlassAlpha(state))
             // A card is a card: its fill and rim are never faded out by the stack alpha a
@@ -8459,7 +8458,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 Math.round(255f * getInAppKeyboardBackgroundOpacityPercent() / 100f)))
             .withBand(band)
             // The keyboard mixes in Global's Tint colour (none for Auto).
-            .withTintStrength(trmxKeyboardLook().tintAmountPercent())
+            .withTintStrength(trmxKeyboardLook().worn().tintAmountPercent)
             // The page's ground over the frame, as the bars and the dock draw it (#283); none of a
             // Workspace's tint on the Floating style's card (keyboardIsChromeHole).
             .withGround(true)
@@ -8540,7 +8539,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private int getInAppKeyboardBackgroundOpacityPercent() {
         return mPreferences != null
-            ? trmxKeyboardLook().opacityPercent()
+            ? trmxKeyboardLook().worn().opacityPercent
             : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BACKGROUND_OPACITY;
     }
 
@@ -8901,7 +8900,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int[] rows = new int[com.termux.app.chrome.ChromeInk.FACE_ROWS];
             // The keyboard wears one Look on every page: its own glass, as it is dressed.
             float otherOpacity = getInAppKeyboardBackgroundOpacityPercent() / 100f;
-            int otherTint = inAppKeyboardGlassFactory().tintBase(trmxKeyboardLook().tintAmountPercent());
+            int otherTint = inAppKeyboardGlassFactory().tintBase(trmxKeyboardLook().worn().tintAmountPercent);
             // The keyboard's glass shows the page's ground (#283): the arriving page's faces are
             // measured over its own, so the legends blend to what the landing measures there.
             int otherTone = com.termux.app.chrome.GlassGround.ON
@@ -9238,7 +9237,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mKeyboardFrost = new com.termux.app.chrome.KeyboardFrost(this, mGlass);
         }
         mKeyboardFrost.show(surfaceHost, mDisplayKeys.displayView(),
-            trmxKeyboardLook().blurDp(),
+            trmxKeyboardLook().worn().blurDp,
             getResources().getDisplayMetrics().density, cornerPx);
     }
 
@@ -9528,7 +9527,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // without it the keyboard read as bare wallpaper beside the tinted drawer (pong 2026-12-18).
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
             global, radiusPx, mFancierGlassLook,
-            com.termux.app.look.TrmxGlass.resolveFloored(trmxLooks())).withGround(true);
+            trmxLooks().wear(com.termux.app.look.Wearer.DRAWER)).withGround(true);
         // The picture under it is blurred at the drawer's radius, not the keyboard's own: the
         // keyboard's frame read the stripes of the wallpaper sharp under a frosted drawer, Docked
         // and Floating alike (pong 2026-12-18, a keyboard of its own Blur 5 under Clear).
@@ -9692,7 +9691,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mGroundStrip.setChromeCard(surfaceHost, capsule ? cornerRadiusPx : 0f,
                 keyboardIsChromeHole() && surfaceHost != mFloatingKeyboardFrame);
         }
-        // Under Trmx the keyboard holds text first (TrmxGlass#coversWithoutPicture): where no
+        // Under Trmx the keyboard holds text first (TrmxGlass.Worn#coversWithoutLive): where no
         // wallpaper still can be made it has no picture to blur what is beneath (the Floating card
         // over terminal text), so its fill covers, as the bar and the sheets do. A still only
         // baking leaves it as it is.
@@ -9700,8 +9699,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int percent = Math.round(spec.tintAlpha * 100f);
             // The Look's Blur, not the one in force: with Show wallpaper off that is 0 for want of a
             // picture, not a Blur of 0 chosen, which alone keeps the fill as it is.
-            int cover = com.termux.app.look.TrmxGlass.fillWithoutLivePercent(true, false,
-                trmxKeyboardLook().blurDp(), percent);
+            int cover = trmxKeyboardLook().worn().fillWithoutLivePercent(true, false, percent);
             if (cover != percent) spec = spec.withTintAlpha(cover / 100f);
         }
         return buildInAppKeyboardGlass(spec, state, surfaceHost, keep);
@@ -14231,10 +14229,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null) return;
         // The tab and its letters' sheet are the Dock's glass as the worn Look dresses
         // the control bar, a tint with no backdrop: flat elements over terminal and widget
-        // text, so fills in every Look (TrmxGlass#elementFillPercent, the tab's own floor).
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.CONTROL_BAR, trmxLooks());
-        int percent = Math.round(com.termux.app.look.TrmxGlass.elementFillPercent(worn.opacityPercent));
+        // text, so fills in every Look (TrmxGlass.Worn#elementFillPercent, the tab's own floor).
+        com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
+        int percent = Math.round(worn.elementFillPercent());
         layer.setGlass(trmxTintSurface(worn, percent, 0f), trmxTintSurface(worn, percent, 0f),
             AzTabPolicy.tabFill(true, base), base);
     }
@@ -15234,8 +15231,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int keyboardLegibilityLook(@NonNull com.termux.app.wall.PageRef page) {
         if (mPreferences == null) return dockLegibilityLook(page);
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-            trmxKeyboardLook().surface(), trmxLooks());
+        com.termux.app.look.TrmxGlass.Worn worn = trmxKeyboardLook().worn();
         int dress = com.termux.app.controlbar.ControlBarLegibility.look(
             getInAppKeyboardBackgroundOpacityPercent(), worn.blurDp, worn.tintAmountPercent,
             inAppKeyboardGlassFactory().tintBase(worn.tintAmountPercent));
@@ -18199,7 +18195,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @NonNull
     private com.termux.app.look.TrmxGlass.Worn dockWorn() {
-        return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.CONTROL_BAR, trmxLooks());
+        return trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
     }
 
     /** {@link #dockWorn}'s opacity, percent; opaque without preferences. */
@@ -18940,8 +18936,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // they stay readable over the terminal instead of inheriting a transparent background.
             if (mPreferences != null) {
                 // The keyboard's own glass, as its Look dresses it.
-                com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                    trmxKeyboardLook().surface(), trmxLooks());
+                com.termux.app.look.TrmxGlass.Worn worn = trmxKeyboardLook().worn();
                 controls.setBackground(trmxTintSurface(worn, worn.opacityPercent, 0f));
             }
         } else {
@@ -20667,8 +20662,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public int titleGlassTint() {
                     if (mPreferences == null) return Color.TRANSPARENT;
                     // The capsule stands over the Dock's marks: raised, as a popup (ADR 0063).
-                    com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                        com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+                    com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
                     return androidx.core.graphics.ColorUtils.setAlphaComponent(
                         trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn))
                             .tintBase(worn.tintAmountPercent),
@@ -20683,8 +20677,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
                     if (mPreferences == null) return null;
                     // A popup's glass (raised, floored as the Look lets it), its Tint colour mixed in.
-                    com.termux.app.look.TrmxGlass.Worn trmx = com.termux.app.look.TrmxGlass.resolve(
-                        com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+                    com.termux.app.look.TrmxGlass.Worn trmx = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
                     int blurDp = trmx.blurDp;
                     com.termux.app.chrome.SharedFrameDrawable backdrop = null;
                     View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
@@ -24380,11 +24373,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPreferences == null) return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
             // The bar's tint, as the worn Look dresses the control bar, as a fill: the
             // strip stands over the transcript's last line, and a flat element over text is a
-            // fill (TrmxGlass#elementFillPercent).
-            com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.CONTROL_BAR, trmxLooks());
-            return trmxTintSurface(worn, com.termux.app.look.TrmxGlass.elementFillPercent(
-                worn.opacityPercent), 0f);
+            // fill (TrmxGlass.Worn#elementFillPercent).
+            com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
+            return trmxTintSurface(worn, worn.elementFillPercent(), 0f);
         }
 
         @NonNull
@@ -24508,11 +24499,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public Drawable chipBackground() {
             // The rename chip is a popup: the sheets' glass of the worn Look, as every menu wears it.
             if (mPreferences == null) return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
-            com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+            com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
             // It stands over a pane or a titlebar's text: a fill, as every flat element over text.
-            return trmxTintSurface(worn, com.termux.app.look.TrmxGlass.elementFillPercent(
-                worn.opacityPercent), dpToPx(20f));
+            return trmxTintSurface(worn, worn.elementFillPercent(), dpToPx(20f));
         }
 
         @NonNull
@@ -27805,8 +27794,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass() { return mChrome.glass(); }
         @Nullable @Override public Drawable trmxSheetSurface(float cornerRadiusPx) {
             if (mPreferences == null) return null;
-            com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+            com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
             return trmxTintSurface(worn, worn.opacityPercent, cornerRadiusPx);
         }
         @Override public int restingPage() { return TermuxActivity.this.restingPage(); }
@@ -32611,8 +32599,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.chrome.ElementGlass raised = mPreferences != null
                             ? com.termux.app.chrome.ElevatedGlass.ofTrmx(
                                 com.termux.app.chrome.ElementGlass.of(mPreferences, null, -1),
-                                com.termux.app.look.TrmxGlass.resolve(
-                                    com.termux.app.look.TrmxSurface.SHEETS, trmxLooks()))
+                                trmxLooks().wear(com.termux.app.look.Wearer.SHEET))
                             : com.termux.app.chrome.ElevatedGlass.of(
                                 (TermuxAppSharedPreferences) null);
                         return com.termux.app.chrome.ElevatedGlass.lookSpec(
@@ -34661,8 +34648,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // its first frame is the Look's, not v1's sheet glass.
         Drawable ground;
         if (mControlBar != null) {
-            com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+            com.termux.app.look.TrmxGlass.Worn sheets = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
             ground = trmxTintSurface(sheets, sheets.opacityPercent, 0f);
         } else {
             ground = com.termux.app.chrome.SheetGlass.surface(mChrome.glass(), mPreferences, 0f, false);
@@ -34675,7 +34661,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorPrimary, R.color.termux_primary),
             // Under Trmx the sheet wears the sheets' glass (the Look's), as the Workspace list does.
             mControlBar == null ? null
-                : (radiusPx, anchor) -> trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor),
+                : (radiusPx, anchor) -> trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor),
             // Under Trmx the sheet is cut at the Look's Corners, as the Switcher and quick reply are.
             mControlBar == null ? -1f : new ControlBarHost().cornerRadiusPx());
     }
@@ -36595,7 +36581,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A Float is raised and its glass clear: its title bar's words follow what shows through.
             mPaneLook.setFloatTitleInk((rect, theme) -> {
                 if (mChrome == null) return theme;
-                com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolveFloat(trmxLooks());
+                com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.FLOAT);
                 return mChrome.ink().raisedInk(rect, worn.opacityPercent / 100f, raisedTintBase(worn), theme);
             });
             mPaneLook.setGroundTint(paneGroundTint());
@@ -36674,8 +36660,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.tiling.desktop.PaneGroundTint paneGroundTint() {
         if (mPaneGroundTint == null) {
             mPaneGroundTint = new com.termux.app.tiling.desktop.PaneGroundTint(
-                () -> mChrome == null ? null : com.termux.app.look.TrmxGlass.resolve(
-                    com.termux.app.look.TrmxSurface.WINDOWS, trmxLooks()),
+                () -> mChrome == null ? null : trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW),
                 this::paneGroundMix);
         }
         return mPaneGroundTint;
@@ -36769,15 +36754,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
         return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(global, radiusPx, mFancierGlassLook, bent, blurDp,
-            tintPercent, com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.WINDOWS, trmxLooks()).tintAmountPercent);
+            tintPercent, trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW).tintAmountPercent);
     }
 
     /** The glass factory a pane wears on either route: the chrome's in Trmx's Tint colour. */
     @NonNull
     private com.termux.app.chrome.GlassSurfaceFactory paneGlassFactory() {
         return trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(
-            com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.WINDOWS, trmxLooks())));
+            trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW)));
     }
 
     /** The stored frame a pane's glass at {@code blurDp} samples now; null until the cache bakes it. */
@@ -37544,7 +37528,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
-            trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor));
+            trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor));
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mSuggestionBarView != null) {
@@ -38609,7 +38593,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // own over terminals and widgets: a raised sheet, Live where the glass service grants
             // it (the Live glass switch), as Overview and the held mark's menu are.
             if (mTilingDesktop == null) return null;
-            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
+            return trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor);
         }
 
         @Override public void releaseCardGlass(@NonNull View anchor) {
@@ -38638,8 +38622,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop == null || mPreferences == null || mChrome == null) return null;
             // A raised sheet, as its glass is (cardGlass): the inks are checked against the glass
             // the palette really wears.
-            com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+            com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
             int blurDp = worn.blurDp;
             int opacity = worn.opacityPercent;
             com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
@@ -38721,21 +38704,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable
-    private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
+    private Drawable trmxGlass(@NonNull com.termux.app.look.Wearer wearer, float radiusPx,
                            @NonNull View anchor) {
-        return mChromeGlass.glass(surface, radiusPx, anchor);
+        return mChromeGlass.glass(wearer, radiusPx, anchor);
     }
 
     @Nullable
     private Drawable trmxFramedSheetGlass(float radiusPx, @NonNull View anchor) {
         return mChromeGlass.framedSheetGlass(radiusPx, anchor);
-    }
-
-    @Nullable
-    private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface,
-                           @NonNull com.termux.app.look.TrmxGlass.Stand stand, float radiusPx,
-                           @NonNull View anchor, boolean onFrame, boolean editor) {
-        return mChromeGlass.glass(surface, stand, radiusPx, anchor, onFrame, editor);
     }
 
     @NonNull
@@ -38837,8 +38813,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The sheets' raised glass, whose face {@link #raisedInk} and {@link #raisedFace} measure. */
     @NonNull
     private com.termux.app.look.TrmxGlass.Worn raisedWorn() {
-        return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.SHEETS,
-            com.termux.app.look.TrmxGlass.Stand.OVER, trmxLooks());
+        return trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
     }
 
     @androidx.annotation.ColorInt
@@ -38882,8 +38857,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int top = mControlBarAt[1];
         int right = left + bar.getWidth();
         int bottom = top + bar.getHeight();
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.CONTROL_BAR, trmxLooks());
+        com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.DOCK);
         int opacity = worn.opacityPercent;
         int blur = worn.blurDp;
         // The tint the bar's glass wears (Trmx's), not v1's cell: the ink is measured against it.
@@ -38999,7 +38973,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight(), band)
                 : 0f;
             com.termux.app.look.TrmxKeyboardLook keys = trmxKeyboardLook();
-            return trmxGlass(keys.surface(), keys.stand(), radius, anchor, false, false);
+            return trmxGlass(keys.wearer(), radius, anchor);
         }
 
         @Override public void letGlassGo(@NonNull View anchor) {
@@ -39103,7 +39077,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
+            return trmxGlass(com.termux.app.look.Wearer.DOCK, radiusPx, anchor);
         }
 
         @Override public float cornerRadiusPx() {

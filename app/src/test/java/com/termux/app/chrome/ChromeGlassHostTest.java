@@ -7,8 +7,7 @@ import android.view.View;
 
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
-import com.termux.app.look.TrmxGlass;
-import com.termux.app.look.TrmxSurface;
+import com.termux.app.look.Wearer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.Before;
@@ -45,30 +44,30 @@ public class ChromeGlassHostTest {
     @Test
     public void floatingBaseChromeIsAHoleInTheWorkspaceTint() {
         mSurfaces.dockedForm = false;
-        assertEquals(Boolean.TRUE, dressed(TrmxSurface.CONTROL_BAR, TrmxGlass.Stand.BESIDE, false));
-        assertEquals(Boolean.TRUE, dressed(TrmxSurface.KEYBOARD, TrmxGlass.Stand.BESIDE, false));
+        assertEquals(Boolean.TRUE, dressed(Wearer.DOCK));
+        assertEquals(Boolean.TRUE, dressed(Wearer.DOCKED_KEYBOARD));
     }
 
     @Test
     public void raisedOrFlooredGlassIsNeverAHole() {
         mSurfaces.dockedForm = false;
         // A floating keyboard and the sheets stand over the windows; edit mode's own glass is floored.
-        assertEquals(Boolean.FALSE, dressed(TrmxSurface.KEYBOARD, TrmxGlass.Stand.OVER, false));
-        assertEquals(Boolean.FALSE, dressed(TrmxSurface.SHEETS, TrmxGlass.Stand.OVER, false));
-        assertEquals(Boolean.FALSE, dressed(TrmxSurface.CONTROL_BAR, TrmxGlass.Stand.BESIDE, true));
+        assertEquals(Boolean.FALSE, dressed(Wearer.FLOATING_KEYBOARD));
+        assertEquals(Boolean.FALSE, dressed(Wearer.SHEET));
+        assertEquals(Boolean.FALSE, dressed(Wearer.EDIT_MODE));
     }
 
     @Test
     public void dockedChromeKeepsTheTint() {
         mSurfaces.dockedForm = true;
-        assertEquals(Boolean.FALSE, dressed(TrmxSurface.CONTROL_BAR, TrmxGlass.Stand.BESIDE, false));
-        assertEquals(Boolean.FALSE, dressed(TrmxSurface.KEYBOARD, TrmxGlass.Stand.BESIDE, false));
+        assertEquals(Boolean.FALSE, dressed(Wearer.DOCK));
+        assertEquals(Boolean.FALSE, dressed(Wearer.DOCKED_KEYBOARD));
     }
 
-    /** What the ground strip is told for a card of {@code surface} standing {@code stand}. */
-    private Boolean dressed(TrmxSurface surface, TrmxGlass.Stand stand, boolean editor) {
+    /** What the ground strip is told for a card {@code wearer} wears. */
+    private Boolean dressed(Wearer wearer) {
         View anchor = new View(mContext);
-        mHost.glass(surface, stand, 24f, anchor, false, editor);
+        mHost.glass(wearer, 24f, anchor);
         return mSurfaces.chromeCards.get(anchor);
     }
 }

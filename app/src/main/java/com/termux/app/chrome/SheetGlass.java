@@ -29,16 +29,6 @@ public final class SheetGlass {
     private SheetGlass() {}
 
     /**
-     * A Trmx sheet's or hint's opacity ({@code lookPercent} the Look's): the sheets' floor
-     * ({@link #OPACITY_FLOOR_PERCENT}, ADR 0031 section 2), as v1's sheets wear it. A Trmx sheet
-     * records what is beneath it, windows included, and blurs it (ADR 0021, 0029; the glass
-     * service through {@link TrmxGlassWear}), so their text does not read through at that floor.
-     */
-    public static int trmxSheetOpacityPercent(int lookPercent) {
-        return com.termux.app.look.TrmxGlass.sheetOpacityPercent(lookPercent);
-    }
-
-    /**
      * Whether a glass at {@code blurDp} and {@code opacityPercent} samples the stored wallpaper
      * frame: whenever its tint lets some of it through, at any Blur. At no Blur the frame is the
      * wallpaper itself, the capture the cache already holds, so Prism's glass bends the wallpaper
@@ -62,7 +52,7 @@ public final class SheetGlass {
     /**
      * Trmx's glass spec for a surface (the activity's {@code trmxGlass}): Global's material at the
      * surface's {@code blurDp} and {@code opacityPercent} (a sheet's already floored,
-     * {@link #trmxSheetOpacityPercent}), the material rim the Trmx look says ({@code TrmxGlass.Worn.rim}), cut to its own outline. The grain is the
+     * {@link com.termux.app.look.Wearer#SHEET}), the material rim the Trmx look says ({@code TrmxGlass.Worn.rim}), cut to its own outline. The grain is the
      * Blur stop's ({@link com.termux.app.look.TrmxBlurStops}): it moves with Blur.
      */
     @NonNull

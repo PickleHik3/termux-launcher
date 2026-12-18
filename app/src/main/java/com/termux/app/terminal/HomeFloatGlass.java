@@ -11,7 +11,7 @@ import com.termux.app.look.TrmxGlass;
  * off it wears the terminal glass's own. Pure arithmetic, so the Live picture's blur, the stored
  * frame, the pane's tint and the gate all answer from one place.
  *
- * <p>{@code windows} is {@code TrmxGlass.resolve(TrmxSurface.WINDOWS, look)} under Trmx, else null.
+ * <p>{@code windows} is {@code look.wear(Wearer.TILED_WINDOW)} under Trmx, else null.
  */
 public final class HomeFloatGlass {
 

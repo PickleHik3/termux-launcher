@@ -29,7 +29,8 @@ public class TrmxGlassSpecsTest {
         looks.pick(TrmxLookStore.CUSTOM, true);
         looks.setTint(TrmxLookStore.TINT_PRIMARY);
         for (TrmxSurface surface : new TrmxSurface[] {TrmxSurface.WINDOWS, TrmxSurface.SHEETS}) {
-            TrmxGlass.Worn worn = TrmxGlass.resolve(surface, looks);
+            TrmxGlass.Worn worn = looks.wear(surface == TrmxSurface.WINDOWS
+                ? com.termux.app.look.Wearer.TILED_WINDOW : com.termux.app.look.Wearer.SHEET);
             GlassStack.Spec spec = surface == TrmxSurface.WINDOWS
                 ? PaneLook.trmxGroundSpec(global, 20f, null, worn.blurDp, worn.opacityPercent,
                     worn.tintAmountPercent)
@@ -42,7 +43,7 @@ public class TrmxGlassSpecsTest {
     @Test
     public void autoTintNamesNoHueAndTheRimIsAlwaysOn() {
         looks.pick(TrmxLooks.FROSTED, true);
-        TrmxGlass.Worn worn = TrmxGlass.resolve(TrmxSurface.SHEETS, looks);
+        TrmxGlass.Worn worn = looks.wear(com.termux.app.look.Wearer.SHEET);
         assertEquals(TrmxLookStore.TINT_AUTO, TrmxGlassSpecs.hueName(worn));
         assertTrue(TrmxGlassSpecs.surface(global, 20f, null, worn).rim);
     }

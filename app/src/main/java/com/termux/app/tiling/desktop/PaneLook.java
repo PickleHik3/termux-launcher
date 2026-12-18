@@ -57,7 +57,7 @@ public final class PaneLook {
 
         /**
          * A Float's Blur in dp: the panes' raised, as a Float stands over tiles, widgets and
-         * other Floats ({@code TrmxGlass.resolveFloat}); a tile wears {@link #glassBlurDp}.
+         * other Floats ({@code Wearer.FLOAT}); a tile wears {@link #glassBlurDp}.
          */
         default int floatGlassBlurDp() { return glassBlurDp(); }
 

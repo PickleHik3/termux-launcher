@@ -50,7 +50,7 @@ public final class ElevatedGlass {
 
     /**
      * The page bar's popup under Trmx: the sheets' glass ({@code sheets}, from {@code
-     * TrmxGlass.resolve} for the sheets: its body, tint and corners) as it is, on {@code
+     * TrmxLookStore#wear} for the sheet wearer: its body, tint and corners) as it is, on {@code
      * material}'s ink and rim. The sheets already stand raised ({@code TrmxGlass.Stand#OVER}), and
      * one rule decides how raised glass wears (the developer, 2026-12-17): no gain on top of it.
      */

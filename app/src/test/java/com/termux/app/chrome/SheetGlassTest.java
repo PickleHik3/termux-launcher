@@ -117,20 +117,6 @@ public class SheetGlassTest {
         }
     }
 
-    /**
-     * ADR 0031 section 2: a Trmx sheet wears the sheets' floor, as v1's do. It records what is
-     * beneath it and blurs it (TrmxGlassWear), so the opaque floor of rounds 3 to 5 is gone.
-     */
-    @Test
-    public void aTrmxSheetWearsTheSheetsFloorNotAnOpaqueOne() {
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(15));
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(0));
-        assertEquals("the Look's own above the floor", 90, SheetGlass.trmxSheetOpacityPercent(90));
-        assertTrue("a floor set in code, not opaque", SheetGlass.OPACITY_FLOOR_PERCENT < 100);
-        assertTrue("so a Trmx sheet samples what is beneath it",
-            SheetGlass.samplesBackdrop(12, SheetGlass.trmxSheetOpacityPercent(15)));
-    }
-
     /** Live is asked whenever the tint lets anything through, at any Blur, as the widgets' glass. */
     @Test
     public void aGlassAsksForLiveAtAnyBlurUnlessItCovers() {

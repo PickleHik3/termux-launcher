@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.TrmxLookStore;
-import com.termux.app.look.TrmxSurface;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -75,9 +74,9 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public boolean frameSinglePane() { return mPreferences.isTrmxWindowsFrameSinglePane(); }
 
-    /** A tiled window's glass: the windows beside the content ({@code TrmxGlass.resolve}). */
+    /** A tiled window's glass: the windows beside the content ({@code Wearer.TILED_WINDOW}). */
     @Override public int glassOpacity() {
-        return com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks).opacityPercent;
+        return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).opacityPercent;
     }
 
     /** Builds a pane's glass over the shared blurred wallpaper; the activity gives it. */
@@ -110,10 +109,10 @@ public final class PaneLookSettings implements PaneLook.Source {
     }
 
     @Override public int glassBlurDp() {
-        return com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks).blurDp;
+        return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).blurDp;
     }
 
-    @Override public int floatGlassBlurDp() { return com.termux.app.look.TrmxGlass.floatBlurDp(mLooks); }
+    @Override public int floatGlassBlurDp() { return mLooks.wear(com.termux.app.look.Wearer.FLOAT).blurDp; }
 
     @Nullable @Override
     public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull android.view.View anchor,
@@ -168,7 +167,7 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @NonNull @Override
     public String tintKey() {
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks);
+        com.termux.app.look.TrmxGlass.Worn worn = mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return com.termux.app.chrome.TrmxGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
     }
 

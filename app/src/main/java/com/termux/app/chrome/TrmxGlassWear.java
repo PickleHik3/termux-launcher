@@ -186,7 +186,7 @@ public final class TrmxGlassWear {
     /**
      * {@link #wear(View, String, WindowLayer, int, float, boolean, Builder)}; with {@code liveAllowed}
      * false the glass never asks for Live and wears the stored wallpaper frame, so nothing beneath
-     * it shows through (a floored sheet, {@code TrmxGlass.resolveFloored}).
+     * it shows through (a floored sheet, {@code Wearer.DRAWER}).
      */
     @NonNull
     public Drawable wear(@NonNull View anchor, @NonNull String element, @NonNull WindowLayer layer,

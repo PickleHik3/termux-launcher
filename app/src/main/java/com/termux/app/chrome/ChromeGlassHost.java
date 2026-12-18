@@ -12,6 +12,7 @@ import com.termux.R;
 import com.termux.app.look.TrmxGlass;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxSurface;
+import com.termux.app.look.Wearer;
 import com.termux.app.window.WindowLayer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -58,9 +59,8 @@ public final class ChromeGlassHost {
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                 // Edit surfaces keep the sheets' floor and a frost in every Look that lets anything
-                // through; under an opaque one (Solid) they are plain cards (resolveEditor).
-                return ChromeGlassHost.this.glass(TrmxSurface.SHEETS, TrmxGlass.Stand.OVER, radiusPx,
-                    anchor, true, true);
+                // through; under an opaque one (Solid) they are plain cards (Wearer.EDIT_MODE).
+                return ChromeGlassHost.this.glass(Wearer.EDIT_MODE, radiusPx, anchor, false);
             }
 
             @Override public void release(@NonNull View anchor) {
@@ -70,15 +70,15 @@ public final class ChromeGlassHost {
     }
 
     /**
-     * Trmx's glass for {@code surface} at {@code radiusPx}, cut for {@code anchor}: Global's material
-     * at that surface's Opacity and Blur (the control bar's own when it holds them; the sheets, the
-     * Workspace list and Overview among them, always the Look's), over what the glass service grants
+     * Trmx's glass for {@code wearer} at {@code radiusPx}, cut for {@code anchor}: Global's material
+     * at the Opacity and Blur it wears ({@link TrmxLookStore#wear}: the Dock's own when it holds
+     * them; the sheets, the Workspace list and Overview among them, always the Look's), over what the glass service grants
      * ({@link TrmxGlassWear}): the recorder's Live layers of what is beneath, windows included, or
      * the stored wallpaper frame. The control bar is the dock's entry.
      */
     @Nullable
-    public Drawable glass(@NonNull TrmxSurface surface, float radiusPx, @NonNull View anchor) {
-        return glass(surface, TrmxGlass.standOf(surface), radiusPx, anchor, false, false);
+    public Drawable glass(@NonNull Wearer wearer, float radiusPx, @NonNull View anchor) {
+        return glass(wearer, radiusPx, anchor, false);
     }
 
     /**
@@ -88,27 +88,25 @@ public final class ChromeGlassHost {
      */
     @Nullable
     public Drawable framedSheetGlass(float radiusPx, @NonNull View anchor) {
-        return glass(TrmxSurface.SHEETS, TrmxGlass.Stand.OVER, radiusPx, anchor, true, false);
+        return glass(Wearer.SHEET, radiusPx, anchor, true);
     }
 
     /**
-     * Trmx's glass for {@code surface} standing {@code stand} ({@link TrmxGlass#resolve});
-     * {@code onFrame} stands it on the stored wallpaper frame, never Live; {@code editor} is one of
-     * edit mode's own surfaces, which wear {@link TrmxGlass#resolveEditor}: the floors whole in
-     * every Look.
+     * Trmx's glass for {@code wearer}; {@code onFrame} stands it on the stored wallpaper frame,
+     * never Live, as a floored wearer always stands (edit mode's own glass: the floors whole in
+     * every Look).
      */
     @Nullable
-    public Drawable glass(@NonNull TrmxSurface surface, @NonNull TrmxGlass.Stand stand,
-                          float radiusPx, @NonNull View anchor, boolean onFrame, boolean editor) {
+    private Drawable glass(@NonNull Wearer wearer, float radiusPx, @NonNull View anchor,
+                           boolean onFrame) {
         if (mSurfaces.preferences() == null) return null;
         TrmxLookStore looks = mSurfaces.trmxLooks();
         if (looks == null) return null;
-        final boolean floored = onFrame || editor;
-        // The resolver's numbers: a sheet's Opacity wears the sheets' floor with Thicker glass on
+        final boolean floored = onFrame || wearer.standsOnFrame();
+        // The wearer's one answer: a sheet's Opacity wears the sheets' floor with Thicker glass on
         // (ADR 0031 section 2); what is beneath it is recorded and blurred, windows included.
-        TrmxGlass.Worn worn = editor
-            ? TrmxGlass.resolveEditor(looks)
-            : TrmxGlass.resolve(surface, stand, looks);
+        final TrmxGlass.Worn worn = looks.wear(wearer);
+        final TrmxSurface surface = wearer.surface;
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;
         boolean sheet = surface == TrmxSurface.SHEETS;
@@ -117,8 +115,7 @@ public final class ChromeGlassHost {
         // The Floating style's Dock, top bar, pills and keyboard are base chrome: a hole in a
         // Workspace's tint as the windows are, Live or stored (WorkspaceGround#chromeAlpha).
         final boolean chromeHole = !floored && !mSurfaces.dockedForm()
-            && stand == TrmxGlass.Stand.BESIDE
-            && (surface == TrmxSurface.CONTROL_BAR || surface == TrmxSurface.KEYBOARD);
+            && (wearer == Wearer.DOCK || wearer == Wearer.DOCKED_KEYBOARD);
         mSurfaces.onChromeCard(anchor, radiusPx, chromeHole);
         String element = TrmxGlassWear.element(bar, surface.name(), System.identityHashCode(anchor));
         WindowLayer layer = sheet ? WindowLayer.SHEETS : WindowLayer.CHROME;
@@ -126,15 +123,14 @@ public final class ChromeGlassHost {
         // Live whenever anything shows through, at any Blur, as the Home widgets' glass: a Look with
         // no Blur (Prism) still wears the picture of what is beneath, bent at its edge.
         boolean samples = SheetGlass.asksLive(opacityPercent);
-        // A floored sheet stands on the stored wallpaper frame, never Live (TrmxGlass.flooredWearsLive).
-        boolean liveAllowed = !floored || TrmxGlass.flooredWearsLive();
+        // A floored sheet stands on the stored wallpaper frame, never Live (Wearer#standsOnFrame).
+        boolean liveAllowed = !floored;
         return wear().wear(anchor, element, layer,
             com.termux.app.glass.GlassEntry.PRIORITY_DOCK, blurDp * density, samples, liveAllowed,
             new TrmxGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable LivePicture live) {
-                    return buildGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar,
-                        floored, chromeHole);
+                    return buildGlass(worn, radiusPx, anchor, live, bar, onFrame, chromeHole);
                 }
 
                 @Nullable @Override public Object frameNow() {
@@ -143,8 +139,7 @@ public final class ChromeGlassHost {
                     // What buildGlass stands a covering glass on: the scene's frame, else its
                     // fill; a change either way (the scene out or gone, the wallpaper refused or
                     // read again) dresses it anew.
-                    boolean covers = TrmxGlass.coversWithoutLive(surface, floored,
-                        mSurfaces.wallpaperStillPossible());
+                    boolean covers = worn.coversWithoutLive(onFrame, mSurfaces.wallpaperStillPossible());
                     if (covers && sceneFrameStands(blurDp, opacityPercent)) return SCENE_FRAME_STANDS;
                     return covers && !floored ? TrmxGlassWear.NO_STILL : null;
                 }
@@ -158,15 +153,14 @@ public final class ChromeGlassHost {
 
     /** Trmx's glass as {@link #glass} builds it: over {@code live}, else over the stored frame. */
     @NonNull
-    private Drawable buildGlass(@NonNull TrmxSurface surface, int blurDp, int opacityPercent,
-                                float radiusPx, @NonNull View anchor, @Nullable LivePicture live,
-                                boolean bar, boolean floored, boolean chromeHole) {
+    private Drawable buildGlass(@NonNull TrmxGlass.Worn worn, float radiusPx, @NonNull View anchor,
+                                @Nullable LivePicture live, boolean bar, boolean onFrame,
+                                boolean chromeHole) {
+        final int blurDp = worn.blurDp;
+        final int opacityPercent = worn.opacityPercent;
+        final boolean floored = onFrame || worn.wearer.standsOnFrame();
         ElementGlass global = ElementGlass.of(mSurfaces.preferences(), null, mSurfaces.stackLookPage());
-        // Global's material at the surface's Opacity and Blur as glass() resolved them, mixing in
-        // the Trmx Tint read now (Auto mixes none).
-        // Candidate 1 (wearers): this second resolve ignores the stand and the editor's floors;
-        // only its tint and rim are read, so it agrees today. A wearer's one answer replaces it.
-        TrmxGlass.Worn worn = TrmxGlass.resolve(surface, mSurfaces.trmxLooks());
+        // Global's material at the wearer's Opacity and Blur, mixing in its Tint (Auto mixes none).
         Bitmap frame = live != null ? null : glassFrame(blurDp, opacityPercent);
         // A floored glass with no still to stand on draws the scene's published frame while one is
         // out; with neither it covers with its fill alone (coverOpacityPercent). So does a raised
@@ -174,11 +168,10 @@ public final class ChromeGlassHost {
         // will not hand over): it stands over other glass and text, and with no picture to blur
         // only its fill hides them. A still that is only baking leaves its fill as it is, so
         // nothing turns solid for a moment on start-up.
-        boolean covers = live == null && TrmxGlass.coversWithoutLive(surface, floored,
+        boolean covers = live == null && worn.coversWithoutLive(onFrame,
             mSurfaces.wallpaperStillPossible());
         boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
-        int fillPercent = TrmxGlass.fillWithoutLivePercent(covers, frame != null || sceneOnly, blurDp,
-            opacityPercent);
+        int fillPercent = worn.fillWithoutLivePercent(covers, frame != null || sceneOnly);
         GlassStack.Spec spec = TrmxGlassSpecs.surface(global, radiusPx, mSurfaces.fancierGlassLook(),
             blurDp, fillPercent, worn.tintAmountPercent, worn.rim);
         // The Docked Dock stands flush on the bottom edge across the screen: only its top edge, the
