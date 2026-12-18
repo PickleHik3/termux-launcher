@@ -127,4 +127,31 @@ public class GraphicsCheckPolicyTest {
         assertFalse(GraphicsCheckPolicy.armLapsed(armedAt, done));
         assertTrue("without the restart it would have lapsed", GraphicsCheckPolicy.armLapsed(0L, done));
     }
+
+    @Test
+    public void aBenchmarkOnHomeSaysWhatHappened() {
+        java.util.List<String> ranked = ADRENO;
+        java.util.Set<String> proven = set("turnip-zink");
+        LinuxDisplayBackend wl = LinuxDisplayBackend.WAYLAND;
+        assertEquals(GraphicsCheckPolicy.Kind.INTERRUPTED,
+            GraphicsCheckPolicy.afterBenchmark(true, true, wl, ranked, proven).kind);
+        assertEquals("a stopped or failed run leaves graphics as they were", GraphicsCheckPolicy.Kind.QUIET,
+            GraphicsCheckPolicy.afterBenchmark(false, false, wl, ranked, proven).kind);
+        assertEquals("a failed run is not called interrupted", GraphicsCheckPolicy.Kind.QUIET,
+            GraphicsCheckPolicy.afterBenchmark(false, true, wl, ranked, proven).kind);
+        assertEquals(GraphicsCheckPolicy.Kind.PICKED,
+            GraphicsCheckPolicy.afterBenchmark(true, false, wl, ranked, proven).kind);
+        // An interrupted run is said even when the pick was made by hand.
+        assertEquals(GraphicsCheckPolicy.Kind.INTERRUPTED, GraphicsCheckPolicy.forPick(
+            GraphicsCheckPolicy.afterBenchmark(true, true, wl, ranked, proven), "software", X11GpuProfileStore.AUTO).kind);
+    }
+
+    @Test
+    public void aBenchmarkStillQueuedBehindAnInstallIsNotOverAndOneDroppedFromTheLineIsNotFinished() {
+        assertEquals(GraphicsCheckPolicy.BenchmarkEnd.GOING, GraphicsCheckPolicy.benchmarkEnd(true, false, false));
+        assertEquals(GraphicsCheckPolicy.BenchmarkEnd.FINISHED, GraphicsCheckPolicy.benchmarkEnd(false, true, true));
+        assertEquals(GraphicsCheckPolicy.BenchmarkEnd.NOT_FINISHED, GraphicsCheckPolicy.benchmarkEnd(false, true, false));
+        // The install ahead of it was stopped and the line cleared: the last job was not the benchmark, even if it ended DONE.
+        assertEquals(GraphicsCheckPolicy.BenchmarkEnd.NOT_FINISHED, GraphicsCheckPolicy.benchmarkEnd(false, false, true));
+    }
 }

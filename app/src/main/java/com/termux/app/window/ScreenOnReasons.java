@@ -12,6 +12,8 @@ public final class ScreenOnReasons {
 
     public static final int VOICE = 1;
     public static final int LINUX_WINDOW = 1 << 1;
+    /** The Graphics page benchmark on the home screen: its test windows need the screen on. */
+    public static final int BENCHMARK = 1 << 2;
 
     /** The window's keep-screen-on flag. */
     public interface Screen {

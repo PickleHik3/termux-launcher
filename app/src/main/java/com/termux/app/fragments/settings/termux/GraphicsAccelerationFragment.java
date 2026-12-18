@@ -637,7 +637,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         return confirmMessage(context, sizes, false);
     }
 
-    /** The same; {@code windows} adds that test windows open for a moment (Linux apps open in Windows). */
+    /** The same; {@code windows} adds that it runs on the home screen (Linux apps open in Windows). */
     @VisibleForTesting
     @NonNull
     static String confirmMessage(@NonNull Context context, @Nullable X11GpuBenchmarkEstimate sizes,
@@ -667,23 +667,20 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     }
 
     /**
-     * Hands the confirmed test to the install screen's runner and opens the screen. Stop
-     * interrupts it, so the script puts back what it installed.
+     * Hands the confirmed test over ({@link com.termux.app.x11.GraphicsBenchmarkOnHome#start}):
+     * under Wayland Display it runs on the home screen, where the test windows get frames, and the
+     * launcher goes there now; otherwise the install screen opens on it. Stop interrupts it, so the
+     * script puts back what it installed.
      */
     private void start(@NonNull Context app) {
         android.app.Activity activity = getActivity();
         if (activity == null) return;
-        InstallRunFragment.run(activity, X11GpuBenchmarkRun.testJob(TABLE_PATH));
-        // The less-battery check runs when the home screen is next in front.
-        if (X11GpuProfileStore.opensInWindows(app)
-            && "ready".equals(com.termux.app.wayland.LinuxLentCheck.ready(app))) {
-            com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
-        }
+        com.termux.app.x11.GraphicsBenchmarkOnHome.start(activity, TABLE_PATH);
     }
 
     /**
      * Whether the installed benchmark script takes the options this page runs it with:
-     * {@code --profiles=}, {@code --estimate} and {@code --no-lent}, and tests in windows when Linux apps open in
+     * {@code --profiles=}, {@code --estimate} and {@code --on-home}, and tests in windows when Linux apps open in
      * Windows ({@code --wayland-env}): an older one would choose by the off-screen test alone.
      * File work.
      */
@@ -692,7 +689,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         try {
             String text = new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8);
             return text.contains("--profiles=*)") && text.contains("--estimate")
-                && text.contains("--wayland-env") && text.contains("--no-lent)");
+                && text.contains("--wayland-env") && text.contains("--on-home)");
         } catch (Exception e) {
             return false;
         }

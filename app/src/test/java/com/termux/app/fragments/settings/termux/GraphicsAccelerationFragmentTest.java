@@ -137,7 +137,7 @@ public class GraphicsAccelerationFragmentTest {
         assertFalse("a script that still runs the battery check inside the benchmark is outdated too",
             GraphicsAccelerationFragment.knowsPageOptions(script));
         java.nio.file.Files.write(script.toPath(), ("    --estimate) ESTIMATE=1 ;;\n"
-            + "    --profiles=*) PROFILES=${arg#--profiles=} ;;\n    --no-lent) NO_LENT=1 ;;\n"
+            + "    --profiles=*) PROFILES=${arg#--profiles=} ;;\n    --on-home) ON_HOME=1 ;;\n"
             + "  out=$(launcherctl x11 gpu --wayland-env \"$1\" \"${2:-}\" 2>/dev/null) || return 1\n")
             .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         assertTrue(GraphicsAccelerationFragment.knowsPageOptions(script));

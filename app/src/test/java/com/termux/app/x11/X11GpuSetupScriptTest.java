@@ -100,8 +100,8 @@ public class X11GpuSetupScriptTest {
         assertTrue(s.contains("sha256sum"));
     }
 
-    /** Runs the script's write_results over {@code results} (an earlier file) with NO_LENT set as given. */
-    private static String writeResults(String earlier, int noLent, String virglWindow) throws Exception {
+    /** Runs the script's write_results over {@code earlier} (an earlier results file) with CARRY as given. */
+    private static String writeResults(String earlier, int carry) throws Exception {
         String s = script();
         int start = s.indexOf("write_results() {");
         int end = s.indexOf("\n}\n", start) + 3;
@@ -109,30 +109,116 @@ public class X11GpuSetupScriptTest {
         File results = new File(dir, "results.tsv");
         Files.write(results.toPath(), earlier.getBytes(StandardCharsets.UTF_8));
         File sh = new File(dir, "run.sh");
-        String body = "declare -A STATUSES=([software]=ok) SCORES=([software]=15) RENDERERS=([software]=llvmpipe)\n"
-            + "declare -A ROUTE_FAIL=() W_STATUS=([turnip-zink]=ok [virgl]=" + virglWindow + ")\n"
-            + "CANDIDATES=(); LENT_PROVEN=; NO_LENT=" + noLent + "; GPU_NAME=test; ROUTE=windows\n"
+        String body = "set -uo pipefail\n"
+            + "declare -A STATUSES=([software]=ok [turnip-zink]=ok [virgl]=ok) SCORES=([software]=15 [turnip-zink]=192 [virgl]=180)"
+            + " RENDERERS=([software]=llvmpipe [turnip-zink]=zink [virgl]=virgl)\n"
+            + "CANDIDATES=(turnip-zink virgl); LENT_PROVEN=; CARRY=" + carry + "; WINDOWED=no; GPU_NAME=test; ROUTE=windows\n"
             + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
             + s.substring(start, end) + "\nwrite_results\n";
         Files.write(sh.toPath(), body.getBytes(StandardCharsets.UTF_8));
         Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
-        p.getInputStream().readAllBytes();
-        p.waitFor();
+        String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals("write_results ends cleanly: " + said, 0, p.waitFor());
         return new String(Files.readAllBytes(results.toPath()), StandardCharsets.UTF_8);
     }
 
-    @Test public void aBenchmarkLeavingTheBatteryCheckToTheHomeScreenKeepsEarlierProofs() throws Exception {
-        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
-        String kept = writeResults(earlier, 1, "ok");
-        assertTrue(kept.contains("battery\tturnip-zink\tproven") && kept.contains("battery\tvirgl\tproven"));
-        assertFalse("a run that did check replaces them", writeResults(earlier, 0, "ok").contains("battery\t"));
+    private static String earlierRun(String virglWindow) {
+        return "software\tok\t15\tllvmpipe\tok\t20\tllvmpipe\tok\t25\tllvmpipe\n"
+            + "turnip-zink\tok\t192\tzink\tok\t100\tzink\tok\t90\tzink\n"
+            + "virgl\tok\t180\tvirgl\t" + virglWindow + "\t100\tvirgl\tok\t90\tvirgl\n"
+            + "battery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
     }
 
-    @Test public void aWayThatFailsInAWindowThisRunLosesItsEarlierProof() throws Exception {
-        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\nbattery\tvirgl\tproven\n";
-        String kept = writeResults(earlier, 1, "crashed");
-        assertTrue(kept.contains("battery\tturnip-zink\tproven"));
-        assertFalse(kept.contains("battery\tvirgl"));
+    @Test public void anInterruptedRunKeepsEarlierWindowResultsAndProofsOfWaysThatWorkedThere() throws Exception {
+        String kept = writeResults(earlierRun("ok"), 1);
+        assertTrue(kept, kept.contains("turnip-zink\tok\t192\tzink\tok\t100\tzink\tok\t90\tzink"));
+        assertTrue(kept, kept.contains("battery\tturnip-zink\tproven") && kept.contains("battery\tvirgl\tproven"));
+        String failed = writeResults(earlierRun("crashed"), 1);
+        assertTrue(failed.contains("battery\tturnip-zink\tproven"));
+        assertFalse("a way that failed in a window keeps no proof", failed.contains("battery\tvirgl"));
+    }
+
+    @Test public void aRunWithNoWindowRowsKeepsTheProofsTheSetupsCheckWrote() throws Exception {
+        String kept = writeResults("battery\tturnip-zink\tproven\n", 1);
+        assertTrue(kept, kept.contains("battery\tturnip-zink\tproven"));
+    }
+
+    @Test public void aRunThatDidCheckReplacesTheProofs() throws Exception {
+        assertFalse(writeResults(earlierRun("ok"), 0).contains("battery\t"));
+    }
+
+    @Test public void aWayThatFailedInAWindowBeforeIsNotChosenByAnInterruptedRun() throws Exception {
+        String s = script();
+        int a = s.indexOf("pick_winner() {");
+        int b = s.indexOf("\n}\n", a) + 3;
+        int c = s.indexOf("last_window_failed() {");
+        int d = s.indexOf("\n}\n", c) + 3;
+        File dir = Files.createTempDirectory("pw").toFile();
+        File results = new File(dir, "r.tsv");
+        Files.write(results.toPath(), ("software\tok\t15\tx\tok\t20\tx\tok\t25\tx\n"
+            + "turnip-zink\tok\t192\tz\ttimed-out\t3\tz\tok\t90\tz\n"
+            + "virgl\tok\t180\tv\tok\t100\tv\tok\t90\tv\n").getBytes(StandardCharsets.UTF_8));
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), ("set -uo pipefail\nRESULTS_FILE=" + results.getAbsolutePath() + "\nBASE=15\n"
+            + "declare -A STATUSES=([turnip-zink]=ok [virgl]=ok) SCORES=([turnip-zink]=192 [virgl]=180) ROUTE_FAIL=()\n"
+            + "AVAILABLE=(turnip-zink virgl)\n" + s.substring(a, b) + s.substring(c, d)
+            + "CARRY=1; pick_winner; echo \"carry:$WINNER\"; CARRY=0; pick_winner; echo \"plain:$WINNER\"\n")
+            .getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        p.waitFor();
+        assertTrue(out, out.contains("carry:virgl") && out.contains("plain:turnip-zink"));
+    }
+
+    @Test public void anInterruptedRunHoldsBackAWayAnEarlierWindowTestFoundTooSlow() throws Exception {
+        String s = script();
+        int a = s.indexOf("pick_winner() {");
+        int b = s.indexOf("\n}\n", a) + 3;
+        int c = s.indexOf("last_window_failed() {");
+        int d = s.indexOf("\n}\n", c) + 3;
+        File dir = Files.createTempDirectory("pw2").toFile();
+        File results = new File(dir, "r.tsv");
+        // Off-screen virgl is faster, but its earlier X11 window score is under twice software's (too
+        // slow in a window), so the run that kept those results must not choose it.
+        Files.write(results.toPath(), ("software\tok\t15\tx\tok\t18\tx\tok\t45\tx\n"
+            + "turnip-zink\tok\t188\tz\tok\t131\tz\tok\t225\tz\n"
+            + "virgl\tok\t197\tv\tok\t76\tv\tok\t88\tv\n").getBytes(StandardCharsets.UTF_8));
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), ("set -uo pipefail\nRESULTS_FILE=" + results.getAbsolutePath() + "\nBASE=15\n"
+            + "declare -A STATUSES=([turnip-zink]=ok [virgl]=ok) SCORES=([turnip-zink]=188 [virgl]=197) ROUTE_FAIL=()\n"
+            + "AVAILABLE=(turnip-zink virgl)\n" + s.substring(a, b) + s.substring(c, d)
+            + "CARRY=1; pick_winner; echo \"carry:$WINNER\"\n").getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        p.waitFor();
+        assertEquals(out, "carry:turnip-zink\n", out);
+    }
+
+    @Test public void theHomeScreenFilesDecideWhenWindowsMayBeTestedAndWhenTheirResultsCount() throws Exception {
+        String s = script();
+        int a = s.indexOf("home_left() {");
+        int b = s.indexOf("\ninterrupted() {", a);
+        int e = s.indexOf("\n}\n", b) + 3;
+        File dir = Files.createTempDirectory("hf").toFile();
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), ("set -uo pipefail\nON_HOME=1; CARRY=0; INTERRUPTED=0; WINDOWED=yes; LENT_PROVEN=x\n"
+            + "declare -A ROUTE_FAIL=([a]=1)\ndetail() { :; }\n"
+            + "HOME_FRONT_FILE=" + dir + "/front; HOME_LEFT_FILE=" + dir + "/left; HOME_WAIT_SECONDS=0\n"
+            + "HOME_TRACK_FILE=" + dir + "/track; HOME_INTERRUPTED_FILE=" + dir + "/gone\n"
+            + s.substring(a, e) + "\n"
+            + "wait_home; echo untracked=$?\n"
+            + "touch " + dir + "/track\n"
+            + "wait_home; echo front-no=$?\n"
+            + "touch " + dir + "/left " + dir + "/front; wait_home; echo front-yes=$?\n"
+            + "home_left && echo left-yes || echo left-no\n"
+            + "touch " + dir + "/left; home_left && echo left-yes || echo left-no\n"
+            + "interrupted; echo \"i=$INTERRUPTED c=$CARRY w=$WINDOWED p=[$LENT_PROVEN] r=${#ROUTE_FAIL[@]}\"\n"
+            + "[ -e " + dir + "/gone ] && echo told\n")
+            .getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        p.waitFor();
+        assertEquals(out, "untracked=2\nfront-no=1\nfront-yes=0\nleft-no\nleft-yes\ni=1 c=1 w=no p=[] r=0\ntold\n", out);
     }
 
     @Test public void aWayThatFailedInAWindowIsNotCheckedByTheLentOnlyRun() throws Exception {
