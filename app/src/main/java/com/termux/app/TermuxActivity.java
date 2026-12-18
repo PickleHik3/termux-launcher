@@ -7976,7 +7976,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private java.util.Set<Integer> wantedBlurLevels() {
         com.termux.app.look.TrmxLookStore look = com.termux.app.chrome.SheetLook.trmxLook(mPreferences);
-        // The page bar's popup wears the sheets' raised glass (ElevatedGlass.ofTrmx), a level the
+        // The page bar's popup wears the sheets' glass (the sheet wearer), a level the
         // look's own already holds.
         return com.termux.app.look.GlassRadii.wanted(look,
             getEffectiveExtraKeysBlurRadius(), statusBarBlurRadiusDp(), terminalSheetBlurDp(),
@@ -32580,7 +32580,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.wall.pageswitch.PageBarController mPageBar;
 
     /**
-     * The raised glass the key's page bar wears (ElevatedGlass over the sheets' glass), worn only
+     * The raised glass the key's page bar wears (the sheets' glass, the sheet wearer's), worn only
      * while that bar is shown: it reads the shared blur cache's frame at the raised radius, holds
      * no pixels of its own and takes no Live glass slot.
      */
@@ -32606,15 +32606,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mWallpaperParallax;
                     }
                     @Override public com.termux.app.chrome.LookGlassSpec spec() {
-                        // The worn Look's raised sheets.
-                        com.termux.app.chrome.ElementGlass raised = mPreferences != null
-                            ? com.termux.app.chrome.ElevatedGlass.ofTrmx(
-                                com.termux.app.chrome.ElementGlass.of(mPreferences, null, -1),
-                                trmxLooks().wear(com.termux.app.look.Wearer.SHEET))
-                            : com.termux.app.chrome.ElevatedGlass.of(
+                        // The worn Look's sheets, as a popup wears them: already raised, no gain
+                        // on top (the developer, 2026-12-17).
+                        com.termux.app.look.TrmxGlass.Worn sheets = mPreferences != null
+                            ? trmxLooks().wear(com.termux.app.look.Wearer.SHEET)
+                            : com.termux.app.chrome.SheetLook.sheets(
                                 (TermuxAppSharedPreferences) null);
-                        return com.termux.app.chrome.ElevatedGlass.lookSpec(
-                            mPreferences != null && mPreferences.isUseSystemWallpaperEnabled(), raised);
+                        return com.termux.app.chrome.LookGlassSpec.of(
+                            mPreferences != null && mPreferences.isUseSystemWallpaperEnabled(),
+                            sheets.blurDp, sheets.opacityPercent, sheets.grainPercent,
+                            sheets.tintAmountPercent, sheets.cornersDp);
                     }
                 });
         }

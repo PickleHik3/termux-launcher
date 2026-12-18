@@ -48,7 +48,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         @Nullable WallpaperParallax parallax();
         /**
          * The glass this style wears in place of the Widgets element's, or null for that: a raised
-         * surface answers {@link ElevatedGlass#lookSpec} here.
+         * surface (the page bar's popup) answers the sheets' glass here.
          */
         @Nullable default LookGlassSpec spec() { return null; }
     }

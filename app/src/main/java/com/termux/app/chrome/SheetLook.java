@@ -30,42 +30,19 @@ public final class SheetLook {
 
     private SheetLook() { }
 
-    /** What a sheet (the drawer, a menu) wears. */
-    public static final class Look {
-        public final int opacityPercent;
-        public final int blurDp;
-        public final int grainPercent;
-        public final int tintPercent;
-        /** Trmx's Corners, dp. */
-        public final int cornersDp;
-        /** Trmx's Tint colour hue name, or null for Auto (the base look's hue stands). */
-        @Nullable public final String tintHue;
+    /**
+     * {@code base} as {@code worn} dresses it: the Tint colour's hue (Auto keeps {@code base}'s) at
+     * the Tint amount.
+     */
+    @NonNull
+    public static GlassLook glassLook(@NonNull TrmxGlass.Worn worn, @NonNull GlassLook base) {
+        return withHue(base, worn.tintHue).withAmountPercent(worn.tintAmountPercent);
+    }
 
-        Look(int opacityPercent, int blurDp, int grainPercent, int tintPercent,
-             int cornersDp, @Nullable String tintHue) {
-            this.opacityPercent = opacityPercent;
-            this.blurDp = blurDp;
-            this.grainPercent = grainPercent;
-            this.tintPercent = tintPercent;
-            this.cornersDp = cornersDp;
-            this.tintHue = tintHue;
-        }
-
-        /** {@code base} as this look wears it: the Tint colour's hue (Auto keeps {@code base}'s) at Trmx's Tint amount. */
-        @NonNull
-        public GlassLook glassLook(@NonNull GlassLook base) {
-            return withHue(base, tintHue).withAmountPercent(tintPercent);
-        }
-
-        /** {@code ink} with the Tint colour mixed in at the Tint amount. */
-        public int tinted(@NonNull Context context, @NonNull GlassLook base, int ink, int accent) {
-            return GlassSurfaceFactory.withAccent(glassLook(base), context, accent).tintBase(ink);
-        }
-
-        /** The tint's opacity, 0..1. */
-        public float tintAlpha() {
-            return opacityPercent / 100f;
-        }
+    /** {@code ink} with {@code worn}'s Tint colour mixed in at its Tint amount. */
+    public static int tinted(@NonNull TrmxGlass.Worn worn, @NonNull Context context,
+                             @NonNull GlassLook base, int ink, int accent) {
+        return GlassSurfaceFactory.withAccent(glassLook(worn, base), context, accent).tintBase(ink);
     }
 
     @Nullable private static SharedPreferences sCachedFor;
@@ -91,8 +68,8 @@ public final class SheetLook {
 
     /** A sheet's glass: what the sheet wearer wears. */
     @NonNull
-    public static Look sheets(@NonNull TrmxLookStore trmx) {
-        return of(trmx.wear(Wearer.SHEET));
+    public static TrmxGlass.Worn sheets(@NonNull TrmxLookStore trmx) {
+        return trmx.wear(Wearer.SHEET);
     }
 
     /**
@@ -100,25 +77,19 @@ public final class SheetLook {
      * notice or a terminal behind it never reads through.
      */
     @NonNull
-    public static Look drawer(@NonNull TrmxLookStore trmx) {
-        return of(trmx.wear(Wearer.DRAWER));
-    }
-
-    @NonNull
-    private static Look of(@NonNull TrmxGlass.Worn worn) {
-        return new Look(worn.opacityPercent, worn.blurDp, worn.grainPercent,
-            worn.tintAmountPercent, worn.cornersDp, worn.tintHue);
+    public static TrmxGlass.Worn drawer(@NonNull TrmxLookStore trmx) {
+        return trmx.wear(Wearer.DRAWER);
     }
 
     /** {@link #drawer(TrmxLookStore)} over the live preferences. */
     @NonNull
-    public static Look drawer(@Nullable TermuxAppSharedPreferences preferences) {
+    public static TrmxGlass.Worn drawer(@Nullable TermuxAppSharedPreferences preferences) {
         return drawer(trmxLook(preferences));
     }
 
     /** {@link #sheets(TrmxLookStore)} over the live preferences. */
     @NonNull
-    public static Look sheets(@Nullable TermuxAppSharedPreferences preferences) {
+    public static TrmxGlass.Worn sheets(@Nullable TermuxAppSharedPreferences preferences) {
         return sheets(trmxLook(preferences));
     }
 

@@ -27,7 +27,7 @@ public class SheetLookTest {
     @Test
     public void withNoPreferencesTheSheetsWearTheShippedLook() {
         TrmxLookStore shipped = new StoredTrmxLookStore(new MemoryLookStore());
-        SheetLook.Look sheets = SheetLook.sheets((TermuxAppSharedPreferences) null);
+        com.termux.app.look.TrmxGlass.Worn sheets = SheetLook.sheets((TermuxAppSharedPreferences) null);
         assertEquals(SheetLook.sheets(shipped).opacityPercent, sheets.opacityPercent);
         assertEquals(SheetLook.sheets(shipped).blurDp, sheets.blurDp);
         assertEquals(shipped.cornerRadiusDp(), sheets.cornersDp);
@@ -57,18 +57,18 @@ public class SheetLookTest {
         trmx.setCustomValue(TrmxProperty.OPACITY, 50);
         trmx.pick(TrmxLookStore.CUSTOM, true);
         trmx.setCustomTint(40);
-        SheetLook.Look custom = SheetLook.sheets(trmx);
+        com.termux.app.look.TrmxGlass.Worn custom = SheetLook.sheets(trmx);
         assertNull(custom.tintHue);
-        assertEquals(0.4f, custom.glassLook(base).amount(), 0.001f);
-        assertSame(GlassLook.Hue.PRIMARY, custom.glassLook(base).hue);
+        assertEquals(0.4f, SheetLook.glassLook(custom, base).amount(), 0.001f);
+        assertSame(GlassLook.Hue.PRIMARY, SheetLook.glassLook(custom, base).hue);
     }
 
     @Test
     public void aTintColourReachesTheSheetsAndTheWidgets() {
         trmx.setTint(TrmxLookStore.TINT_TERTIARY);
-        SheetLook.Look sheets = SheetLook.sheets(trmx);
+        com.termux.app.look.TrmxGlass.Worn sheets = SheetLook.sheets(trmx);
         assertEquals(TrmxLookStore.TINT_TERTIARY, sheets.tintHue);
-        assertSame(GlassLook.Hue.TERTIARY, sheets.glassLook(GlassLook.SCHEME).hue);
+        assertSame(GlassLook.Hue.TERTIARY, SheetLook.glassLook(sheets, GlassLook.SCHEME).hue);
         assertSame(GlassLook.Hue.TERTIARY, SheetLook.widgetLook(trmx, GlassLook.SCHEME).hue);
         trmx.setTint(TrmxLookStore.TINT_AUTO);
         assertSame(GlassLook.SCHEME, SheetLook.widgetLook(trmx, GlassLook.SCHEME));

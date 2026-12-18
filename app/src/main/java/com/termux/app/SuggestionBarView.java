@@ -399,7 +399,7 @@ public final class SuggestionBarView extends GridLayout
         @Override public int textColor() { return resolveLauncherTextColor(); }
         @Override public int selectedTextColor() { return resolveLauncherSelectedTextColor(); }
         @Override public int opacityPercent() {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? appBarOpacity : sheets.opacityPercent;
         }
         // Blur runs where the wallpaper blurs and Global's Frost stop is above 0 (ADR 0031).
@@ -408,24 +408,24 @@ public final class SuggestionBarView extends GridLayout
         }
         @Override public int blurRadiusDp() {
             if (!wallpaperBlurs) return 0;
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? hostBlurRadiusDp : sheets.blurDp;
         }
         @Override public int grainPercent() {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? 0 : sheets.grainPercent;
         }
         // Under Trmx the plate's corners are Trmx's.
         @Override public float cornerRadiusPx() {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? -1f : dp(sheets.cornersDp);
         }
         // Under Trmx the menu's plate also carries Trmx's Tint colour at its amount.
         @Override public int plateTint(int tintBase) {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             if (sheets == null) return tintBase;
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-            return sheets.tinted(getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
+            return com.termux.app.chrome.SheetLook.tinted(sheets, getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
                 com.google.android.material.color.MaterialColors.getColor(getContext(),
                     androidx.appcompat.R.attr.colorPrimary, tintBase));
         }
@@ -436,7 +436,7 @@ public final class SuggestionBarView extends GridLayout
      * null without a store.
      */
     @androidx.annotation.Nullable
-    private com.termux.app.chrome.SheetLook.Look sheetsGlass() {
+    private com.termux.app.look.TrmxGlass.Worn sheetsGlass() {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
         return preferences == null ? null : com.termux.app.chrome.SheetLook.sheets(preferences);
     }
