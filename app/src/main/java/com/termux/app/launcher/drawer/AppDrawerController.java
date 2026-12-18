@@ -1868,6 +1868,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // writer: it has no band to choreograph, and the drawer writes none of its properties.
         mKeyboardView = mHost.inAppKeyboardShown()
             ? mHost.findView(R.id.inapp_keyboard_container) : null;
+        mKeyboardBandGone = false;
         Frame extraKeys = isBandVisible(mExtraKeysView)
             ? (resting ? restingFrameOf(mExtraKeysView) : frameOf(mExtraKeysView)) : null;
         Frame keyboard = isBandVisible(mKeyboardView)
@@ -1904,6 +1905,23 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mKeyboardBand = keyboard != null
             ? new AppDrawerAccessoryChoreography.Band(keyboard.top, keyboard.height())
             : new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
+    }
+
+    /**
+     * Whether the keyboard the bands were captured with has gone down with the drawer open (Back,
+     * its hide key, a scroll): it has no band any more, as {@link #captureBands} has it for one
+     * down at the pull, until a capture measures one again.
+     */
+    private boolean mKeyboardBandGone;
+
+    /**
+     * The keyboard's band view, or null once that keyboard has gone down: it is the stack's
+     * writer's again, and the close moves none of it (pong 12-19: the close faded its empty glass
+     * back in and slid it down over Home as a dark block).
+     */
+    @Nullable
+    private View keyboardBandView() {
+        return mKeyboardBandGone ? null : mKeyboardView;
     }
 
     private static boolean isBandVisible(@Nullable View view) {
@@ -2534,6 +2552,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** The owed keyboard goes down for real, as the hand or the scroll asked. */
     private void payKeyboardDown() {
+        mKeyboardBandGone = true;
         boolean byHand = mKeyboardDownByHand;
         mKeyboardDownOwed = false;
         mKeyboardDownByHand = false;
@@ -2561,7 +2580,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mKeyboardDownByHand = true;
             return true;
         }
-        if (mReveal.target <= 0f) return false;
+        if (mReveal.target <= 0f) {
+            // Not revealed, so the caller puts it down itself: its band goes with it.
+            mKeyboardBandGone = true;
+            return false;
+        }
         // A keyboard up before the pull is the drawer's to send from here, as under the bar's scroll.
         if (staysUpAtPull()) mStayingKeyboardTaken = true;
         mKeyboardDownByHand = true;
@@ -2733,7 +2756,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 : AppDrawerKeyboardSeparation.bandRevealFraction(keyboardStaysUp(), k),
             stackOffset, keyboardExit, lowering);
         // The drawer's own keyboard: its whole card, at full opacity, slid as one.
-        if (keyboardSlides) applyBand(mKeyboardView, keyboardSlidePx, 0f, 1f);
+        if (keyboardSlides) applyBand(keyboardBandView(), keyboardSlidePx, 0f, 1f);
         // After the bands: the hole follows the keyboard card where this frame has put it.
         if (scrimAroundKeyboard) applyKeyboardScrim(p);
         applyStatusBand(p);
@@ -2910,7 +2933,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         result = AppDrawerAccessoryChoreography.blendTowardIdentity(result, reveal);
         applyBand(mExtraKeysView, result.extraKeysTranslationY + stackOffsetPx,
             result.extraKeysClipTopPx, result.extraKeysAlpha);
-        applyBand(mKeyboardView, result.keyboardTranslationY + keyboardExitPx,
+        applyBand(keyboardBandView(), result.keyboardTranslationY + keyboardExitPx,
             result.keyboardClipTopPx, lowering
                 ? AppDrawerKeyboardLowering.keyboardAlpha(result.keyboardAlpha, p)
                 : result.keyboardAlpha);
@@ -3035,7 +3058,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             applyGroupTranslationY(mDockLiftGroup, 0f);
             applyGroupAlpha(mDockRowFadeGroup, 1f);
             applyBand(mExtraKeysView, 0f, 0f, 1f);
-            applyBand(mKeyboardView, 0f, 0f, 1f);
+            if (mKeyboardBandGone && mKeyboardView != null) {
+                // Down and cut by the stack's writer: only what the drawer wrote goes back, its
+                // translation and the alpha its slide out ended on, never the writer's clip.
+                mKeyboardView.setTranslationY(0f);
+                applyAlpha(mKeyboardView, 1f);
+            } else {
+                applyBand(mKeyboardView, 0f, 0f, 1f);
+            }
+            mKeyboardBandGone = false;
             // Unconditional, unlike applyStatusBand's null guard: a bar that was captured and then
             // hidden mid-transition must still be handed back untransformed.
             applyBand(mStatusBarView, 0f, 0f, 1f);

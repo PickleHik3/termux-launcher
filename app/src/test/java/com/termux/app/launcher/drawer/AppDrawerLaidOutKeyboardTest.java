@@ -103,6 +103,39 @@ public class AppDrawerLaidOutKeyboardTest {
         assertEquals(writerClip, clip);
     }
 
+    /**
+     * Pong 12-19: Back slid the drawer's search keyboard out (its band ending at alpha 0) and put
+     * it down, a second Back closed the drawer, and the close went on moving the band it had
+     * captured with the keyboard up: it faded the keyboard's empty glass back in and slid it down
+     * over Home as a dark block. The close leaves the writer's clip alone, and hands the keyboard
+     * back at full alpha, or the next keyboard raised comes up invisible (review of 0edf538297).
+     */
+    @Test public void aKeyboardPutDownWhileTheDrawerIsOpenIsLeftToTheStackByTheClose() {
+        host.inAppKeyboardShown = true;
+        capture();
+        assertTrue("captured while up", hasKeyboardBand());
+
+        // Back: the reveal slides it out, ending invisible, and it goes down for real.
+        keyboard.setAlpha(0f);
+        keyboard.setTranslationY(KEYBOARD);
+        ReflectionHelpers.callInstanceMethod(controller, "payKeyboardDown");
+        host.inAppKeyboardShown = false;
+        keyboard.setClipBounds(new Rect(writerClip));
+
+        // The close's frames, then its hand-back.
+        applyBands(0.5f);
+        assertEquals("the close does not fade it back in", 0f, keyboard.getAlpha(), 0f);
+        applyBands(0f);
+        ReflectionHelpers.callInstanceMethod(controller, "onClosed",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+
+        Rect clip = new Rect();
+        assertTrue("the writer's clip stands", keyboard.getClipBounds(clip));
+        assertEquals(writerClip, clip);
+        assertEquals(0f, keyboard.getTranslationY(), 0f);
+        assertEquals("handed back visible for the next raise", 1f, keyboard.getAlpha(), 0f);
+    }
+
     @Test public void aKeyboardThatIsUpIsStillTheDrawersToMove() {
         host.inAppKeyboardShown = true;
 
