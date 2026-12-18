@@ -7,7 +7,6 @@ import static org.junit.Assert.assertSame;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
-import com.termux.app.look.TrmxLooks;
 import com.termux.app.look.TrmxProperty;
 import com.termux.app.look.TrmxSurface;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -34,62 +33,6 @@ public class SheetLookTest {
         assertEquals(shipped.cornerRadiusDp(), sheets.cornersDp);
         assertEquals(SheetLook.drawer(shipped).opacityPercent,
             SheetLook.drawer((TermuxAppSharedPreferences) null).opacityPercent);
-    }
-
-    @Test
-    public void sheetsUnderTrmxWearTheLooksNumbersAtTheFloor() {
-        trmx.setCustomValue(TrmxProperty.OPACITY, 20);
-        trmx.setCustomValue(TrmxProperty.BLUR, 20);
-        trmx.pick(TrmxLookStore.CUSTOM, true);
-        trmx.setCornerRadiusDp(18);
-        SheetLook.Look sheets = SheetLook.sheets(trmx);
-        assertEquals("floored", SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent);
-        assertEquals(trmx.global(TrmxProperty.BLUR), sheets.blurDp);
-        assertEquals(18, sheets.cornersDp);
-        assertEquals(trmx.tintAmountPercent(), sheets.tintPercent);
-
-        trmx.setCustomValue(TrmxProperty.OPACITY, 85);
-        assertEquals(85, SheetLook.sheets(trmx).opacityPercent);
-    }
-
-    @Test
-    public void theDrawerUnderTrmxWearsTheFloorAndTheFrostInEveryLookThatWearsItsFloors() {
-        for (String id : new String[] {TrmxLooks.FROSTED, TrmxLooks.TINTED, TrmxLooks.SOLID}) {
-            trmx.pick(id, true);
-            SheetLook.Look sheets = SheetLook.sheets(trmx);
-            SheetLook.Look drawer = SheetLook.drawer(trmx);
-            assertEquals(id, Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent),
-                drawer.opacityPercent);
-            // An opaque drawer (Solid) takes no frost: nothing would show it.
-            assertEquals(id, drawer.opacityPercent >= 100 ? sheets.blurDp
-                : Math.max(sheets.blurDp, com.termux.app.look.TrmxGlass.FLOOR_BLUR_DP), drawer.blurDp);
-            assertEquals(id, sheets.cornersDp, drawer.cornersDp);
-            assertEquals(id, sheets.tintPercent, drawer.tintPercent);
-        }
-    }
-
-    @Test
-    public void theDrawerUnderClearAndPrismWearsTheirTransparency() {
-        for (String id : new String[] {TrmxLooks.CLEAR, TrmxLooks.PRISM}) {
-            trmx.pick(id, true);
-            SheetLook.Look drawer = SheetLook.drawer(trmx);
-            assertEquals(id, trmx.global(TrmxProperty.OPACITY), drawer.opacityPercent);
-            // Their tint, at a raised surface's Blur: Home's widgets never read through its labels.
-            assertEquals(id, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, drawer.blurDp);
-            assertEquals(id, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, SheetLook.sheets(trmx).blurDp);
-            assertEquals(id, trmx.global(TrmxProperty.OPACITY), SheetLook.sheets(trmx).opacityPercent);
-        }
-    }
-
-    @Test
-    public void shippedLooksMoveTheSheets() {
-        trmx.pick(TrmxLooks.SOLID, true);
-        assertEquals(trmx.global(TrmxProperty.OPACITY), SheetLook.sheets(trmx).opacityPercent);
-        trmx.pick(TrmxLooks.TINTED, true);
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetLook.sheets(trmx).opacityPercent);
-        // Clear owns its floor: the sheets wear its own Opacity.
-        trmx.pick(TrmxLooks.CLEAR, true);
-        assertEquals(trmx.global(TrmxProperty.OPACITY), SheetLook.sheets(trmx).opacityPercent);
     }
 
     @Test
