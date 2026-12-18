@@ -1789,7 +1789,10 @@ public final class GlassRefraction {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public static final class Program {
 
-        @NonNull private final RuntimeShader mShader;
+        /** The compiled shader; null for a program that only records what it would write. */
+        @Nullable private final RuntimeShader mShader;
+        /** Where every uniform and input is written: the shader, or a test's record. */
+        @NonNull private final GlassUniforms mU;
         private final float mDensity;
         private float mScaleX = Float.NaN, mScaleY, mOffsetX, mOffsetY;
         private float mFrameW = Float.NaN, mFrameH = Float.NaN;
@@ -1837,23 +1840,24 @@ public final class GlassRefraction {
         /** {@code uUnder} as last written: the light beneath, out until set. */
         private final float[] mUnderWritten = new float[4];
 
-        private Program(float density) {
-            mShader = new RuntimeShader(source());
+        private Program(float density, @Nullable RuntimeShader shader, @NonNull GlassUniforms uniforms) {
+            mShader = shader;
+            mU = uniforms;
             mDensity = density;
-            mShader.setFloatUniform("uDensity", density);
-            mShader.setFloatUniform("uShine", 1f);
-            mShader.setFloatUniform("uLensShare", GlassMaterial.EDGE_WIDTH_DEFAULT / 100f);
+            mU.set("uDensity", density);
+            mU.set("uShine", 1f);
+            mU.set("uLensShare", GlassMaterial.EDGE_WIDTH_DEFAULT / 100f);
             // Until a frame is bound (setInput) content is the surface's own picture.
-            mShader.setFloatUniform("uEnvHold", 1f);
-            mShader.setFloatUniform("uLensStrength", LENS_STRENGTH);
-            mShader.setFloatUniform("uLensFeather", density * LENS_FEATHER_DP);
-            mShader.setFloatUniform("uTouchLens", TOUCH_LENS);
-            mShader.setFloatUniform("uColourOn", 0f);
-            mShader.setFloatUniform("uStarRing", 0f);
-            mShader.setFloatUniform("uStarSmooth", 0f);
-            mShader.setFloatUniform("uUnder", 0f, 0f, 0f, 0f);
+            mU.set("uEnvHold", 1f);
+            mU.set("uLensStrength", LENS_STRENGTH);
+            mU.set("uLensFeather", density * LENS_FEATHER_DP);
+            mU.set("uTouchLens", TOUCH_LENS);
+            mU.set("uColourOn", 0f);
+            mU.set("uStarRing", 0f);
+            mU.set("uStarSmooth", 0f);
+            mU.set("uUnder", 0f, 0f, 0f, 0f);
             setAim(1f, 1f, 0f, 0f);
-            mShader.setFloatUniform("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
+            mU.set("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
             setLocal(null);
             setLook(Look.DEFAULT);
             mLensOn = true; // so the clear below is a write, not a skip
@@ -1870,13 +1874,13 @@ public final class GlassRefraction {
          * radius 0 is "no beads", so every surface draws its slab.
          */
         private void parkBeadUniforms() {
-            mShader.setFloatUniform("uBead", 0f, 0f, 0f, 0f);
-            mShader.setFloatUniform("uBeadXA", 0f, 0f, 0f, 0f);
-            mShader.setFloatUniform("uBeadXB", 0f, 0f, 0f, 0f);
-            mShader.setFloatUniform("uBeadXC", 0f, 0f, 0f, 0f);
-            mShader.setFloatUniform("uBeadCap", 0f, 0f, 0f, 0f);
-            mShader.setFloatUniform("uAzBead", 0f, 0f, 0f, 0f);
-            mShader.setFloatUniform("uAzLift", 0f, 0f, 0f, 0f);
+            mU.set("uBead", 0f, 0f, 0f, 0f);
+            mU.set("uBeadXA", 0f, 0f, 0f, 0f);
+            mU.set("uBeadXB", 0f, 0f, 0f, 0f);
+            mU.set("uBeadXC", 0f, 0f, 0f, 0f);
+            mU.set("uBeadCap", 0f, 0f, 0f, 0f);
+            mU.set("uAzBead", 0f, 0f, 0f, 0f);
+            mU.set("uAzLift", 0f, 0f, 0f, 0f);
         }
 
         /**
@@ -1890,11 +1894,11 @@ public final class GlassRefraction {
             float lower = Math.max(0f, Math.min(1f, Float.isNaN(shelf) ? 0f : shelf));
             if (soft != mSoftRimWritten) {
                 mSoftRimWritten = soft;
-                mShader.setFloatUniform("uSoftRim", soft);
+                mU.set("uSoftRim", soft);
             }
             if (lower != mShelfWritten) {
                 mShelfWritten = lower;
-                mShader.setFloatUniform("uShelf", lower);
+                mU.set("uShelf", lower);
             }
         }
 
@@ -1909,7 +1913,7 @@ public final class GlassRefraction {
             mUnderWritten[1] = g;
             mUnderWritten[2] = b;
             mUnderWritten[3] = strength;
-            mShader.setFloatUniform("uUnder", r, g, b, strength);
+            mU.set("uUnder", r, g, b, strength);
         }
 
         /**
@@ -1919,17 +1923,28 @@ public final class GlassRefraction {
         @Nullable
         public static Program create(float density) {
             try {
-                return new Program(density);
+                RuntimeShader shader = new RuntimeShader(source());
+                return new Program(density, shader, new ShaderUniforms(shader));
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage("GlassRefraction", "Glass refraction shader failed; drawing plain", t);
                 return null;
             }
         }
 
+        /**
+         * A program that compiles nothing and writes every uniform to {@code uniforms}: what the
+         * shader would be given, read on the JVM, where there is no {@code RuntimeShader}.
+         */
+        @androidx.annotation.VisibleForTesting
+        @NonNull
+        static Program recording(float density, @NonNull GlassUniforms uniforms) {
+            return new Program(density, null, uniforms);
+        }
+
         /** The shader, for {@code RenderEffect.createRuntimeShaderEffect(shader, "content")}. */
         @NonNull
         public RuntimeShader shader() {
-            return mShader;
+            return java.util.Objects.requireNonNull(mShader, "a recording program draws nothing");
         }
 
         /**
@@ -1937,7 +1952,7 @@ public final class GlassRefraction {
          * drawable that runs from API 26 never names {@code RuntimeShader} in its own code.
          */
         public void applyTo(@NonNull Paint paint) {
-            paint.setShader(mShader);
+            paint.setShader(shader());
         }
 
         public float density() {
@@ -1956,14 +1971,14 @@ public final class GlassRefraction {
             if (content instanceof BitmapShader) {
                 ((BitmapShader) content).setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
-            mShader.setInputShader("content", content);
+            mU.input("content", content);
             // A frame holds the wallpaper past the surface, held at its edge by the clamp tile
             // mode: the reflected tap may leave the rect.
-            if (!mInputBound) mShader.setFloatUniform("uEnvHold", 0f);
+            if (!mInputBound) mU.set("uEnvHold", 0f);
             mInputBound = true;
             // The clearer picture is the frost itself until a caller hands one in, so the mix
             // reads back what it was given; the clarity term is then free to be written.
-            mShader.setInputShader("sharp", content);
+            mU.input("sharp", content);
             mSharpBound = true;
             mSharpDistinct = false;
             syncClarity();
@@ -1991,17 +2006,17 @@ public final class GlassRefraction {
             if (!colourApplies(look, mInputBound || mBackdropContent)) {
                 if (mColourOnWritten) {
                     mColourOnWritten = false;
-                    mShader.setFloatUniform("uColourOn", 0f);
+                    mU.set("uColourOn", 0f);
                 }
                 return;
             }
             if (mColourOnWritten && look.colour.equals(mColourWritten)) return;
             float[] m = look.colourMatrix();
             if (m == null) return;
-            mShader.setFloatUniform("uColourR", m[0], m[1], m[2]);
-            mShader.setFloatUniform("uColourG", m[5], m[6], m[7]);
-            mShader.setFloatUniform("uColourB", m[10], m[11], m[12]);
-            if (!mColourOnWritten) mShader.setFloatUniform("uColourOn", 1f);
+            mU.set("uColourR", m[0], m[1], m[2]);
+            mU.set("uColourG", m[5], m[6], m[7]);
+            mU.set("uColourB", m[10], m[11], m[12]);
+            if (!mColourOnWritten) mU.set("uColourOn", 1f);
             mColourOnWritten = true;
             mColourWritten = look.colour;
         }
@@ -2028,7 +2043,7 @@ public final class GlassRefraction {
             if (sharp instanceof BitmapShader) {
                 ((BitmapShader) sharp).setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
-            mShader.setInputShader("sharp", sharp);
+            mU.input("sharp", sharp);
             mSharpBound = true;
             mSharpDistinct = true;
             syncClarity();
@@ -2050,21 +2065,21 @@ public final class GlassRefraction {
             float sharpEdge = sharpEdge(mSharpBound, mSharpDistinct);
             if (sharpEdge != mSharpEdgeWritten) {
                 mSharpEdgeWritten = sharpEdge;
-                mShader.setFloatUniform("uSharpEdge", sharpEdge);
+                mU.set("uSharpEdge", sharpEdge);
             }
             // The face shows the clearer picture only where one is handed in, a distinct frame:
             // under a RenderEffect, or with the frost bound in its place, it stays 0.
             float face = faceClarity(look, mSharpBound, mSharpDistinct);
             if (face != mFaceClarityWritten) {
                 mFaceClarityWritten = face;
-                mShader.setFloatUniform("uFaceClarity", face);
+                mU.set("uFaceClarity", face);
             }
             // The face tone is a wallpaper's: only where a frame is the content, never under a
             // RenderEffect, whose content is the view's own icons and text.
             float dim = look != null && mInputBound ? look.dim() : 0f;
             if (dim != mDimWritten) {
                 mDimWritten = dim;
-                mShader.setFloatUniform("uDim", dim);
+                mU.set("uDim", dim);
             }
         }
 
@@ -2083,8 +2098,8 @@ public final class GlassRefraction {
             mScaleY = scaleY;
             mOffsetX = offsetX;
             mOffsetY = offsetY;
-            mShader.setFloatUniform("uFrameScale", Math.max(1e-4f, scaleX), Math.max(1e-4f, scaleY));
-            mShader.setFloatUniform("uFrameOffset", offsetX, offsetY);
+            mU.set("uFrameScale", Math.max(1e-4f, scaleX), Math.max(1e-4f, scaleY));
+            mU.set("uFrameOffset", offsetX, offsetY);
         }
 
         /**
@@ -2099,8 +2114,8 @@ public final class GlassRefraction {
             if (mStarRing == ring && mStarSmooth == smooth) return;
             mStarRing = ring;
             mStarSmooth = smooth;
-            mShader.setFloatUniform("uStarRing", ring);
-            mShader.setFloatUniform("uStarSmooth", smooth);
+            mU.set("uStarRing", ring);
+            mU.set("uStarSmooth", smooth);
         }
 
         /**
@@ -2112,7 +2127,7 @@ public final class GlassRefraction {
             if (mFrameW == width && mFrameH == height) return;
             mFrameW = width;
             mFrameH = height;
-            mShader.setFloatUniform("uFrameBox", 0f, 0f, width, height);
+            mU.set("uFrameBox", 0f, 0f, width, height);
         }
 
         /**
@@ -2128,9 +2143,9 @@ public final class GlassRefraction {
             if (mLocalWritten && Arrays.equals(next, mLocal)) return;
             mLocalWritten = true;
             System.arraycopy(next, 0, mLocal, 0, next.length);
-            mShader.setFloatUniform("uLocalX", next[0], next[1], next[2]);
-            mShader.setFloatUniform("uLocalY", next[3], next[4], next[5]);
-            mShader.setFloatUniform("uLocalW", next[6], next[7], next[8]);
+            mU.set("uLocalX", next[0], next[1], next[2]);
+            mU.set("uLocalY", next[3], next[4], next[5]);
+            mU.set("uLocalW", next[6], next[7], next[8]);
         }
 
         /** The rounded rect the rim runs along, in the surface's own coordinates. */
@@ -2143,9 +2158,9 @@ public final class GlassRefraction {
             mRadius = cornerRadiusPx;
             float drawnRight = Math.max(left + 1f, right);
             float drawnBottom = Math.max(top + 1f, bottom);
-            mShader.setFloatUniform("uRectMin", left, top);
-            mShader.setFloatUniform("uRectMax", drawnRight, drawnBottom);
-            mShader.setFloatUniform("uRadius",
+            mU.set("uRectMin", left, top);
+            mU.set("uRectMax", drawnRight, drawnBottom);
+            mU.set("uRadius",
                 rectRadiusPx(left, top, drawnRight, drawnBottom, cornerRadiusPx));
         }
 
@@ -2153,12 +2168,12 @@ public final class GlassRefraction {
         public void setLook(@NonNull Look look) {
             if (look.equals(mLook)) return;
             mLook = look;
-            mShader.setFloatUniform("uDepth", look.thicknessPx(mDensity));
-            mShader.setFloatUniform("uDisp", look.dispersion());
-            mShader.setFloatUniform("uShine", look.shineScale());
-            mShader.setFloatUniform("uLensShare", look.edgeShare());
-            mShader.setFloatUniform("uSizeLens", look.sizeLens());
-            mShader.setFloatUniform("uConcave", look.concave ? 1f : 0f,
+            mU.set("uDepth", look.thicknessPx(mDensity));
+            mU.set("uDisp", look.dispersion());
+            mU.set("uShine", look.shineScale());
+            mU.set("uLensShare", look.edgeShare());
+            mU.set("uSizeLens", look.sizeLens());
+            mU.set("uConcave", look.concave ? 1f : 0f,
                 CONCAVE_BAND_DP * mDensity);
             syncClarity();
             syncColour();
@@ -2179,9 +2194,9 @@ public final class GlassRefraction {
             mTouchY = y;
             mTouchRadius = radiusPx;
             mTouchIntensity = intensity;
-            mShader.setFloatUniform("uTouchActive", intensity);
-            mShader.setFloatUniform("uTouch", x, y);
-            mShader.setFloatUniform("uTouchRadius", radiusPx);
+            mU.set("uTouchActive", intensity);
+            mU.set("uTouch", x, y);
+            mU.set("uTouchRadius", radiusPx);
         }
 
         /** No finger on the glass: the resting look, which is every surface nobody is touching. */
@@ -2189,9 +2204,9 @@ public final class GlassRefraction {
             if (!mTouchOn) return;
             mTouchOn = false;
             mTouchIntensity = 0f;
-            mShader.setFloatUniform("uTouchActive", 0f);
-            mShader.setFloatUniform("uTouch", 0f, 0f);
-            mShader.setFloatUniform("uTouchRadius", 1f);
+            mU.set("uTouchActive", 0f);
+            mU.set("uTouch", 0f, 0f);
+            mU.set("uTouchRadius", 1f);
         }
 
         /**
@@ -2223,16 +2238,16 @@ public final class GlassRefraction {
             float[] w = mPoseWritten;
             boolean first = !mPoseWrittenValid;
             if (first || u[0] != w[0] || u[1] != w[1] || u[2] != w[2] || u[3] != w[3]) {
-                mShader.setFloatUniform("uPose", u[0], u[1], u[2], u[3]);
+                mU.set("uPose", u[0], u[1], u[2], u[3]);
             }
             if (first || u[4] != w[4] || u[5] != w[5] || u[6] != w[6] || u[7] != w[7]) {
-                mShader.setFloatUniform("uPoseLight", u[4], u[5], u[6], u[7]);
+                mU.set("uPoseLight", u[4], u[5], u[6], u[7]);
             }
             if (first || u[8] != w[8] || u[9] != w[9] || u[10] != w[10] || u[11] != w[11]) {
-                mShader.setFloatUniform("uPoseHalf", u[8], u[9], u[10], u[11]);
+                mU.set("uPoseHalf", u[8], u[9], u[10], u[11]);
             }
             if (first || u[12] != w[12] || u[13] != w[13] || u[14] != w[14] || u[15] != w[15]) {
-                mShader.setFloatUniform("uGlint", u[12], u[13], u[14], u[15]);
+                mU.set("uGlint", u[12], u[13], u[14], u[15]);
             }
             System.arraycopy(u, 0, w, 0, GlassPoseOptics.UNIFORMS);
             mPoseWrittenValid = true;
@@ -2273,10 +2288,10 @@ public final class GlassRefraction {
             mLensHy = hy;
             mLensRadius = cornerRadiusPx;
             mLensIntensity = intensity;
-            mShader.setFloatUniform("uLensActive", intensity);
-            mShader.setFloatUniform("uLensCenter", cx, cy);
-            mShader.setFloatUniform("uLensHalf", hx, hy);
-            mShader.setFloatUniform("uLensRadius", cornerRadiusPx);
+            mU.set("uLensActive", intensity);
+            mU.set("uLensCenter", cx, cy);
+            mU.set("uLensHalf", hx, hy);
+            mU.set("uLensRadius", cornerRadiusPx);
         }
 
         /** No lens: the rim and the bend alone, which is every surface but a dock under a pressed key. */
@@ -2284,10 +2299,39 @@ public final class GlassRefraction {
             if (!mLensOn) return;
             mLensOn = false;
             mLensIntensity = 0f;
-            mShader.setFloatUniform("uLensActive", 0f);
-            mShader.setFloatUniform("uLensCenter", 0f, 0f);
-            mShader.setFloatUniform("uLensHalf", 1f, 1f);
-            mShader.setFloatUniform("uLensRadius", 0f);
+            mU.set("uLensActive", 0f);
+            mU.set("uLensCenter", 0f, 0f);
+            mU.set("uLensHalf", 1f, 1f);
+            mU.set("uLensRadius", 0f);
+        }
+
+        /** The uniforms written to the compiled shader. */
+        private static final class ShaderUniforms implements GlassUniforms {
+            @NonNull private final RuntimeShader mShader;
+
+            ShaderUniforms(@NonNull RuntimeShader shader) {
+                mShader = shader;
+            }
+
+            @Override public void set(@NonNull String name, float a) {
+                mShader.setFloatUniform(name, a);
+            }
+
+            @Override public void set(@NonNull String name, float a, float b) {
+                mShader.setFloatUniform(name, a, b);
+            }
+
+            @Override public void set(@NonNull String name, float a, float b, float c) {
+                mShader.setFloatUniform(name, a, b, c);
+            }
+
+            @Override public void set(@NonNull String name, float a, float b, float c, float d) {
+                mShader.setFloatUniform(name, a, b, c, d);
+            }
+
+            @Override public void input(@NonNull String name, @NonNull Shader shader) {
+                mShader.setInputShader(name, shader);
+            }
         }
     }
 }

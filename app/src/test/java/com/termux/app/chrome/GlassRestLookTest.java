@@ -1,24 +1,23 @@
 package com.termux.app.chrome;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assume.assumeTrue;
 import org.junit.Test;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
  * The rest look is the thin rim's (#314, {@link GlassRim}) under the fixed key light, and the
  * glass changes only with its page's pose (#318, {@link GlassPose}): at rest every pose term is
  * skipped, so the rest look is the program's own. On pong a narrow glint at rest read as a bright
- * smear in the top-left corner of every glass surface (the user, 2026-10-20). The program cannot
- * run on the JVM, so its rest path is held to its text and its Java twins to the rim's arithmetic.
+ * smear in the top-left corner of every glass surface (the user, 2026-10-20). The shader cannot
+ * run on the JVM, so its rest path is held to its text and its Java twins to the rim's arithmetic;
+ * what the program writes at rest is read through a recording program.
  *
  * <p>Until #318 this pinned the speed spring's glint weight (Living glass) at zero at rest; the
  * spring is gone, so the pin is now that every read of a pose uniform sits behind the pose's own
@@ -121,14 +120,18 @@ public class GlassRestLookTest {
     }
 
     @Test
-    public void everyProgramStartsAtRest() throws Exception {
-        File source = new File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
-        if (!source.isFile()) source = new File("app/" + source.getPath());
-        assumeTrue("the source is reachable from the test's directory", source.isFile());
-        String java = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
-        int ctor = java.indexOf("        private Program(float density) {");
-        int end = java.indexOf("\n        }\n", ctor);
-        assertTrue(ctor > 0 && end > ctor);
-        assertTrue("the constructor writes the rest pose", java.substring(ctor, end).contains("clearPose();"));
+    public void everyProgramStartsAtRest() {
+        RecordingUniforms record = new RecordingUniforms();
+        GlassRefraction.Program program = GlassRefraction.Program.recording(2f, record);
+        String[] pose = {"uPose", "uPoseLight", "uPoseHalf", "uGlint"};
+        float[][] fresh = new float[pose.length][];
+        for (int i = 0; i < pose.length; i++) fresh[i] = record.get(pose[i]);
+        // Turned and back to rest: what a fresh program wrote is the rest pose.
+        program.setPose(0.2f, -0.1f, 1.05f);
+        program.clearPose();
+        for (int i = 0; i < pose.length; i++) {
+            assertNotNull(pose[i] + " is written at once", fresh[i]);
+            assertArrayEquals(pose[i] + " starts at rest", record.get(pose[i]), fresh[i], 0f);
+        }
     }
 }

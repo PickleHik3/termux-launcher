@@ -6,7 +6,6 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.SweepGradient;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -15,16 +14,15 @@ import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.ChromeShade;
 
 /**
- * Shared glass-rim border for elevated surfaces: a hairline base stroke, a top-edge light that
- * sells the "lit glass edge", and an optional shimmer — one bright band swept once around the
- * border, driven by a transition's progress so the animated edges glint while they move.
+ * Shared glass-rim border for elevated surfaces: a hairline base stroke and a top-edge light that
+ * sells the "lit glass edge".
  *
- * <p>Allocation-free per frame: the shaders are built once and repositioned with a local matrix,
+ * <p>Allocation-free per frame: the shader is built once and repositioned with a local matrix,
  * so a 1:1 drag can redraw the rim on every frame.
  */
 public final class GlassRimRenderer {
     /**
-     * The rim as it was authored: white light at three strengths, for glass standing on something
+     * The rim as it was authored: white light at two strengths, for glass standing on something
      * dark. Seeds rather than answers — the colours actually painted come from
      * {@link ChromeShade}, which restates them as shadow when the chrome is standing on a light
      * band. A white hairline on the light-mode glass separates by 1.26, which is the containing
@@ -33,22 +31,18 @@ public final class GlassRimRenderer {
      */
     private static final int BASE_COLOR = com.termux.app.chrome.GlassTokens.RIM_BASE;
     private static final int LIGHT_TOP_COLOR = com.termux.app.chrome.GlassTokens.RIM_LIGHT_TOP;
-    private static final int SHIMMER_COLOR = com.termux.app.chrome.GlassTokens.RIM_SHIMMER;
 
     private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint shimmerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix shaderMatrix = new Matrix();
     private final RectF rect = new RectF();
     private final float strokePx;
     private int lightShaderHeight = -1;
-    private boolean shimmerShaderBuilt;
     private boolean mUniformLight;
 
-    /** The three seeds as {@link ChromeShade} last restated them, and the snapshot they came from. */
+    /** The two seeds as {@link ChromeShade} last restated them, and the snapshot they came from. */
     private int mShadeBase = BASE_COLOR;
     private int mShadeLightTop = LIGHT_TOP_COLOR;
-    private int mShadeShimmer = SHIMMER_COLOR;
     @Nullable private ChromeInk.Polarity mShadePolarity;
     private int mShadeGlass;
     private boolean mShadeRead;
@@ -72,8 +66,6 @@ public final class GlassRimRenderer {
         basePaint.setColor(tinted(BASE_COLOR));
         lightPaint.setStyle(Paint.Style.STROKE);
         lightPaint.setStrokeWidth(strokePx);
-        shimmerPaint.setStyle(Paint.Style.STROKE);
-        shimmerPaint.setStrokeWidth(strokePx * 1.4f);
     }
 
     /** Colour the rim takes instead of white light, or 0 for the plain glass edge. */
@@ -97,7 +89,7 @@ public final class GlassRimRenderer {
      *
      * <p>Polled on every draw rather than pushed: a rim renderer lives as long as the view that
      * owns it, the snapshot changes on a theme, palette or wallpaper change, and a reference
-     * comparison plus an int comparison is cheaper than a listener registry. The three seeds are
+     * comparison plus an int comparison is cheaper than a listener registry. The two seeds are
      * resolved once per change, not per frame — the search inside {@link ChromeShade} walks alpha
      * one step at a time.</p>
      */
@@ -110,7 +102,6 @@ public final class GlassRimRenderer {
         mShadeRead = true;
         mShadeBase = ChromeShade.rim(BASE_COLOR);
         mShadeLightTop = ChromeShade.rim(LIGHT_TOP_COLOR);
-        mShadeShimmer = ChromeShade.rim(SHIMMER_COLOR);
         return true;
     }
 
@@ -118,7 +109,6 @@ public final class GlassRimRenderer {
     private int shaded(int seed) {
         if (seed == BASE_COLOR) return mShadeBase;
         if (seed == LIGHT_TOP_COLOR) return mShadeLightTop;
-        if (seed == SHIMMER_COLOR) return mShadeShimmer;
         return seed;
     }
 
@@ -157,20 +147,16 @@ public final class GlassRimRenderer {
     }
 
     /**
-     * @param shimmerPhase in [0, 1) sweeps the highlight once around the border; anything else
-     *                     draws no shimmer (pass -1 for a settled surface)
      * @param alpha        overall rim opacity, 0..1
      */
     public void draw(@NonNull Canvas canvas, float left, float top, float right, float bottom,
-                     float radiusPx, float shimmerPhase, float alpha) {
+                     float radiusPx, float alpha) {
         float a = Float.isFinite(alpha) ? Math.max(0f, Math.min(1f, alpha)) : 0f;
         if (right - left <= 2f || bottom - top <= 2f || a <= 0f) return;
         if (readShade()) {
-            // The polarity moved under us: the base colour and both baked shaders are stale.
+            // The polarity moved under us: the base colour and the baked shader are stale.
             basePaint.setColor(tinted(BASE_COLOR));
             lightShaderHeight = -1;
-            shimmerShaderBuilt = false;
-            shimmerPaint.setShader(null);
         }
         float inset = strokePx / 2f;
         rect.set(left + inset, top + inset, right - inset, bottom - inset);
@@ -201,23 +187,5 @@ public final class GlassRimRenderer {
             lightPaint.setAlpha(Math.round(255 * a));
             canvas.drawRoundRect(rect, radius, radius, lightPaint);
         }
-
-        if (!(shimmerPhase >= 0f && shimmerPhase < 1f)) return;
-        if (!shimmerShaderBuilt) {
-            shimmerShaderBuilt = true;
-            int glint = shaded(SHIMMER_COLOR);
-            shimmerPaint.setShader(new SweepGradient(0f, 0f,
-                new int[] {glint & 0x00FFFFFF, glint, glint & 0x00FFFFFF},
-                new float[] {0.44f, 0.5f, 0.56f}));
-        }
-        Shader shimmer = shimmerPaint.getShader();
-        if (shimmer == null) return;
-        // The band eases in and out over the sweep so neither transition endpoint pops.
-        float envelope = (float) Math.sin(Math.PI * shimmerPhase);
-        shaderMatrix.setRotate(-90f + 360f * shimmerPhase);
-        shaderMatrix.postTranslate(rect.centerX(), rect.centerY());
-        shimmer.setLocalMatrix(shaderMatrix);
-        shimmerPaint.setAlpha(Math.round(255 * a * envelope));
-        canvas.drawRoundRect(rect, radius, radius, shimmerPaint);
     }
 }
