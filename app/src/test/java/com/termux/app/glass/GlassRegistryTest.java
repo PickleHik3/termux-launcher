@@ -320,19 +320,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void shortMemoryLeavesParityTilesLiveAndTakesTheEffectSurfaces() {
-        registry.setRoutes(routes("tile", parity(), "float", effect(100L, true)));
-        registry.register(live("tile", GlassEntry.PRIORITY_TILE));
-        registry.register(live("float", GlassEntry.PRIORITY_FLOAT));
-        registry.setMemoryShort(true);
-        assertEquals(GlassKind.LIVE, registry.granted("tile"));
-        assertEquals(GlassKind.WALLPAPER, registry.granted("float"));
-        registry.setLiveOn(false);
-        assertEquals("Live off: every window draws the stored frame", GlassKind.WALLPAPER,
-            registry.granted("tile"));
-    }
-
-    @Test
     public void theAreaBudgetDropsTheWorstPriorityNewestFirst() {
         registry.setRoutes(routes("bar", effect(300L, true), "float0", effect(400L, true),
             "float1", effect(400L, true), "scene-tile", effect(500L, true)));

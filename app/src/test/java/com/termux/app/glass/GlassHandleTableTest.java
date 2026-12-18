@@ -53,6 +53,11 @@ public class GlassHandleTableTest {
     private enum Event {
         /** Nothing: Live is on and there is room. */
         NONE,
+        /**
+         * Its owner never says what it wants (a slab on a page the pages have not declared yet):
+         * no entry, and asking for its picture finds none.
+         */
+        NEVER_ASKED,
         /** The Live switch is turned off. */
         LIVE_OFF,
         /** A memory trim (or battery saver). */
@@ -81,6 +86,7 @@ public class GlassHandleTableTest {
             case COVERED:
                 // The sheets' own layer is never covered, nor is a parity tile moved.
                 return glass == Glass.SHEETS || glass.parity ? GlassKind.LIVE : GlassKind.WALLPAPER;
+            case NEVER_ASKED:
             case RELEASED:
             default:
                 return null;
@@ -124,7 +130,7 @@ public class GlassHandleTableTest {
         if (glass.parity) {
             place.routing(new GlassRegistry.Routing(GlassRoute.PARITY, 0L, true));
         }
-        place.want(GlassKind.LIVE, told::add);
+        if (event != Event.NEVER_ASKED) place.want(GlassKind.LIVE, told::add);
         frame();
         Object before = place.livePicture(20f, Object.class);
         GlassKind dressed = place.granted();
