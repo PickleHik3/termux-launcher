@@ -19,24 +19,20 @@ public class TrmxGlassTest {
         store.setReadableGlass(true);
     }
 
-    /**
-     * The tiers (the developer, 2026-12-17): beside the content a glass wears the Look as it is;
-     * over it, at least the raised Blur in every Look, switch or none; Thicker glass moves only
-     * Opacity. On pong the Dock read thicker than the panes beside it under Prism.
-     */
-    /** The wearer {@code surface} is where it stands unless told: the sheets over, the rest beside. */
+    /** The wearer that reads {@code surface} where it stands unless told: the sheets over, the rest beside. */
     private static Wearer at(TrmxSurface surface) {
-        return at(surface, surface == TrmxSurface.SHEETS ? TrmxGlass.Stand.OVER : TrmxGlass.Stand.BESIDE);
-    }
-
-    /** The wearer that reads {@code surface} standing {@code stand}. */
-    private static Wearer at(TrmxSurface surface, TrmxGlass.Stand stand) {
+        TrmxGlass.Stand stand = surface == TrmxSurface.SHEETS ? TrmxGlass.Stand.OVER : TrmxGlass.Stand.BESIDE;
         for (Wearer w : Wearer.values()) {
             if (w.surface == surface && w.stand == stand && !w.standsOnFrame()) return w;
         }
         throw new AssertionError("no wearer reads " + surface + " " + stand);
     }
 
+    /**
+     * The tiers (the developer, 2026-12-17): beside the content a glass wears the Look as it is;
+     * over it, at least the raised Blur in every Look, switch or none; Thicker glass moves only
+     * Opacity. On pong the Dock read thicker than the panes beside it under Prism.
+     */
     @Test
     public void theTiersInPrismAndFrostedWithTheSwitchOffAndOn() {
         // {wearer, Prism off: opacity, blur, Prism on: opacity, blur,

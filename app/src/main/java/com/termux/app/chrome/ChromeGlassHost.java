@@ -27,7 +27,7 @@ import java.util.HashMap;
  * {@link ChromeRenderer.Surfaces}.
  *
  * <p>Moved out of {@code TermuxActivity} as it was (candidate 7 of the glass architecture review,
- * 2026-12-18); the resolver calls stay as they were until candidate 1's wearers replace them.</p>
+ * 2026-12-18); each glass asks its {@link com.termux.app.look.Wearer} what it wears (ADR 0063).</p>
  */
 public final class ChromeGlassHost {
 
