@@ -2019,8 +2019,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mLinuxWindows != null && mLinuxWindows.leaveFullscreen();
             }
         }, mTerminalGlass);
-    /** v1's dock's element in the glass registry; under Trmx the control bar joins as its wearer. */
-    private static final String DOCK_GLASS = com.termux.app.chrome.TrmxGlassWear.BAR_ELEMENT;
 
     /**
      * The old dock surface lets go of its picture and of the dock's entry, if it is the one
@@ -2028,7 +2026,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void releaseV1DockGlass(@NonNull View backdrop) {
         if (mLiveBackdrop != null) mLiveBackdrop.detach(backdrop);
-        if (mGlass.grantedTo(DOCK_GLASS, backdrop) != null) mGlass.unregister(DOCK_GLASS);
+        releaseLivePlace(backdrop);
     }
     /** The dock's glass kind moved: its backdrop is dressed again. */
     private final com.termux.app.glass.GlassService.Redress mDockGlassRedress =
@@ -5320,41 +5318,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return null;
         }
         com.termux.app.chrome.LivePicture picture = attachLivePicture(backdrop, blurRadiusDp,
-            com.termux.app.chrome.LiveBackdrop.RANK_CHROME, DOCK_GLASS, mDockGlassRedress);
+            com.termux.app.chrome.LiveBackdrop.RANK_CHROME, com.termux.app.glass.GlassSeat.CHROME,
+            com.termux.app.window.WindowLayer.CHROME, mDockGlassRedress);
         return picture == null ? null : picture.drawable();
     }
 
     /**
      * {@code surface}'s live picture at {@code blurRadiusDp} and {@code rank} in the budget's
-     * order, the recorder made on first use. The surface registers as {@code element} with the
-     * glass service the first time; null, and any picture it had dropped, while its granted kind
-     * is not Live.
+     * order, the recorder made on first use. The surface joins the glass service at {@code seat}
+     * in {@code layer} the first time; null, and any picture it had dropped, while its granted
+     * kind is not Live. {@link #releaseLivePlace} lets it go.
      */
     @Nullable
     private com.termux.app.chrome.LivePicture attachLivePicture(@NonNull View surface,
-            int blurRadiusDp, int rank, @NonNull String element,
+            int blurRadiusDp, int rank, @NonNull com.termux.app.glass.GlassSeat seat,
+            @NonNull com.termux.app.window.WindowLayer layer,
             @Nullable com.termux.app.glass.GlassService.Redress redress) {
-        return attachLivePicture(surface, blurRadiusDp, rank, element, redress, null);
-    }
-
-    /** As above; {@code layer} is the window layer the surface stands in, null for the rank's own. */
-    @Nullable
-    private com.termux.app.chrome.LivePicture attachLivePicture(@NonNull View surface,
-            int blurRadiusDp, int rank, @NonNull String element,
-            @Nullable com.termux.app.glass.GlassService.Redress redress,
-            @Nullable com.termux.app.window.WindowLayer layer) {
-        com.termux.app.glass.GlassKind kind = mGlass.grantedTo(element, surface);
+        com.termux.app.glass.GlassHandle place = mLivePlaces.get(surface);
+        if (place == null) {
+            place = mGlass.join(surface, seat, layer);
+            mLivePlaces.put(surface, place);
+        }
+        com.termux.app.glass.GlassKind kind = place.granted();
         if (kind == null) {
-            int priority = rank == com.termux.app.chrome.LiveBackdrop.RANK_FLOAT
-                ? com.termux.app.glass.GlassEntry.PRIORITY_FLOAT
-                : com.termux.app.glass.GlassEntry.PRIORITY_DOCK;
-            // The dock stands in the chrome layer; floats and widgets on the pages.
-            kind = mGlass.register(new com.termux.app.glass.GlassEntry(element, surface,
-                com.termux.app.glass.GlassKind.LIVE, priority,
-                layer != null ? layer
-                : priority == com.termux.app.glass.GlassEntry.PRIORITY_DOCK
-                    ? com.termux.app.window.WindowLayer.CHROME
-                    : com.termux.app.window.WindowLayer.PAGES, null), redress);
+            place.want(com.termux.app.glass.GlassKind.LIVE, redress);
+            kind = place.granted();
         }
         if (kind != com.termux.app.glass.GlassKind.LIVE) {
             if (mLiveBackdrop != null) mLiveBackdrop.detach(surface);
@@ -5366,8 +5354,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             blurRadiusDp * getResources().getDisplayMetrics().density, rank);
     }
 
-    /** The drawer search capsule's name in the glass registry: one surface, whatever its shape. */
-    private static final String DRAWER_SEARCH_GLASS = "drawer-search";
+    /** {@code surface} gives its Live glass back: its picture, its place and its slot. */
+    private void releaseLivePlace(@NonNull View surface) {
+        if (mLiveBackdrop != null) mLiveBackdrop.detach(surface);
+        com.termux.app.glass.GlassHandle place = mLivePlaces.remove(surface);
+        if (place != null) place.release();
+    }
+
+    /** The places of the surfaces that asked for Live through {@link #attachLivePicture}. */
+    @NonNull private final java.util.IdentityHashMap<View, com.termux.app.glass.GlassHandle> mLivePlaces =
+        new java.util.IdentityHashMap<>();
 
     /**
      * The search capsule's Live picture: the slab registers while the drawer is open, wanting
@@ -5379,16 +5375,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.LivePicture wearDrawerSearchGlass(@NonNull View slab,
             int blurDp, @Nullable Runnable redress) {
         return attachLivePicture(slab, blurDp, com.termux.app.chrome.LiveBackdrop.RANK_FLOAT,
-            DRAWER_SEARCH_GLASS, redress == null ? null : k -> redress.run(),
-            com.termux.app.window.WindowLayer.SHEETS);
+            com.termux.app.glass.GlassSeat.FLOAT, com.termux.app.window.WindowLayer.SHEETS,
+            redress == null ? null : k -> redress.run());
     }
 
     /** The capsule's slab gave its glass back: its Live slot and picture go. */
     private void dropDrawerSearchGlass(@NonNull View slab) {
-        if (mLiveBackdrop != null) mLiveBackdrop.detach(slab);
-        if (mGlass.grantedTo(DRAWER_SEARCH_GLASS, slab) != null) {
-            mGlass.unregister(DRAWER_SEARCH_GLASS);
-        }
+        releaseLivePlace(slab);
     }
 
     /** The window's recorder, made on first use; null before the content root exists. */
@@ -12101,9 +12094,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    /** The glass element of the Terminal's extra-keys card, one more Live entry while it is on screen. */
-    private static final String KEYS_CARD_GLASS = "keys_card";
-
     /** A rest rect, read when the frost of a parked card is asked for. */
     private interface CardRestRect {
         @Nullable com.termux.app.place.ChromeShape.Box get();
@@ -12116,18 +12106,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * What both cards that wear the dock slab's glass read from the activity: the blur, the
-     * picture, the frost, the plate. What is the card's own comes in at construction: its glass
-     * entry, its ground's tag, the rest rect its parked frost is measured under, its foot.
+     * picture, the frost, the plate. What is the card's own comes in at construction: its
+     * ground's tag, the rest rect its parked frost is measured under, its foot. Its glass joins the
+     * service by its backdrop ({@link #attachLivePicture}).
      */
     private class CardSource implements com.termux.app.dock.KeysCardDress.Source {
-        @NonNull private final String mGlassKey;
         @NonNull private final String mGroundTag;
         @NonNull private final CardRestRect mRestRect;
         @NonNull private final CardFoot mFoot;
 
-        CardSource(@NonNull String glassKey, @NonNull String groundTag,
+        CardSource(@NonNull String groundTag,
                    @NonNull CardRestRect restRect, @NonNull CardFoot foot) {
-            mGlassKey = glassKey;
             mGroundTag = groundTag;
             mRestRect = restRect;
             mFoot = foot;
@@ -12143,13 +12132,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Nullable @Override public android.graphics.drawable.Drawable attachLive(
                 @NonNull ImageView backdrop, int radiusDp) {
             com.termux.app.chrome.LivePicture picture = attachLivePicture(backdrop, radiusDp,
-                com.termux.app.chrome.LiveBackdrop.RANK_CHROME, mGlassKey,
-                mDockGlassRedress);
+                com.termux.app.chrome.LiveBackdrop.RANK_CHROME, com.termux.app.glass.GlassSeat.CHROME,
+                // The cards are laid out among the pages but stand with the Dock.
+                com.termux.app.window.WindowLayer.CHROME, mDockGlassRedress);
             return picture == null ? null : picture.drawable();
         }
         @Override public void releaseLive(@NonNull ImageView backdrop) {
-            if (mLiveBackdrop != null) mLiveBackdrop.detach(backdrop);
-            mGlass.unregister(mGlassKey);
+            releaseLivePlace(backdrop);
         }
         @Nullable @Override public Bitmap blurFrame(int radiusDp, @NonNull Rect outRect) {
             Bitmap frame = mChrome.blurCache().obtain(radiusDp,
@@ -12192,7 +12181,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The Terminal's extra-keys card wearing the dock capsule's glass (ADR 0032, #302). */
     private final com.termux.app.dock.KeysCardDress.Source mKeysCardSource = new CardSource(
-        KEYS_CARD_GLASS, "keys-card", () -> mSideCards.keysCardRestRect(),
+        "keys-card", () -> mSideCards.keysCardRestRect(),
         // The Terminal's card stands in from the screen's edge, so it owns no foot: apart, the
         // page in front (Home's dock owns one) does not say whether it has one.
         () -> mSideCards.apart() ? 0 : TermuxActivity.this.mDockFootPx);
@@ -12200,8 +12189,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.dock.KeysCardDress mKeysCardDress =
         new com.termux.app.dock.KeysCardDress(mDock, mKeysCardSource);
 
-    /** The glass element of the Terminal's Docked host, one more Live entry while it is on screen. */
-    private static final String TERMINAL_HOST_GLASS = "terminal_host";
 
     /**
      * The Terminal's Docked card on a host of its own while the cards stand apart (ADR 0032,
@@ -12217,7 +12204,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             implements com.termux.app.dock.TerminalHostDress.Source {
         TerminalCardSource() {
             // The host wears the Terminal's rest's foot under the gesture pill, as the answer cuts it.
-            super(TERMINAL_HOST_GLASS, "terminal-host",
+            super("terminal-host",
                 () -> mSideCards.terminalHostRestRect(), () -> mSideCards.terminalHostFootPx());
         }
         @Override public boolean standsDownOnFrame() { return stackStandsDownOnFrame(); }
@@ -12226,8 +12213,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The glass element of the foot's own card, one more Live entry while it stands (#307). */
-    private static final String FOOT_GLASS = "dock_foot";
 
     /**
      * The foot under the gesture pill as a card of its own while both hosts share it (ADR 0032,
@@ -12242,7 +12227,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             implements com.termux.app.dock.FootDress.Source {
         FootCardSource() {
             // The foot is the band itself: nothing under it for its backdrop to reach past.
-            super(FOOT_GLASS, "dock-foot", () -> {
+            super("dock-foot", () -> {
                 com.termux.app.place.RestCards.Card card = mSideCards.footCard();
                 return card == null ? null : card.box;
             }, () -> 0);

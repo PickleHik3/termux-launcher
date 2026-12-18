@@ -51,9 +51,6 @@ import java.util.List;
  */
 public final class TrmxGlassWear {
 
-    /** The element v1's dock registers under ({@code TermuxActivity.DOCK_GLASS}); Trmx's bar joins as its wearer. */
-    public static final String BAR_ELEMENT = "dock";
-
     /** Builds one view's glass for what it is granted. */
     public interface Builder {
         /**

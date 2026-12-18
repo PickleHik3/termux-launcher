@@ -514,8 +514,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mDragging;
     /** The plane's picture of what is beneath it; the settle logic freezes and retakes it. */
     @Nullable private com.termux.app.chrome.PanelBackdrop mBackdrop;
-    /** The card's name in the glass registry. */
-    private static final String DRAWER_GLASS = "drawer";
     @NonNull private AppDrawerCommitPolicy.Direction mDirection =
         AppDrawerCommitPolicy.Direction.OPENING;
     private float mDownRawY;
@@ -1103,8 +1101,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             : com.termux.app.glass.GlassService.of(host);
         mGlassCovering = covering && glass != null && plane != null;
         if (glass == null) return;
+        com.termux.app.chrome.PanelBackdrop backdrop = mBackdrop;
         if (!mGlassCovering) {
-            glass.uncover(DRAWER_GLASS);
+            if (backdrop != null) backdrop.uncover();
             return;
         }
         Frame frame = plane.getFrame();
@@ -1114,7 +1113,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mCoverWhere[1] + (int) Math.ceil(frame.top),
             mCoverWhere[0] + (int) Math.floor(frame.right),
             mCoverWhere[1] + (int) Math.floor(frame.bottom));
-        glass.cover(DRAWER_GLASS, mCoverRect);
+        if (backdrop != null) backdrop.cover(mCoverRect);
     }
 
     /** True for the length of one Snapshot's recording; see {@link #mSettledScene}. */
@@ -2451,7 +2450,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         boolean frosted = !opaque && frost != null && mHost.applyWallpaperFrost(frost);
         if (!(blur instanceof ImageView)) return;
         if (mBackdrop == null) {
-            mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur, DRAWER_GLASS);
+            mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur);
             mBackdrop.setScene(mSettledScene);
             // The scene dim is the host's background: beneath the glass on screen, but a recording
             // holds only the views beneath, so the picture wears the settled dim itself.

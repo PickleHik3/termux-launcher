@@ -111,6 +111,11 @@ public final class GlassHandle {
         if (!mReleased) mService.cover(mElement, windowRect);
     }
 
+    /** It no longer covers anything; a cover another place holds stays. */
+    public void uncover() {
+        if (!mReleased) mService.uncover(mElement);
+    }
+
     /** Its route at rest, null for none; told the service only when it changed. */
     public void routing(@Nullable GlassRegistry.Routing routing) {
         if (mReleased || java.util.Objects.equals(routing, mRouting)) return;

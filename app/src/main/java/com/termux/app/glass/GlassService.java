@@ -280,8 +280,18 @@ public final class GlassService {
      */
     @NonNull
     public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat) {
-        return new GlassHandle(this, name(seat), view, seat, layerOf(view, seat), seat.priority,
-            true);
+        return join(view, seat, layerOf(view, seat));
+    }
+
+    /**
+     * As {@link #join(View, GlassSeat)}, standing in {@code layer} whatever host draws the view:
+     * the Dock's cards are laid out among the pages but stand with the Dock, and a slab joined
+     * before it is attached names the layer it will stand in.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
+                            @NonNull WindowLayer layer) {
+        return new GlassHandle(this, name(seat), view, seat, layer, seat.priority, true);
     }
 
     @NonNull
