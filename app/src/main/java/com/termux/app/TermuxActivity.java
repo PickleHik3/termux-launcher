@@ -9575,13 +9575,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (wallpaperFrame == null) return;
         Bitmap frame = mChrome.blurCache().obtain(want, wallpaperFrame);
-        if (frame == null || frame == mKeyboardSheetBackdropBitmap) return;
+        if (frame == null) return;
         com.termux.app.chrome.SharedFrameDrawable own = mKeyboardSheetBackdrop;
         if (mKeyboardSheetBlurDp == want && own != null) {
-            own.setFrame(frame, mChrome.blurCache().frameRectRef(), false);
-            mKeyboardSheetBackdropBitmap = frame;
+            // The clear frame the edge bends may land after the blurred one: read it every pass,
+            // as the under-keyboard card does.
+            own.setClearFrame(glassClearFrame(want));
+            if (frame != mKeyboardSheetBackdropBitmap) {
+                own.setFrame(frame, mChrome.blurCache().frameRectRef(), false);
+                mKeyboardSheetBackdropBitmap = frame;
+            }
+            // The sheet's wrappers pass no redraw up: the host draws the moved picture.
+            host.invalidate();
             return;
         }
+        if (frame == mKeyboardSheetBackdropBitmap) return;
         float top = sheetTopRadiusPx(host);
         mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
     }
@@ -18531,6 +18539,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // background if the card was dressed with it.
             if (mKeyboardSheetView != null && mKeyboardSheetView == mFloatingKeyboardFrame)
                 dropKeyboardSheet();
+            // The sheet's backdrop anchored to the card goes with it, frame and all.
+            if (mKeyboardSheetBackdropHost != null
+                && mKeyboardSheetBackdropHost == mFloatingKeyboardFrame)
+                releaseKeyboardSheetBackdrop();
             View card = mFloatingKeyboardFrame;
             Drawable held = card == null ? null : card.getBackground();
             if (held != null && mKeyboardHostBackground.holds(held)) {
