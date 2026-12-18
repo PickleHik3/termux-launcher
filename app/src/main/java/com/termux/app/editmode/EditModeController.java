@@ -4222,6 +4222,9 @@ public final class EditModeController {
             // The Dock's own thing stands under the whole board, and in Arrange its parent reads as
             // the Dock too: a press on it is the board's (a free cell, a page dot, Add row).
             if (mArranging) return arrangeHit(hit);
+            // A key of the keyboard (offered only while the keyboard or a key is selected) is the
+            // keyboard's own target: its card edits that key.
+            if (hit != null && ThingIds.KEYBOARD.equals(hit.thing.parentId)) return hit;
             Thing own = mMiniature != null && mMiniature.shown() ? mBuiltIn.hitTest(desktopX, desktopY) : null;
             if (own != null) return new ThingRegistry.Hit(mBuiltIn, own, null);
             if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;

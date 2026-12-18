@@ -2460,6 +2460,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
             new DepthEffectsHost(), mEditWallpaper);
         mEditMode.registerProvider(mDepthEffects);
+        // The keyboard's keys: with the keyboard selected, a tap on a key opens its card.
+        mEditMode.registerProvider(new com.termux.app.controlbar.dock.editor.keys.KeyThings(new KeyThingsHost()));
         // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
         mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
             mEditWallpaper, mEditMode::wallpaperLooks);
@@ -18920,6 +18922,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void debugLog(String message) {
             Logger.logDebug(LOG_TAG, message);
+        }
+    }
+
+    /** What edit mode's key card needs: the keyboard as it shows, and the stored key edits. */
+    private final class KeyThingsHost implements com.termux.app.controlbar.dock.editor.keys.KeyThings.Host {
+        @Nullable @Override public Keyboard2View keyboard() {
+            View view = mAttachedInAppKeyboardView;
+            return view instanceof Keyboard2View && view.isShown() ? (Keyboard2View) view : null;
+        }
+
+        @NonNull @Override public com.termux.app.terminal.inappkeyboard.KeyEdits storedEdits() {
+            return com.termux.app.terminal.inappkeyboard.KeyEdits.parse(
+                mPreferences == null ? null : mPreferences.getInAppKeyboardKeyEdits());
+        }
+
+        @Override public void storeEdits(@NonNull com.termux.app.terminal.inappkeyboard.KeyEdits edits) {
+            if (mPreferences == null) return;
+            mPreferences.setInAppKeyboardKeyEdits(edits.stored());
+            if (mInAppKeyboard != null) mInAppKeyboard.onKeyEditsChanged();
         }
     }
 
