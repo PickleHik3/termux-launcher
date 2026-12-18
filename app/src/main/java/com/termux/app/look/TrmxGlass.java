@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
  * The one resolver every Trmx glass takes its numbers from: a {@link Wearer} and the Trmx look in,
  * what it wears out ({@link TrmxLookStore#wear}, ADR 0063). Nothing here reads v1's look grid. A
  * wearer wears its surface's own Opacity and Blur only where {@link TrmxSurface#acceptsOwn} allows
- * it, else the Look's. Grain is the Look's Blur stop's, and
+ * it, else the Look's. Grain is the worn Blur's stop's (a raised glass grains at its raised Blur), and
  * the Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
  *
  * <p>Every glass stands in one of four tiers (ADR 0031, the developer, 2026-12-17):
@@ -161,7 +161,7 @@ public final class TrmxGlass {
         public final int opacityPercent;
         /** The Blur radius, dp: one of Frost's stops. */
         public final int blurDp;
-        /** The grain, percent: the Grain stop's, else the Look's Blur stop's. */
+        /** The grain, percent: the Grain stop's, else the stop of the Blur worn. */
         public final int grainPercent;
         /** The Tint colour's hue name ({@link TrmxLookStore#TINTS}), or null for Auto. */
         @Nullable public final String tintHue;
@@ -276,15 +276,14 @@ public final class TrmxGlass {
         // Own values only where the surface may hold one; the Look's number otherwise.
         int opacity = surface.acceptsOwn ? look.value(surface, TrmxProperty.OPACITY)
             : look.global(TrmxProperty.OPACITY);
-        int lookBlur = surface.acceptsOwn ? look.value(surface, TrmxProperty.BLUR)
-            : look.global(TrmxProperty.BLUR);
         opacity = lift(opacity, opacityFloorPercent(surface), floorShare);
-        // Grain stays the Look's Blur stop's: a raised Blur clears what is beneath, it does not
-        // roughen a Look that wears none (Prism).
+        // Grain is the worn Blur's stop's, as the glass paints it: a raised glass carries the
+        // raised Blur's grain even under a Look that wears none, so Prism's sheets, popups and
+        // Floats have a little texture (the developer, 2026-12-18).
         int blur = blurDp(wearer, look, opacity);
         String tint = look.tint();
         String hue = TrmxLookStore.tintAmountPercent(tint) == 0 ? null : tint;
-        return new Worn(wearer, opacity, blur, TrmxBlurStops.grainPercent(lookBlur), hue,
+        return new Worn(wearer, opacity, blur, TrmxBlurStops.grainPercent(blur), hue,
             look.tintAmountPercent(), look.cornerRadiusDp(), true);
     }
 

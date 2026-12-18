@@ -2,6 +2,7 @@ package com.termux.app.look;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.SheetGlass;
 
@@ -132,7 +133,7 @@ public class TrmxGlassTest {
                     blur = Math.max(blur, TrmxGlass.RAISED_BLUR_DP);
                 }
                 assertEquals(id + " " + wearer, blur, worn.blurDp);
-                assertEquals(TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), worn.grainPercent);
+                assertEquals(TrmxBlurStops.grainPercent(blur), worn.grainPercent);
                 assertEquals(store.cornerRadiusDp(), worn.cornersDp);
                 assertEquals(true, worn.rim);
             }
@@ -372,12 +373,13 @@ public class TrmxGlassTest {
     }
 
     @Test
-    public void aRaisedBlurKeepsTheLooksGrain() {
+    public void theDrawerGrainsAtItsRaisedBlurEvenUnderPrism() {
+        // The developer, 2026-12-18: Prism's raised glass carries a little grain, the raised
+        // Blur's; the drawer, floored by share, stands at that Blur under Prism too.
         store.pick(TrmxLooks.PRISM, true);
-        int prismGrain = TrmxBlurStops.grainPercent(TrmxBlurStops.blurDpOf(TrmxLooks.PRISM_BLUR_STOP));
-        assertEquals(prismGrain, store.wear(at(TrmxSurface.SHEETS)).grainPercent);
-        assertEquals(prismGrain, store.wear(Wearer.FLOAT).grainPercent);
-        assertEquals(prismGrain, store.wear(Wearer.DRAWER).grainPercent);
+        int raised = TrmxBlurStops.grainPercent(TrmxGlass.RAISED_BLUR_DP);
+        assertTrue(raised > 0);
+        assertEquals(raised, store.wear(Wearer.DRAWER).grainPercent);
         store.pick(TrmxLooks.CLEAR, true);
         assertEquals(TrmxBlurStops.grainPercent(TrmxBlurStops.blurDpOf(TrmxLooks.CLEAR_BLUR_STOP)),
             store.wear(at(TrmxSurface.CONTROL_BAR)).grainPercent);
@@ -391,6 +393,9 @@ public class TrmxGlassTest {
         store.setOwn(TrmxSurface.WINDOWS, TrmxProperty.BLUR, 0);
         assertEquals(0, store.wear(Wearer.FLOATING_KEYBOARD).blurDp);
         assertEquals(0, store.wear(Wearer.FLOAT).blurDp);
+        // An own Blur of 0 carries no grain, raised or not.
+        assertEquals(0, store.wear(Wearer.FLOATING_KEYBOARD).grainPercent);
+        assertEquals(0, store.wear(Wearer.FLOAT).grainPercent);
     }
 
     @Test
