@@ -17,9 +17,9 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Which rows the empty query's tiles offer: the rows run from the palette most, by decayed usage,
- * whatever they are (an action, an app, a contact), then the default actions for any slot usage
- * leaves empty, with All apps among them.
+ * Which rows the empty query's tiles offer: the rows used most, by decayed usage, whatever they
+ * are (an action or contact run from the palette, an app opened anywhere: {@link #tileUsage}), then
+ * the default actions for any slot usage leaves empty, with All apps among them.
  *
  * <p>Pure, like {@link CommandPaletteRanking}: the controller supplies the usage snapshot taken
  * when the palette opened and says which keys it can still turn into a row (an installed app, a
@@ -71,6 +71,37 @@ final class CommandPaletteStrip {
             offer(fallback, resolvable, keys, identities);
         }
         return keys;
+    }
+
+    /**
+     * The usage the tiles rank by: the palette's own runs ({@code rowUsage}), with each app at the
+     * higher of its runs here and its launches anywhere ({@code appUsage}, the launcher's decayed
+     * scores by stable id), so an app opened from the Dock, the drawer or Home ranks as one opened
+     * from the palette. Both are {@link com.termux.app.launcher.data.LauncherUsageStatsStore#decayedScore}s.
+     */
+    @NonNull
+    static Map<String, Double> tileUsage(@NonNull Map<String, Double> rowUsage,
+                                         @NonNull Map<String, Double> appUsage) {
+        Map<String, Double> out = new java.util.HashMap<>(rowUsage);
+        for (Map.Entry<String, Double> app : appUsage.entrySet()) {
+            Double score = app.getValue();
+            if (score == null) continue;
+            String key = appKey(app.getKey());
+            Double here = out.get(key);
+            if (here == null || here < score) out.put(key, score);
+        }
+        return out;
+    }
+
+    /** The row key of the app row for {@code stableId}, as the palette writes it. */
+    @NonNull
+    static String appKey(@NonNull String stableId) {
+        JSONObject arguments = new JSONObject();
+        try {
+            arguments.put("query", stableId);
+        } catch (JSONException ignored) {
+        }
+        return LauncherToolRegistry.TOOL_APP_LAUNCH + " " + arguments;
     }
 
     /**

@@ -21,7 +21,8 @@ final class StepAside {
 
     /**
      * What PulseAudio itself writes into {@code ~/.config/pulse} whenever it runs — its cookie,
-     * the link to its runtime directory, its volume databases and the remembered default devices.
+     * the link to its runtime directory, its volume databases, the remembered default devices, and
+     * the {@code ~} folder it makes from a {@code cookie-file} line that starts with {@code ~}.
      * A user who never configured anything has these as soon as any client autospawned a server,
      * so they are not a setup of the user's. Everything else there is. A database's ending names
      * the backend PulseAudio was built with: {@code .simple} in Termux, {@code .tdb} or
@@ -29,6 +30,8 @@ final class StepAside {
      */
     static boolean isPulseState(@NonNull String name) {
         return name.equals("cookie") || name.equals(".pulse-cookie")
+            // PulseAudio does not expand "~" in a cookie-file path: it makes a folder named "~".
+            || name.equals("~")
             || name.endsWith("-runtime")
             || name.endsWith("-default-sink") || name.endsWith("-default-source")
             || isDatabase(name);
@@ -47,13 +50,50 @@ final class StepAside {
     /** The entries of {@code ~/.config/pulse} that are the user's own (decision 7). */
     @NonNull
     static List<String> userFiles(@Nullable String[] entries) {
+        return userFiles(entries, null);
+    }
+
+    /**
+     * The entries of {@code ~/.config/pulse} that are the user's own (decision 7), where
+     * {@code clientConf} is the text of the {@code client.conf} there (null when it is absent or
+     * could not be read). A {@code client.conf} that sets nothing (see {@link #setsNothing}) is
+     * not a setup: it names no server, so it only hides the launcher's drop-in from clients.
+     */
+    @NonNull
+    static List<String> userFiles(@Nullable String[] entries, @Nullable String clientConf) {
         if (entries == null) return Collections.emptyList();
         List<String> user = new ArrayList<>();
         for (String name : entries) {
-            if (name != null && !isPulseState(name)) user.add(name);
+            if (name == null || isPulseState(name)) continue;
+            if (CLIENT_CONF.equals(name) && clientConf != null && setsNothing(clientConf)) continue;
+            user.add(name);
         }
         Collections.sort(user);
         return user;
+    }
+
+    /** The client file of {@code ~/.config/pulse}, read whole only to see whether it sets nothing. */
+    static final String CLIENT_CONF = "client.conf";
+
+    /**
+     * Whether a {@code client.conf} sets nothing: every line is blank, a comment, a
+     * {@code default-server} with no value, or a {@code cookie-file} line. Such a file is what
+     * audio guides leave behind; the launcher's shells are handed the server and the cookie in
+     * their environment, which wins over the file.
+     */
+    static boolean setsNothing(@NonNull String clientConf) {
+        for (String raw : clientConf.split("\r?\n", -1)) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue;
+            int equals = line.indexOf('=');
+            if (equals < 0) return false;
+            String key = line.substring(0, equals).trim();
+            String value = line.substring(equals + 1).trim();
+            if (key.equals("default-server") && value.isEmpty()) continue;
+            if (key.equals("cookie-file")) continue;
+            return false;
+        }
+        return true;
     }
 
     /** Whose a running PulseAudio server is. */

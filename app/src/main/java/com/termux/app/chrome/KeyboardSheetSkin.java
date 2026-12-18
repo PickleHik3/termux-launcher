@@ -54,6 +54,15 @@ public final class KeyboardSheetSkin {
         mLayers.setDim(alpha);
     }
 
+    /**
+     * Whether the dim goes over the sheet's glass rather than under it: where the drawer's own
+     * glass is a Live picture, which carries the dim (its veil), while the keyboard's sheet is a
+     * stored picture of the wallpaper that would hide a dim laid beneath it (2026-12-18).
+     */
+    public void setDimOverGlass(boolean over) {
+        mLayers.setDimOver(over);
+    }
+
     /** @return whether the fraction moved */
     public boolean setFraction(float fraction) {
         if (fraction == mFraction) return false;
@@ -105,6 +114,14 @@ public final class KeyboardSheetSkin {
             invalidateSelf();
         }
 
+        private boolean mDimOver;
+
+        void setDimOver(boolean over) {
+            if (over == mDimOver) return;
+            mDimOver = over;
+            invalidateSelf();
+        }
+
         void setFraction(float fraction) {
             mFraction = fraction;
             invalidateSelf();
@@ -130,17 +147,21 @@ public final class KeyboardSheetSkin {
             Drawable sheet = mSheet;
             if (sheet == null || !(mFraction > 0f)) return;
             Rect b = getBounds();
-            if (mDim > 0) {
+            if (mDim > 0 && !mDimOver) {
                 canvas.drawRect(b.left, b.top, b.right, b.bottom + mExtendBelowPx, mDimPaint);
             }
             if (mFraction >= 1f) {
                 sheet.draw(canvas);
+                if (mDim > 0 && mDimOver)
+                    canvas.drawRect(b.left, b.top, b.right, b.bottom + mExtendBelowPx, mDimPaint);
                 return;
             }
             // Mid-handoff only: a few frames, as long as the drawer's own glass takes to arrive.
             int saved = canvas.saveLayerAlpha(b.left, b.top, b.right, b.bottom + mExtendBelowPx,
                 Math.round(255f * mFraction));
             sheet.draw(canvas);
+            if (mDim > 0 && mDimOver)
+                canvas.drawRect(b.left, b.top, b.right, b.bottom + mExtendBelowPx, mDimPaint);
             canvas.restoreToCount(saved);
         }
 

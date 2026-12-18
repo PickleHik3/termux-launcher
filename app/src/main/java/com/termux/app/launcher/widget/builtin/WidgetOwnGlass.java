@@ -100,8 +100,9 @@ public final class WidgetOwnGlass {
     public static boolean offered(@Nullable BuiltinWidgetKind kind, @Nullable String glassStored,
                                   boolean pageOn) {
         if (kind == null || kind == BuiltinWidgetKind.GLANCE) return false;
-        if (BuiltinWidgetGlass.choseBare(glassStored)) return false;
-        return BuiltinWidgetGlass.resolve(glassStored, pageOn);
+        String offered = BuiltinWidgetGlass.offeredChoice(kind, glassStored);
+        if (BuiltinWidgetGlass.choseBare(offered)) return false;
+        return BuiltinWidgetGlass.resolve(offered, pageOn);
     }
 
     /**

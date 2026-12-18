@@ -194,11 +194,16 @@ public final class DesktopCatalogue {
      * lxqt-panel, lxqt-runner, lxqt-config, pcmanfm-qt, qterminal and the rest of a usable
      * desktop; it ships no files of its own, so its proof of install is the session's:
      * {@code bin/startlxqt} and {@code share/xsessions/lxqt.desktop} from lxqt-session (upstream's
-     * install layout; the drawer finds the desktop through that xsessions entry).
+     * install layout; the drawer finds the desktop through that xsessions entry). gvfs comes with
+     * it: pcmanfm-qt's desktop puts Computer and Network icons on it that open
+     * {@code computer:///} and {@code network:///}, which GIO serves only through gvfs, and
+     * nothing in the metapackage pulls it in (without it they fail with "Operation not
+     * supported"; seen on pong 2026-12-18). Its proof is the daemon and GIO's module for it.
      */
     public static final Desktop LXQT = new Desktop("lxqt", "LXQt", Kind.X11,
         new Piece[]{
-            new Piece("lxqt", "bin/startlxqt", "share/xsessions/lxqt.desktop")},
+            new Piece("lxqt", "bin/startlxqt", "share/xsessions/lxqt.desktop"),
+            new Piece("gvfs", "libexec/gvfsd", "lib/gio/modules/libgvfsdbus.so")},
         new String[]{"usr/bin/startlxqt", "usr/bin/lxqt-session"},
         new String[]{".config/lxqt"}, "startlxqt", null, true);
 
@@ -227,11 +232,14 @@ public final class DesktopCatalogue {
      * by that package's x-session-manager alternative) and
      * {@code share/xsessions/plasmax11.desktop} (upstream name, not read from a package file
      * list). Settings live in a few folders and in loose files under {@code .config} (kdeglobals,
-     * kwinrc, plasmarc and the like) that a folder list cannot name.
+     * kwinrc, plasmarc and the like) that a folder list cannot name. The metapackage has no file
+     * manager, while Plasma's own default for folders is Dolphin ({@code kde-mimeapps.list}
+     * names {@code org.kde.dolphin.desktop}), so Dolphin comes with it.
      */
     public static final Desktop PLASMA = new Desktop("plasma", "Plasma", Kind.X11,
         new Piece[]{
-            new Piece("plasma", "bin/startplasma-x11", "share/xsessions/plasmax11.desktop")},
+            new Piece("plasma", "bin/startplasma-x11", "share/xsessions/plasmax11.desktop"),
+            new Piece("dolphin", "bin/dolphin", "share/applications/org.kde.dolphin.desktop")},
         new String[]{"usr/bin/startplasma-x11"},
         new String[]{".config/kdedefaults", ".local/share/plasma", ".local/share/kwin",
             ".local/share/kactivitymanagerd",

@@ -8,10 +8,11 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Which pieces of a whole Termux XFCE desktop ({@link DesktopCatalogue#XFCE}) a prefix lacks,
- * read off the files each package provides (the table lives in {@link DesktopCatalogue}). An
- * install that predates the full list has only the {@code xfce4} metapackage, which starts a
- * desktop with no wallpaper. Pure: the caller supplies the file test.
+ * Which pieces of a whole Termux desktop a prefix lacks, read off the files each package provides
+ * (the table lives in {@link DesktopCatalogue}). An install that predates a desktop's full list
+ * has only its first piece: an XFCE with only the {@code xfce4} metapackage starts with no
+ * wallpaper, a Plasma with only {@code plasma} has no file manager. Pure: the caller supplies the
+ * file test.
  */
 final class DesktopPieces {
     private DesktopPieces() {}
@@ -37,14 +38,15 @@ final class DesktopPieces {
     }
 
     /**
-     * {@link #missing}, but nothing when the desktop itself ({@code xfce4}) is not there: there is
-     * no desktop to complete, and a prefix with none of the files (a test host) is not offered one.
+     * {@link #missing}, but nothing when the desktop itself (the first of {@code wanted}) is not
+     * there: there is no desktop to complete, and a prefix with none of the files (a test host)
+     * is not offered one.
      */
     @NonNull
     static List<String> missingFromInstalledDesktop(@Nullable String[] wanted,
                                                     @NonNull Predicate<String> exists) {
         List<String> out = missing(wanted, exists);
-        return out.contains("xfce4") ? Collections.emptyList() : out;
+        return out.isEmpty() || out.contains(wanted[0]) ? Collections.emptyList() : out;
     }
 
     /** The command that installs {@code packages} on either package manager; null for none. */

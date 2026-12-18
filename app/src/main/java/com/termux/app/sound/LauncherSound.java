@@ -106,6 +106,12 @@ public final class LauncherSound {
     @NonNull private volatile Status status = Status.IDLE;
     /** Whether the user has a setup of their own; null until it has been looked at. */
     @Nullable private volatile Boolean userSetup;
+    /**
+     * Whether the launcher last stood aside for a server the user started. Files are looked at
+     * afresh wherever it matters; a server is not, so this is what the shell and distro doors
+     * trust for it.
+     */
+    private volatile boolean userServerAside;
     /** Which sink the next server start loads (decision 2). */
     @NonNull private volatile SoundFiles.Sink sink = SoundFiles.Sink.AAUDIO;
     /** Whether tlstore's fixed AAudio module would not load in this process; it is not tried again. */
@@ -142,11 +148,9 @@ public final class LauncherSound {
     public HashMap<String, String> environmentForNewShell() {
         try {
             if (!soundEnabled() || !canExecute(SoundPaths.PULSEAUDIO)) return null;
-            // Looked at afresh: files the user has just added win over what the last start saw.
-            if (Boolean.TRUE.equals(userSetup)
-                    || !StepAside.userFiles(new File(SoundPaths.USER_CONFIG_DIR).list()).isEmpty()) {
-                return null;
-            }
+            // Looked at afresh: files the user has just added or taken away win over what the
+            // last start saw, so the first shell after either gets the right answer.
+            if (userServerAside || !userFilesNow().isEmpty()) return null;
             return new HashMap<>(SoundFiles.shellEnvironment(canExecute(SoundPaths.DBUS_DAEMON)));
         } catch (RuntimeException e) {
             Logger.logWarn(LOG_TAG, "No sound environment for a new shell: " + e.getMessage());
@@ -179,13 +183,11 @@ public final class LauncherSound {
         if (container.kind != ProotDistro.Container.Kind.DISTRO) return;
         try {
             if (!soundEnabled() || !canExecute(SoundPaths.PULSEAUDIO)) return;
-            Boolean user = userSetup;
-            if (Boolean.TRUE.equals(user) || status == Status.GAVE_UP) return;
-            if (user == null
-                    && !StepAside.userFiles(new File(SoundPaths.USER_CONFIG_DIR).list()).isEmpty()) {
-                return;
-            }
+            if (userServerAside || status == Status.GAVE_UP) return;
             synchronized (files) {
+                // Looked at under the lock a step-aside takes its drop-ins out under, so one
+                // racing this cannot have its removal written back.
+                if (!userFilesNow().isEmpty()) return;
                 ensureCookie();
                 writeDistroDropIn(container.root);
             }
@@ -256,6 +258,7 @@ public final class LauncherSound {
             if (!soundEnabled()) {
                 shutDown();
                 userSetup = null;
+                userServerAside = false;
                 status = Status.OFF;
                 return;
             }
@@ -275,6 +278,19 @@ public final class LauncherSound {
                 status = Status.RUNNING;
                 refreshDistros();
             } else {
+                // Decided at every need, not only at a start: files the user has added since win,
+                // as they do for a new shell (environmentForNewShell), so no server of ours runs
+                // that nothing is handed.
+                List<String> appeared = userFilesNow();
+                if (!appeared.isEmpty()) {
+                    Logger.logInfo(LOG_TAG, "The user's own sound setup appeared (" + appeared
+                        + "); stopping the launcher's server");
+                    shutDown();
+                    userSetup = true;
+                    userServerAside = false;
+                    status = Status.USER_SETUP;
+                    return;
+                }
                 String broken = brokenReason();
                 if (broken != null) {
                     Logger.logWarn(LOG_TAG, "pulseaudio is broken (" + broken + "); starting it again");
@@ -322,7 +338,7 @@ public final class LauncherSound {
      * @return whether the launcher's server may start
      */
     private boolean clearTheWay() throws IOException {
-        List<String> userFiles = StepAside.userFiles(new File(SoundPaths.USER_CONFIG_DIR).list());
+        List<String> userFiles = userFilesNow();
         List<Integer> stock = new ArrayList<>();
         List<Integer> orphans = new ArrayList<>();
         boolean userServer = false;
@@ -340,13 +356,20 @@ public final class LauncherSound {
             Logger.logInfo(LOG_TAG, "Using the user's own sound setup"
                 + (userFiles.isEmpty() ? " (a server they started)" : " (" + userFiles + ")"));
             userSetup = true;
+            userServerAside = userServer;
             synchronized (files) {
                 removeDropIns();
+            }
+            // A server of ours left by an earlier life of this process is handed to nobody now.
+            for (int pid : orphans) {
+                android.os.Process.sendSignal(pid, SIGKILL);
+                awaitGone(pid);
             }
             status = Status.USER_SETUP;
             return false;
         }
         userSetup = false;
+        userServerAside = false;
         for (int pid : stock) {
             Logger.logInfo(LOG_TAG, "Stopping a stock PulseAudio server, " + pid);
             android.os.Process.sendSignal(pid, SIGTERM);
@@ -716,6 +739,23 @@ public final class LauncherSound {
         File script = new File(SoundPaths.HELPER);
         if (text.equals(readText(script))) return;
         writeText(script, text, false, true);
+    }
+
+    /**
+     * The user's own files in {@code ~/.config/pulse} as they are now (decision 7), the
+     * {@code client.conf} there read to see whether it sets anything. One listing, and one small
+     * read only when that file exists.
+     */
+    @NonNull
+    private static List<String> userFilesNow() {
+        String[] entries = new File(SoundPaths.USER_CONFIG_DIR).list();
+        String clientConf = null;
+        if (entries != null && Arrays.asList(entries).contains(StepAside.CLIENT_CONF)) {
+            File conf = new File(SoundPaths.USER_CONFIG_DIR, StepAside.CLIENT_CONF);
+            // A file too big to read whole could set anything past the cut: it stays the user's.
+            if (conf.length() < MAX_OUTPUT_BYTES) clientConf = readText(conf);
+        }
+        return StepAside.userFiles(entries, clientConf);
     }
 
     @Nullable
