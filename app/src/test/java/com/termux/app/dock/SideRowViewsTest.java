@@ -26,12 +26,9 @@ public class SideRowViewsTest {
         assertEquals(0, SideRowViews.id(Element.STATUS, SideRowViews.Part.ROW));
     }
 
-    @Test public void eachSideHasItsOwnExtraKeysBar() {
-        int home = SideRowViews.id(Side.HOME, Side.Row.EXTRA_KEYS, SideRowViews.Part.ROW);
-        int work = SideRowViews.id(Side.TERMINAL, Side.Row.EXTRA_KEYS, SideRowViews.Part.ROW);
-        assertNotEquals(0, home);
-        assertNotEquals(0, work);
-        assertNotEquals(home, work);
+    @Test public void onlyTheTerminalHasAnExtraKeysBar() {
+        assertEquals(0, SideRowViews.id(Side.HOME, Side.Row.EXTRA_KEYS, SideRowViews.Part.ROW));
+        assertNotEquals(0, SideRowViews.id(Side.TERMINAL, Side.Row.EXTRA_KEYS, SideRowViews.Part.ROW));
     }
 
     @Test public void aSideHasNoViewForARowItDoesNotOwn() {

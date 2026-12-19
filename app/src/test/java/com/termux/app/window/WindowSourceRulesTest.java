@@ -176,7 +176,7 @@ public class WindowSourceRulesTest {
         "app/SuggestionBarView.java:1",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/AzEngine.java:1",
-        "app/TermuxActivity.java:2",
+        "app/TermuxActivity.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/assistant/AssistantPageController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -208,8 +208,6 @@ public class WindowSourceRulesTest {
         "app/terminal/TerminalCommandPaletteController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/TerminalWindowBar.java:2",
-        // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
-        "app/terminal/extrakeys/HomePillFlightPlayer.java:1",
         // Workspace Trackpad's pointer motion to a Linux window, once a frame with the last position
         "app/tiling/desktop/WorkspaceTrackpad.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -284,8 +282,6 @@ public class WindowSourceRulesTest {
         // the raised glass's lift shadow on the key's page bar (its child; the bar's layer orders it)
         "app/wall/pageswitch/PageBarView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/extrakeys/HomePillView.java:3",
-        // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/keybind/KeybindHintPresenter.java:1"
@@ -294,7 +290,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:67",
+        "app/TermuxActivity.java:66",
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts
@@ -324,9 +320,7 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/terminal/TerminalHost.java#TerminalHost:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/TerminalPaneController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/io/HomePillController.java#Host:1"
+        "app/terminal/TerminalPaneController.java#Host:1"
     );
 
     private static Map<String, String> sources;

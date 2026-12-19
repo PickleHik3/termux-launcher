@@ -92,11 +92,6 @@ public class SideRowsTest {
             SideRows.carrier(Element.EXTRA_KEYS, H, home, WS, home));
     }
 
-    @Test public void eachExtraKeysBarGoesWithItsOwnSide() {
-        assertSame(SideRows.Carrier.HOME, SideRows.extraKeysCarrier(H));
-        assertSame(SideRows.Carrier.TERMINAL, SideRows.extraKeysCarrier(WS));
-    }
-
     @Test public void onlyALandingWithinASideMayMoveRows() {
         assertTrue(SideRows.landingMayMoveRows(H, H, true));
         assertTrue(SideRows.landingMayMoveRows(WS, WS, true));

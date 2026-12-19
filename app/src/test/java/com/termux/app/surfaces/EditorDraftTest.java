@@ -78,12 +78,12 @@ public class EditorDraftTest {
 
     @Test
     public void aValueThatOnlyExistsInTheDraftIsSeenByAKeyPresenceRead() {
-        assertNull(mLive.getHomePillPosition());
-        mEditor.setHomePillPosition(0.25f, 0.75f);
+        assertNull(mLive.getLiveBlurStored());
+        mEditor.setLiveBlurEnabled(true);
 
-        assertNotNull(mLive.getHomePillPosition());
+        assertNotNull(mLive.getLiveBlurStored());
         mDraft.discard();
-        assertNull(mLive.getHomePillPosition());
+        assertNull(mLive.getLiveBlurStored());
     }
 
     /**

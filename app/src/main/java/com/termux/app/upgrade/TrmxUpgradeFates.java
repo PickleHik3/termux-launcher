@@ -344,11 +344,10 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_WIDGETS_ON_GLASS, TERMUX_APP.KEY_WALLPAPER_BACKDROP_OPACITY,
             TERMUX_APP.KEY_APP_LAUNCHER_BUILTIN_WIDGET_STYLE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_CORNER_RADIUS, TERMUX_APP.KEY_COMPACT_FONTSIZE,
-            // The layout: the dock's rows, height and rail, the Home pill, the session in front.
+            // The layout: the dock's rows, height and rail, the session in front.
             TERMUX_APP.KEY_APP_LAUNCHER_APPS_ROW_ENABLED, TERMUX_APP.KEY_APP_LAUNCHER_AZ_ROW_ENABLED,
             TERMUX_APP.KEY_APP_LAUNCHER_EXTRA_KEYS_ROW_ENABLED, TERMUX_APP.KEY_APP_LAUNCHER_BAR_HEIGHT,
-            TERMUX_APP.KEY_APP_LAUNCHER_DOCK_RAIL_SIDE, TERMUX_APP.KEY_HOME_PILL_X,
-            TERMUX_APP.KEY_HOME_PILL_Y, TERMUX_APP.KEY_CURRENT_SESSION);
+            TERMUX_APP.KEY_APP_LAUNCHER_DOCK_RAIL_SIDE, TERMUX_APP.KEY_CURRENT_SESSION);
 
         put(m, Fate.DROP,
             // The dock's A-Z strip and app row, and their ticks.

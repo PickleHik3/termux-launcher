@@ -11,8 +11,7 @@ import com.termux.app.place.Element;
  * Where each side's rows are drawn (ADR 0030 section 2): the one place readers find a row by id,
  * through the side that owns it. A row has its view, the host it stands in along the bottom (in the
  * stack's row stack), and the portable host it is lent to on any other edge. 0 where the side has
- * no such view. Home's own extra-keys bar is the Home pill, a view of its own; the Terminal's is
- * the toolbar pager. The apps row is Home's; a Terminal page that shows it shares Home's view, and
+ * no such view. The extra-keys bar is the Terminal's alone: the toolbar pager. The apps row is Home's; a Terminal page that shows it shares Home's view, and
  * the stack keeps it put on such a crossing ({@code SideRows}).
  */
 public final class SideRowViews {
@@ -40,7 +39,6 @@ public final class SideRowViews {
                 return part == Part.ROW ? R.id.apps_bar_az_row
                     : part == Part.BOTTOM_HOST ? R.id.apps_bar_az_host : R.id.place_az_bar_host;
             case EXTRA_KEYS:
-                if (side == Side.HOME) return part == Part.ROW ? R.id.home_pill_layer : 0;
                 return part == Part.ROW ? R.id.terminal_toolbar_view_pager
                     : part == Part.BOTTOM_HOST ? R.id.terminal_toolbar_host
                     : R.id.place_extra_keys_host;

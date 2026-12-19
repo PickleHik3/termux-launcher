@@ -35,8 +35,8 @@ public final class SideRows {
                                   @NonNull PlaceLayout fromLayout, @NonNull Side to,
                                   @NonNull PlaceLayout toLayout) {
         if (from == to || element == Element.STATUS) return Carrier.STACK;
-        // Home has its own extra-keys bar in the pill layer, so the one in the stack is always the
-        // Terminal's: it slides with the Terminal whether or not Home's layout lists the row.
+        // The extra-keys bar is the Terminal's alone: it slides with the Terminal whether or not
+        // Home's layout lists the row.
         if (element == Element.EXTRA_KEYS) return Carrier.TERMINAL;
         Slot a = fromLayout.slot(element);
         Slot b = toLayout.slot(element);
@@ -65,15 +65,6 @@ public final class SideRows {
         return a.edge != PlaceLayout.Edge.BOTTOM
             || EdgeStackPolicy.standsUnderKeyboard(fromLayout, element)
                 == EdgeStackPolicy.standsUnderKeyboard(toLayout, element);
-    }
-
-    /**
-     * The carrier of {@code side}'s own extra-keys bar: always its side. When both ends show one,
-     * both travel (ADR 0030 section 2); {@link #carrier} leaves the element to the bars.
-     */
-    @NonNull
-    public static Carrier extraKeysCarrier(@NonNull Side side) {
-        return of(side);
     }
 
     /**

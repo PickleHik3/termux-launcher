@@ -87,7 +87,7 @@ public class WindowLayoutTest {
         assertEquals(Arrays.asList("wallpaper_backdrop", "ground_frost", "ground_strip",
             "docked_frame_glass", "terminal_status_bar_background", "deck_status_band"),
             ids(children(byId(container, "window_layer_ground"))));
-        assertEquals(Arrays.asList("home_pill_layer", "page_switch_layer"),
+        assertEquals(Arrays.asList("page_switch_layer"),
             ids(children(byId(container, "window_layer_chrome"))));
         assertEquals(Arrays.asList("app_drawer_host", "command_palette_host", "terminal_sheet_host",
             "terminal_rename_chip_host"), ids(children(byId(container, "window_layer_sheets"))));

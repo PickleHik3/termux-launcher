@@ -1467,18 +1467,6 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
-        <!-- The Home pill's layer: Home's extra keys as a small floating glass pill. Full size, no
-             background, and it claims a touch only when the down lands on the pill or its chip.
-             It sits just before the app drawer so the drawer, the palette and the sheets draw
-             over it and see touches first, while the wall (Home's widget pages) is under it.
-             HomePillController hides the pill (INVISIBLE) whenever Home is not showing it. -->
-        <com.termux.app.terminal.extrakeys.HomePillLayer
-            android:id="@+id/home_pill_layer"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false" />
-
         <!-- The page switcher key's layer: full size, no background, and not clickable while the
              bar is away. PageBarController raises the key's page bar in it and takes touches only
              while the bar stays open after a tap. -->

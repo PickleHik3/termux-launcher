@@ -237,7 +237,6 @@
     <string name="settings_icon_pack_title">Icon pack</string>
     <string name="settings_pinned_icon_pack_title">Pinned-app icon pack</string>
     <string name="settings_keyboard_look_header">Keyboard look</string>
-    <string name="home_pill_edit_keys">Edit keys</string>
     <string name="settings_extra_keys_preset_previous">Before the update</string>
     <string name="settings_extra_keys_preset_launcher">Launcher default</string>
     <string name="settings_extra_keys_preset_classic">Classic Termux</string>

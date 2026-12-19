@@ -74,8 +74,6 @@ public class AppearanceResetTest {
         SURVIVORS.put("layout.portrait.voice_pill_x", 0.25f);
         SURVIVORS.put("layout.portrait.voice_pill_y", 0.75f);
         SURVIVORS.put("layout.portrait.keyboard_float_x", 0.4f);
-        SURVIVORS.put(TERMUX_APP.KEY_HOME_PILL_X, 0.3f);
-        SURVIVORS.put(TERMUX_APP.KEY_HOME_PILL_Y, 0.6f);
         SURVIVORS.put("status_widget_weather_location", "Lisbon");
         SURVIVORS.put("status_widget_weather_location_coords", "38.7,-9.1");
         SURVIVORS.put("current_session", "a-session");
@@ -336,7 +334,6 @@ public class AppearanceResetTest {
         assertTrue(AppearanceReset.inScope("place.dress.home.portrait.extra_keys"));
         assertFalse(AppearanceReset.inScope("place.migrated"));
         assertFalse(AppearanceReset.inScope("layout.portrait.voice_pill_x"));
-        assertFalse(AppearanceReset.inScope(TERMUX_APP.KEY_HOME_PILL_X));
         assertFalse(AppearanceReset.inScope(GlassResetNudge.KEY));
         assertFalse(AppearanceReset.inScope(AppearanceReset.KEY_SEEN));
     }

@@ -1162,18 +1162,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Which keys the bar and the edge column show; the only caller of the bar's key-set change. */
     @NonNull private final com.termux.app.terminal.io.ExtraKeySetController mExtraKeySetController =
         new com.termux.app.terminal.io.ExtraKeySetController(new ExtraKeySetHost());
-    /** Whether Home's extra keys show as the floating pill, with which keys and where. */
-    @NonNull private final HomePillHost mHomePillHost = new HomePillHost();
-    @NonNull private final com.termux.app.terminal.io.HomePillController mHomePill =
-        new com.termux.app.terminal.io.HomePillController(mHomePillHost);
-    @Nullable private com.termux.app.terminal.extrakeys.HomePillLayer mHomePillLayer;
-    @Nullable private com.termux.app.terminal.io.HomePillSwitch mHomePillSwitch;
-    /** The root's layout listener that rechecks the pill after each layout pass; one, for life. */
-    @Nullable private ViewTreeObserver.OnGlobalLayoutListener mHomePillLayoutListener;
-    /** Rechecks the pill when a cover over Home opens or closes (no layout pass marks it). */
-    @Nullable private ViewTreeObserver.OnPreDrawListener mHomePillCoverListener;
-    /** The down that began this touch stream landed on the pill or its chip. */
-    private boolean mHomePillStream;
     /**
      * Key page 1 on its own, standing in the portable host while the place puts the keys on a
      * side or the top edge; built the first time the host needs it, restyled on every sync.
@@ -2588,14 +2576,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxActivityRootView = findViewById(R.id.activity_termux_root_view);
         mTermuxActivityRootView.setActivity(this);
         mTermuxActivityRootView.setBottomMarginWriter(this::requestRootBottomMargin);
-        // The Home pill is rechecked after each layout pass: compare-guarded, never per frame.
-        mHomePillLayoutListener = mHomePill::refresh;
-        mTermuxActivityRootView.getViewTreeObserver().addOnGlobalLayoutListener(mHomePillLayoutListener);
-        mHomePillCoverListener = () -> {
-            mHomePill.refreshIfCoversChanged();
-            return true;
-        };
-        mTermuxActivityRootView.getViewTreeObserver().addOnPreDrawListener(mHomePillCoverListener);
         mWallpaperBackdropView = findViewById(R.id.wallpaper_backdrop);
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.setParallax(mWallpaperParallax);
         View sceneContainer = findViewById(R.id.terminal_root_container);
@@ -3175,12 +3155,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mNoticePillStream = false;
                 return super.dispatchTouchEvent(ev);
             }
-            // A hold on the Home pill picks it up: the surface long-press never sees that stream.
-            int pillAction = ev.getActionMasked();
-            if (pillAction == MotionEvent.ACTION_DOWN) mHomePillStream = homePillClaimsDown(ev);
-            boolean pillStream = mHomePillStream;
-            if (pillAction == MotionEvent.ACTION_UP || pillAction == MotionEvent.ACTION_CANCEL)
-                mHomePillStream = false;
+            int streamAction = ev.getActionMasked();
             // The page bar (Home's, the key's and its open popup) takes its stream whole, ahead of
             // the seam's swipe and the surface long-press.
             if (mPageBar != null && mPageBar.claimsTouch(ev)) return super.dispatchTouchEvent(ev);
@@ -3190,13 +3165,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (statusHost != null && statusHost.dispatchWindowRowTouch(ev)) return true;
             // A stream that starts on full screen's handle is the handle's whole: the page's keyboard
             // swipe off its bottom border never takes the slide that brings the bar (round 4).
-            if (pillAction == MotionEvent.ACTION_DOWN)
+            if (streamAction == MotionEvent.ACTION_DOWN)
                 mHandleStream = mControlBar != null && mControlBar.handleClaims(ev.getRawX(), ev.getRawY());
             boolean handleStream = mHandleStream;
-            if (pillAction == MotionEvent.ACTION_UP || pillAction == MotionEvent.ACTION_CANCEL)
+            if (streamAction == MotionEvent.ACTION_UP || streamAction == MotionEvent.ACTION_CANCEL)
                 mHandleStream = false;
             if (handleStream) return super.dispatchTouchEvent(ev);
-            if (!pillStream && mSurfaceLongPress.onWindowTouch(ev)) return true;
+            if (mSurfaceLongPress.onWindowTouch(ev)) return true;
             if (routeDockSeamTouch(ev)) return true;
             return dispatchTouchToViews(ev);
         } finally {
@@ -3354,7 +3329,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
         }
         Logger.logVerbose(LOG_TAG, "onResume");
-        mHomePill.refresh();
         refreshPageGlyphs();
         // A flip while stopped found the overlays closed already; this records the new look.
         closeOverlaysIfThemeMoved();
@@ -3798,7 +3772,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mStatusRow.endMarksTouch();
         if (mPageBar != null) mPageBar.close();
         cancelReturnWait();
-        endHomePillFlight();
         // A home press's landing held behind a frame with no pages settles and shows now.
         mHomeExitController.onPause();
         // A landing still waiting for its post lands before the screen goes.
@@ -11072,7 +11045,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Trace.beginSection("Chrome.statusBarInk");
             mStatusBar.syncStatusBarInk();
             Trace.endSection();
-            if (mHomePill.isShown()) applyHomePillDress();
         } finally {
             Trace.endSection();
         }
@@ -12882,14 +12854,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         holdWallpaperParallax();
         unwatchStartIn();
         if (mTermuxActivityRootView != null) mTermuxActivityRootView.setBottomMarginWriter(null);
-        if (mTermuxActivityRootView != null && mHomePillLayoutListener != null) {
-            mTermuxActivityRootView.getViewTreeObserver().removeOnGlobalLayoutListener(mHomePillLayoutListener);
-            mHomePillLayoutListener = null;
-        }
-        if (mTermuxActivityRootView != null && mHomePillCoverListener != null) {
-            mTermuxActivityRootView.getViewTreeObserver().removeOnPreDrawListener(mHomePillCoverListener);
-            mHomePillCoverListener = null;
-        }
         if (mPaneController != null) mPaneController.setGeometryScheduler(null);
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
         mTerminalFrameMetricsMonitor.stop();
@@ -13101,7 +13065,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSheets.commandPaletteIfBuilt() != null)
             mSheets.commandPaletteIfBuilt().refreshAppearance();
         mChrome.onConfigurationChanged();
-        mHomePill.refresh();
         // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
         mSurfaceEditor.onPlaceOrientationChanged();
         // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
@@ -13504,7 +13467,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void reloadProperties() {
         mProperties.loadTermuxPropertiesFromDisk();
-        mHomePill.reload();
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onReloadProperties();
     }
@@ -15218,8 +15180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Each page compared on its own: a page rebuilt since (its theme colour back) is caught.
         for (int i = 0, n = extraKeysPageTotal(); i < n; i++) {
             ExtraKeysPageView view = extraKeysPageAt(i);
-            // The pill's keys stand on the pill's own plate: applyHomePillDress inks them.
-            if (view == null || isHomePillPage(view) || view.getButtonTextColor() == ink) continue;
+            if (view == null || view.getButtonTextColor() == ink) continue;
             view.setButtonTextColor(ink);
             view.refreshKeyStyles();
         }
@@ -20181,7 +20142,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void rebuildTerminalToolbarPages() {
         mExtraKeySetController.reload();
-        mHomePill.reload();
     }
 
     /**
@@ -21460,10 +21420,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             stack.contentReservationPx != appliedContentReservationPx();
         mAppliedStack = stack;
         boolean keyboardShownChanged = mKeyboardGeometry.applyKeyboardShown(state.keyboardShown);
-        if (keyboardShownChanged) {
-            endHomePillFlight();
-            mHomePill.refresh();
-        }
         // Each page's room, from its own rest; after the keyboard's state is applied, which the
         // front page's rest reads.
         overlapChanged |= applyPageRooms(stack.stackShown
@@ -25835,11 +25791,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return getTerminalToolbarViewPager();
     }
 
-    /** How many key pages are alive: the bar's, the column's standalone page, the Home pill's. */
+    /** How many key pages are alive: the bar's and the column's standalone page. */
     private int extraKeysPageTotal() {
         ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        return (bar == null ? 0 : bar.keyPageCount()) + (mExtraKeysColumnPage == null ? 0 : 1)
-            + (mHomePillLayer == null ? 0 : 1);
+        return (bar == null ? 0 : bar.keyPageCount()) + (mExtraKeysColumnPage == null ? 0 : 1);
     }
 
     @Nullable
@@ -25847,9 +25802,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ExtraKeysBarView bar = getTerminalToolbarViewPager();
         int barPages = bar == null ? 0 : bar.keyPageCount();
         if (index < barPages) return bar.keyPage(index);
-        // After the bar's pages: the column's page, then the Home pill's.
-        if (index == barPages && mExtraKeysColumnPage != null) return mExtraKeysColumnPage;
-        return mHomePillLayer == null ? null : mHomePillLayer.pill().pageView();
+        // After the bar's pages: the column's page.
+        return index == barPages ? mExtraKeysColumnPage : null;
     }
 
     /** Whether {@code page} is key page 1, which the place marks and the editor speak for. */
@@ -25865,7 +25819,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void styleExtraKeysPage(@NonNull ExtraKeysPageView page, int index) {
         page.setClient(getTermuxTerminalExtraKeys(index));
         page.setButtonTextAllCaps(mProperties != null && mProperties.shouldExtraKeysTextBeAllCaps());
-        int ink = isHomePillPage(page) ? mHomePillInk : mExtraKeysInk;
+        int ink = mExtraKeysInk;
         if (ink != Color.TRANSPARENT && page.getButtonTextColor() != ink) {
             page.setButtonTextColor(ink);
             page.refreshKeyStyles();
@@ -29235,7 +29189,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean up = committedKeyboardVisible();
         mKeyboardSwipeTravel = true;
         mKeyboardSwipeFromOpen = up;
-        endHomePillFlight();
         // The room the content has now, read before anything moves; the other end is read once
         // the keyboard it depends on has been measured.
         int fromReservationPx = keyboardSwipeReservationPx(up);
@@ -29409,9 +29362,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (contentPreRolled) finishTravelContentResizeAfterLayout(gridHold);
         mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        // The Home pill takes the pose of the keyboard's end, whatever progress last reached it.
-        com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
-        if (pillLayer != null) pillLayer.keyboardDock().onKeyboardSettled();
         // A Dock window's rename field stands clear of the Dock where the keyboard left it.
         if (mRenameCoordinator != null && mRenameCoordinator.isActive()) mRenameCoordinator.reposition();
     }
@@ -29567,8 +29517,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyKeyboardMove(float reveal) {
         if (!mKeyboardMoving) return;
         setKeyboardSwipeTravel(reveal);
-        com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
-        if (pillLayer != null && mKeyboardSwipeTravel) pillLayer.keyboardDock().onProgress(reveal);
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.keyboardMoveFrame(
             com.termux.app.controlbar.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
     }
@@ -29988,11 +29936,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void onRevealProgress(float reveal) {
                 setKeyboardSwipeTravel(reveal);
-                // The Home pill rides the same reveal (draw-only, allocation-free).
-                com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
-                if (pillLayer != null && mKeyboardSwipeTravel) {
-                    pillLayer.keyboardDock().onProgress(reveal);
-                }
             }
             @Override public void onRevealEnd(boolean open) {
                 if (mKeyboardSwipeTravel && MotionLog.enabled) {
@@ -30103,42 +30046,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // rather than in the release frame (ADR 0003). The dock and the keyboard have
         // already travelled there with the slide; this is where what they showed
         // becomes the layout.
-        // The Home pill's flight, read before the settle re-dresses the chrome: where the docked
-        // bar stands now, and whether the pill is on screen to fly. A flight still running lands
-        // first.
-        com.termux.app.page.PageKind placeBefore = settledWallPage();
-        com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = homePillLayer();
-        com.termux.app.terminal.extrakeys.HomePillFlightPlayer flights =
-            pillLayer == null ? null : pillLayer.flights();
-        boolean pillFree = false;
-        boolean barBefore = false;
-        if (flights != null) {
-            flights.finish();
-            pillFree = mHomePill.isShown() && !pillLayer.ownsPose();
-            barBefore = flights.captureDockedBar(getTerminalToolbarViewPager());
-        }
         mSettledWallPage = page;
         settlePlaceChrome(page);
         if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
-        com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight flight = flights == null
-            ? com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.NONE
-            : com.termux.app.terminal.extrakeys.HomePillFlightPlan.decide(placeBefore, page,
-                pillFree, barBefore, buildChromeSpec().extraKeysRowEnabled,
-                mHomePillHost.switchOn(), !isReducedMotionEnabled(),
-                mExtraKeySetController.targetNow());
-        if (flight == com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.TO_DOCK) {
-            // The pill stays on screen for the flight, with Home's keys.
-            mHomePill.holdForFlight(true);
-        } else if (flight == com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.TO_PILL) {
-            flights.armToPill();
-        }
-        // The flight is the motion of a page change that starts or ends on Home with the bar on,
-        // so the key set swaps under it instead of morphing.
-        refreshExtraKeySet(flight == com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.NONE);
-        if (flight == com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.TO_DOCK) {
-            flights.flyToDock(getTerminalToolbarViewPager());
-        }
+        refreshExtraKeySet(true);
         noteTerminalPlaceMayBeVisible();
         Trace.beginSection("Wall.displayAttachment");
         try {
@@ -41749,377 +41661,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /**
-     * Ends a Home pill flight at its final state, at once: a keyboard change, a pause or a new
-     * settle must not leave the docked bar at alpha 0 or the pill half way.
-     */
-    private void endHomePillFlight() {
-        com.termux.app.terminal.extrakeys.HomePillLayer layer = mHomePillLayer;
-        if (layer != null) layer.flights().finish();
-    }
-
-    /** The key set owner follows the place; the Home pill follows the key set. */
+    /** The key set owner follows the place. */
     private void refreshExtraKeySet(boolean allowMotion) {
         mExtraKeySetController.refresh(allowMotion);
-        mHomePill.refresh();
-    }
-
-    /**
-     * The Home pill's layer, found the first time it is asked for and wired once: its page shares
-     * the bar's modifiers, and the layer's drop and chip go to the controller.
-     */
-    @Nullable
-    private com.termux.app.terminal.extrakeys.HomePillLayer homePillLayer() {
-        if (mHomePillLayer == null) {
-            View found = findViewById(R.id.home_pill_layer);
-            if (!(found instanceof com.termux.app.terminal.extrakeys.HomePillLayer)) return null;
-            com.termux.app.terminal.extrakeys.HomePillLayer layer =
-                (com.termux.app.terminal.extrakeys.HomePillLayer) found;
-            layer.pill().pageView().setModifiers(mExtraKeyModifiers);
-            layer.setHost(mHomePillHost);
-            // A flight to the docked bar held the pill on after Home went; its end lets go.
-            layer.flights().setListener(() -> mHomePill.holdForFlight(false));
-            layer.keyboardDock().setSource(mHomePillHost);
-            mHomePillLayer = layer;
-        }
-        return mHomePillLayer;
-    }
-
-    /** The one switch for Home's bar; no screen calls its setOn yet. */
-    @Nullable
-    private com.termux.app.terminal.io.HomePillSwitch homePillSwitch() {
-        if (mHomePillSwitch == null) {
-            PlaceLayoutStore places = placeLayoutStore();
-            if (places == null || mPreferences == null) return null;
-            mHomePillSwitch = new com.termux.app.terminal.io.HomePillSwitch(
-                com.termux.app.terminal.io.HomePillSwitch.hostFor(places, mPreferences,
-                    key -> mProperties == null ? null : mProperties.getPropertyValue(key, null, true),
-                    this::reloadExtraKeysFromProperties));
-        }
-        return mHomePillSwitch;
-    }
-
-    private final int[] mHomePillLocation = new int[2];
-    private final int[] mHomePillScratchA = new int[2];
-    private final int[] mHomePillScratchB = new int[2];
-    private final int[] mHomePillScratchC = new int[2];
-    private final Rect mHomePillAzRect = new Rect();
-    /** The geometry pass whose extra-keys row height {@link #mHomePillRowPx} is. */
-    @Nullable private com.termux.app.place.StackLayout.Result mHomePillRowFor;
-    private int mHomePillRowPx;
-
-    /** Whether a down in window coordinates lands on the visible pill or its chip. */
-    private boolean homePillClaimsDown(@NonNull MotionEvent ev) {
-        com.termux.app.terminal.extrakeys.HomePillLayer layer = mHomePillLayer;
-        if (layer == null || !mHomePill.isShown()) return false;
-        layer.getLocationOnScreen(mHomePillLocation);
-        return layer.claimsDown(ev.getRawX() - mHomePillLocation[0], ev.getRawY() - mHomePillLocation[1]);
-    }
-
-    /** The pill and its chip wear the glass the notice pill wears, so they follow theme and Look. */
-    private void applyHomePillDress() {
-        com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-        if (layer == null) return;
-        TerminalDress dress = TerminalDress.resolve(this, terminalDressSource());
-        layer.pill().setDress(dress);
-        layer.chip().setDress(dress);
-        ExtraKeysPageView page = layer.pill().pageView();
-        int theme = ThemeUtils.getSystemAttrColor(this, ExtraKeysPageView.ATTR_BUTTON_TEXT_COLOR,
-            ExtraKeysPageView.DEFAULT_BUTTON_TEXT_COLOR);
-        mHomePillInk = com.termux.app.terminal.extrakeys.HomePillInk.on(dress.fillColor, theme,
-            mChrome == null ? OnGlass.TARGET_BODY_TEXT
-                : mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
-        if (page.getButtonTextColor() != mHomePillInk) {
-            page.setButtonTextColor(mHomePillInk);
-            page.refreshKeyStyles();
-        }
-    }
-
-    /** The pill keys' label ink as last chosen on the pill's own plate; transparent before. */
-    @androidx.annotation.ColorInt private int mHomePillInk = Color.TRANSPARENT;
-
-    private boolean isHomePillPage(@NonNull ExtraKeysPageView page) {
-        return mHomePillLayer != null && mHomePillLayer.pill().pageView() == page;
-    }
-
-    /** Keys of the room cache: what Home's top edge stack depends on. */
-    private int mHomePillRoomRevision = -1;
-    private int mHomePillRoomOrientation = -1;
-    private float mHomePillRoomFontScale = -1f;
-    private int mHomePillRoomThicknessPx;
-
-    /** The top edge stack's thickness for Home, recomputed only when its inputs moved. */
-    private int homePillTopStackThicknessPx() {
-        int revision = arrangementRevision();
-        int orientation = currentPlaceOrientation().ordinal();
-        float fontScale = getResources().getConfiguration().fontScale;
-        if (revision != mHomePillRoomRevision || orientation != mHomePillRoomOrientation
-            || fontScale != mHomePillRoomFontScale) {
-            mHomePillRoomRevision = revision;
-            mHomePillRoomOrientation = orientation;
-            mHomePillRoomFontScale = fontScale;
-            mHomePillRoomThicknessPx = EdgeStackPolicy.stackThicknessPx(arrangement().layout(),
-                PlaceLayout.Edge.TOP, buildEdgeStackMetrics());
-        }
-        return mHomePillRoomThicknessPx;
-    }
-
-    /**
-     * What the Home pill's controller reads and tells, and what its layer reports back. The facts
-     * are the activity's own answers; no number is predicted here that a policy already owns.
-     */
-    private final class HomePillHost implements com.termux.app.terminal.io.HomePillController.Host,
-            com.termux.app.terminal.extrakeys.HomePillLayer.Host,
-            com.termux.app.terminal.extrakeys.HomePillKeyboardDock.Source {
-        @Override public boolean switchOn() {
-            com.termux.app.terminal.io.HomePillSwitch pillSwitch = homePillSwitch();
-            return pillSwitch != null && pillSwitch.isOn(currentPlaceOrientation());
-        }
-
-        @NonNull @Override public com.termux.app.page.PageKind settledPlace() {
-            return settledWallPage();
-        }
-
-        @Nullable @Override public com.termux.app.terminal.io.ExtraKeysTarget keyTarget() {
-            return mExtraKeySetController.target();
-        }
-
-        @Override public boolean keyboardUp() {
-            return isInAppKeyboardShown();
-        }
-
-        @Override public boolean appDrawerOpen() {
-            return isAppDrawerOpen();
-        }
-
-        @Override public boolean paletteOpen() {
-            return mSheets.isCommandPaletteOpen();
-        }
-
-        @Override public boolean layoutEditorActive() {
-            return mLayoutEditor.isActive();
-        }
-
-        @Override public boolean surfaceEditorActive() {
-            return mSurfaceEditor.isActive();
-        }
-
-        @Override public boolean appearanceOpen() {
-            return mAppearance.isOpen();
-        }
-
-        @Override public boolean overlayOpen() {
-            return mOverlays.anyOpen();
-        }
-
-        @Override public boolean minimalMode() {
-            return isMinimalMode();
-        }
-
-        @Nullable @Override public com.termux.shared.termux.extrakeys.ExtraKeysInfo keys() {
-            com.termux.shared.termux.extrakeys.ExtraKeysInfo[] pages = mExtraKeySetController.pages();
-            return pages.length == 0 ? null : pages[0];
-        }
-
-        @Override public float keysScale() {
-            return mExtraKeySetController.scale();
-        }
-
-        @Override public void setKeys(@Nullable com.termux.shared.termux.extrakeys.ExtraKeysInfo keys,
-                                      float scale) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            if (layer == null) return;
-            layer.pill().setKeys(keys, scale);
-            styleExtraKeysPage(layer.pill().pageView(), 0);
-        }
-
-        @Override public float density() {
-            return getResources().getDisplayMetrics().density;
-        }
-
-        @Override public boolean readGeometry(@NonNull float[] out) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            if (layer == null || layer.getWidth() <= 0 || layer.getHeight() <= 0) return false;
-            int[] at = mHomePillScratchA;
-            layer.getLocationOnScreen(at);
-            float w = layer.getWidth();
-            float h = layer.getHeight();
-            out[com.termux.app.terminal.io.HomePillController.GEO_WIDTH] = w;
-            out[com.termux.app.terminal.io.HomePillController.GEO_HEIGHT] = h;
-            // The system bars and the cutout, as far as they reach into the layer.
-            View decor = getWindow().getDecorView();
-            androidx.core.view.WindowInsetsCompat insets =
-                androidx.core.view.ViewCompat.getRootWindowInsets(layer);
-            androidx.core.graphics.Insets bars = insets == null ? androidx.core.graphics.Insets.NONE
-                : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
-                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
-            out[com.termux.app.terminal.io.HomePillController.GEO_INSET_LEFT] =
-                Math.max(0, bars.left - at[0]);
-            out[com.termux.app.terminal.io.HomePillController.GEO_INSET_TOP] =
-                Math.max(0, bars.top - at[1]);
-            out[com.termux.app.terminal.io.HomePillController.GEO_INSET_RIGHT] =
-                Math.max(0, at[0] + w - (decor.getWidth() - bars.right));
-            out[com.termux.app.terminal.io.HomePillController.GEO_INSET_BOTTOM] =
-                Math.max(0, at[1] + h - (decor.getHeight() - bars.bottom));
-
-            // Where Home's content starts: under the system bar and whatever stands on the top
-            // edge, as the Home floats' room reads it (syncHomeFloatObstructions).
-            float roomTop = 0f;
-            View root = mTermuxActivityRootView;
-            View column = findViewById(R.id.terminal_content_column);
-            if (root != null && column != null) {
-                int[] rootAt = mHomePillScratchB;
-                root.getLocationOnScreen(rootAt);
-                int[] columnAt = mHomePillScratchC;
-                column.getLocationOnScreen(columnAt);
-                int statusTop = insets == null ? 0 : insets.getInsets(
-                    androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
-                float columnTop = columnAt[1] - column.getTranslationY();
-                roomTop = Math.max(rootAt[1] + statusTop, columnTop + homePillTopStackThicknessPx())
-                    - at[1];
-            }
-            out[com.termux.app.terminal.io.HomePillController.GEO_ROOM_TOP] = roomTop;
-
-            // The dock's top at rest: the stack's bottom less the rows Home floats are told, as
-            // the floats read it; the layer's bottom while no dock rows stand.
-            float stackTop = h;
-            View stack = findViewById(R.id.accessory_stack_container);
-            com.termux.app.place.StackLayout.Result applied = mAppliedStack;
-            if (stack != null && applied != null && applied.stackShown && stack.getHeight() > 0) {
-                int[] stackAt = mHomePillScratchB;
-                stack.getLocationOnScreen(stackAt);
-                int stackBottom = Math.round(stackAt[1] - stack.getTranslationY()) + stack.getHeight();
-                stackTop = com.termux.app.place.KeyboardOverlayPolicy.homeDockRestTopPx(stackBottom,
-                    mHomeFloatDockPx, mHomeFloatImePushPx) - at[1];
-                // A covered Home's dock stands under the keyboard: the pill docks on the
-                // keyboard's true top while one is up (#309).
-                int keyboardTop = homeKeyboardTopOnScreenPx(stackBottom);
-                if (keyboardTop >= 0 && homeRowsCovered()) stackTop = keyboardTop - at[1];
-            }
-            out[com.termux.app.terminal.io.HomePillController.GEO_STACK_TOP] = stackTop;
-
-            AzPullTabLayer tab = mAzTabLayer;
-            if (tab == null) tab = mAzTabLayer = findViewById(R.id.place_az_tab_layer);
-            boolean azShown = tab != null && tab.tabRectOnScreen(mHomePillAzRect);
-            out[com.termux.app.terminal.io.HomePillController.GEO_AZ_SHOWN] = azShown ? 1f : 0f;
-            out[com.termux.app.terminal.io.HomePillController.GEO_AZ_LEFT] =
-                azShown ? mHomePillAzRect.left - at[0] : 0f;
-            out[com.termux.app.terminal.io.HomePillController.GEO_AZ_TOP] =
-                azShown ? mHomePillAzRect.top - at[1] : 0f;
-            out[com.termux.app.terminal.io.HomePillController.GEO_AZ_RIGHT] =
-                azShown ? mHomePillAzRect.right - at[0] : 0f;
-            out[com.termux.app.terminal.io.HomePillController.GEO_AZ_BOTTOM] =
-                azShown ? mHomePillAzRect.bottom - at[1] : 0f;
-            return true;
-        }
-
-        @Nullable @Override public float[] storedPosition() {
-            return mPreferences == null ? null : mPreferences.getHomePillPosition();
-        }
-
-        @Override public void storePosition(float x, float y) {
-            if (mPreferences != null) mPreferences.setHomePillPosition(x, y);
-        }
-
-        @Override public int pillWidth() {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            return layer == null ? 0 : layer.pill().getWidth();
-        }
-
-        @Override public int pillHeight() {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            return layer == null ? 0 : layer.pill().getHeight();
-        }
-
-        @Override public boolean pillPickedUp() {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            return layer != null && (layer.pill().isPickedUp() || layer.ownsPose());
-        }
-
-        @Override public void setArea(@NonNull com.termux.app.terminal.extrakeys.HomePillSpot.Area area) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            if (layer != null) layer.setArea(area);
-        }
-
-        @Override public void placePill(float left, float top) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            if (layer != null) layer.placePill(left, top);
-        }
-
-        @Override public void setPillShown(boolean shown) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            if (layer == null) return;
-            // Re-dressed as it comes back, so a theme or Look change made while it was away shows.
-            if (shown) applyHomePillDress();
-            layer.setPillShown(shown);
-        }
-
-        @Override public void setPillDocked(boolean docked) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            if (layer != null) layer.keyboardDock().onDockedChanged(docked, mKeyboardSwipeTravel);
-        }
-
-        /**
-         * The docked pose's rect, in layer pixels. Horizontally the span the docked bar takes in
-         * the accessory row stack (the stack's own padding edges); as tall as the bar's row
-         * ({@link #measuredExtraKeysRowPx}); standing on the top of the accessory stack at rest
-         * with the keyboard up, which is the stack's bottom as the view stands (less its own
-         * travel) minus the height the last geometry pass gave the whole stack
-         * ({@code mAppliedStack.stackHeightPx}), so a pass not yet laid out moves nothing.
-         */
-        @Override public boolean readDockedRect(@NonNull float[] out) {
-            com.termux.app.terminal.extrakeys.HomePillLayer layer = homePillLayer();
-            View stack = hotView(R.id.accessory_stack_container);
-            View rows = hotView(R.id.accessory_row_stack);
-            com.termux.app.place.StackLayout.Result applied = mAppliedStack;
-            if (layer == null || stack == null || rows == null || applied == null
-                    || layer.getWidth() <= 0 || stack.getHeight() <= 0 || rows.getWidth() <= 0) {
-                return false;
-            }
-            // The row's height only moves with a geometry pass, which hands over a new result, so
-            // this is read once per pass and not per frame of a reveal.
-            if (applied != mHomePillRowFor) {
-                mHomePillRowFor = applied;
-                mHomePillRowPx = measuredExtraKeysRowPx();
-            }
-            int rowPx = mHomePillRowPx;
-            if (rowPx <= 0) return false;
-            int[] layerAt = mHomePillScratchA;
-            layer.getLocationOnScreen(layerAt);
-            int[] rowsAt = mHomePillScratchB;
-            rows.getLocationOnScreen(rowsAt);
-            float left = rowsAt[0] - layerAt[0] + rows.getPaddingLeft();
-            float right = rowsAt[0] - layerAt[0] + rows.getWidth() - rows.getPaddingRight();
-            int[] stackAt = mHomePillScratchC;
-            stack.getLocationOnScreen(stackAt);
-            float stackBottom = Math.round(stackAt[1] - stack.getTranslationY()) + stack.getHeight()
-                - layerAt[1];
-            float bottom = stackBottom - applied.stackHeightPx;
-            if (right <= left || bottom - rowPx <= 0f) return false;
-            out[0] = left;
-            out[1] = bottom - rowPx;
-            out[2] = right;
-            out[3] = bottom;
-            return true;
-        }
-
-        @Override public float stackTravelPx(float progress) {
-            return keyboardTravelTranslationPx(progress);
-        }
-
-        @Override public void openKeysEditor() {
-            showExtraKeysRowEditor();
-        }
-
-        // The layer's own reports.
-
-        @Override public void onPillDropped(float left, float top) {
-            mHomePill.onPillDropped(left, top);
-        }
-
-        @Override public void onEditKeys() {
-            mHomePill.onEditKeys();
-        }
     }
 
     /** What the key set owner reads from and tells the activity. */
