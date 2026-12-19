@@ -107,3 +107,10 @@ uTouchRadius = 1.00000
 uUnder = 0.00000 0.00000 0.00000 0.00000
 input content bound 1
 input sharp bound 1
+== the next crossfade, on the program the last one kept
+-- program 0, what moved
+input content bound 3
+input sharp bound 6
+-- program 1, what moved
+input content bound 2
+input sharp bound 2

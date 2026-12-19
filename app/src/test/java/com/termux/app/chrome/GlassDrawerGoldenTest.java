@@ -74,6 +74,11 @@ public class GlassDrawerGoldenTest {
         glass.setFrame(frame(270, 600, 0xFF993366), new Rect(0, 0, 1080, 2400), true);
         glass.draw(gpu());
         note("crossfading to a new frame");
+        afterTheFade();
+        glass.draw(gpu());
+        glass.setFrame(frame(270, 600, 0xFF669933), new Rect(0, 0, 1080, 2400), true);
+        glass.draw(gpu());
+        note("the next crossfade, on the program the last one kept");
         GlassProgramGoldenTest.assertGolden("glass-drawer-shared-frame.txt", mOut.toString());
     }
 
@@ -102,6 +107,12 @@ public class GlassDrawerGoldenTest {
             null, 0, 36f, null, true);
         slab.draw(gpu());
         note("crossfading to a new frame");
+        afterTheFade();
+        slab.draw(gpu());
+        slab.setGlass(frame(270, 600, 0xFF669933), new Rect(0, 0, 1080, 2400), 0x40000000,
+            null, 0, 36f, null, true);
+        slab.draw(gpu());
+        note("the next crossfade, on the program the last one kept");
         GlassProgramGoldenTest.assertGolden("glass-drawer-pane-slab.txt", mOut.toString());
     }
 
@@ -127,6 +138,12 @@ public class GlassDrawerGoldenTest {
         tab.draw(gpu());
         note("dressed and drawn");
         GlassProgramGoldenTest.assertGolden("glass-drawer-pane-tab.txt", mOut.toString());
+    }
+
+    /** Lets the clock run past any crossfade. */
+    private static void afterTheFade() {
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(
+            java.time.Duration.ofMillis(FrameCrossfade.DURATION_MS + 100));
     }
 
     /** What each program last stood at, as noted. */
