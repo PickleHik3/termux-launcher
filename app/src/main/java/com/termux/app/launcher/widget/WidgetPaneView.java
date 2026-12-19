@@ -354,10 +354,12 @@ public final class WidgetPaneView extends FrameLayout
         empty.setCameraDistance(cameraDistance);
         empty.setGravity(Gravity.CENTER);
         emptyMessage = new TextView(context); emptyMessage.setId(R.id.widget_empty_message);
-        emptyMessage.setText(R.string.widget_empty_hint); emptyMessage.setGravity(Gravity.CENTER);
+        emptyMessage.setText(R.string.widget_unsupported); emptyMessage.setGravity(Gravity.CENTER);
         empty.addView(emptyMessage, new LinearLayout.LayoutParams(
             LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         addView(empty, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // Out until a render says the device has no widgets, so a supported one never flashes it.
+        empty.setVisibility(GONE);
 
         dots = new PageBarView(context); dots.setId(R.id.widget_page_dots);
         LayoutParams dotsParams = new LayoutParams(LayoutParams.MATCH_PARENT,
@@ -1227,12 +1229,12 @@ public final class WidgetPaneView extends FrameLayout
         swapWithNeighbour(repository, page, pageRecords);
         boolean populated = !pageRecords.isEmpty();
         grid.refresh(repository.gridDefinition(), pageRecords);
-        empty.setVisibility(populated ? GONE : VISIBLE);
+        // An empty page is bare; the one text it shows says the device has no widgets.
+        boolean supported = capability == LauncherWidgetHostController.Capability.AVAILABLE;
+        empty.setVisibility(populated || supported ? GONE : VISIBLE);
         // The grid stays visible even empty: cell-free surface owns the long-press menu, and the
         // picker span/fit is derived from its real measured pixels.
         grid.setVisibility(VISIBLE);
-        boolean supported = capability == LauncherWidgetHostController.Capability.AVAILABLE;
-        emptyMessage.setText(supported ? R.string.widget_empty_hint : R.string.widget_unsupported);
         setPageState(repository.pageCount(), page);
         // A render in the middle of a motion keeps the neighbour beside the page it shows now.
         if (contentShiftPx != 0f) applyContentShift();

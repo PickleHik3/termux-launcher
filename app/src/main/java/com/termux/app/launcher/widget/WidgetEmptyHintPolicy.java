@@ -1,7 +1,7 @@
 package com.termux.app.launcher.widget;
 
 /**
- * Whether an empty Home page's hint ("Long-press to add widgets") shows. What lies over Home is
+ * Whether an empty Home page's text (the notice that the device has no widgets) shows. What lies over Home is
  * see-through: a Home float's terminal has no body of its own, and the app drawer and the command
  * palette are tinted glass, and so are the editor's sheets and Overview. A hint left drawn under any of them reads through it as if it were
  * the overlay's own text, so it steps out while one is up and comes back when Home is bare again.

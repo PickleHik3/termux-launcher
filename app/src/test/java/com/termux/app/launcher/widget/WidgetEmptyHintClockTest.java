@@ -17,7 +17,8 @@ import static org.junit.Assert.assertEquals;
 
 /**
  * A Home showing the wallpaper clock is not empty: with every widget removed and the clock kept,
- * "Long-press to add widgets" was drawn under the clock (Discord #general, 2026-12-16).
+ * the empty page's text was drawn under the clock (Discord #general, 2026-12-16). The only text
+ * left on an empty page is the notice that the device has no widgets.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
@@ -57,7 +58,7 @@ public class WidgetEmptyHintClockTest {
         WidgetPaneView pane = new WidgetPaneView(activity);
         activity.setContentView(pane);
         pane.render(WidgetTestFixtures.repository(),
-            LauncherWidgetHostController.Capability.AVAILABLE, 0);
+            LauncherWidgetHostController.Capability.UNSUPPORTED, 0);
         return pane;
     }
 
