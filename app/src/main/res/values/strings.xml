@@ -9,7 +9,6 @@
 
 <resources>
     <string name="widget_add">Add widget</string>
-    <string name="widget_empty_hint">Long-press to add widgets</string>
     <!-- Home's long-press sheet (HomeActionsSheet). -->
     <string name="home_actions_title">Termux Launcher</string>
     <string name="home_actions_close">Close</string>
