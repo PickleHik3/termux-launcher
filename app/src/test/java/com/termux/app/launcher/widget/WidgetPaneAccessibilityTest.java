@@ -50,7 +50,8 @@ public class WidgetPaneAccessibilityTest {
         LauncherWidgetRepository repository = WidgetTestFixtures.repository();
         repository.putRecord(new LauncherWidgetRecord(7, WidgetTestFixtures.PROVIDER, 0,
             LauncherWidgetRecord.State.PROVIDER_MISSING, null, null));
-        pane.render(repository, LauncherWidgetHostController.Capability.AVAILABLE, 0);
+        // Without widget support an empty page shows the notice, so only the record hides it here.
+        pane.render(repository, LauncherWidgetHostController.Capability.UNSUPPORTED, 0);
         layout(pane);
         View emptyState = (View) pane.findViewById(R.id.widget_empty_message).getParent();
         assertEquals(View.GONE, emptyState.getVisibility());
