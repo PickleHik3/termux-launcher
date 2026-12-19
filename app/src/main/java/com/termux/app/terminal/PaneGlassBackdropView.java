@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.chrome.FrameCrossfade;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.chrome.GlassFilters;
+import com.termux.app.chrome.GlassPrograms;
 import com.termux.app.chrome.GlassMotionGate;
 import com.termux.app.chrome.GlassPose;
 import com.termux.app.chrome.GlassRefraction;
@@ -197,15 +198,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Nullable private BitmapShader mLastAimShader;
     /** Fancier Glass, or null for the plain draw. */
     @Nullable private GlassRefraction.Look mLook;
-    /** The program the frame draws through while {@link #mLook} is set and the phone runs one. */
-    @Nullable private GlassRefraction.Program mProgram;
-    @Nullable private GlassRefraction.Program mPreviousProgram;
     /**
-     * The retired frame's program once its fade has ended, kept for the next crossfade so a
-     * wallpaper change does not compile a RuntimeShader each time. One program per surface; every
-     * uniform it reads is written afresh before it draws again.
+     * The programs the frame and the frame it crossfades from draw through, while {@link #mLook}
+     * is set and the phone runs one; every uniform a kept program reads is written afresh before
+     * it draws again.
      */
-    @Nullable private GlassRefraction.Program mSpareProgram;
+    private final GlassPrograms mPrograms = new GlassPrograms(mFramePaint, mPreviousFramePaint);
     /** Told when {@link #drawsEdge} changes; see {@link #setOnEdgeChanged}. */
     @Nullable private Runnable mOnEdgeChanged;
     /** {@link #drawsEdge} as last told. */
@@ -925,18 +923,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
     private void syncClarity() {
-        GlassRefraction.Program program = mProgram;
-        if (program == null) return;
-        Bitmap frame = mFrame;
-        Bitmap clear = mClearFrame;
-        BitmapShader clearShader = mClearShader;
-        if (frame == null || clear == null || clearShader == null || clear.isRecycled()) {
-            program.setClarityInput(null, 1f, 1f);
-            return;
-        }
-        program.setClarityInput(clearShader,
-            clear.getWidth() / (float) Math.max(1, frame.getWidth()),
-            clear.getHeight() / (float) Math.max(1, frame.getHeight()));
+        mPrograms.setClarity(mFrame, mClearFrame, mClearShader);
     }
 
     /**
@@ -950,7 +937,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /** True while the frame is drawn through the refraction program rather than plain. */
     public boolean refracts() {
-        return mProgram != null;
+        return mPrograms.program() != null;
     }
 
     /** The refraction look this slab bends with now, or null for none; for tests. */
@@ -965,7 +952,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Override
     public boolean drawsEdge() {
-        return getVisibility() == View.VISIBLE && ((mProgram != null && mFrame != null
+        return getVisibility() == View.VISIBLE && ((mPrograms.program() != null && mFrame != null
             && !mFrame.isRecycled()) || drawsLive());
     }
 
@@ -1003,53 +990,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private void syncProgram() {
         mLastAimShader = null;
         mSource.storedBound();
-        GlassRefraction.Look look = mLook;
-        BitmapShader shader = mFrameShader;
         // Tiles keep the look for the live route, but one program on the paint would bend and
         // light the square slab's edge, not the tiles': the stored frame goes on plain.
-        if (look == null || shader == null || mCornerMaskRadiusPx > 0f || mTiles != null
-                || !GlassRefraction.available()) {
-            mProgram = null;
-            mPreviousProgram = null;
-            mSpareProgram = null;
-            mFramePaint.setShader(shader);
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        GlassRefraction.Program program = mProgram;
-        if (program == null || program.density() != density) {
-            program = GlassRefraction.Program.create(density);
-        }
-        mProgram = program;
-        if (program == null) {
-            // The driver refused the program: the plain draw is the look this phone gets.
-            mPreviousProgram = null;
-            mFramePaint.setShader(shader);
-            return;
-        }
-        program.setLook(look);
-        program.setInput(shader);
-        syncClarity();
-        program.applyTo(mFramePaint);
-        BitmapShader previousShader = mPreviousFrameShader;
-        if (previousShader == null) {
-            if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-            mPreviousProgram = null;
-            return;
-        }
-        GlassRefraction.Program previous = mPreviousProgram;
-        if (previous == null || previous.density() != density) {
-            GlassRefraction.Program spare = mSpareProgram;
-            mSpareProgram = null;
-            previous = spare != null && spare.density() == density
-                ? spare : GlassRefraction.Program.create(density);
-        }
-        mPreviousProgram = previous;
-        if (previous != null) {
-            previous.setLook(look);
-            previous.setInput(previousShader);
-            previous.applyTo(mPreviousFramePaint);
-        }
+        boolean plain = mCornerMaskRadiusPx > 0f || mTiles != null;
+        GlassRefraction.Program program = mPrograms.dress(plain ? null : mLook,
+            getResources().getDisplayMetrics().density, mFrameShader, mPreviousFrameShader);
+        if (program != null) syncClarity();
     }
 
     /**
@@ -1059,7 +1005,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * a slab drawn plain.
      */
     public void pressGlass() {
-        if (mProgram == null || getWidth() <= 0 || getHeight() <= 0) return;
+        if (mPrograms.program() == null || getWidth() <= 0 || getHeight() <= 0) return;
         followPose();
     }
 
@@ -1074,7 +1020,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     private void followPose() {
         mPoseStillDraws = 0;
-        if (mProgram != null && !mPose.isRest()) {
+        if (mPrograms.program() != null && !mPose.isRest()) {
             PANEGLASS_POSE.tick();
             postInvalidateOnAnimation();
         }
@@ -1461,13 +1407,14 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         boolean hardwareFrame = isHardware(mFrame) || isHardware(mPreviousFrame)
             || isHardware(mClearFrame);
         if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
-                && drawsPlainOnSoftware(mProgram != null, canvas.isHardwareAccelerated(),
+                && drawsPlainOnSoftware(mPrograms.program() != null, canvas.isHardwareAccelerated(),
                     hardwareFrame)) {
             drawFramePlain(canvas, width, height, mFrame, mFrameRect, storedParallax,
                 storedParallaxY);
         }
         if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
-                && drawsOnPaint(mProgram != null, canvas.isHardwareAccelerated(), hardwareFrame)) {
+                && drawsOnPaint(mPrograms.program() != null, canvas.isHardwareAccelerated(),
+                    hardwareFrame)) {
             // The selected frame: the stored one, or the wallpaper scene's live frame, one shader
             // shared by every surface, so its matrix is re-aimed on every draw. Only the stored
             // frame pans and crossfades.
@@ -1476,7 +1423,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             Rect aimRect = source.rect();
             if (kind == GlassSource.SCENE) {
                 if (source.takeRebind()) {
-                    if (mProgram != null) mProgram.setInput(aimShader);
+                    GlassRefraction.Program rebound = mPrograms.program();
+                    if (rebound != null) rebound.setInput(aimShader);
                     else mFramePaint.setShader(aimShader);
                 }
                 mAimStale = true;
@@ -1496,7 +1444,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             float parallax = source.parallaxPx();
             float parallaxY = source.parallaxYPx();
             float rectRadius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
-            GlassRefraction.Program program = mProgram;
+            GlassRefraction.Program program = mPrograms.program();
             if (program != null && movesWithPose()) {
                 // The page's pose, never its speed: a turn or a scale changes the glass as it
                 // would change a real slab; a slide changes nothing. At rest it asks for no
@@ -1506,7 +1454,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     postInvalidateOnAnimation();
                 }
                 program.setPose(mPose);
-                if (mPreviousProgram != null) mPreviousProgram.setPose(mPose);
+                GlassRefraction.Program previous = mPrograms.previous();
+                if (previous != null) previous.setPose(mPose);
             }
             if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
                 || width != mLastWidth || height != mLastHeight || parallax != mLastParallax
@@ -1533,12 +1482,13 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     float starRing = starRingIn(aimFrame, aimRect);
                     float starSmooth = starSmoothIn(aimFrame, aimRect);
                     program.setStarless(starRing, starSmooth);
-                    if (mPreviousProgram != null) {
-                        mPreviousProgram.setStarless(starRing, starSmooth);
-                        mPreviousProgram.setAim(aim[0], aim[1], aim[2], aim[3]);
-                        mPreviousProgram.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
-                        mPreviousProgram.setLocal(mAim.local);
-                        mPreviousProgram.setRect(0f, 0f, width, height, rectRadius);
+                    GlassRefraction.Program previous = mPrograms.previous();
+                    if (previous != null) {
+                        previous.setStarless(starRing, starSmooth);
+                        previous.setAim(aim[0], aim[1], aim[2], aim[3]);
+                        previous.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
+                        previous.setLocal(mAim.local);
+                        previous.setRect(0f, 0f, width, height, rectRadius);
                     } else if (mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);
@@ -1560,7 +1510,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 && mPreviousFrame.getWidth() == mFrame.getWidth()
                 && mPreviousFrame.getHeight() == mFrame.getHeight();
             if (fading) {
-                if (program == null || mPreviousProgram == null) {
+                if (program == null || mPrograms.previous() == null) {
                     mPreviousFramePaint.setShader(mPreviousFrameShader);
                 }
                 mPreviousFramePaint.setAlpha(255);
@@ -1572,8 +1522,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             } else {
                 mPreviousFrame = null;
                 mPreviousFrameShader = null;
-                if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-                mPreviousProgram = null;
+                mPrograms.endCrossfade();
                 mFramePaint.setAlpha(255);
                 Paint framePaint = mFramePaint;
                 if (program == null && mStarless) {

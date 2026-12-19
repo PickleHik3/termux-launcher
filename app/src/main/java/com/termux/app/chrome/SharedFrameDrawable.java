@@ -103,15 +103,12 @@ public final class SharedFrameDrawable extends Drawable
     private static final int POSE_YES = 1;
     private static final int POSE_STILL_DRAWS = 6;
 
-    /** The program the frame draws through while {@link #mLook} is set and the phone runs one. */
-    @Nullable private GlassRefraction.Program mProgram;
-    @Nullable private GlassRefraction.Program mPreviousProgram;
     /**
-     * The retired frame's program once its fade has ended, kept for the next crossfade so a
-     * wallpaper change does not compile a RuntimeShader each time. One program per surface; every
-     * uniform it reads is written afresh before it draws again.
+     * The programs the frame and the frame it crossfades from draw through, while {@link #mLook}
+     * is set and the phone runs one; every uniform a kept program reads is written afresh before
+     * it draws again.
      */
-    @Nullable private GlassRefraction.Program mSpareProgram;
+    @NonNull private final GlassPrograms mPrograms = new GlassPrograms(mPaint, mPreviousPaint);
 
     /**
      * @param frame     a resident frame of the blur cache, at whatever resolution it holds it
@@ -224,7 +221,7 @@ public final class SharedFrameDrawable extends Drawable
      * rim of its own ({@link GlassStack#build}).
      */
     public boolean refracts() {
-        return mProgram != null;
+        return mPrograms.program() != null;
     }
 
     /**
@@ -254,18 +251,7 @@ public final class SharedFrameDrawable extends Drawable
 
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
     private void syncClarity() {
-        GlassRefraction.Program program = mProgram;
-        if (program == null) return;
-        Bitmap frame = mFrame;
-        Bitmap clear = mClearFrame;
-        BitmapShader clearShader = mClearShader;
-        if (frame == null || clear == null || clearShader == null || clear.isRecycled()) {
-            program.setClarityInput(null, 1f, 1f);
-            return;
-        }
-        program.setClarityInput(clearShader,
-            clear.getWidth() / (float) Math.max(1, frame.getWidth()),
-            clear.getHeight() / (float) Math.max(1, frame.getHeight()));
+        mPrograms.setClarity(mFrame, mClearFrame, mClearShader);
     }
 
     /**
@@ -282,7 +268,7 @@ public final class SharedFrameDrawable extends Drawable
         mTouchY = y;
         mTouchRadiusPx = radiusPx;
         mTouchIntensity = intensity;
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program == null) return;
         program.setTouch(x, y, radiusPx, intensity);
         invalidateSelf();
@@ -293,7 +279,7 @@ public final class SharedFrameDrawable extends Drawable
         if (!mTouchOn) return;
         mTouchOn = false;
         mTouchIntensity = 0f;
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program == null) return;
         program.clearTouch();
         invalidateSelf();
@@ -310,7 +296,7 @@ public final class SharedFrameDrawable extends Drawable
         if (!java.util.Arrays.equals(mUnderNext, mUnder)) {
             System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
             syncUnderLight();
-            if (mProgram != null) invalidateSelf();
+            if (mPrograms.program() != null) invalidateSelf();
         }
         return canShowUnderLight();
     }
@@ -320,7 +306,7 @@ public final class SharedFrameDrawable extends Drawable
      * lens zone the light is seen in exists (at Depth 0 the shader skips the bend).
      */
     boolean canShowUnderLight() {
-        return mProgram != null && hasLensZone();
+        return mPrograms.program() != null && hasLensZone();
     }
 
     /** The light beneath's strength as last set, read back by tests. */
@@ -331,15 +317,15 @@ public final class SharedFrameDrawable extends Drawable
 
     /** The light beneath as the programs should carry it, after either was set or replaced. */
     private void syncUnderLight() {
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program != null) program.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
-        GlassRefraction.Program previous = mPreviousProgram;
+        GlassRefraction.Program previous = mPrograms.previous();
         if (previous != null) previous.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
     }
 
     /** The touch state as the program should carry it, after the program was set or replaced. */
     private void syncTouch() {
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program == null) return;
         if (mTouchOn) program.setTouch(mTouchX, mTouchY, mTouchRadiusPx, mTouchIntensity);
         else program.clearTouch();
@@ -369,52 +355,12 @@ public final class SharedFrameDrawable extends Drawable
      */
     private void syncRefraction() {
         mSource.storedBound();
-        GlassRefraction.Look look = mLook;
-        BitmapShader shader = mShader;
-        if (look == null || shader == null || !GlassRefraction.available()) {
-            mProgram = null;
-            mPreviousProgram = null;
-            mSpareProgram = null;
-            mPaint.setShader(shader);
-            return;
-        }
-        GlassRefraction.Program program = mProgram;
-        if (program == null || program.density() != mLookDensity) {
-            program = GlassRefraction.Program.create(mLookDensity);
-        }
-        mProgram = program;
-        if (program == null) {
-            // The driver refused the program: the plain draw is the look this phone gets.
-            mPreviousProgram = null;
-            mPaint.setShader(shader);
-            return;
-        }
-        program.setLook(look);
-        program.setInput(shader);
+        GlassRefraction.Program program =
+            mPrograms.dress(mLook, mLookDensity, mShader, mPreviousShader);
+        if (program == null) return;
         syncClarity();
         syncTouch();
-        program.applyTo(mPaint);
         syncRimRect();
-        BitmapShader previousShader = mPreviousShader;
-        if (previousShader == null) {
-            if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-            mPreviousProgram = null;
-            syncUnderLight();
-            return;
-        }
-        GlassRefraction.Program previous = mPreviousProgram;
-        if (previous == null || previous.density() != mLookDensity) {
-            GlassRefraction.Program spare = mSpareProgram;
-            mSpareProgram = null;
-            previous = spare != null && spare.density() == mLookDensity
-                ? spare : GlassRefraction.Program.create(mLookDensity);
-        }
-        mPreviousProgram = previous;
-        if (previous != null) {
-            previous.setLook(look);
-            previous.setInput(previousShader);
-            previous.applyTo(mPreviousPaint);
-        }
         syncUnderLight();
     }
 
@@ -496,7 +442,7 @@ public final class SharedFrameDrawable extends Drawable
         // software pass too, so it is taken here; the scene's one-shot rebind is taken only once
         // this draw is past every early return, or a pass that sits out would consume it.
         if (kind != GlassSource.SCENE && source.takeRebind()) syncRefraction();
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         // A software canvas refuses a RuntimeShader outright: a RealtimeBlurView drawing the
         // window into its bitmap is one. That pass only feeds another view's blur, so the frame
         // is left out of it rather than drawn and thrown. A frame held in GPU memory
@@ -522,7 +468,7 @@ public final class SharedFrameDrawable extends Drawable
             program.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
             program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
             program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], mRimRadiusPx);
-            syncPose(program, crossfades ? mPreviousProgram : null);
+            syncPose(program, crossfades ? mPrograms.previous() : null);
         } else {
             matrixOf(mMatrix, mAim);
             aimShader.setLocalMatrix(mMatrix);
@@ -538,7 +484,7 @@ public final class SharedFrameDrawable extends Drawable
             aim(mAim, mFrameRect, previous.getWidth(), previous.getHeight(), mOrigin[0],
                 mOrigin[1], source.parallaxPx(), source.parallaxYPx());
             unscale(mAim, ownScale);
-            GlassRefraction.Program previousProgram = program == null ? null : mPreviousProgram;
+            GlassRefraction.Program previousProgram = program == null ? null : mPrograms.previous();
             if (previousProgram != null) {
                 previousProgram.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
                 previousProgram.setFrameSize(previous.getWidth(), previous.getHeight());
@@ -558,8 +504,7 @@ public final class SharedFrameDrawable extends Drawable
         if (crossfades) {
             mPreviousFrame = null;
             mPreviousShader = null;
-            if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-            mPreviousProgram = null;
+            mPrograms.endCrossfade();
         }
         mPaint.setAlpha(mAlpha);
         canvas.drawRect(bounds, mPaint);

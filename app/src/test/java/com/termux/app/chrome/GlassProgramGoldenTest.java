@@ -80,8 +80,10 @@ public class GlassProgramGoldenTest {
         program.setPose(0.1f, 0.1f, 1.02f);
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("uniform (\\w+) (\\w+);").matcher(GlassRefraction.AGSL);
         int seen = 0;
+        java.util.Set<String> declared = new java.util.HashSet<>();
         while (m.find()) {
             seen++;
+            declared.add(m.group(2));
             String type = m.group(1), name = m.group(2);
             org.junit.Assert.assertTrue(type + " is an AGSL type",
                 type.matches("shader|float[234]?|half[234]?"));
@@ -93,11 +95,16 @@ public class GlassProgramGoldenTest {
                 float[] written = record.get(name);
                 org.junit.Assert.assertNotNull(name + " is written", written);
                 char last = type.charAt(type.length() - 1);
-                int declared = Character.isDigit(last) ? last - '0' : 1;
-                assertEquals(name + " is a " + type, declared, written.length);
+                int count = Character.isDigit(last) ? last - '0' : 1;
+                assertEquals(name + " is a " + type, count, written.length);
             }
         }
         org.junit.Assert.assertTrue(seen > 20);
+        // A uniform the shader does not declare throws on the phone too: nothing is written that
+        // is not declared.
+        for (String name : record.names()) {
+            org.junit.Assert.assertTrue(name + " is declared", declared.contains(name));
+        }
     }
 
     /** How a surface draws through the program. */
@@ -163,7 +170,7 @@ public class GlassProgramGoldenTest {
      * Compares {@code actual} to the golden resource {@code name}. On a mismatch, what was written
      * goes to {@code build/glass-golden/<name>}, to look at and copy over the golden if meant.
      */
-    private static void assertGolden(@NonNull String name, @NonNull String actual)
+    static void assertGolden(@NonNull String name, @NonNull String actual)
             throws IOException {
         String golden;
         try (InputStream in = GlassProgramGoldenTest.class.getResourceAsStream(name)) {

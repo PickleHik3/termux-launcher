@@ -48,9 +48,12 @@ final class RecordingUniforms implements GlassUniforms {
         return mInputs.containsKey(name);
     }
 
-    /** Whether {@code name} was written, a uniform or an input. */
-    boolean wrote(@NonNull String name) {
-        return mValues.containsKey(name) || mInputs.containsKey(name);
+    /** Every name written, uniforms and inputs. */
+    @NonNull
+    java.util.Set<String> names() {
+        java.util.Set<String> names = new java.util.TreeSet<>(mValues.keySet());
+        names.addAll(mInputs.keySet());
+        return names;
     }
 
     @NonNull

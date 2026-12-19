@@ -32,6 +32,7 @@ import com.termux.app.chrome.CornerTabGeometry;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.chrome.GlassFilters;
+import com.termux.app.chrome.GlassPrograms;
 import com.termux.app.chrome.GlassRefraction;
 import com.termux.shared.termux.font.NerdFontSpans;
 
@@ -313,7 +314,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     /** Fancier Glass on the tab's blur, or null for the plain frost. */
     @Nullable private GlassRefraction.Look mLook;
     /** The program the blur draws through while {@link #mLook} is set and the phone runs one. */
-    @Nullable private GlassRefraction.Program mProgram;
+    private final GlassPrograms mPrograms = new GlassPrograms(mFrostPaint, null);
     /** Scratch for the frost's aim and the rim's rect; never allocated per frame. */
     private final GlassAnchor.Aim mAim = new GlassAnchor.Aim();
     private final float[] mRim = new float[4];
@@ -533,27 +534,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
      * input when it is set.
      */
     private void syncRefraction() {
-        BitmapShader shader = mFrostShader;
-        GlassRefraction.Look look = mLook;
-        if (look == null || shader == null || !GlassRefraction.available()) {
-            mProgram = null;
-            mFrostPaint.setShader(shader);
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        GlassRefraction.Program program = mProgram;
-        if (program == null || program.density() != density) {
-            program = GlassRefraction.Program.create(density);
-        }
-        mProgram = program;
-        if (program == null) {
-            // The driver refused the program: the plain frost is the look this phone gets.
-            mFrostPaint.setShader(shader);
-            return;
-        }
-        program.setLook(look);
-        program.setInput(shader);
-        program.applyTo(mFrostPaint);
+        mPrograms.dress(mLook, getResources().getDisplayMetrics().density, mFrostShader, null);
     }
 
     /** True while the tab shows the wallpaper blur under its scrim. */
@@ -563,7 +544,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
 
     /** True while the tab's blur is drawn through the refraction program rather than plain. */
     public boolean refracts() {
-        return mProgram != null;
+        return mPrograms.program() != null;
     }
 
     /**
@@ -935,7 +916,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     private void drawMaterial(@NonNull Canvas canvas, int surface, float radiusPx) {
         int save = canvas.save();
         canvas.clipPath(mPath);
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         // A software canvas refuses a RuntimeShader outright: a RealtimeBlurView drawing the
         // window into its bitmap is one. That pass only feeds another view's blur, so the tab
         // gives it the scrim alone rather than a draw that throws. A frame held in GPU memory
