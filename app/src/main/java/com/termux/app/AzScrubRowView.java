@@ -922,7 +922,6 @@ public final class AzScrubRowView extends AppCompatTextView {
                     lockedInlineLetter = null;
                 }
                 com.termux.app.window.WindowLayers.raiseWithin(this);
-                updateInteractionLayerOffset();
                 invalidate();
                 long now = event.getEventTime();
                 boolean isDoubleTap = (now - lastTapUpTimeMs) <= doubleTapTimeoutMs
@@ -944,7 +943,6 @@ public final class AzScrubRowView extends AppCompatTextView {
                 lastHapticLetterIndex = nextHapticLetterIndex;
                 activeTouchAlong = along;
                 waveStrength = interactionMode == InteractionMode.INLINE_EMPHASIS_TRACK ? 0.92f : 1f;
-                updateInteractionLayerOffset();
                 invalidate();
                 callback.onScrub(letter, currentSelectionIndex, alongRaw, awayRaw,
                     event.getRawX(), event.getRawY(), event.getEventTime(), GesturePhase.MOVE);
@@ -1011,7 +1009,6 @@ public final class AzScrubRowView extends AppCompatTextView {
         settleAnimator.setDuration(ScrubWave.SETTLE_MS);
         settleAnimator.addUpdateListener(animation -> {
             waveStrength = (float) animation.getAnimatedValue();
-            updateInteractionLayerOffset();
             invalidate();
         });
         settleAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -1132,10 +1129,6 @@ public final class AzScrubRowView extends AppCompatTextView {
             }
         }
         return activeIndex;
-    }
-
-    private void updateInteractionLayerOffset() {
-        setTranslationY(0f);
     }
 
     /**

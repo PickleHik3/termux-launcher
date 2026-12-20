@@ -62,6 +62,28 @@ public class AzScrubRowViewTest {
         assertTrue(lastSelection[0] >= 1);
     }
 
+    /**
+     * The Dock stands its letters row over the A-Z item's cells by the row's translation; a finger
+     * on the letters used to zero it, dropping them onto the row below until the Dock placed again.
+     */
+    @Test
+    public void aTouchKeepsThePlaceItsHostGaveTheRow() {
+        AzScrubRowView view = layoutRow(48, 0);
+        view.setScrubCallback(new AzScrubRowView.ScrubCallback() {
+            @Override
+            public void onScrub(char letter, int selectionIndex, float touchX, float touchY, float rawX, float rawY, long eventTimeMs, AzScrubRowView.GesturePhase phase) {}
+
+            @Override
+            public void onCancel() {}
+        });
+        view.setTranslationY(-120f);
+
+        view.onTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 100f, 24f, 0));
+        assertEquals(-120f, view.getTranslationY(), 0f);
+        view.onTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_UP, 100f, 24f, 0));
+        assertEquals(-120f, view.getTranslationY(), 0f);
+    }
+
     @Test
     public void scrubMapping_usesBoundaryHysteresisDuringWaveTrack() {
         AzScrubRowView view = new AzScrubRowView(RuntimeEnvironment.application);
