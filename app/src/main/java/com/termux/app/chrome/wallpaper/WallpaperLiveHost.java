@@ -196,6 +196,8 @@ public final class WallpaperLiveHost {
     private int mPrepToken;
 
     private final Context mContext;
+    @Nullable private Runnable mImeRequested;
+    @Nullable private Runnable mImeReleased;
     private final WallpaperPickerPage mPicker;
     private final Listener mListener;
     private final boolean mSupported;
@@ -307,6 +309,16 @@ public final class WallpaperLiveHost {
             mEditor = new ShaderEditorPage(context, mHomeApp, new ShaderEditorPage.Actions() {
                 @Override public void onApply(@NonNull ShaderEditorPage.Draft draft) {
                     applyShader(draft, null);
+                }
+
+                @Override public void onSystemImeRequested() {
+                    Runnable r = mImeRequested;
+                    if (r != null) r.run();
+                }
+
+                @Override public void onSystemImeReleased() {
+                    Runnable r = mImeReleased;
+                    if (r != null) r.run();
                 }
 
                 @Override public void onBackToPhoto() {
@@ -1503,6 +1515,12 @@ public final class WallpaperLiveHost {
     /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
     public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
         mSteps = recorder;
+    }
+
+    /** The activity's system-keyboard hooks, for a field in one of the editor's dialogs. */
+    public void setImeHooks(@Nullable Runnable requested, @Nullable Runnable released) {
+        mImeRequested = requested;
+        mImeReleased = released;
     }
 
     /**

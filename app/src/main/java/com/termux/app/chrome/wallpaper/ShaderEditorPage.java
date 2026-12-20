@@ -122,6 +122,12 @@ public final class ShaderEditorPage {
 
         /** Send to AI, with the draft as it is now (it has a photo). */
         default void onSendToAi(@NonNull Draft draft) {}
+
+        /** A dialog's field is about to raise the system keyboard (the Colours field). */
+        default void onSystemImeRequested() {}
+
+        /** That dialog went: the system keyboard is let go. */
+        default void onSystemImeReleased() {}
     }
 
     private final Context mContext;
@@ -886,7 +892,10 @@ public final class ShaderEditorPage {
             .setView(holder)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, null)
-            .setOnDismissListener(d -> mDialog = null);
+            .setOnDismissListener(d -> {
+                mDialog = null;
+                mActions.onSystemImeReleased();
+            });
         if (!mKnobs.followsLook()) {
             builder.setNeutralButton(R.string.shader_colors_look, (d, w) -> {
                 mKnobs = mKnobs.withColors(null);
@@ -924,6 +933,7 @@ public final class ShaderEditorPage {
         }
         input.requestFocus();
         mDialog = dialog;
+        mActions.onSystemImeRequested();
         dialog.show();
     }
 
