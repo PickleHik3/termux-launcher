@@ -202,7 +202,7 @@ public final class SceneImportActivity extends Activity {
         }
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = 1;
-        // Down to the card's width, and never more than twice that on the long side.
+        // Down to the card's width, and never more than four times that on the long side.
         int shorter = Math.min(bounds.outWidth, bounds.outHeight);
         int longer = Math.max(bounds.outWidth, bounds.outHeight);
         while (shorter / (o.inSampleSize * 2) >= POSTER_WIDTH_PX
