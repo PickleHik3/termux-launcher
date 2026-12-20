@@ -1476,7 +1476,6 @@ public final class TerminalCommandPaletteController
                 for (int i = 0; i < contacts.size(); i++)
                     candidates.add(new CommandPaletteRanking.Candidate(contacts.get(i),
                         CommandPaletteRanking.Source.CONTACT, matches.get(i).score));
-                if (!matches.isEmpty()) ensureCallIcon();
             }
         }
         return candidates;
@@ -1495,6 +1494,7 @@ public final class TerminalCommandPaletteController
                 : mUiContext.getString(R.string.palette_row_subtitle_hold_to_bind, description);
         }
         String shortcut = entry.shortcutLabel();
+        Drawable callIcon = contact ? callIcon() : null;
         // An app's icon already says it is an app; the word stays for the screen reader.
         rows.add(CommandPaletteView.Row.entry(entry.title, description, shortcut,
             entry.isAppRow() && entry.hint == null ? "" : shortcut, entry.enabled,
@@ -1502,7 +1502,8 @@ public final class TerminalCommandPaletteController
                 : CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)
                     ? windowIcon() : null,
             // A contact row carries its call button; no other row has one, the allow row included.
-            contact ? new CommandPaletteView.Row.Action(mCallIcon) : null));
+            // A search result and a most-used tile alike: the icon loads with the first one.
+            callIcon != null ? new CommandPaletteView.Row.Action(callIcon) : null));
         mRowEntries.add(entry);
     }
 
@@ -1833,7 +1834,6 @@ public final class TerminalCommandPaletteController
         if (mOpen && mMode == Mode.LIST) rebuildRows();
     }
 
-    /** The phone inside a contact row's call chip; white, so it reads on the glass. */
     /** The glyph a window jump row wears, so it is not a blank tile. */
     @Nullable
     private Drawable windowIcon() {
@@ -1842,9 +1842,12 @@ public final class TerminalCommandPaletteController
         return mWindowIcon;
     }
 
-    private void ensureCallIcon() {
-        if (mCallIcon != null) return;
-        mCallIcon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
+    /** The phone inside a contact row's call chip; white, so it reads on the glass. */
+    @Nullable
+    private Drawable callIcon() {
+        if (mCallIcon == null)
+            mCallIcon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
+        return mCallIcon;
     }
 
     /**

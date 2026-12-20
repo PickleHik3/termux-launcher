@@ -80,6 +80,36 @@ public class TerminalCommandPaletteControllerTest {
         assertEquals(Arrays.asList(true, false), host.interceptorCalls);
     }
 
+    /**
+     * 2026-12-20, pre.11 tester report: a contact called often enough to earn a tile on the empty
+     * palette crashed the palette on every open. Its call button was built with no icon, since
+     * only a typed search loaded one, and drawing the button threw.
+     */
+    @Test
+    public void aContactTileBeforeAnySearchCarriesItsCallIcon() {
+        FakeCommandPaletteHost host = hostWithViews();
+        new CommandPaletteActionStats(host.context()).recordRun(
+            com.termux.launcherctl.LauncherToolRegistry.TOOL_CONTACT_OPEN
+                + " {\"contact_id\":7,\"lookup_key\":\"k7\",\"number\":\"+1 555\"}");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofSeconds(10));
+        TerminalCommandPaletteController palette =
+            new TerminalCommandPaletteController(host, () -> "");
+        palette.show();
+        // The contacts arrive as the loader hands them over, with access granted.
+        ReflectionHelpers.setField(palette, "mContactsAccess", true);
+        ReflectionHelpers.callInstanceMethod(palette, "onContactsLoaded",
+            ReflectionHelpers.ClassParameter.from(java.util.List.class, Collections.singletonList(
+                new CommandPaletteContacts.Contact("Ana", 7, "k7"))));
+
+        java.util.List<CommandPaletteView.Row> rows = ReflectionHelpers.getField(palette, "mRows");
+        CommandPaletteView.Row tile = null;
+        for (CommandPaletteView.Row row : rows) if ("Ana".equals(row.primary)) tile = row;
+        assertTrue("the contact is a tile", tile != null);
+        assertTrue("its call button", tile.action != null);
+        assertTrue("draws a phone", tile.action.icon != null);
+    }
+
     @Test
     public void theOpenRadiusFollowsTheHostsCornersAndStyle() {
         FakeCommandPaletteHost host = hostWithViews();
