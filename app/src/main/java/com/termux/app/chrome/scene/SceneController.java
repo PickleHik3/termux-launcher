@@ -514,8 +514,9 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /**
      * The shader in use was edited: a new source or texture is compiled and drawn offscreen first
-     * ({@link ShaderCheck}) and only then replaces the running layer (its clock starts again); a
-     * failing one is logged and the running program stays. Quality and rate apply in place.
+     * ({@link ShaderCheck}) and only then replaces the running layer, which goes on from the old
+     * one's clock; a failing one is logged and the running program stays. Quality and rate apply
+     * in place.
      */
     private void checkForRebuild() {
         ShaderStamp stored = mStoredStamp;

@@ -357,6 +357,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** Before the layer is attached: the clock its first frame starts from. */
     public void startClockAt(double sec) {
         mStartClockSec = Math.max(0d, sec);
+        // A layer that rests from its first frame never steps the clock: it still reports where it is.
+        mClockSec = mStartClockSec;
     }
 
     public void setGlassRateHz(int hz) {
