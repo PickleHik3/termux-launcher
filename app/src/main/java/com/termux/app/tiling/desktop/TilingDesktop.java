@@ -4002,10 +4002,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void noteFocusForPictures() {
         long now = frontFocusedPaneId();
         if (mPictureLast != TilingStack.NO_PANE && mPictureLast != now) {
-            // Leaving its place, the pane is taken at once, before it is parked; moving focus
-            // within a place leaves it on screen, so it waits for a rest.
-            if (mPictureLastPlace != pictureOrdinal(mStack.current())) {
-                mPictures.leaving(mPictureLast, mPictureLastPlace);
+            // Taken at the next rest, off the frame that moved focus: a tile still laid out stays
+            // until then, and the render that parks one first takes it before (beforeParking). A
+            // Float leaving its place is taken at once, before it is parked.
+            TilingPane left = mStack.pane(mPictureLast);
+            if (left != null && left.isFloat() && mPictureLastPlace != pictureOrdinal(mStack.current())) {
+                mPictures.takeNow(mPictureLast, mPictureLastPlace);
             } else {
                 mPictures.left(mPictureLast, mPictureLastPlace);
             }
@@ -4292,6 +4294,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
         mWindows.putAll(states);
+        // A tile this render does not hold loses its views now (its page or its slot goes).
+        Set<Long> heldTiles = new HashSet<>();
+        for (Set<Long> ids : liveOn.values()) heldTiles.addAll(ids);
+        mPictures.beforeParking(id -> {
+            TilingPane pane = mStack.pane(id);
+            return pane != null && !pane.isFloat() && !heldTiles.contains(id);
+        });
         android.os.Trace.beginSection("Render.keepPages");
         mView.keepPages(liveLevels);
         android.os.Trace.endSection();

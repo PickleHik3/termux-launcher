@@ -104,16 +104,25 @@ public final class PanePictures {
         post(REST_DELAY_MS);
     }
 
-    /**
-     * Pane {@code paneId} of place {@code place} goes off screen with the place change itself:
-     * taken now, while its frame is still laid out and its content still drawn. Waiting for a rest
-     * finds the page parked and its frame empty, a blank card; if it cannot be taken now it is
-     * queued as {@link #left} does.
-     */
-    public void leaving(long paneId, int place) {
+    /** Pane {@code paneId} of place {@code place} is taken now; if it cannot be, it is queued as {@link #left} does. */
+    public void takeNow(long paneId, int place) {
         if (paneId < 0L) return;
         mQueue.removeIf(q -> q[0] == paneId);
         if (take(paneId, place) != TAKEN) left(paneId, place);
+    }
+
+    /**
+     * The desktop is about to park the views of every pane {@code parked} names: a queued one is
+     * taken now, while its frame is still laid out and its content still drawn (waiting for a rest
+     * would find it parked, a blank card). The rest wait for the rest, off the frame that moved them.
+     */
+    public void beforeParking(@NonNull java.util.function.LongPredicate parked) {
+        for (java.util.Iterator<long[]> it = mQueue.iterator(); it.hasNext(); ) {
+            long[] queued = it.next();
+            if (!parked.test(queued[0])) continue;
+            it.remove();
+            take(queued[0], (int) queued[1]);
+        }
     }
 
     /** Pane {@code paneId} of place {@code place} is on screen as the Switcher or Overview opens: taken next frame. */
