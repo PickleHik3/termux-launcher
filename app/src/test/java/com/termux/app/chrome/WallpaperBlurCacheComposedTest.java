@@ -44,9 +44,9 @@ public class WallpaperBlurCacheComposedTest {
     private View wallpaperFrame;
     private final List<Long> composedKeys = new ArrayList<>();
     private boolean composerFails;
-    private final WallpaperBlurCache.Composer composer = (frame, frameRect, key) -> {
+    private final WallpaperBlurCache.Composer composer = (photo, frameRect, key) -> {
         composedKeys.add(key);
-        return composerFails ? null : frame;
+        return composerFails ? null : photo;
     };
 
     @Before

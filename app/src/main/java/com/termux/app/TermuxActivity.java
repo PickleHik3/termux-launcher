@@ -10346,8 +10346,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // gives the loan back exactly once: after the draw, or when no job will ever draw it (the
         // capture dropped first, its job rejected, or the worker shut down with it queued).
         mManagedWallpaperSource.lend(sourceBitmap);
-        return com.termux.app.chrome.WallpaperBlurCache.FrameCapture.deferred(
-            () -> drawManagedWallpaperBackdrop(sourceBitmap, target, frame, zoom),
+        // The same picture as a drawing, which a Layered photo's composed frame is drawn over
+        // straight into the bake, with no full-size capture of it (the loan covers both).
+        com.termux.app.chrome.WallpaperBlurCache.FrameDrawing drawing =
+            new com.termux.app.chrome.WallpaperBlurCache.FrameDrawing() {
+                @Override public int width() { return Math.max(1, target.width()); }
+
+                @Override public int height() { return Math.max(1, target.height()); }
+
+                @Override public boolean whileHeld(@NonNull Runnable body) {
+                    if (sourceBitmap.isRecycled()) return false;
+                    body.run();
+                    return true;
+                }
+
+                @Override public void draw(@NonNull Canvas canvas) {
+                    drawManagedWallpaper(canvas, sourceBitmap, target, frame, zoom);
+                }
+            };
+        return com.termux.app.chrome.WallpaperBlurCache.FrameCapture.drawable(
+            () -> drawManagedWallpaperBackdrop(sourceBitmap, target, frame, zoom), drawing,
             () -> runOnUiThread(() -> mManagedWallpaperSource.release(sourceBitmap)));
     }
 
@@ -10364,7 +10382,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int targetHeight = Math.max(1, targetRect.height());
 
         Bitmap bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
+        drawManagedWallpaper(new Canvas(bitmap), sourceBitmap, targetRect, frameRect, zoom);
+        return bitmap;
+    }
+
+    /**
+     * Any thread: the managed picture drawn over {@code targetRect}'s size on {@code canvas}, its
+     * origin the target's, as the capture holds it; a GPU canvas draws it at any scale.
+     */
+    private static void drawManagedWallpaper(@NonNull Canvas canvas, @NonNull Bitmap sourceBitmap,
+                                             @NonNull Rect targetRect, @NonNull Rect frameRect,
+                                             float zoom) {
+        int targetWidth = Math.max(1, targetRect.width());
+        int targetHeight = Math.max(1, targetRect.height());
         int frameWidth = Math.max(1, frameRect.width());
         int frameHeight = Math.max(1, frameRect.height());
         int sourceWidth = Math.max(1, sourceBitmap.getWidth());
@@ -10391,7 +10421,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         paint.setShader(shader);
         canvas.drawRect(0f, 0f, targetWidth, targetHeight, paint);
-        return bitmap;
     }
 
     /**

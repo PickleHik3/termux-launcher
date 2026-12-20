@@ -55,6 +55,65 @@ final class FrameBake {
         }
     }
 
+    /**
+     * {@link #bake} for a frame that is drawn rather than captured (a Layered photo's composed
+     * frame): on the GPU it is drawn straight into the pass at the size it is baked at, so no
+     * full-size bitmap of it is made; below Android 12, or once a GPU bake failed, it is drawn
+     * into a software bitmap first and baked as one. Null for a bake that failed or a drawing that
+     * can no longer be drawn.
+     */
+    @Nullable
+    static Bitmap bakeDrawing(@NonNull Context context,
+                              @NonNull WallpaperBlurCache.FrameDrawing drawing, int blurRadiusDp,
+                              int vibrancy, int frameTint, boolean hardware) {
+        Trace.beginSection("Blur.bakeDrawing");
+        try {
+            float blurRadiusPx = ViewUtils.dpToPx(context, Math.max(0, blurRadiusDp));
+            if (blurRadiusPx > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !sGpuFailed) {
+                float downsampleFactor = WallpaperBlurSizing.downsampleFactor(blurRadiusPx);
+                float scriptRadius = WallpaperBlurSizing.scriptRadius(blurRadiusPx, downsampleFactor);
+                int width = Math.max(1, drawing.width());
+                int height = Math.max(1, drawing.height());
+                int scaledWidth = WallpaperBlurSizing.scaledSide(width, downsampleFactor);
+                int scaledHeight = WallpaperBlurSizing.scaledSide(height, downsampleFactor);
+                float[] colour = bakesColour(blurRadiusDp, vibrancy, frameTint)
+                    ? GlassVibrancy.bakeMatrix(vibrancy, frameTint) : null;
+                Bitmap[] baked = {null};
+                Throwable[] failed = {null};
+                WallpaperGpuBlur.Content content = new WallpaperGpuBlur.Content() {
+                    @Override public boolean opaque() { return false; }
+
+                    @Override public void draw(@NonNull android.graphics.RecordingCanvas canvas,
+                                               int w, int h) {
+                        canvas.scale((float) w / width, (float) h / height);
+                        drawing.draw(canvas);
+                    }
+                };
+                // Held through the render: the layers it reads are recycled under the same hold.
+                boolean ran = drawing.whileHeld(() -> {
+                    try {
+                        baked[0] = WallpaperGpuBlur.bake(content, scaledWidth, scaledHeight,
+                            WallpaperBlurSizing.gpuBlurRadius(scriptRadius), colour, hardware);
+                    } catch (Throwable e) {
+                        failed[0] = e;
+                    }
+                });
+                if (!ran) return null;
+                if (failed[0] == null) return baked[0];
+                sGpuFailed = true;
+                Logger.logStackTraceWithMessage(LOG_TAG,
+                    "GPU wallpaper blur failed, using RenderScript from now on", failed[0]);
+            }
+            Bitmap drawn = WallpaperBlurCache.drawnInSoftware(drawing);
+            if (drawn == null) return null;
+            Bitmap baked = doBake(context, drawn, blurRadiusDp, vibrancy, frameTint, hardware);
+            if (baked != drawn) drawn.recycle();
+            return baked;
+        } finally {
+            Trace.endSection();
+        }
+    }
+
     /** Radius 0: the source as it is handed out, its twin when {@code hardware} and one is made. */
     @NonNull
     static Bitmap sharp(@NonNull Bitmap source, boolean hardware) {

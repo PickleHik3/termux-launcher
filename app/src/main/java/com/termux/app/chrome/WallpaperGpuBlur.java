@@ -69,6 +69,32 @@ final class WallpaperGpuBlur {
     @Nullable
     static Bitmap bake(@NonNull Bitmap source, int width, int height, float blurRadius,
                        @Nullable float[] colour, boolean hardware) throws GpuBlurException {
+        return bake(new Content() {
+            @Override public boolean opaque() { return !source.hasAlpha(); }
+
+            @Override public void draw(@NonNull RecordingCanvas canvas, int w, int h) {
+                canvas.drawBitmap(source, null, new Rect(0, 0, w, h),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            }
+        }, width, height, blurRadius, colour, hardware);
+    }
+
+    /** What a bake draws before the blur, scaled to the frame it is baked at. */
+    interface Content {
+        /** True when it covers every pixel with opaque colour. */
+        boolean opaque();
+
+        /** Records it onto {@code canvas}, filling {@code width} x {@code height}. */
+        void draw(@NonNull RecordingCanvas canvas, int width, int height);
+    }
+
+    /**
+     * {@link #bake(Bitmap, int, int, float, float[], boolean)} for any {@link Content}: a Layered
+     * photo's composed frame is drawn straight into the pass, with no full-size bitmap of it.
+     */
+    @Nullable
+    static Bitmap bake(@NonNull Content source, int width, int height, float blurRadius,
+                       @Nullable float[] colour, boolean hardware) throws GpuBlurException {
         Trace.beginSection("Blur.bakeGpu");
         HardwareRenderer renderer = null;
         RenderNode node = null;
@@ -91,14 +117,13 @@ final class WallpaperGpuBlur {
             if (effect != null) node.setRenderEffect(effect);
             RecordingCanvas canvas = node.beginRecording(width, height);
             try {
-                canvas.drawBitmap(source, null, new Rect(0, 0, width, height),
-                    new Paint(Paint.FILTER_BITMAP_FLAG));
+                source.draw(canvas, width, height);
             } finally {
                 node.endRecording();
             }
 
             renderer = new HardwareRenderer();
-            renderer.setOpaque(!source.hasAlpha());
+            renderer.setOpaque(source.opaque());
             frame = render(renderer, node, width, height);
             if (frame == null) return null;
             if (!hardware) {

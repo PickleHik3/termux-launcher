@@ -321,6 +321,14 @@ public final class ChromeRenderer {
             return FrameBake.bake(context(), sourceBitmap, blurRadiusDp, vibrancy, frameTint, hardware);
         }
 
+        /** Draws a composed frame straight into the frame bake's GPU pass. */
+        @Nullable
+        @Override
+        default Bitmap bakeDrawing(@NonNull WallpaperBlurCache.FrameDrawing drawing, int blurRadiusDp,
+                                   int vibrancy, int frameTint, boolean hardware) {
+            return FrameBake.bakeDrawing(context(), drawing, blurRadiusDp, vibrancy, frameTint, hardware);
+        }
+
         // ---- chrome state
 
         boolean isActivityVisible();
