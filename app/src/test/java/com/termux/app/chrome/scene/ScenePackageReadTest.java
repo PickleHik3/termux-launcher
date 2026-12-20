@@ -75,6 +75,21 @@ public class ScenePackageReadTest {
     }
 
     @Test
+    public void aNameThatIsNotTextOrADeepSceneIsRefusedNotThrown() throws Exception {
+        byte[] bytes = zip("scene.json", SCENE, "image.glsl", SOURCE);
+        // The first entry's name in its local header: one byte that is not UTF-8.
+        bytes[30 + 3] = (byte) 0xFF;
+        refused(ScenePackage.Reason.NOT_A_PACKAGE, bytes);
+
+        StringBuilder deep = new StringBuilder("{\"format\":1,\"name\":\"Deep\",\"x\":");
+        for (int i = 0; i < 5000; i++) deep.append('[');
+        for (int i = 0; i < 5000; i++) deep.append(']');
+        refused(ScenePackage.Reason.BAD_SCENE, zip("scene.json", deep.append('}').toString(), "image.glsl", SOURCE));
+        // Brackets inside a string are text, not nesting.
+        assertEquals(1, ScenePackage.depth("{\"name\":\"[[[[[[[[[[\\\"{{{{\"}"));
+    }
+
+    @Test
     public void anExportReadsBackAsTheSameShader() throws Exception {
         ShaderKnobs knobs = ShaderKnobs.DEFAULT.withSpeed(1.5f).withParam("uRain", 1.2f);
         ShaderStore.Meta meta = new ShaderStore.Meta("Mine", ShaderSafety.Quality.FULL, 60, "photo-a.jpg", null,

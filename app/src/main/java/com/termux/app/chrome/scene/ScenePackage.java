@@ -32,6 +32,10 @@ public final class ScenePackage {
     public static final String CHANNEL_PHOTO = "photo";
     /** A poster is a preview: past this it is refused before it is decoded. */
     public static final int MAX_POSTER_BYTES = 2 * 1024 * 1024;
+    /** scene.json is a handful of fields: past this it is refused unread. */
+    public static final int MAX_SCENE_JSON_BYTES = 64 * 1024;
+    /** How deep scene.json may nest; its fields are one level, the knobs two. */
+    static final int MAX_SCENE_DEPTH = 8;
     /** The file name's extension. */
     public static final String EXTENSION = ".tlscene";
 
@@ -166,7 +170,7 @@ public final class ScenePackage {
                 String name = entry.getName();
                 if (entry.isDirectory()) throw new Refused(Reason.UNKNOWN_ENTRY);
                 if (SCENE_JSON.equals(name) && sceneJson == null) {
-                    sceneJson = readCapped(zip, ShaderStore.MAX_TEXT_BYTES);
+                    sceneJson = readCapped(zip, MAX_SCENE_JSON_BYTES);
                 } else if (IMAGE.equals(name) && source == null) {
                     source = readCapped(zip, ShaderStore.MAX_TEXT_BYTES);
                 } else if (POSTER.equals(name) && poster == null) {
@@ -175,14 +179,39 @@ public final class ScenePackage {
                     throw new Refused(Reason.UNKNOWN_ENTRY);
                 }
             }
-        } catch (ZipException e) {
+        } catch (ZipException | RuntimeException e) {
+            // A damaged zip, or an entry name that is not text (IllegalArgumentException).
             throw new Refused(Reason.NOT_A_PACKAGE);
         }
         if (sceneJson == null || source == null) throw new Refused(Reason.NOT_A_PACKAGE);
-        Scene scene = parseScene(new String(sceneJson, StandardCharsets.UTF_8));
+        String json = new String(sceneJson, StandardCharsets.UTF_8);
+        // The JSON parser recurses: a deep file would overflow the thread's stack.
+        if (depth(json) > MAX_SCENE_DEPTH) throw new Refused(Reason.BAD_SCENE);
+        Scene scene = parseScene(json);
         if (scene == null) throw new Refused(Reason.BAD_SCENE);
         if (!launcherAtLeast(runningVersion, scene.minLauncher)) throw new Refused(Reason.NEEDS_NEWER);
         return new Contents(scene, new String(source, StandardCharsets.UTF_8), poster);
+    }
+
+    /** The deepest nesting of objects and arrays in {@code json}, brackets inside strings not counted. */
+    static int depth(@NonNull String json) {
+        int depth = 0;
+        int max = 0;
+        boolean inString = false;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (inString) {
+                if (c == '\\') i++;
+                else if (c == '"') inString = false;
+            } else if (c == '"') {
+                inString = true;
+            } else if (c == '{' || c == '[') {
+                max = Math.max(max, ++depth);
+            } else if (c == '}' || c == ']') {
+                depth--;
+            }
+        }
+        return max;
     }
 
     @NonNull
