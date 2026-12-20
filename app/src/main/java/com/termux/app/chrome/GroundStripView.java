@@ -110,12 +110,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @NonNull private final View[] mChrome = new View[MAX_CHROME];
     @NonNull private final float[] mChromeRadius = new float[MAX_CHROME];
     @NonNull private final int[] mChromeAt = new int[2];
-    /** The chrome cards' outlines on screen, where a swipe still lays part of the tint. */
-    @NonNull private final Path mChromePath = new Path();
-    /** The cover with the windows cut out, in screen px; drawn clipped per band. */
-    @NonNull private final Path mTintPath = new Path();
-    @NonNull private final Path mCoverPath = new Path();
-    @NonNull private final Path mCutPath = new Path();
+    /** Each hole's outline on screen, a rounded rect alone: the windows', then the chrome cards'. */
+    @NonNull private final Path[] mHolePaths = newPaths(MAX_HOLES + MAX_CHROME);
+    /** The screen the strip covers, in screen px: the windows are cut out of it. */
     @NonNull private final Rect mTintPathCover = new Rect();
     private boolean mTintPathStale = true;
     @NonNull private final Paint mTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -877,13 +874,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int chrome = mChromeSeesWindow ? 255 : chromeTintAlpha();
             if (mHoleCount > mWindowHoleCount && chrome > 0) {
                 tintPath();
-                canvas.save();
-                canvas.translate(-mOwn[0], -mOwn[1]);
-                canvas.clipPath(mChromePath);
-                canvas.translate(mOwn[0], mOwn[1]);
-                drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                    bottom + mOwn[1], chromeColor(), chrome, false, chromeGlassAlpha(chrome), true);
-                canvas.restore();
+                // A card at a time: the cards apart in one clip would be drawn into a mask the
+                // size of them all, on the CPU, every frame the wallpaper moves. Each leaves out
+                // the cards before it, so where cards overlap the ground is laid once.
+                for (int i = mWindowHoleCount; i < mHoleCount; i++) {
+                    canvas.save();
+                    canvas.translate(-mOwn[0], -mOwn[1]);
+                    canvas.clipPath(mHolePaths[i]);
+                    for (int j = mWindowHoleCount; j < i; j++) canvas.clipOutPath(mHolePaths[j]);
+                    canvas.translate(mOwn[0], mOwn[1]);
+                    drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
+                        bottom + mOwn[1], chromeColor(), chrome, false, chromeGlassAlpha(chrome), true);
+                    canvas.restore();
+                }
             }
         }
     }
@@ -1001,10 +1004,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         int save = canvas.save();
         canvas.clipRect(coverLeft, coverTop, coverRight, coverBottom);
-        if (holes && mHoleCount > 0) {
-            tintPath();
-            canvas.clipPath(mTintPath);
-        }
+        if (holes && mHoleCount > 0) clipOutHoles(canvas);
         // The parts' alphas first, nothing where no part stands; then the glass, kept only there.
         canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, null);
         if (outside > 0) {
@@ -1039,10 +1039,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (mBareGlass == null || right <= left || bottom <= top) return;
         int save = canvas.save();
         canvas.clipRect(left, top, right, bottom);
-        if (holes && mHoleCount > 0) {
-            tintPath();
-            canvas.clipPath(mTintPath);
-        }
+        if (holes && mHoleCount > 0) clipOutHoles(canvas);
         drawGlass(canvas);
         canvas.restoreToCount(save);
     }
@@ -1081,11 +1078,30 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             canvas.drawRect(left, top, right, bottom, mTintPaint);
             return;
         }
-        tintPath();
         canvas.save();
         canvas.clipRect(left, top, right, bottom);
-        canvas.drawPath(mTintPath, mTintPaint);
+        clipOutHoles(canvas);
+        canvas.drawRect(left, top, right, bottom, mTintPaint);
         canvas.restore();
+    }
+
+    @NonNull
+    private static Path[] newPaths(int count) {
+        Path[] paths = new Path[count];
+        for (int i = 0; i < count; i++) paths[i] = new Path();
+        return paths;
+    }
+
+    /**
+     * Takes the windows out of {@code canvas}'s clip, inside the screen the strip covers. One
+     * rounded rect at a time, which the GPU clips by itself: the screen less the windows as one
+     * path was drawn into a mask the size of the screen on the CPU and sent to the GPU on every
+     * frame drawn, every frame under a moving wallpaper.
+     */
+    private void clipOutHoles(@NonNull Canvas canvas) {
+        tintPath();
+        canvas.clipRect(mTintPathCover);
+        for (int i = 0; i < mHoleCount; i++) canvas.clipOutPath(mHolePaths[i]);
     }
 
     /** The screen with the windows cut out, built again only when they moved. */
@@ -1101,7 +1117,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         mTintPathCover.set(left, top, right, bottom);
         mTintPathStale = false;
-        WorkspaceGround.cutOut(mTintPath, mCoverPath, mCutPath, left, top, right, bottom, mHoleNow, mHoleCount);
-        WorkspaceGround.outlines(mChromePath, mHoleNow, mWindowHoleCount, mHoleCount);
+        for (int i = 0; i < mHoleCount; i++) {
+            mHolePaths[i].rewind();
+            WorkspaceGround.addHole(mHolePaths[i], mHoleNow, i);
+        }
     }
 }

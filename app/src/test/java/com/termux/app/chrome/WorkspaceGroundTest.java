@@ -328,6 +328,29 @@ public class WorkspaceGroundTest {
     }
 
     /**
+     * Cards that overlap (the fold pills under a Floating Dock grown to the palette's height) lay
+     * the window's ground once where they meet, as one card does: each card is drawn by itself.
+     */
+    @Test
+    public void overlappingChromeCardsLayTheGroundOnce() {
+        Attached screen = new Attached();
+        View dock = screen.add(10, 140, 80, 40);
+        View pill = screen.add(20, 150, 30, 10);
+        screen.strip.setChromeCard(dock, 8f, true);
+        screen.strip.setChromeCard(pill, 4f, true);
+        screen.strip.setStackGround(0xB0102030);
+        screen.strip.setStackBare(true);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.followHoles();
+
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertTrue("the Dock lays the ground", alphaAt(drawn, 70, 170) > 0);
+        assertEquals("inside the pill as in the Dock alone", alphaAt(drawn, 70, 170),
+            alphaAt(drawn, 35, 155));
+    }
+
+    /**
      * A split window: the Floating Dock looks through the windows' glass and ground, as it does
      * over a bare window, while the margins keep the Wallpaper tint (pong 2026-12-18: Prism, the
      * Dock read as raw wallpaper beside panes at Opacity 48 once the bare window split).
