@@ -116,6 +116,7 @@ public final class ShaderEditorLogic {
         if (d.isNew || d.isExample || !inUse || savedSource == null || savedMeta == null) return true;
         return !d.source.equals(savedSource) || !d.name.equals(savedMeta.name)
             || d.quality != savedMeta.quality || d.rateHz != savedMeta.rateHz
+            || d.keepMoving != savedMeta.keepMoving
             || !java.util.Objects.equals(d.texture, savedMeta.texture)
             || !java.util.Objects.equals(d.depth, savedMeta.depth);
     }
@@ -124,6 +125,7 @@ public final class ShaderEditorLogic {
     public static boolean edited(@NonNull ShaderEditorPage.Draft shown, @NonNull ShaderEditorPage.Draft now) {
         return !now.source.equals(shown.source) || !now.name.equals(shown.name)
             || now.quality != shown.quality || now.rateHz != shown.rateHz
+            || now.keepMoving != shown.keepMoving
             || !java.util.Objects.equals(now.texture, shown.texture)
             || !java.util.Objects.equals(now.depth, shown.depth);
     }

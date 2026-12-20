@@ -64,6 +64,7 @@ public class ShaderEditorRequestTest {
 
     private static ShaderEditorPage.Draft draft(String name, String source, ShaderSafety.Quality q, int rate,
                                                 String texture, String depth) {
-        return new ShaderEditorPage.Draft("s1", name, source, q, rate, texture, texture, depth, depth, false, false);
+        return new ShaderEditorPage.Draft("s1", name, source, q, rate, texture, texture, depth, depth, false, false,
+            false);
     }
 }

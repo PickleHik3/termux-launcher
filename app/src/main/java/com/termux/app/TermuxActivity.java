@@ -2590,6 +2590,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
                         return depth == null ? null : depth.stage();
                     }
+                    @Override public boolean homeInFront() {
+                        return homeInFrontNow();
+                    }
+                    private final int[] mDockAt = new int[2];
+                    @Override public boolean overDock(float rawX, float rawY) {
+                        if (mControlBar == null) return false;
+                        View dock = mControlBar.view();
+                        if (!dock.isShown()) return false;
+                        dock.getLocationOnScreen(mDockAt);
+                        return rawX >= mDockAt[0] && rawX < mDockAt[0] + dock.getWidth()
+                            && rawY >= mDockAt[1] && rawY < mDockAt[1] + dock.getHeight();
+                    }
                 });
         }
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);
@@ -33411,9 +33423,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // On a Display page the bar shows no terminal window chips (A3c2): the status widgets
         // beside them stay; the terminal chips come back with the wall's return to the Terminal page.
         // #192: the Display page's chips are the display's apps, one each; none when empty.
+        // The window in front, for the scene's wake on a switch: its identity, not its chip's text,
+        // which follows the running command.
+        java.util.List<com.termux.app.chrome.WindowChips.Chip<
+            com.termux.app.terminal.TerminalPaneController.Window>> chipList = chips.chips();
+        Object frontWindow = selected >= 0 && selected < chipList.size()
+            && chipList.get(selected).window != null ? (Object) chipList.get(selected).window.id : null;
         if (isDisplayWindowInFront()) {
             items = displayAppItems();
             selected = displayAppChips().selected();
+            frontWindow = selected >= 0 ? "display " + selected : null;
         }
         // The row's own windows can be dragged to reorder, Linux windows' chips among them: not
         // the Home floats' or minimised Linux windows' after them. The same on both halves.
@@ -33423,8 +33442,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncFontToggle();
         refreshPageGlyphsIfWindowsMoved();
         mMarksLine.syncMarksLine();
-        if (mScene != null && selected >= 0 && selected < items.size())
-            mScene.onFocusedWindow(items.get(selected).label);
+        if (mScene != null) mScene.onFocusedWindow(frontWindow);
         com.termux.app.statusbar.StatusBarWindowColumn windowColumn =
             findViewById(R.id.terminal_status_window_column);
         if (windowColumn != null) windowColumn.setWindows(items, selected);

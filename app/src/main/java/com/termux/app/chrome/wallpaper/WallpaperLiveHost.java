@@ -1269,7 +1269,7 @@ public final class WallpaperLiveHost {
         // Only a shader never saved: a saved one's settings change on Apply alone.
         if (!draft.isNew || mEditorSaved) return;
         final ShaderStore.Meta meta = new ShaderStore.Meta(draft.name, draft.quality, draft.rateHz, draft.texture,
-            draft.depth);
+            draft.depth, draft.keepMoving);
         IO.execute(() -> {
             try {
                 ShaderStore.writeMeta(app, draft.id, meta);
@@ -1373,7 +1373,7 @@ public final class WallpaperLiveHost {
             return;
         }
         applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality, meta.rateHz, meta.texture,
-            meta.texture, meta.depth, meta.depth, false, false), id);
+            meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving), id);
     }
 
     /** A tap on an example's tile: applies a copy of it, as Apply does from its editor. */
@@ -1383,7 +1383,7 @@ public final class WallpaperLiveHost {
         if (example == null || example.source == null) return;
         ShaderStore.Meta meta = example.meta();
         applyShader(new ShaderEditorPage.Draft(ShaderStore.newId(), meta.name, example.source, meta.quality,
-            meta.rateHz, null, null, null, null, true, true), slug);
+            meta.rateHz, null, null, null, null, true, true, meta.keepMoving), slug);
     }
 
     /**
@@ -1441,7 +1441,7 @@ public final class WallpaperLiveHost {
         try {
             ShaderStore.writeSource(app, d.id, d.source);
             ShaderStore.writeMeta(app, d.id, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
-                d.depth));
+                d.depth, d.keepMoving));
             if (d.savedTexture != null && !d.savedTexture.equals(d.texture)) {
                 ShaderStore.removeTexture(app, d.id, d.savedTexture);
             }

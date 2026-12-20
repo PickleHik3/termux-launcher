@@ -25,6 +25,18 @@ public class SceneClockTest {
     }
 
     @Test
+    public void theWakeRateScalesTheStep() {
+        ShaderInputs in = new ShaderInputs();
+        in.advance(0L, 1f);
+        in.advance(40L, 0.5f);
+        assertEquals(0.02d, in.timeSec, 1e-9);
+        assertEquals(0.02f, in.deltaSec, 1e-6f);
+        in.advance(80L, 0f);
+        assertEquals(0.02d, in.timeSec, 1e-9);
+        assertEquals(0f, in.deltaSec, 0f);
+    }
+
+    @Test
     public void resumingContinuesInsteadOfJumping() {
         ShaderInputs in = new ShaderInputs();
         in.advance(0L);

@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -69,6 +70,16 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
         /** Where the widget behind a Layered photo's subject is hosted, or null before it exists. */
         @Nullable com.termux.app.chrome.wallpaper.BehindLayer behindStage();
+
+        /** Whether Home is the place in front (no Workspace over it): every touch there wakes the scene. */
+        default boolean homeInFront() {
+            return false;
+        }
+
+        /** Whether the screen point lies on the Dock: a touch there wakes the scene. */
+        default boolean overDock(float rawX, float rawY) {
+            return false;
+        }
     }
 
     private static final DebugChoice SHADER_FILE =
@@ -137,6 +148,16 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @Nullable private String mDebugVideoName;
     /** The current gesture began over the keyboard: its moves are typing, not the scene's. */
     private boolean mGestureOverKeys;
+    /** Which touches wake the scene (ADR 0066); built on the first touch, from the view config. */
+    @Nullable private TouchWake mTouchWake;
+    private final Runnable mHoldCheck = this::checkHold;
+    /** The clock of the last layer that went, and its shader: the same shader built again goes on from it. */
+    @Nullable private String mClockKey;
+    private double mClockSec;
+    /** The layer went with the screen turning off: the layer built when it comes back wakes. */
+    private boolean mWakeOnReturn;
+    /** The window last seen in front (its id): a different one is a window switch, which wakes the scene. */
+    @Nullable private Object mFocusedWindow;
     @Nullable private SharedPreferences mStore;
     /** Edit mode's card started, changed or ended a try ({@link ScenePreview}). */
     private final Runnable mPreviewListener = this::refresh;
@@ -152,6 +173,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private boolean mPowerHold;
     private final BroadcastReceiver mPowerReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_USER_PRESENT.equals(intent.getAction())) {
+                // Unlocked: the wallpaper plays as Home shows again (ADR 0066).
+                SceneLayerView layer = mLayer;
+                if (layer != null) layer.wakeMotion();
+                return;
+            }
             updatePowerHold();
         }
     };
@@ -293,7 +320,10 @@ public final class SceneController implements LatencyProbe.CommitListener {
      * sky while the program builds again.
      */
     public void detach() {
+        PowerManager pm = mActivity.getSystemService(PowerManager.class);
+        mWakeOnReturn = pm != null && !pm.isInteractive();
         mAttached = false;
+        mContainer.removeCallbacks(mHoldCheck);
         LatencyProbe.clearCommitListener(this);
         unlistenForChoice();
         ScenePreview.removeListener(mPreviewListener);
@@ -310,19 +340,56 @@ public final class SceneController implements LatencyProbe.CommitListener {
         }
         SceneLayerView layer = mLayer;
         if (layer == null || mGestureOverKeys) return;
+        TouchWake wake = touchWake();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 layer.touchDown(ev.getRawX(), ev.getRawY());
+                // The event's own times: the cancel a long-press card sends carries the same clock.
+                if (wake.down(ev.getRawX(), ev.getRawY(), ev.getDownTime(),
+                        mHost.homeInFront(), mHost.overDock(ev.getRawX(), ev.getRawY()))) {
+                    layer.wakeMotion();
+                } else {
+                    mContainer.removeCallbacks(mHoldCheck);
+                    mContainer.postDelayed(mHoldCheck,
+                        Math.max(0L, wake.holdAtMs() - SystemClock.uptimeMillis()));
+                }
                 break;
             case MotionEvent.ACTION_MOVE:
                 layer.touchMove(ev.getRawX(), ev.getRawY());
+                wake.move(ev.getRawX(), ev.getRawY());
                 break;
             case MotionEvent.ACTION_UP:
+                layer.touchUp(ev.getRawX(), ev.getRawY());
+                wake.up();
+                mContainer.removeCallbacks(mHoldCheck);
+                break;
             case MotionEvent.ACTION_CANCEL:
                 layer.touchUp(ev.getRawX(), ev.getRawY());
+                mContainer.removeCallbacks(mHoldCheck);
+                if (wake.cancel(ev.getEventTime())) layer.wakeMotion();
                 break;
             default:
                 break;
+        }
+    }
+
+    @NonNull
+    private TouchWake touchWake() {
+        TouchWake wake = mTouchWake;
+        if (wake == null) {
+            ViewConfiguration config = ViewConfiguration.get(mActivity);
+            wake = new TouchWake(ViewConfiguration.getLongPressTimeout(), config.getScaledTouchSlop());
+            mTouchWake = wake;
+        }
+        return wake;
+    }
+
+    /** A finger held still for the long-press timeout wakes the scene, anywhere. */
+    private void checkHold() {
+        TouchWake wake = mTouchWake;
+        SceneLayerView layer = mLayer;
+        if (wake != null && layer != null && wake.holdDue(SystemClock.uptimeMillis())) {
+            layer.wakeMotion();
         }
     }
 
@@ -347,8 +414,18 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** A terminal bell. The shader contract has no bell input; kept for the activity's call site. */
     public void onBell(@Nullable TerminalView pane) {}
 
-    /** The focused window's chip text. The shader contract has no window name; kept for the activity's call site. */
-    public void onFocusedWindow(@Nullable String label) {}
+    /**
+     * The window in front of the Dock's windows (its id, or the display's app), on every refresh
+     * of them. A change of window (sliding to the next, or a tap on its chip) wakes the scene
+     * (ADR 0066); a refresh that only renames its chip, as a running command does, does not.
+     */
+    public void onFocusedWindow(@Nullable Object window) {
+        Object was = mFocusedWindow;
+        mFocusedWindow = window;
+        if (was == null || window == null || was.equals(window)) return;
+        SceneLayerView layer = mLayer;
+        if (layer != null) layer.wakeMotion();
+    }
 
     /**
      * A key was committed. The scene does not react to typing (the keyboard, the echo and the trail
@@ -430,14 +507,16 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.setRateHz(sceneRate);
         layer.setQuality(spec.quality);
         layer.setPowerHold(mPowerHold);
+        layer.setKeepMoving(mMeta != null && mMeta.keepMoving);
         layer.setGlassLowRes(SceneFramePolicy.glassLowRes(GLASS.get(now)));
         layer.setGlassRateHz(SceneFramePolicy.parseGlassRate(GLASS_RATE.get(now), sceneRate));
     }
 
     /**
      * The shader in use was edited: a new source or texture is compiled and drawn offscreen first
-     * ({@link ShaderCheck}) and only then replaces the running layer (its clock starts again); a
-     * failing one is logged and the running program stays. Quality and rate apply in place.
+     * ({@link ShaderCheck}) and only then replaces the running layer, which goes on from the old
+     * one's clock; a failing one is logged and the running program stays. Quality and rate apply
+     * in place.
      */
     private void checkForRebuild() {
         ShaderStamp stored = mStoredStamp;
@@ -598,6 +677,13 @@ public final class SceneController implements LatencyProbe.CommitListener {
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
         layer.setWallPan(mWallPanScreens);
+        // A return to Home continues the scene where it stopped (ADR 0066 decision 3).
+        if (spec.key.equals(mClockKey)) layer.startClockAt(mClockSec);
+        // Screen on and unlock wake it; a plain return to Home does not.
+        if (mWakeOnReturn) {
+            mWakeOnReturn = false;
+            layer.wakeMotion();
+        }
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
             // A shader on a Layered photo: the widget behind and the subject go over the output,
@@ -705,6 +791,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
+        mClockKey = layer.key();
+        mClockSec = layer.clockSec();
         unwatchPower();
         mContainer.removeOnLayoutChangeListener(mPlace);
         removeInvalTrace();
@@ -817,6 +905,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (mPowerWatched || !isSupported()) return;
         mPowerWatched = true;
         IntentFilter filter = new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             mActivity.registerReceiver(mPowerReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {

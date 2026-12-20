@@ -58,14 +58,24 @@ public final class ShaderInputs {
     @NonNull private final Calendar mCalendar = Calendar.getInstance();
     private long mDateAtMs = NONE;
 
-    /** Steps the clock to {@code nowMs}; returns the step in seconds. */
+    /** Steps the clock to {@code nowMs} at full rate; returns the step in seconds. */
     public float advance(long nowMs) {
+        return advance(nowMs, 1f);
+    }
+
+    /**
+     * Steps the clock to {@code nowMs}, adding {@code rate} (0..1) of the wall step: the wake's ease
+     * ({@link SceneWake#clockRate}) slows {@code iTime} to a stop instead of cutting it. Returns
+     * the step added, in seconds; {@link #frameRate} follows the wall step, as frames are drawn.
+     */
+    public float advance(long nowMs, float rate) {
         long step = step(mLastMs, nowMs);
         mLastMs = nowMs;
-        timeSec += step / 1000.0;
-        deltaSec = step / 1000f;
-        if (deltaSec > 0f) {
-            float fps = 1f / deltaSec;
+        float r = Math.max(0f, Math.min(1f, rate));
+        timeSec += step * (double) r / 1000.0;
+        deltaSec = step * r / 1000f;
+        if (step > 0L) {
+            float fps = 1000f / step;
             frameRate = frameRate <= 0f ? fps : frameRate * 0.9f + fps * 0.1f;
         }
         return deltaSec;

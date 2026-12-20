@@ -79,6 +79,23 @@ behind the subject** and the subject in front. It is made on purpose, from the D
 which replaced the Layered button of the wallpaper picker; ADR 0044, spec #464).
 _Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
 
+**Keep moving**:
+The switch on a shader wallpaper's page that makes it draw at its rate all the time instead of
+resting between **wakes** (ADR 0066). Off by default; described as a battery cost. Video and GIF
+wallpapers keep playing regardless.
+_Avoid_: ambient mode, always on
+
+**Scene package**:
+A shader wallpaper as one `.tlscene` file: its source, its settings and knobs, its credit and
+licence, and a poster. The shader page imports one as a saved shader of the user's own, and the
+editor exports one (ADR 0066). The bundled scenes use the same layout.
+_Avoid_: shader pack, theme
+
+**Scene gallery**:
+The hosted collection of scene packages: a website with a clip of each and a Get link, and a row on
+the shader page that browses the same scenes (ADR 0066).
+_Avoid_: store, marketplace, tlstore
+
 **Lent buffer**:
 A hardware buffer the Linux windows host allocates and lends to a **Linux app**, which draws its frames
 straight into it, so a **Linux window** on its **Own layer** shows them with no copy (ADR 0059). In
@@ -169,6 +186,14 @@ Home off the stack, hides Home's settings and cards, drops Home from Start in an
 card and both Match rows; the home press lands on the terminal. Whether the app is the phone's
 home app is a separate choice.
 _Avoid_: usage mode, launcher mode, terminal alone
+
+**Wake** (a shader wallpaper):
+What brings a resting shader wallpaper to life for about 4 s, after which its clock eases to a stop
+and it freezes where it stopped (ADR 0066). It wakes where the launcher is already drawing: the
+screen coming on, unlocking, sliding pages or the stack, switching windows, any touch on Home, a
+touch on the Dock, and a long press anywhere. At **rest** it draws nothing and the glass holds the
+matching picture.
+_Avoid_: trigger, play, animate (for the state)
 
 **Wallpaper tilt**:
 A **Layered photo**'s layers moving as the phone is tilted, on Home pages only: the background,

@@ -354,6 +354,24 @@ public class PhotoShaderPickerLayoutTest {
     }
 
     @Test
+    public void keepMovingShowsTheSavedChoiceAndGoesWhileTheRateIsStill() {
+        ShaderEditorPage page = editor();
+        View row = page.root().findViewById(R.id.shader_keep_moving_row);
+        com.google.android.material.materialswitch.MaterialSwitch toggle =
+            page.root().findViewById(R.id.shader_keep_moving_switch);
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Sea", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, true), "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }", false, false, null, true);
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertTrue(toggle.isChecked());
+        page.root().findViewById(R.id.shader_knob_rate).findViewById(R.id.segmented_pill_default).performClick();
+        assertEquals("nothing moves at Still", View.GONE, row.getVisibility());
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Sea", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, false), "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }", false, false, null, true);
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertFalse(toggle.isChecked());
+    }
+
+    @Test
     public void sendToAiShowsOnlyInThePhotoFlowOnceAPhotoIsChosen() {
         ShaderEditorPage page = editor();
         View send = page.root().findViewById(R.id.shader_photo_flow_copy);
