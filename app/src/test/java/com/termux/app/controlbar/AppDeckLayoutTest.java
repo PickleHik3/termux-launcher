@@ -367,6 +367,17 @@ public class AppDeckLayoutTest {
     }
 
     @Test
+    public void aSetGapGrowsWithTheBandAsTheIconsDo() {
+        // A band 1.5 times the one-line row grows the icons, the margins and the gap alike.
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.gapDp = 8;
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 0, 1.5f);
+        assertEquals(1.5f, g.scale, EPS);
+        int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(g.iconDensity(1f));
+        assertEquals(12f, iconLeft(g, 1) - (iconLeft(g, 0) + d), EPS);
+    }
+
+    @Test
     public void biggerIconsInAutoTakeWiderTargets() {
         // 400 dp less 8 dp of padding: eight 48 dp targets at 100%, seven 55.2 dp ones at 115%.
         assertEquals(8, deck(12, 0, 1f, AppDeckLayout.GAP_AUTO).perPage);
