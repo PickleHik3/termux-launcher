@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.TaiResidentLog;
-import com.termux.app.chrome.LiveBlurSwitch;
 import com.termux.shared.logger.Logger;
 
 import java.util.ArrayList;
@@ -61,8 +60,19 @@ public final class MemoryBudget {
         mContext = context.getApplicationContext();
         long killMs = countedKillMs(mContext);
         boolean steppedDown = LowMemoryKills.steppedDown(killMs, System.currentTimeMillis());
-        long totalMem = LiveBlurSwitch.totalMem(mContext);
-        boolean lowRam = LiveBlurSwitch.lowRam(mContext);
+        long totalMem = 0L;
+        boolean lowRam = false;
+        ActivityManager am = (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null) {
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            try {
+                am.getMemoryInfo(info);
+                totalMem = info.totalMem;
+                lowRam = am.isLowRamDevice();
+            } catch (RuntimeException ignored) {
+                // Unknown RAM keeps the budgets as written.
+            }
+        }
         mTier = MemoryTier.of(totalMem, lowRam, steppedDown);
         mTierByRam = MemoryTier.of(totalMem, lowRam, false);
         Logger.logInfo(LOG_TAG, "tier " + mTier + (steppedDown ? " (a tier lower after a low-memory kill at "
@@ -155,8 +165,12 @@ public final class MemoryBudget {
         long known = prefs.getLong(KEY_COUNTED_KILL_MS, 0L);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return known;
         String main = context.getPackageName();
+        List<LowMemoryKills.Resident> residents = new ArrayList<>();
+        for (long[] span : TaiResidentLog.read(context)) {
+            residents.add(new LowMemoryKills.Resident(span[0], span[1]));
+        }
         long newest = LowMemoryKills.newestCounted(exits(context), main, main + ":tai_runtime",
-            TaiResidentLog.read(context), known);
+            residents, known);
         if (newest != known) {
             prefs.edit().putLong(KEY_COUNTED_KILL_MS, newest).apply();
             Logger.logInfo(LOG_TAG, "low-memory kill of the launcher at " + newest + " counted");

@@ -4,8 +4,6 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.memory.LowMemoryKills;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +16,7 @@ import java.util.List;
  * When an AI model was resident in {@code :tai_runtime}, written by that process as its first model
  * arrives ({@code S <ms>}) and its last one leaves ({@code E <ms>}), and read by the launcher's
  * process at start, so a low-memory kill while a model was resident is put down to the model
- * ({@link LowMemoryKills}). The last {@link #KEPT_LINES} lines are kept.
+ * (the launcher's memory budget). The last {@link #KEPT_LINES} lines are kept.
  */
 public final class TaiResidentLog {
 
@@ -44,9 +42,12 @@ public final class TaiResidentLog {
         }
     }
 
-    /** The launcher's process: the resident spans on record, oldest first. */
+    /**
+     * The launcher's process: the resident spans on record, oldest first, each {@code {since,
+     * until}} in ms, {@code until} -1 for a span never closed.
+     */
     @NonNull
-    public static List<LowMemoryKills.Resident> read(@NonNull Context context) {
+    public static List<long[]> read(@NonNull Context context) {
         File file = new File(context.getNoBackupFilesDir(), FILE_NAME);
         if (!file.isFile()) return Collections.emptyList();
         try {
@@ -58,8 +59,8 @@ public final class TaiResidentLog {
 
     /** The spans {@code lines} record: each S opens one, the next E closes it. Pure. */
     @NonNull
-    static List<LowMemoryKills.Resident> parse(@NonNull List<String> lines) {
-        List<LowMemoryKills.Resident> spans = new ArrayList<>();
+    static List<long[]> parse(@NonNull List<String> lines) {
+        List<long[]> spans = new ArrayList<>();
         long open = -1L;
         for (String line : lines) {
             String[] parts = line.trim().split(" ");
@@ -72,14 +73,14 @@ public final class TaiResidentLog {
             }
             if ("S".equals(parts[0])) {
                 // A start after a start: the runtime died holding a model; that span closes unknown.
-                if (open >= 0L) spans.add(new LowMemoryKills.Resident(open, -1L));
+                if (open >= 0L) spans.add(new long[] {open, -1L});
                 open = ms;
             } else if ("E".equals(parts[0]) && open >= 0L) {
-                spans.add(new LowMemoryKills.Resident(open, ms));
+                spans.add(new long[] {open, ms});
                 open = -1L;
             }
         }
-        if (open >= 0L) spans.add(new LowMemoryKills.Resident(open, -1L));
+        if (open >= 0L) spans.add(new long[] {open, -1L});
         return spans;
     }
 }

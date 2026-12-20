@@ -42,14 +42,6 @@ public final class LowMemoryKills {
             this.sinceMs = sinceMs;
             this.untilMs = untilMs;
         }
-
-        public long sinceMs() {
-            return sinceMs;
-        }
-
-        public long untilMs() {
-            return untilMs;
-        }
     }
 
     /**
