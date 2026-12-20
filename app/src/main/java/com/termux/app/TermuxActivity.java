@@ -5025,17 +5025,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean wallpaperBlurs() { return wallpaperSampleable(); }
                     @Override public int glassBaseColor() { return resolveAccessoryGlassBaseColor(); }
                     @Override public com.termux.app.chrome.GlassRefraction.Look refraction() {
-                        // The Widgets element's own Depth and Edge where it holds them (ADR 0017).
+                        // Depth and Shine are app-wide.
                         return mFancierGlassLook;
-                    }
-                    // The Home page the widgets stand on, whatever is in front: a surface only
-                    // Home has keeps Home's look across a crossing and never blends (ADR 0029
-                    // section 8). Read through the resting page it took the Terminal's look on
-                    // the Terminal and through a crossing back, and changed at the landing.
-                    @Override public int pageId() {
-                        return com.termux.app.place.SeamDress.lookPageId(
-                            com.termux.app.page.PageKind.HOME, mHomeSeam.pageInFront(), -1,
-                            terminalLookPageId());
                     }
                     @Override public com.termux.app.chrome.WallpaperParallax parallax() {
                         return mWallpaperParallax;

@@ -95,12 +95,12 @@ public final class SheetLook {
 
     /**
      * What Home's widgets wear: HOME_WIDGETS of the Trmx look (the Look's Opacity with no floor, its
-     * Blur and grain, Tint, Corners); {@code read} gives only whether the wallpaper is sampled.
+     * Blur and grain, Tint, Corners), over the system wallpaper when {@code wallpaper}.
      */
     @NonNull
-    public static LookGlassSpec widgets(@NonNull TrmxLookStore trmx, @NonNull LookGlassSpec read) {
+    public static LookGlassSpec widgets(@NonNull TrmxLookStore trmx, boolean wallpaper) {
         TrmxGlass.Worn worn = trmx.wear(Wearer.HOME_WIDGET);
-        return LookGlassSpec.of(read.wallpaper, worn.blurDp, worn.opacityPercent, worn.grainPercent,
+        return LookGlassSpec.of(wallpaper, worn.blurDp, worn.opacityPercent, worn.grainPercent,
             worn.tintAmountPercent, worn.cornersDp);
     }
 

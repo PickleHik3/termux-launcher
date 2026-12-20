@@ -22,7 +22,6 @@ public class SheetLookTest {
         // These pin the floors, which Thicker glass behind text turns on (off by default).
         trmx.setReadableGlass(true);
     }
-    private final LookGlassSpec readWidgets = LookGlassSpec.of(true, 7, 31, 9, 22, 18);
 
     @Test
     public void withNoPreferencesTheSheetsWearTheShippedLook() {
@@ -41,12 +40,12 @@ public class SheetLookTest {
         trmx.setCustomValue(TrmxProperty.BLUR, 12);
         trmx.pick(TrmxLookStore.CUSTOM, true);
         trmx.setCornerRadiusDp(20);
-        LookGlassSpec spec = SheetLook.widgets(trmx, readWidgets);
+        LookGlassSpec spec = SheetLook.widgets(trmx, true);
         assertEquals("no floor", 20, spec.opacityPercent);
         assertEquals(trmx.global(TrmxProperty.BLUR), spec.blurDp);
         assertEquals(20, spec.cornerRadiusDp);
         assertEquals(trmx.tintAmountPercent(), spec.tintPercent);
-        assertEquals("the wallpaper fact is the read spec's", readWidgets.wallpaper, spec.wallpaper);
+        assertEquals("over the system wallpaper", true, spec.wallpaper);
     }
 
     @Test
