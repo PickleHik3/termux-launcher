@@ -41050,7 +41050,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (number < 1) return false;
             if ("home".equals(parts[0])) {
-                return desktop.goTo(com.termux.app.tiling.Place.home(number - 1));
+                if (!desktop.goTo(com.termux.app.tiling.Place.home(number - 1))) return false;
+                // Home already in front keeps the page it shows: turn to the one asked for, at once.
+                com.termux.app.wall.PaneWallController wall = mPaneWallController;
+                if (wall != null) wall.goToHomePageAt(number - 1, false);
+                return true;
             }
             if ("workspace".equals(parts[0])) {
                 return desktop.goTo(com.termux.app.tiling.Place.workspace(number));

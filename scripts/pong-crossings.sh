@@ -41,8 +41,8 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
 if [ "${RESCAN:-0}" != 1 ]; then
-    adbs() { "$AD" -s "$TARGET" adb shell "$@"; }
-    ctl() { ssh "$SSHA" "launcherctl motion-log $*"; }
+    adbs() { "$AD" -s "$TARGET" adb shell "$@" </dev/null; }
+    ctl() { ssh -n "$SSHA" "launcherctl motion-log $*"; }
     FRONT="dumpsys window | grep mCurrentFocus | grep -q '$PKG/com.termux.app.TermuxActivity'"
 
     "$AD" -s "$TARGET" lease acquire --for 90 "crossing matrix ($TAG)" >/dev/null || exit 1
@@ -72,6 +72,8 @@ if [ "${RESCAN:-0}" != 1 ]; then
         echo "== $NAME (from $SETUP)"
         adbs "$FRONT" || { echo "the launcher left the front: stopping" >&2; break; }
         ctl go "$SETUP" > "$D/setup.json"
+        # The Dock gestures are placed for the keyboard down: a Terminal Workspace raises it.
+        case "$SETUP" in workspace:*) ssh -n "$SSHA" "launcherctl keyboard hide" >/dev/null 2>&1 ;; esac
         sleep 2.5
         ctl clear >/dev/null
         adbs "P=\$(pidof $PKG); $FRONT || exit 3
@@ -89,15 +91,19 @@ echo ==CPU2; $CPU
 echo ==T2 \$(cut -d' ' -f1 /proc/uptime)
 echo ==MEM1; $MEM
 echo ==GFX; dumpsys gfxinfo $PKG framestats" > "$D/device.txt"
-        "$AD" -s "$TARGET" adb pull /data/local/tmp/crossing.mp4 "$D/clip.mp4" >/dev/null 2>&1
+        "$AD" -s "$TARGET" adb pull /data/local/tmp/crossing.mp4 "$D/clip.mp4" </dev/null >/dev/null 2>&1
         ctl dump > "$D/motion.log"
         printf '%s\n%s\n%s\n' "$SETUP" "$SECS" "$STEPS" > "$D/crossing.txt"
     done < "$OUT/plan.tsv"
 
     if [ -n "$PERFETTO_PID" ]; then
-        adbs "kill -TERM $PERFETTO_PID; sleep 3"
-        "$AD" -s "$TARGET" adb pull /data/misc/perfetto-traces/crossings.perfetto-trace \
-            "$OUT/trace.perfetto-trace" >/dev/null 2>&1
+        # The trace runs to hundreds of MB: adb over Tailscale is relayed and slow, so it goes
+        # through xfer (R2) from the phone's Termux instead.
+        KEY="crossings-$(date +%s).perfetto-trace"
+        adbs "kill -TERM $PERFETTO_PID; sleep 3; cp /data/misc/perfetto-traces/crossings.perfetto-trace /data/local/tmp/$KEY && chmod 644 /data/local/tmp/$KEY"
+        ssh -n "$SSHA" "xfer put /data/local/tmp/$KEY" >/dev/null
+        adbs "rm -f /data/local/tmp/$KEY"
+        xfer get "$KEY" "$OUT" >/dev/null && mv "$OUT/$KEY" "$OUT/trace.perfetto-trace"
     fi
     ctl go home:1 >/dev/null
     adbs "svc power stayon false"
