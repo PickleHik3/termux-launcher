@@ -32,7 +32,7 @@ import java.util.Set;
  * as other glass stands where its blur reads or a scene plays; looked at only at rest.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.S)
+@Config(sdk = Build.VERSION_CODES.S, qualifiers = "w800dp-h800dp-mdpi")
 public class GlassServiceBeneathTest {
 
     private static final int BLUR = 20;
@@ -139,6 +139,17 @@ public class GlassServiceBeneathTest {
         // Dragged up, out of the blur's reach.
         ((FrameLayout.LayoutParams) pane.getLayoutParams()).topMargin = 300 - BLUR;
         pane.requestLayout();
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+    }
+
+    @Test
+    public void glassOffTheScreenBesideTheDockLeavesItOnTheStoredFrame() {
+        View dock = dock();
+        // A window on the place beside, one screen over: inside the Dock's blur reach past the
+        // screen's edge, where nothing is drawn.
+        View tile = surface("tile", GlassEntry.PRIORITY_TILE, 800 + BLUR / 2, 0, 800, 800);
+        under(dock, tile);
         rest();
         assertEquals(GlassRoute.PARITY, glass.route("dock"));
     }

@@ -799,7 +799,9 @@ public final class SceneController implements LatencyProbe.CommitListener {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
-        if (cleared) mHost.groundMoves(false);
+        // Whatever takes it down (a stop too, after which a still choice puts none back up): a
+        // layer that follows says so as it goes up.
+        mHost.groundMoves(false);
         mClockKey = layer.key();
         mClockSec = layer.clockSec();
         unwatchPower();

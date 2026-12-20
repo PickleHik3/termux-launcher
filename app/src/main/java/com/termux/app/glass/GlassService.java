@@ -569,8 +569,10 @@ public final class GlassService {
             if (other == surface || !other.isShown() || !other.isLaidOut()) continue;
             if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
             other.getLocationInWindow(mBeneathAt);
+            View window = surface.getRootView();
             if (!GlassRoutePolicy.reads(left, top, right, bottom, marginPx, mBeneathAt[0],
-                    mBeneathAt[1], mBeneathAt[0] + other.getWidth(), mBeneathAt[1] + other.getHeight())) {
+                    mBeneathAt[1], mBeneathAt[0] + other.getWidth(), mBeneathAt[1] + other.getHeight(),
+                    window.getWidth(), window.getHeight())) {
                 continue;
             }
             if (core.recordsBeneath(surface, other)) return true;

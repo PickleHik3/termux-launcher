@@ -34,16 +34,23 @@ public final class GlassRoutePolicy {
 
     /**
      * Whether a surface at {@code left} .. {@code bottom}, whose blur reads {@code marginPx} past
-     * each edge, reads anything of a rect at {@code otherLeft} .. {@code otherBottom} (all in one
-     * window's px). An empty rect is read by nothing.
+     * each edge, reads anything of a rect at {@code otherLeft} .. {@code otherBottom} on a window
+     * {@code windowWidth} by {@code windowHeight} (all in that window's px). Only what is on the
+     * window is read: glass beside it, on the place one screen over, is drawn nowhere. An empty
+     * rect is read by nothing.
      */
     public static boolean reads(int left, int top, int right, int bottom, int marginPx,
-                                int otherLeft, int otherTop, int otherRight, int otherBottom) {
+                                int otherLeft, int otherTop, int otherRight, int otherBottom,
+                                int windowWidth, int windowHeight) {
         if (right <= left || bottom <= top || otherRight <= otherLeft || otherBottom <= otherTop) {
             return false;
         }
         int m = Math.max(0, marginPx);
-        return otherLeft < right + m && otherRight > left - m
-            && otherTop < bottom + m && otherBottom > top - m;
+        int readLeft = Math.max(0, left - m);
+        int readTop = Math.max(0, top - m);
+        int readRight = Math.min(windowWidth, right + m);
+        int readBottom = Math.min(windowHeight, bottom + m);
+        return otherLeft < readRight && otherRight > readLeft
+            && otherTop < readBottom && otherBottom > readTop;
     }
 }
