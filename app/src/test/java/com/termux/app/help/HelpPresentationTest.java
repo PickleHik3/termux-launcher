@@ -14,7 +14,6 @@ import com.termux.app.launcher.widget.WidgetGridView;
 import com.termux.app.page.PageKind;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
-import com.termux.app.terminal.extrakeys.ExtraKeysPageView;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import org.junit.Before;
@@ -40,9 +39,6 @@ public class HelpPresentationTest {
     /** The A-Z row, standing in the top of the screen: the harness's control up there. */
     private View status;
     private View dock;
-    /** Built by the tests that are about the extra keys row; laid out with everything else. */
-    private ExtraKeysPageView keys;
-    private Rect keysBounds = new Rect(0, 560, 400, 620);
     private HelpOverlayView overlay;
     private HelpTargets.ViewFinder finder;
 
@@ -103,11 +99,6 @@ public class HelpPresentationTest {
         wall.layout(0, 60, 400, 560);
         status.layout(0, 0, 400, 40);
         dock.layout(0, 440, 400, 540);
-        if (keys != null) {
-            keys.measure(View.MeasureSpec.makeMeasureSpec(keysBounds.width(), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(keysBounds.height(), View.MeasureSpec.EXACTLY));
-            keys.layout(keysBounds.left, keysBounds.top, keysBounds.right, keysBounds.bottom);
-        }
         overlay.layout(0, 0, 400, 800);
     }
 
@@ -550,18 +541,6 @@ public class HelpPresentationTest {
     }
 
     /**
-     * A row of the launcher's own keys. Three of them, not the seven a fresh install ships with:
-     * this harness is a 400x800 screen, and seven labels of real words need more room than that.
-     * {@link #onlyTheLaunchersOwnKeysAreLabelled} is where the shipped row is checked.
-     */
-    private void launcherKeys(int height) throws Exception {
-        keys = new ExtraKeysPageView(activity, null);
-        root.addView(keys, new FrameLayout.LayoutParams(keysBounds.width(), keysBounds.height()));
-        keys.setKeys(new ExtraKeysInfo("[['tool:wall.widgets','tool:wall.terminal','tool:mouse.toggle']]",
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES));
-    }
-
-    /**
      * The rule for what is labelled: the launcher's own keys, and no others. Every key of the row
      * a fresh install ships with is one; not one key of upstream Termux's row is.
      */
@@ -578,19 +557,6 @@ public class HelpPresentationTest {
             assertFalse(HelpCopy.isLauncherKey(key.getPopup()));
         }
         assertFalse("nothing to filter", HelpCopy.isLauncherKey(null));
-    }
-
-    /**
-     * The extra keys row is gone from the 2.0 desktop (its keys are Dock buttons), so a row that is
-     * somehow still in the view tree is neither boxed nor labelled, in either drawing.
-     */
-    @Test public void anExtraKeysRowIsNeitherBoxedNorLabelled() throws Exception {
-        launcherKeys(60);
-        overview(PageKind.TERMINAL);
-        assertTrue("a key was labelled", overlay.keyCardBounds().isEmpty());
-        explore(PageKind.TERMINAL);
-        assertFalse("the row was boxed", overlay.markerTargetIds().contains("keys"));
-        assertTrue("a key was labelled", overlay.keyCardBounds().isEmpty());
     }
 
     /**

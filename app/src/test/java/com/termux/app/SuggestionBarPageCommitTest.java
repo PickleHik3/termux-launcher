@@ -281,7 +281,6 @@ public class SuggestionBarPageCommitTest {
         screen.syncPinnedAppsHost(layout);
         screen.applyDockLayout(screen.dockLayoutFor(layout));
         showBand(screen, R.id.apps_bar_az_row);
-        showBand(screen, R.id.terminal_toolbar_view_pager);
         showBand(screen, R.id.terminal_window_bar_host);
         showBand(screen, R.id.apps_bar_viewpager);
         showBand(screen, R.id.apps_bar_indicator_band);

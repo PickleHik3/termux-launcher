@@ -135,8 +135,6 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_VOICE_DICTATE, Band.LAUNCHER);
         // Minimal mode is the windows', but the switch is the launcher's, on every page.
         tools.put(LauncherToolRegistry.TOOL_MINIMAL_TOGGLE, Band.LAUNCHER);
-        // The dock and the key row are chrome every place wears.
-        tools.put(LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_TOOLBAR, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_EXTRA_KEYS_EDIT, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_APP_OPEN_SETTINGS, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_APP_OPEN_HELP, Band.LAUNCHER);
@@ -144,8 +142,6 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_APP_OPEN_APPS_BAR, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_APP_OPEN_APP_DRAWER, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE, Band.LAUNCHER);
-        // The page switcher key opens the switcher above whichever bar it sits on, Home's included.
-        tools.put(LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_APP_LAUNCH, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_CONTACT_OPEN, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_APP_KEY_INSPECTOR, Band.LAUNCHER);
@@ -277,20 +273,6 @@ public final class ExtraKeyEligibility {
         PageKind target = placeSwitchTarget(keyValue);
         // The Assistant key stays live with no page: it adds the page (AiPagePlace.open).
         return target == null || target == PageKind.ASSISTANT || pages.contains(target);
-    }
-
-    /**
-     * The place a key row is dressed for: the half the stack wears ({@code stackDressPage}, the
-     * other half's while a crossing stands its rows) or else where the wall rests
-     * ({@code restingPlace}). Asked on every crossing frame and at the settle alike, so a toolbar a
-     * crossing brings up rises already drawn live where it lands (and its place switch for the
-     * place it lands on already in front) rather than dead in the leaving place's terms until the
-     * settle restates it.
-     */
-    @NonNull
-    public static PageKind rowPlace(@NonNull PageKind restingPlace,
-                                        @Nullable PageKind stackDressPage) {
-        return stackDressPage != null ? stackDressPage : restingPlace;
     }
 
     /** Whether the key sending {@code keyValue} can act on {@code place}. */

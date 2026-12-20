@@ -14,7 +14,6 @@ import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.place.EdgeStackView;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
-import com.termux.app.terminal.extrakeys.ExtraKeysPageView;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayout;
@@ -161,14 +160,10 @@ public class TermuxActivityEdgeStackLayoutTest {
     public void oneHostCrossesEveryEdgeRatherThanOnePerEdge() {
         TermuxActivity activity = inflate();
         View apps = activity.findViewById(R.id.place_apps_bar_host);
-        View keys = activity.findViewById(R.id.place_extra_keys_host);
         for (Edge edge : new Edge[] {Edge.TOP, Edge.LEFT, Edge.RIGHT}) {
             activity.applyEdgeStacks(layoutWith(Element.APPS, edge));
             assertSame(edge + " apps", activity.findViewById(R.id.place_apps_bar_host), apps);
             assertTrue(edge.toString(), standsIn(activity, edge, apps));
-            activity.applyEdgeStacks(layoutWith(Element.EXTRA_KEYS, edge));
-            assertSame(edge + " keys", activity.findViewById(R.id.place_extra_keys_host), keys);
-            assertSame(edge.toString(), stackOf(activity, edge), keys.getParent());
         }
     }
 
@@ -371,31 +366,6 @@ public class TermuxActivityEdgeStackLayoutTest {
         ViewGroup band = activity.findViewById(R.id.terminal_canvas_band);
         assertTrue(band.getClipChildren());
         assertTrue(band.getClipToPadding());
-    }
-
-    @Test
-    public void thePortableHostsPageSharesTheActivitysModifiersAndPageOnesKeys() {
-        // The column or top row is a page of its own, not the bar's page lent out: the state that
-        // once forced the lending (a latched modifier) lives in the one model both read.
-        TermuxActivity activity = inflate();
-        ReflectionHelpers.setField(activity, "mProperties", TermuxAppSharedProperties.init(activity));
-        ExtraKeysPageView keys = activity.standExtraKeysColumnPage(true);
-        assertNotNull(keys);
-        ViewGroup host = activity.findViewById(R.id.place_extra_keys_host);
-        host.addView(keys);
-        assertSame(host, keys.getParent());
-        assertTrue(keys.isVertical());
-
-        ExtraKeyModifiers modifiers = ReflectionHelpers.getField(activity, "mExtraKeyModifiers");
-        assertSame(modifiers, keys.getModifiers());
-        assertEquals("page 1's keys",
-            activity.getTermuxTerminalExtraKeys(0).getExtraKeysInfo().getMatrix()[0].length,
-            keys.columnCount());
-
-        host.removeAllViews();
-        assertSame("one page, restyled rather than rebuilt", keys,
-            activity.standExtraKeysColumnPage(false));
-        assertTrue(!keys.isVertical());
     }
 
     // ------------------------------------------------------ the air around a row standing alone

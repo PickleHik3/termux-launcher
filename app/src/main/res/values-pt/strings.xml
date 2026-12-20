@@ -33,8 +33,6 @@
     <string name="title_rename_session">Renomear sessão</string>
     <string name="action_rename_session_confirm">Renomear</string>
     <string name="action_toggle_soft_keyboard">Teclado</string>
-    <string name="msg_enabling_terminal_toolbar">Habilitando a barra de ferramentas</string>
-    <string name="msg_disabling_terminal_toolbar">Desabilitando a barra de ferramentas</string>
     <!-- Terminal Extra Keys -->
     <string name="extra_keys_command_hint">Inserir comando...</string>
     <!-- Terminal Popup -->

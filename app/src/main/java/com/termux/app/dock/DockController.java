@@ -122,8 +122,6 @@ public final class DockController {
         /** The display cutouts the content root pads, px, as last applied. */
         int cutoutInsetLeft();
         int cutoutInsetRight();
-        /** The terminal toolbar's default height, px; 0 before it is measured. */
-        float terminalToolbarDefaultHeight();
         /** The pinned slots the width rule fits where the preference is unset. */
         int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics);
         /** The Home grid's margin, dp, the dock's side insets follow. */
@@ -676,7 +674,6 @@ public final class DockController {
      */
     private static final int[] DOCK_PLANK_KEY_SURFACE_IDS = {
         R.id.inapp_keyboard_container,
-        R.id.terminal_toolbar_view_pager,
     };
 
     /**

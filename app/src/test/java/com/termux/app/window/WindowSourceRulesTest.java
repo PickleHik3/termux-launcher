@@ -157,7 +157,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/terminal/TermuxActivityRootView.java:1",
         // names the activity: takes a Host or PageHost instead
-        "app/terminal/io/TerminalToolbarPages.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/terminal/io/TermuxTerminalExtraKeys.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -290,7 +289,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:66",
+        "app/TermuxActivity.java:64",
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts

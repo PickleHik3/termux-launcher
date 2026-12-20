@@ -117,7 +117,7 @@ public class CrossingViewsTest {
     private static final int[] LAYERS = {R.id.accessory_surface_host, R.id.apps_bar_az_fx_underlay,
         R.id.accessory_row_stack, R.id.apps_bar_az_fx_overlay, R.id.apps_bar_az_label_overlay};
     private static final int[] FADED = {R.id.terminal_status_row, R.id.terminal_status_lens,
-        R.id.place_apps_bar_host, R.id.place_extra_keys_host, R.id.place_az_bar_host,
+        R.id.place_apps_bar_host, R.id.place_az_bar_host,
         R.id.place_off_dock_plank_host};
 
     private Activity mActivity;

@@ -7,8 +7,6 @@
 ]>
 <resources>
     <string name="action_new_session">نشست جدید</string>
-    <string name="msg_enabling_terminal_toolbar">به کار انداختن نوار ابزار پایانه</string>
-    <string name="msg_disabling_terminal_toolbar">از کار انداختن نوار ابزار پایانه</string>
     <string name="extra_keys_command_hint">درج دستور…</string>
     <string name="bootstrap_error_try_again">دوباره تلاش کنید</string>
     <string name="title_rename_session">نشاندن نام نشست</string>

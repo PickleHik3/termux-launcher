@@ -82,7 +82,7 @@ public class TermuxActivityBottomStackOrderTest {
         show(R.id.apps_bar_viewpager, APPS_PX);
         show(R.id.apps_bar_indicator_band, BAND_PX);
         show(R.id.apps_bar_az_row, AZ_PX);
-        show(R.id.terminal_toolbar_view_pager, KEYS_PX);
+        show(R.id.terminal_toolbar_host, KEYS_PX);
         show(R.id.terminal_window_bar_host, STATUS_PX);
         show(R.id.inapp_keyboard_container, KEYBOARD_PX);
     }
@@ -99,7 +99,7 @@ public class TermuxActivityBottomStackOrderTest {
         // Q6: the ticks stand on the row's centre-facing side, so inside that host they are above
         // the icons rather than under them — the host spans the same pixels either way.
         int keyboardTop = HEIGHT - KEYBOARD_PX;
-        assertBand(R.id.terminal_toolbar_view_pager, keyboardTop - KEYS_PX, keyboardTop);
+        assertBand(R.id.terminal_toolbar_host, keyboardTop - KEYS_PX, keyboardTop);
         assertBand(R.id.apps_bar_az_row, keyboardTop - KEYS_PX - AZ_PX, keyboardTop - KEYS_PX);
         assertBand(R.id.apps_bar_indicator_band, keyboardTop - KEYS_PX - AZ_PX - BAND_PX - APPS_PX,
             keyboardTop - KEYS_PX - AZ_PX - APPS_PX);
@@ -137,7 +137,7 @@ public class TermuxActivityBottomStackOrderTest {
         assertBand(R.id.apps_bar_viewpager, keyboardTop - APPS_PX, keyboardTop);
         assertBand(R.id.apps_bar_az_row, keyboardTop - APPS_PX - BAND_PX - AZ_PX,
             keyboardTop - APPS_PX - BAND_PX);
-        assertBand(R.id.terminal_toolbar_view_pager,
+        assertBand(R.id.terminal_toolbar_host,
             keyboardTop - APPS_PX - BAND_PX - AZ_PX - KEYS_PX,
             keyboardTop - APPS_PX - BAND_PX - AZ_PX);
     }
@@ -175,7 +175,7 @@ public class TermuxActivityBottomStackOrderTest {
         layoutContainer();
 
         // Reading up from the dock's bottom: the keys, the keyboard, then the letters and the row.
-        assertBand(R.id.terminal_toolbar_view_pager, HEIGHT - KEYS_PX, HEIGHT);
+        assertBand(R.id.terminal_toolbar_host, HEIGHT - KEYS_PX, HEIGHT);
         View keyboard = activity.findViewById(R.id.inapp_keyboard_container);
         assertEquals(HEIGHT - KEYS_PX - KEYBOARD_PX, topIn(container, keyboard));
         assertEquals("the rows sit on the keyboard", HEIGHT - KEYS_PX - KEYBOARD_PX,
@@ -191,13 +191,13 @@ public class TermuxActivityBottomStackOrderTest {
 
         keyboard.setVisibility(View.GONE);
         layoutContainer();
-        assertBand(R.id.terminal_toolbar_view_pager, HEIGHT - KEYS_PX, HEIGHT);
+        assertBand(R.id.terminal_toolbar_host, HEIGHT - KEYS_PX, HEIGHT);
         assertEquals("keyboard down: the rows are straight on the keys", HEIGHT - KEYS_PX,
             topIn(container, rows) + rows.getHeight());
 
         ((ViewGroup) keyboard.getParent()).removeView(keyboard);
         layoutContainer();
-        assertBand(R.id.terminal_toolbar_view_pager, HEIGHT - KEYS_PX, HEIGHT);
+        assertBand(R.id.terminal_toolbar_host, HEIGHT - KEYS_PX, HEIGHT);
         assertEquals("keyboard lifted out: the same", HEIGHT - KEYS_PX,
             topIn(container, rows) + rows.getHeight());
     }
@@ -212,7 +212,7 @@ public class TermuxActivityBottomStackOrderTest {
         assertSame(activity.findViewById(R.id.terminal_toolbar_host), rows.getChildAt(2));
         layoutContainer();
         int keyboardTop = HEIGHT - KEYBOARD_PX;
-        assertBand(R.id.terminal_toolbar_view_pager, keyboardTop - KEYS_PX, keyboardTop);
+        assertBand(R.id.terminal_toolbar_host, keyboardTop - KEYS_PX, keyboardTop);
     }
 
     @Test
@@ -306,7 +306,7 @@ public class TermuxActivityBottomStackOrderTest {
         assertBand(R.id.apps_bar_az_row, keyboardTop - AZ_PX, keyboardTop);
         assertBand(R.id.terminal_window_bar_host, keyboardTop - AZ_PX - STATUS_PX,
             keyboardTop - AZ_PX);
-        assertBand(R.id.terminal_toolbar_view_pager,
+        assertBand(R.id.terminal_toolbar_host,
             keyboardTop - AZ_PX - STATUS_PX - KEYS_PX, keyboardTop - AZ_PX - STATUS_PX);
 
         assertTrue("on the plank it wears no glass of its own",
@@ -331,7 +331,7 @@ public class TermuxActivityBottomStackOrderTest {
         layoutContainer();
         // The same pixels the chain drew, with the bar sitting exactly on top of them.
         int keyboardTop = HEIGHT - KEYBOARD_PX;
-        assertBand(R.id.terminal_toolbar_view_pager, keyboardTop - KEYS_PX, keyboardTop);
+        assertBand(R.id.terminal_toolbar_host, keyboardTop - KEYS_PX, keyboardTop);
         assertBand(R.id.apps_bar_az_row, keyboardTop - KEYS_PX - AZ_PX, keyboardTop - KEYS_PX);
         assertBand(R.id.apps_bar_indicator_band, keyboardTop - KEYS_PX - AZ_PX - BAND_PX - APPS_PX,
             keyboardTop - KEYS_PX - AZ_PX - APPS_PX);
@@ -390,7 +390,7 @@ public class TermuxActivityBottomStackOrderTest {
         assertEquals(0, rows.getSeparatorCount());
 
         // Walking down the stack: the keys, then the apps row's host, then the letters.
-        int keysBottom = topIn(rows, activity.findViewById(R.id.terminal_toolbar_view_pager))
+        int keysBottom = topIn(rows, activity.findViewById(R.id.terminal_toolbar_host))
             + KEYS_PX;
         View appsHost = activity.findViewById(R.id.apps_bar_row_host);
         int hostTop = topIn(rows, appsHost);
@@ -444,7 +444,7 @@ public class TermuxActivityBottomStackOrderTest {
         // Those two bands keep the same air of their own, deeper than the ticks' band, so what is
         // left to measure is the row's own symmetry about its band.
         int neighbourAirPx = Math.round(density * 12f);
-        activity.findViewById(R.id.terminal_toolbar_view_pager)
+        activity.findViewById(R.id.terminal_toolbar_host)
             .setPadding(0, 0, 0, neighbourAirPx);
         activity.findViewById(R.id.apps_bar_az_row).setPadding(0, neighbourAirPx, 0, 0);
         // A row with pages to show, so the strip is a strip and not an empty band.

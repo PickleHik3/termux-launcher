@@ -32,8 +32,6 @@
     <string name="title_rename_session">Munkamenet nevének beállítása</string>
     <string name="action_rename_session_confirm">Beállítás</string>
     <string name="action_toggle_soft_keyboard">Billentyűzet</string>
-    <string name="msg_enabling_terminal_toolbar">A Terminál eszköztár engedélyezése</string>
-    <string name="msg_disabling_terminal_toolbar">A Terminál eszköztár letiltása</string>
     <!-- Terminal Popup -->
     <string name="action_select_url">URL kiválasztása</string>
     <string name="title_select_url_dialog">Koppintson az URL-re a másoláshoz, vagy nyomja hosszan a megnyitásához</string>

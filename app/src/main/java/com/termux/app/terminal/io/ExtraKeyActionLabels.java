@@ -64,12 +64,6 @@ public final class ExtraKeyActionLabels {
     public static final String ASSISTANT_ICON = ExtraKeyIcons.string(ExtraKeyIcons.ASSISTANT);
 
     /**
-     * The page switcher key's placeholder, for the editor and the key sheet: the Terminal page's
-     * glyph. On the bar the cap draws the current page's glyph and number itself.
-     */
-    public static final String PAGE_SWITCHER_ICON = ExtraKeyIcons.string(ExtraKeyIcons.PAGE_SWITCHER);
-
-    /**
      * Each icon code point with the drawable that draws it, one row per {@link ExtraKeyIcons#ALL}
      * entry, all Roundline.
      */
@@ -173,7 +167,6 @@ public final class ExtraKeyActionLabels {
     @Nullable
     public static String defaultCapGlyph(@NonNull String toolName) {
         switch (ToolAliases.canonical(toolName)) {
-            case LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_TOOLBAR: return icon(ExtraKeyIcons.DOCK);
             case LauncherToolRegistry.TOOL_TERMINAL_FONT_SIZE_INCREASE: return icon(ExtraKeyIcons.ZOOM_IN);
             case LauncherToolRegistry.TOOL_TERMINAL_FONT_SIZE_DECREASE: return icon(ExtraKeyIcons.ZOOM_OUT);
             case LauncherToolRegistry.TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT: return icon(ExtraKeyIcons.FONT);
@@ -252,7 +245,6 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_WINDOW_NEW: return icon(ExtraKeyIcons.WINDOW_ADD);
             case LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE: return icon(ExtraKeyIcons.COMMAND);
             case LauncherToolRegistry.TOOL_WALL_ASSISTANT: return ASSISTANT_ICON;
-            case LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER: return PAGE_SWITCHER_ICON;
             default: return null;
         }
     }

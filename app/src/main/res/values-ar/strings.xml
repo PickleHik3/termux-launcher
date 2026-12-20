@@ -14,8 +14,6 @@
     <string name="title_rename_session">حدد إسمًا للفصل</string>
     <string name="action_rename_session_confirm">حدد</string>
     <string name="action_toggle_soft_keyboard">لوحة مفاتيح</string>
-    <string name="msg_enabling_terminal_toolbar">تفعيل شريط أدوات الطرفية</string>
-    <string name="msg_disabling_terminal_toolbar">إلغاء تفعيل شريط أدوات الطرفية</string>
     <string name="extra_keys_command_hint">أدخل الأمر…</string>
     <string name="title_select_url_dialog">اضغط على عنوان URL لنسخه، أو ضغطًا مطولاً لفتحه</string>
     <string name="msg_select_url_copied_to_clipboard">تم نسخ عنوان URL إلى الحافظة</string>

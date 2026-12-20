@@ -403,7 +403,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean isTerminalViewSelected() {
-        return !mHost.hasTerminalToolbar() || mHost.isTerminalViewSelected() || mHost.focusedView().hasFocus();
+        // No toolbar page can hold the keys any more: the terminal always has them.
+        return true;
     }
 
     @Override
@@ -1064,13 +1065,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     AudioManager audio = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
                     audio.adjustSuggestedStreamVolume(AudioManager.ADJUST_SAME, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
                     break;
-                // Writing mode:
-                case 'q':
-                case 'k':
-                    mHost.toggleTerminalToolbar();
-                    // force disable fn key down to restore keyboard input into terminal view, fixes termux/termux-app#1420
-                    mVirtualFnKeyDown = false;
-                    break;
             }
             if (resultingKeyCode != -1) {
                 TerminalEmulator term = session.getEmulator();
@@ -1336,21 +1330,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void onTerminalFocusChanged(View view, boolean hasFocus) {
-        // Force show soft keyboard if TerminalView or toolbar text input view has
-        // focus and close it if they don't.
-        boolean textInputViewHasFocus = false;
-        final EditText textInputView = mHost.toolbarTextInput();
-        if (textInputView != null)
-            textInputViewHasFocus = textInputView.hasFocus();
-        if (textInputViewHasFocus) {
-            if (mShowSoftKeyboardIgnoreOnce) {
-                mShowSoftKeyboardIgnoreOnce = false;
-                return;
-            }
-            Logger.logVerbose(LOG_TAG, "Showing soft keyboard for toolbar text input on focus change");
-            showSystemSoftKeyboard(textInputView);
-            return;
-        }
+        // Force show soft keyboard if TerminalView has focus and close it if it doesn't.
         if (hasFocus) {
             if (mShowSoftKeyboardIgnoreOnce) {
                 mShowSoftKeyboardIgnoreOnce = false;

@@ -46,7 +46,6 @@ public final class DockLayout {
     /** The dock's outer screen margin as if the capsule style were selected. */
     public final int capsuleHorizontalMarginPx;
     public final int capsuleContentInsetPx;
-    public final int capsuleExtraKeysInsetPx;
 
     // --- Vertical paddings ---
     public final int capsuleAppsTotalPaddingPx;
@@ -214,7 +213,6 @@ public final class DockLayout {
         this.horizontalInsetPx = b.horizontalInsetPx;
         this.capsuleHorizontalMarginPx = b.capsuleHorizontalMarginPx;
         this.capsuleContentInsetPx = b.capsuleContentInsetPx;
-        this.capsuleExtraKeysInsetPx = b.capsuleExtraKeysInsetPx;
         this.capsuleAppsTotalPaddingPx = b.capsuleAppsTotalPaddingPx;
         this.capsuleAppsTopPaddingPx = b.capsuleAppsTopPaddingPx;
         this.capsuleAppsBottomPaddingPx = b.capsuleAppsBottomPaddingPx;
@@ -341,7 +339,6 @@ public final class DockLayout {
         int horizontalInsetPx;
         int capsuleHorizontalMarginPx;
         int capsuleContentInsetPx;
-        int capsuleExtraKeysInsetPx;
         int capsuleAppsTotalPaddingPx;
         int capsuleAppsTopPaddingPx;
         int capsuleAppsBottomPaddingPx;

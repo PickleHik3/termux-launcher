@@ -308,7 +308,6 @@ public final class TerminalActionDispatcher {
             case TOOL_KEYBOARD_TOGGLE_ENABLED:
             case TOOL_VOICE_DICTATE:
             case TOOL_MINIMAL_TOGGLE:
-            case TOOL_TERMINAL_TOGGLE_TOOLBAR:
             case TOOL_TERMINAL_FONT_SIZE_INCREASE:
             case TOOL_TERMINAL_FONT_SIZE_DECREASE:
             case TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT:
@@ -331,7 +330,6 @@ public final class TerminalActionDispatcher {
             case TOOL_APP_OPEN_LOOK_AND_FEEL:
             case TOOL_APP_OPEN_APPS_BAR:
             case TOOL_APP_COMMAND_PALETTE:
-            case TOOL_APP_PAGE_SWITCHER:
             case TOOL_APP_LAUNCH:
             case TOOL_CONTACT_OPEN:
             case TOOL_APP_KEY_INSPECTOR:
@@ -995,9 +993,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_OVERVIEW_TOGGLE:
                     host.toggleOverview();
                     return ok();
-                case TOOL_TERMINAL_TOGGLE_TOOLBAR:
-                    host.toggleTerminalToolbar();
-                    return ok();
 
                 case TOOL_TERMINAL_RESET:
                     return host.resetCurrentSession() ? ok() : noSession(toolName);
@@ -1083,9 +1078,6 @@ public final class TerminalActionDispatcher {
 
                 case TOOL_APP_COMMAND_PALETTE:
                     host.showCommandPalette();
-                    return ok();
-                case TOOL_APP_PAGE_SWITCHER:
-                    host.showPageSwitcher();
                     return ok();
                 case TOOL_APP_LAUNCH: {
                     String query = arguments.optString("query", "").trim();

@@ -30,8 +30,6 @@
     <string name="action_file_received_edit">แก้ไข</string>
     <string name="msg_select_url_copied_to_clipboard">URL คัดลอกไปยังคลิปบอร์ด</string>
     <string name="msg_terminal_reset">รีเซ็ตเทอร์มินัล</string>
-    <string name="msg_enabling_terminal_toolbar">การเปิดใช้งานแถบเครื่องมือเทอร์มินัล</string>
-    <string name="msg_disabling_terminal_toolbar">ปิดการใช้งานแถบเครื่องมือเทอร์มินัล</string>
     <string name="action_select_url">เลือก URL</string>
     <string name="title_select_url_dialog">คลิกเพื่อคัดลอกURLหรือแตะค้างเพื่อเปิด</string>
     <string name="msg_generating_report">กำลังสร้างรายงาน</string>

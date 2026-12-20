@@ -48,9 +48,7 @@
 \n&amp;TERMUX_APP_NAME için derlenen önyükleme ikili dosyaları; sabit kodlu $PREFIX yoluna sahiptir ve aşağıdakilerden başka herhangi bir yol altına kurulamaz:
 \n%1$s.</string>
     <string name="title_rename_session">Oturum ismini ayarla</string>
-    <string name="msg_enabling_terminal_toolbar">Terminal Araç Çubuğunu Etkinleştiriliyor</string>
     <string name="title_select_url_none_found">Terminalde URL bulunamadı.</string>
-    <string name="msg_disabling_terminal_toolbar">Terminal Araç Çubuğunu Devre dışı bırakılıyor</string>
     <string name="extra_keys_command_hint">Komut ekle…</string>
     <string name="msg_select_url_copied_to_clipboard">URL panoya kopyalandı</string>
     <string name="title_select_url_dialog">Kopyalamak için URL\'ye tıklayın veya açmak için uzun basın</string>

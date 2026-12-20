@@ -44,7 +44,6 @@ import com.termux.app.surfaces.SurfaceLongPressRoute.Answer;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Box;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Target;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Zone;
-import com.termux.app.terminal.extrakeys.ExtraKeysPageView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -156,7 +155,6 @@ public final class SurfaceLongPress {
         SideRowViews.id(Element.AZ, SideRowViews.Part.EDGE_HOST),
         SideRowViews.id(Element.AZ, SideRowViews.Part.ROW)};
     private static final int[] EXTRA_KEYS_IDS = {
-        SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.EDGE_HOST),
         SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST)};
     private static final int[] APPS_IDS = {
         SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST),
@@ -383,8 +381,7 @@ public final class SurfaceLongPress {
     public static boolean ownsLongPress(@NonNull View view) {
         return view.isLongClickable()
             || view instanceof AzScrubRowView
-            || view instanceof PinnedNotificationsView
-            || view.getParent() instanceof ExtraKeysPageView;
+            || view instanceof PinnedNotificationsView;
     }
 
     // ------------------------------------------------------------------------ the card

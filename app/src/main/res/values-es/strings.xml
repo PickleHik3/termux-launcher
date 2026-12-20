@@ -33,8 +33,6 @@
     <string name="title_rename_session">Ajustar nombre de sesión</string>
     <string name="action_rename_session_confirm">Ajustar</string>
     <string name="action_toggle_soft_keyboard">Teclado</string>
-    <string name="msg_enabling_terminal_toolbar">Habilitando la barra de herramientas</string>
-    <string name="msg_disabling_terminal_toolbar">Desactivando la barra de herramientas</string>
     <!-- Terminal Extra Keys -->
     <string name="extra_keys_command_hint">Insertar comando...</string>
     <!-- Terminal Popup -->

@@ -58,7 +58,7 @@ public class LauncherToolRegistryTest {
             assertTrue(name, tool.hasUiMetadata());
         }
         // The action set of action-set-2026-12-08.md. No retired id is listed.
-        assertEquals(136, registry.getUiTools().size());
+        assertEquals(134, registry.getUiTools().size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
         assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
@@ -246,7 +246,7 @@ public class LauncherToolRegistryTest {
 
     @Test
     public void terminalViewActions_areRegistered() {
-        String[] viewActions = {"terminal.toggle_soft_keyboard", "terminal.toggle_toolbar",
+        String[] viewActions = {"terminal.toggle_soft_keyboard",
             "terminal.font_size_increase", "terminal.font_size_decrease",
             "terminal.font_size_toggle_compact", "terminal.select_url",
             "terminal.hints", "terminal.search_scrollback",

@@ -53,9 +53,6 @@ public final class AzEngine {
         /** The suggestion bar: the app data the fan draws on and the focus the scrub hands it. */
         @Nullable SuggestionBarView suggestionBar();
 
-        /** The terminal's toolbar, read for its rectangle only; null for none. */
-        @Nullable View terminalToolbar();
-
         @Nullable LauncherAzGestureFxView underlay();
 
         @Nullable LauncherAzGestureFxView overlay();
@@ -86,7 +83,6 @@ public final class AzEngine {
     @Nullable private Runnable mAzOverflowRefreshRunnable;
     private final RectF mAzRowRawBounds = new RectF();
     private final RectF mAppsRowRawBounds = new RectF();
-    private final RectF mExtraKeysRawBounds = new RectF();
     private final RectF mAzFocusLetterRawBounds = new RectF();
     private final int[] mAzViewLocation = new int[2];
     /**
@@ -180,7 +176,6 @@ public final class AzEngine {
 
         populateAzRowRawBounds();
         populateRawBounds(bar(), mAppsRowRawBounds);
-        populateRawBounds(mHost.terminalToolbar(), mExtraKeysRawBounds);
         // The icon track: the apps row where the place has one, the floating strip where it does
         // not. The strip's band is anchored to the letters, so it does not move as pages change
         // and the gesture can be judged against the rectangle the last sample drew.
@@ -511,7 +506,6 @@ public final class AzEngine {
         }
         populateAzRowRawBounds();
         populateRawBounds(bar(), mAppsRowRawBounds);
-        populateRawBounds(mHost.terminalToolbar(), mExtraKeysRawBounds);
         applyAzFxRowBounds();
         LauncherAzGestureFxView.InteractionMode interactionMode =
             mAzGesture.mode() == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
@@ -586,7 +580,6 @@ public final class AzEngine {
         }
         populateAzRowRawBounds();
         populateRawBounds(bar(), mAppsRowRawBounds);
-        populateRawBounds(mHost.terminalToolbar(), mExtraKeysRawBounds);
         applyAzFxRowBounds();
         // The page ticks are the row's own strip now, on whichever edge it stands; nothing here
         // draws them. What is left is where the FX layers position themselves.

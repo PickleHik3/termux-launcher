@@ -427,7 +427,6 @@ public final class DockLayoutPolicy {
         // Inner padding between the capsule border and the row content. Trimmed slightly from the
         // 16dp redline so the rows (and the 2-row extra keys) sit a touch closer to the edges.
         out.capsuleContentInsetPx = out.capsuleHorizontalMarginPx + Math.round(density * 14f);
-        out.capsuleExtraKeysInsetPx = out.capsuleContentInsetPx + Math.round(density * 2f);
 
         // Vertical paddings. Exactly preserves the previous top (6dp + 7dp*progress) plus a 1dp
         // bottom budget; without a preference store the padding sits at the full-progress value.

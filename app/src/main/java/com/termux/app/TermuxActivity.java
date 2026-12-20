@@ -100,7 +100,6 @@ import com.termux.app.place.CanvasBudgetPolicy;
 import com.termux.app.place.BottomInsets;
 import com.termux.app.place.EdgeStackPolicy;
 import com.termux.app.place.Element;
-import com.termux.app.place.ExtraKeysColumnGeometry;
 import com.termux.app.place.KeyboardOverlayPolicy;
 import com.termux.app.place.PlaceChromePolicy;
 import com.termux.app.place.PlaceLayout;
@@ -162,7 +161,6 @@ import com.termux.app.terminal.inappkeyboard.voice.VoiceScreenHold;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceSessionCleanup;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceTextPolisher;
 import com.termux.app.terminal.inappkeyboard.voice.VoiceTextSanitizer;
-import com.termux.app.terminal.io.ExtraKeysDefaultOffer;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
@@ -178,10 +176,7 @@ import com.termux.app.theme.TermuxThemeManager;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
-import com.termux.app.terminal.io.TerminalToolbarPages;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
-import com.termux.app.terminal.extrakeys.ExtraKeysBarView;
-import com.termux.app.terminal.extrakeys.ExtraKeysPageView;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.terminal.TerminalNamePolicy;
 import com.termux.shared.interact.ShareUtils;
@@ -1154,21 +1149,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     View mTermuxActivityBottomSpaceView;
 
-    /**
-     * The modifier state of every extra-keys page, the bar's and the column's: one CTRL armed on
-     * any page is the one the terminal reads.
-     */
+    /** The modifier state the Dock's keys arm: one CTRL armed there is the one the terminal reads. */
     @NonNull private final ExtraKeyModifiers mExtraKeyModifiers = new ExtraKeyModifiers();
-    /** Which keys the bar and the edge column show; the only caller of the bar's key-set change. */
-    @NonNull private final com.termux.app.terminal.io.ExtraKeySetController mExtraKeySetController =
-        new com.termux.app.terminal.io.ExtraKeySetController(new ExtraKeySetHost());
-    /**
-     * Key page 1 on its own, standing in the portable host while the place puts the keys on a
-     * side or the top edge; built the first time the host needs it, restyled on every sync.
-     */
-    @Nullable private ExtraKeysPageView mExtraKeysColumnPage;
-    /** The text input page and the bar's page-selected logic. */
-    @Nullable private TerminalToolbarPages mTerminalToolbarPages;
 
     SuggestionBarView mSuggestionBarView;
     private boolean mSuggestionBarExplicitSearchActive;
@@ -1195,7 +1177,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mAzTabShown;
     /** Whether the touch stream in progress began on the pull tab, which is the letters' alone. */
     private boolean mAzTabTouch;
-    @Nullable private View mAzTerminalToolbarView;
     LauncherAzGestureFxView mLauncherAzGestureFxUnderlayView;
     LauncherAzGestureFxView mLauncherAzGestureFxOverlayView;
     LauncherAzGestureFxView mLauncherAzGestureFxLabelOverlayView;
@@ -1214,13 +1195,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private LauncherTransitionController mLauncherTransitionController;
     private int mLastLauncherIconPreferencesSignature = Integer.MIN_VALUE;
 
-    /**
-     * The client for key page 1.
-     */
-    TermuxTerminalExtraKeys mTermuxTerminalExtraKeys;
-    /** Key-page clients, one per key page. */
-    final java.util.List<TermuxTerminalExtraKeys> mTermuxTerminalExtraKeysPages =
-        new java.util.ArrayList<>();
+    /** Sends the Dock's keys to the terminal; built on first use. */
+    @Nullable TermuxTerminalExtraKeys mTermuxTerminalExtraKeys;
 
     /**
      * The {@link TermuxActivity} broadcast receiver for various things like terminal style configuration changes.
@@ -1267,11 +1243,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         refreshSuggestionBarFromPackageState(forceCatalogRefresh);
     };
     private final Runnable mLauncherCatalogWarmRunnable = this::runLauncherCatalogWarmup;
-    private final Runnable mToolbarTextInputWarmRunnable = this::scheduleToolbarTextInputWarmupWhenIdle;
-    /** One idle handler at a time for the toolbar's text input page (prepareTextInputPage). */
-    @Nullable private MessageQueue.IdleHandler mToolbarTextInputWarmIdleHandler;
-    /** After start-up's own frames, like the drawer's warm-up, and before it. */
-    private static final long TOOLBAR_TEXT_INPUT_WARM_DELAY_MS = 1200L;
 
     /**
      * The handler the coalesced chip refresh and the marks refresh are posted on.
@@ -1339,7 +1310,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean mIsInvalidState;
     
-    public boolean isToolbarHidden = false;
 
     private int mNavBarHeight;
 
@@ -1493,7 +1463,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the ground has been painted at all yet; before that the colour is derived. */
     private boolean mWallGroundPainted;
 
-    private float mTerminalToolbarDefaultHeight;
+    /** The bottom stack is built: before it, a geometry pass would size what is not there yet. */
+    private boolean mAccessoryStackReady;
     private final Handler mAzGestureHandler = new Handler(Looper.getMainLooper());
     private boolean mSuggestionBarInteractionActive = false;
     /** The A-Z scrub, the fan and its layers ({@link AzEngine}); built on first use. */
@@ -1529,8 +1500,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_COMMAND_PALETTE_ID = 10;
 
     /** The terminal's More sheet, built on first use and laid over everything. */
-
-    private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
 
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
     /** The setup card sheet was up when the state was saved, so the rebuilt activity shows it again. */
@@ -2538,7 +2507,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mIsInvalidState = true;
             return;
         }
-        com.termux.app.wall.pageswitch.PageGlyphSource.install(mPageGlyphProvider);
         attachPageBar();
         // Before this activity builds anything that reads the catalogue: a snapshot already held
         // by the process singleton may predate an install made while no activity was listening.
@@ -2686,7 +2654,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         attachHomeFloatLayer();
         landWall();
         setTerminalWindowBar();
-        setTerminalToolbarView(savedInstanceState);
+        readyAccessoryStack();
         syncPinnedAppsHost();
         initializeInAppKeyboard(savedInstanceState);
         // Only a fresh launch may enter adjust mode: after process death the system re-delivers
@@ -3042,11 +3010,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSuggestionBarView.setHostVisible(true);
             scheduleLauncherCatalogWarmup();
         }
-        // The toolbar's text input page, built while the launcher is idle rather than inside the
-        // first page change that shows the toolbar.
-        View toolbarWarmRoot = getWindow().getDecorView();
-        toolbarWarmRoot.removeCallbacks(mToolbarTextInputWarmRunnable);
-        toolbarWarmRoot.postDelayed(mToolbarTextInputWarmRunnable, TOOLBAR_TEXT_INPUT_WARM_DELAY_MS);
         if (mPendingBootstrapOnStart && mTermuxService != null && mTermuxService.isTermuxSessionsEmpty()) {
             mPendingBootstrapOnStart = false;
             Intent pendingIntent = mPendingLaunchIntent;
@@ -7314,8 +7277,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             bar.setAnimationMode(
                 com.google.android.material.snackbar.BaseTransientBottomBar.ANIMATION_MODE_FADE);
             final View barView = bar.getView();
-            final View[] chrome = { getVisibleExtraKeys(),
-                findViewById(R.id.accessory_stack_container) };
+            final View[] chrome = { findViewById(R.id.accessory_stack_container) };
             final int gap = Math.round(8 * getResources().getDisplayMetrics().density);
             final int[] at = new int[2];
             final android.view.ViewTreeObserver.OnPreDrawListener follow = () -> {
@@ -7624,8 +7586,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // is given, so the insert's gutter lines up with the glass from the first frame.
         if (edge.isOnSide()) {
             int shared = dockedFrameSharedBandPx();
-            if (shared > 0 && (element == Element.EXTRA_KEYS && extraKeysColumnOnSide(layout)
-                || element == Element.AZ && azHostOnSide(layout))) return shared;
+            if (shared > 0 && element == Element.AZ && azHostOnSide(layout)) return shared;
         }
         return 0f;
     }
@@ -11402,7 +11363,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLastDisplayCutoutInsetLeft = cutoutInsets.left;
         mLastDisplayCutoutInsetRight = cutoutInsets.right;
         syncStatusRowKeepOut(insetsCompat);
-        syncExtraKeysHost();
         syncPinnedAppsHost();
         syncAzBarHosts();
         syncOffDockPlank(arrangement().layout());
@@ -11952,8 +11912,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.dock.SideRowViews.id(Element.AZ,
             com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
         com.termux.app.dock.SideRowViews.id(Element.EXTRA_KEYS,
-            com.termux.app.dock.SideRowViews.Part.ROW),
-        com.termux.app.dock.SideRowViews.id(Element.EXTRA_KEYS,
             com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST)};
     private final com.termux.app.dock.RowsLandingGuard mRowsGuard =
         new com.termux.app.dock.RowsLandingGuard(new com.termux.app.dock.RowsLandingGuard.Rows() {
@@ -12011,7 +11969,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @NonNull @Override public android.util.DisplayMetrics displayMetrics() { return getResources().getDisplayMetrics(); }
             @Override public int measuredBandPx(@NonNull Element element, @NonNull PlaceLayout layout) {
-                if (element == Element.EXTRA_KEYS) return TermuxActivity.this.measuredExtraKeysRowPx();
+                // No key row is drawn: its band is empty.
+                if (element == Element.EXTRA_KEYS) return 0;
                 // The A-Z bar off the dock: the one measure the shape model reads.
                 return element == Element.AZ
                     && com.termux.app.place.PlaceChromePolicy.azRowShown(layout)
@@ -12468,8 +12427,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void lowerTransientImeOnLeave() {
         View focus = getCurrentFocus();
         boolean imeUp = isImeVisible();
-        boolean transientField = focus instanceof EditText
-            && focus.getId() != R.id.terminal_toolbar_text_input;
+        boolean transientField = focus instanceof EditText;
         boolean lower = com.termux.app.place.ImeRestorePolicy.lowersOnLeave(mBarPaletteRaisedIme,
             transientField);
         mBarPaletteRaisedIme = false;
@@ -12797,7 +12755,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(this)
             .removeLaunchListener(mControlBarLaunchListener);
         com.termux.app.place.layout.LayoutStore.shared(this).removeListener(mLayoutsListener);
-        com.termux.app.wall.pageswitch.PageGlyphSource.uninstall(mPageGlyphProvider);
         mLayoutsRelayoutHandler.removeCallbacks(mLayoutsRelayout);
         mLandedFrameSettle.drop();
         if (mLinuxWindows != null) {
@@ -12925,7 +12882,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A photo pick out now answers the rebuilt window, should this one be rebuilt meanwhile.
         sWallpaperPhotoTrip = mWallpaperPhotoReturn == null && mWallpaperPhotoSlot == null ? null
             : new WallpaperPhotoTrip(mWallpaperPhotoSlot, mWallpaperPhotoReturn);
-        saveTerminalToolbarTextInput(savedInstanceState);
         if (mInAppKeyboard != null)
             mInAppKeyboard.onSaveInstanceState(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
@@ -13505,7 +13461,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void setSuggestionBarView() {
         final FrameLayout appsBarContainer = findViewById(R.id.apps_bar_viewpager);
         mAzScrubRowView = findViewById(R.id.apps_bar_az_row);
-        mAzTerminalToolbarView = findViewById(R.id.terminal_toolbar_view_pager);
         mLauncherAzGestureFxUnderlayView = findViewById(R.id.apps_bar_az_fx_underlay);
         mLauncherAzGestureFxOverlayView = findViewById(R.id.apps_bar_az_fx_overlay);
         mLauncherAzGestureFxLabelOverlayView = findViewById(R.id.apps_bar_az_label_overlay);
@@ -13788,10 +13743,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public SuggestionBarView suggestionBar() {
             return mSuggestionBarView;
-        }
-
-        @Nullable @Override public View terminalToolbar() {
-            return mAzTerminalToolbarView;
         }
 
         @Nullable @Override public LauncherAzGestureFxView underlay() {
@@ -15065,10 +15016,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** The extra keys' label ink as last chosen on the dock's face; transparent before. */
-    @androidx.annotation.ColorInt private int mExtraKeysInk = Color.TRANSPARENT;
-    @NonNull private final Rect mExtraKeysInkRect = new Rect();
-    @NonNull private final int[] mExtraKeysInkLocation = new int[2];
     /** The root's screen position, read by every dock row's ink measure in turn. */
     @NonNull private final int[] mDockInkRootScratch = new int[2];
 
@@ -15090,7 +15037,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             syncAzScrubLettersAndTint();
         // The capsules' ground follows the dock's dress even when the A-Z face did not move.
         else syncPageTickGround(mTickGroundGlass);
-        syncExtraKeysInk(dockOpacity);
         syncPromptLineInk(dockOpacity);
         mDock.syncDockTilesInk(dockOpacity);
     }
@@ -15113,58 +15059,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @NonNull private final Rect mPromptLineInkRect = new Rect();
     @NonNull private final int[] mPromptLineInkLocation = new int[2];
-
-    /**
-     * The extra keys' labels on the dock's face: the theme's on-surface colour where it reads
-     * there, else the nearest tone of it that does on the other side (GlassInk#faceInk). A key
-     * repaints only when its ink changed.
-     */
-    private void syncExtraKeysInk(float dockOpacity) {
-        View keys = getVisibleExtraKeys();
-        if (keys == null || keys.getWidth() <= 0 || keys.getHeight() <= 0) return;
-        // A crossing is drifting these inks from what rest kept (beginLegendBlend).
-        if (mLegendBlendOn) return;
-        // The bar is the Terminal's: while it stands as that lane with Home in front it is
-        // inked from the Terminal's own look, as it will be on landing, and the Home page's
-        // kept face is not recorded for it.
-        boolean otherSidesLane = mDockRows.isOtherSidesLane(Element.EXTRA_KEYS)
-            && mPreferences != null;
-        if (!otherSidesLane)
-            mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.DOCK, dockOpacity);
-        // Where the row rests, not where a crossing's travel has it: the keys rise in the ink
-        // they land in (GlassAnchor#layoutRectOnScreen).
-        com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(keys, mExtraKeysInkRect,
-            mExtraKeysInkLocation, mDockInkRootScratch);
-        int face;
-        if (otherSidesLane) {
-            // The face under the glass of the Terminal's own look, without touching the dock
-            // band's shared note (the Home page's glass is what that holds).
-            int lookId = lookIdOf(endpointPageOf(com.termux.app.page.PageKind.TERMINAL));
-            face = mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, mExtraKeysInkRect,
-                dockOpacityPercent() / 100f,
-                mChrome.glass().tintBase(dockTintPercent()));
-        } else {
-            face = mChrome.ink().faceUnder(GlassBackdropCache.Band.DOCK, mExtraKeysInkRect);
-        }
-        int theme = ThemeUtils.getSystemAttrColor(keys.getContext(),
-            ExtraKeysPageView.ATTR_BUTTON_TEXT_COLOR, ExtraKeysPageView.DEFAULT_BUTTON_TEXT_COLOR);
-        int ink = GlassInk.faceInk(face, theme,
-            mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
-        mExtraKeysInk = ink;
-        if (!otherSidesLane) recordDockLegibility(face);
-        applyExtraKeysInk(ink);
-    }
-
-    /** The extra keys' label ink on every page of the row; a page repaints only if its ink moved. */
-    private void applyExtraKeysInk(@androidx.annotation.ColorInt int ink) {
-        // Each page compared on its own: a page rebuilt since (its theme colour back) is caught.
-        for (int i = 0, n = extraKeysPageTotal(); i < n; i++) {
-            ExtraKeysPageView view = extraKeysPageAt(i);
-            if (view == null || view.getButtonTextColor() == ink) continue;
-            view.setButtonTextColor(ink);
-            view.refreshKeyStyles();
-        }
-    }
 
     // ------------------------------------------------------------------ legibility corrections
 
@@ -15209,53 +15103,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         else store.endCrossing();
     }
 
-    /**
-     * Keeps the dock's face as measured at this page's rest ({@code face}, under the extra keys'
-     * rest rect), and measures once the page a crossing from here would reach, if it has no
-     * correction yet or its look moved, so the crossing finds both ends kept. Never in a crossing:
-     * the store refuses it.
-     */
-    private void recordDockLegibility(@androidx.annotation.ColorInt int face) {
-        // The dock band's correction is the control bar's (the dock's glass entry); the old dock
-        // surface keeps none, or two rects would each make the other stale.
-        if (mControlBar != null) return;
-        syncLegibilityCrossing();
-        com.termux.app.glass.LegibilityStore store = mGlass.legibility();
-        if (store.crossing() || Color.alpha(face) == 0) return;
-        Rect rest = mExtraKeysInkRect;
-        com.termux.app.wall.PageRef page = endpointPageOf(mLastWallPage);
-        store.recordFace(legibilityKey(page), com.termux.app.glass.LegibilityBand.DOCK,
-            rest.left, rest.top, rest.right, rest.bottom, dockLegibilityLook(page), face);
-        if (mPreferences == null) return;
-        // Every page a crossing from here can arrive on, so the store has both ends before it begins.
-        for (com.termux.app.page.PageKind kind : LEGIBILITY_KINDS) {
-            if (kind == page.kind) continue;
-            com.termux.app.wall.PageRef other = endpointPageOf(kind);
-            int look = dockLegibilityLook(other);
-            if (!store.needsMeasure(legibilityKey(other), com.termux.app.glass.LegibilityBand.DOCK,
-                    rest.left, rest.top, rest.right, rest.bottom, look)) continue;
-            int lookId = lookIdOf(other);
-            float opacity = dockOpacityPercent() / 100f;
-            int tint = mChrome.glass().tintBase(dockTintPercent());
-            // Prototype #283: measured over the arriving page's ground, which its dock shows.
-            int there = com.termux.app.chrome.GlassGround.ON
-                ? mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, rest, opacity, tint,
-                    groundOfWallPage(kind))
-                : mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, rest, opacity, tint);
-            if (Color.alpha(there) == 0) continue;
-            store.recordFace(legibilityKey(other), com.termux.app.glass.LegibilityBand.DOCK,
-                rest.left, rest.top, rest.right, rest.bottom, look, there);
-        }
-    }
-
     /** The kinds of page a crossing begins or ends on, each measured at rest for the other's crossings. */
     private static final com.termux.app.page.PageKind[] LEGIBILITY_KINDS =
         com.termux.app.page.PageKind.values();
-
-    /** The extra keys' ink at each end of a crossing; set by {@link #beginLegendBlend}. */
-    private boolean mLegendBlendOn;
-    @androidx.annotation.ColorInt private int mLegendInkHere;
-    @androidx.annotation.ColorInt private int mLegendInkThere;
 
     /**
      * A crossing between two kinds of page begins: the extra keys' ink at each end is chosen from
@@ -15307,18 +15157,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.glass.LegibilityCorrection to =
             store.peek(thereKey, com.termux.app.glass.LegibilityBand.DOCK);
         if (from != null && to != null) {
-            View keys = getVisibleExtraKeys();
-            // The bar is the Terminal's and wears its own look on either side of the seam: only
-            // a crossing between two Terminal pages drifts it.
-            if (keys != null && !here.isHome() && !there.isHome()) {
-                int theme = ThemeUtils.getSystemAttrColor(keys.getContext(),
-                    ExtraKeysPageView.ATTR_BUTTON_TEXT_COLOR,
-                    ExtraKeysPageView.DEFAULT_BUTTON_TEXT_COLOR);
-                double target = mChrome.ink().target(OnGlass.TARGET_BODY_TEXT);
-                mLegendInkHere = GlassInk.faceInk(from.face(0), theme, target);
-                mLegendInkThere = GlassInk.faceInk(to.face(0), theme, target);
-                mLegendBlendOn = true;
-            }
             // The tiles' glyphs and the prompt line drift on the same curve, each choosing its
             // ink at either end on that end's face by its own rule.
             mDock.beginTilesInkBlend(from.face(0), to.face(0),
@@ -15368,10 +15206,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mBarInkThere, share));
             mControlBar.showTint(com.termux.app.controlbar.ControlBarLegibility.blend(mBarTintHere,
                 mBarTintThere, share));
-        }
-        if (mLegendBlendOn) {
-            applyExtraKeysInk(com.termux.app.glass.LegibilityBlend.color(mLegendInkHere,
-                mLegendInkThere, share));
         }
         if (mTilesInkBlendOn) mDock.tilesInkBlend(share);
         if (mPromptInkBlendOn && mPromptLineField != null) mPromptLineField.setInkBlend(share);
@@ -15682,7 +15516,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void endLegendBlend() {
-        mLegendBlendOn = false;
         if (mBarInkBlendOn) {
             mBarInkBlendOn = false;
             // Landed: the ink the page in front keeps at rest.
@@ -19020,65 +18853,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
-    private void setTerminalToolbarView(Bundle savedInstanceState) {
-        rebuildExtraKeysPageClients();
-        final ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        ViewGroup.LayoutParams layoutParams = bar.getLayoutParams();
-        mTerminalToolbarDefaultHeight = layoutParams.height;
-        applyExtraKeysBarRowMetrics();
-        bar.setModifiers(mExtraKeyModifiers);
-        bar.setClient(getTermuxTerminalExtraKeys(0));
-        bar.setPageStyler(this::styleExtraKeysPage);
-        refreshExtraKeySet(false);
-        String savedTextInput = null;
-        if (savedInstanceState != null)
-            savedTextInput = savedInstanceState.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT);
-        final TerminalToolbarPages pages = new TerminalToolbarPages(this, savedTextInput);
-        mTerminalToolbarPages = pages;
-        bar.setTextInputPage(pages.takeTextInputPage(bar));
-        bar.setListener(new ExtraKeysBarView.Listener() {
-            @Override
-            public void onPageSelected(int page) {
-                pages.onPageSelected(bar, page);
-            }
-
-            @Override
-            public void onTextInputFocusReleased() {
-                pages.onTextInputFocusReleased();
-            }
-
-            @Override
-            public void onCommittedHeightChanged() {
-                // The committed page's rows are the row's height: the one geometry pass, which
-                // books the chrome sync itself when anything moved.
-                setTerminalToolbarHeight();
-            }
-        });
+    /** The bottom stack is built: its geometry passes may run, and the first runs now. */
+    private void readyAccessoryStack() {
+        mAccessoryStackReady = true;
         updateAppLauncherBarHeight();
         setTerminalToolbarHeight();
         mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-    }
-
-    /** One row's height and the height scale, as the bar sizes each page from them. */
-    private void applyExtraKeysBarRowMetrics() {
-        ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        if (bar == null || mTerminalToolbarDefaultHeight <= 0) return;
-        bar.setRowMetrics(Math.round(mTerminalToolbarDefaultHeight),
-            extraKeysScale());
-    }
-
-    /** The row scale of the key set on show; Global's until a set has been applied. */
-    private float extraKeysScale() {
-        if (mExtraKeySetController.target() != null) return mExtraKeySetController.scale();
-        return mProperties == null ? 1f : mProperties.getTerminalToolbarHeightScaleFactor();
-    }
-
-    /** The rows of the key set's first page, 0 until one has been applied. */
-    private int extraKeysPageOneRows() {
-        com.termux.shared.termux.extrakeys.ExtraKeysInfo[] infos = mExtraKeySetController.pages();
-        return infos.length == 0 || infos[0] == null || infos[0].getMatrix() == null
-            ? 0 : infos[0].getMatrix().length;
     }
 
     /**
@@ -19879,22 +19660,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.addView(indicator, Math.min(rowFirst ? rowAt + 1 : 0, host.getChildCount()));
     }
 
-    /** Whether the place on screen stands the extra keys in a column on a screen edge. */
-    private boolean isExtraKeysColumnActive() {
-        return arrangement().extraKeysColumnShown();
-    }
-
-    /** The keys' width in the column: the row's height turned on its side. */
-    private int extraKeysColumnKeysWidthPx() {
-        return AccessoryStackLayoutPolicy.computeTerminalToolbarHeightPx(
-            Math.round(mTerminalToolbarDefaultHeight), extraKeysPageOneRows(), extraKeysScale());
-    }
-
-    private boolean extraKeysColumnOnSide(@NonNull PlaceLayout layout) {
-        return PlaceChromePolicy.extraKeysColumnShown(layout)
-            && layout.slot(Element.EXTRA_KEYS).edge.isOnSide();
-    }
-
     private boolean azHostOnSide(@NonNull PlaceLayout layout) {
         return mPreferences != null && PlaceChromePolicy.azRowShown(layout)
             && PlaceChromePolicy.azBarEdge(layout).isOnSide();
@@ -19923,12 +19688,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int air = dockedFrameSideAirPx();
         int left = 0;
         int right = 0;
-        if (extraKeysColumnOnSide(layout)) {
-            int thin = com.termux.app.place.DockedFrameBands.thinBandPx(
-                extraKeysColumnKeysWidthPx(), air);
-            if (layout.slot(Element.EXTRA_KEYS).edge == PlaceLayout.Edge.LEFT) left = thin;
-            else right = thin;
-        }
         if (azHostOnSide(layout)) {
             int thin = com.termux.app.place.DockedFrameBands.thinBandPx(azBarThicknessPx(), air);
             if (arrangement().azBarEdge() == PlaceLayout.Edge.LEFT) {
@@ -19939,189 +19698,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (left == 0 && right == 0) return 0;
         return com.termux.app.place.DockedFrameBands.sharedBandPx(railBand, left, right);
-    }
-
-    /** The band the column claims: the keys, and their air either side. */
-    private int extraKeysColumnBandPx() {
-        int shared = dockedFrameSharedBandPx();
-        if (shared > 0 && extraKeysColumnOnSide(arrangement().layout())) return shared;
-        return ExtraKeysColumnGeometry.footprintPx(0,
-            Math.round(dpToPx(DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP)),
-            extraKeysColumnKeysWidthPx());
-    }
-
-    /**
-     * Key page 1 as a page of its own for the portable host: built once, then restyled and given
-     * the keys again, standing up on a side edge and lying along the top. It shares the bar's
-     * modifiers, so a CTRL armed here is the one the terminal reads.
-     */
-    @NonNull
-    ExtraKeysPageView standExtraKeysColumnPage(boolean vertical) {
-        ExtraKeysPageView keys = mExtraKeysColumnPage;
-        if (keys == null) {
-            keys = new ExtraKeysPageView(this);
-            keys.setModifiers(mExtraKeyModifiers);
-            mExtraKeysColumnPage = keys;
-        }
-        keys.setVertical(vertical);
-        styleExtraKeysPage(keys, 0);
-        // A column asked for before the toolbar was set up still gets the keys' set.
-        if (mExtraKeySetController.target() == null) mExtraKeySetController.refresh(false);
-        com.termux.shared.termux.extrakeys.ExtraKeysInfo[] infos = mExtraKeySetController.pages();
-        keys.setKeys(infos.length == 0 ? null : infos[0]);
-        return keys;
-    }
-
-    /** The edge the column page was last built for, so a sync that moves nothing rebuilds nothing. */
-    @Nullable private PlaceLayout.Edge mExtraKeysHostEdge;
-
-    /**
-     * Stands the extra keys on the edge the place asks for, or takes them away again. Off the dock
-     * key page 1 stands in a host of its own that the edge stacks move, as a page of its own that
-     * shares the bar's modifiers; on the dock the bar's pages are the keys, which is what keeps
-     * the swipe across to the text input.
-     *
-     * @return whether the host appeared or went, which the row and the terminal are re-laid for
-     */
-    private boolean syncExtraKeysHost() {
-        FrameLayout host = findViewById(R.id.place_extra_keys_host);
-        if (host == null) return false;
-        ResolvedArrangement arranged = arrangement();
-        PlaceLayout layout = arranged.layout();
-        PlaceLayout.Edge edge = arranged.extraKeysEdge();
-        boolean offDock = arranged.extraKeysShown() && edge != PlaceLayout.Edge.BOTTOM;
-        boolean wasShown = host.getVisibility() == View.VISIBLE;
-        if (!offDock) {
-            if (!wasShown) return false;
-            host.removeAllViews();
-            host.setVisibility(View.GONE);
-            mExtraKeysHostEdge = null;
-            if (mTermuxActivityRootView != null) ViewCompat.requestApplyInsets(mTermuxActivityRootView);
-            return true;
-        }
-        ExtraKeysPageView keys = mExtraKeysColumnPage;
-        boolean rebuild = keys == null || keys.getParent() != host || mExtraKeysHostEdge != edge;
-        if (rebuild) {
-            host.removeAllViews();
-            keys = standExtraKeysColumnPage(edge.isOnSide());
-            host.addView(keys);
-            mExtraKeysHostEdge = edge;
-        }
-        int marginPx = Math.round(dpToPx(DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP));
-        int keysThicknessPx = extraKeysColumnKeysWidthPx();
-        ViewGroup.LayoutParams hostParams = host.getLayoutParams();
-        if (edge.isOnSide()) {
-            // Padded like the rail, with its own margin on every side. The stack it stands in
-            // carries the cutout and every band outside it, and the root is already padded away
-            // from the status and navigation bars — the column lives inside both — so it pads for
-            // neither again; adding them here left a bar's height of dead space at each end and
-            // squeezed the keys well under the height they ask for.
-            int verticalPadPx = Math.round(dpToPx(10));
-            int horizontalPadPx = marginPx;
-            if (dockedFrameSharedBandPx() > 0) {
-                // A joined Docked frame: the air is a token and the keys centre in the shared band.
-                verticalPadPx = dockedFrameSideAirPx();
-                horizontalPadPx = com.termux.app.place.DockedFrameBands.centringPadPx(
-                    extraKeysColumnBandPx(), keysThicknessPx);
-            }
-            host.setPadding(horizontalPadPx, verticalPadPx, horizontalPadPx, verticalPadPx);
-            if (hostParams != null && (hostParams.width != extraKeysColumnBandPx()
-                    || hostParams.height != ViewGroup.LayoutParams.MATCH_PARENT)) {
-                hostParams.width = extraKeysColumnBandPx();
-                hostParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
-                host.setLayoutParams(hostParams);
-            }
-            sizeExtraKeysColumnKeys(host, keys, keysThicknessPx);
-            watchBandForExtraKeysColumn();
-        } else {
-            // Lying along the top: the same band the row claims at the bottom, filled the same way.
-            host.setPadding(0, 0, 0, 0);
-            if (hostParams != null && (hostParams.width != ViewGroup.LayoutParams.MATCH_PARENT
-                    || hostParams.height != keysThicknessPx)) {
-                hostParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
-                hostParams.height = keysThicknessPx;
-                host.setLayoutParams(hostParams);
-            }
-            ViewGroup.LayoutParams keysParams = keys.getLayoutParams();
-            if (!(keysParams instanceof FrameLayout.LayoutParams)
-                || keysParams.width != ViewGroup.LayoutParams.MATCH_PARENT
-                || keysParams.height != ViewGroup.LayoutParams.MATCH_PARENT) {
-                keys.setLayoutParams(new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            }
-        }
-        host.setClipToPadding(false);
-        if (wasShown) return false;
-        host.setVisibility(View.VISIBLE);
-        // The content root's edge padding is decided from the host, so the insets pass reruns.
-        if (mTermuxActivityRootView != null) ViewCompat.requestApplyInsets(mTermuxActivityRootView);
-        return true;
-    }
-
-    /**
-     * The keys are centred in the column at their preferred height, shrinking only when the column
-     * is too short for all of them. The band, not the container: the column flanks the canvas and
-     * stops where the canvas stops.
-     */
-    private void sizeExtraKeysColumnKeys(@NonNull FrameLayout host, @NonNull ExtraKeysPageView keys,
-                                         int keysThicknessPx) {
-        View band = findViewById(R.id.terminal_canvas_band);
-        View container = band != null && band.getHeight() > 0
-            ? band : findViewById(R.id.terminal_root_container);
-        // A band reaching up under the status bar (PageTopInsets) is the bar's height taller than
-        // the column, which its stack starts back at the bar's edge.
-        int barInsetPx = container == band
-            ? mSideStackBarInsetPx[mExtraKeysHostEdge == PlaceLayout.Edge.RIGHT ? 1 : 0] : 0;
-        int availablePx = container == null ? 0
-            : container.getHeight() - host.getPaddingTop() - host.getPaddingBottom() - barInsetPx;
-        int keyCount = keys.columnCount();
-        int keyHeightPx = ExtraKeysColumnGeometry.keyHeightPx(availablePx, keyCount,
-            Math.round(dpToPx(ExtraKeysColumnGeometry.KEY_HEIGHT_DP)));
-        int keysHeightPx = keyHeightPx * keyCount;
-        ViewGroup.LayoutParams keysParams = keys.getLayoutParams();
-        if (!(keysParams instanceof FrameLayout.LayoutParams)
-            || keysParams.width != keysThicknessPx || keysParams.height != keysHeightPx
-            || ((FrameLayout.LayoutParams) keysParams).gravity != Gravity.CENTER_VERTICAL) {
-            keys.setLayoutParams(new FrameLayout.LayoutParams(keysThicknessPx, keysHeightPx,
-                Gravity.CENTER_VERTICAL));
-        }
-    }
-
-    /** Re-sizes the keys standing in a side column whenever the band they flank changes height. */
-    @Nullable private View.OnLayoutChangeListener mExtraKeysColumnFollower;
-
-    /**
-     * The column's key height is read off the band, and the band's height moves after the sync
-     * that built the column: the screen turns and lays out again, the in-app keyboard rises or
-     * drops. A column sized once from a transient height kept it — seven keys at a third of their
-     * size, stacked on top of one another down a column with room for all of them. So the band is
-     * watched, and a height change re-sizes the keys from the settled number.
-     */
-    private void watchBandForExtraKeysColumn() {
-        if (mExtraKeysColumnFollower != null) return;
-        View band = findViewById(R.id.terminal_canvas_band);
-        if (band == null) return;
-        mExtraKeysColumnFollower = (v, l, t, r, b, ol, ot, or, ob) -> {
-            if ((b - t) == (ob - ot)) return;
-            // After the pass that reported the change, not inside it.
-            v.post(() -> {
-                FrameLayout host = findViewById(R.id.place_extra_keys_host);
-                if (host == null || host.getVisibility() != View.VISIBLE
-                        || mExtraKeysHostEdge == null || !mExtraKeysHostEdge.isOnSide()) return;
-                ExtraKeysPageView keys = mExtraKeysColumnPage;
-                if (keys == null || keys.getParent() != host) return;
-                sizeExtraKeysColumnKeys(host, keys, extraKeysColumnKeysWidthPx());
-            });
-        };
-        band.addOnLayoutChangeListener(mExtraKeysColumnFollower);
-    }
-
-    /**
-     * Rebuilds the bar's key pages from the configured key sets, after an edit may have added or
-     * removed a page; the page showing stays where it can.
-     */
-    private void rebuildTerminalToolbarPages() {
-        mExtraKeySetController.reload();
     }
 
     /**
@@ -20843,8 +20419,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     + mStatusBar.statusBarColumnOuterMarginPx())
             .apps(appsRowPx, appsColumnPx)
             .az(azRowPx, lettersOffDock ? azBarHostBandPx() : 0)
-            .extraKeys(extraKeysColumnKeysWidthPx(),
-                isExtraKeysColumnActive() ? extraKeysColumnBandPx() : 0)
             .build();
     }
 
@@ -20958,20 +20532,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Place.hosts.pinnedApps");
         boolean columnChanged = syncPinnedAppsHost();
         Trace.endSection();
-        Trace.beginSection("Place.hosts.extraKeys");
-        columnChanged |= syncExtraKeysHost();
-        Trace.endSection();
         Trace.beginSection("Place.hosts.azBar");
         columnChanged |= syncAzBarHosts();
         Trace.endSection();
         // After the index, which is what decides whether the plank holds one bar or two.
         Trace.beginSection("Place.hosts.offDockPlank");
         columnChanged |= syncOffDockPlank(layout);
-        Trace.endSection();
-        // The keys follow the wall, but their meanings do not: a key with nothing to act on where
-        // the wall has landed is drawn dead until the wall moves again.
-        Trace.beginSection("Place.hosts.keyEligibility");
-        applyExtraKeysPlaceEligibility();
         Trace.endSection();
         Trace.endSection();
         if (arrangementChanged || columnChanged || stacksMoved) {
@@ -21156,9 +20722,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mAppDrawerGeometryFreezePending = true;
             return false;
         }
-        final ExtraKeysBarView terminalToolbarViewPager = getTerminalToolbarViewPager();
         View accessoryStackContainer = findViewById(R.id.accessory_stack_container);
-        if (terminalToolbarViewPager == null || accessoryStackContainer == null)
+        if (accessoryStackContainer == null)
             return false;
         // Home's keyboard shown or put away at rest changes which bands stand under it (#307):
         // stand them before this pass measures the column, so its margin and the keyboard's foot
@@ -21168,15 +20733,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyEdgeStacksAndInvalidate(arrangement().layout());
             Trace.endSection();
         }
-        // Not before setTerminalToolbarView() has read the pager's XML height: a pass this early
-        // (a wall page restored during creation, an insets dispatch) would write a zero height
-        // that the capture then reads back, and the row would stay collapsed for the session.
-        if (mTerminalToolbarDefaultHeight <= 0)
+        // Not before onCreate has built the stack (readyAccessoryStack): a pass this early (a wall
+        // page restored during creation, an insets dispatch) sizes what is not there yet.
+        if (!mAccessoryStackReady)
             return false;
         // Nested sections split the pass's cost in a trace (Place.toolbar, Accessory.geometry.*).
         Trace.beginSection("Toolbar.spec");
-        applyExtraKeysBarRowMetrics();
-        int measuredToolbarHeightPx = measuredExtraKeysRowPx();
+        // No key row is drawn: its band is empty wherever a place still stands it.
+        int measuredToolbarHeightPx = 0;
         ChromeSpec state = buildChromeSpec();
         Trace.endSection();
         // The Linux display is floated over rather than squeezed: the keyboard's height is given
@@ -22425,34 +21989,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDockRows.addListener(mDock::onDockRowsChanged);
     }
 
-    public void toggleTerminalToolbar() {
-        boolean showNow = mPreferences.toogleShowTerminalToolbar();
-        com.termux.app.notice.AppNotice.show(this, showNow ? getString(R.string.msg_enabling_terminal_toolbar) : getString(R.string.msg_disabling_terminal_toolbar), true);
-
-        mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        // The A-Z row's height follows this switch — it carries a chin under its letters only while
-        // it is the dock's bottom row — and the render pass above sizes no rows, so ask for the
-        // geometry pass that does.
-        setTerminalToolbarHeight();
-
-        isToolbarHidden = !showNow;
     
-        if (showNow && isTerminalToolbarTextInputViewSelected()) {
-            findViewById(R.id.terminal_toolbar_text_input).requestFocus();
-        }
-    }
-    
-    private void saveTerminalToolbarTextInput(Bundle savedInstanceState) {
-        if (savedInstanceState == null)
-            return;
-        final EditText textInputView = findViewById(R.id.terminal_toolbar_text_input);
-        if (textInputView != null) {
-            String textInput = textInputView.getText().toString();
-            if (!textInput.isEmpty())
-                savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput);
-        }
-    }
 
     /**
      * Help reads on its own screen and hands the launcher back the one thing it cannot do itself:
@@ -25758,209 +25295,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return findViewById(R.id.accessory_stack_container);
     }
 
-    /**
-     * The extra keys that are on screen: the column's page while the place stands the keys on
-     * another edge, else the bar. What the ink and the chrome follow look at.
-     */
-    @Nullable
-    private View getVisibleExtraKeys() {
-        ExtraKeysPageView column = mExtraKeysColumnPage;
-        if (column != null && column.getParent() != null) return column;
-        return getTerminalToolbarViewPager();
-    }
-
-    /** How many key pages are alive: the bar's and the column's standalone page. */
-    private int extraKeysPageTotal() {
-        ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        return (bar == null ? 0 : bar.keyPageCount()) + (mExtraKeysColumnPage == null ? 0 : 1);
-    }
-
-    @Nullable
-    private ExtraKeysPageView extraKeysPageAt(int index) {
-        ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        int barPages = bar == null ? 0 : bar.keyPageCount();
-        if (index < barPages) return bar.keyPage(index);
-        // After the bar's pages: the column's page.
-        return index == barPages ? mExtraKeysColumnPage : null;
-    }
-
-    /** Whether {@code page} is key page 1, which the place marks and the editor speak for. */
-    private boolean isFirstExtraKeysPage(@NonNull ExtraKeysPageView page) {
-        ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        return page == mExtraKeysColumnPage || (bar != null && page == bar.keyPage(0));
-    }
-
-    /**
-     * Dresses a key page the bar or the column host has just built: its client, label case, ink,
-     * press accent, eligibility and deck look.
-     */
-    private void styleExtraKeysPage(@NonNull ExtraKeysPageView page, int index) {
-        page.setClient(getTermuxTerminalExtraKeys(index));
-        page.setButtonTextAllCaps(mProperties != null && mProperties.shouldExtraKeysTextBeAllCaps());
-        int ink = mExtraKeysInk;
-        if (ink != Color.TRANSPARENT && page.getButtonTextColor() != ink) {
-            page.setButtonTextColor(ink);
-            page.refreshKeyStyles();
-        }
-        applyExtraKeysFeedbackAccent(page);
-        applyExtraKeysPlaceEligibility(page);
-        applyExtraKeysDeck(page);
-        page.setKeyTouchOwner(mPageSwitchKey);
-        if (mPageSwitchKey != null && page.hasPageSwitcherKey()) refreshPageSwitcherKey();
-    }
-
-    public TermuxTerminalExtraKeys getTermuxTerminalExtraKeys(int page) {
-        if (mTermuxTerminalExtraKeysPages.isEmpty()) rebuildExtraKeysPageClients();
-        if (page < 0 || page >= mTermuxTerminalExtraKeysPages.size()) page = 0;
-        return mTermuxTerminalExtraKeysPages.get(page);
-    }
-
-    public TermuxTerminalExtraKeys getTermuxTerminalExtraKeys() {
-        return getTermuxTerminalExtraKeys(0);
-    }
-
-    /** Rebuilds one client per configured key page. Cheap: it only re-parses the properties. */
-    private void rebuildExtraKeysPageClients() {
-        mTermuxTerminalExtraKeysPages.clear();
-        for (int page = 0; page < TermuxTerminalExtraKeys.PAGE_PROPERTY_KEYS.length; page++) {
-            TermuxTerminalExtraKeys client = new TermuxTerminalExtraKeys(this, mTerminalView,
-                mTermuxTerminalViewClient, mTermuxTerminalSessionActivityClient, page);
-            // Page 1 stays even when empty: the row is the surface the pager is built around.
-            if (page > 0 && client.isEmpty()) break;
-            mTermuxTerminalExtraKeysPages.add(client);
-        }
-        if (mTermuxTerminalExtraKeysPages.isEmpty()) {
-            mTermuxTerminalExtraKeysPages.add(new TermuxTerminalExtraKeys(this, mTerminalView,
-                mTermuxTerminalViewClient, mTermuxTerminalSessionActivityClient, 0));
-        }
-        mTermuxTerminalExtraKeys = mTermuxTerminalExtraKeysPages.get(0);
-    }
-
-    /**
-     * Re-reads the extra-keys properties and rebuilds every toolbar page. Called after the row
-     * editor writes, so an edit lands without a restart — the pager's pages are recreated because
-     * a page may have appeared or gone.
-     */
-    public void reloadExtraKeysFromProperties() {
-        if (mProperties == null) return;
-        mProperties.loadTermuxPropertiesFromDisk();
-        rebuildExtraKeysPageClients();
-        View staleHost = findViewById(R.id.place_extra_keys_host);
-        if (staleHost instanceof ViewGroup) ((ViewGroup) staleHost).removeAllViews();
-        mExtraKeysColumnPage = null;
-        applyExtraKeysBarRowMetrics();
-        rebuildTerminalToolbarPages();
-        // A place standing the keys off the dock builds its page again from the keys just read, so
-        // its host is emptied first.
-        View host = findViewById(R.id.place_extra_keys_host);
-        if (host instanceof ViewGroup) ((ViewGroup) host).removeAllViews();
-        mExtraKeysHostEdge = null;
-        syncExtraKeysHost();
-        setTerminalToolbarHeight();
-    }
-
-    /** Tints the extra-keys press feedback with the dock accent so it matches the dock's rim glow. */
-    private void applyExtraKeysFeedbackAccent(@Nullable ExtraKeysPageView extraKeysView) {
-        if (extraKeysView != null) {
-            extraKeysView.setKeyPressFeedbackColor(resolveDockAccentColor());
-            // Soft feathered wash when the dock blur is doing the work; a more present fill otherwise.
-            boolean blurActive = getEffectiveExtraKeysBlurRadius() > 0;
-            extraKeysView.setKeyPressFeedbackBlurAvailable(blurActive);
-        }
-    }
-
-    /**
-     * Tells every built key row which of its keys can act where the wall is standing. Keys that
-     * cannot are drawn dead rather than dropped, so the row keeps the shape the user gave it.
-     *
-     * <p>One pass over a handful of buttons per view, run when the wall settles on a place or a row
-     * is built — never per frame.
-     */
-    /** The place the built rows were last told about, so a sync that moves nothing repaints nothing. */
-    @Nullable private com.termux.app.page.PageKind mAppliedExtraKeysPlace;
-
-    private void applyExtraKeysPlaceEligibility() {
-        com.termux.app.page.PageKind place = extraKeysPlace();
-        if (place == mAppliedExtraKeysPlace) return;
-        mAppliedExtraKeysPlace = place;
-        for (int i = 0, n = extraKeysPageTotal(); i < n; i++)
-            applyExtraKeysPlaceEligibility(extraKeysPageAt(i));
-    }
-
-    /**
-     * The place the key rows are dressed for: across the seam, the half whose rows the stack
-     * stands, from the crossing's frame that stands them; else where the wall rests
-     * (ExtraKeyEligibility#rowPlace).
-     */
     @NonNull
-    private com.termux.app.page.PageKind extraKeysPlace() {
-        com.termux.app.page.PageKind dress = mCrossing.seam().stackDressPage();
-        return com.termux.app.terminal.io.ExtraKeyEligibility.rowPlace(currentWallPlace(),
-            dress);
-    }
-
-    private void applyExtraKeysPlaceEligibility(@Nullable ExtraKeysPageView extraKeysView) {
-        if (extraKeysView == null) return;
-        final com.termux.app.page.PageKind place = extraKeysPlace();
-        // A switch to a place the wall does not have — the display under a home-screen mode, both
-        // side places under terminal mode — is drawn dead too; a row the user wrote keeps it.
-        final java.util.List<com.termux.app.page.PageKind> pages = availableWallPages();
-        extraKeysView.setKeyUsabilityPolicy(
-            value -> com.termux.app.terminal.io.ExtraKeyEligibility.isUsable(value, place, pages));
-        // The place switches show where the wall is standing: the switch for the place in front
-        // keeps its role's full colour and the other two are held back.
-        extraKeysView.setPlaceSwitchPolicy(value -> {
-            com.termux.app.page.PageKind target =
-                com.termux.app.terminal.io.ExtraKeyEligibility.placeSwitchTarget(value);
-            if (target == null) return ExtraKeysPageView.PlaceFocus.NOT_A_PLACE;
-            return target == place
-                ? ExtraKeysPageView.PlaceFocus.FOCUSED
-                : ExtraKeysPageView.PlaceFocus.UNFOCUSED;
-        });
-        // And the status bar's place marks take the same three colours from the same three keys.
-        // Only the first key page speaks for them: the editor picks from it, the row and the column
-        // are both built from it, and a further page may stand no place switch at all.
-        if (isFirstExtraKeysPage(extraKeysView))
-            extraKeysView.setPlaceGlyphColorListener(this::applyPlaceAccentsToLens);
-    }
-
-    /** The colours the key row is painting its place switches in, as the lens was last told. */
-    @Nullable private java.util.Map<com.termux.app.page.PageKind, Integer> mPlaceAccents;
-
-    /**
-     * The row said what colour each place is; the lens draws its marks in those. Which key stands
-     * for which place is the same question the eligibility policy answers, asked the other way
-     * round, so a key the user recoloured moves the bar's mark with it.
-     */
-    private void applyPlaceAccentsToLens(
-            @NonNull java.util.Map<String, Integer> colorsByKeyValue) {
-        java.util.Map<com.termux.app.page.PageKind, Integer> byPlace =
-            new java.util.EnumMap<>(com.termux.app.page.PageKind.class);
-        for (java.util.Map.Entry<String, Integer> entry : colorsByKeyValue.entrySet()) {
-            com.termux.app.page.PageKind target =
-                com.termux.app.terminal.io.ExtraKeyEligibility.placeSwitchTarget(entry.getKey());
-            if (target != null && entry.getValue() != null) byPlace.put(target, entry.getValue());
+    public TermuxTerminalExtraKeys getTermuxTerminalExtraKeys() {
+        TermuxTerminalExtraKeys keys = mTermuxTerminalExtraKeys;
+        if (keys == null) {
+            keys = new TermuxTerminalExtraKeys(this, mTerminalView, mTermuxTerminalViewClient,
+                mTermuxTerminalSessionActivityClient);
+            mTermuxTerminalExtraKeys = keys;
         }
-        mPlaceAccents = byPlace;
-        com.termux.app.statusbar.StatusBarLensView lens = findViewById(R.id.terminal_status_lens);
-        if (lens != null) lens.setPlaceAccents(byPlace);
-    }
-
-    public ExtraKeysBarView getTerminalToolbarViewPager() {
-        return (ExtraKeysBarView) findViewById(R.id.terminal_toolbar_view_pager);
-    }
-
-    public float getTerminalToolbarDefaultHeight() {
-        return mTerminalToolbarDefaultHeight;
-    }
-
-    /** Any key page is showing; the text input is the one page after them. */
-    public boolean isTerminalViewSelected() {
-        return getTerminalToolbarViewPager().isKeyPage(getTerminalToolbarViewPager().getCurrentItem());
-    }
-
-    public boolean isTerminalToolbarTextInputViewSelected() {
-        return getTerminalToolbarViewPager().isTextInputPage(getTerminalToolbarViewPager().getCurrentItem());
+        return keys;
     }
 
     void termuxSessionListNotifyUpdated() {
@@ -27008,8 +26351,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyDeckBands();
         if (!changed)
             return;
-        // The extra keys row, every page of it (a page made later is dressed as it is set).
-        for (int i = 0, n = extraKeysPageTotal(); i < n; i++) applyExtraKeysDeck(extraKeysPageAt(i));
         // Off the deck the glass pass puts the bar's own background and blur back; on it, the
         // same pass ends by laying the slab (applyWindowBarDeckSlab). A hidden bar gets its pass
         // when it is next shown.
@@ -27036,18 +26377,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The deck the chrome is wearing now; null while no terminal effect is drawn (wave 8). */
     @Nullable private com.termux.app.terminal.DeckLook mDeckLook;
-
-    /** The extra keys row wears the deck with the keyboard (wave 8c); off it, its own look. */
-    private void applyExtraKeysDeck(@Nullable ExtraKeysPageView keys) {
-        if (keys == null)
-            return;
-        com.termux.app.terminal.DeckLook deck = mDeckLook;
-        if (deck == null)
-            keys.setDeckLook(false, 0, 0, 0, 0, 0, 0, 0);
-        else
-            keys.setDeckLook(true, deck.bed, deck.bedTop, deck.key, deck.keyTop, deck.keyFoot,
-                deck.lit, deck.litInk);
-    }
 
     /**
      * Under the deck look the window bar is an opaque slab in the bezel's tone instead of glass:
@@ -27237,8 +26566,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         feedDrawerShape();
         mDrawerShape.endRecord();
         refreshTerminalWindowBar();
-        // The page switcher key's number follows the current window.
-        refreshPageSwitcherKey();
         // The same funnel is where the autosave hears that the windows or their trees moved.
         scheduleArrangementAutosave();
     }
@@ -27391,7 +26718,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Settle.placeOwners");
         mTouchpad.syncDisplayTouchpad();
         applyPlaceSystemImeOwner();
-        applyExtraKeysPlaceEligibility();
         Trace.endSection();
         // One chrome pass at rest, for the two pieces of geometry that are the place's by design:
         // the terminal alone pads the dock down to a whole text row, and Home and the display can
@@ -27595,35 +26921,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } finally {
             Trace.endSection();
         }
-    }
-
-    /**
-     * The extra-keys row's height for the device's key rows and scale, whether or not the place on
-     * screen stands the row: the height the geometry pass gives it on a place that does
-     * (StackLayout#extraKeysRowPx). Before the pager's XML height is read, the applied one.
-     */
-    private int measuredExtraKeysRowPx() {
-        if (mTerminalToolbarDefaultHeight <= 0 || mProperties == null)
-            return appliedToolbarHeightPx();
-        // The bar's committed page owns the number: the rows of the page that has landed, the
-        // text input counting as one. Page 1's rows only while the bar has no pages yet.
-        int matrix = 0;
-        ExtraKeysBarView bar = getTerminalToolbarViewPager();
-        if (bar != null && bar.pageCount() > 0) {
-            matrix = bar.committedRows();
-        } else {
-            matrix = extraKeysPageOneRows();
-        }
-        float scale = bar != null && bar.pageCount() > 0 ? bar.committedScale() : extraKeysScale();
-        return AccessoryStackLayoutPolicy.computeTerminalToolbarHeightPx(
-            Math.round(mTerminalToolbarDefaultHeight), matrix, scale);
-    }
-
-    /** The extra-keys row's height as the last pass set it, 0 while the row is off. */
-    private int appliedToolbarHeightPx() {
-        ExtraKeysBarView pager = getTerminalToolbarViewPager();
-        ViewGroup.LayoutParams params = pager == null ? null : pager.getLayoutParams();
-        return params == null ? 0 : Math.max(0, params.height);
     }
 
     /** The room the stack last took from the content root; -1 until the first pass. */
@@ -28116,7 +27413,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public int cutoutInsetLeft() { return mLastDisplayCutoutInsetLeft; }
         @Override public int cutoutInsetRight() { return mLastDisplayCutoutInsetRight; }
-        @Override public float terminalToolbarDefaultHeight() { return mTerminalToolbarDefaultHeight; }
         @Override public int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics) {
             return TermuxActivity.calculateSuggestionBarMaxButtons(metrics);
         }
@@ -28330,7 +27626,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public com.termux.app.page.PageKind stackDressPage() { return TermuxActivity.this.stackDressPage(); }
         @Override public @Nullable com.termux.app.place.StackLayout.Result appliedStack() { return mAppliedStack; }
         @Override public void restyleStackForDress(boolean shapeDiffers) { TermuxActivity.this.restyleStackForDress(shapeDiffers); }
-        @Override public void applyExtraKeysPlaceEligibility() { TermuxActivity.this.applyExtraKeysPlaceEligibility(); }
         @Override public void setAppliedChromeVariant(@Nullable com.termux.app.place.LayoutVariant variant) { mAppliedChromeVariant = variant; }
         @Override public void syncChromeArrangement() { TermuxActivity.this.syncChromeArrangement(); }
         // ---- keyboard --------------------------------------------------------------
@@ -28353,8 +27648,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean displayWindowInFront() { return isDisplayWindowInFront(); }
         @Override public int imeLiftPx() { return mImeLiftPx; }
         @Override public boolean homeKeyboardAlwaysOn() { return isHomeKeyboardAlwaysOn(); }
-        @Override public int appliedToolbarHeightPx() { return TermuxActivity.this.appliedToolbarHeightPx(); }
-        @Override public int measuredExtraKeysRowPx() { return TermuxActivity.this.measuredExtraKeysRowPx(); }
         @Override public int appliedContentReservationPx() { return TermuxActivity.this.appliedContentReservationPx(); }
         @Override public int terminalRestFlushPaddingPx() { return mTerminalRestFlushPaddingPx; }
         @Override public void beginTravelHold() { TermuxActivity.this.beginTravelHold(); }
@@ -30028,7 +29321,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         settlePlaceChrome(page);
         if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
-        refreshExtraKeySet(true);
+        syncKeyTarget();
         noteTerminalPlaceMayBeVisible();
         Trace.beginSection("Wall.displayAttachment");
         try {
@@ -30177,8 +29470,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         bindPlaceBadge(sessions);
         com.termux.app.statusbar.StatusBarLensView lens = findViewById(R.id.terminal_status_lens);
         if (lens != null) {
-            // The row may have said what colour each place is before this view existed.
-            lens.setPlaceAccents(mPlaceAccents);
             // The icons are chips of the same kit as the badge beside them: same corner.
             lens.setChipRadiusPx(mStatusBar.resolveStatusIndicatorCornerRadiusPx(Math.round(dpToPx(20)),
                 isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS)));
@@ -30651,9 +29942,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void onWallPlacesChanged() {
         refreshPlaceBar();
-        reloadExtraKeysFromProperties();
-        mAppliedExtraKeysPlace = null;
-        applyExtraKeysPlaceEligibility();
     }
 
     /** The display window is wanted: its page and the server connection built, if they are not. */
@@ -30966,7 +30254,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncDisplayAttachment(@NonNull com.termux.app.page.PageKind page) {
         mSettledWallPage = page;
-        refreshExtraKeySet(true);
+        syncKeyTarget();
         if (page != com.termux.app.page.PageKind.DISPLAY) mDisplayPages.detachIfOwed();
     }
 
@@ -32595,45 +31883,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }, (FrameLayout) findViewById(R.id.page_switch_layer));
         // The dock's capsules dim while the bar slides (the dock strip's slice listens here).
         mPageBar.setSlidingListener(sliding -> mPageTicks.setDimmed(sliding));
-        mPageSwitchKey = new com.termux.app.wall.pageswitch.PageSwitchKeyOwner(mPageBar,
-            this::extraKeysPageTotal, this::extraKeysPageAt);
-        // Rows built before the switcher existed take the key's owner and glyph now.
-        for (int i = 0, n = extraKeysPageTotal(); i < n; i++) {
-            ExtraKeysPageView page = extraKeysPageAt(i);
-            if (page != null) page.setKeyTouchOwner(mPageSwitchKey);
-        }
-        refreshPageSwitcherKey();
-    }
-
-    /** The extra-keys bar's page switcher key: its touch, its hit area and its plain click. */
-    @Nullable private com.termux.app.wall.pageswitch.PageSwitchKeyOwner mPageSwitchKey;
-
-    /**
-     * Tells every key row that stands a page switcher key which page the wall is on, for the cap's
-     * glyph and number. Each page compares before it repaints; with no such key nothing is built.
-     */
-    private void refreshPageSwitcherKey() {
-        com.termux.app.wall.pageswitch.PageGlyphSource.Glyph glyph = null;
-        for (int i = 0, n = extraKeysPageTotal(); i < n; i++) {
-            ExtraKeysPageView page = extraKeysPageAt(i);
-            if (page == null || !page.hasPageSwitcherKey()) continue;
-            if (glyph == null) glyph = currentPageGlyph();
-            page.setPageSwitcherGlyph(glyph.kind, glyph.number);
-        }
-    }
-
-    /**
-     * The key's cap is built with this: the glyph of the page the wall is on, with that kind's
-     * number. Installed from onCreate, so a bar built at any time starts right.
-     */
-    private final com.termux.app.wall.pageswitch.PageGlyphSource.Provider mPageGlyphProvider =
-        this::currentPageGlyph;
-
-    @NonNull
-    private com.termux.app.wall.pageswitch.PageGlyphSource.Glyph currentPageGlyph() {
-        com.termux.app.wall.pageswitch.PageBarModel model = pageBarModel();
-        return new com.termux.app.wall.pageswitch.PageGlyphSource.Glyph(model.capKind(),
-            model.capNumber());
     }
 
     /** Gives Home's glyph row the pages the wall has now; called when a page settles or the list changes. */
@@ -32642,7 +31891,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWidgetPaneController.setPageBarEntry(mPageBar);
             mWidgetPaneController.setPageBar(pageBarModel());
         }
-        refreshPageSwitcherKey();
         mMarksLine.syncMarksLine();
     }
 
@@ -37394,7 +36642,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override
             public void sendKey(@androidx.annotation.NonNull com.termux.shared.termux.extrakeys.ExtraKeyButton key) {
-                TermuxTerminalExtraKeys keys = getTermuxTerminalExtraKeys(0);
+                TermuxTerminalExtraKeys keys = getTermuxTerminalExtraKeys();
                 if (keys != null && mControlBar != null) keys.onExtraKeyClick(mControlBar.view(), key);
             }
 
@@ -39558,7 +38806,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             adoptActivePane();
             // A floating terminal on Home took or gave back the focus: Dock keys light or dim.
             if (mControlBar != null) mControlBar.onKeyTargetMaybeChanged();
-            refreshExtraKeySet(true);
+            syncKeyTarget();
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();
             refreshTerminalWindowBar();
@@ -39607,7 +38855,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onHomeFloatsChanged() {
             onHomeFloatsChangedInActivity();
-            refreshExtraKeySet(true);
+            syncKeyTarget();
         }
 
         @Override public void onHostedFloatEnded(@NonNull com.termux.app.terminal.HostedOwner owner) {
@@ -39622,7 +38870,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull com.termux.app.terminal.TerminalFocus.Change change) {
             // The keyboard follows the owner's table (KeyboardOwner.eventFor), one cause at a
             // time; renders no longer move focus, so every release here has a cause.
-            refreshExtraKeySet(true);
+            syncKeyTarget();
             KeyboardOwner.Event event = KeyboardOwner.eventFor(change.cause);
             if (event == null) return;
             if (event == KeyboardOwner.Event.HOME_TERMINAL_TURNED_AWAY) {
@@ -39683,18 +38931,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mExtraKeyModifiers;
         }
 
-        @Override @Nullable public EditText toolbarTextInput() {
-            return findViewById(R.id.terminal_toolbar_text_input);
-        }
-
-        @Override public boolean hasTerminalToolbar() {
-            return getTerminalToolbarViewPager() != null;
-        }
-
-        @Override public boolean isTerminalViewSelected() {
-            return TermuxActivity.this.isTerminalViewSelected();
-        }
-
         @Override public void setRootViewLoggingEnabled(boolean enabled) {
             getTermuxActivityRootView().setIsRootViewLoggingEnabled(enabled);
         }
@@ -39705,10 +38941,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // recursion into itself rather than a call to the activity's own method.
             if (mode == null) TermuxActivity.this.hideTerminalModeHint();
             else TermuxActivity.this.showTerminalModeHint(mode);
-        }
-
-        @Override public void toggleTerminalToolbar() {
-            TermuxActivity.this.toggleTerminalToolbar();
         }
 
         @Override public void requestFlushDockGeometryUpdate() {
@@ -40363,12 +39595,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The run hears the open from the palette's own funnel
             // (setCommandPaletteInterceptorActive), whichever way it was asked for.
             getCommandPaletteController().toggle();
-        }
-
-        @Override public void showPageSwitcher() {
-            // The click that does not come through the key's touch: opened above the bar as a tap
-            // would, the page bar then staying open.
-            if (mPageSwitchKey != null) mPageSwitchKey.openAbove(getTerminalToolbarViewPager());
         }
 
         @Override public boolean toggleMouseMode() {
@@ -41155,7 +40381,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         R.id.apps_bar_viewpager,
         R.id.apps_bar_indicator_band,
         R.id.apps_bar_az_row,
-        R.id.terminal_toolbar_view_pager,
         R.id.inapp_keyboard_container
     };
 
@@ -41358,32 +40583,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.reload();
     }
 
-    /**
-     * The toolbar's text input page built and measured on a quiet main thread, once: a page change
-     * that shows the toolbar for the first time then lays out a page that already exists. Waits for
-     * the queue to go idle, as the drawer's warm-up does; if it never does, the first page change
-     * pays what it always paid.
-     */
-    private void scheduleToolbarTextInputWarmupWhenIdle() {
-        if (mToolbarTextInputWarmIdleHandler != null || !mIsVisible) return;
-        mToolbarTextInputWarmIdleHandler = () -> {
-            mToolbarTextInputWarmIdleHandler = null;
-            if (!mIsVisible || isFinishing()) return false;
-            ExtraKeysBarView pager = getTerminalToolbarViewPager();
-            TerminalToolbarPages pages = mTerminalToolbarPages;
-            if (pager == null || pages == null) return false;
-            // The size the pager gives its pages: its own once laid out, else the window's width
-            // at the toolbar's height.
-            int width = pager.getWidth() > 0 ? pager.getWidth()
-                : getWindow().getDecorView().getWidth();
-            int height = pager.getHeight() > 0 ? pager.getHeight()
-                : pager.getLayoutParams() != null ? pager.getLayoutParams().height : 0;
-            pages.prepareTextInputPage(pager, width, height);
-            return false;
-        };
-        Looper.myQueue().addIdleHandler(mToolbarTextInputWarmIdleHandler);
-    }
-
     private void unregisterPackageChangeReceiver() {
         if (!mPackageChangeReceiverRegistered)
             return;
@@ -41510,10 +40709,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void reloadActivityStyling(boolean recreateActivity) {
         if (mProperties != null) {
             reloadProperties();
-            // Every page, not just the first: the editor in Settings may have added or emptied
-            // a page, and the pager only learns that from a rebuild.
-            reloadExtraKeysFromProperties();
-            applyExtraKeysBarRowMetrics();
             // Update NightMode.APP_NIGHT_MODE
             TermuxThemeUtils.setAppNightMode(effectiveNightMode());
         }
@@ -41636,80 +40831,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The key set owner follows the place. */
-    private void refreshExtraKeySet(boolean allowMotion) {
-        mExtraKeySetController.refresh(allowMotion);
-    }
+    /** Where the Dock's keys went when last looked: the place, or a Home float's terminal. */
+    @Nullable private com.termux.app.page.PageKind mKeyTarget;
 
-    /** What the key set owner reads from and tells the activity. */
-    private final class ExtraKeySetHost implements com.termux.app.terminal.io.ExtraKeySetController.Host {
-        @NonNull @Override public com.termux.app.page.PageKind settledPlace() {
-            return settledWallPage();
-        }
-
-        @Override public boolean homeFloatFocused() {
-            return mPaneController != null && mPaneController.focusedHomeFloat() != null;
-        }
-
-        @Override public boolean homeFloatIsDisplay() {
-            return false;
-        }
-
-        @Nullable @Override public String rawLine(@NonNull String key) {
-            return mProperties == null ? null : mProperties.getPropertyValue(key, null, true);
-        }
-
-        @Override public int longestRow(@NonNull String value) {
-            int longest = 0;
-            for (java.util.List<com.termux.app.terminal.io.ExtraKeysLayoutModel.Key> row
-                    : com.termux.app.terminal.io.ExtraKeysLayoutModel.parse(
-                        com.termux.app.terminal.io.ExtraKeysDefaultRow.forWall(value, availableWallPages())).rows()) {
-                longest = Math.max(longest, row.size());
-            }
-            return longest;
-        }
-
-        @Nullable @Override public com.termux.shared.termux.extrakeys.ExtraKeysInfo parsePage(
-                @NonNull String value, @NonNull String fallback, int page) {
-            return TermuxTerminalExtraKeys.parsePage(TermuxActivity.this, value, page, fallback);
-        }
-
-        @Nullable @Override public ExtraKeysBarView bar() {
-            return getTerminalToolbarViewPager();
-        }
-
-        @Nullable @Override public ExtraKeysPageView edgePage() {
-            ExtraKeysPageView keys = mExtraKeysColumnPage;
-            View host = findViewById(R.id.place_extra_keys_host);
-            // Hidden or not, a standing page takes the new keys, so it is right when it shows
-            // again; it only morphs while shown (morphTo swaps otherwise).
-            return keys != null && host != null && keys.getParent() == host ? keys : null;
-        }
-
-        @Override public boolean barShown() {
-            ExtraKeysBarView bar = getTerminalToolbarViewPager();
-            return bar != null && bar.getVisibility() == View.VISIBLE && bar.isShown()
-                && bar.getWidth() > 0;
-        }
-
-        @NonNull @Override public ExtraKeyModifiers modifiers() {
-            return mExtraKeyModifiers;
-        }
-
-        @Override public void onEdgeKeysChanged() {
-            ExtraKeysPageView keys = edgePage();
-            View host = findViewById(R.id.place_extra_keys_host);
-            if (keys == null || !(host instanceof FrameLayout) || mExtraKeysHostEdge == null) return;
-            int thicknessPx = extraKeysColumnKeysWidthPx();
-            if (mExtraKeysHostEdge.isOnSide()) {
-                sizeExtraKeysColumnKeys((FrameLayout) host, keys, thicknessPx);
-            } else {
-                ViewGroup.LayoutParams hostParams = host.getLayoutParams();
-                if (hostParams != null && hostParams.height != thicknessPx) {
-                    hostParams.height = thicknessPx;
-                    host.setLayoutParams(hostParams);
-                }
-            }
-        }
+    /**
+     * Drops a CTRL or ALT armed on the Dock once its keys go somewhere else: another place, or on
+     * Home a floating terminal taking or giving back the focus. The first look only notes it.
+     */
+    private void syncKeyTarget() {
+        com.termux.app.page.PageKind place = settledWallPage();
+        if (place == null) place = com.termux.app.page.PageKind.TERMINAL;
+        boolean homeFloat = place == com.termux.app.page.PageKind.HOME && mPaneController != null
+            && mPaneController.focusedHomeFloat() != null;
+        com.termux.app.page.PageKind target = homeFloat ? com.termux.app.page.PageKind.TERMINAL : place;
+        if (mKeyTarget != null && target != mKeyTarget) mExtraKeyModifiers.clear();
+        mKeyTarget = target;
     }
 }

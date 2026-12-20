@@ -205,9 +205,6 @@ public final class CrossingController {
         /** The stack dressed again for the half it now stands in. */
         void restyleStackForDress(boolean shapeDiffers);
 
-        /** The extra keys row restated for the place on screen, where it changed. */
-        void applyExtraKeysPlaceEligibility();
-
         /** The layout variant last applied to the chrome; set to null to apply the next again. */
         void setAppliedChromeVariant(@Nullable com.termux.app.place.LayoutVariant variant);
 
@@ -260,12 +257,6 @@ public final class CrossingController {
         default boolean homeKeyboardAlwaysOn() {
             return false;
         }
-
-        /** The toolbar's height as applied. */
-        int appliedToolbarHeightPx();
-
-        /** The extra keys row's height for the device's rows and scale. */
-        int measuredExtraKeysRowPx();
 
         /** The room the content is reserved as applied. */
         int appliedContentReservationPx();
@@ -469,10 +460,6 @@ public final class CrossingController {
         // Across the seam the dock's rows and the status bar are the halves' own: the stack is
         // given the other half's rows where none of them shows, and their reveal is the seam's.
         float dockReveal = syncSeamTravel(seam);
-        // The key rows the stack stands are drawn for the half it wears, from the frame it stands
-        // them: a toolbar brought up rises live, not dead until the settle. A comparison per frame;
-        // the rows are restated only on the frame the dress changes.
-        mHost.applyExtraKeysPlaceEligibility();
         Trace.beginSection("Travel.stack");
         int keyboardPx = mHost.travelKeyboardLaidOutPx();
         int dockPx = travelDockLaidOutPx(keyboardPx);
@@ -953,7 +940,6 @@ public final class CrossingController {
             new com.termux.app.place.StackLayout.RestInput(rests, homePage);
         in.toolbarShown = home.dockShown();
         in.extraKeysRowEnabled = home.extraKeysRowShown();
-        in.toolbarHeightPx = mHost.appliedToolbarHeightPx();
         in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
@@ -1098,8 +1084,8 @@ public final class CrossingController {
             mHost.dockSnapshot(mHost.arrangement().layout(), mHost.stackDressPage());
         com.termux.app.place.StackLayout.RestInput in =
             new com.termux.app.place.StackLayout.RestInput(snapshot, side)
-                .ownRows(mHost.restRowsLayout(side, keyboardShown, snapshot.half(side).layout),
-                    mHost.measuredExtraKeysRowPx());
+                // No key row is drawn: its band is empty.
+                .ownRows(mHost.restRowsLayout(side, keyboardShown, snapshot.half(side).layout), 0);
         in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
