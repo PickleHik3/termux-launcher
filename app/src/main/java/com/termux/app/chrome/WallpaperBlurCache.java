@@ -41,7 +41,7 @@ import java.util.function.LongSupplier;
  * they never cut a copy. The frame rect ({@link #frameRectRef()}) says which screen rect a frame
  * stands for, whatever its pixel size.</p>
  */
-public final class WallpaperBlurCache implements CompositionSink {
+public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Source {
 
     /** Everything the cache needs from the outside world: the wallpaper, and who is using a frame. */
     public interface Source {
@@ -867,10 +867,41 @@ public final class WallpaperBlurCache implements CompositionSink {
     @NonNull private final Bitmap[] mGlideFrame = new Bitmap[MAX_CACHED_WALLPAPER_BLUR_RADII];
     @NonNull private final float[] mGlideAt = new float[MAX_CACHED_WALLPAPER_BLUR_RADII];
 
+    /** Moves when a slide sets out or its glides end; stored surfaces look their radius up again. */
+    private int mGlideGeneration;
+
     @Override
     public void glide(long now) {
+        if (!mGliding) mGlideGeneration++;
         mGliding = true;
         mGlideNow = now;
+        // A still surface is not redrawn by layers moving under it: the stored glass asks again.
+        FrameGlide.moved();
+    }
+
+    @Override
+    public int glideGeneration() {
+        return mGlideGeneration;
+    }
+
+    @Override
+    public boolean glides() {
+        return mGliding || mGlideCount > 0;
+    }
+
+    /**
+     * The radius whose frame {@link #peek} serves is {@code frame}, or -1: where a stored surface
+     * showing {@code frame} glides from. Looked up once per slide per surface.
+     */
+    @Override
+    public int radiusServing(@NonNull Bitmap frame) {
+        for (int radius : mComposed.keySet()) {
+            if (peek(radius) == frame) return radius;
+        }
+        for (int radius : mByRadius.keySet()) {
+            if (peek(radius) == frame) return radius;
+        }
+        return -1;
     }
 
     /**
@@ -1021,8 +1052,13 @@ public final class WallpaperBlurCache implements CompositionSink {
     }
 
     private void dropGlides() {
+        boolean had = mGliding || mGlideCount > 0;
         mGliding = false;
         while (mGlideCount > 0) dropGlide(mGlideCount - 1);
+        if (had) {
+            mGlideGeneration++;
+            FrameGlide.moved();
+        }
     }
 
     @Override
@@ -1337,6 +1373,7 @@ public final class WallpaperBlurCache implements CompositionSink {
     public void wantComposition(long key, @Nullable Composer composer) {
         if (key == LayeredGlassFrame.FLAT) composer = null;
         // At rest: a glide toward this rest stays up until its frame is served (glideFrame).
+        if (mGliding) FrameGlide.moved();
         mGliding = false;
         boolean changed = key != mWantKey || composer != mComposer;
         boolean wasHeld = mCompositionHeld;

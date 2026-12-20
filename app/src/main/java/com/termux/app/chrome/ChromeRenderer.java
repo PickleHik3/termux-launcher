@@ -589,6 +589,8 @@ public final class ChromeRenderer {
                 .budget(WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES), blurWorker,
             blurWorker == null ? null : mHandler::post,
             blurWorker == null ? null : this::onBlurFrameReady);
+        // Stored glass glides with a slide as live glass does: both read this cache's glides.
+        FrameGlide.setSource(mBlurCache);
         // A Layered photo's glass keeps each Home page's frame for a return, as many pages as the
         // phone's memory tier affords (ADR 0065): a return then costs no re-cut.
         mBlurCache.setPagesKept(layeredPagesKept(
