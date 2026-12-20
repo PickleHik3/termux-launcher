@@ -62,6 +62,23 @@ public final class ShaderInputs {
     @NonNull private final Calendar mCalendar = Calendar.getInstance();
     private long mDateAtMs = NONE;
 
+    /**
+     * The knobs as the shader sees them, after the Look has set the colours: Intensity, the own
+     * knobs' values (each held to its range, its declared default when unset) and, when the user
+     * picked their own, the three colours. The live layer and the still both call this, so the
+     * phone's wallpaper shows the scene as the launcher does.
+     */
+    public void applyKnobs(@NonNull ShaderKnobs knobs, @NonNull java.util.List<ShaderParams.Param> declared) {
+        intensity = knobs.intensity;
+        for (int i = 0; i < params.length; i++) {
+            ShaderParams.Param p = i < declared.size() ? declared.get(i) : null;
+            params[i] = p == null ? 0f : p.clamp(knobs.param(p.name, p.def));
+        }
+        if (!knobs.followsLook()) {
+            for (int c = 0; c < 3; c++) setColor(c, knobs.color(c));
+        }
+    }
+
     /** Steps the clock to {@code nowMs} at full rate; returns the step in seconds. */
     public float advance(long nowMs) {
         return advance(nowMs, 1f);

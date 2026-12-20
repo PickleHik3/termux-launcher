@@ -823,7 +823,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 goIdle();
                 // A wake or Keep moving set during this frame found the flag still up and posted
                 // nothing: they are looked at again like a touch record.
-                if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()) start();
+                if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()
+                || mKnobsGen != mSeenKnobsGen) {
+                start();
+            }
             }
         }
 
@@ -941,17 +944,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 photo == null ? 0 : photo.height(), mSurfaceW, mSurfaceH);
             mIn.keyboard = mKeyboard;
             mIn.dark = mDark ? 1f : 0f;
-            ShaderKnobs knobs = mKnobs;
-            boolean look = knobs.followsLook();
-            mIn.setColor(0, look ? mAccent : knobs.color(0));
-            mIn.setColor(1, look ? mSurface : knobs.color(1));
-            mIn.setColor(2, look ? mOnSurface : knobs.color(2));
-            mIn.intensity = knobs.intensity;
-            java.util.List<ShaderParams.Param> params = mParams;
-            for (int i = 0; i < mIn.params.length; i++) {
-                ShaderParams.Param p = i < params.size() ? params.get(i) : null;
-                mIn.params[i] = p == null ? 0f : p.clamp(knobs.param(p.name, p.def));
-            }
+            mIn.setColor(0, mAccent);
+            mIn.setColor(1, mSurface);
+            mIn.setColor(2, mOnSurface);
+            mIn.applyKnobs(mKnobs, mParams);
         }
 
         /** The heavy-frame rule and the pending marker, after a frame the shader drew. */

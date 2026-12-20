@@ -128,8 +128,8 @@ public final class ShaderKnobs {
 
     /** Writes the fields that differ from the defaults into {@code o}. */
     public void write(@NonNull JSONObject o) throws JSONException {
-        if (speed != SPEED_DEFAULT) o.put("speed", (double) speed);
-        if (intensity != INTENSITY_DEFAULT) o.put("intensity", (double) intensity);
+        if (speed != SPEED_DEFAULT) o.put("speed", json(speed));
+        if (intensity != INTENSITY_DEFAULT) o.put("intensity", json(intensity));
         if (mColors != null) {
             JSONArray a = new JSONArray();
             for (int c : mColors) a.put(hex(c));
@@ -137,9 +137,14 @@ public final class ShaderKnobs {
         }
         if (!params.isEmpty()) {
             JSONObject p = new JSONObject();
-            for (Map.Entry<String, Float> e : params.entrySet()) p.put(e.getKey(), (double) e.getValue());
+            for (Map.Entry<String, Float> e : params.entrySet()) p.put(e.getKey(), json(e.getValue()));
             o.put("params", p);
         }
+    }
+
+    /** A float as JSON writes it short: 1.6, not 1.600000023841858. */
+    private static double json(float v) {
+        return Double.parseDouble(Float.toString(v));
     }
 
     /** {@code #rrggbb}. */
