@@ -565,14 +565,16 @@ public final class LayeredPhotoWallpaper {
     /** What stands behind the subject as the worker composes it, and the picture of it glass has; null once let go. */
     @Nullable private volatile BehindScene mComposeBehind;
     @Nullable private volatile Picture mComposePicture;
-    /** Draws the held pictures and the widget behind onto glass's capture, on the blur worker. Made once. */
-    @NonNull private final WallpaperBlurCache.Composer mComposer = (frame, frameRect, key) -> {
+    /** Holds the subject glass's composed frames are drawn with, prepared once per wallpaper. */
+    @NonNull private final LayeredFrameComposer mFrameComposer = new LayeredFrameComposer();
+    /** Draws the held pictures and the widget behind over glass's photo, on the blur worker. Made once. */
+    @NonNull private final WallpaperBlurCache.Composer mComposer = (photo, frameRect, key) -> {
         LayeredPhotoPictures pictures = mComposePictures;
         BehindScene scene = LayeredGlassFrame.hasBehind(key) ? mComposeBehind : null;
         Picture picture = scene == null ? null : mComposePicture;
-        RectF box = picture == null ? null : behindBoxIn(scene, frame);
+        RectF box = picture == null ? null : behindBoxIn(scene, photo.width(), photo.height());
         if (pictures == null && box == null) return null;
-        return LayeredFrameComposer.compose(frame, frameRect, pictures, box == null ? null : picture, box, key);
+        return mFrameComposer.drawing(photo, frameRect, pictures, box == null ? null : picture, box, key);
     };
 
     // ---- The widget behind the subject (ADR 0064): main thread ----
@@ -636,11 +638,11 @@ public final class LayeredPhotoWallpaper {
 
     /** Worker: the widget's box in a composed frame of {@code frame}'s size; null when it has none. */
     @Nullable
-    private static RectF behindBoxIn(@NonNull BehindScene scene, @NonNull Bitmap frame) {
+    private static RectF behindBoxIn(@NonNull BehindScene scene, int frameWidth, int frameHeight) {
         if (scene.frameWidth <= 0 || scene.frameHeight <= 0) return null;
         float[] box = new float[BehindBox.BOX_SIZE];
-        scene.boxInto(0f, 0f, (float) frame.getWidth() / scene.frameWidth,
-            (float) frame.getHeight() / scene.frameHeight, box);
+        scene.boxInto(0f, 0f, (float) frameWidth / scene.frameWidth,
+            (float) frameHeight / scene.frameHeight, box);
         RectF out = new RectF(box[BehindBox.LEFT], box[BehindBox.TOP], box[BehindBox.RIGHT], box[BehindBox.BOTTOM]);
         return out.isEmpty() ? null : out;
     }
@@ -804,7 +806,7 @@ public final class LayeredPhotoWallpaper {
             tryEntrance();
             return;
         }
-        mComposePictures = null;
+        letComposedFramesGo();
         if (!mStore.offer(load.pictures)) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
                 + (behind != null ? "with its widget on top: " : "plain: ") + "over budget");
@@ -841,7 +843,7 @@ public final class LayeredPhotoWallpaper {
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
-        mComposePictures = null;
+        letComposedFramesGo();
         boolean hadBehind = mBehind != null;
         mBehind = null;
         mPreviewScene = null;
@@ -1223,7 +1225,7 @@ public final class LayeredPhotoWallpaper {
         // The view lets the live matte go with the pictures it stood over.
         mLive = null;
         setDrawnFront(front);
-        mComposePictures = null;
+        letComposedFramesGo();
         if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;
         // Every view lets go of the old pictures before their pixels go.
         mListener.onPicturesChanged();
@@ -1914,6 +1916,27 @@ public final class LayeredPhotoWallpaper {
         mToldKey = key;
         CompositionSink sink = host.glassFrame();
         if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
+    }
+
+    /**
+     * The subject's pictures are let go or replaced: the subject prepared from them goes, and
+     * glass lets every frame it cut with them go.
+     */
+    private void letComposedFramesGo() {
+        mComposePictures = null;
+        mFrameComposer.forget();
+        GlassHost host = mGlass;
+        CompositionSink sink = host == null ? null : host.glassFrame();
+        if (sink != null) sink.layersChanged();
+    }
+
+    /**
+     * A memory step: the subject prepared for cutting glass's frames goes; the next cut makes it
+     * again.
+     */
+    @MainThread
+    public void trimMemory() {
+        mFrameComposer.forget();
     }
 
     /** Glass goes back to the photo's frames; nothing when it already samples them. */

@@ -44,9 +44,9 @@ public class WallpaperBlurCacheComposedTest {
     private View wallpaperFrame;
     private final List<Long> composedKeys = new ArrayList<>();
     private boolean composerFails;
-    private final WallpaperBlurCache.Composer composer = (frame, frameRect, key) -> {
+    private final WallpaperBlurCache.Composer composer = (photo, frameRect, key) -> {
         composedKeys.add(key);
-        return composerFails ? null : frame;
+        return composerFails ? null : photo;
     };
 
     @Before
@@ -188,8 +188,157 @@ public class WallpaperBlurCacheComposedTest {
 
         assertEquals(before + 1, passes);
         assertSame(photo, cache.obtain(12, wallpaperFrame));
-        assertEquals(0, cache.composedCount());
+        assertEquals("kept for a return to page two", 1, cache.composedCount());
+        assertEquals(LayeredGlassFrame.FLAT, cache.composedKeyOf(12));
         assertTrue(cache.isCrossfadedRadius(12));
+    }
+
+    /** Rests at {@code key}, lets any re-cut land, and returns what radius 12 serves. */
+    private Bitmap restOn(long key) {
+        cache.holdComposition();
+        cache.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        return cache.obtain(12, wallpaperFrame);
+    }
+
+    @Test
+    public void aReturnToAPageCutBeforeServesItsFrameWithNoRecut() {
+        cache.setPagesKept(2);
+        Bitmap photo = flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        assertNotSame(two, three);
+        assertSame(photo, restOn(LayeredGlassFrame.FLAT));
+        int captures = cache.composedCapturesBegun();
+
+        assertSame("page two's frame, at once", two, restOn(PAGE_TWO));
+        assertSame(three, restOn(PAGE_THREE));
+        assertEquals("no capture, no compose", captures, cache.composedCapturesBegun());
+        assertTrue("eased in as a re-cut is", cache.isCrossfadedRadius(12));
+    }
+
+    @Test
+    public void aDrawnPhotoIsComposedOnceForEveryRadiusAndGivenBackOnceTheLastCutIsDone() {
+        source.borrowing = true;
+        source.drawable = true;
+        flat(12);
+        flat(24);
+        int returned = source.loansReturned;
+        int out = source.loansOut;
+
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        cache.obtain(24, wallpaperFrame);
+        assertEquals("one capture for both radii", out + 1, source.loansOut);
+        assertEquals(2, worker.size());
+        worker.poll().run();
+        assertEquals("still drawn by the second cut", out + 1, source.loansOut);
+        worker.poll().run();
+
+        assertEquals("one composition for both radii", 1, composedKeys.size());
+        assertEquals(out, source.loansOut);
+        assertEquals("given back once", returned + 1, source.loansReturned);
+        cache.clear();
+        assertEquals(returned + 1, source.loansReturned);
+    }
+
+    @Test
+    public void aPhotoAbandonedWhileACutDrawsItIsGivenBackOnlyOnceThatCutIsDone() {
+        source.borrowing = true;
+        source.drawable = true;
+        flat(12);
+        int out = source.loansOut;
+        int[] outWhileDrawing = {-1};
+        WallpaperBlurCache.Composer abandoning = (photo, frameRect, key) -> {
+            // The activity goes while the cut draws: its worker is shut down.
+            cache.abandonQueuedJobs();
+            outWhileDrawing[0] = source.loansOut;
+            return photo;
+        };
+        cache.wantComposition(PAGE_TWO, abandoning);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+
+        assertEquals("the picture stays lent while the cut draws it", out + 1, outWhileDrawing[0]);
+        assertEquals(out, source.loansOut);
+    }
+
+    @Test
+    public void aNewSubjectLetsEveryFrameCutWithTheOldOneGo() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        int captures = cache.composedCapturesBegun();
+
+        cache.layersChanged();
+        assertSame("the frame on screen stays up until its re-cut lands", three,
+            cache.obtain(12, wallpaperFrame));
+        runWorker();
+        Bitmap recut = cache.obtain(12, wallpaperFrame);
+        assertNotSame(three, recut);
+        assertEquals(captures + 1, cache.composedCapturesBegun());
+
+        Bitmap back = restOn(PAGE_TWO);
+        assertNotSame("page two is cut again, with the new subject", two, back);
+        assertEquals(captures + 2, cache.composedCapturesBegun());
+    }
+
+    @Test
+    public void aPageLeftBeforeItsNewSubjectLandedIsCutAgainOnTheReturn() {
+        cache.setPagesKept(2);
+        Bitmap photo = flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        int captures = cache.composedCapturesBegun();
+
+        // The subject changes on page two; the row goes back to page one before the re-cut lands.
+        cache.layersChanged();
+        assertSame(photo, restOn(LayeredGlassFrame.FLAT));
+        Bitmap back = restOn(PAGE_TWO);
+
+        assertNotSame("not the old subject's frame", two, back);
+        assertEquals(captures + 1, cache.composedCapturesBegun());
+    }
+
+    @Test
+    public void aPhoneThatKeepsOnePageCutsAPageAgainOnEveryReturn() {
+        flat(12);
+        restOn(PAGE_TWO);
+        restOn(PAGE_THREE);
+        int captures = cache.composedCapturesBegun();
+
+        restOn(PAGE_TWO);
+
+        assertEquals(captures + 1, cache.composedCapturesBegun());
+        assertEquals(1, cache.composedCount());
+    }
+
+    @Test
+    public void aNewPictureOfTheWidgetBehindReplacesTheOldOneAtThatRest() {
+        cache.setPagesKept(4);
+        flat(12);
+        long minuteOne = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 1);
+        long minuteTwo = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 2);
+        restOn(minuteOne);
+        Bitmap fresh = restOn(minuteTwo);
+
+        assertEquals("the older picture is never wanted again", 1, cache.composedCount());
+        assertSame(fresh, cache.obtain(12, wallpaperFrame));
+    }
+
+    @Test
+    public void aMemoryStepLetsTheKeptPagesGoButNotTheOneOnScreen() {
+        cache.setPagesKept(4);
+        flat(12);
+        restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        assertEquals(2, cache.composedCount());
+
+        assertEquals(1, cache.dropRestsNotServed());
+
+        assertEquals(1, cache.composedCount());
+        assertSame(three, cache.obtain(12, wallpaperFrame));
     }
 
     @Test

@@ -91,6 +91,21 @@ public final class WallpaperBlurCache implements CompositionSink {
                                    int frameTint, boolean hardware);
 
         /**
+         * {@link #bakeFrame} for a frame that is drawn ({@link FrameDrawing}). By default it is
+         * drawn into a bitmap of its size first; the frame bake draws it straight into its GPU
+         * pass. Null for a bake that failed or a drawing that can no longer be drawn.
+         */
+        @Nullable
+        default Bitmap bakeDrawing(@NonNull FrameDrawing drawing, int blurRadiusDp, int vibrancy,
+                                   int frameTint, boolean hardware) {
+            Bitmap drawn = drawnInSoftware(drawing);
+            if (drawn == null) return null;
+            Bitmap baked = bakeFrame(drawn, blurRadiusDp, vibrancy, frameTint, hardware);
+            if (baked != drawn) drawn.recycle();
+            return baked;
+        }
+
+        /**
          * True while some view still draws this exact bitmap. Only a capture that was never handed
          * out as a frame is ever recycled, and this is asked first all the same: recycling a
          * bitmap a view holds crashes its next draw.
@@ -153,6 +168,11 @@ public final class WallpaperBlurCache implements CompositionSink {
         @Nullable final Bitmap ready;
         @Nullable final Callable<Bitmap> decode;
         /**
+         * The same picture as a drawing, for a frame drawn straight into the bake (a Layered
+         * photo's composed frame) with no full-size capture; null when the source has none.
+         */
+        @Nullable final FrameDrawing drawing;
+        /**
          * Run exactly once when the decode no longer needs what it reads: after it ran (on the
          * thread that ran it), or, when it never will - the capture was dropped before any job
          * read it, its job was rejected, or the worker was shut down with the job still queued -
@@ -161,24 +181,75 @@ public final class WallpaperBlurCache implements CompositionSink {
         @Nullable final Runnable release;
 
         private FrameCapture(@Nullable Bitmap ready, @Nullable Callable<Bitmap> decode,
-                             @Nullable Runnable release) {
+                             @Nullable FrameDrawing drawing, @Nullable Runnable release) {
             this.ready = ready;
             this.decode = decode;
+            this.drawing = drawing;
             this.release = release;
         }
 
         public static FrameCapture ready(@NonNull Bitmap bitmap) {
-            return new FrameCapture(bitmap, null, null);
+            return new FrameCapture(bitmap, null, null, null);
         }
 
         public static FrameCapture deferred(@NonNull Callable<Bitmap> decode) {
-            return new FrameCapture(null, decode, null);
+            return new FrameCapture(null, decode, null, null);
         }
 
         /** A deferred decode that borrows something; {@code release} gives it back (see {@link #release}). */
         public static FrameCapture deferred(@NonNull Callable<Bitmap> decode,
                                             @NonNull Runnable release) {
-            return new FrameCapture(null, decode, release);
+            return new FrameCapture(null, decode, null, release);
+        }
+
+        /**
+         * A deferred decode that can also be drawn ({@code drawing}, reading what {@code decode}
+         * does); {@code release} gives back what both borrow, once neither is read any more.
+         */
+        public static FrameCapture drawable(@NonNull Callable<Bitmap> decode,
+                                            @NonNull FrameDrawing drawing,
+                                            @NonNull Runnable release) {
+            return new FrameCapture(null, decode, drawing, release);
+        }
+    }
+
+    /**
+     * A frame drawn rather than decoded: what a capture of {@link #width()} x {@link #height()}
+     * pixels would hold, drawn onto any canvas at that size. The frame bake draws it straight into
+     * its GPU pass, so no full-size bitmap is made. Any thread.
+     */
+    public interface FrameDrawing {
+        int width();
+
+        int height();
+
+        /**
+         * Runs {@code body} while everything the drawing reads stays alive (a lock its owner
+         * recycles under); false, with {@code body} not run, when it can no longer be drawn.
+         */
+        boolean whileHeld(@NonNull Runnable body);
+
+        /** Draws the frame, its origin at the canvas's; only inside {@link #whileHeld}. */
+        void draw(@NonNull android.graphics.Canvas canvas);
+
+        /** {@code bitmap} as a drawing: drawn as it is while it is not recycled. */
+        @NonNull
+        static FrameDrawing of(@NonNull Bitmap bitmap) {
+            return new FrameDrawing() {
+                @Override public int width() { return bitmap.getWidth(); }
+
+                @Override public int height() { return bitmap.getHeight(); }
+
+                @Override public boolean whileHeld(@NonNull Runnable body) {
+                    if (bitmap.isRecycled()) return false;
+                    body.run();
+                    return true;
+                }
+
+                @Override public void draw(@NonNull android.graphics.Canvas canvas) {
+                    canvas.drawBitmap(bitmap, 0f, 0f, null);
+                }
+            };
         }
     }
 
@@ -193,11 +264,11 @@ public final class WallpaperBlurCache implements CompositionSink {
      */
     public interface Composer {
         /**
-         * Worker thread. {@code frame} is a fresh, unblurred capture of {@code frameRect} that the
-         * caller owns: draw into it and return it, or return another bitmap (the caller then lets
-         * {@code frame} go), or null when the layers cannot be drawn (glass keeps its frame).
+         * Worker thread. The layers parted as {@code key} says over {@code photo}, the photo's
+         * capture of {@code frameRect} as a drawing; null when they cannot be drawn (glass keeps
+         * its frame). Asked once per rest, whatever the radii.
          */
-        @Nullable Bitmap compose(@NonNull Bitmap frame, @NonNull Rect frameRect, long key);
+        @Nullable FrameDrawing compose(@NonNull FrameDrawing photo, @NonNull Rect frameRect, long key);
     }
 
     /**
@@ -338,14 +409,21 @@ public final class WallpaperBlurCache implements CompositionSink {
     /** True from the row's first move until it rests again: glass keeps the frame it has. */
     private boolean mCompositionHeld;
     /**
-     * Composed frames by radius, beside the photo's own in {@link #mByRadius}, and the key each
-     * was cut for. Radius 0 is never composed: it is the photo the wallpaper's view draws its
-     * layers from. Counted against the byte budget with the photo's frames.
+     * Composed frames by radius, beside the photo's own in {@link #mByRadius}, each radius's by
+     * the rest key it was cut for, least recently served first: a page cut once is served again
+     * on a return without a re-cut, up to {@link #mPagesKept} rests a radius. Radius 0 is never
+     * composed: it is the photo the wallpaper's view draws its layers from. Counted against the
+     * byte budget with the photo's frames, and the ones not on screen go first.
      */
-    @NonNull private final Map<Integer, Bitmap> mComposed = new HashMap<>();
+    @NonNull private final Map<Integer, java.util.LinkedHashMap<Long, Bitmap>> mComposed = new HashMap<>();
+    /** The rest key each radius serves its composed frame for now; absent while it serves the photo's. */
     @NonNull private final Map<Integer, Long> mComposedKeys = new HashMap<>();
+    /** How many rests' composed frames a radius keeps: the phone's memory tier's (ADR 0065). */
+    private int mPagesKept = 1;
     /** Radii a re-cut job is out for, for the current {@link #mComposedGeneration}. */
     @NonNull private final Set<Integer> mComposedPending = new HashSet<>();
+    /** Radii whose served composed frame was cut from layers since changed: shown until re-cut. */
+    @NonNull private final Set<Integer> mStaleComposed = new HashSet<>();
     /**
      * Bumped by every move, every new wanted key and every clear: a re-cut from an older one is
      * skipped before it decodes, or dropped when it lands. Read by the worker.
@@ -386,7 +464,19 @@ public final class WallpaperBlurCache implements CompositionSink {
         boolean handedOut;
         private volatile boolean mResolved;
         @Nullable private volatile Bitmap mBitmap;
-        /** 0 untouched, 1 a job began reading it, 2 abandoned before any did. */
+        /** The composed drawing for this capture's rest, made once; see {@link #composed}. */
+        @Nullable private FrameDrawing mComposed;
+        private boolean mComposeTried;
+        /** Guards {@link #mDrawers} and the read state's moves out of 0 and 3. Never held long. */
+        @NonNull private final Object mLoanLock = new Object();
+        /** Jobs between {@link #beginDraw} and {@link #endDraw}. */
+        private int mDrawers;
+        /** Abandoned while jobs drew: the last of them gives back what is borrowed. */
+        private boolean mGiveBackAfterDraw;
+        /**
+         * 0 untouched, 1 a job began reading it (decoded), 2 abandoned before any did, 3 jobs
+         * draw it: what it borrows is given back only when it is abandoned.
+         */
         @NonNull private final java.util.concurrent.atomic.AtomicInteger mReadState =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -439,11 +529,81 @@ public final class WallpaperBlurCache implements CompositionSink {
         }
 
         /**
+         * The photo as a drawing: the source's own when it has one (nothing decoded; what it
+         * borrows stays borrowed until the capture is abandoned), else the decoded pixels.
+         */
+        @Nullable
+        synchronized FrameDrawing resolveDrawing() {
+            FrameDrawing drawing = mSource.drawing;
+            if (drawing == null || mResolved) {
+                Bitmap bitmap = resolve();
+                return bitmap == null || bitmap.isRecycled() ? null : FrameDrawing.of(bitmap);
+            }
+            synchronized (mLoanLock) {
+                if (mReadState.compareAndSet(0, 3) || mReadState.get() == 3) return drawing;
+            }
+            return null;
+        }
+
+        /**
+         * A job begins reading it; until its {@link #endDraw}, what the capture borrows is not
+         * given back, even when the capture is abandoned meanwhile. Any thread.
+         */
+        void beginDraw() {
+            synchronized (mLoanLock) {
+                mDrawers++;
+            }
+        }
+
+        /** True once abandoned: what it borrows is given back, or will be by the last job drawing. */
+        boolean abandoned() {
+            return mReadState.get() == 2;
+        }
+
+        /** The job is done reading it: gives back what it borrows if it was abandoned meanwhile. */
+        void endDraw() {
+            boolean giveBack;
+            synchronized (mLoanLock) {
+                mDrawers--;
+                giveBack = mDrawers == 0 && mGiveBackAfterDraw;
+                if (giveBack) mGiveBackAfterDraw = false;
+            }
+            if (giveBack) giveBackSource();
+        }
+
+        /**
+         * The layers parted as {@code key} says over this capture's photo, composed once for
+         * every radius cut from it; null when they cannot be drawn.
+         */
+        @Nullable
+        synchronized FrameDrawing composed(@NonNull Composer composer, @NonNull Rect frameRect, long key) {
+            if (mComposeTried) return mComposed;
+            mComposeTried = true;
+            FrameDrawing photo = resolveDrawing();
+            if (photo == null) return null;
+            try {
+                mComposed = composer.compose(photo, frameRect, key);
+            } catch (RuntimeException | OutOfMemoryError failed) {
+                mComposed = null;
+            }
+            return mComposed;
+        }
+
+        /**
          * No job will read it any more: gives back what its decode borrows, unless a job already
-         * began reading (that job gives it back itself). Any thread; never blocks on a decode.
+         * began decoding it (that job gives it back itself). A capture jobs drew from gives it
+         * back now: no job is out. Any thread; never blocks on a decode.
          */
         void abandon() {
-            if (mReadState.compareAndSet(0, 2)) giveBackSource();
+            boolean giveBack = false;
+            synchronized (mLoanLock) {
+                if (mReadState.compareAndSet(0, 2) || mReadState.compareAndSet(3, 2)) {
+                    // A job still drawing it gives it back when it is done.
+                    if (mDrawers > 0) mGiveBackAfterDraw = true;
+                    else giveBack = true;
+                }
+            }
+            if (giveBack) giveBackSource();
         }
 
         private void giveBackSource() {
@@ -526,7 +686,7 @@ public final class WallpaperBlurCache implements CompositionSink {
 
     /** True while {@code frame} is one of the resident pre-blurred frames. */
     public boolean containsFrame(@Nullable Bitmap frame) {
-        return frame != null && (mByRadius.containsValue(frame) || mComposed.containsValue(frame));
+        return frame != null && (mByRadius.containsValue(frame) || composedRadiusOf(frame) >= 0);
     }
 
     /** The Vibrancy the resident frames were baked at: 100 while the program owns the colour. */
@@ -576,10 +736,88 @@ public final class WallpaperBlurCache implements CompositionSink {
         for (java.util.Map.Entry<Integer, Bitmap> entry : mByRadius.entrySet()) {
             if (entry.getValue() == frame) return entry.getKey();
         }
-        for (java.util.Map.Entry<Integer, Bitmap> entry : mComposed.entrySet()) {
-            if (entry.getValue() == frame) return entry.getKey();
+        return composedRadiusOf(frame);
+    }
+
+    /** The radius {@code frame} is a composed frame of, any rest's, or -1. */
+    private int composedRadiusOf(@NonNull Bitmap frame) {
+        for (Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>> entry : mComposed.entrySet()) {
+            if (entry.getValue().containsValue(frame)) return entry.getKey();
         }
         return -1;
+    }
+
+    /** The composed frame {@code blurRadiusDp} serves now, or null; touches no order. */
+    @Nullable
+    private Bitmap servedComposed(int blurRadiusDp) {
+        Long key = mComposedKeys.get(blurRadiusDp);
+        java.util.LinkedHashMap<Long, Bitmap> byKey = mComposed.get(blurRadiusDp);
+        if (key == null || byKey == null) return null;
+        for (Map.Entry<Long, Bitmap> entry : byKey.entrySet()) {
+            if (entry.getKey().longValue() == key) return entry.getValue();
+        }
+        return null;
+    }
+
+    /**
+     * How many rests' composed frames each radius keeps: 1 cuts a page again on every return, as
+     * before; more serves a page cut once until the byte budget or a memory step lets it go.
+     */
+    public void setPagesKept(int pagesKept) {
+        mPagesKept = Math.max(1, pagesKept);
+        for (int radius : new ArrayList<>(mComposed.keySet())) trimRests(radius);
+    }
+
+    /** Drops {@code blurRadiusDp}'s least recently served rests past {@link #mPagesKept}, never the served one. */
+    private void trimRests(int blurRadiusDp) {
+        java.util.LinkedHashMap<Long, Bitmap> byKey = mComposed.get(blurRadiusDp);
+        if (byKey == null) return;
+        Long served = mComposedKeys.get(blurRadiusDp);
+        java.util.Iterator<Long> keys = byKey.keySet().iterator();
+        while (byKey.size() > mPagesKept && keys.hasNext()) {
+            Long key = keys.next();
+            // Dropped, never recycled: a surface may still be drawing it.
+            if (served == null || key.longValue() != served) keys.remove();
+        }
+    }
+
+    /** The least recently served composed frame not on screen goes; false when there is none. */
+    private boolean dropOneRestNotServed() {
+        for (Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>> entry : mComposed.entrySet()) {
+            Long served = mComposedKeys.get(entry.getKey());
+            java.util.Iterator<Long> keys = entry.getValue().keySet().iterator();
+            while (keys.hasNext()) {
+                long key = keys.next();
+                if (served != null && key == served) continue;
+                keys.remove();
+                if (entry.getValue().isEmpty()) mComposed.remove(entry.getKey());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A memory step: every kept composed frame not on screen now goes, so a return to its page
+     * cuts it again; returns how many.
+     */
+    public int dropRestsNotServed() {
+        int dropped = 0;
+        java.util.Iterator<Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>>> radii =
+            mComposed.entrySet().iterator();
+        while (radii.hasNext()) {
+            Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>> entry = radii.next();
+            Long served = mComposedKeys.get(entry.getKey());
+            java.util.Iterator<Long> keys = entry.getValue().keySet().iterator();
+            while (keys.hasNext()) {
+                long key = keys.next();
+                if (served != null && key == served) continue;
+                keys.remove();
+                dropped++;
+            }
+            if (entry.getValue().isEmpty()) radii.remove();
+        }
+        return dropped;
     }
 
     /**
@@ -591,11 +829,11 @@ public final class WallpaperBlurCache implements CompositionSink {
     public Bitmap peek(int blurRadiusDp) {
         Bitmap frame = mByRadius.get(blurRadiusDp);
         if (frame != null && frame.isRecycled()) frame = null;
-        if (blurRadiusDp > 0 && !mComposed.isEmpty()) {
-            Bitmap composed = mComposed.get(blurRadiusDp);
+        if (blurRadiusDp > 0 && !mComposedKeys.isEmpty()) {
+            Bitmap composed = servedComposed(blurRadiusDp);
             if (composed != null && !composed.isRecycled()
                 && (LayeredGlassFrame.decide(mWantKey, mCompositionHeld, true,
-                    composedKey(blurRadiusDp), frame != null, mFrameBakesHeld)
+                    heldKey(blurRadiusDp), frame != null, mFrameBakesHeld)
                     & LayeredGlassFrame.SERVE_COMPOSED) != 0) {
                 return composed;
             }
@@ -606,6 +844,36 @@ public final class WallpaperBlurCache implements CompositionSink {
     private long composedKey(int blurRadiusDp) {
         Long key = mComposedKeys.get(blurRadiusDp);
         return key == null ? LayeredGlassFrame.FLAT : key;
+    }
+
+    /**
+     * The key the served composed frame answers {@link LayeredGlassFrame#decide} with: one no
+     * rest wants while it was cut from layers since changed, so it is shown only until re-cut.
+     */
+    private long heldKey(int blurRadiusDp) {
+        return mStaleComposed.contains(blurRadiusDp) ? ~mWantKey : composedKey(blurRadiusDp);
+    }
+
+    @Override
+    public void layersChanged() {
+        supersedeRecuts();
+        java.util.Iterator<Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>>> radii =
+            mComposed.entrySet().iterator();
+        while (radii.hasNext()) {
+            Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>> entry = radii.next();
+            Long served = mComposedKeys.get(entry.getKey());
+            Bitmap shown = served == null ? null : entry.getValue().get(served);
+            // Dropped, never recycled: a surface may still be drawing one.
+            entry.getValue().clear();
+            if (shown == null) {
+                mComposedKeys.remove(entry.getKey());
+                radii.remove();
+                continue;
+            }
+            entry.getValue().put(served, shown);
+            mStaleComposed.add(entry.getKey());
+        }
+        if (mWantKey != LayeredGlassFrame.FLAT) requestPass();
     }
 
     /**
@@ -640,14 +908,17 @@ public final class WallpaperBlurCache implements CompositionSink {
         long total = 0L;
         for (Bitmap frame : mByRadius.values())
             if (frame != null && !frame.isRecycled()) total += frame.getAllocationByteCount();
-        for (Bitmap frame : mComposed.values())
-            if (frame != null && !frame.isRecycled()) total += frame.getAllocationByteCount();
+        for (java.util.LinkedHashMap<Long, Bitmap> byKey : mComposed.values())
+            for (Bitmap frame : byKey.values())
+                if (frame != null && !frame.isRecycled()) total += frame.getAllocationByteCount();
         return total;
     }
 
     /** Visible for tests: how many composed frames are resident right now. */
     public int composedCount() {
-        return mComposed.size();
+        int count = 0;
+        for (java.util.LinkedHashMap<Long, Bitmap> byKey : mComposed.values()) count += byKey.size();
+        return count;
     }
 
     /** Visible for tests: the key the composed frame for {@code blurRadiusDp} was cut for. */
@@ -675,7 +946,7 @@ public final class WallpaperBlurCache implements CompositionSink {
     public Bitmap obtain(int blurRadiusDp, @NonNull View wallpaperFrame) {
         Bitmap flat = obtainFlat(blurRadiusDp, wallpaperFrame);
         // No Layered photo parted anywhere: one compare, nothing else.
-        if (blurRadiusDp <= 0 || (mWantKey == LayeredGlassFrame.FLAT && mComposed.isEmpty())) {
+        if (blurRadiusDp <= 0 || (mWantKey == LayeredGlassFrame.FLAT && mComposedKeys.isEmpty())) {
             return flat;
         }
         return composedOr(blurRadiusDp, flat, wallpaperFrame);
@@ -687,18 +958,34 @@ public final class WallpaperBlurCache implements CompositionSink {
      */
     @Nullable
     private Bitmap composedOr(int blurRadiusDp, @Nullable Bitmap flat, @NonNull View wallpaperFrame) {
-        Bitmap held = mComposed.get(blurRadiusDp);
-        if (held != null && held.isRecycled()) {
-            mComposed.remove(blurRadiusDp);
+        java.util.LinkedHashMap<Long, Bitmap> byKey = mComposed.get(blurRadiusDp);
+        if (byKey != null) byKey.values().removeIf(frame -> frame == null || frame.isRecycled());
+        Bitmap held = servedComposed(blurRadiusDp);
+        if (held == null) {
             mComposedKeys.remove(blurRadiusDp);
-            held = null;
+            mStaleComposed.remove(blurRadiusDp);
+        }
+        // A rest cut before, and kept: served again at once, eased in as a re-cut is.
+        if (!mCompositionHeld && mWantKey != LayeredGlassFrame.FLAT && byKey != null
+                && composedKey(blurRadiusDp) != mWantKey) {
+            Bitmap kept = byKey.get(mWantKey);
+            if (kept != null) {
+                held = kept;
+                mComposedKeys.put(blurRadiusDp, mWantKey);
+                mCrossfadedRadii.add(blurRadiusDp);
+            }
         }
         boolean flatReady = flat != null && mByRadius.get(blurRadiusDp) == flat;
         int answer = LayeredGlassFrame.decide(mWantKey, mCompositionHeld, held != null,
-            composedKey(blurRadiusDp), flatReady, mFrameBakesHeld);
+            heldKey(blurRadiusDp), flatReady, mFrameBakesHeld);
         if ((answer & LayeredGlassFrame.DROP_COMPOSED) != 0) {
-            mComposed.remove(blurRadiusDp);
-            mComposedKeys.remove(blurRadiusDp);
+            // Back to the photo; the composed frame stays kept for a return to its rest, unless
+            // it was cut from layers since changed.
+            Long served = mComposedKeys.remove(blurRadiusDp);
+            if (mStaleComposed.remove(blurRadiusDp) && served != null && byKey != null) {
+                byKey.remove(served);
+                if (byKey.isEmpty()) mComposed.remove(blurRadiusDp);
+            }
             // Eased back to the photo, as a re-cut is eased in.
             mCrossfadedRadii.add(blurRadiusDp);
         }
@@ -876,7 +1163,7 @@ public final class WallpaperBlurCache implements CompositionSink {
         mWantKey = key;
         mComposer = composer;
         if (!changed && !wasHeld) return;
-        if (key == LayeredGlassFrame.FLAT && mComposed.isEmpty()) return;
+        if (key == LayeredGlassFrame.FLAT && mComposedKeys.isEmpty()) return;
         // The surfaces ask for their frames on a pass; this rest wants one, once.
         requestPass();
     }
@@ -917,16 +1204,20 @@ public final class WallpaperBlurCache implements CompositionSink {
         final int frameTint = mFrameTint;
         final int composedGeneration = mComposedGeneration.get();
         final int generation = mGeneration;
+        final Composer composer = mComposer;
+        final java.util.concurrent.atomic.AtomicInteger current = mComposedGeneration;
         capture.users++;
         mComposedPending.add(blurRadiusDp);
         if (mWorker == null || mMainThread == null) {
-            Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy, frameTint);
+            Bitmap blurred = composeAndBake(capture, composer, key, blurRadiusDp, vibrancy,
+                frameTint, current, composedGeneration);
             landRecut(capture, blurRadiusDp, blurred, key, composedGeneration, generation);
             return;
         }
         final MainThread mainThread = mMainThread;
         final Runnable job = () -> {
-            final Bitmap blurred = captureAndBlur(capture, blurRadiusDp, vibrancy, frameTint);
+            final Bitmap blurred = composeAndBake(capture, composer, key, blurRadiusDp, vibrancy,
+                frameTint, current, composedGeneration);
             mainThread.post(() -> landRecut(capture, blurRadiusDp, blurred, key,
                 composedGeneration, generation));
         };
@@ -957,8 +1248,19 @@ public final class WallpaperBlurCache implements CompositionSink {
             settleCapture(capture);
             return;
         }
-        mComposed.put(blurRadiusDp, blurred);
+        java.util.LinkedHashMap<Long, Bitmap> byKey = mComposed.get(blurRadiusDp);
+        if (byKey == null) {
+            byKey = new java.util.LinkedHashMap<>(4, 0.75f, true);
+            mComposed.put(blurRadiusDp, byKey);
+        }
+        // The same rest with an older picture of the widget behind is never wanted again, nor a
+        // frame cut from layers since changed.
+        byKey.keySet().removeIf(held -> LayeredGlassFrame.samePlace(held, key));
+        Long stale = mStaleComposed.remove(blurRadiusDp) ? mComposedKeys.get(blurRadiusDp) : null;
+        if (stale != null) byKey.remove(stale);
+        byKey.put(key, blurred);
         mComposedKeys.put(blurRadiusDp, key);
+        trimRests(blurRadiusDp);
         mCrossfadedRadii.add(blurRadiusDp);
         evictForBudget(blurRadiusDp, true);
         settleCapture(capture);
@@ -978,18 +1280,12 @@ public final class WallpaperBlurCache implements CompositionSink {
             mComposedCapture = null;
             settleCapture(held);
         }
-        final Composer composer = mComposer;
-        if (composer == null || mFrameRect.isEmpty()) return null;
+        if (mComposer == null || mFrameRect.isEmpty()) return null;
         final Rect frameRect = new Rect(mFrameRect);
         final FrameCapture photo = mSource.beginCapture(frameRect, wallpaperFrame);
         if (photo == null) return null;
-        final java.util.concurrent.atomic.AtomicInteger current = mComposedGeneration;
-        final int generation = current.get();
-        Callable<Bitmap> decode = () -> composeCapture(photo, frameRect, key, composer, current,
-            generation);
-        FrameCapture composed = photo.release == null ? FrameCapture.deferred(decode)
-            : FrameCapture.deferred(decode, photo.release);
-        SharedCapture capture = new SharedCapture(composed, frameRect, mOrientation,
+        // The photo itself: its composed drawing is made from it once, by the first job.
+        SharedCapture capture = new SharedCapture(photo, frameRect, mOrientation,
             mManagedSource, mSystemId, mManagedLastModified, mManagedLength);
         mComposedCapture = capture;
         mComposedCaptureKey = key;
@@ -999,43 +1295,50 @@ public final class WallpaperBlurCache implements CompositionSink {
     }
 
     /**
-     * Worker: the photo's capture with the layers drawn onto it. A rest the row has already left
-     * is skipped before the decode and again before the draw.
+     * Worker: the composed frame for {@code key} at one radius, drawn straight into the bake. A
+     * rest the row has already left is skipped before anything is drawn.
      */
     @Nullable
-    private static Bitmap composeCapture(@NonNull FrameCapture photo, @NonNull Rect frameRect,
-                                         long key, @NonNull Composer composer,
-                                         @NonNull java.util.concurrent.atomic.AtomicInteger current,
-                                         int generation) throws Exception {
+    private Bitmap composeAndBake(@NonNull SharedCapture capture, @NonNull Composer composer,
+                                  long key, int blurRadiusDp, int vibrancy, int frameTint,
+                                  @NonNull java.util.concurrent.atomic.AtomicInteger current,
+                                  int generation) {
         if (current.get() != generation) return null;
         Trace.beginSection("Blur.compose");
+        capture.beginDraw();
         try {
-            Bitmap base = photo.ready != null ? photo.ready
-                : photo.decode == null ? null : photo.decode.call();
-            if (base == null || base.isRecycled()) return null;
-            // A decoded capture is this job's alone; one handed in ready is left to the collector.
-            boolean owned = photo.ready == null;
-            if (!base.isMutable()) {
-                Bitmap copy = base.copy(Bitmap.Config.ARGB_8888, true);
-                if (owned) base.recycle();
-                if (copy == null) return null;
-                base = copy;
-                owned = true;
-            }
-            if (current.get() != generation) {
-                if (owned) base.recycle();
-                return null;
-            }
-            Bitmap out;
-            try {
-                out = composer.compose(base, frameRect, key);
-            } catch (RuntimeException | OutOfMemoryError failed) {
-                out = null;
-            }
-            if (out != base && owned) base.recycle();
-            return out;
+            // Abandoned before this job began: what it borrows may be gone already.
+            if (capture.abandoned()) return null;
+            FrameDrawing composed = capture.composed(composer, capture.frameRect, key);
+            if (composed == null || current.get() != generation) return null;
+            mBlursRun.incrementAndGet();
+            return mSource.bakeDrawing(composed, blurRadiusDp, vibrancy, frameTint,
+                mSource.publishesHardwareFrames());
+        } catch (RuntimeException | OutOfMemoryError failed) {
+            return null;
         } finally {
+            capture.endDraw();
             Trace.endSection();
+        }
+    }
+
+    /**
+     * Any thread: {@code drawing} drawn into a new software bitmap of its size, or null when it
+     * can no longer be drawn or the bitmap cannot be made.
+     */
+    @Nullable
+    public static Bitmap drawnInSoftware(@NonNull FrameDrawing drawing) {
+        Bitmap[] out = {null};
+        try {
+            boolean ran = drawing.whileHeld(() -> {
+                out[0] = Bitmap.createBitmap(Math.max(1, drawing.width()),
+                    Math.max(1, drawing.height()), Bitmap.Config.ARGB_8888);
+                drawing.draw(new android.graphics.Canvas(out[0]));
+            });
+            return ran ? out[0] : null;
+        } catch (RuntimeException | OutOfMemoryError failed) {
+            if (out[0] != null) out[0].recycle();
+            return null;
         }
     }
 
@@ -1141,6 +1444,7 @@ public final class WallpaperBlurCache implements CompositionSink {
             if (wanted.contains(radius) || isInUse(radius, now)) continue;
             composed.remove();
             mComposedKeys.remove(radius);
+            mStaleComposed.remove(radius);
         }
         // A stand-in that pointed at a level let go points nowhere now.
         mHeldStandIns.values().removeIf(standIn -> !mByRadius.containsKey(standIn));
@@ -1301,10 +1605,12 @@ public final class WallpaperBlurCache implements CompositionSink {
         long now = mClockMs.getAsLong();
         while (true) {
             boolean overCount = mByRadius.size() > MAX_CACHED_WALLPAPER_BLUR_RADII;
-            boolean overBytes = mByRadius.size() + mComposed.size() > 1
+            boolean overBytes = mByRadius.size() + composedCount() > 1
                 && residentBytes() > mMaxBytes;
             if (!overCount && !overBytes) break;
             if (overBytes) {
+                // A kept rest not on screen goes before anything a surface draws.
+                if (dropOneRestNotServed()) continue;
                 Integer composedVictim = null;
                 for (Integer radius : mComposed.keySet()) {
                     if (keptComposed && radius == keptRadiusDp) continue;
@@ -1316,6 +1622,7 @@ public final class WallpaperBlurCache implements CompositionSink {
                     // Dropped, never recycled, as the photo's frames are.
                     mComposed.remove(composedVictim);
                     mComposedKeys.remove(composedVictim);
+                    mStaleComposed.remove(composedVictim);
                     continue;
                 }
             }
@@ -1448,6 +1755,7 @@ public final class WallpaperBlurCache implements CompositionSink {
         // stands, so the next pass re-cuts them once the photo's frames are back.
         mComposed.clear();
         mComposedKeys.clear();
+        mStaleComposed.clear();
         supersedeRecuts();
         if (!keepCapture) dropCapture();
         mFrameRect.setEmpty();

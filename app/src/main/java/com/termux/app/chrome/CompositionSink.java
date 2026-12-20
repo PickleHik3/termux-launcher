@@ -17,4 +17,10 @@ public interface CompositionSink {
      * {@code composer} draws them.
      */
     void wantComposition(long key, @Nullable WallpaperBlurCache.Composer composer);
+
+    /**
+     * The layers themselves changed (a new subject or front): every frame cut from the old ones
+     * is let go, and glass keeps the one on screen only until its re-cut lands.
+     */
+    void layersChanged();
 }
