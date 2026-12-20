@@ -9498,12 +9498,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private Drawable buildKeyboardSheetGlass(@Nullable View host, float radiusPx) {
         if (host == null || mPreferences == null) return null;
-        com.termux.app.chrome.ElementGlass global =
-            com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
         // It lays the ground as the drawer's frost does (the Workspace tint whole, raised glass):
         // without it the keyboard read as bare wallpaper beside the tinted drawer (pong 2026-12-18).
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
-            global, radiusPx, mFancierGlassLook,
+            radiusPx, mFancierGlassLook,
             trmxLooks().wear(com.termux.app.look.Wearer.DRAWER)).withGround(true);
         // The picture under it is blurred at the drawer's radius, not the keyboard's own: the
         // keyboard's frame read the stripes of the wallpaper sharp under a frosted drawer, Docked
@@ -20673,10 +20671,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
                 @Nullable @Override
                 public Drawable titleGlass(float cornerRadiusPx, @NonNull View anchor) {
-                    // Global's material cells (no element), over the stored wallpaper frame: never a
-                    // Live picture, which would show the readings standing under the capsule as ghosts.
-                    com.termux.app.chrome.ElementGlass global =
-                        com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
+                    // Over the stored wallpaper frame: never a Live picture, which would show the
+                    // readings standing under the capsule as ghosts.
                     if (mPreferences == null) return null;
                     // A popup's glass (raised, floored as the Look lets it), its Tint colour mixed in.
                     com.termux.app.look.TrmxGlass.Worn trmx = trmxLooks().wear(com.termux.app.look.Wearer.SHEET);
@@ -20693,7 +20689,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     // The capsule's view does not clip its glass: the stack cuts itself.
                     com.termux.app.chrome.GlassStack.Spec spec =
-                        com.termux.app.chrome.TrmxGlassSpecs.surface(global, cornerRadiusPx,
+                        com.termux.app.chrome.TrmxGlassSpecs.surface(cornerRadiusPx,
                             mFancierGlassLook, trmx);
                     return com.termux.app.chrome.GlassStack.build(
                         trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(trmx)), spec,
@@ -36684,9 +36680,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent,
                                                                 boolean bent) {
-        com.termux.app.chrome.ElementGlass global =
-            com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
-        return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(global, radiusPx, mFancierGlassLook, bent, blurDp,
+        return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(radiusPx, mFancierGlassLook, bent, blurDp,
             tintPercent, trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW).tintAmountPercent);
     }
 
@@ -38553,8 +38547,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int blurDp = worn.blurDp;
             int opacity = worn.opacityPercent;
             com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
-                com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage()), 0f,
-                mFancierGlassLook, worn);
+                0f, mFancierGlassLook, worn);
             // Global's Corners, as every Trmx sheet wears them.
             float corners = new ControlBarHost().cornerRadiusPx();
             if (spec.tintColor != null) {
