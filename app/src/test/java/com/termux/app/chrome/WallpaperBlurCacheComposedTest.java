@@ -357,7 +357,9 @@ public class WallpaperBlurCacheComposedTest {
             // As the Dock wears it: inside the glass stack's layers, the view's background.
             android.graphics.drawable.LayerDrawable stack = new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[] {glass});
-            new View(RuntimeEnvironment.getApplication()).setBackground(stack);
+            // Held here: a drawable holds its callback weakly.
+            View dock = new View(RuntimeEnvironment.getApplication());
+            dock.setBackground(stack);
             cache.holdComposition();
             cache.glide(PAGE_THREE);
             cache.glide(subjectDown(32));
@@ -368,6 +370,7 @@ public class WallpaperBlurCacheComposedTest {
             cache.wantComposition(PAGE_THREE, composer);
             assertEquals("page three's frame at once, no fade", java.util.Arrays.asList(255),
                 drawnAlphas(glass));
+            assertSame(stack, dock.getBackground());
         } finally {
             android.provider.Settings.Global.putFloat(resolver,
                 android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
