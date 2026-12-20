@@ -3342,6 +3342,28 @@ public class TilingDesktopTest {
         assertTrue("and stays the desktop's", desktop.claimsShell(parked));
     }
 
+    /**
+     * A step's slide shows only the two places it runs between: the place it makes a neighbour
+     * gets its views when the slide settles, so building them never lands in the step's frame.
+     */
+    @Test public void aStepBuildsItsNewNeighbourWhenTheSlideSettles() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int number = 2; number <= 4; number++) stack.openIn(Place.workspace(number), PaneSpec.shell(null), false);
+        stack.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        TilingDesktop desktop = start();
+        host.motion = true;
+        assertNull("Workspace 3 is two places down", host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
+
+        desktop.run(TilingInput.Command.DOWN);
+        assertNull("while the slide runs, the new neighbour has no views",
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
+        assertNotNull("the place it lands on has", host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+
+        idle();
+        assertNotNull("settled, the neighbour has its views", host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
+    }
+
     // --- a held mark's pane menu (#425) ---
 
     /** Workspace 1 in front with its shell, then Firefox after it, focused. */

@@ -4128,6 +4128,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
         mAwayNow.clear();
         Set<Integer> heldLevels = mResidency.holdLevels(mHasHome ? 0 : 1, count);
+        if (mView.isMoving() && !mPanning) {
+            // A step's slide shows only the places it runs between: one it makes a neighbour gets
+            // its views when the slide settles (onMoveSettled renders), not in the step's frame.
+            Set<Integer> before = mHeldLevels;
+            heldLevels = new HashSet<>(heldLevels);
+            heldLevels.removeIf(level -> level != current && !before.contains(level));
+        }
         mHeldLevels = heldLevels;
         Set<Integer> liveLevels = new HashSet<>();
         Map<Long, TilingDesktopView.PaneFrame> liveFrames = new HashMap<>();
