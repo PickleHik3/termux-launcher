@@ -84,8 +84,8 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
 
     /**
      * Tells the glass service which slabs are held aside, as they stand now, and that a widget's
-     * card follows what is beneath it (a Float's stays on the effect route, over whatever the page
-     * holds). Called when a slab is worn or dropped and when a turn of Home page traded the cells;
+     * card follows the ground alone, only the ground being ever beneath it (a Float's stays on the
+     * effect route, over whatever the page holds). Called when a slab is worn or dropped and when a turn of Home page traded the cells;
      * never as the page moves.
      *
      * @return whether a route moved, so a grant may have
