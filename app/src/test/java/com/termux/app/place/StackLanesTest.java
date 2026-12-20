@@ -183,4 +183,25 @@ public class StackLanesTest {
         assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             Arrays.asList(StackLanes.ROWS));
     }
+
+    /**
+     * Whether there are lanes is the same from either front, on every card fixture whose two
+     * layouts stand no row in two places: a row they do is the front layout's to place
+     * ({@link StackLanes#resolve}), so there the fronts may answer apart. Asserted over the card
+     * fixtures, some of which have lanes.
+     */
+    @Test public void whetherThereAreLanesIsTheSameFromEitherFront() {
+        int withLanes = 0;
+        for (LayoutFixtures.Fixture c : LayoutFixtures.cardFixtures()) {
+            boolean conflicting = false;
+            for (Element element : StackLanes.ROWS)
+                conflicting |= StackLanes.conflicts(element, c.home, c.window);
+            if (conflicting) continue;
+            boolean fromHome = StackLanes.hasLanes(c.home, c.window, Side.HOME);
+            assertEquals(c.name + ": lanes by the two own layouts, from either front", fromHome,
+                StackLanes.hasLanes(c.window, c.home, Side.TERMINAL));
+            if (fromHome) withLanes++;
+        }
+        assertTrue("some fixture has lanes", withLanes > 0);
+    }
 }
