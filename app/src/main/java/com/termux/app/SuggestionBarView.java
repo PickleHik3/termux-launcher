@@ -702,13 +702,7 @@ public final class SuggestionBarView extends GridLayout
     @Nullable private String configIconSignature;
     private final LauncherConfigRepository.Listener configListener = snapshot -> post(() -> {
         pinnedItems = new ArrayList<>(snapshot.dockItems);
-        // Only a changed icon drops the rendered ones: dropping them for a pin or a folder made
-        // every icon in an open drawer blink to a blank tile and fade back in.
-        String icons = snapshot.iconSignature();
-        if (!icons.equals(configIconSignature)) {
-            configIconSignature = icons;
-            invalidateRenderedIconCaches();
-        }
+        dropIconsIfChanged(snapshot);
         reloadWithInput("", lastTerminalView);
         if (appCatalogChangedListener != null) appCatalogChangedListener.run();
         // Recomposing the drawer dismisses its popups, so a change made from inside the folder
@@ -6078,8 +6072,20 @@ public final class SuggestionBarView extends GridLayout
             pinnedItems = configRepository.loadPinnedItems();
         }
         pendingPinnedMutationFeedback = true;
-        invalidateRenderedIconCaches();
+        if (configRepository != null) dropIconsIfChanged(configRepository.loadSnapshot());
+        else invalidateRenderedIconCaches();
         reloadWithInput("", lastTerminalView);
+    }
+
+    /**
+     * Drops the rendered icons only when the config now chooses different ones: dropping them for
+     * a pin or a folder made every icon in an open drawer blink to a blank tile and fade back in.
+     */
+    private void dropIconsIfChanged(@NonNull com.termux.app.launcher.data.LauncherConfigSnapshot snapshot) {
+        String icons = snapshot.iconSignature();
+        if (icons.equals(configIconSignature)) return;
+        configIconSignature = icons;
+        invalidateRenderedIconCaches();
     }
 
     /** Whether a folder popup is up: {@code folderId}'s, or any with null. */

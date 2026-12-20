@@ -61,6 +61,32 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         }
     }
 
+    /** An open drawer keeps its drawn icons through a pin or a folder; only a new icon redraws them. */
+    @Test public void pinsAndFoldersKeepTheDrawnIconsAndANewIconRedrawsThem() {
+        Fixture fixture = new Fixture(AppDrawerViewType.VERTICAL);
+        int drawn = fixture.dock.cellLookRevision();
+
+        LauncherConfigSnapshot before = fixture.repository.loadSnapshot();
+        fixture.content.onDragStateChanged(true);
+        assertTrue(fixture.drag.applyDropMutation(fixture.source.appRef.stableId(),
+            before.revision, AppDrawerItem.app(fixture.target)));
+        fixture.content.onDragStateChanged(false);
+        fixture.idleAndLayout();
+        assertEquals("a folder made", drawn, fixture.dock.cellLookRevision());
+
+        ReflectionHelpers.callInstanceMethod(fixture.dock, "pinEntryToTopLevel",
+            ReflectionHelpers.ClassParameter.from(LauncherAppEntry.class, fixture.target));
+        fixture.idleAndLayout();
+        assertEquals("an app pinned", drawn, fixture.dock.cellLookRevision());
+
+        fixture.repository.saveAppIconOverride(fixture.target.appRef,
+            new com.termux.app.launcher.model.PinnedIconOverride(
+                com.termux.app.launcher.model.PinnedIconOverride.SOURCE_ICON_PACK,
+                "com.pack", "beta_alt", "Beta"));
+        fixture.idleAndLayout();
+        assertTrue("an icon chosen", fixture.dock.cellLookRevision() != drawn);
+    }
+
     private static final class Fixture {
         final Activity activity;
         final SuggestionBarView dock;
@@ -73,6 +99,8 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         Fixture(AppDrawerViewType type) {
             activity = Robolectric.buildActivity(Activity.class).setup().get();
             repository = new LauncherConfigRepository(new Store());
+            // A config already there, as on a phone: its first read writes nothing the dock hears.
+            repository.loadSnapshot();
             dock = new SuggestionBarView(activity, null);
             dock.setConfigRepository(repository);
             List<LauncherAppEntry> apps = Arrays.asList(source, target);
