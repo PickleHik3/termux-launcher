@@ -22,7 +22,10 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
    screen draws nothing (`707920f71`).
 2. **Every pixel has a budget.** Anything that keeps bitmaps, frames or decoded images goes in a
    store with a byte budget. The budget is a constant beside the store's code, and a test asserts
-   it. The stores that exist, with their tests as the pattern to copy:
+   it, and the store takes it on the phone's **memory tier** from `MemoryBudget` (ADR 0065): a fixed
+   figure times the tier's share (LOW ½, MID ¾, HIGH whole), a figure that already follows the phone
+   times only the step-down after a low-memory kill. The stores that exist, with their tests as the
+   pattern to copy:
 
    | Store | Budget | Test |
    |---|---|---|
@@ -37,7 +40,10 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
 
    Work out the cost from the pixels a drawable actually holds (AGENTS.md has the
    `AdaptiveIconDrawable` trap). A store gives memory back on `clear`, when a pane closes and under
-   pressure; `ChromePolicy` and `TermuxActivity.onTrimMemory` show which pressure level drops what.
+   pressure. Android 14+ sends no running-low warning to a foreground app, so `MemoryBudget` reads
+   free memory at quiet moments and hands a **memory step** over as the running level of the same
+   meaning; `TermuxActivity.applyMemorySignal`, `GlassResidency.trim` and `PanePictureStore.trim` show
+   which step drops what.
 3. **A frame does only the frame's work.** Keep allocation, I/O, decoding and layout requests out
    of `onDraw`, touch handlers and per-frame callbacks. A transition runs one geometry pass
    (`GeometryScheduler`, `KeyboardGeometryChoreographer`, and their tests). Glass samples the shared
