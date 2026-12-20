@@ -22,9 +22,6 @@ import java.util.List;
  */
 public final class GlassSurfaceFactory {
 
-    /** The containing stroke's alpha, out of 255: barely there, or it reads as a drawn border. */
-    static final int RIM_ALPHA = 18;
-
     @NonNull private final ChromeRenderer.Surfaces mSurfaces;
     /** Who says how much veil a band needs; null in the tests that only drive the layer shapes. */
     @Nullable private final ChromeInk mInk;
@@ -478,21 +475,6 @@ public final class GlassSurfaceFactory {
         float clamped = barAlpha < 0f ? 0f : (barAlpha > 1f ? 1f : barAlpha);
         int base = tintBase(dockTintStrength());
         return mInk.noteBandGlass(band, clamped, false, 0f, 1f, base);
-    }
-
-    /**
-     * The one containing stroke every glass surface draws: barely there, or it reads as a drawn
-     * border over the glass rather than the edge of the material. Also the dock capsule's
-     * background, whose outline it supplies.
-     */
-    @NonNull
-    public GradientDrawable rim(float cornerRadiusPx) {
-        GradientDrawable rim = new GradientDrawable();
-        rim.setColor(Color.TRANSPARENT);
-        rim.setCornerRadius(cornerRadiusPx);
-        rim.setStroke(Math.max(1, Math.round(mSurfaces.dpToPx(1))),
-            SchemeTone.withAlpha(mSurfaces.outlineColor(), RIM_ALPHA / 255f));
-        return rim;
     }
 
     /**

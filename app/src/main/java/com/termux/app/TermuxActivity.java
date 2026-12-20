@@ -4262,9 +4262,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (!enabled) {
             borderView.setBackground(null);
-            if (borderView instanceof TerminalGlassFrameView) {
-                ((TerminalGlassFrameView) borderView).setRim(false, 0f);
-            }
             // The host rounds nothing itself: each pane's slab clips its own corners, a card
             // under Floating and the insert under Docked.
             applyPaneHostCornerPadding(paneHost, 0);
@@ -4282,9 +4279,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // under Docked, as the panes' own frames are (PaneRim). The Material active colour belongs
         // to the focused pane of a split only (PaneBorderStyle).
         borderView.setBackground(terminalBorderRim(borderView, cornerRadiusPx));
-        if (borderView instanceof TerminalGlassFrameView) {
-            ((TerminalGlassFrameView) borderView).setRim(false, 0f);
-        }
 
         setupTerminalPlankFx(false);
         updateTerminalGlassFrost();
