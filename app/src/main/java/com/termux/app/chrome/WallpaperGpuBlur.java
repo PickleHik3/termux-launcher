@@ -21,6 +21,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import com.termux.shared.logger.Logger;
+
 /**
  * The {@link FrameBake}'s GPU route (Android 12+): the source is drawn scaled into a
  * {@link RenderNode} carrying the blur and, when the frame bakes colour, a colour matrix after it,
@@ -40,6 +42,11 @@ final class WallpaperGpuBlur {
     /** How long a frame may take to reach the reader before the bake counts as failed. */
     private static final long IMAGE_WAIT_MS = 2000L;
     private static final long IMAGE_POLL_MS = 2L;
+
+    private static final String LOG_TAG = "ChromeRenderer";
+
+    /** Set once a sample pass failed and was logged; it is not logged again in the process. */
+    private static volatile boolean sSampleFailLogged;
 
     private WallpaperGpuBlur() {}
 
@@ -103,11 +110,19 @@ final class WallpaperGpuBlur {
             try {
                 sample = sampleOf(renderer, frame);
             } catch (GpuBlurException | RuntimeException noSample) {
-                // The frame itself came off the GPU: hand it out in software, as a frame whose
-                // twin could not be made, and keep the GPU route for the next bake.
+                // The frame itself came off the GPU: copy it out and publish that as the software
+                // route does, and keep the GPU route for the next bake.
+                if (!sSampleFailLogged) {
+                    sSampleFailLogged = true;
+                    Logger.logStackTraceWithMessage(LOG_TAG,
+                        "GPU frame sample failed, publishing frames from a software copy", noSample);
+                }
                 Bitmap software = frame.copy(Bitmap.Config.ARGB_8888, true);
                 if (software == null) throw new GpuBlurException("could not copy the frame to software");
-                return software;
+                Bitmap twin = HardwareFrame.publish(software);
+                if (twin == null) return software;
+                software.recycle();
+                return twin;
             }
             if (sample == null) return null;
             HardwareFrame.register(frame, sample);
