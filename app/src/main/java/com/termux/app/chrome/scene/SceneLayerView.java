@@ -205,6 +205,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     private volatile boolean mGlassLowRes = true;
     /** Battery saver or severe heat: no motion, the last frame held. */
     private volatile boolean mPowerHold;
+    /** Keep moving (ADR 0066): the shader draws at its rate all the time instead of resting. */
+    private volatile boolean mKeepMoving;
+    /** Uptime of the last wake ({@link #wakeMotion}); read by the scene thread's {@link SceneWake}. */
+    private volatile long mWakeAtMs = Long.MIN_VALUE;
     /** The render scale the user chose; the scene thread may step below it for weight. */
     private volatile ShaderSafety.Quality mQuality;
     /** Why the shader holds at its still on its own ({@link ShaderSafety#REASON_TOO_HEAVY}), or null. */
@@ -318,6 +322,23 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         kick();
     }
 
+    /** Keep moving: draw at the rate all the time, or rest between wakes (the default). */
+    public void setKeepMoving(boolean keepMoving) {
+        if (keepMoving == mKeepMoving) return;
+        mKeepMoving = keepMoving;
+        kick();
+    }
+
+    /**
+     * Something woke the wallpaper (ADR 0066): a shader plays for {@link SceneWake#AWAKE_MS} after
+     * the last wake, then eases to a stop. A wake while the layer cannot be seen counts from now, so
+     * an unlock heard before the window shows still plays when it does.
+     */
+    public void wakeMotion() {
+        mWakeAtMs = SystemClock.uptimeMillis();
+        kick();
+    }
+
     public void setGlassRateHz(int hz) {
         mGlassPeriodNs = SceneFramePolicy.ambientPeriodNs(hz);
     }
@@ -350,7 +371,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     public void setWallPan(float screens) {
         if (screens == mWallPan) return;
         mWallPan = screens;
-        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
+        // A page slide wakes the scene: the launcher is drawing every frame of it anyway.
+        mWakeAtMs = SystemClock.uptimeMillis();
+        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) {
+            kick();
+            return;
+        }
         mWallPanGen++;
         kick();
     }
@@ -363,7 +389,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     public void setWallPanDown(float screens) {
         if (screens == mWallPanDown) return;
         mWallPanDown = screens;
-        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
+        // A move through the stack wakes the scene, as a page slide does.
+        mWakeAtMs = SystemClock.uptimeMillis();
+        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) {
+            kick();
+            return;
+        }
         mWallPanGen++;
         kick();
     }
@@ -550,6 +581,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         private final Choreographer.FrameCallback mFrame = this::onFrame;
         @NonNull private final SceneTouch mTouch = new SceneTouch();
         @NonNull private final ShaderInputs mIn = new ShaderInputs();
+        @NonNull private final SceneWake mWake = new SceneWake();
+        private long mSeenWakeAtMs = Long.MIN_VALUE;
+        /** Whether the last frame was awake: the frame that comes to rest refreshes the glass. */
+        private boolean mWasAwake;
         @NonNull private final ShaderSafety.HeavyFrames mHeavy = new ShaderSafety.HeavyFrames();
         @NonNull private final ShaderSafety.ContextLoss mLoss = new ShaderSafety.ContextLoss();
         @Nullable private SceneGl mGl;
@@ -664,11 +699,24 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSeenLookGen = mLookGen;
                 mSurfaceBlank = true;
             }
-            boolean moving = motion && !held && !powerHold && !heavyHold;
+            long wakeAt = mWakeAtMs;
+            if (wakeAt != mSeenWakeAtMs) {
+                mSeenWakeAtMs = wakeAt;
+                mWake.wake(wakeAt);
+            }
+            mWake.setKeepMoving(mKeepMoving);
+            // A shader rests between wakes (ADR 0066); a video or GIF plays on.
+            boolean awake = video != null || mWake.needsFrames(nowMs);
+            // The frame that comes to rest is drawn once more, with the glass, so the glass shows
+            // the frozen picture exactly.
+            if (mWasAwake && !awake) mSurfaceBlank = true;
+            mWasAwake = awake;
+            boolean free = motion && !held && !powerHold && !heavyHold;
+            boolean moving = free && awake;
             long period = moving ? mPeriodNs : Long.MAX_VALUE;
             if (period == Long.MAX_VALUE) mIn.pause();
-            // With no ambient motion (rate 0) a touch still shows: one frame for it.
-            boolean touchFrame = touched && moving && mPeriodNs == Long.MAX_VALUE;
+            // With no ambient motion (rate 0) a touch still shows: one frame for it, awake or not.
+            boolean touchFrame = touched && free && mPeriodNs == Long.MAX_VALUE;
             // A channel paused when the loop went idle plays again before it is asked for a frame:
             // a paused video has none due, and would otherwise wait for a draw that waits for it.
             if (moving) resumeChannels();
@@ -687,10 +735,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             if (due || eventFrame) {
                 mSurfaceBlank = false;
                 mLastDrawNs = frameTimeNanos;
-                if (period != Long.MAX_VALUE) mIn.advance(nowMs);
-                else mIn.deltaSec = 0f;
+                if (period != Long.MAX_VALUE) {
+                    mIn.advance(nowMs, video != null ? 1f : mWake.clockRate(nowMs));
+                } else {
+                    mIn.deltaSec = 0f;
+                }
                 boolean glass = mGlassLowRes && !typing
-                    && SceneFramePolicy.glassDue(mPeriodNs == Long.MAX_VALUE, eventFrame,
+                    && SceneFramePolicy.glassDue(mPeriodNs == Long.MAX_VALUE || !awake, eventFrame,
                         mGlassPeriodNs, mLastLowNs, frameTimeNanos);
                 if (glass) mLastLowNs = frameTimeNanos;
                 FRAMES.tick();
@@ -708,7 +759,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                     : SceneFramePolicy.nextCallbackDelayMs(false, period, mLastDrawNs, nowNs);
                 if (delayMs > 0L) choreographer().postFrameCallbackDelayed(mFrame, delayMs);
                 else choreographer().postFrameCallback(mFrame);
-            } else if (held && motion && !powerHold && !heavyHold) {
+            } else if (held && motion && !powerHold && !heavyHold && awake) {
                 // Typing: sleep until the hold ends, then pick the motion back up.
                 mPosted = true;
                 choreographer().postFrameCallbackDelayed(mFrame, Math.max(1L, holdUntil - nowMs));
@@ -1275,6 +1326,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     public void onScreenStateChanged(int screenState) {
         super.onScreenStateChanged(screenState);
         mScreenOn = screenState == SCREEN_STATE_ON;
+        if (mScreenOn) mWakeAtMs = SystemClock.uptimeMillis();
         updateRun();
     }
 

@@ -2590,6 +2590,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
                         return depth == null ? null : depth.stage();
                     }
+                    @Override public boolean homeInFront() {
+                        return homeInFrontNow();
+                    }
+                    private final int[] mDockAt = new int[2];
+                    @Override public boolean overDock(float rawX, float rawY) {
+                        if (mControlBar == null) return false;
+                        View dock = mControlBar.view();
+                        if (!dock.isShown()) return false;
+                        dock.getLocationOnScreen(mDockAt);
+                        return rawX >= mDockAt[0] && rawX < mDockAt[0] + dock.getWidth()
+                            && rawY >= mDockAt[1] && rawY < mDockAt[1] + dock.getHeight();
+                    }
                 });
         }
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);

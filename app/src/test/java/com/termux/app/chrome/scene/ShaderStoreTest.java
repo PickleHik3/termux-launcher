@@ -48,6 +48,14 @@ public class ShaderStoreTest {
     }
 
     @Test
+    public void keepMovingSurvivesASaveAndAShaderSavedBeforeItRests() {
+        ShaderStore.Meta on = new ShaderStore.Meta("A", ShaderSafety.Quality.HALF, 30, null, null, true);
+        assertTrue(ShaderStore.Meta.parse(on.toJson(), "x").keepMoving);
+        ShaderStore.Meta old = ShaderStore.Meta.parse("{\"name\":\"Old\",\"quality\":\"half\",\"rate\":30}", "x");
+        assertFalse(old.keepMoving);
+    }
+
+    @Test
     public void metaWrittenBeforeDepthReadsAsNoDepth() {
         ShaderStore.Meta old = ShaderStore.Meta.parse(
             "{\"name\":\"Old\",\"quality\":\"half\",\"rate\":30,\"texture\":\"p.png\"}", "x");

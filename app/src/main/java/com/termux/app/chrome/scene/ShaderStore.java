@@ -74,9 +74,20 @@ public final class ShaderStore {
         @Nullable public final String texture;
         /** The iChannel1 (depth) image's file name inside the shader's folder, or null. */
         @Nullable public final String depth;
+        /**
+         * Keep moving (ADR 0066): draw at the rate all the time instead of resting between wakes.
+         * Absent reads as off, so shaders saved before it rest too.
+         */
+        public final boolean keepMoving;
 
         public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
                     @Nullable String texture, @Nullable String depth) {
+            this(name, quality, rateHz, texture, depth, false);
+        }
+
+        public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
+                    @Nullable String texture, @Nullable String depth, boolean keepMoving) {
+            this.keepMoving = keepMoving;
             this.name = name;
             this.quality = quality;
             this.rateHz = shaderRateHz(rateHz);
@@ -97,7 +108,8 @@ public final class ShaderStore {
                 return new Meta(o.optString("name", fallbackName),
                     ShaderSafety.Quality.parse(o.optString("quality", "half")),
                     o.optInt("rate", 30), o.has("texture") ? o.optString("texture", null) : null,
-                    o.has("depth") ? o.optString("depth", null) : null);
+                    o.has("depth") ? o.optString("depth", null) : null,
+                    o.optBoolean("keepMoving", false));
             } catch (JSONException e) {
                 return defaults(fallbackName);
             }
@@ -112,6 +124,7 @@ public final class ShaderStore {
                 o.put("rate", rateHz);
                 if (texture != null) o.put("texture", texture);
                 if (depth != null) o.put("depth", depth);
+                if (keepMoving) o.put("keepMoving", true);
                 return o.toString(2);
             } catch (JSONException e) {
                 throw new IllegalStateException(e);

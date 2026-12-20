@@ -58,11 +58,14 @@ public final class ShaderEditorPage {
         public final boolean isNew;
         /** Opened from a bundled example: Apply saves a copy under {@link #id}, a fresh one. */
         public final boolean isExample;
+        /** Keep moving (ADR 0066): carried from the saved settings so an edit keeps it. */
+        public final boolean keepMoving;
 
         Draft(@NonNull String id, @NonNull String name, @NonNull String source,
               @NonNull ShaderSafety.Quality quality, int rateHz, @Nullable String texture,
               @Nullable String savedTexture, @Nullable String depth, @Nullable String savedDepth,
-              boolean isNew, boolean isExample) {
+              boolean isNew, boolean isExample, boolean keepMoving) {
+            this.keepMoving = keepMoving;
             this.isExample = isExample;
             this.id = id;
             this.name = name;
@@ -80,7 +83,7 @@ public final class ShaderEditorPage {
         @NonNull
         Draft withName(@NonNull String other) {
             return new Draft(id, other, source, quality, rateHz, texture, savedTexture, depth, savedDepth, isNew,
-                isExample);
+                isExample, keepMoving);
         }
     }
 
@@ -146,6 +149,8 @@ public final class ShaderEditorPage {
     private boolean mIsExample;
     @NonNull private ShaderSafety.Quality mQualityValue = ShaderSafety.Quality.HALF;
     private int mRateValue = 30;
+    /** Keep moving as the shader was saved with it; carried into the draft. */
+    private boolean mKeepMoving;
     @Nullable private String mTexture;
     @Nullable private String mSavedTexture;
     @Nullable private String mDepth;
@@ -324,6 +329,7 @@ public final class ShaderEditorPage {
             mDescription.setText(example ? R.string.shader_example_note : R.string.shader_description);
             mQualityValue = m.quality;
             mRateValue = m.rateHz;
+            mKeepMoving = m.keepMoving;
             cancelRun();
             mTexture = example ? null : m.texture;
             mSavedTexture = mIsNew ? null : m.texture;
@@ -421,7 +427,7 @@ public final class ShaderEditorPage {
     public Draft draft() {
         String name = ShaderEditorLogic.nameOrDefault(textOf(mName), mContext.getString(R.string.shader_default_name));
         return new Draft(mId, name, textOf(mCode), mQualityValue, mRateValue, mTexture, mSavedTexture, mDepth,
-            mSavedDepth, mIsNew, mIsExample);
+            mSavedDepth, mIsNew, mIsExample, mKeepMoving);
     }
 
     @NonNull

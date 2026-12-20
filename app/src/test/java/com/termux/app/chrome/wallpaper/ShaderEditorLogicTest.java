@@ -117,7 +117,7 @@ public class ShaderEditorLogicTest {
 
     private static ShaderEditorPage.Draft withImages(String tex, String depth) {
         return new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30, tex, null, depth,
-            null, false, false);
+            null, false, false, false);
     }
 
     private static final com.termux.app.chrome.scene.ShaderStore.Meta SAVED_IMAGES =
@@ -160,7 +160,7 @@ public class ShaderEditorLogicTest {
 
     private static ShaderEditorPage.Draft draft(String src, String name, ShaderSafety.Quality q, int hz,
                                                 String tex, boolean isNew, boolean isExample) {
-        return new ShaderEditorPage.Draft("id", name, src, q, hz, tex, tex, null, null, isNew, isExample);
+        return new ShaderEditorPage.Draft("id", name, src, q, hz, tex, tex, null, null, isNew, isExample, false);
     }
 
 
