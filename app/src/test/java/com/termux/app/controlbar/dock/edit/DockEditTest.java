@@ -140,7 +140,7 @@ public class DockEditTest {
         assertTrue(message, message.contains("A-Z"));
         // The Pinned apps block twice at once.
         DockLayouts withApps = ok(DockEdit.add(base(), T, 0, 0, DockBlock.PINNED_APPS));
-        assertTrue(refused(DockEdit.add(withApps, T, 1, 0, DockBlock.PINNED_APPS)).contains("Pinned apps"));
+        assertTrue(refused(DockEdit.add(withApps, T, 1, 0, DockBlock.PINNED_APPS)).contains("Apps"));
     }
 
     @Test
@@ -503,7 +503,7 @@ public class DockEditTest {
         DockLayouts narrow = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, DockBlock.PINNED_APPS.leastWidth()));
         assertEquals(DockBlock.PINNED_APPS.leastWidth(), narrow.of(DockLayoutKind.HOME).rows().get(0).pages().get(0).get(0).width());
         ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 10 * C));
-        assertEquals("The Pinned apps cannot be narrower.", refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 2 * C)));
+        assertEquals("The Apps cannot be narrower.", refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 2 * C)));
         refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 0));
     }
 
