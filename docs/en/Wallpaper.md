@@ -19,8 +19,8 @@ A picked photo, video or shader shows at once on the live screen and is kept onl
 puts the old wallpaper back. A video or shader that has played once stays your wallpaper after a
 restart.
 
-Bundled shaders are **Sea Lanterns**, **Glass Ring**, **Starfield** and **Storm District**. Glass
-Ring is drawn over your Home photo and ripples where you touch. Starfield also shifts with your
+Bundled shaders are **Sea Lanterns**, **Slow Burn**, **Starfield** and **Storm District**. Slow
+Burn takes its colours from your theme. Starfield also shifts with your
 swipes. A shader moves for a few seconds when you unlock, slide pages, switch windows or touch Home,
 then rests; turn on **Keep moving** in its settings to play it all the time, which uses more
 battery. Its page also has Speed, Intensity, Colours and any sliders the shader offers. A video keeps playing while it
