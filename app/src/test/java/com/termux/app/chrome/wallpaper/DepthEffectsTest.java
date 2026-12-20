@@ -267,6 +267,11 @@ public class DepthEffectsTest {
         final List<String> adds = new ArrayList<>();
         @Override public void openAddAimedAt(@NonNull String thingId) { adds.add("for " + thingId); }
         @Override public void openAddReplacing(@NonNull String thingId) { adds.add("replacing " + thingId); }
+        /** What each visit's close kept behind the subject: the stored look's, then the draft's. */
+        final List<List<BehindWidget>> kept = new ArrayList<>();
+        @Override public void keepOnlyBehind(@Nullable BehindWidget stored, @Nullable BehindWidget draft) {
+            kept.add(java.util.Arrays.asList(stored, draft));
+        }
         /** Where the bars at the top of the screen end, px; 0 when nothing covers the top. */
         int bars;
         @Override public int topBarsBottomOnScreen() { return bars; }
@@ -2103,6 +2108,23 @@ public class DepthEffectsTest {
         assertNull("Remove leaves nothing behind", depth.values().look.behind);
         assertEquals("and goes up to the Depth card", ThingIds.DEPTH, host.selected.get(host.selected.size() - 1));
         assertTrue("one step", journal.canUndo());
+    }
+
+    /**
+     * Done writes the look on the wallpaper's commit job, after the visit has closed: the app
+     * widget the draft stands behind the subject is kept through that close, or Done would set a
+     * look naming a widget already let go (review, 2026-12-20).
+     */
+    @Test public void closingAVisitKeepsTheDraftsAppWidgetForDoneToWrite() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, null);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        BehindWidget app = BehindWidget.app(7, "org.example/.Weather", 0L, 0.5f, 0.3f, 0.6f, 0.5f);
+        depth.change(depth.values().withBehind(app));
+        close(true);
+        assertEquals(1, host.kept.size());
+        assertNull("nothing stored yet", host.kept.get(0).get(0));
+        assertEquals("the draft's widget is kept", app, host.kept.get(0).get(1));
     }
 
     private static AddItem builtinItem(String kind) {

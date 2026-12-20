@@ -127,6 +127,15 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
             return null;
         }
 
+        /**
+         * Lets go of every app widget bound behind the subject but {@code stored}'s and
+         * {@code draft}'s: those an edit added and never kept.
+         */
+        default void keepOnlyBehind(@Nullable BehindWidget stored, @Nullable BehindWidget draft) {
+            com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
+            if (depth != null) depth.keepOnly(stored, draft);
+        }
+
         /** Home's own widgets: their data, style and settings; null while Home has none. */
         @Nullable
         default com.termux.app.launcher.widget.builtin.BuiltinWidgetHost builtins() {
@@ -1252,6 +1261,7 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
     }
 
     private void endVisit() {
+        DepthDraft.Values closing = mDraft.now();
         mDraft.close();
         dropFront();
         mFolders.clear();
@@ -1271,12 +1281,9 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
         mShown = null;
         mMoving = null;
         // App widgets an edit added and never kept go; the one the draft holds stays until the
-        // next start, behind a Done still writing it.
-        com.termux.app.launcher.widget.DepthWidgetHost depth = mHost.depthWidgets();
-        DepthDraft.Values last = mDraft.now();
-        if (depth != null) {
-            depth.keepOnly(DepthLookStore.read(mHost.prefs()).behind, last == null ? null : last.look.behind);
-        }
+        // next visit closes, behind a Done still writing it (read before the draft closed).
+        mHost.keepOnlyBehind(DepthLookStore.read(mHost.prefs()).behind,
+            closing == null ? null : closing.look.behind);
         mBehind.close();
         endVisitPreview();
         applyOutline();
