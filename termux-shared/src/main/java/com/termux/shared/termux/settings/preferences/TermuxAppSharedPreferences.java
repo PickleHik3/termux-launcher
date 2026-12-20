@@ -1008,6 +1008,42 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, apps));
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_ICON_SIZE}: percent, 100 is today's. */
+    public int getTrmxBarAppIconSize() {
+        return clampedInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE);
+    }
+
+    /** Writes {@link #getTrmxBarAppIconSize}. */
+    public void setTrmxBarAppIconSize(int percent) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE, percent)), false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_GAP}: dp, -1 spreads evenly. */
+    public int getTrmxBarAppGap() {
+        return clampedInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_GAP);
+    }
+
+    /** Writes {@link #getTrmxBarAppGap}. */
+    public void setTrmxBarAppGap(int dp) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_GAP,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_GAP, dp)), false);
+    }
+
+    private int clampedInt(@NonNull String key, int fallback, int min, int max) {
+        return Math.max(min, Math.min(max, SharedPreferenceUtils.getInt(mSharedPreferences, key, fallback)));
+    }
+
     /** Writes {@link #getTrmxBarAppsPerPage}. */
     public void setTrmxBarAppsPerPage(int apps) {
         SharedPreferenceUtils.setInt(mSharedPreferences,

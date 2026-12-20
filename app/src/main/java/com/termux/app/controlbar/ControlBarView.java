@@ -1419,6 +1419,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
+    /**
+     * The Pinned apps item's Icon size, as a share of the deck's own icon, and its Spacing in dp
+     * ({@link AppDeckLayout#GAP_AUTO}: the even spread). Places again when either moved.
+     */
+    void setAppIconLook(float iconScale, int gapDp) {
+        if (iconScale == mDeck.iconScale && gapDp == mDeck.gapDp) return;
+        mDeck.iconScale = iconScale;
+        mDeck.gapDp = gapDp;
+        place();
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
     /** Whether status stands in the dock (#492); without it Home's two rows are the app row alone. */
     private boolean mStatusInDock = true;
 
@@ -3230,6 +3243,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mDeck.capacity;
     }
 
+    /** The largest Icon size the deck's rows hold as last placed, as a share of its own icon. */
+    float largestAppIconScale() {
+        return mDeck.largestIconScale;
+    }
+
     /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
     private float fillWantPx(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone, float tool) {
         if (zone == ControlBarRows.Zone.MARKS) {
@@ -4443,7 +4461,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int shown = mDeck.shownOn(mAppPage);
         // A wide spread's cell owns its share of the row across, never more than a target down, nor
         // more than its own row of several.
-        float half = Math.min(mDeck.targetPx, AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
+        // Measured at the band's scale, so a small Icon size or a tight Spacing keeps a whole target down.
+        float layout = mDeck.layoutDensity > 0f ? mDeck.layoutDensity : mKit.density;
+        float half = Math.min(Math.max(mDeck.targetPx, AppDeckLayout.COMPACT_TARGET_DP * layout),
+            AppDeckLayout.TARGET_DP * layout) / 2f;
         if (mDeck.rowsShown > 1) half = Math.min(half, mDeck.rowPx / 2f);
         for (int slot = 0; slot < shown; slot++) {
             float left = mDeck.slotLeft(slot);

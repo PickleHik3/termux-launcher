@@ -701,6 +701,24 @@ public final class SettingDeclarations {
         "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
         .saidAs("fewer apps in the dock", "show five apps in the dock").notOffered();
 
+    /** How big the dock's app icons are, in percent of their own size; the Pinned apps item's Icon size writes it. */
+    @NonNull
+    public static final SettingDeclaration BAR_APP_ICON_SIZE = SettingDeclaration.integer(
+        "bar.app_icon_size", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
+        TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE, TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE, 10,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE, SettingRefresh.RESTYLE).described("Dock icon size",
+        "How big the app icons in the dock are, in percent; the dock keeps them to what its row fits.")
+        .saidAs("bigger icons in the dock", "make the dock icons smaller").notOffered();
+
+    /** The space between two of the dock's app icons, in dp; -1 spreads them evenly. The Pinned apps item's Spacing writes it. */
+    @NonNull
+    public static final SettingDeclaration BAR_APP_GAP = SettingDeclaration.integer(
+        "bar.app_gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APP_GAP,
+        TERMUX_APP.MIN_TRMX_BAR_APP_GAP, TERMUX_APP.MAX_TRMX_BAR_APP_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_GAP, SettingRefresh.RESTYLE).described("Dock icon spacing",
+        "The space between the app icons in the dock, in dp; -1 spreads them evenly across it.")
+        .saidAs("more space between dock icons", "pack the dock icons closer").notOffered();
+
     /**
      * Where status stands (#492): in the dock, on top under Android's status bar, or hidden. The
      * Dock card's Status row writes it.
@@ -911,7 +929,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

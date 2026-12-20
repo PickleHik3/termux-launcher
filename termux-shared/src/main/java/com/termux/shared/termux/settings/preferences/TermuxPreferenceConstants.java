@@ -1696,6 +1696,24 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE = 0;
 
         /**
+         * How big the dock's app icons are, in percent of their own size: 100, the default, is
+         * today's look; the dock holds a bigger one to what its row fits.
+         */
+        public static final String KEY_TRMX_BAR_APP_ICON_SIZE = "terl_bar_app_icon_size";
+        public static final int MIN_TRMX_BAR_APP_ICON_SIZE = 70;
+        public static final int MAX_TRMX_BAR_APP_ICON_SIZE = 150;
+        public static final int DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE = 100;
+
+        /**
+         * The space between two of the dock's app icons, in dp: -1, the default and today's look,
+         * spreads them evenly over the dock; a number packs them that far apart, centred.
+         */
+        public static final String KEY_TRMX_BAR_APP_GAP = "terl_bar_app_gap";
+        public static final int MIN_TRMX_BAR_APP_GAP = -1;
+        public static final int MAX_TRMX_BAR_APP_GAP = 32;
+        public static final int DEFAULT_VALUE_TRMX_BAR_APP_GAP = -1;
+
+        /**
          * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
          * (one bar under Android's status bar) or "hidden". {@link #KEY_TRMX_BAR_STATUS_LAST}
          * keeps the last place shown, for when Hidden is left.

@@ -302,4 +302,74 @@ public class AppDeckLayoutTest {
         g.followCorner(4f, 4f, 1f);
         assertEquals("never below 4 dp", 4f, g.radiusPx, EPS);
     }
+
+    // ---------------------------------------------------------------- icon size and spacing
+
+    /** A deck 400 dp wide at density 1 on Home's one-line row (68 dp), holding {@code apps}. */
+    private static AppDeckLayout.Geometry deck(int apps, int wanted, float iconScale, int gapDp) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.iconScale = iconScale;
+        g.gapDp = gapDp;
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, apps, 1f, wanted);
+        return g;
+    }
+
+    /** The left of the icon in {@code slot}: centred in its target, as the drawer draws it. */
+    private static float iconLeft(AppDeckLayout.Geometry g, int slot) {
+        int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(g.iconDensity(1f));
+        return g.slotLeft(slot) + (g.targetPx - d) / 2f;
+    }
+
+    @Test
+    public void aSetGapPacksTheIconsCentredWithExactlyThatGap() {
+        AppDeckLayout.Geometry g = deck(4, 0, 1f, 8);
+        assertEquals(42f, iconLeft(g, 1) - iconLeft(g, 0), EPS);
+        assertEquals("34 dp icons, 8 dp apart", 8f, iconLeft(g, 1) - (iconLeft(g, 0) + 34f), EPS);
+        // Four icons and three gaps, 160 dp, in the middle of 400.
+        assertEquals(120f, iconLeft(g, 0), EPS);
+        assertEquals(400f - 120f, iconLeft(g, 3) + 34f, EPS);
+    }
+
+    @Test
+    public void aFullPageAtASetGapKeepsTodaysEndMarginsAtLeast() {
+        // 12 apps at 8 dp: nine a page, so the first page is full.
+        AppDeckLayout.Geometry g = deck(12, 0, 1f, 8);
+        assertEquals(9, g.perPage);
+        float start = iconLeft(g, 0);
+        float end = 400f - (iconLeft(g, 8) + 34f);
+        assertEquals("centred", start, end, EPS);
+        // Today's margin: the deck's 4 dp padding and half the air a 48 dp target leaves a 34 dp icon.
+        assertTrue(start >= 11f - EPS);
+    }
+
+    @Test
+    public void aWiderGapHoldsFewerAppsAPageAndAppsPerPageStillCapsIt() {
+        assertEquals(7, deck(12, 0, 1f, 20).perPage);
+        assertEquals(7, deck(12, 0, 1f, 20).capacity);
+        assertEquals(5, deck(12, 5, 1f, 20).perPage);
+    }
+
+    @Test
+    public void biggerIconsGrowTheDrawingAndStopAtWhatTheRowHolds() {
+        AppDeckLayout.Geometry g = deck(4, 0, 1.1f, AppDeckLayout.GAP_AUTO);
+        assertEquals(1.1f, g.iconDensity(1f), EPS);
+        // The row keeps the rail's band and its air: 64 - 17 - 2 x 3 leaves 41 dp for an icon.
+        assertEquals(41f / 34f, g.largestIconScale, EPS);
+        AppDeckLayout.Geometry big = deck(4, 0, 2f, AppDeckLayout.GAP_AUTO);
+        assertEquals(41, com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(big.iconDensity(1f)));
+    }
+
+    @Test
+    public void smallerIconsKeepTheTouchTargetsSoAutoHoldsNoMoreApps() {
+        assertEquals(deck(12, 0, 1f, AppDeckLayout.GAP_AUTO).perPage,
+            deck(12, 0, 0.7f, AppDeckLayout.GAP_AUTO).perPage);
+        assertEquals(0.7f, deck(12, 0, 0.7f, AppDeckLayout.GAP_AUTO).iconDensity(1f), EPS);
+    }
+
+    @Test
+    public void biggerIconsInAutoTakeWiderTargets() {
+        // 400 dp less 8 dp of padding: eight 48 dp targets at 100%, seven 55.2 dp ones at 115%.
+        assertEquals(8, deck(12, 0, 1f, AppDeckLayout.GAP_AUTO).perPage);
+        assertEquals(7, deck(12, 0, 1.15f, AppDeckLayout.GAP_AUTO).perPage);
+    }
 }
