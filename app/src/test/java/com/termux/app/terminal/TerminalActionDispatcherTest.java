@@ -66,7 +66,7 @@ public class TerminalActionDispatcherTest {
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
             "keyboard.cycle_layout", "keyboard.select_layout",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate",
             "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read",
             // The Trmx desktop's.
             "pane.float", "pane.pin", "pane.move_left", "pane.width_increase", "workspace.auto_tile",
@@ -118,7 +118,7 @@ public class TerminalActionDispatcherTest {
             "app.open_settings", "app.open_look_and_feel", "app.open_apps_bar",
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate",
             "pane.split_vertical", "session.new", "window.close"};
         for (String name : tools) {
             JSONObject result = dispatcher.execute(name, new JSONObject());

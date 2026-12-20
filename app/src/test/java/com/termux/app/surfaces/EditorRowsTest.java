@@ -153,7 +153,7 @@ public class EditorRowsTest {
             EditorRows.tier(EditorCard.TERMINAL, ALL, 1));
         assertEquals(Arrays.asList(Row.CONTRAST, Row.CURSOR_TRAIL, Row.EFFECT,
             Row.ADAPTIVE_LEGIBILITY, Row.MULTIPLEXER, Row.AUTO_TILING, Row.FOCUS_GROWS,
-            Row.SCREEN_EVENTS, Row.COMPOSITE_SIGNAL, Row.MINIMAL, Row.SEARCH_FIELD,
+            Row.SCREEN_EVENTS, Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD,
             Row.DRAWER_ICON,
             Row.LINK_FONT, Row.PANE_BORDERS),
             EditorRows.tier(EditorCard.TERMINAL, ALL, 3));
@@ -213,7 +213,7 @@ public class EditorRowsTest {
         List<Row> rows = rowsOf(EditorCard.APPEARANCE, ALL);
         // Status position is on its own card; the Layout lists on the page
         // cards (spec §3, Global).
-        for (Row gone : new Row[] {Row.CHANGE_WALLPAPER, Row.MINIMAL, Row.ICON_PACK,
+        for (Row gone : new Row[] {Row.CHANGE_WALLPAPER, Row.ICON_PACK,
             Row.FONT_SIZE, Row.HINT_GLASS_MATERIAL})
             assertFalse(gone + " is not Global's", rows.contains(gone));
     }

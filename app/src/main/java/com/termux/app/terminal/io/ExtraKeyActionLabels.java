@@ -220,7 +220,6 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_APP_OPEN_LOOK_AND_FEEL: return icon(ExtraKeyIcons.SETTINGS);
             case LauncherToolRegistry.TOOL_APP_OPEN_APPS_BAR: return icon(ExtraKeyIcons.SETTINGS);
             case LauncherToolRegistry.TOOL_APP_OPEN_HELP: return icon(ExtraKeyIcons.HELP);
-            case LauncherToolRegistry.TOOL_MINIMAL_TOGGLE: return icon(ExtraKeyIcons.MINIMAL);
             case LauncherToolRegistry.TOOL_APP_KEY_INSPECTOR: return icon(ExtraKeyIcons.KEY_INSPECTOR);
             case LauncherToolRegistry.TOOL_WALL_GO: return icon(ExtraKeyIcons.GO_PAGE);
             case LauncherToolRegistry.TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT: return icon(ExtraKeyIcons.PROMPT_PREVIOUS);
