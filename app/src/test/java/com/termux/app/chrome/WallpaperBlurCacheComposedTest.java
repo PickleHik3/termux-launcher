@@ -281,6 +281,17 @@ public class WallpaperBlurCacheComposedTest {
     }
 
     @Test
+    public void storedGlassOnTheLaterOfTwoRadiiFindsItsRadiusAsTheSlideSetsOut() {
+        // Two radii held, the one asked about the later: looking each up reorders the cache.
+        flat(12);
+        Bitmap wide = flat(24);
+        cache.holdComposition();
+        cache.glide(PAGE_TWO);
+        assertEquals(24, cache.radiusServing(wide));
+        assertEquals(-1, cache.radiusServing(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)));
+    }
+
+    @Test
     public void storedGlassOnASlideLetGoBackSettlesOnItsOwnPageWithNoFade() {
         cache.setPagesKept(2);
         flat(12);
