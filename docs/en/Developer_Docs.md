@@ -6,7 +6,7 @@ This page keeps the intermediate and high-level details out of the beginner guid
 ## Project Shape
 <!-- asked: how do I change the terminal font | my terminal font looks broken after update | terminal font -->
 
-Termux Launcher is based on [termux-app](https://github.com/termux/termux-app), with launcher UI, sixel-capable terminal rendering, Material color integration, and the local On-device AI runtime added on top.
+Trmx Launcher is based on [termux-app](https://github.com/termux/termux-app), with launcher UI, sixel-capable terminal rendering, Material color integration, and the local On-device AI runtime added on top.
 
 Important local areas:
 

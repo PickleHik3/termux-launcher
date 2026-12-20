@@ -283,7 +283,7 @@ public class WallpaperAppOnlyTest {
         assertTrue(page.launcherOnly());
         TextView label = page.cardLabel(WallpaperSlots.Slot.HOME);
         assertNotNull("the launcher's card is bound", label);
-        assertEquals("Termux Launcher", label.getText().toString());
+        assertEquals("Trmx Launcher", label.getText().toString());
         assertNull("no Lock card", page.card(WallpaperSlots.Slot.LOCK));
         assertEquals(View.GONE, page.sameAsHomeTile().getVisibility());
 

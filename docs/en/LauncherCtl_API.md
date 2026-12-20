@@ -42,7 +42,7 @@ TOKEN=$(cat ~/.launcherctl/token)
 
 The first line of `~/.launcherctl/endpoint` is the active base URL. OpenAI-compatible clients expect `/v1` appended; Ollama-compatible clients use the base address as-is.
 
-If the files are missing, open Termux Launcher once so the server starts and writes them.
+If the files are missing, open Trmx Launcher once so the server starts and writes them.
 
 ## Auth
 <!-- asked: how do i send my api bearer token | my api key is being rejected by the server | bearer token header -->
@@ -1194,7 +1194,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 
 ### `Connection refused`
 <!-- asked: how do i fix connection refused | api server is not running -->
-- Reopen Termux Launcher so the server starts.
+- Reopen Trmx Launcher so the server starts.
 - Check `~/.launcherctl/endpoint` for the current port.
 - Run `tai status`.
 

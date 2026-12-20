@@ -10,7 +10,7 @@
 <resources>
     <string name="widget_add">Add widget</string>
     <!-- Home's long-press sheet (HomeActionsSheet). -->
-    <string name="home_actions_title">Termux Launcher</string>
+    <string name="home_actions_title">Trmx Launcher</string>
     <string name="home_actions_close">Close</string>
     <string name="home_actions_terminal">Terminal</string>
     <string name="terminal_actions_title">Terminal</string>
@@ -285,7 +285,7 @@
         <item>swipe_up</item>
         <item>off</item>
     </string-array>
-    <string name="settings_use_as_still_home_title">Termux Launcher is still your home screen</string>
+    <string name="settings_use_as_still_home_title">Trmx Launcher is still your home screen</string>
     <string name="settings_use_as_still_home_message">Pressing Home keeps opening the terminal. You can choose another home app now, or keep it this way.</string>
     <string name="settings_use_as_choose_home">Choose another home app</string>
     <string name="settings_use_as_keep_home">Keep</string>
@@ -3291,7 +3291,7 @@
     <string name="weather_card_unavailable_place">Can\'t find %1$s. Check Settings → Status bar.</string>
 
     <!-- The extra-keys offer card's heading kicker. -->
-    <string name="extra_keys_default_offer_kicker">Termux Launcher</string>
+    <string name="extra_keys_default_offer_kicker">Trmx Launcher</string>
 
     <!-- Settings: About & help, open the Getting around card -->
     <string name="open_guide_title">Getting around</string>
@@ -3967,7 +3967,7 @@
     <string name="setup_card_accessibility_description">Optional: another way to lock the screen with a double-tap on the A–Z strip.</string>
     <string name="setup_card_accessibility_step">Enable the lock-screen service</string>
     <string name="setup_card_notifications_name">Notification permission</string>
-    <string name="setup_card_notifications_description">Allow Termux Launcher to show its own notifications, including terminal session controls.</string>
+    <string name="setup_card_notifications_description">Allow Trmx Launcher to show its own notifications, including terminal session controls.</string>
     <string name="setup_card_notifications_step">Allow app notifications</string>
     <string name="setup_card_access_name">Notification access</string>
     <string name="setup_card_access_description">Read notifications from other apps for pinned notification cards and app notification dots.</string>

@@ -1,7 +1,7 @@
 # Programs and agents inside the terminal
 <!-- asked: how do I install packages in this terminal | this terminal is not like regular Termux | terminal packages -->
 
-You are running inside **Termux Launcher**, a fork of Termux that is also the Android home screen.
+You are running inside **Trmx Launcher**, a fork of Termux that is also the Android home screen.
 Everything you know about Termux holds: same `$PREFIX`, same `pkg`, same package `com.termux`
 (`com.termux.launcher.nix` on the Nix edition, `io.vaj.tl` on the VAJ demo edition). This page is
 the difference: what this terminal can do that stock Termux cannot, and the two things that bite.

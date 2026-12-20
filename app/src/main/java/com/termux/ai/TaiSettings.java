@@ -32,7 +32,7 @@ public final class TaiSettings {
     public static final String KEY_ROLE_DEFAULT_ASSISTANT = "tai_role_default_assistant";
     public static final String KEY_SYSTEM_PROMPT_GENERAL = "tai_system_prompt_general";
     static final String LEGACY_DEFAULT_SYSTEM_PROMPT =
-        "You are TAI, Termux AI, a local assistant integrated with Termux Launcher. Prefer safe, reviewable actions.";
+        "You are TAI, Termux AI, a local assistant integrated with Trmx Launcher. Prefer safe, reviewable actions.";
     public static final String KEY_MAX_TOKENS = "tai_max_tokens";
     public static final String KEY_TOP_K = "tai_top_k";
     public static final String KEY_TOP_P = "tai_top_p";

@@ -1334,7 +1334,7 @@ public final class TaiManager {
             model.put("slug", source.optString("id", ""));
             model.put("display_name", source.optString("_display_name", source.optString("id", "")));
             model.put("description", "On-device " + (code ? "coding " : "tool-capable ")
-                + source.optString("_backend", "") + " model served by Termux Launcher");
+                + source.optString("_backend", "") + " model served by Trmx Launcher");
             model.put("default_reasoning_level", "none");
             model.put("supported_reasoning_levels", new JSONArray());
             model.put("shell_type", "local");

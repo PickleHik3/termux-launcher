@@ -43,7 +43,7 @@ import java.util.Map;
 public final class LauncherCategoryFile {
 
     private static final String HEADER_COMMENT =
-        "# Managed by Termux Launcher. Edit freely: sections are categories, lines are packages.";
+        "# Managed by Trmx Launcher. Edit freely: sections are categories, lines are packages.";
 
     private static final String FILE_NAME = "app-categories.conf";
 
