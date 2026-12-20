@@ -1558,6 +1558,8 @@ public class TerminalPaneController {
             // A bare Workspace pane reaches under the top bar: its grid starts below it.
             TerminalView view = session == null ? null : mPaneViews.get(session);
             if (view != null) {
+                com.termux.app.chrome.MotionLog.log("pane-inset", "top=" + slot.textTopInsetPx()
+                    + " bottom=" + slot.textBottomInsetPx() + " slot=" + slot);
                 view.setTextTopInsetPx(slot.textTopInsetPx());
                 view.setTextBottomInsetPx(slot.textBottomInsetPx());
                 view.setHistoryBand(slot.historyBand());

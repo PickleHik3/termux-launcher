@@ -5461,6 +5461,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
         float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
         if (java.util.Objects.equals(band, held) && cornerPx == corner) return;
+        com.termux.app.chrome.MotionLog.log("title-line-band", "band=" + (band == null ? "none" : band.toShortString())
+            + " corner=" + cornerPx + " bottom=" + atBottom + " front=" + mStack.current());
         android.graphics.Rect copy = band == null ? null : new android.graphics.Rect(band);
         if (atBottom) {
             mDockLineBand = copy;
