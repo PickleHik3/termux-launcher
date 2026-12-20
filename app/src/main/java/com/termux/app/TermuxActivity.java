@@ -4846,10 +4846,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the wallpaper: a bend at its rim pulls the blurred wallpaper inward where the
                 // frame glass a pixel outside shows it unbent, which read as colour smeared along
                 // the inner border. The rim's light stays; only the pull goes.
-                if (mFancierGlassLook != null && frameStandsDown())
-                    return new com.termux.app.chrome.GlassRefraction.Look(0,
-                        mFancierGlassLook.edgeWidthDp, mFancierGlassLook.edgeLightPercent)
-                        .withColour(mFancierGlassLook.vibrancyPercent, mFancierGlassLook.frameTint);
+                if (mFancierGlassLook != null && frameStandsDown()) return mFancierGlassLook.unbent();
                 // Depth and Edge are Global's alone (ADR 0031 §2): the terminal holds none.
                 return mFancierGlassLook;
             }
