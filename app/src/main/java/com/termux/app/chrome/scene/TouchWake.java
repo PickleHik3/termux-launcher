@@ -55,6 +55,17 @@ public final class TouchWake {
         mDown = false;
     }
 
+    /**
+     * The stream was cancelled at {@code nowMs}. The launcher's own long press (the surface card)
+     * takes the stream with a cancel at the same timeout, before the scene's hold check runs: a
+     * finger held still until then was a long press all the same. True when it wakes.
+     */
+    public boolean cancel(long nowMs) {
+        boolean held = holdDue(nowMs);
+        up();
+        return held;
+    }
+
     /** The time a held finger becomes a long press: when to ask {@link #holdDue}. */
     public long holdAtMs() {
         return mDownAtMs + mHoldMs;

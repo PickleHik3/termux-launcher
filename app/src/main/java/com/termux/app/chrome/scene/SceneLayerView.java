@@ -257,6 +257,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         "debug.tl.scene_video_surface", "fit", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
     /** The scene thread has a frame callback pending or is mid-frame: it will see new work by itself. */
     private volatile boolean mAwake;
+    /** Written by the scene thread after each step of the clock; read when the layer goes. */
+    private volatile double mClockSec;
+    private volatile double mStartClockSec;
+    /** A fresh layer's first page offset and pans are where it starts, not a slide: they do not wake. */
+    private boolean mPageOffsetSet;
+    private boolean mWallPanSet;
+    private boolean mWallPanDownSet;
     private final AtomicBoolean mKickPending = new AtomicBoolean();
     private volatile long mDrawCount;
 
@@ -339,6 +346,19 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         kick();
     }
 
+    /**
+     * The shader's clock, seconds, as the last frame left it: a layer built again for the same scene
+     * starts from here ({@link #startClockAt}), so a return to Home continues where it stopped.
+     */
+    public double clockSec() {
+        return mClockSec;
+    }
+
+    /** Before the layer is attached: the clock its first frame starts from. */
+    public void startClockAt(double sec) {
+        mStartClockSec = Math.max(0d, sec);
+    }
+
     public void setGlassRateHz(int hz) {
         mGlassPeriodNs = SceneFramePolicy.ambientPeriodNs(hz);
     }
@@ -358,7 +378,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      * {@code SceneController.setPageOffset}. It stays 0 until a caller sets it.
      */
     public void setPageOffset(float offset) {
-        mPageOffset = Math.max(0f, Math.min(1f, offset));
+        float v = Math.max(0f, Math.min(1f, offset));
+        boolean first = !mPageOffsetSet;
+        mPageOffsetSet = true;
+        if (v == mPageOffset) return;
+        mPageOffset = v;
+        // Every slide between pages moves it, parallax or not: a slide wakes the scene.
+        if (first) return;
+        mWakeAtMs = SystemClock.uptimeMillis();
+        kick();
     }
 
     /**
@@ -369,10 +397,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      * video and for a shader that declares {@code tlViewOffset}; nothing otherwise.
      */
     public void setWallPan(float screens) {
+        boolean first = !mWallPanSet;
+        mWallPanSet = true;
         if (screens == mWallPan) return;
         mWallPan = screens;
         // A page slide wakes the scene: the launcher is drawing every frame of it anyway.
-        mWakeAtMs = SystemClock.uptimeMillis();
+        if (!first) mWakeAtMs = SystemClock.uptimeMillis();
         if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) {
             kick();
             return;
@@ -387,10 +417,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      * Per frame of a move through the stack: as {@link #setWallPan}, one number and one draw.
      */
     public void setWallPanDown(float screens) {
+        boolean first = !mWallPanDownSet;
+        mWallPanDownSet = true;
         if (screens == mWallPanDown) return;
         mWallPanDown = screens;
         // A move through the stack wakes the scene, as a page slide does.
-        mWakeAtMs = SystemClock.uptimeMillis();
+        if (!first) mWakeAtMs = SystemClock.uptimeMillis();
         if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) {
             kick();
             return;
@@ -626,6 +658,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         private static final int FIT_SLACK_PX = 4;
 
         Loop() {
+            mIn.timeSec = mStartClockSec;
             thread = new HandlerThread("SceneThread", Process.THREAD_PRIORITY_DISPLAY);
             thread.start();
             handler = new Handler(thread.getLooper());
@@ -737,6 +770,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mLastDrawNs = frameTimeNanos;
                 if (period != Long.MAX_VALUE) {
                     mIn.advance(nowMs, video != null ? 1f : mWake.clockRate(nowMs));
+                    mClockSec = mIn.timeSec;
                 } else {
                     mIn.deltaSec = 0f;
                 }
@@ -767,7 +801,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 // Going idle. Clear the flag, then look again: a record pushed just before the
                 // clear saw the flag set and posted nothing.
                 goIdle();
-                if (!mRing.isEmpty()) start();
+                // A wake or Keep moving set during this frame found the flag still up and posted
+                // nothing: they are looked at again like a touch record.
+                if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()) start();
             }
         }
 

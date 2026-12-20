@@ -151,8 +151,13 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** Which touches wake the scene (ADR 0066); built on the first touch, from the view config. */
     @Nullable private TouchWake mTouchWake;
     private final Runnable mHoldCheck = this::checkHold;
-    /** The focused window's label last seen: a change is a window switch, which wakes the scene. */
-    @Nullable private String mFocusedWindow;
+    /** The clock of the last layer that went, and its shader: the same shader built again goes on from it. */
+    @Nullable private String mClockKey;
+    private double mClockSec;
+    /** The layer went with the screen turning off: the layer built when it comes back wakes. */
+    private boolean mWakeOnReturn;
+    /** The window last seen in front (its id): a different one is a window switch, which wakes the scene. */
+    @Nullable private Object mFocusedWindow;
     @Nullable private SharedPreferences mStore;
     /** Edit mode's card started, changed or ended a try ({@link ScenePreview}). */
     private final Runnable mPreviewListener = this::refresh;
@@ -315,6 +320,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
      * sky while the program builds again.
      */
     public void detach() {
+        PowerManager pm = mActivity.getSystemService(PowerManager.class);
+        mWakeOnReturn = pm != null && !pm.isInteractive();
         mAttached = false;
         mContainer.removeCallbacks(mHoldCheck);
         LatencyProbe.clearCommitListener(this);
@@ -337,7 +344,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         switch (action) {
             case MotionEvent.ACTION_DOWN:
                 layer.touchDown(ev.getRawX(), ev.getRawY());
-                if (wake.down(ev.getRawX(), ev.getRawY(), SystemClock.uptimeMillis(),
+                // The event's own times: the cancel a long-press card sends carries the same clock.
+                if (wake.down(ev.getRawX(), ev.getRawY(), ev.getDownTime(),
                         mHost.homeInFront(), mHost.overDock(ev.getRawX(), ev.getRawY()))) {
                     layer.wakeMotion();
                 } else {
@@ -351,10 +359,14 @@ public final class SceneController implements LatencyProbe.CommitListener {
                 wake.move(ev.getRawX(), ev.getRawY());
                 break;
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
                 layer.touchUp(ev.getRawX(), ev.getRawY());
                 wake.up();
                 mContainer.removeCallbacks(mHoldCheck);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                layer.touchUp(ev.getRawX(), ev.getRawY());
+                mContainer.removeCallbacks(mHoldCheck);
+                if (wake.cancel(ev.getEventTime())) layer.wakeMotion();
                 break;
             default:
                 break;
@@ -403,13 +415,14 @@ public final class SceneController implements LatencyProbe.CommitListener {
     public void onBell(@Nullable TerminalView pane) {}
 
     /**
-     * The focused window's chip text, on every refresh of the Dock's windows. A change of window
-     * (sliding to the next, or a tap on its chip) wakes the scene (ADR 0066).
+     * The window in front of the Dock's windows (its id, or the display's app), on every refresh
+     * of them. A change of window (sliding to the next, or a tap on its chip) wakes the scene
+     * (ADR 0066); a refresh that only renames its chip, as a running command does, does not.
      */
-    public void onFocusedWindow(@Nullable String label) {
-        String was = mFocusedWindow;
-        mFocusedWindow = label;
-        if (was == null || label == null || was.equals(label)) return;
+    public void onFocusedWindow(@Nullable Object window) {
+        Object was = mFocusedWindow;
+        mFocusedWindow = window;
+        if (was == null || window == null || was.equals(window)) return;
         SceneLayerView layer = mLayer;
         if (layer != null) layer.wakeMotion();
     }
@@ -663,6 +676,13 @@ public final class SceneController implements LatencyProbe.CommitListener {
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
         layer.setWallPan(mWallPanScreens);
+        // A return to Home continues the scene where it stopped (ADR 0066 decision 3).
+        if (spec.key.equals(mClockKey)) layer.startClockAt(mClockSec);
+        // Screen on and unlock wake it; a plain return to Home does not.
+        if (mWakeOnReturn) {
+            mWakeOnReturn = false;
+            layer.wakeMotion();
+        }
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
             // A shader on a Layered photo: the widget behind and the subject go over the output,
@@ -770,6 +790,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
+        mClockKey = layer.key();
+        mClockSec = layer.clockSec();
         unwatchPower();
         mContainer.removeOnLayoutChangeListener(mPlace);
         removeInvalTrace();

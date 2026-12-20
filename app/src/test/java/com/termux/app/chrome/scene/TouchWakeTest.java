@@ -38,6 +38,15 @@ public class TouchWakeTest {
     }
 
     @Test
+    public void aHoldTheLauncherCancelsForItsOwnCardStillWakes() {
+        TouchWake touch = new TouchWake(HOLD, SLOP);
+        touch.down(50f, 50f, 0L, false, false);
+        assertTrue("the card took the stream at the long-press time", touch.cancel(HOLD));
+        touch.down(50f, 50f, 1000L, false, false);
+        assertFalse("a stream taken before the hold is no long press", touch.cancel(1000L + HOLD - 1));
+    }
+
+    @Test
     public void aDragIsNotALongPress() {
         TouchWake touch = new TouchWake(HOLD, SLOP);
         touch.down(50f, 50f, 0L, false, false);
