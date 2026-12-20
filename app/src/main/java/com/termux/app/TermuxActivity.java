@@ -16365,7 +16365,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mEditMode.isOpen()) mEditMode.openAddReplacing(thingId);
         }
 
-        @Nullable @Override public com.termux.app.launcher.widget.DepthWidgetHost depthWidgets() {
+        @Nullable @Override public com.termux.app.chrome.wallpaper.BehindApps behindApps() {
             return TermuxActivity.this.depthWidgets();
         }
 

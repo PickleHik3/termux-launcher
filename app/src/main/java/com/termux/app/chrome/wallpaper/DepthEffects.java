@@ -121,29 +121,10 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
         /** Opens the Add sheet to replace {@code thingId}. */
         void openAddReplacing(@NonNull String thingId);
 
-        /** What stands behind the subject that lives with the activity; null before it exists. */
+        /** The app widgets behind the subject; null before the activity's window is up. */
         @Nullable
-        default com.termux.app.launcher.widget.DepthWidgetHost depthWidgets() {
+        default BehindApps behindApps() {
             return null;
-        }
-
-        /**
-         * Lets go of every app widget bound behind the subject but {@code stored}'s and
-         * {@code draft}'s: those an edit added and never kept.
-         */
-        default void keepOnlyBehind(@Nullable BehindWidget stored, @Nullable BehindWidget draft) {
-            com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
-            if (depth != null) depth.keepOnly(stored, draft);
-        }
-
-        /**
-         * Starts binding {@code info}'s widget behind the subject; {@code done} hears how it ended,
-         * possibly before this returns. False when nothing was started.
-         */
-        default boolean beginAppWidget(@NonNull android.appwidget.AppWidgetProviderInfo info,
-                                       @NonNull com.termux.app.launcher.widget.BehindAppWidgets.Added done) {
-            com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
-            return depth != null && depth.apps().begin(info, done);
         }
 
         /** Home's own widgets: their data, style and settings; null while Home has none. */
@@ -1292,7 +1273,8 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
         mMoving = null;
         // App widgets an edit added and never kept go; the one the draft holds stays until the
         // next visit closes, behind a Done still writing it (read before the draft closed).
-        mHost.keepOnlyBehind(DepthLookStore.read(mHost.prefs()).behind,
+        BehindApps apps = mHost.behindApps();
+        if (apps != null) apps.keepOnly(DepthLookStore.read(mHost.prefs()).behind,
             closing == null ? null : closing.look.behind);
         mBehind.close();
         endVisitPreview();

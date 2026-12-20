@@ -14,7 +14,6 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.R;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.launcher.widget.BehindAppWidgets;
-import com.termux.app.launcher.widget.DepthWidgetHost;
 import com.termux.app.launcher.widget.WidgetCellRect;
 import com.termux.app.launcher.widget.WidgetGridMetrics;
 import com.termux.app.launcher.widget.WidgetProviderItem;
@@ -145,8 +144,8 @@ final class BehindEdit {
             BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(widget.builtinKind);
             return kind == null ? widget.builtinKind : mApp.getString(kind.label);
         }
-        DepthWidgetHost depth = mOwner.host().depthWidgets();
-        AppWidgetProviderInfo info = depth == null ? null : depth.apps().infoOf(widget.appWidgetId);
+        BehindApps apps = mOwner.host().behindApps();
+        AppWidgetProviderInfo info = apps == null ? null : apps.infoOf(widget.appWidgetId);
         if (info == null) return mApp.getString(R.string.depth_effects_behind_widget);
         CharSequence label = info.loadLabel(mApp.getPackageManager());
         return label == null ? mApp.getString(R.string.depth_effects_behind_widget) : label.toString();
@@ -291,8 +290,8 @@ final class BehindEdit {
         BehindWidget widget = widget();
         if (widget == null) return false;
         if (widget.isBuiltin()) return BuiltinWidgetKind.fromId(widget.builtinKind) != null;
-        DepthWidgetHost depth = mOwner.host().depthWidgets();
-        return depth != null && depth.apps().canReconfigure(widget.appWidgetId);
+        BehindApps apps = mOwner.host().behindApps();
+        return apps != null && apps.canReconfigure(widget.appWidgetId);
     }
 
     /** "Widget settings": the launcher's own sheet (each change one step), or the app's own screen. */
@@ -300,8 +299,8 @@ final class BehindEdit {
         BehindWidget widget = widget();
         if (widget == null) return;
         if (!widget.isBuiltin()) {
-            DepthWidgetHost depth = mOwner.host().depthWidgets();
-            if (depth != null) depth.apps().reconfigure(widget.appWidgetId);
+            BehindApps apps = mOwner.host().behindApps();
+            if (apps != null) apps.reconfigure(widget.appWidgetId);
             return;
         }
         BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(widget.builtinKind);
@@ -370,11 +369,12 @@ final class BehindEdit {
                 initial == null ? new LinkedHashMap<>() : mapOf(initial), across, height, box[0], box[1])));
             return ThingIds.BEHIND;
         }
-        if (picked.info == null) return null;
+        BehindApps apps = mOwner.host().behindApps();
+        if (picked.info == null || apps == null) return null;
         final int visit = mVisit;
         // Under way before it starts: the system may report back before begin returns.
         mAdding = true;
-        boolean started = mOwner.host().beginAppWidget(picked.info, new BehindAppWidgets.Added() {
+        boolean started = apps.begin(picked.info, new BehindAppWidgets.Added() {
             @Override public void added(int appWidgetId, @NonNull android.content.ComponentName provider,
                                         long profileSerial, @NonNull AppWidgetProviderInfo info) {
                 mAdding = false;

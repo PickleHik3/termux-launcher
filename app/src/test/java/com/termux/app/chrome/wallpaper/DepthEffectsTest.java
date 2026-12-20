@@ -267,21 +267,32 @@ public class DepthEffectsTest {
         final List<String> adds = new ArrayList<>();
         @Override public void openAddAimedAt(@NonNull String thingId) { adds.add("for " + thingId); }
         @Override public void openAddReplacing(@NonNull String thingId) { adds.add("replacing " + thingId); }
-        /** What each visit's close kept behind the subject: the stored look's, then the draft's. */
-        final List<List<BehindWidget>> kept = new ArrayList<>();
-        @Override public void keepOnlyBehind(@Nullable BehindWidget stored, @Nullable BehindWidget draft) {
-            kept.add(java.util.Arrays.asList(stored, draft));
-        }
-        /** The id the next app widget is bound with, at once, as the system does with no consent asked. */
-        int nextAppWidgetId = 41;
-        @Override public boolean beginAppWidget(@NonNull android.appwidget.AppWidgetProviderInfo info,
-                                                @NonNull com.termux.app.launcher.widget.BehindAppWidgets.Added done) {
-            done.added(++nextAppWidgetId, info.provider, 0L, info);
-            return true;
-        }
+        final FakeApps apps = new FakeApps();
+        @Override public BehindApps behindApps() { return apps; }
         /** Where the bars at the top of the screen end, px; 0 when nothing covers the top. */
         int bars;
         @Override public int topBarsBottomOnScreen() { return bars; }
+    }
+
+    /** App widgets behind the subject, bound at once as the system does once consent was given. */
+    private static final class FakeApps implements BehindApps {
+        /** What each visit's close kept behind the subject: the stored look's, then the draft's. */
+        final List<List<BehindWidget>> kept = new ArrayList<>();
+        /** The id the next app widget is bound with. */
+        int nextAppWidgetId = 41;
+
+        @Override public boolean begin(@NonNull android.appwidget.AppWidgetProviderInfo info,
+                                       @NonNull com.termux.app.launcher.widget.BehindAppWidgets.Added done) {
+            done.added(++nextAppWidgetId, info.provider, 0L, info);
+            return true;
+        }
+
+        @Nullable @Override public android.appwidget.AppWidgetProviderInfo infoOf(int appWidgetId) { return null; }
+        @Override public boolean canReconfigure(int appWidgetId) { return false; }
+        @Override public void reconfigure(int appWidgetId) { }
+        @Override public void keepOnly(@Nullable BehindWidget... standing) {
+            kept.add(java.util.Arrays.asList(standing));
+        }
     }
 
     private Context app;
@@ -2129,9 +2140,9 @@ public class DepthEffectsTest {
         BehindWidget app = BehindWidget.app(7, "org.example/.Weather", 0L, 0.5f, 0.3f, 0.6f, 0.5f);
         depth.change(depth.values().withBehind(app));
         close(true);
-        assertEquals(1, host.kept.size());
-        assertNull("nothing stored yet", host.kept.get(0).get(0));
-        assertEquals("the draft's widget is kept", app, host.kept.get(0).get(1));
+        assertEquals(1, host.apps.kept.size());
+        assertNull("nothing stored yet", host.apps.kept.get(0).get(0));
+        assertEquals("the draft's widget is kept", app, host.apps.kept.get(0).get(1));
     }
 
     private static AddItem appItem(String provider) {

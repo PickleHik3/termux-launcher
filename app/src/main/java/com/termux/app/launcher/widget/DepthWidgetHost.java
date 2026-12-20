@@ -8,6 +8,9 @@ import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import android.appwidget.AppWidgetProviderInfo;
+
+import com.termux.app.chrome.wallpaper.BehindApps;
 import com.termux.app.chrome.wallpaper.BehindLayer;
 import com.termux.app.chrome.wallpaper.BehindWidget;
 import com.termux.app.window.WindowLayer;
@@ -24,7 +27,7 @@ import java.util.function.Supplier;
  * once its window is up, passes its lifecycle and activity results, and hands {@link #stage} to
  * whatever draws what stands behind. Main thread.
  */
-public final class DepthWidgetHost {
+public final class DepthWidgetHost implements BehindApps {
 
     @NonNull private final BehindAppWidgets mApps;
     @NonNull private final BehindLayer mStage;
@@ -73,11 +76,31 @@ public final class DepthWidgetHost {
         return mApps.handleActivityResult(requestCode, resultCode, data);
     }
 
-    /**
-     * Deletes every app widget the depth host owns but those {@code standing} name (the stored
-     * look's and an open edit's; nulls and the launcher's own widgets are skipped).
-     */
     @MainThread
+    @Override
+    public boolean begin(@NonNull AppWidgetProviderInfo info, @NonNull BehindAppWidgets.Added done) {
+        return mApps.begin(info, done);
+    }
+
+    @Nullable
+    @Override
+    public AppWidgetProviderInfo infoOf(int appWidgetId) {
+        return mApps.infoOf(appWidgetId);
+    }
+
+    @Override
+    public boolean canReconfigure(int appWidgetId) {
+        return mApps.canReconfigure(appWidgetId);
+    }
+
+    @MainThread
+    @Override
+    public void reconfigure(int appWidgetId) {
+        mApps.reconfigure(appWidgetId);
+    }
+
+    @MainThread
+    @Override
     public void keepOnly(@Nullable BehindWidget... standing) {
         Set<Integer> keep = new HashSet<>();
         if (standing != null) {
