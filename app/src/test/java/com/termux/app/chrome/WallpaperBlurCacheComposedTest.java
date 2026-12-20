@@ -248,6 +248,56 @@ public class WallpaperBlurCacheComposedTest {
     }
 
     @Test
+    public void storedGlassGlidesWithTheSlideAndHasNothingLeftToFadeOnceItRests() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        FrameGlide.setSource(cache);
+        try {
+            SharedFrameDrawable glass = new SharedFrameDrawable(three, cache.frameRectRef(), null,
+                out -> { out[0] = 0; out[1] = 0; });
+            glass.setBounds(0, 0, 100, 40);
+            cache.holdComposition();
+            cache.glide(PAGE_THREE);
+            // Half way back toward page two.
+            cache.glide(subjectDown(32));
+            assertEquals("page two's frame over page three's, as far as the slide has come",
+                java.util.Arrays.asList(255, Math.round(255f * 11f / 21f)), drawnAlphas(glass));
+            assertSame(two, glass.frame());
+
+            cache.glide(PAGE_TWO);
+            assertEquals("all the way at the page", java.util.Arrays.asList(255), drawnAlphas(glass));
+            // The row rests; the pass hands the glass what the radius serves now.
+            cache.wantComposition(PAGE_TWO, composer);
+            assertSame(two, cache.obtain(12, wallpaperFrame));
+            glass.setFrame(two, cache.frameRectRef(), cache.isCrossfadedRadius(12));
+            assertEquals("page two's frame alone: nothing fades in after the page lands",
+                java.util.Arrays.asList(255), drawnAlphas(glass));
+            assertFalse("page three's frame is let go", glass.shows(three));
+        } finally {
+            FrameGlide.clearForTest();
+        }
+    }
+
+    /** The alpha of each rect {@code glass} draws on a GPU canvas, bottom first. */
+    private static List<Integer> drawnAlphas(SharedFrameDrawable glass) {
+        List<Integer> alphas = new ArrayList<>();
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+                Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888)) {
+            @Override public boolean isHardwareAccelerated() {
+                return true;
+            }
+
+            @Override public void drawRect(android.graphics.Rect rect, android.graphics.Paint paint) {
+                alphas.add(paint.getAlpha());
+            }
+        };
+        glass.draw(canvas);
+        return alphas;
+    }
+
+    @Test
     public void aGlideToAPageWhoseWidgetBehindMovedOnIsLetGoOnceItsReCutLands() {
         cache.setPagesKept(2);
         flat(12);

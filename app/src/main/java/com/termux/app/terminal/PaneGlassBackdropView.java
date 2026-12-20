@@ -66,7 +66,7 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * frame.</p>
  */
 public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
-    StarfieldEffect.StarlessGlass {
+    StarfieldEffect.StarlessGlass, com.termux.app.chrome.FrameGlide.Surface {
 
     /**
      * Whether the Starfield's one sky is drawn over this slab ({@link #setStarlessSky}): the
@@ -146,6 +146,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Nullable private BitmapShader mClearShader;
     private final Paint mPreviousFramePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final FrameCrossfade mCrossfade = new FrameCrossfade();
+    /**
+     * A slide toward a kept rest: while it runs {@link #mFrame} is that rest's frame and
+     * {@link #mPreviousFrame} the one it fades from, at the slide's progress, not the clock's.
+     */
+    @NonNull private final com.termux.app.chrome.FrameGlide mGlide = new com.termux.app.chrome.FrameGlide();
     /** The preset's rim over the slab, or null (the hairline look draws none on a pane). */
     @Nullable private Drawable mRim;
     private float mRimRadiusPx = PaneGlass.NO_RIM;
@@ -625,6 +630,13 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // wrapped in a shader (which throws for a recycled bitmap).
         Bitmap held = mFrame != null && !mFrame.isRecycled() ? mFrame : null;
         Bitmap live = requested != null ? requested : held;
+        if (mGlide.gliding()) {
+            // The frame the glide fades from, handed again while the slide runs: it stands, and
+            // the rest of the dress still applies. Anything else ends the glide; what showed was
+            // mostly the glide's frame, now mFrame, which the new one fades in over.
+            if (live == mPreviousFrame && mFrameRect.equals(frameRect)) live = mFrame;
+            else if (live != mFrame) mGlide.reset();
+        }
         if (mDressed && live == mFrame && mTintColor == tintColor && mRadiusPx == radiusPx
             && mCapRadius == capRadius && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
             && mFrostFilter == frostFilter && mFrameRect.equals(frameRect)) {
@@ -1171,7 +1183,60 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Nullable
     public Bitmap fadingFrame() {
-        return mCrossfade.isFinished() ? null : mPreviousFrame;
+        return mGlide.gliding() || !mCrossfade.isFinished() ? mPreviousFrame : null;
+    }
+
+    @Override
+    public void invalidateGlide() {
+        invalidate();
+    }
+
+    /**
+     * One step of a slide's glide, before this draw picks its frame
+     * ({@link com.termux.app.chrome.FrameGlide#step}): a glide that starts puts the rest's frame
+     * over the one shown, one that turns swaps the frame over it, one that lands or is let go
+     * carries on as a timed fade from where it stood.
+     */
+    private void stepGlide() {
+        boolean was = mGlide.gliding();
+        int step = mGlide.step(was ? mPreviousFrame : mFrame);
+        if (step != com.termux.app.chrome.FrameGlide.NONE && com.termux.app.chrome.MotionLog.enabled) {
+            com.termux.app.chrome.MotionLog.log("glass", "s=" + com.termux.app.chrome.MotionLog.surfaceName(this)
+                + " r=slab-glide step=" + step + " to=" + com.termux.app.chrome.MotionLog.tag(mGlide.target())
+                + " at=" + mGlide.weight());
+        }
+        if (step == com.termux.app.chrome.FrameGlide.START) {
+            Bitmap target = mGlide.target();
+            if (target == null) return;
+            if (!was) {
+                mPreviousFrame = mFrame;
+                mPreviousFrameShader = mFrameShader;
+            }
+            mCrossfade.cancel();
+            mFrame = target;
+            mFrameShader = new BitmapShader(target, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            mFramePaint.setShader(mFrameShader);
+            syncRefraction();
+            mAimStale = true;
+        } else if (step == com.termux.app.chrome.FrameGlide.LAND) {
+            // Its frame is served: the rest of the way on the clock, from where the slide left it.
+            mCrossfade.startAt(mGlide.weight());
+        } else if (step == com.termux.app.chrome.FrameGlide.LOSE) {
+            Bitmap base = mPreviousFrame;
+            if (base == null || base.isRecycled()) {
+                mCrossfade.cancel();
+                return;
+            }
+            // Back to the base, fading out of the frame that was gliding in, from where it stood.
+            mPreviousFrame = mFrame;
+            mPreviousFrameShader = mFrameShader;
+            mFrame = base;
+            mFrameShader = new BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            mFramePaint.setShader(mFrameShader);
+            mCrossfade.startAt(1f - mGlide.weight());
+            syncRefraction();
+            mAimStale = true;
+        }
     }
 
 
@@ -1368,6 +1433,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         float storedParallaxY = mParallax == null ? 0f : mParallax.offsetYPx();
         boolean liveHere = showsLiveHere();
         boolean liveShown = liveHere && canvas instanceof android.graphics.RecordingCanvas;
+        // Only a GPU draw of the stored frame glides: a software pass (a window capture), a live
+        // picture and a scene's live frame leave the glide as it stands.
+        if (!liveHere && liveFrame == null && mFrame != null && canvas.isHardwareAccelerated()) {
+            com.termux.app.chrome.FrameGlide.noteDrawn(this);
+            stepGlide();
+        }
         // Under the Starfield (starless, or already read as live) the binder's one-sky answer
         // must follow the picture shown: a change since its last read costs one more frame.
         if ((mStarless || mSkyReadLive) && liveHere != mSkyReadLive
@@ -1491,7 +1562,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     if (mPreviousFrameShader != null) mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
                 }
             }
-            float progress = mCrossfade.progress();
+            boolean gliding = mGlide.gliding();
+            float progress = gliding ? mGlide.weight() : mCrossfade.progress();
             boolean fading = source.crossfades() && progress < 1f && mPreviousFrame != null
                 && !mPreviousFrame.isRecycled()
                 && mPreviousFrameShader != null
@@ -1506,11 +1578,15 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 mFramePaint.setAlpha(Math.round(255f * progress));
                 canvas.drawRect(0f, 0f, width, height, mFramePaint);
                 PANEGLASS_CROSSFADE.tick();
-                postInvalidateOnAnimation();
+                // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
+                if (!gliding) postInvalidateOnAnimation();
             } else {
-                mPreviousFrame = null;
-                mPreviousFrameShader = null;
-                mPrograms.endCrossfade();
+                // A glide that has come all the way keeps its base until its frame is served.
+                if (!gliding) {
+                    mPreviousFrame = null;
+                    mPreviousFrameShader = null;
+                    mPrograms.endCrossfade();
+                }
                 mFramePaint.setAlpha(255);
                 Paint framePaint = mFramePaint;
                 if (!drawn && mStarless) {
