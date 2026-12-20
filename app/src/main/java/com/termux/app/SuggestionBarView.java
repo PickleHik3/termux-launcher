@@ -698,9 +698,17 @@ public final class SuggestionBarView extends GridLayout
         invalidateIconArtwork();
         scheduleCatalogRefreshRender();
     };
+    /** The icons the last config chose; null before the first. */
+    @Nullable private String configIconSignature;
     private final LauncherConfigRepository.Listener configListener = snapshot -> post(() -> {
         pinnedItems = new ArrayList<>(snapshot.dockItems);
-        invalidateRenderedIconCaches();
+        // Only a changed icon drops the rendered ones: dropping them for a pin or a folder made
+        // every icon in an open drawer blink to a blank tile and fade back in.
+        String icons = snapshot.iconSignature();
+        if (!icons.equals(configIconSignature)) {
+            configIconSignature = icons;
+            invalidateRenderedIconCaches();
+        }
         reloadWithInput("", lastTerminalView);
         if (appCatalogChangedListener != null) appCatalogChangedListener.run();
         // Recomposing the drawer dismisses its popups, so a change made from inside the folder
@@ -2287,6 +2295,9 @@ public final class SuggestionBarView extends GridLayout
         this.configRepository = configRepository;
         if (this.configRepository != null) {
             this.configRepository.addListener(configListener);
+            // The icons drawn so far are this config's: its first change keeps them unless it
+            // changes an icon too.
+            configIconSignature = this.configRepository.loadSnapshot().iconSignature();
             syncPinnedItemsWithStore();
         }
     }
