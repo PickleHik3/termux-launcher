@@ -1349,8 +1349,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
         int save = canvas.save();
         if (mCornerMaskRadiusPx > 0f) {
-            // Everything outside the rounded page, which is exactly the four arcs.
-            canvas.clipPath(cornerMaskPath(width, height));
+            // Everything outside the rounded page, which is exactly the four arcs: the round
+            // page clipped out, which the GPU does by itself, where the arcs as one path were
+            // drawn into a page-sized mask on the CPU every frame.
+            canvas.clipRect(0f, 0f, width, height);
+            canvas.clipOutPath(cornerMaskPath(width, height));
         } else if (mRadiusPx > 0f) {
             mClipRect.set(0f, 0f, width, height);
             canvas.clipRect(mClipRect);   // the round clip is the parent frame's; this bounds ours
@@ -1538,7 +1541,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return capRadius ? PaneShape.radiusForBounds(radiusPx, width, height) : radiusPx;
     }
 
-    /** Rebuilt only when the size or the radius changes, never per draw. */
+    /**
+     * The corners' clip: the round page, clipped out. Rebuilt only when the size or the radius changes, never per draw.
+     */
     @NonNull
     private android.graphics.Path cornerMaskPath(int width, int height) {
         if (mCornerMaskPath != null && mCornerMaskWidth == width && mCornerMaskHeight == height
@@ -1549,10 +1554,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         android.graphics.Path path = mCornerMaskPath == null
             ? new android.graphics.Path() : mCornerMaskPath;
         path.reset();
-        path.addRect(0f, 0f, width, height, android.graphics.Path.Direction.CW);
         path.addRoundRect(0f, 0f, width, height, radius, radius,
-            android.graphics.Path.Direction.CCW);
-        path.setFillType(android.graphics.Path.FillType.WINDING);
+            android.graphics.Path.Direction.CW);
         mCornerMaskPath = path;
         mCornerMaskWidth = width;
         mCornerMaskHeight = height;
