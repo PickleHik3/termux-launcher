@@ -1054,7 +1054,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             });
     }
 
-    /** How far, and how long, the icon Add to Home placed swells before it settles. */
     /**
      * A new icon on Home grows into its place and overshoots a little before it settles, as the
      * dock's new pin does ({@link com.termux.app.launcher.icon.NewIconBounce}); with reduced motion
@@ -1083,7 +1082,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private static void settle(@NonNull WidgetCellView cell) {
-        cell.animate().setListener(null);
+        // The view's animator keeps what was set on it: hand back Android's own curve, or every
+        // later move of this icon (an edit-mode shift, a drag's return) would bounce too.
+        cell.animate().setListener(null)
+            .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
         cell.setScaleX(1f);
         cell.setScaleY(1f);
         cell.setAlpha(1f);

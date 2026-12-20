@@ -55,6 +55,18 @@ public class HomeAddArrivalTest {
         assertEquals(1f, cell.getAlpha(), 1e-3f);
     }
 
+    @Test public void anArrivalCutShortLeavesTheIconAtRestAndOnlyItsOwnMovesBounce() {
+        WidgetPaneController controller = controller(false);
+        View cell = add(controller);
+
+        cell.animate().cancel();
+
+        assertEquals("never left small", 1f, cell.getScaleX(), 1e-3f);
+        assertEquals("never left faint", 1f, cell.getAlpha(), 1e-3f);
+        assertTrue("its later moves ease as before",
+            cell.animate().getInterpolator() instanceof android.view.animation.AccelerateDecelerateInterpolator);
+    }
+
     private WidgetPaneView pane;
 
     private WidgetPaneController controller(boolean reducedMotion) {
