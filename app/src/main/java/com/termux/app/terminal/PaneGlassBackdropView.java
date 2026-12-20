@@ -940,6 +940,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     public void setFrostsWhileLive(boolean frost) {
         mPrograms.setFrostsWhileLive(frost);
         syncClarity();
+        invalidate();
     }
 
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */

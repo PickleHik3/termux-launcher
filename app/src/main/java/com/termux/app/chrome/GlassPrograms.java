@@ -140,6 +140,12 @@ public final class GlassPrograms {
             clear.getHeight() / (float) Math.max(1, frame.getHeight()));
     }
 
+    /** Whether the program is handed a clearer picture for its edge now; for tests. */
+    @androidx.annotation.VisibleForTesting
+    boolean bindsClarity() {
+        return mProgram != null && mProgram.hasClarityInput();
+    }
+
     /** Whether the picture is drawn through a program now, not plain. */
     public boolean drawn() {
         return mProgram != null;
