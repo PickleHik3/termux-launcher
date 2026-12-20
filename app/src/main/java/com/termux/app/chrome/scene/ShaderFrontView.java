@@ -180,7 +180,10 @@ final class ShaderFrontView extends View {
         int save = canvas.save();
         if (pans) canvas.translate(-mPanPx, -mPanDownPx);
         Picture picture = mClient == null || mBehind == null ? null : mClient.picture();
-        if (picture != null && !mBehindBox.isEmpty()) canvas.drawPicture(picture, mBehindBox);
+        if (picture != null && !mBehindBox.isEmpty()
+            && com.termux.app.chrome.wallpaper.BehindLayer.drawsOn(canvas, picture)) {
+            canvas.drawPicture(picture, mBehindBox);
+        }
         Bitmap front = mFront;
         if (front != null && !front.isRecycled()) {
             canvas.drawBitmap(front, mFrontRect.left, mFrontRect.top, mPaint);

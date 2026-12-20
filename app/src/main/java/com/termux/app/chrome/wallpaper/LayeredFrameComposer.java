@@ -12,7 +12,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
-import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -58,7 +57,7 @@ public final class LayeredFrameComposer {
                                  @Nullable LayeredPhotoPictures pictures,
                                  @Nullable Picture behind, @Nullable RectF behindBox, long key) {
         if (key == LayeredGlassFrame.FLAT || !frame.isMutable()) return null;
-        if (behind != null && (behindBox == null || behindBox.isEmpty() || !softwareDrawable(behind))) {
+        if (behind != null && (behindBox == null || behindBox.isEmpty() || !BehindLayer.softwareDrawable(behind))) {
             behind = null;
         }
         if (pictures == null && behind == null) return null;
@@ -143,11 +142,6 @@ public final class LayeredFrameComposer {
             if (subject != null) subject.recycle();
             if (!done && out != null && out != frame) out.recycle();
         }
-    }
-
-    /** Whether a software canvas can draw {@code picture}: not one holding hardware bitmaps. */
-    private static boolean softwareDrawable(@NonNull Picture picture) {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !picture.requiresHardwareAcceleration();
     }
 
     private static void drawBehind(@NonNull Canvas canvas, @NonNull Picture behind, @NonNull RectF box) {

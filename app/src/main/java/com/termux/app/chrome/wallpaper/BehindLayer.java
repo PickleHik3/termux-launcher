@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Picture;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
@@ -226,6 +227,19 @@ public final class BehindLayer {
         mStage.layoutSelf();
         // A new widget or size is drawn at once; the gap only spaces the widget's own changes.
         recordNow();
+    }
+
+    /**
+     * Whether {@code canvas} can draw {@code picture}: a hardware canvas any, a software one (a
+     * snapshot, a composed frame) only a picture that holds no hardware bitmaps.
+     */
+    public static boolean drawsOn(@NonNull Canvas canvas, @NonNull Picture picture) {
+        return canvas.isHardwareAccelerated() || softwareDrawable(picture);
+    }
+
+    /** Whether a software canvas can draw {@code picture}: not one holding hardware bitmaps. */
+    public static boolean softwareDrawable(@NonNull Picture picture) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !picture.requiresHardwareAcceleration();
     }
 
     /** How long a hand's size rests before the widget is laid out and drawn at it. */
