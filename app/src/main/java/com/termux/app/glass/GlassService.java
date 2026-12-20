@@ -120,6 +120,20 @@ public final class GlassService {
 
         /** That face with no ground, opaque; transparent while nothing can be read there. */
         int face(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb);
+
+        /**
+         * The alpha (0 to 255) the shell pane in {@code frame} wears its ground in where it
+         * stands: {@code lookAlpha} (the Windows Opacity's), lifted as far as its text needs to
+         * read there. {@code ground} is the ground's colour, {@code foreground} the palette's ink.
+         */
+        default int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+            return lookAlpha;
+        }
+
+        /** Moves when something an answer was measured on has moved, so panes are dressed again. */
+        default int generation() {
+            return 0;
+        }
     }
 
     @Nullable private InkEngine mInk;
@@ -149,6 +163,16 @@ public final class GlassService {
     public int ink(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb,
                    boolean overGround, int themeInk) {
         return mInk == null ? themeInk : mInk.ink(screenRect, opacity, tintRgb, overGround, themeInk);
+    }
+
+    /** {@link InkEngine#paneGroundAlpha}; {@code lookAlpha} with no engine. */
+    public int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+        return mInk == null ? lookAlpha : mInk.paneGroundAlpha(frame, lookAlpha, ground, foreground);
+    }
+
+    /** {@link InkEngine#generation}; 0 with no engine. */
+    public int inkGeneration() {
+        return mInk == null ? 0 : mInk.generation();
     }
 
     /** {@link InkEngine#face} at a rect on screen; transparent with no engine. */

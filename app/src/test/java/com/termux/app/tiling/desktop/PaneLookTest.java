@@ -92,7 +92,23 @@ public class PaneLookTest {
         com.termux.app.tiling.desktop.PaneLookSettings settings = new com.termux.app.tiling.desktop
             .PaneLookSettings(null, null, null, id -> "");
         int[] generation = {0};
-        settings.setFloorGeneration(() -> generation[0]);
+        com.termux.app.glass.GlassService glass = new com.termux.app.glass.GlassService(null);
+        glass.setInkEngine(new com.termux.app.glass.GlassService.InkEngine() {
+            @Override public int ink(@androidx.annotation.NonNull android.graphics.Rect rect,
+                                     float opacity, int tintRgb, boolean overGround, int themeInk) {
+                return themeInk;
+            }
+
+            @Override public int face(@androidx.annotation.NonNull android.graphics.Rect rect,
+                                      float opacity, int tintRgb) {
+                return 0;
+            }
+
+            @Override public int generation() {
+                return generation[0];
+            }
+        });
+        settings.setGlassService(glass);
         // The fingerprint reads preferences, so ask the generation's own term.
         assertEquals(0, settings.floorGeneration());
         generation[0] = 3;

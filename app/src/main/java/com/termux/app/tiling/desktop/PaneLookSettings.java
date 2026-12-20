@@ -134,31 +134,21 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mGroundTint == null ? background : mGroundTint.shell(background);
     }
 
-    /** The contrast floor of a shell pane's ground; the activity gives it ({@link PaneInkFloor}). */
-    public interface InkFloor {
-        int groundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground, int foreground);
-    }
+    @Nullable private com.termux.app.glass.GlassService mGlassService;
 
-    @Nullable private InkFloor mInkFloor;
-
-    public void setInkFloor(@Nullable InkFloor floor) {
-        mInkFloor = floor;
-    }
-
-    @Nullable private java.util.function.IntSupplier mFloorGeneration;
-
-    /** What the floor was measured on moving ({@link PaneLook.Source#floorGeneration}); the activity gives it. */
-    public void setFloorGeneration(@Nullable java.util.function.IntSupplier generation) {
-        mFloorGeneration = generation;
+    /** The window's glass service, whose ink engine answers how far a pane's ground is lifted. */
+    public void setGlassService(@Nullable com.termux.app.glass.GlassService glass) {
+        mGlassService = glass;
     }
 
     @Override public int floorGeneration() {
-        return mFloorGeneration == null ? 0 : mFloorGeneration.getAsInt();
+        return mGlassService == null ? 0 : mGlassService.inkGeneration();
     }
 
     @Override public int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
                                           int foreground) {
-        return mInkFloor == null ? lookAlpha : mInkFloor.groundAlpha(frame, lookAlpha, ground, foreground);
+        return mGlassService == null ? lookAlpha
+            : mGlassService.paneGroundAlpha(frame, lookAlpha, ground, foreground);
     }
 
     @Override public int groundColour(int surface) {

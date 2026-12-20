@@ -2531,6 +2531,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mChrome == null ? Color.TRANSPARENT
                     : mChrome.ink().raisedFace(rect, opacity, tintRgb);
             }
+
+            @Override public int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground,
+                                                 int foreground) {
+                return mChrome == null ? lookAlpha
+                    : mPaneLift.groundAlpha(frame, lookAlpha, ground, foreground);
+            }
+
+            @Override public int generation() {
+                return mChrome == null ? 0 : mPaneLift.generation();
+            }
         });
         // The window's content root holds the shell and every overlay placed over it by absolute
         // geometry (the layout editor's frame, the hide zone, the dictation pill), so it stays left
@@ -36569,73 +36579,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mGlass.ink(rect, worn.opacityPercent / 100f, raisedTintBase(worn), false, theme);
             });
             mPaneLook.setGroundTint(paneGroundTint());
-            mPaneLook.setInkFloor(this::paneGroundFloor);
-            mPaneLook.setFloorGeneration(() ->
-                (mChrome == null ? 0 : mChrome.ink().framesGeneration()) + mPaneFloorEpoch);
+            mPaneLook.setGlassService(mGlass);
         }
         mTilingDesktop.setPaneLook(mPaneLook);
         // The folded tabs' capsules wear the panes' Corners (spec dock-folders-workspace-view-2026-12-16).
         if (mControlBar != null) mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
     }
 
-    /** Moves when a pane is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
-    private int mPaneFloorEpoch;
-    private boolean mPaneFloorRedressPosted;
-    @NonNull private final Rect mPaneFloorRect = new Rect();
-    @NonNull private final android.graphics.RectF mPaneFloorBounds = new android.graphics.RectF();
-    @NonNull private final com.termux.app.chrome.GlassAnchor.Placement mPaneFloorPlace =
-        new com.termux.app.chrome.GlassAnchor.Placement();
-
-    /**
-     * A shell pane's ground alpha under the contrast floor: where Trmx holds the panes to pale
-     * ink (the dark theme), at least what its text needs to read on the wallpaper under the window where
-     * it stands ({@link com.termux.app.tiling.desktop.PaneInkFloor}), as far as the worn Look lets
-     * the floor lift it; {@code lookAlpha} otherwise.
-     * The wallpaper is read through the ink engine's per-rect memo; asked when a pane is dressed.
-     */
-    private int paneGroundFloor(@NonNull View frame, int lookAlpha, int ground, int foreground) {
-        if (mChrome == null || lookAlpha >= 255) return lookAlpha;
-        // A Look that owns no floor (Clear, Prism) keeps its Opacity: nothing to measure.
-        if (trmxLooks().floorShare() <= 0) return lookAlpha;
-        boolean night = (getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        if (!com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(night))
-            return lookAlpha;
-        // A frame dressed before its first layout has no place to measure: it keeps the look's
-        // alpha, and is dressed once more, posted, when it has one.
-        if (frame.getWidth() <= 0 || frame.getHeight() <= 0) {
-            dressPaneAfterLayout(frame);
-            return lookAlpha;
-        }
-        // Through the glass's own matrix, so a pane in a scrolled Workspace column is measured where it stands.
-        com.termux.app.chrome.GlassAnchor.place(frame, mPaneFloorPlace);
-        mPaneFloorBounds.set(0f, 0f, frame.getWidth(), frame.getHeight());
-        mPaneFloorPlace.toScreen.mapRect(mPaneFloorBounds);
-        mPaneFloorRect.set(Math.round(mPaneFloorBounds.left), Math.round(mPaneFloorBounds.top),
-            Math.round(mPaneFloorBounds.right), Math.round(mPaneFloorBounds.bottom));
-        int backdrop = mChrome.ink().windowWallpaper(mPaneFloorRect);
-        return com.termux.app.tiling.desktop.PaneInkFloor.groundAlpha(true, lookAlpha, backdrop,
-            ground, foreground, trmxLooks().floorShare());
-    }
-
-    /** Dresses the panes again once, after {@code frame}'s first layout; posted, so it never loops a layout. */
-    private void dressPaneAfterLayout(@NonNull View frame) {
-        frame.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override public void onLayoutChange(View v, int l, int t, int r, int b,
-                                                 int ol, int ot, int or, int ob) {
-                if (r - l <= 0 || b - t <= 0) return;
-                v.removeOnLayoutChangeListener(this);
-                if (mPaneFloorRedressPosted) return;
-                mPaneFloorRedressPosted = true;
-                v.post(() -> {
-                    mPaneFloorRedressPosted = false;
-                    mPaneFloorEpoch++;
-                    applyPaneLook();
-                });
+    /** How far a pane's ground is lifted where it stands; the ink engine answers it for every pane. */
+    @NonNull private final com.termux.app.tiling.desktop.PaneLift mPaneLift =
+        new com.termux.app.tiling.desktop.PaneLift(new com.termux.app.tiling.desktop.PaneLift.Ground() {
+            @Override public int windowWallpaper(@NonNull Rect screenRect) {
+                return mChrome.ink().windowWallpaper(screenRect);
             }
-        });
-    }
+
+            @Override public int generation() {
+                return mChrome.ink().framesGeneration();
+            }
+
+            @Override public int floorShare() {
+                return trmxLooks().floorShare();
+            }
+
+            @Override public boolean night() {
+                return (getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            }
+        }, this::applyPaneLook);
 
     @Nullable private com.termux.app.tiling.desktop.PaneGroundTint mPaneGroundTint;
 
