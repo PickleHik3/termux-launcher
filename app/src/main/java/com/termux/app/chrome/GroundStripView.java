@@ -925,7 +925,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (stack == null) return;
         float extent = stackBands(stack, color);
         if (extent <= 0f) return;
-        if (holes && mHoleCount > MAX_CLIPPED_HOLES) {
+        if (holes && holesCrossing(stack) > MAX_CLIPPED_HOLES) {
             // More windows than the GPU clips by itself: the tint whole in one layer, then the
             // windows erased from it, rather than a clip it would draw into a mask on the CPU.
             tintPath();
@@ -1111,6 +1111,26 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * drawn whole into a layer and the windows erased from it.
      */
     private static final int MAX_CLIPPED_HOLES = 4;
+
+    /**
+     * The holes that cross {@code stack}'s place on screen, where the tint is clipped: the GPU
+     * leaves out a clip that misses what is drawn, so only these count toward its budget.
+     */
+    private int holesCrossing(@NonNull View stack) {
+        if (mHoleCount <= MAX_CLIPPED_HOLES) return mHoleCount;
+        stack.getLocationOnScreen(mStackAt);
+        float left = mStackAt[0];
+        float top = mStackAt[1];
+        float right = left + stack.getWidth();
+        float bottom = top + stack.getHeight();
+        int crossing = 0;
+        for (int i = 0; i < mHoleCount; i++) {
+            int at = i * WorkspaceGround.HOLE_STRIDE;
+            if (mHoleNow[at] < right && mHoleNow[at + 2] > left && mHoleNow[at + 1] < bottom
+                && mHoleNow[at + 3] > top) crossing++;
+        }
+        return crossing;
+    }
 
     @NonNull
     private static Paint erasePaint() {
