@@ -2401,8 +2401,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
-        // Home in front: no window's title line.
-        if (frontKindChanged) placeTitleLine();
         mKeyFront = front;
         syncKeyTarget();
         // The reel's stations (the places there are, the Display place among them) change on Home too,
@@ -2416,6 +2414,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mWatch != null && (wasFull != mFull.fullScreen() || wasNavigating != mNavigatingSeen)) {
                 mWatch.onFrontChanged();
             }
+            // Home in front: no window's title line.
+            if (frontKindChanged) placeTitleLine();
             return;
         }
         // The open menu's pane left the Workspace in front (moved, closed, or another place came
@@ -2438,6 +2438,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         if (homeChanged && rows.home) refreshPinnedApps();
         if (mWatch != null) mWatch.onFrontChanged();
+        // Home in front: no window's title line. Placed once the new rows are set, so a row about
+        // to be laid out again is read after its layout (placeTitleLine).
+        if (frontKindChanged) placeTitleLine();
     }
 
     /** Runs work once the apps' catalogue has loaded (at once, later, when it already has). */
@@ -3144,6 +3147,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mDockLineToldNone;
     @NonNull private final int[] mTitleLineLayerAt = new int[2];
     private boolean mTitleLineSizePosted;
+    /** A read of the row waits for its layout; {@link #mTitleLineAfterLayout} while it runs. */
+    private boolean mTitleLinePosted;
+    private boolean mTitleLineAfterLayout;
     /** How much of the screen the line's windows cover where the row stands now: the line shows as much. */
     private float mTitleLineShare = 1f;
 
@@ -3206,6 +3212,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float density = layer.getResources().getDisplayMetrics().density;
         TitleLine.Place place;
         if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
+            if (bar.isLayoutRequested() && bar.isAttachedToWindow() && !mTitleLineAfterLayout) {
+                // The row is about to be laid out again (another front's rows): where it stands
+                // now is the old front's. Read it once the layout is done, or the old row's band
+                // is told and every bare shell is resized there and back.
+                if (!mTitleLinePosted) {
+                    mTitleLinePosted = true;
+                    bar.post(() -> {
+                        mTitleLinePosted = false;
+                        mTitleLineAfterLayout = true;
+                        try {
+                            placeTitleLine();
+                        } finally {
+                            mTitleLineAfterLayout = false;
+                        }
+                    });
+                }
+                return;
+            }
             place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
                 Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
         } else {
