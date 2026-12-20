@@ -7326,10 +7326,30 @@ public final class SuggestionBarView extends GridLayout
         if (configRepository != null) pinnedItems = configRepository.loadPinnedItems();
     }
 
+    /**
+     * Who shows an app pinned from the App menu arriving on the dock: it clears what covers the
+     * dock (the drawer), then runs {@code commit}, which stores the pin. Null stores it at once.
+     */
+    public interface PinLanding {
+        void land(@NonNull LauncherAppEntry entry, @NonNull Runnable commit);
+    }
+
+    @Nullable private PinLanding pinLanding;
+
+    public void setPinLanding(@Nullable PinLanding landing) {
+        pinLanding = landing;
+    }
+
     private void pinEntryToTopLevel(@NonNull LauncherAppEntry entry) {
         if (findPinnedAppIndex(entry.appRef) >= 0) return;
-        pinnedItems.add(new PinnedAppItem(resolveForSelectionRef(entry.appRef)));
-        persistPinsAndReload();
+        Runnable commit = () -> {
+            if (findPinnedAppIndex(entry.appRef) >= 0) return;
+            pinnedItems.add(new PinnedAppItem(resolveForSelectionRef(entry.appRef)));
+            persistPinsAndReload();
+        };
+        PinLanding landing = pinLanding;
+        if (landing != null) landing.land(entry, commit);
+        else commit.run();
     }
 
     private void changeAppIconForEntry(@NonNull LauncherAppEntry entry) {

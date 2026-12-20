@@ -511,6 +511,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mEngaged;
     private boolean mOpen;
     private boolean mDragging;
+    /** What waits for the drawer to be out of the way ({@link #closeThen}); run once it is shut. */
+    @NonNull private final java.util.List<Runnable> mAfterClose = new java.util.ArrayList<>();
     /** The plane's picture of what is beneath it; the settle logic freezes and retakes it. */
     @Nullable private com.termux.app.chrome.PanelBackdrop mBackdrop;
     @NonNull private AppDrawerCommitPolicy.Direction mDirection =
@@ -753,6 +755,28 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
+     * Springs shut, then runs {@code then} once the drawer is out of the way: what it does is seen
+     * on what the drawer covered (the App menu's Pin lands on the dock). Runs it now when the
+     * drawer is already shut, and as soon as it opens again if it never got there.
+     */
+    public void closeThen(@NonNull Runnable then) {
+        if (!mEngaged && !mOpen) {
+            then.run();
+            return;
+        }
+        mAfterClose.add(then);
+        close(false);
+    }
+
+    /** Runs what waited for the drawer to shut ({@link #closeThen}), each once. */
+    private void runAfterClose() {
+        if (mAfterClose.isEmpty()) return;
+        java.util.List<Runnable> due = new java.util.ArrayList<>(mAfterClose);
+        mAfterClose.clear();
+        for (Runnable each : due) each.run();
+    }
+
+    /**
      * Drops the drawer with no animation, for {@code onStop}, HOME and configuration changes, where
      * a settling spring would otherwise be resumed against geometry that no longer exists.
      */
@@ -772,6 +796,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     private void settle(boolean open, float velocityPxPerSec) {
         mOpen = open;
+        // Opened again before it shut: what waited for the close is not held back any longer.
+        if (open) runAfterClose();
         // Interactivity and the interceptor slot follow the decision, not the animation: a plane
         // still springing shut must already have stopped taking touches and already have handed the
         // in-app keyboard's single interceptor slot back, or a keystroke during the close would be
@@ -3087,6 +3113,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mHost.flushPendingAccessoryGeometry();
             mHost.restoreSystemKeyboard();
         }
+        runAfterClose();
     }
 
     /**
