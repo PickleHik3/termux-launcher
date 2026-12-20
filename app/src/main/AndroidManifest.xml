@@ -200,6 +200,17 @@
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
             tools:targetApi="o" />
 
+        <!-- The import preview for a shader wallpaper package: a card over Home. Not exported;
+             the file receiver, the shader editor and the gallery link open it. Not recreated on a
+             turn or a theme change: an Add in flight finishes once. -->
+        <activity
+            android:name=".app.chrome.wallpaper.SceneImportActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|fontScale|density|keyboard|keyboardHidden|locale|layoutDirection"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${TERMUX_PACKAGE_NAME}.sceneimport"
+            android:theme="@style/Theme.TermuxApp.PinCard" />
+
         <!-- The confirm card for an app asking to pin a shortcut or a widget (Chrome's "Add to home
              screen", an app's "Add widget"). Exported because the system must reach it; it answers
              only these two actions, and only a request the platform vouches for. -->

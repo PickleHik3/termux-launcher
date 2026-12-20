@@ -120,6 +120,9 @@ public final class ShaderEditorPage {
         /** Delete, confirmed. */
         void onDelete(@NonNull String id);
 
+        /** Share, with the draft as it is now, as a file another phone can add. */
+        default void onShare(@NonNull Draft draft) {}
+
         /** Send to AI, with the draft as it is now (it has a photo). */
         default void onSendToAi(@NonNull Draft draft) {}
 
@@ -165,6 +168,7 @@ public final class ShaderEditorPage {
     private final MaterialButton mApply;
     private final MaterialButton mBack;
     private final MaterialButton mDelete;
+    private final MaterialButton mShare;
     private final MaterialButton mPaste;
     private final MaterialButton mImport;
 
@@ -249,6 +253,7 @@ public final class ShaderEditorPage {
         mApply = mRoot.findViewById(R.id.shader_apply);
         mBack = mRoot.findViewById(R.id.live_back_to_photo);
         mDelete = mRoot.findViewById(R.id.shader_delete);
+        mShare = mRoot.findViewById(R.id.shader_share);
         mPaste = mRoot.findViewById(R.id.shader_paste);
         mImport = mRoot.findViewById(R.id.shader_import);
 
@@ -339,6 +344,7 @@ public final class ShaderEditorPage {
         mApply.setOnClickListener(v -> apply());
         mBack.setOnClickListener(v -> mActions.onBackToPhoto());
         mDelete.setOnClickListener(v -> confirmDelete());
+        mShare.setOnClickListener(v -> mActions.onShare(draft()));
 
         mKeepMovingSwitch.setOnCheckedChangeListener((CompoundButton button, boolean on) -> {
             if (mBinding) return;
@@ -447,6 +453,7 @@ public final class ShaderEditorPage {
             mAlso.setChecked(alsoPhone);
             mBack.setVisibility(motionInUse ? View.VISIBLE : View.GONE);
             mDelete.setVisibility(mIsNew ? View.GONE : View.VISIBLE);
+            mShare.setVisibility(mIsNew ? View.GONE : View.VISIBLE);
             setPhotoFlow(false);
             mScroll.scrollTo(0, 0);
         } finally {
@@ -765,6 +772,7 @@ public final class ShaderEditorPage {
         updateApply();
         mBack.setEnabled(!busy);
         mDelete.setEnabled(!busy);
+        mShare.setEnabled(!busy);
         mAlso.setEnabled(!busy);
         mPaste.setEnabled(!busy);
         mImport.setEnabled(!busy);
@@ -1014,6 +1022,11 @@ public final class ShaderEditorPage {
     @NonNull
     View deleteButton() {
         return mDelete;
+    }
+
+    @NonNull
+    View shareButton() {
+        return mShare;
     }
 
     @NonNull

@@ -265,6 +265,19 @@
                 android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/shader_share"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/settings_gutter"
+                android:layout_marginEnd="@dimen/settings_gutter"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minHeight="48dp"
+                android:text="@string/shader_share"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/shader_delete"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="match_parent"

@@ -154,6 +154,11 @@ public class FileReceiverActivity extends AppCompatActivity {
                     return;
                 }
                 File file = new File(path);
+                if (com.termux.app.chrome.wallpaper.SceneImportActivity.isScene(file.getName())) {
+                    com.termux.app.chrome.wallpaper.SceneImportActivity.open(this, Uri.fromFile(file));
+                    finish();
+                    return;
+                }
                 try {
                     FileInputStream in = new FileInputStream(file);
                     promptNameAndSave(in, file.getName(), file.getAbsolutePath());
@@ -277,7 +282,13 @@ public class FileReceiverActivity extends AppCompatActivity {
      */
     void handleContentUri(@NonNull final Uri uri, String subjectFromIntent) {
         runOffMain(false, () -> openSharedContent(uri, subjectFromIntent), content -> {
-            if (content.error != null) {
+            if (content.error == null && content.directoryLink == null
+                && com.termux.app.chrome.wallpaper.SceneImportActivity.isScene(content.attachmentFileName)) {
+                // A shader wallpaper package goes to its import preview, not into the home folder.
+                content.close();
+                com.termux.app.chrome.wallpaper.SceneImportActivity.open(this, uri);
+                finish();
+            } else if (content.error != null) {
                 showErrorDialogAndQuit(content.error);
             } else if (content.directoryLink != null && content.directoryDescriptor != null
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
