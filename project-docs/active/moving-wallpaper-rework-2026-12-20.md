@@ -119,11 +119,18 @@ off.
 
 ### 5. Bundled scenes
 
-**The bundled three** (developer, 2026-12-20): **Sea Lanterns** in its window form (jellies rise
-through the frame and leave it), **Glass Ring** (over the user's photo; adapted from the AGSL
-Shader Playground, MIT, so it gets a `THIRD_PARTY_NOTICES.md` entry), and today's **Starfield**.
-None of the three changes with the light Look: the deep sea, space and a photo have no daytime.
-Every other scene goes to the gallery.
+**The bundled four** (developer, 2026-12-20, final): **Sea Lanterns** in its window form (jellies
+rise through the frame and leave it), **Glass Ring** (over the user's photo; adapted from the AGSL
+Shader Playground, MIT, so it gets a `THIRD_PARTY_NOTICES.md` entry), today's **Starfield**, and
+**Storm District** from Astra's second round (a squall over a neon waterfront: wind-driven rain,
+lightning, reflections). The first three do not change with the light Look: the deep sea, space and
+a photo have no daytime. Storm District has one: by day it keeps the same city under an overcast
+sky. Every other scene goes to the gallery.
+
+- **Helper names.** The office emulator's GL refused Sea Lanterns' `float hash(vec2)` ("overloaded
+  functions must have the same return type") and took it renamed. Bundled scenes avoid the bare
+  names `hash` and `noise`, and the package check compiles every scene on the emulator before it
+  ships.
 
 - **Layout.** `assets/shaders/scenes/<slug>/image.glsl` + `scene.json`:
   `{"name", "tagline", "keepMovingDefault", "quality", "rate"}`. A top-level `index.json` gives the
