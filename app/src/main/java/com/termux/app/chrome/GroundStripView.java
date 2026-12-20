@@ -422,6 +422,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return Math.round(framed + (255 - framed) * mStackBare);
     }
 
+    @Nullable
+    @Override
+    public View stack() {
+        return mStack;
+    }
+
     /** The Wallpaper tint at full strength, as {@link #setStackGround} set it. */
     public int stackGround() {
         return mStackColor;
@@ -474,6 +480,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
+    @Override
     public float stackShare() {
         return mStackShare;
     }
@@ -658,7 +665,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             mBareGlassAsTint = seesGlass && bendingFrameBlurDp >= mBareGlassBlurDp;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
                 mGlassAt[0] + right, mGlassAt[1] + bottom, onWindow ? mWindowGround : mStackColor,
-                tintAlpha, false, seesGlass ? alpha * (onWindow ? 255 : mBareGlassAlpha) / 255 : 0);
+                tintAlpha, false, seesGlass ? alpha * (onWindow ? 255 : mBareGlassAlpha) / 255 : 0,
+                chrome);
             mBareGlassAsTint = false;
             canvas.restore();
         }
@@ -853,7 +861,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 canvas.clipPath(mChromePath);
                 canvas.translate(mOwn[0], mOwn[1]);
                 drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                    bottom + mOwn[1], chromeColor(), chrome, false, chromeGlassAlpha(chrome));
+                    bottom + mOwn[1], chromeColor(), chrome, false, chromeGlassAlpha(chrome), true);
                 canvas.restore();
             }
         }
@@ -870,10 +878,41 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private void drawTint(@NonNull Canvas canvas, float originX, float originY, float coverLeft,
                           float coverTop, float coverRight, float coverBottom, int color, int alpha,
                           boolean holes, int glassAlpha) {
+        drawTint(canvas, originX, originY, coverLeft, coverTop, coverRight, coverBottom, color, alpha,
+            holes, glassAlpha, false);
+    }
+
+    /**
+     * {@link #drawTint}, or with {@code asOutside} for base chrome: the chrome stays while the
+     * stack moves, so it wears the tint as where no Workspace stands, Home's turning into the
+     * Workspace's by the share, and the bare window's glass at the share, whatever part of a
+     * Workspace passes beneath it. A slide's slow end, the last strip of a Workspace behind the
+     * Dock, no longer keeps the Dock dark after the rest of the screen is Home (the developer,
+     * 2026-12-20). At rest it is what the bands give: the share is whole on a Workspace.
+     */
+    private void drawTint(@NonNull Canvas canvas, float originX, float originY, float coverLeft,
+                          float coverTop, float coverRight, float coverBottom, int color, int alpha,
+                          boolean holes, int glassAlpha, boolean asOutside) {
         View stack = mStack;
         if (stack == null) return;
         float extent = stackBands(stack, color);
         if (extent <= 0f) return;
+        if (asOutside) {
+            float share = Math.max(0f, Math.min(1f, mStackShare));
+            canvas.save();
+            canvas.translate(-originX, -originY);
+            int glass = Math.round(glassAlpha * share);
+            if (mBareGlass != null && glass > 0) {
+                int layer = glass < 255 ? canvas.saveLayerAlpha(coverLeft, coverTop, coverRight,
+                    coverBottom, glass) : canvas.save();
+                glassRect(canvas, coverLeft, coverTop, coverRight, coverBottom, holes);
+                canvas.restoreToCount(layer);
+            }
+            int outside = GlassGround.faded(WorkspaceGround.outside(homeGround(), color, share), alpha);
+            if ((outside >>> 24) != 0) tintRect(canvas, coverLeft, coverTop, coverRight, coverBottom, outside, holes);
+            canvas.restore();
+            return;
+        }
         stack.getLocationOnScreen(mStackAt);
         float sx0 = mStackAt[0];
         float sy0 = mStackAt[1];

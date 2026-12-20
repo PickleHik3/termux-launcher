@@ -168,6 +168,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
          * pages ({@link BackdropLayers#strip}).
          */
         int evenGround();
+
+        /**
+         * The Workspaces' view, whose part beneath base chrome a chrome picture records at
+         * {@link #stackShare}; null for none.
+         */
+        @Nullable
+        default View stack() {
+            return null;
+        }
+
+        /** How far the stack stands from Home, 0..1: whole on a Workspace, none on Home. */
+        default float stackShare() {
+            return 1f;
+        }
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -1190,10 +1204,50 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         int clip = canvas.save();
         try {
             parent.clipChildForBackdrop(canvas, below);
+            int weight = stackWeight(below);
+            if (weight <= 0) return;
+            if (weight < 255) canvas.saveLayerAlpha(null, weight);
             drawBeneathClipped(parent, canvas, below);
         } finally {
             canvas.restoreToCount(clip);
         }
+    }
+
+    /**
+     * Set while a chrome picture records ({@link #weighStackFor}): the Workspaces' view and the
+     * alpha its part beneath is recorded at. Chrome stays while the stack moves, so a Workspace
+     * sliding away shows through it by how far the slide has still to go, not by the strip of it
+     * that happens to stand beneath (the developer, 2026-12-20: the Dock stayed dark through a
+     * slide's slow end after the rest of the screen was Home).
+     */
+    @Nullable private View mWeighedStack;
+    private int mWeighedStackAlpha = 255;
+
+    private void weighStackFor(@NonNull LivePicture picture) {
+        mWeighedStack = null;
+        if (picture.mRank != RANK_CHROME) return;
+        for (View below : mBeneath) {
+            if (!(below instanceof WallGround)) continue;
+            WallGround strip = (WallGround) below;
+            View stack = strip.stack();
+            float share = Math.max(0f, Math.min(1f, strip.stackShare()));
+            if (stack == null || share >= 1f) return;
+            mWeighedStack = stack;
+            mWeighedStackAlpha = Math.round(255f * share);
+            return;
+        }
+    }
+
+    /** The alpha {@code below} is recorded at: the weighed stack's, for it and what it holds. */
+    private int stackWeight(@NonNull View below) {
+        View stack = mWeighedStack;
+        if (stack == null) return 255;
+        for (View view = below; view != null; ) {
+            if (view == stack) return mWeighedStackAlpha;
+            ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return 255;
     }
 
     private void drawBeneathClipped(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
@@ -2236,7 +2290,12 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                         canvas.translate(margin, margin + reach);
                         canvas.concat(mInverse);
                         if (mLocalGround) drawGround(canvas);
-                        drawLocal(canvas);
+                        weighStackFor(picture);
+                        try {
+                            drawLocal(canvas);
+                        } finally {
+                            mWeighedStack = null;
+                        }
                     } finally {
                         node.endRecording();
                     }

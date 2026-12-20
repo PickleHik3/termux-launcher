@@ -291,6 +291,43 @@ public class WorkspaceGroundTest {
     }
 
     /**
+     * The Dock stays while the stack slides: a Workspace leaving for Home whose last strip passes
+     * beneath it shows through it by how far the slide has still to go, not whole (pong
+     * 2026-12-20: the Dock stayed dark through a slide's slow end after the rest of the screen was
+     * Home, then turned bright in one frame).
+     */
+    @Test
+    public void theChromeWearsASlidingWorkspaceByTheShareNotTheStripBeneathIt() {
+        Attached screen = new Attached();
+        // The Dock inside the Workspaces' view, at its foot, where a Workspace's last strip passes.
+        View dock = screen.add(10, 140, 80, 15);
+        screen.strip.setChromeCard(dock, 8f, true);
+        int ground = 0xB0102030;
+        screen.strip.setStackGround(ground);
+        screen.strip.setStackBare(true);
+        // A tenth of the way from Home: the Workspace stands in the view's last 16 px, under the Dock.
+        screen.strip.setStackPosition(0.1f, false);
+        screen.strip.followHoles();
+
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int tenth = Math.round(0.1f * 0xB0);
+        assertTrue("the strip under the Dock lays a tenth of the window's ground ("
+            + alphaAt(drawn, 50, 150) + ")", Math.abs(alphaAt(drawn, 50, 150) - tenth) <= 2);
+        Bitmap stored = Bitmap.createBitmap(80, 15, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 80f, 15f, 255, true);
+        assertTrue("and so does a stored Dock (" + alphaAt(stored, 40, 10) + ")",
+            Math.abs(alphaAt(stored, 40, 10) - tenth) <= 2);
+
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.followHoles();
+        stored = Bitmap.createBitmap(80, 15, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 80f, 15f, 255, true);
+        assertTrue("on the Workspace the whole ground (" + alphaAt(stored, 40, 10) + ")",
+            Math.abs(alphaAt(stored, 40, 10) - 0xB0) <= 1);
+    }
+
+    /**
      * A split window: the Floating Dock looks through the windows' glass and ground, as it does
      * over a bare window, while the margins keep the Wallpaper tint (pong 2026-12-18: Prism, the
      * Dock read as raw wallpaper beside panes at Opacity 48 once the bare window split).
