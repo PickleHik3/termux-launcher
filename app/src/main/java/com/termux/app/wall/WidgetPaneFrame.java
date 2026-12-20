@@ -61,7 +61,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         mGlassWidgets = new java.util.LinkedHashSet<>();
 
     @Nullable @Override public PaneSurfaceStyle widgetGlassStyle() {
-        return com.termux.app.chrome.HomeCardDress.look(mStyle);
+        return com.termux.app.chrome.HomeCardSkin.look(mStyle);
     }
 
     /**

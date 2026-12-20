@@ -13,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.chrome.GlassInk;
@@ -36,16 +37,30 @@ public class PopupGlassInkTest {
 
     private static final int TINT = 0x1C1B1F;
 
+    /**
+     * A white wallpaper under the popup's own fill, the ink chosen as the Dock's is. Only a face
+     * over the launcher's ground is measured: a popup's glass shows what is beneath it.
+     */
+    private static final class WhiteUnderPopups implements GlassService.InkEngine {
+        @Override public int ink(@NonNull android.graphics.Rect rect, float opacity, int tintRgb,
+                                 boolean overGround, int themeInk) {
+            return !overGround ? themeInk : GlassInk.faceInk(
+                ColorUtils.blendARGB(Color.WHITE, tintRgb | 0xFF000000, opacity), themeInk,
+                OnGlass.TARGET_BODY_TEXT);
+        }
+
+        @Override public int face(@NonNull android.graphics.Rect rect, float opacity, int tintRgb) {
+            return Color.TRANSPARENT;
+        }
+    }
+
     @Test
     public void aPopupsTextReadsOnTheFaceItsFillShows() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout host = new FrameLayout(activity);
         activity.setContentView(host);
-        // A white wallpaper under the popup's own fill, the ink chosen as the Dock's is.
         GlassService service = new GlassService(null);
-        service.setInkSource((rect, opacity, tintRgb, themeInk) -> GlassInk.faceInk(
-            ColorUtils.blendARGB(Color.WHITE, tintRgb | 0xFF000000, opacity), themeInk,
-            OnGlass.TARGET_BODY_TEXT));
+        service.setInkEngine(new WhiteUnderPopups());
         GlassService.install(activity.getWindow().getDecorView(), service);
         // The dark theme: its ink is pale.
         Context dark = new ContextThemeWrapper(activity,
@@ -69,9 +84,7 @@ public class PopupGlassInkTest {
         FrameLayout host = new FrameLayout(activity);
         activity.setContentView(host);
         GlassService service = new GlassService(null);
-        service.setInkSource((rect, opacity, tintRgb, themeInk) -> GlassInk.faceInk(
-            ColorUtils.blendARGB(Color.WHITE, tintRgb | 0xFF000000, opacity), themeInk,
-            OnGlass.TARGET_BODY_TEXT));
+        service.setInkEngine(new WhiteUnderPopups());
         GlassService.install(activity.getWindow().getDecorView(), service);
         Context dark = new ContextThemeWrapper(activity,
             com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar);
