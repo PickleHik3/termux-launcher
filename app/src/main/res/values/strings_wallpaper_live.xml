@@ -59,6 +59,17 @@
     <string name="shader_too_heavy">Too heavy at this quality</string>
     <string name="shader_keep_moving">Keep moving</string>
     <string name="shader_keep_moving_hint">Plays all the time, not only when you wake it. Uses more battery.</string>
+    <string name="shader_knob_speed">Speed</string>
+    <string name="shader_knob_speed_value">%1$s×</string>
+    <string name="shader_knob_intensity">Intensity</string>
+    <string name="shader_knob_intensity_value">%1$d%%</string>
+    <string name="shader_knob_colors">Colours</string>
+    <string name="shader_colors_look">Follow the Look</string>
+    <string name="shader_colors_own">Your own colours</string>
+    <string name="shader_color_accent">Accent colour</string>
+    <string name="shader_color_surface">Background colour</string>
+    <string name="shader_color_on_surface">Foreground colour</string>
+    <string name="shader_color_hint">#RRGGBB</string>
     <string name="shader_knob_quality">Quality</string>
     <string name="shader_quality_full">Full</string>
     <string name="shader_quality_half">Half</string>

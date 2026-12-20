@@ -47,6 +47,16 @@ public class ShaderPreludeTest {
     }
 
     @Test
+    public void intensityIsAFloatDeclaredOnlyWhenTheTextNamesIt() {
+        ShaderPrelude.Uniform intensity = ShaderPrelude.UNIFORMS[ShaderPrelude.TL_INTENSITY];
+        assertEquals("tlIntensity", intensity.name);
+        assertEquals("float", intensity.type);
+        assertFalse(ShaderPrelude.build(SHADERTOY).source.contains("tlIntensity"));
+        assertTrue(ShaderPrelude.build("void mainImage(out vec4 c, in vec2 f) { c = vec4(tlIntensity); }\n")
+            .source.contains("uniform float tlIntensity;"));
+    }
+
+    @Test
     public void theViewUniformsAreDeclaredOnlyWhenTheTextNamesThem() {
         ShaderPrelude.Uniform offset = ShaderPrelude.UNIFORMS[ShaderPrelude.TL_VIEW_OFFSET];
         ShaderPrelude.Uniform home = ShaderPrelude.UNIFORMS[ShaderPrelude.TL_PHOTO_HOME];
@@ -69,7 +79,7 @@ public class ShaderPreludeTest {
 
     @Test
     public void everyContractUniformHasAnIndexForTheRenderer() {
-        assertEquals(ShaderPrelude.TL_PHOTO_HOME + 1, ShaderPrelude.UNIFORMS.length);
+        assertEquals(ShaderPrelude.TL_INTENSITY + 1, ShaderPrelude.UNIFORMS.length);
     }
 
     @Test

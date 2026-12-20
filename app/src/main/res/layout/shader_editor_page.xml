@@ -90,6 +90,28 @@
                 android:id="@+id/shader_knob_rate"
                 layout="@layout/preference_segmented_pill" />
 
+            <!-- Each shows only when it applies: Speed while the scene moves and reads its clock,
+                 the rest when the shader's text reads them (spec §4). -->
+            <include
+                android:id="@+id/shader_knob_speed"
+                layout="@layout/preference_settings_seekbar" />
+
+            <include
+                android:id="@+id/shader_knob_intensity"
+                layout="@layout/preference_settings_seekbar" />
+
+            <include
+                android:id="@+id/shader_knob_colors"
+                layout="@layout/shader_colors_row" />
+
+            <include
+                android:id="@+id/shader_knob_param0"
+                layout="@layout/preference_settings_seekbar" />
+
+            <include
+                android:id="@+id/shader_knob_param1"
+                layout="@layout/preference_settings_seekbar" />
+
             <!-- Off by default: the scene rests between wakes (ADR 0066). -->
             <LinearLayout
                 android:id="@+id/shader_keep_moving_row"

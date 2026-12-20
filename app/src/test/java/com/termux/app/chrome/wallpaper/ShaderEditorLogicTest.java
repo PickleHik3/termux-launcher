@@ -117,7 +117,7 @@ public class ShaderEditorLogicTest {
 
     private static ShaderEditorPage.Draft withImages(String tex, String depth) {
         return new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30, tex, null, depth,
-            null, false, false, false);
+            null, false, false, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
     }
 
     private static final com.termux.app.chrome.scene.ShaderStore.Meta SAVED_IMAGES =
@@ -142,9 +142,18 @@ public class ShaderEditorLogicTest {
     public void flippingKeepMovingIsAnEditApplyCanSave() {
         ShaderEditorPage.Draft resting = withImages("p.jpg", "d.png");
         ShaderEditorPage.Draft moving = new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30,
-            "p.jpg", null, "d.png", null, false, false, true);
+            "p.jpg", null, "d.png", null, false, false, true, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
         assertTrue(ShaderEditorLogic.canApply(moving, "a", SAVED_IMAGES, true));
         assertTrue(ShaderEditorLogic.edited(resting, moving));
+    }
+
+    @Test
+    public void movingAKnobIsAnEditApplyCanSave() {
+        ShaderEditorPage.Draft resting = withImages("p.jpg", "d.png");
+        ShaderEditorPage.Draft faster = new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30,
+            "p.jpg", null, "d.png", null, false, false, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT.withSpeed(1.5f));
+        assertTrue(ShaderEditorLogic.canApply(faster, "a", SAVED_IMAGES, true));
+        assertTrue(ShaderEditorLogic.edited(resting, faster));
     }
 
     @Test
@@ -169,7 +178,7 @@ public class ShaderEditorLogicTest {
 
     private static ShaderEditorPage.Draft draft(String src, String name, ShaderSafety.Quality q, int hz,
                                                 String tex, boolean isNew, boolean isExample) {
-        return new ShaderEditorPage.Draft("id", name, src, q, hz, tex, tex, null, null, isNew, isExample, false);
+        return new ShaderEditorPage.Draft("id", name, src, q, hz, tex, tex, null, null, isNew, isExample, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
     }
 
 

@@ -76,7 +76,7 @@ public final class ShaderPrelude {
         A_RESOLUTION = 12, A_TIME = 13, A_TOUCH = 14, A_POINTER_COUNT = 15, A_POINTERS = 16,
         A_BATTERY = 17, A_OFFSET = 18, A_DATE = 19, TL_PAGE_OFFSET = 20, TL_BATTERY = 21,
         TL_KEYBOARD = 22, TL_DARK = 23, TL_COLOR0 = 24, TL_TOUCH_AGE = 27, TL_VIEW_OFFSET = 28,
-        TL_PHOTO_HOME = 29;
+        TL_PHOTO_HOME = 29, TL_INTENSITY = 30;
 
     /**
      * Every uniform of the contract, in prelude order. Shadertoy: iResolution .. iChannelResolution.
@@ -90,7 +90,8 @@ public final class ShaderPrelude {
      * large constant before the first touch), tlViewOffset (vec2: the view's offset from the home
      * view in screens, x from the pages' pan, y 0 until something moves the view vertically),
      * tlPhotoHome (vec4 u0, v0, u1, v1: the home view inside the photo in iChannel0, in the
-     * photo's texture space, origin bottom-left).
+     * photo's texture space, origin bottom-left), tlIntensity (0..1, the scene's Intensity knob,
+     * 0.5 unless the user moved it).
      */
     public static final Uniform[] UNIFORMS = {
         new Uniform("vec3", "iResolution", 0),
@@ -123,6 +124,7 @@ public final class ShaderPrelude {
         new Uniform("float", "tlTouchAge", 0),
         new Uniform("vec2", "tlViewOffset", 0),
         new Uniform("vec4", "tlPhotoHome", 0),
+        new Uniform("float", "tlIntensity", 0),
     };
 
     /** The output the generated ES 3 {@code main} writes. */
@@ -262,7 +264,7 @@ public final class ShaderPrelude {
     }
 
     /** Whether the code (comments stripped) uses {@code name} as a word. */
-    static boolean mentions(@NonNull String code, @NonNull String name) {
+    public static boolean mentions(@NonNull String code, @NonNull String name) {
         return Pattern.compile("\\b" + name + "\\b").matcher(code).find();
     }
 

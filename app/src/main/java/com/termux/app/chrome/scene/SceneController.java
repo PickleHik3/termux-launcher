@@ -508,6 +508,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.setQuality(spec.quality);
         layer.setPowerHold(mPowerHold);
         layer.setKeepMoving(mMeta != null && mMeta.keepMoving);
+        layer.setKnobs(mMeta != null ? mMeta.knobs : ShaderKnobs.DEFAULT);
         layer.setGlassLowRes(SceneFramePolicy.glassLowRes(GLASS.get(now)));
         layer.setGlassRateHz(SceneFramePolicy.parseGlassRate(GLASS_RATE.get(now), sceneRate));
     }

@@ -37,6 +37,14 @@ public class SceneClockTest {
     }
 
     @Test
+    public void speedRunsTheClockFasterThanTheWall() {
+        ShaderInputs in = new ShaderInputs();
+        in.advance(0L, 2f);
+        in.advance(40L, 2f);
+        assertEquals(0.08d, in.timeSec, 1e-9);
+    }
+
+    @Test
     public void resumingContinuesInsteadOfJumping() {
         ShaderInputs in = new ShaderInputs();
         in.advance(0L);
