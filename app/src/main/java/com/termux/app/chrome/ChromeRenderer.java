@@ -581,6 +581,10 @@ public final class ChromeRenderer {
                 .budget(WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES), blurWorker,
             blurWorker == null ? null : mHandler::post,
             blurWorker == null ? null : this::onBlurFrameReady);
+        // A Layered photo's glass keeps each Home page's frame for a return, as many pages as the
+        // phone's memory tier affords (ADR 0065): a return then costs no re-cut.
+        mBlurCache.setPagesKept(layeredPagesKept(
+            com.termux.app.memory.MemoryBudget.of(surfaces.context()).tier()));
         // A veil has to be applied before the frame that resolved it is drawn. SCOPE_ACCESSORY_RENDER
         // alone is not enough: a pass that asks for a successor only gets one when it also left
         // something in the ledger dirty, and a veil touches nothing the ledger tracks, so the
@@ -1123,6 +1127,15 @@ public final class ChromeRenderer {
         ChromeSpec spec = mSurfaces.buildChromeSpec();
         if (mSurfaces.isActivityVisible() && spec.toolbarShown && spec.blurEnabled) {
             mHandler.postDelayed(mBlurRecoveryRunnable, ACCESSORY_BLUR_RECOVERY_RETRY_MS);
+        }
+    }
+
+    /** How many Home pages' glass frames a Layered photo keeps a radius, by memory tier. */
+    static int layeredPagesKept(@NonNull com.termux.app.memory.MemoryTier tier) {
+        switch (tier) {
+            case HIGH: return 4;
+            case MID: return 2;
+            default: return 1;
         }
     }
 }

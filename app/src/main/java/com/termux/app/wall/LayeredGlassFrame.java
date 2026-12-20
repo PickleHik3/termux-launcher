@@ -119,6 +119,14 @@ public final class LayeredGlassFrame {
         return field(key, 0);
     }
 
+    /**
+     * True when {@code a} and {@code b} name the same rest, the layers parted alike, whatever
+     * picture of the widget behind each was cut with: the older one is never wanted again.
+     */
+    public static boolean samePlace(long a, long b) {
+        return (a & ~BEHIND_MASK) == (b & ~BEHIND_MASK);
+    }
+
     /** True when a frame cut for {@code heldKey} is not the one {@code wantedKey} asks for. */
     public static boolean isStale(long heldKey, long wantedKey) {
         return heldKey != wantedKey;

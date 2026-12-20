@@ -12743,6 +12743,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // only at the background levels below.
         if (level >= TRIM_MEMORY_RUNNING_MODERATE && mPreferences != null) {
             mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+            // And the Home pages' glass frames kept for a return: a return cuts them again.
+            mChrome.blurCache().dropRestsNotServed();
         }
         if (!ChromePolicy.trimReleasesBlurFrames(level)) {
             return;
