@@ -5986,10 +5986,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             catalog.cancel();
         }
 
-        @Override public boolean fits(@NonNull WidgetProviderItem item, @Nullable String replacing) {
-            return widgetFits(item, replacing);
-        }
-
         @NonNull @Override public WidgetPickerAdapter.PreviewLoader previews() {
             return catalog;
         }
