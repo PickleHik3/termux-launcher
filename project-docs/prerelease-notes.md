@@ -20,11 +20,11 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 - Shader wallpapers now rest between wakes and play when you unlock, slide pages, switch windows or touch Home, so they barely use battery; Keep moving in the shader editor plays one all the time.
 - Shader wallpapers get Speed, Intensity and Colours, plus sliders for any knobs the shader offers.
 - Built-in shader wallpapers are now Sea Lanterns, Slow Burn (a lava lamp in your theme's colours), Starfield and Storm District; Aurora, Caustics and Water leave the list, and copies you saved keep working.
-- Share a shader wallpaper as a file, add one someone sent you from Files or the shader editor, or add one from the Gallery row on the shader page.
+- Share a shader wallpaper as a file, and add one someone sent you from Files or the shader editor.
 - Put any widget behind the subject of a depth photo; a clock you set there before is now the Clock widget, as it was.
 - Choose what is in front of a depth photo: tap things in or out of the front, with Undo and Start over. Only your photo's main subject starts in front, so floating specks stay behind.
 - Put any Dock action on a keyboard key's tap or swipes from edit mode.
-- Set how big the Dock's app icons are and how far apart they stand in the Apps item's card; turn off Rows of apps there for one row of bigger icons.
+- Set how big the Dock's app icons are and how far apart they stand in the Apps item's card; once Apps is 2 rows tall, turn off Rows of apps there for one row of bigger icons.
 - Copy, cut, paste, select all and undo now work from a hardware keyboard in the launcher's text fields.
 - With High contrast text on in Android, text and the glass behind it stay at their clearest (#518).
 
@@ -32,11 +32,11 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 - With Live blur on and a still wallpaper, glass uses less power: it shows the stored blur wherever nothing else is behind it, and blurs live over windows and moving wallpapers.
 - Glass over a depth wallpaper arrives with the page after a swipe, with Live blur on or off, and going back to a Home page shows its glass at once.
 - Workspaces draw with less work under a moving wallpaper, and glass redraws with less memory churn when the wallpaper or its look changes.
-- The launcher frees memory on its own when the phone runs low on Android 14 and later, and holds less for a few days after the system had to close it. Animated images in the terminal pause where they are when memory runs low.
+- The launcher frees memory on its own when the phone runs low on Android 14 and later, and holds less for a few days after the system had to close it. Animated images in the terminal pause where they are when memory runs low, instead of jumping back to their first frame.
 - Pages always slide; the Depth, Fade and Stack page transitions are gone.
 - Minimal mode is gone; for a plain terminal use Full screen and Title bar position Off.
 - The separate Layered photo screen is gone: make and tune Depth effects in edit mode.
-- The floating key pill on Home is gone; put those keys on the Dock. The layout editor no longer offers an Extra keys bar, and the "Toggle dock" and "Page switcher" actions, which did nothing any more, are gone with their setup cards.
+- The floating key pill on Home is gone; put those keys on the Dock. The layout editor no longer offers an Extra keys bar, and the "Toggle dock" and "Page switcher" actions, which did nothing any more, are gone, as are the Page switcher key and Page indicator setup cards.
 - The Dock's Pinned apps item is now called Apps, and the app calls itself Trmx Launcher everywhere, including the terminal's welcome banner.
 - Tapping a Home page in the Dock slides to it, as a swipe does; pinning an app or adding it to Home from its menu shows it landing there.
 - Under Prism, the app drawer, menus and the Floating keyboard have a light grain, as the sheets do.
@@ -47,13 +47,13 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 - Terminals in a Workspace no longer resize when you go Home and back, and the Dock no longer stays dark at the end of the slide back to Home.
 - Live glass now blurs a Linux window beneath it instead of showing it sharp.
 - The command palette no longer crashes on open when a contact you call often shows as a tile.
-- Upgrading from 1.x keeps your own keyboard layout from ~/.termux/keyboard/layout.xml.
+- If you have not chosen a keyboard layout, your own ~/.termux/keyboard/layout.xml is used, after an upgrade from 1.x or from an earlier pre-release (#513).
 - Depth effects keeps the crop you set, and your clock, Tilt and Lock screen, when you set a new photo.
 - A new terminal window's card in Overview shows its prompt instead of a blank tile (#515).
 - Closing the keyboard over your windows no longer leaves a gap under them while it slides away.
 - Pressing Back twice to close the app drawer no longer flashes a dark block over the home screen.
 - Pressing Home from another Home page no longer slides the page dots after the page has already changed.
-- The keyboard under the app drawer is as frosted as the drawer and keeps its rim along the bottom.
+- The keyboard under the app drawer is as frosted as the drawer, whatever its own Blur, and keeps its rim along the bottom.
 - Edit mode's preview no longer opens apps or the app drawer when you tap or swipe in it.
 - The shader editor scrolls in edit mode's Wallpaper card, so Frame rate and the settings under it can be reached.
 - The A-Z letters stay in place while you touch them, and with the A-Z row under your pinned apps, holding a letter shows its apps right in the pinned row.
@@ -66,7 +66,7 @@ or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). --
 These may change or be dropped before they reach a stable release.
 
 - **New in v2.0.0-pre.12**:
-  - Shader wallpapers that rest, with knobs, sharing and the gallery (ADR 0066, feat/wallpaper-rest-wake, feat/wallpaper-knobs, feat/wallpaper-import, feat/wallpaper-gallery). <!-- stays: P1, P2 -->
+  - Shader wallpapers that rest, with knobs and sharing (ADR 0066, feat/wallpaper-rest-wake, feat/wallpaper-knobs, feat/wallpaper-import). <!-- stays: P1, P2 -->
   - Any widget behind a depth photo's subject, and Choose what is in front (feat/depth-widget, feat/depth-redesign). <!-- stays: P1, P2 -->
   - Glass that goes live only where something is beneath it, and stored glass that glides with the page (ADR 0067, feat/glass-route-policy, fix/stored-glide). <!-- stays: P1, P2 -->
   - The launcher's own memory pressure and store sizing (feat/memory-budget). <!-- stays: P1, P2 -->
