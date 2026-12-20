@@ -261,6 +261,15 @@ Each wave is merged alone after review.
    link.
 6. **Cleanup.** §7.
 
+**State, 2026-12-20:** waves 1 to 4 and 6 are merged. Wave 5's site is live
+(`PickleHik3/PickleHik3.github.io`: CI checks each scene, renders its poster and clips with the
+headless renderer, packs its `.tlscene` and writes `scenes/index.json`; `CONTRIBUTING.md` takes
+outside scenes by pull request), seeded with the four bundled scenes; the gallery row is in review.
+Left: App Links for Get (needs each edition's release certificate fingerprint in
+`/.well-known/assetlinks.json`; until then Get downloads the file, which opens in the launcher),
+and which hosted scenes go up first (open question 2). The row shows nothing until the index holds a
+scene the app does not ship.
+
 ## Tests (at the seam where each behaviour lives)
 
 - `SceneWake`:
