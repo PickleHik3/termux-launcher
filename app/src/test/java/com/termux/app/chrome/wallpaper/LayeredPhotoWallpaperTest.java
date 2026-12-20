@@ -959,7 +959,11 @@ public class LayeredPhotoWallpaperTest {
         });
         LayeredPhotoWallpaper module = behindModule(new FakeGlass(), madeLoader(), new long[] {600_000L}, stage);
         module.release();
+        // The activity dresses the backdrop after every sync, before the reload answers.
+        module.dress(new com.termux.app.chrome.WallpaperBackdropView(app));
         assertEquals("a reload keeps the widget hosted", 0, released[0]);
+        sync(module);
+        assertEquals("the reload landed on the same widget", 0, released[0]);
         module.leave();
         assertEquals("the photo leaving lets it go", 1, released[0]);
     }

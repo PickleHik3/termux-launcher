@@ -772,6 +772,7 @@ public final class LayeredPhotoWallpaper {
             });
         } catch (RejectedExecutionException e) {
             mSettled = true;
+            letBehindGo();
         }
     }
 
@@ -793,6 +794,7 @@ public final class LayeredPhotoWallpaper {
         if (load.status == LayeredPhotoPictures.Status.MISSING) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " is gone; the photo stays");
             if (!mWantPreview) forget(mPrefs);
+            letBehindGo();
             return;
         }
         if (load.pictures == null) {
@@ -819,6 +821,7 @@ public final class LayeredPhotoWallpaper {
     /** What stands behind lands: held, and handed to the drawers through the listener. */
     @MainThread
     private void holdBehind(@Nullable BehindScene behind) {
+        mBehindPending = false;
         mBehind = behind;
         mPreviewScene = null;
         if (behind != null) mListener.onPicturesChanged();
@@ -842,6 +845,9 @@ public final class LayeredPhotoWallpaper {
         boolean hadBehind = mBehind != null;
         mBehind = null;
         mPreviewScene = null;
+        // What stood behind is let go with the pictures, not the widget: the load that follows
+        // says whether it still stands.
+        mBehindPending = true;
         mComposeBehind = null;
         mComposePicture = null;
         mBehindStamp = 0;
@@ -870,7 +876,20 @@ public final class LayeredPhotoWallpaper {
     @MainThread
     public void leave() {
         release();
-        if (mStageClient != null) mStageClient.hide();
+        letBehindGo();
+    }
+
+    /**
+     * True from a release until the load after it answers: nothing is shown behind meanwhile, but
+     * the widget stays on the stage, so a reload of the same photo does not build it again.
+     */
+    private boolean mBehindPending;
+
+    /** The answer is that nothing stands behind (the photo left, is gone, or will not load). */
+    @MainThread
+    private void letBehindGo() {
+        mBehindPending = false;
+        showBehind();
     }
 
     /** {@link #release}, and the worker stops: the owner is going away. */
@@ -1542,7 +1561,7 @@ public final class LayeredPhotoWallpaper {
         Picture picture = null;
         if (client != null) {
             if (scene == null) {
-                client.hide();
+                if (!mBehindPending) client.hide();
             } else {
                 int[] size = mSizeScratch;
                 scene.sizeInto(size);
