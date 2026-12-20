@@ -110,6 +110,23 @@ public final class LivePicture implements GlassPicture {
     boolean mLocalHoldsGround;
     /** A live scene frame was out when the local layer was recorded ({@link BackdropLayers#localStale}). */
     boolean mLocalSceneLive;
+    /**
+     * The nodes the local layer drew the sliding stack through ({@link LiveBackdrop}), reused in
+     * order on each recording; the first {@link #mStackNodesUsed} are the last one's. The record
+     * node draws them, so their content goes with its.
+     */
+    @NonNull private final ArrayList<RenderNode> mStackNodes = new ArrayList<>();
+    int mStackNodesUsed;
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @NonNull
+    RenderNode nextStackNode() {
+        if (mStackNodesUsed == mStackNodes.size()) {
+            mStackNodes.add(new RenderNode("LiveBackdrop.stack"));
+        }
+        return mStackNodes.get(mStackNodesUsed++);
+    }
+
     /** The views the local layer was recorded from, and where the surface stood then. */
     @NonNull final ArrayList<View> mRecordedLocal = new ArrayList<>();
     @NonNull final Matrix mLocalMatrix = new Matrix();
@@ -1294,6 +1311,19 @@ public final class LivePicture implements GlassPicture {
             }
             if (mSceneGround != null && mSceneGround.hasDisplayList()) mSceneGround.discardDisplayList();
             if (mPagesAt != null && mPagesAt.hasDisplayList()) mPagesAt.discardDisplayList();
+            emptyStackNodes(0);
+        }
+    }
+
+    /**
+     * Empties the stack nodes from {@code from} on: ones a recording no longer draws keep no
+     * pixels (a Linux window's still) for as long as the picture lives.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    void emptyStackNodes(int from) {
+        for (int i = from; i < mStackNodes.size(); i++) {
+            RenderNode node = mStackNodes.get(i);
+            if (node.hasDisplayList()) node.discardDisplayList();
         }
     }
 
