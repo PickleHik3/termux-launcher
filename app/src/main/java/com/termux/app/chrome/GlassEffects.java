@@ -136,16 +136,14 @@ public final class GlassEffects {
         try {
             GlassRefraction.Program program = mDockRefraction;
             if (program == null) {
-                program = GlassRefraction.Program.create(mHost.density());
+                // The backdrop view draws the stored frame alone: it is the content the glass
+                // bends, and takes the glass's colour.
+                program = GlassRefraction.Program.overContent(mHost.density());
                 mDockRefraction = program;
-                // The backdrop view draws the stored frame alone: it takes the glass's colour.
-                if (program != null) program.setBackdropContent(true);
             }
             if (program == null) {
                 return null;
             }
-            // The view's own pixels are the content here, so the aim is identity.
-            program.setAim(1f, 1f, 0f, 0f);
             RoundCut.set(mCap, capLeft, capTop, capRight, capBottom, radiusPx);
             program.setRect(mCap[RoundCut.LEFT], mCap[RoundCut.TOP], mCap[RoundCut.RIGHT],
                 mCap[RoundCut.BOTTOM], mCap[RoundCut.RADIUS]);
@@ -166,7 +164,8 @@ public final class GlassEffects {
                 program.clearLens();
             }
             // Built afresh each time: the effect copies the program's uniforms as they are now.
-            RenderEffect shaderEffect = RenderEffect.createRuntimeShaderEffect(program.shader(), "content");
+            RenderEffect shaderEffect = program.effect();
+            if (shaderEffect == null) return null;
             if (blurPx > 0f) {
                 RenderEffect blur = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP);
                 return RenderEffect.createChainEffect(shaderEffect, blur);
