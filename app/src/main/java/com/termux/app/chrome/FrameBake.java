@@ -80,13 +80,19 @@ final class FrameBake {
                     ? GlassVibrancy.bakeMatrix(vibrancy, frameTint) : null;
                 Bitmap[] baked = {null};
                 Throwable[] failed = {null};
+                // The drawing's own failure is not the GPU's: it does not turn GPU bakes off.
+                boolean[] drawFailed = {false};
                 WallpaperGpuBlur.Content content = new WallpaperGpuBlur.Content() {
                     @Override public boolean opaque() { return false; }
 
                     @Override public void draw(@NonNull android.graphics.RecordingCanvas canvas,
                                                int w, int h) {
                         canvas.scale((float) w / width, (float) h / height);
-                        drawing.draw(canvas);
+                        try {
+                            drawing.draw(canvas);
+                        } catch (RuntimeException e) {
+                            drawFailed[0] = true;
+                        }
                     }
                 };
                 // Held through the render: the layers it reads are recycled under the same hold.
@@ -99,6 +105,10 @@ final class FrameBake {
                     }
                 });
                 if (!ran) return null;
+                if (drawFailed[0]) {
+                    if (baked[0] != null) baked[0].recycle();
+                    return null;
+                }
                 if (failed[0] == null) return baked[0];
                 sGpuFailed = true;
                 Logger.logStackTraceWithMessage(LOG_TAG,

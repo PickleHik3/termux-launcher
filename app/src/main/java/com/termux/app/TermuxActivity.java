@@ -12774,6 +12774,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
             // And the Home pages' glass frames kept for a return: a return cuts them again.
             mChrome.blurCache().dropRestsNotServed();
+            // And the subject prepared for cutting them, made again for the next cut.
+            if (mLayeredPhoto != null) mLayeredPhoto.trimMemory();
         }
         if (!ChromePolicy.trimReleasesBlurFrames(level)) {
             return;

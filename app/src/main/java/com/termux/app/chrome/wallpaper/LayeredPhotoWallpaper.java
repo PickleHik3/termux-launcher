@@ -806,8 +806,7 @@ public final class LayeredPhotoWallpaper {
             tryEntrance();
             return;
         }
-        mComposePictures = null;
-        mFrameComposer.forget();
+        letComposedFramesGo();
         if (!mStore.offer(load.pictures)) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
                 + (behind != null ? "with its widget on top: " : "plain: ") + "over budget");
@@ -844,8 +843,7 @@ public final class LayeredPhotoWallpaper {
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
-        mComposePictures = null;
-        mFrameComposer.forget();
+        letComposedFramesGo();
         boolean hadBehind = mBehind != null;
         mBehind = null;
         mPreviewScene = null;
@@ -1227,8 +1225,7 @@ public final class LayeredPhotoWallpaper {
         // The view lets the live matte go with the pictures it stood over.
         mLive = null;
         setDrawnFront(front);
-        mComposePictures = null;
-        mFrameComposer.forget();
+        letComposedFramesGo();
         if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;
         // Every view lets go of the old pictures before their pixels go.
         mListener.onPicturesChanged();
@@ -1919,6 +1916,27 @@ public final class LayeredPhotoWallpaper {
         mToldKey = key;
         CompositionSink sink = host.glassFrame();
         if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
+    }
+
+    /**
+     * The subject's pictures are let go or replaced: the subject prepared from them goes, and
+     * glass lets every frame it cut with them go.
+     */
+    private void letComposedFramesGo() {
+        mComposePictures = null;
+        mFrameComposer.forget();
+        GlassHost host = mGlass;
+        CompositionSink sink = host == null ? null : host.glassFrame();
+        if (sink != null) sink.layersChanged();
+    }
+
+    /**
+     * A memory step: the subject prepared for cutting glass's frames goes; the next cut makes it
+     * again.
+     */
+    @MainThread
+    public void trimMemory() {
+        mFrameComposer.forget();
     }
 
     /** Glass goes back to the photo's frames; nothing when it already samples them. */

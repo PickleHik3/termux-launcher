@@ -219,6 +219,73 @@ public class WallpaperBlurCacheComposedTest {
     }
 
     @Test
+    public void aDrawnPhotoIsComposedOnceForEveryRadiusAndGivenBackOnceTheLastCutIsDone() {
+        source.borrowing = true;
+        source.drawable = true;
+        flat(12);
+        flat(24);
+        int returned = source.loansReturned;
+        int out = source.loansOut;
+
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        cache.obtain(24, wallpaperFrame);
+        assertEquals("one capture for both radii", out + 1, source.loansOut);
+        assertEquals(2, worker.size());
+        worker.poll().run();
+        assertEquals("still drawn by the second cut", out + 1, source.loansOut);
+        worker.poll().run();
+
+        assertEquals("one composition for both radii", 1, composedKeys.size());
+        assertEquals(out, source.loansOut);
+        assertEquals("given back once", returned + 1, source.loansReturned);
+        cache.clear();
+        assertEquals(returned + 1, source.loansReturned);
+    }
+
+    @Test
+    public void aPhotoAbandonedWhileACutDrawsItIsGivenBackOnlyOnceThatCutIsDone() {
+        source.borrowing = true;
+        source.drawable = true;
+        flat(12);
+        int out = source.loansOut;
+        int[] outWhileDrawing = {-1};
+        WallpaperBlurCache.Composer abandoning = (photo, frameRect, key) -> {
+            // The activity goes while the cut draws: its worker is shut down.
+            cache.abandonQueuedJobs();
+            outWhileDrawing[0] = source.loansOut;
+            return photo;
+        };
+        cache.wantComposition(PAGE_TWO, abandoning);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+
+        assertEquals("the picture stays lent while the cut draws it", out + 1, outWhileDrawing[0]);
+        assertEquals(out, source.loansOut);
+    }
+
+    @Test
+    public void aNewSubjectLetsEveryFrameCutWithTheOldOneGo() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        int captures = cache.composedCapturesBegun();
+
+        cache.layersChanged();
+        assertSame("the frame on screen stays up until its re-cut lands", three,
+            cache.obtain(12, wallpaperFrame));
+        runWorker();
+        Bitmap recut = cache.obtain(12, wallpaperFrame);
+        assertNotSame(three, recut);
+        assertEquals(captures + 1, cache.composedCapturesBegun());
+
+        Bitmap back = restOn(PAGE_TWO);
+        assertNotSame("page two is cut again, with the new subject", two, back);
+        assertEquals(captures + 2, cache.composedCapturesBegun());
+    }
+
+    @Test
     public void aPhoneThatKeepsOnePageCutsAPageAgainOnEveryReturn() {
         flat(12);
         restOn(PAGE_TWO);

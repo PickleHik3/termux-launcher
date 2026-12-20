@@ -64,11 +64,28 @@ public final class LayeredFrameComposer {
     }
 
     /** The one subject prepared; replaced for new pictures or a new frame, never recycled here. */
-    @Nullable private volatile Prepared mPrepared;
+    @Nullable private Prepared mPrepared;
+    /** Raised by each {@link #forget}: a subject prepared across one is not kept. */
+    private int mForgets;
 
     /** Lets the prepared subject go (the pictures were let go); a drawing out keeps its own. */
-    public void forget() {
+    public synchronized void forget() {
         mPrepared = null;
+        mForgets++;
+    }
+
+    @Nullable
+    private synchronized Prepared held() {
+        return mPrepared;
+    }
+
+    private synchronized int forgets() {
+        return mForgets;
+    }
+
+    /** Keeps {@code made} unless a {@link #forget} came while it was being made. */
+    private synchronized void keep(@NonNull Prepared made, int forgets) {
+        if (mForgets == forgets) mPrepared = made;
     }
 
     /**
@@ -126,8 +143,9 @@ public final class LayeredFrameComposer {
     @Nullable
     private Prepared prepared(@NonNull WallpaperBlurCache.FrameDrawing photo, @NonNull Rect frameRect,
                               @NonNull LayeredPhotoPictures pictures, int width, int height) {
-        Prepared held = mPrepared;
+        Prepared held = held();
         if (held != null && held.isFor(pictures, frameRect, width, height)) return held;
+        int forgets = forgets();
         Rect bounds = new Rect(pictures.subjectBounds);
         if (!bounds.intersect(0, 0, width, height)) return null;
         Bitmap patch = null;
@@ -157,7 +175,7 @@ public final class LayeredFrameComposer {
             }
             SubjectEdges.unmix(subject, bounds, patch, pictures.subjectBounds, mask, pictures.maskToFrame);
             Prepared made = new Prepared(pictures, frameRect, width, height, bounds, subject);
-            mPrepared = made;
+            keep(made, forgets);
             done = true;
             return made;
         } finally {

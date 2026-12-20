@@ -66,16 +66,24 @@ final class FakeWallpaperBlurSource implements WallpaperBlurCache.Source {
         if (borrowing) {
             // As the managed wallpaper's capture does: the decode reads a picture lent for it.
             loansOut++;
-            return WallpaperBlurCache.FrameCapture.deferred(() -> bitmap, () -> {
+            Runnable giveBack = () -> {
                 loansOut--;
                 loansReturned++;
-            });
+            };
+            // As the managed wallpaper's does: the same picture as a drawing, under the same loan.
+            if (drawable) {
+                return WallpaperBlurCache.FrameCapture.drawable(() -> bitmap,
+                    WallpaperBlurCache.FrameDrawing.of(bitmap), giveBack);
+            }
+            return WallpaperBlurCache.FrameCapture.deferred(() -> bitmap, giveBack);
         }
         return WallpaperBlurCache.FrameCapture.ready(bitmap);
     }
 
     /** When set, each capture is a deferred decode that borrows, and gives back, a loan. */
     boolean borrowing;
+    /** With {@link #borrowing}, each capture can also be drawn, as the managed wallpaper's can. */
+    boolean drawable;
     /** Loans taken and not yet given back. */
     int loansOut;
     /** Times a loan was given back; more than one per capture is a double release. */

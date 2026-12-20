@@ -589,6 +589,12 @@ public class LayeredPhotoWallpaperTest {
             calls.add("hold");
         }
 
+        int layersChanged;
+
+        @Override public void layersChanged() {
+            layersChanged++;
+        }
+
         @Override public void wantComposition(long key,
                                               com.termux.app.chrome.WallpaperBlurCache.Composer composer) {
             calls.add("want");
