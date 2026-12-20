@@ -79,12 +79,20 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         fixture.idleAndLayout();
         assertEquals("an app pinned", drawn, fixture.dock.cellLookRevision());
 
-        fixture.repository.saveAppIconOverride(fixture.target.appRef,
+        com.termux.app.launcher.model.PinnedIconOverride pack =
             new com.termux.app.launcher.model.PinnedIconOverride(
                 com.termux.app.launcher.model.PinnedIconOverride.SOURCE_ICON_PACK,
-                "com.pack", "beta_alt", "Beta"));
+                "com.pack", "beta_alt", "Beta");
+        fixture.repository.savePinnedItems(Arrays.asList(
+            new com.termux.app.launcher.model.PinnedAppItem(fixture.target.appRef, pack)));
         fixture.idleAndLayout();
-        assertTrue("an icon chosen", fixture.dock.cellLookRevision() != drawn);
+        int pinIcon = fixture.dock.cellLookRevision();
+        assertTrue("an icon chosen for a pin", pinIcon != drawn);
+
+        fixture.repository.saveAppIconOverride(fixture.source.appRef, pack);
+        fixture.idleAndLayout();
+        assertTrue("an icon chosen for the app everywhere",
+            fixture.dock.cellLookRevision() != pinIcon);
     }
 
     private static final class Fixture {

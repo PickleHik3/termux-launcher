@@ -3963,6 +3963,9 @@ public final class SuggestionBarView extends GridLayout
 
         int surfaceRenderSignature = computeSurfaceRenderSignature(entries, azPreview, pinnedSurface, buttonCount);
         if (surfaceRenderSignature != 0 && surfaceRenderSignature == lastSurfaceRenderSignature && getChildCount() > 0) {
+            // A save that left the row as it stands (a drawer folder's edit) has nothing to show:
+            // a feedback held over would play on some later, unrelated render.
+            pendingPinnedMutationFeedback = false;
             invalidate();
             // No layout pass follows a render that changed nothing, and the ticks may have been
             // told something else since the column was last laid out: they hear what stands.
