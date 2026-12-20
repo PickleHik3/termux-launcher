@@ -3506,13 +3506,13 @@ public final class TerminalRenderer {
     /**
      * Draws the rows' text and background recordings into {@code canvas}, for a holder that keeps
      * them in the window's render tree while the view itself is hidden: the renderer drops a
-     * recording no drawn node holds, and a hidden view's own node is not drawn. The caller clips
-     * it away, so nothing is painted. Image rows are left to go: their recordings hold pixels,
+     * recording no drawn node holds, and a hidden view's own node is not drawn. The caller draws
+     * them where nothing is painted. Image rows are left to go: their recordings hold pixels,
      * which stay within the image store's budget only while drawn.
      */
     public void drawKeptRows(@NonNull Canvas canvas) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
-            || mRowNodes == null || !canvas.isHardwareAccelerated()) return;
+            || mRowNodes == null) return;
         TerminalRowNodes nodes = mRowNodes;
         for (int slot = 0; slot < nodes.size(); slot++) {
             if (nodes.background(slot).hasDisplayList()) canvas.drawRenderNode(nodes.background(slot));

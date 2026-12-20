@@ -5782,26 +5782,36 @@ public final class TerminalView extends View {
     private TerminalSession mKittyAnimatingSession;
 
     /**
-     * Tell the emulator whether its output is on screen. Playback is only suspended, never thrown
-     * away: the frames and the place in them survive, so scrolling an animation back into view or
-     * coming back to its pane picks it up where it would have been.
-     */
-    /**
      * Holds the grid's row recordings in the window's render tree while this view is attached but
      * hidden (its page or layer INVISIBLE). The renderer drops every recording under a node no
      * longer drawn, so a Workspace hidden behind Home came back recording all its rows again in
-     * the first frame of the slide. A drawable on the root's overlay draws them under an empty
-     * clip: they stay in the tree and nothing is painted. Shown again, the view draws them itself.
+     * the first frame of the slide. A drawable on the root's overlay draws them inside a holder
+     * node at alpha 0: the renderer skips the holder whole each frame (nothing is replayed or
+     * painted), and its recording keeps the rows in the tree. Shown again, the view draws them.
      */
     private final class RowKeeper extends android.graphics.drawable.Drawable {
+        private final android.graphics.RenderNode mHolder = new android.graphics.RenderNode("TerminalRowKeeper");
+
+        RowKeeper() {
+            mHolder.setPosition(0, 0, 1, 1);
+            mHolder.setAlpha(0f);
+        }
+
         @Override
         public void draw(@NonNull Canvas canvas) {
             TerminalRenderer renderer = mRenderer;
-            if (renderer == null) return;
-            int save = canvas.save();
-            canvas.clipRect(0, 0, 0, 0);
-            renderer.drawKeptRows(canvas);
-            canvas.restoreToCount(save);
+            if (renderer == null || !canvas.isHardwareAccelerated()) return;
+            Canvas into = mHolder.beginRecording(1, 1);
+            try {
+                renderer.drawKeptRows(into);
+            } finally {
+                mHolder.endRecording();
+            }
+            canvas.drawRenderNode(mHolder);
+        }
+
+        void release() {
+            mHolder.discardDisplayList();
         }
 
         @Override public void setAlpha(int alpha) { }
@@ -5838,8 +5848,14 @@ public final class TerminalView extends View {
         if (keeper == null || root == null) return;
         root.getOverlay().remove(keeper);
         root.invalidate();
+        keeper.release();
     }
 
+    /**
+     * Tell the emulator whether its output is on screen. Playback is only suspended, never thrown
+     * away: the frames and the place in them survive, so scrolling an animation back into view or
+     * coming back to its pane picks it up where it would have been.
+     */
     private void updateKittyAnimationVisibility() {
         boolean onScreen = !mWallOffScreen && mHiddenBy == 0 && isShown()
             && getWindowVisibility() == View.VISIBLE;
