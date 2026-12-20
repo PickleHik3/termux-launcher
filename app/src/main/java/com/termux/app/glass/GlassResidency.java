@@ -196,10 +196,15 @@ public final class GlassResidency {
 
     private static final Trim NOTHING = new Trim(false, false, false, false);
 
-    /** What {@code level} (a {@code TRIM_MEMORY_*}) lets go. */
+    /**
+     * What {@code level} (a {@code TRIM_MEMORY_*}, or a memory step handed over as one, ADR 0065)
+     * lets go, cheapest first: far views at the first step, the neighbours' at the second, and
+     * the Live glass of Floats and scene tiles, which shows, only at the last (and out of view).
+     */
     @NonNull
     public static Trim trim(int level) {
-        if (level >= TRIM_RUNNING_LOW) return new Trim(true, true, true, true);
+        if (level >= TRIM_RUNNING_CRITICAL) return new Trim(true, true, true, true);
+        if (level >= TRIM_RUNNING_LOW) return new Trim(true, true, true, false);
         if (level >= TRIM_RUNNING_MODERATE) return new Trim(true, true, false, false);
         return NOTHING;
     }

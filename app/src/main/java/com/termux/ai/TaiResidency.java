@@ -261,10 +261,38 @@ public final class TaiResidency {
     private volatile List<Entry> entries = Collections.emptyList();
 
     /**
+     * Told on its own thread whenever the table goes from no model to some or back
+     * ({@link TaiResidentLog}); null outside {@code :tai_runtime}. The hand-off is an executor's
+     * queue, which never calls back here, so the monitor stays a leaf lock.
+     */
+    @Nullable private volatile java.util.function.Consumer<Boolean> modelsWatch;
+    @Nullable private java.util.concurrent.Executor modelsWatchExecutor;
+
+    /** {@code :tai_runtime}: {@code watch} hears, off this monitor, each change in whether a model is resident. */
+    public synchronized void watchModels(@NonNull java.util.function.Consumer<Boolean> watch) {
+        modelsWatchExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "TaiResidentLog");
+            thread.setDaemon(true);
+            return thread;
+        });
+        modelsWatch = watch;
+    }
+
+    /** Under the monitor, after a write: hands a change in {@link #hasModels} to the watch. */
+    private void noteModels(boolean before) {
+        java.util.function.Consumer<Boolean> watch = modelsWatch;
+        java.util.concurrent.Executor executor = modelsWatchExecutor;
+        boolean after = hasModels();
+        if (watch == null || executor == null || before == after) return;
+        executor.execute(() -> watch.accept(after));
+    }
+
+    /**
      * Records a resident, replacing an entry of the same kind and id. The first chat model to
      * register also brings in the {@link #RUNTIME_BASELINE_BYTES} process entry, which stays.
      */
     public synchronized void register(@NonNull Entry entry) {
+        boolean before = hasModels();
         ArrayList<Entry> next = new ArrayList<>(entries.size() + 2);
         boolean hasBaseline = false;
         for (Entry existing : entries) {
@@ -278,6 +306,7 @@ public final class TaiResidency {
                 entry.lastUsedMs, false));
         }
         entries = Collections.unmodifiableList(next);
+        noteModels(before);
     }
 
     /** Forgets a resident; a no-op for an id that is not registered. The RUNTIME entry never leaves. */
@@ -288,7 +317,9 @@ public final class TaiResidency {
             if (!existing.matches(kind, modelId)) next.add(existing);
         }
         if (next.size() == entries.size()) return;
+        boolean before = hasModels();
         entries = Collections.unmodifiableList(next);
+        noteModels(before);
     }
 
     /** Marks a resident busy or idle and stamps its last use; a no-op for an unregistered id. */

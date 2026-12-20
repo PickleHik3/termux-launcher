@@ -574,8 +574,10 @@ public final class ChromeRenderer {
         };
         // Every frost crop was cut from a frame that a clear destroys — and so was every wallpaper
         // sample the chrome's ink was measured from, so the two go stale together, always.
+        // The byte budget is the phone's tier of it (ADR 0065).
         mBlurCache = new WallpaperBlurCache(surfaces, this::onBlurFramesCleared,
-            WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES, blurWorker,
+            com.termux.app.memory.MemoryBudget.of(surfaces.context())
+                .budget(WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES), blurWorker,
             blurWorker == null ? null : mHandler::post,
             blurWorker == null ? null : this::onBlurFrameReady);
         // A veil has to be applied before the frame that resolved it is drawn. SCOPE_ACCESSORY_RENDER

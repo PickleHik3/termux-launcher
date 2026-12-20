@@ -73,7 +73,7 @@ final class GhosttyImages implements GhosttyMemory.ImageTrim {
     /** The app's cache: Android bitmaps charged to the process-wide frame budget. */
     static GhosttyImageCache<Bitmap> bitmapCache(GhosttyCore core) {
         return new GhosttyImageCache<>(core, ANDROID_BITMAPS, KittyImageStore.sharedFrameBudget(),
-            KittyImageStore.MAX_FRAME_BYTES);
+            KittyImageStore.frameQuota());
     }
 
     private static final GhosttyImageCache.Bitmaps<Bitmap> ANDROID_BITMAPS = new GhosttyImageCache.Bitmaps<Bitmap>() {

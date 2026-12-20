@@ -113,6 +113,10 @@ public class TermuxApplication extends Application {
         com.termux.terminal.TerminalEmulator.setXtVersion(BuildConfig.VERSION_NAME);
         // Before any session: whether a crash keeps the Ghostty core off, and memory pressure for it.
         com.termux.app.terminal.GhosttyFailSafes.install(this);
+        // Before any session or pixel store: how much this phone lets the launcher hold (ADR 0065).
+        // The terminal sizes its image quota by the phone already, so it takes only the step-down.
+        com.termux.terminal.TerminalEmulator.setImageFrameQuotaScale(
+            com.termux.app.memory.MemoryBudget.of(this).stepDownFactor());
         // Fold the old per-surface glass values into Global plus overrides. Must run before anything
         // reads a surface value, because every one of those reads now resolves through the link.
         TermuxAppSharedPreferences surfacePreferences = TermuxAppSharedPreferences.build(context);

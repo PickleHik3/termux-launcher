@@ -604,7 +604,7 @@ public final class LayeredPhotoWallpaper {
     public LayeredPhotoWallpaper(@NonNull Context context, @NonNull Executor worker,
                                  @NonNull Executor mainThread, @NonNull Listener listener) {
         this(context.getApplicationContext(), context.getFilesDir(), worker, mainThread, listener,
-            LayeredPhotoPictures::load, new LayeredPhotoPictureStore());
+            LayeredPhotoPictures::load, LayeredPhotoPictureStore.forThisPhone(context));
     }
 
     @VisibleForTesting

@@ -2411,6 +2411,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             + " intent=" + (getIntent() == null ? null : getIntent().getAction())
             + " home=" + (getIntent() != null && getIntent().hasCategory(Intent.CATEGORY_HOME)));
         Logger.logDebug(LOG_TAG, "onCreate");
+        com.termux.app.memory.MemoryBudget.of(this).setSteps(mMemorySteps);
         // The wall's pages, one store for this activity. A removal still pending from a process
         // that was killed becomes final before any owner attaches.
         wallPagesStore().flushPending();
@@ -3344,6 +3345,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mDepthEffects != null) mDepthEffects.unpark();
         // Back after a trim: a policy event, so the Live kinds return at once.
         mGlass.setMemoryShort(false);
+        // Everything came back with the window; memory is read again in case it is still short.
+        com.termux.app.memory.MemoryBudget memory = com.termux.app.memory.MemoryBudget.of(this);
+        memory.resumed();
+        memory.check("back in front", true);
         // Live window residency: the rings are rebuilt around the place in front.
         if (mTilingDesktop != null) mTilingDesktop.onResume();
         // Back in front: the Trmx pane in focus is seen, and what it wanted acknowledged (#488).
@@ -12738,6 +12743,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (mIsInvalidState) return;
+        applyMemorySignal(level);
+    }
+
+    /**
+     * The memory budget judged a new step while the window is in front (ADR 0065: Android 14 and
+     * later send no running-low warning). A step lets go as Android's running level of the same
+     * meaning does; {@link com.termux.app.memory.MemoryStep#NONE} takes things back as a return to
+     * the front does.
+     */
+    private final com.termux.app.memory.MemoryBudget.Steps mMemorySteps = this::onMemoryStep;
+
+    private void onMemoryStep(@NonNull com.termux.app.memory.MemoryStep step) {
+        if (mIsInvalidState) return;
+        if (step != com.termux.app.memory.MemoryStep.NONE) {
+            applyMemorySignal(step.trimLevel());
+            return;
+        }
+        mGlass.setMemoryShort(false);
+        if (mTilingDesktop != null) mTilingDesktop.onResume();
+    }
+
+    /**
+     * Lets go of what a memory signal at {@code level} ({@code ComponentCallbacks2}) names: one of
+     * Android's, or a step the budget judged, handed over as the running level that means it.
+     */
+    private void applyMemorySignal(int level) {
         // The window pictures keep the front place and its neighbours when running low, none in the background.
         if (mTilingDesktop != null && ChromePolicy.trimTouchesWindowPictures(level)) {
             mTilingDesktop.trimPictures(level);
@@ -12771,10 +12802,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // a policy event, undone on resume (setMemoryShort(false)).
             if (com.termux.app.glass.GlassResidency.trim(level).memoryShort) mGlass.setMemoryShort(true);
         }
-        // Under pressure while in front, the levels no glass wants go first (none while a Look is
-        // being chosen: the cache's budget bounds those); the whole set goes only at the
-        // background levels below.
-        if (level >= TRIM_MEMORY_RUNNING_LOW && mPreferences != null) {
+        // Under pressure while in front, the levels no glass wants go first, at the first step
+        // (none while a Look is being chosen: the cache's budget bounds those); the whole set goes
+        // only at the background levels below.
+        if (level >= TRIM_MEMORY_RUNNING_MODERATE && mPreferences != null) {
             mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
         }
         if (!ChromePolicy.trimReleasesBlurFrames(level)) {
@@ -12812,6 +12843,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        // A window made after this one may already have taken the steps.
+        com.termux.app.memory.MemoryBudget.of(this).dropSteps(mMemorySteps);
         com.termux.app.x11.GraphicsBenchmarkOnHome.detach();
         LifecycleTrail.activity("destroy", "finishing=" + isFinishing() + " configChange=" + isChangingConfigurations());
         // Before anything is torn down: the view still holds the frame, and the store is still ours.
@@ -27449,6 +27482,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // corrected here. No keyboard is recorded for a page that was never left.
         boolean first = !mWallSettledOnce;
         mWallSettledOnce = true;
+        // A place at rest is a quiet moment to read memory (ADR 0065).
+        com.termux.app.memory.MemoryBudget.of(this).check("place at rest", false);
         // A raise made while the wall moved belongs to where it came to rest.
         if (mInAppKeyboard != null) mInAppKeyboard.onWallSettled(page);
         com.termux.app.page.PageKind from =

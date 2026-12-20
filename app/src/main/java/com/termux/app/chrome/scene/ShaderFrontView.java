@@ -227,7 +227,7 @@ final class ShaderFrontView extends View {
         // alone. A mask that covers too little to be a front: the widget is drawn on top.
         if (made.behind == null || choices == null || choices.empty) return made;
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load(id, dir, placement,
-            LayeredPhotoPictureStore.BUDGET_BYTES);
+            LayeredPhotoPictureStore.budgetForThisPhone(context));
         LayeredPhotoPictures pictures = load.pictures;
         if (pictures == null) return made;
         try {

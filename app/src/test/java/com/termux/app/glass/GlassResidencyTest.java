@@ -217,7 +217,10 @@ public class GlassResidencyTest {
         assertTrue(moderate.halveWarm);
         assertFalse(moderate.frontOnly);
         assertFalse(moderate.memoryShort);
-        for (int level : new int[] {10, 15, 20, 40, 80}) {
+        GlassResidency.Trim low = GlassResidency.trim(10);
+        assertTrue("the neighbours' views go at the second step", low.frontOnly);
+        assertFalse("Live glass, which shows, is kept until the last", low.memoryShort);
+        for (int level : new int[] {15, 20, 40, 80}) {
             GlassResidency.Trim trim = GlassResidency.trim(level);
             assertTrue("level " + level, trim.frontOnly);
             assertTrue("level " + level, trim.memoryShort);

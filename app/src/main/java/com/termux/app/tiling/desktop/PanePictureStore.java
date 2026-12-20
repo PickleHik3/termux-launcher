@@ -109,15 +109,20 @@ public final class PanePictureStore<P> {
         if (old != null) mTotal -= old.bytes;
     }
 
-    /** The system asked for memory at {@code level} ({@link ComponentCallbacks2}), {@code frontPlace} in front. */
+    /**
+     * The system asked for memory at {@code level} ({@link ComponentCallbacks2}, or a memory step
+     * handed over as one, ADR 0065), {@code frontPlace} in front: running low keeps the front
+     * place's pictures and its neighbours', running critical the front place's alone.
+     */
     public void trim(int level, int frontPlace) {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             clear();
         } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
             && level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            int kept = level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ? 0 : 1;
             List<Long> far = new ArrayList<>();
             for (Map.Entry<Long, Entry<P>> e : mEntries.entrySet()) {
-                if (Math.abs(e.getValue().place - frontPlace) > 1) far.add(e.getKey());
+                if (Math.abs(e.getValue().place - frontPlace) > kept) far.add(e.getKey());
             }
             for (int i = 0; i < far.size(); i++) drop(far.get(i));
         }
