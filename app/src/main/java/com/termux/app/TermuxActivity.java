@@ -3894,8 +3894,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (terminalSurfaceHost == null || terminalBodySurface == null || terminalStatusSurface == null) {
             return;
         }
+        Trace.beginSection("Surface.resolve");
         boolean wallpaperMode = shouldUseWallpaperPassthroughMode();
         int accessoryBaseColor = resolveAccessoryGlassBaseColor();
+        Trace.endSection();
         // The dock plank's tint is deliberately NOT painted here. This pass used to flat-colour it
         // opaque and leave the re-glazing to the chrome apply every caller made straight
         // afterwards — until the content view's insets listener stopped asking for one when the
@@ -3904,13 +3906,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // own blurred backdrop and stays that way, while the keyboard below it — painted by
         // applyInAppKeyboardSurfaceState — stays glass. doApplyChromeSpec owns extrakeys_background
         // and builds it from the glass model; nothing else may write it.
+        Trace.beginSection("Surface.bottomSpace");
         applyGlassSurfaceColor(R.id.activity_termux_bottom_space_background, accessoryBaseColor);
+        Trace.endSection();
 
         if (wallpaperMode) {
+            Trace.beginSection("Surface.resolveWall");
             boolean showSurface = shouldShowTerminalOverlaySurface();
             int terminalSurfaceColor = showSurface ? resolveTerminalSurfaceColor() : Color.TRANSPARENT;
             int wallpaperDim = resolveWallpaperBackdropDimColor();
             boolean glassPane = isTerminalPaneGlassActive();
+            Trace.endSection();
             // With glass on, the terminal tint lives on each pane's own slab (a Floating card's, or
             // the Docked insert's), so the root carries only the wallpaper dim and the gaps between
             // and around the panes show the wallpaper, or under Docked the frame glass, at whatever
@@ -3924,12 +3930,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWallGroundPainted = true;
             mGroundGlassPane = glassPane;
             mGroundCanvasTint = terminalSurfaceColor;
+            Trace.beginSection("Surface.dim");
             applyUnifiedBackgroundDim(Color.TRANSPARENT);
+            Trace.endSection();
+            Trace.beginSection("Surface.groundStrip");
             refreshGroundStrip();
+            Trace.endSection();
+            Trace.beginSection("Surface.border");
             applyTerminalBorderAppearance();
+            Trace.endSection();
             terminalSurfaceHost.setBackgroundColor(Color.TRANSPARENT);
+            Trace.beginSection("Surface.body");
             applyTerminalBodySurface(terminalBodySurface, Color.TRANSPARENT, false);
+            Trace.endSection();
+            Trace.beginSection("Surface.gutterGlass");
             applyFrameGutterGlass(frameGlassHost(), frameGlassShows(glassPane));
+            Trace.endSection();
             terminalStatusSurface.setBackgroundColor(Color.TRANSPARENT);
             terminalStatusSurface.setVisibility(View.GONE);
             if (terminalView != null) {
@@ -3938,15 +3954,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ((TerminalView) terminalView).setTransparentFrameOverlayColor(Color.TRANSPARENT);
                 }
             }
+            Trace.beginSection("Surface.statusColor");
             applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
+            Trace.endSection();
+            Trace.beginSection("Surface.barInsets");
             applyTerminalWindowBarBackdropInsets();
+            Trace.endSection();
+            Trace.beginSection("Surface.keyboard");
             redressKeyboardForStyle();
+            Trace.endSection();
             return;
         }
 
         // Opaque (non-wallpaper) mode keeps the bounded terminal surface; no full-screen dim needed.
         applyFrameGutterGlass(frameGlassHost(), false);
+        Trace.beginSection("Surface.dim");
         applyUnifiedBackgroundDim(Color.TRANSPARENT);
+        Trace.endSection();
         refreshGroundStrip();   // hides the strip: opaque mode keeps the terminal's own surface
         boolean showSurface = true;
         int terminalSurfaceColor = resolveTerminalSurfaceColor();
@@ -3955,7 +3979,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfaceBase,
                 R.color.termux_surface_base));
         mWallGroundPainted = true;
+        Trace.beginSection("Surface.border");
         applyTerminalBorderAppearance();
+        Trace.endSection();
         terminalSurfaceHost.setBackgroundColor(Color.TRANSPARENT);
         applyTerminalBodySurface(terminalBodySurface, terminalSurfaceColor,
             showSurface && Color.alpha(terminalSurfaceColor) > 0);
@@ -3967,9 +3993,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ((TerminalView) terminalView).setTransparentFrameOverlayColor(Color.TRANSPARENT);
             }
         }
+        Trace.beginSection("Surface.statusColor");
         applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
+        Trace.endSection();
+        Trace.beginSection("Surface.barInsets");
         applyTerminalWindowBarBackdropInsets();
+        Trace.endSection();
+        Trace.beginSection("Surface.keyboard");
         redressKeyboardForStyle();
+        Trace.endSection();
     }
 
     /**
