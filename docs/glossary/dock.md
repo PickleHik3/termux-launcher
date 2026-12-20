@@ -75,7 +75,8 @@ _Avoid_: Dock design, Reflection slider
 **Rows of apps** (decided 2026-12-20):
 A switch on the **Apps** item's card (Dock > Layout tab), on by default. On, an Apps item two lines
 tall or more holds a row of app icons a line; off, it holds one row that grows with the item: icons,
-touch targets and the set Spacing alike. A one-line item is the same either way. Stored as
+touch targets and the set Spacing alike. On a one-line item the switch is greyed out, with a hint
+that it works from two rows tall. Stored as
 `bar.app_rows`. Its Icon size row shows only − and +, no percentage. Code: `AppDeckLayout.Geometry.multiRow`.
 _Avoid_: two-row dock, double dock
 

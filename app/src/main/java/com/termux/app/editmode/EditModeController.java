@@ -1259,6 +1259,9 @@ public final class EditModeController {
         mMonochromeSwitch = null;
         mFrequentAppsSwitch = null;
         mDockAppRowsSwitch = null;
+        mDockAppRowsHint = null;
+        // A form built anew stands live until an Apps item's card says how tall it is.
+        mDockAppsTall = true;
         mAskedLook = null;
         mStrip = null;
         if (mLook != null) {
@@ -1746,6 +1749,34 @@ public final class EditModeController {
         column.addView(control, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.END));
         return column;
+    }
+
+    /**
+     * A hint line under a switch row's label ({@link #addSwitchRow}): the label and the hint stand
+     * as one column beside the switch. Hidden until shown; null when the row is not as built.
+     */
+    @Nullable
+    private TextView underSwitchLabel(@NonNull Context context, @NonNull View toggle, int hintRes) {
+        if (!(toggle.getParent() instanceof View) || !(((View) toggle.getParent()).getParent() instanceof LinearLayout)) {
+            return null;
+        }
+        LinearLayout row = (LinearLayout) ((View) toggle.getParent()).getParent();
+        View label = row.getChildAt(0);
+        row.removeView(label);
+        LinearLayout words = new LinearLayout(context);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView hint = text(context, hintRes, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        hint.setVisibility(View.GONE);
+        // Wraps at a large font size rather than cutting the hint off.
+        hint.setSingleLine(false);
+        hint.setMaxLines(3);
+        hint.setEllipsize(null);
+        words.addView(hint, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(words, 0, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return hint;
     }
 
     /** A glyph that is the action: a touch-sized button, its name spoken and shown on a hold. */
@@ -5582,6 +5613,8 @@ public final class EditModeController {
             mSession.setBarAppRows(on);
             refresh();
         });
+        mDockAppRowsHint = underSwitchLabel(context, mDockAppRowsSwitch, R.string.edit_mode_dock_app_rows_hint);
+        showDockAppRowsReach();
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
@@ -5653,8 +5686,29 @@ public final class EditModeController {
         return mDockAppearanceRows;
     }
 
-    @Nullable public View dockAppsRows() {
+    /** The Apps item's rows, for an item {@code lines} tall: Rows of apps takes effect from two lines. */
+    @Nullable public View dockAppsRows(int lines) {
+        mDockAppsTall = lines >= 2;
+        showDockAppRowsReach();
         return mDockAppsRows;
+    }
+
+    /** Whether the Apps item the form stands in is two lines tall or more, so Rows of apps changes it. */
+    private boolean mDockAppsTall = true;
+    @Nullable private TextView mDockAppRowsHint;
+
+    /** Rows of apps greyed out, with its hint, while the Apps item is one line tall. */
+    private void showDockAppRowsReach() {
+        com.google.android.material.materialswitch.MaterialSwitch toggle = mDockAppRowsSwitch;
+        if (toggle == null) return;
+        toggle.setEnabled(mDockAppsTall);
+        TextView hint = mDockAppRowsHint;
+        if (hint == null) return;
+        hint.setVisibility(mDockAppsTall ? View.GONE : View.VISIBLE);
+        // The label greys with the switch; the hint under it stays readable.
+        if (hint.getParent() instanceof ViewGroup) {
+            ((ViewGroup) hint.getParent()).getChildAt(0).setAlpha(mDockAppsTall ? 1f : 0.38f);
+        }
     }
 
     /** The Dock card's tab: 0 Appearance, 1 Layout. */
