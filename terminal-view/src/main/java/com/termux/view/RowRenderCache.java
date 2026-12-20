@@ -301,6 +301,20 @@ final class RowRenderCache {
             || mViewHeight != viewHeight
             || mVisibleRows != visibleRows;
         if (paletteMoved(palette)) dirty = true;
+        if (dirty && android.os.Trace.isEnabled()) {
+            // Which shared input moved, for a trace: a frame that records every row says why.
+            android.os.Trace.beginSection("Terminal.rows.all:" + (mInvalidated ? "invalidated"
+                : mEmulator != emulator ? "emulator" : mEmulatorRows != emulatorRows ? "rows"
+                : mColumns != columns ? "columns" : mExtraRows != extraRows ? "extra"
+                : Float.floatToRawIntBits(mHorizontalOffset) != Float.floatToRawIntBits(horizontalOffset) ? "offset"
+                : mTransparentBackground != transparentBackground ? "transparent"
+                : mTransparentOverlayColor != transparentOverlayColor ? "overlay"
+                : mReverseVideo != reverseVideo ? "reverse" : mBoldWithBright != boldWithBright ? "bold"
+                : mViewWidth != viewWidth || mViewHeight != viewHeight ? "size " + mViewWidth + "x" + mViewHeight
+                    + ">" + viewWidth + "x" + viewHeight
+                : mVisibleRows != visibleRows ? "visible" : "palette"));
+            android.os.Trace.endSection();
+        }
         // A scroll by fewer rows than are visible keeps the rows still on screen; any other top row
         // change, or one that comes with anything above, records every row.
         final int shift = mTopRow == Integer.MIN_VALUE ? 0 : topRow - mTopRow;
