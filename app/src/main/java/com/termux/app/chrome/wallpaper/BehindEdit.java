@@ -370,10 +370,11 @@ final class BehindEdit {
                 initial == null ? new LinkedHashMap<>() : mapOf(initial), across, height, box[0], box[1])));
             return ThingIds.BEHIND;
         }
-        DepthWidgetHost depth = mOwner.host().depthWidgets();
-        if (depth == null || picked.info == null) return null;
+        if (picked.info == null) return null;
         final int visit = mVisit;
-        mAdding = depth.apps().begin(picked.info, new BehindAppWidgets.Added() {
+        // Under way before it starts: the system may report back before begin returns.
+        mAdding = true;
+        boolean started = mOwner.host().beginAppWidget(picked.info, new BehindAppWidgets.Added() {
             @Override public void added(int appWidgetId, @NonNull android.content.ComponentName provider,
                                         long profileSerial, @NonNull AppWidgetProviderInfo info) {
                 mAdding = false;
@@ -392,6 +393,7 @@ final class BehindEdit {
                 Logger.logInfo(LOG_TAG, "The widget was not added behind the subject");
             }
         });
+        if (!started) mAdding = false;
         return null;
     }
 

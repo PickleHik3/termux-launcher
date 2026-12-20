@@ -272,6 +272,13 @@ public class DepthEffectsTest {
         @Override public void keepOnlyBehind(@Nullable BehindWidget stored, @Nullable BehindWidget draft) {
             kept.add(java.util.Arrays.asList(stored, draft));
         }
+        /** The id the next app widget is bound with, at once, as the system does with no consent asked. */
+        int nextAppWidgetId = 41;
+        @Override public boolean beginAppWidget(@NonNull android.appwidget.AppWidgetProviderInfo info,
+                                                @NonNull com.termux.app.launcher.widget.BehindAppWidgets.Added done) {
+            done.added(++nextAppWidgetId, info.provider, 0L, info);
+            return true;
+        }
         /** Where the bars at the top of the screen end, px; 0 when nothing covers the top. */
         int bars;
         @Override public int topBarsBottomOnScreen() { return bars; }
@@ -2125,6 +2132,38 @@ public class DepthEffectsTest {
         assertEquals(1, host.kept.size());
         assertNull("nothing stored yet", host.kept.get(0).get(0));
         assertEquals("the draft's widget is kept", app, host.kept.get(0).get(1));
+    }
+
+    private static AddItem appItem(String provider) {
+        android.appwidget.AppWidgetProviderInfo info = new android.appwidget.AppWidgetProviderInfo();
+        info.provider = android.content.ComponentName.unflattenFromString(provider);
+        return new AddItem(AddItem.KIND_WIDGET, provider, provider,
+            new com.termux.app.launcher.widget.WidgetProviderItem(0L, info, provider, 4, 2, 2, 1, true));
+    }
+
+    /**
+     * An app widget the system binds at once (consent given before, nothing to set up) reports
+     * back before the add returns: it stands behind the subject, and the sheet can place again
+     * (it was stuck refusing every pick for the rest of edit mode, review 2026-12-20).
+     */
+    @Test public void anAppWidgetBoundAtOnceStandsAndTheSheetCanPlaceAgain() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, null);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        depth.openBehind();
+        assertNull("bound elsewhere: the sheet does not place it", depth.place(appItem("org.example/.Weather"), null));
+        assertEquals(42, depth.values().look.behind.appWidgetId);
+        assertFalse("nothing is under way", depth.handedOn());
+
+        depth.sheetClosed();
+        select(ThingIds.BEHIND);
+        List<View> all = new ArrayList<>();
+        Thing thing = new Thing(ThingIds.BEHIND, ThingIds.BEHIND, ThingIds.DEPTH, "Weather", () -> null);
+        collect(depth.card(thing).build(app, thing), all);
+        clickableWith(all, app.getString(com.termux.R.string.depth_effects_behind_replace)).performClick();
+        assertTrue("Replace's sheet places here", depth.canPlace(appItem("org.example/.Notes"), ThingIds.BEHIND));
+        depth.place(appItem("org.example/.Notes"), ThingIds.BEHIND);
+        assertEquals(43, depth.values().look.behind.appWidgetId);
     }
 
     private static AddItem builtinItem(String kind) {

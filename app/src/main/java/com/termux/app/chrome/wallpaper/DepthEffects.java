@@ -136,6 +136,16 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
             if (depth != null) depth.keepOnly(stored, draft);
         }
 
+        /**
+         * Starts binding {@code info}'s widget behind the subject; {@code done} hears how it ended,
+         * possibly before this returns. False when nothing was started.
+         */
+        default boolean beginAppWidget(@NonNull android.appwidget.AppWidgetProviderInfo info,
+                                       @NonNull com.termux.app.launcher.widget.BehindAppWidgets.Added done) {
+            com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
+            return depth != null && depth.apps().begin(info, done);
+        }
+
         /** Home's own widgets: their data, style and settings; null while Home has none. */
         @Nullable
         default com.termux.app.launcher.widget.builtin.BuiltinWidgetHost builtins() {
