@@ -1153,8 +1153,12 @@ public final class TerminalRenderer {
         final int[] palette = mEmulator.mColors.mCurrentColors;
         final int cursorShape = mEmulator.getCursorStyle();
         mEmulator.setCellSize((int) mFontWidth, (int) mFontLineSpacing);
+        Trace.beginSection("Terminal.urls");
         mUrlUnderlines.prepare(screen, topRow, endRow, columns, mEmulator.mRows, mUrlUnderlineColor != 0);
+        Trace.endSection();
+        Trace.beginSection("Terminal.kitty");
         mKittyLayer.collect(mEmulator, topRow, Math.max(0, endRow - topRow));
+        Trace.endSection();
         clearFrame(mEmulator, canvas, transparentBackground, transparentOverlayColor);
         // D2: a cursor standing anywhere inside a text sizing block covers the whole block, so the
         // block is resolved once per frame and every row it reaches is told about it. A focused
@@ -1290,11 +1294,20 @@ public final class TerminalRenderer {
         final int viewHeight = canvas.getHeight();
         final int visibleRows = endRow - topRow;
         if (viewWidth <= 0 || viewHeight <= 0 || visibleRows <= 0) return false;
+        Trace.beginSection("Terminal.nodes");
+        try {
         recordAndReplayRows((android.graphics.RecordingCanvas) canvas, mEmulator, screen, palette,
             topRow, endRow, columns, cursorRow, cursorCol, cursorVisible, cursorBlock, cursorShape,
             selectionY1, selectionY2, selectionX1, selectionX2, boldWithBright, reverseVideo,
             transparentBackground, transparentOverlayColor, horizontalOffset, extraRows, viewWidth,
             viewHeight, visibleRows);
+        } finally {
+            Trace.endSection();
+        }
+        if (Trace.isEnabled()) {
+            Trace.beginSection("Terminal.recorded " + mRowsRecordedLastFrame + "/" + visibleRows);
+            Trace.endSection();
+        }
         return true;
     }
 
