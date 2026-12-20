@@ -160,15 +160,6 @@ public class EditorRowsTest {
     }
 
     @Test
-    public void theHomeCardHoldsOneTransitionRowOfFourGlyphTilesInTheEnumsOrder() {
-        // Page transition is Global's Screen (spec §3).
-        assertTrue(EditorRows.tier(EditorCard.APPEARANCE, ALL, 3).contains(Row.PAGE_TRANSITION));
-        assertEquals(Kind.SEGMENTS, Row.PAGE_TRANSITION.kind);
-        assertEquals(4, com.termux.app.launcher.home.HomePageTransition.values().length);
-        assertEquals("slide", com.termux.app.launcher.home.HomePageTransition.values()[0].value);
-    }
-
-    @Test
     public void iconPackIsALinkToItsSubcardOfThePackTiles() {
         assertEquals("Icon pack opens a subcard, no longer expands in place",
             EditorRows.Kind.LINK, Row.ICON_PACK.kind);
@@ -206,7 +197,7 @@ public class EditorRowsTest {
         assertEquals(EditorRows.tier(EditorCard.APPEARANCE, ALL, 1),
             EditorRows.tier(EditorCard.APPEARANCE, NONE, 1));
         assertEquals(Arrays.asList(Row.THEME,
-            Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
+            Row.HOME_ICON_SIZE, Row.CONTRAST,
             Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
             Row.TINT_HUE, Row.TOOL_COLOURS, Row.SECTION_FINE_TUNE, Row.DEPTH, Row.SHINE),
             EditorRows.tier(EditorCard.APPEARANCE, ALL, 3));

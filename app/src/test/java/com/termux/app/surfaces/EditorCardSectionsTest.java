@@ -95,7 +95,7 @@ public class EditorCardSectionsTest {
             CARD, Arrays.asList(Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK,
                 Row.OPACITY, Row.FROST, Row.TINT,
                 Row.THEME,
-                Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
+                Row.HOME_ICON_SIZE, Row.CONTRAST,
                 Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
                 Row.TINT_HUE, Row.TOOL_COLOURS),
             "SECTION_FINE_TUNE", Arrays.asList(Row.DEPTH, Row.SHINE)));

@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -198,6 +199,16 @@ public class AssistantSettingsTurnTest {
         assertEquals(SettingsCard.Kind.NO_MATCH, card.kind);
         assertEquals("about the camera", card.links.get(0).query);
         assertEquals("4", stored("cutout.inset"));
+    }
+
+    /** Slide only (#513): asking for a retired page effect changes nothing, so no card offers it. */
+    @Test
+    public void aRetiredPageEffectIsNotOfferedAsAChange() throws Exception {
+        transport.script = (body, sink) ->
+            sink.onEvent(toolCall("set_setting", "{\"id\":\"motion.page_transition\",\"value\":\"stack\"}"));
+        SettingsCard card = ask("change the page animation");
+        assertNotEquals(SettingsCard.Kind.CHANGES, card.kind);
+        assertEquals("slide", stored("motion.page_transition"));
     }
 
     @Test

@@ -695,9 +695,6 @@ final class CardBody {
     private CardRowView segments(@NonNull Row row, int widthPx) {
         String[] choices = mModel.choices(row);
         int[] glyphs = mModel.chipIcons(row);
-        // Five named transitions do not fit one connected group: picture tiles with names.
-        if (row == Row.PAGE_TRANSITION && glyphs != null)
-            return pictureTiles(row, choices, glyphs);
         int[] swatches = mLooks.swatches(row);
         List<SegmentRow.Segment> segments = new ArrayList<>(choices.length);
         for (int i = 0; i < choices.length; i++) {

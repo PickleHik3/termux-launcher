@@ -107,7 +107,6 @@ public final class SettingsRowIcons {
         // General
         key(R.drawable.ic_ms_speed, "animation_speed", "speech_output_speed", "tai_benchmark");
         key(R.drawable.ic_ms_animation, "terminal_cursor_trail", "terminal_cursor_trail_style");
-        key(R.drawable.ic_ms_swap_horiz, "app_launcher_home_page_transition");
         key(R.drawable.ic_ms_vibration, "app_haptics_enabled", "keyboard_vibration_link",
             "keyboard_typing_vibration_link");
         key(R.drawable.ic_ms_touch_app, "app_launcher_row_haptics", "keyboard_sub_typing", "touchMode");

@@ -72,8 +72,8 @@ public final class SettingDeclarations {
     public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
         "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_home_page_transition",
-        Arrays.asList("slide", "depth", "fade", "stack"),
-        Arrays.asList("slide", "depth", "fade", "stack"), "slide", false,
+        Arrays.asList("slide"),
+        Arrays.asList("slide"), "slide", false,
         SettingRefresh.LISTENER).described("Page transition",
         "How a page turns when you swipe between Home pages, the Terminal and windows.")
         .saidAs("swiping between pages looks odd", "change the page animation",
@@ -85,7 +85,9 @@ public final class SettingDeclarations {
      */
     @Nullable
     static String retiredChoice(@NonNull String id, @NonNull String name) {
-        if (PAGE_TRANSITION.id.equals(id) && "carousel".equals(name)) return "slide";
+        // Slide only since #513: every retired page effect reads as Slide.
+        if (PAGE_TRANSITION.id.equals(id) && java.util.Arrays.asList("carousel", "depth", "fade",
+            "stack").contains(name)) return "slide";
         return null;
     }
 
