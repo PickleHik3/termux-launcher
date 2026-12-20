@@ -1,0 +1,54 @@
+== at rest
+-- program 0
+uAzBead = 0.00000 0.00000 0.00000 0.00000
+uAzLift = 0.00000 0.00000 0.00000 0.00000
+uBead = 0.00000 0.00000 0.00000 0.00000
+uBeadCap = 0.00000 0.00000 0.00000 0.00000
+uBeadXA = 0.00000 0.00000 0.00000 0.00000
+uBeadXB = 0.00000 0.00000 0.00000 0.00000
+uBeadXC = 0.00000 0.00000 0.00000 0.00000
+uColourOn = 0.00000
+uConcave = 0.00000 33.0000
+uDensity = 2.75000
+uDepth = 24.7500
+uDim = 0.00000
+uDisp = 0.00000
+uEnvHold = 1.00000
+uFaceClarity = 0.00000
+uFrameBox = 0.00000 0.00000 332.000 152.000
+uFrameOffset = 0.00000 0.00000
+uFrameScale = 1.00000 1.00000
+uGlint = 0.00000 0.00000 99.0000 0.00000
+uLensActive = 0.00000
+uLensCenter = 0.00000 0.00000
+uLensFeather = 27.5000
+uLensHalf = 1.00000 1.00000
+uLensRadius = 0.00000
+uLensShare = 0.250000
+uLensStrength = 0.200000
+uLocalW = 0.00000 0.00000 1.00000
+uLocalX = 1.00000 0.00000 0.00000
+uLocalY = 0.00000 1.00000 0.00000
+uPose = 0.00000 0.00000 1.00000 0.00000
+uPoseHalf = -0.211230 -0.319142 0.923867 0.00000
+uPoseLight = 1.00000 0.00000 0.00000 14.0000
+uRadius = 24.0000
+uRectMax = 316.000 136.000
+uRectMin = 16.0000 16.0000
+uSharpEdge = 0.00000
+uShelf = 0.00000
+uShine = 1.00000
+uSizeLens = 0.00000
+uSoftRim = 0.00000
+uStarRing = 0.00000
+uStarSmooth = 0.00000
+uTouch = 0.00000 0.00000
+uTouchActive = 0.00000
+uTouchLens = 0.100000
+uTouchRadius = 1.00000
+uUnder = 0.00000 0.00000 0.00000 0.00000
+== turned
+-- program 0, what moved
+uPose = 0.120000 -0.0500000 0.991514 0.0544175
+uPoseHalf = -0.321529 -0.273184 0.906637 5.81890e-06
+uPoseLight = 1.00120 5.81890e-06 1.00000 14.0000
