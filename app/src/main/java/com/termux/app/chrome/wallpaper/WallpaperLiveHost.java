@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -45,6 +46,7 @@ import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.VideoImport;
 import com.termux.app.chrome.scene.VideoStaging;
 import com.termux.app.chrome.scene.VideoVariants;
+import com.termux.app.chrome.scene.ShaderLook;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -91,7 +93,7 @@ public final class WallpaperLiveHost {
     /** An imported shader file longer than this is not read (a shader is a few KB). */
     private static final long MAX_IMPORT_BYTES = 1L << 20;
     private static final String[] SHADER_MIME_TYPES = {
-        "text/*", "application/octet-stream", "application/x-glsl", "text/x-glsl"
+        "text/*", "application/octet-stream", "application/zip", "application/x-glsl", "text/x-glsl"
     };
     /** What Choose video or GIF offers: any video, and GIFs (an import converts them). */
     private static final String[] VIDEO_TYPES = {"video/*", "image/gif"};
@@ -366,6 +368,10 @@ public final class WallpaperLiveHost {
 
                 @Override public void onDelete(@NonNull String id) {
                     deleteShader(id);
+                }
+
+                @Override public void onShare(@NonNull String id) {
+                    shareShader(id);
                 }
 
                 @Override public void onSendToAi(@NonNull ShaderEditorPage.Draft draft) {
@@ -1739,6 +1745,45 @@ public final class WallpaperLiveHost {
         });
     }
 
+    /** Writes the saved shader as a file and opens the share sheet with it. */
+    private void shareShader(@NonNull String id) {
+        if (mReleased) return;
+        final Context app = mContext.getApplicationContext();
+        final ShaderLook look = ShaderLook.resolve(mContext);
+        setBusy(true);
+        IO.execute(() -> {
+            File file = SceneExport.write(app, id, look);
+            Uri uri = null;
+            if (file != null) {
+                try {
+                    uri = androidx.core.content.FileProvider.getUriForFile(app,
+                        com.termux.app.ShareFileProvider.AUTHORITY, file);
+                } catch (IllegalArgumentException e) {
+                    uri = null;
+                }
+            }
+            final Uri shared = uri;
+            mRoot.post(() -> {
+                if (mReleased) return;
+                setBusy(false);
+                if (shared == null) {
+                    toast(R.string.shader_share_failed);
+                    return;
+                }
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_STREAM, shared)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    mContext.startActivity(Intent.createChooser(send,
+                        mContext.getString(R.string.shader_share_chooser)));
+                } catch (RuntimeException e) {
+                    toast(R.string.shader_share_failed);
+                }
+            });
+        });
+    }
+
     private void deleteShader(@NonNull String id) {
         if (mReleased) return;
         final Context app = mContext.getApplicationContext();
@@ -1898,13 +1943,29 @@ public final class WallpaperLiveHost {
         if (uri == null || mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         IO.execute(() -> {
-            String text = readText(app, uri);
+            // A shader wallpaper package (a zip) opens its import preview instead.
+            final boolean scene = isZip(app, uri);
+            String text = scene ? null : readText(app, uri);
             mRoot.post(() -> {
                 if (mReleased || mEditor == null) return;
-                if (text == null) toast(R.string.shader_import_failed);
+                if (scene) SceneImportActivity.open(mContext, uri);
+                else if (text == null) toast(R.string.shader_import_failed);
                 else mEditor.setSource(text);
             });
         });
+    }
+
+    private static boolean isZip(@NonNull Context app, @NonNull Uri uri) {
+        try (InputStream in = app.getContentResolver().openInputStream(uri)) {
+            if (in == null) return false;
+            byte[] head = new byte[4];
+            int got = 0;
+            int n;
+            while (got < 4 && (n = in.read(head, got, 4 - got)) > 0) got += n;
+            return got == 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     @Nullable

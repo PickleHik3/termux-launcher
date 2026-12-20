@@ -236,8 +236,9 @@ public class WallpaperLiveHostTest {
         assertTrue(host.editorShown());
         ShaderEditorPage editor = host.editor();
         assertTrue(editor.isNew());
-        // A new shader has nothing to delete and nothing in use to go back from.
+        // A new shader has nothing to delete or share and nothing in use to go back from.
         assertEquals(View.GONE, editor.deleteButton().getVisibility());
+        assertEquals(View.GONE, editor.shareButton().getVisibility());
         assertEquals(View.GONE, editor.backToPhotoButton().getVisibility());
         assertEquals(View.GONE, editor.errorStrip().getVisibility());
         assertEquals(View.GONE, editor.tooHeavyLine().getVisibility());
@@ -311,6 +312,7 @@ public class WallpaperLiveHostTest {
         assertTrue(host.editorShown());
         assertEquals(id, host.editor().id());
         assertFalse(host.editor().isNew());
+        assertEquals("a saved shader can be shared", View.VISIBLE, host.editor().shareButton().getVisibility());
     }
 
     @Test
