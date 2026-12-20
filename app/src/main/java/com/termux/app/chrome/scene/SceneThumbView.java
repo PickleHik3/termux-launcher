@@ -74,19 +74,6 @@ public final class SceneThumbView extends View {
         requestRender();
     }
 
-    /**
-     * The AGSL scenes' entry point, kept for the picker until wave C replaces it: there are no
-     * scene kinds any more, so it shows nothing.
-     */
-    public void setScene(@Nullable String kind, float speed, float density, int palette) {
-        setShader(null, null, null);
-    }
-
-    /** As {@link #setScene}: shows nothing. */
-    public void setChoice(@NonNull LiveWallpaperChoice choice) {
-        setShader(null, null, null);
-    }
-
     /** The still's render scale for a view of {@code w} x {@code h}: the longer side at most {@link #MAX_RENDER_SIDE_PX}. */
     static float renderScale(int w, int h) {
         int longest = Math.max(w, h);

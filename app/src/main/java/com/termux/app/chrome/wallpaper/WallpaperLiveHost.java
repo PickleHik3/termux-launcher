@@ -35,7 +35,6 @@ import com.termux.R;
 import com.termux.ai.LayeredStore;
 import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ManagedWallpaper;
-import com.termux.app.chrome.scene.LiveWallpaperChoice;
 import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderExamples;
@@ -263,7 +262,7 @@ public final class WallpaperLiveHost {
         mPicker = picker;
         mListener = listener;
         // Moving wallpapers play only with Live blur, which Android 13 brings (SceneController#plays).
-        mSupported = LiveWallpaperChoice.isSupported()
+        mSupported = com.termux.app.chrome.scene.SceneController.isSupported()
             && com.termux.app.chrome.LiveBlurPolicy.offered(android.os.Build.VERSION.SDK_INT);
         mHomeApp = !picker.launcherOnly();
         mPhotoRoot = picker.root();
