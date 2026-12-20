@@ -202,8 +202,13 @@ public final class SceneImportActivity extends Activity {
         }
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = 1;
+        // Down to the card's width, and never more than twice that on the long side.
         int shorter = Math.min(bounds.outWidth, bounds.outHeight);
-        while (shorter / (o.inSampleSize * 2) >= POSTER_WIDTH_PX) o.inSampleSize *= 2;
+        int longer = Math.max(bounds.outWidth, bounds.outHeight);
+        while (shorter / (o.inSampleSize * 2) >= POSTER_WIDTH_PX
+            || longer / o.inSampleSize > 4 * POSTER_WIDTH_PX) {
+            o.inSampleSize *= 2;
+        }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
     }
 
@@ -317,9 +322,15 @@ public final class SceneImportActivity extends Activity {
             if (c.scene.overPhoto) {
                 File home = WallpaperSlots.homePhoto(app);
                 if (home != null && home.isFile()) {
-                    photo = ShaderStore.importTexture(app, id, Uri.fromFile(home), "home-" + home.getName(),
-                        null, null);
-                    FramedPicture.carryFraming(home, new File(ShaderStore.shaderDir(app, id), photo));
+                    try {
+                        photo = ShaderStore.importTexture(app, id, Uri.fromFile(home), "home-" + home.getName(),
+                            null, null);
+                        FramedPicture.carryFraming(home, new File(ShaderStore.shaderDir(app, id), photo));
+                    } catch (IOException | RuntimeException e) {
+                        // Saved without one: its editor opens for the Photo row.
+                        Logger.logStackTraceWithMessage(LOG_TAG, "Copying the Home photo failed", e);
+                        photo = null;
+                    }
                 }
             }
             ShaderStore.Meta m = c.scene.meta();

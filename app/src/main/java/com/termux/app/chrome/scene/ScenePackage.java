@@ -193,18 +193,21 @@ public final class ScenePackage {
         return new Contents(scene, new String(source, StandardCharsets.UTF_8), poster);
     }
 
-    /** The deepest nesting of objects and arrays in {@code json}, brackets inside strings not counted. */
+    /**
+     * The deepest nesting of objects and arrays in {@code json}, brackets inside strings not
+     * counted; a string opens with either quote, as the parser reads both.
+     */
     static int depth(@NonNull String json) {
         int depth = 0;
         int max = 0;
-        boolean inString = false;
+        char quote = 0;
         for (int i = 0; i < json.length(); i++) {
             char c = json.charAt(i);
-            if (inString) {
+            if (quote != 0) {
                 if (c == '\\') i++;
-                else if (c == '"') inString = false;
-            } else if (c == '"') {
-                inString = true;
+                else if (c == quote) quote = 0;
+            } else if (c == '"' || c == '\'') {
+                quote = c;
             } else if (c == '{' || c == '[') {
                 max = Math.max(max, ++depth);
             } else if (c == '}' || c == ']') {

@@ -87,6 +87,7 @@ public class ScenePackageReadTest {
         refused(ScenePackage.Reason.BAD_SCENE, zip("scene.json", deep.append('}').toString(), "image.glsl", SOURCE));
         // Brackets inside a string are text, not nesting.
         assertEquals(1, ScenePackage.depth("{\"name\":\"[[[[[[[[[[\\\"{{{{\"}"));
+        assertEquals("a single-quoted string is a string too", 3, ScenePackage.depth("{'a':\"[[\",'x':[[1]]}"));
     }
 
     @Test
