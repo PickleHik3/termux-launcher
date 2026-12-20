@@ -154,8 +154,7 @@ public final class ChromeGlassHost {
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;
         final boolean floored = onFrame || worn.wearer.standsOnFrame();
-        ElementGlass global = ElementGlass.of(mSurfaces.preferences(), null, mSurfaces.stackLookPage());
-        // Global's material at the wearer's Opacity and Blur, mixing in its Tint (Auto mixes none).
+        // The material at the wearer's Opacity and Blur, mixing in its Tint (Auto mixes none).
         Bitmap frame = live != null ? null : glassFrame(blurDp, opacityPercent);
         // A floored glass with no still to stand on draws the scene's published frame while one is
         // out; with neither it covers with its fill alone (coverOpacityPercent). So does a raised
@@ -167,7 +166,7 @@ public final class ChromeGlassHost {
             mSurfaces.wallpaperStillPossible());
         boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
         int fillPercent = worn.fillWithoutLivePercent(covers, frame != null || sceneOnly);
-        GlassStack.Spec spec = TrmxGlassSpecs.surface(global, radiusPx, mSurfaces.fancierGlassLook(),
+        GlassStack.Spec spec = TrmxGlassSpecs.surface(radiusPx, mSurfaces.fancierGlassLook(),
             blurDp, fillPercent, worn.tintAmountPercent, worn.rim);
         // The Docked Dock stands flush on the bottom edge across the screen: only its top edge, the
         // sheet's, is rimmed, so the card reads as one sheet with the keyboard under it.

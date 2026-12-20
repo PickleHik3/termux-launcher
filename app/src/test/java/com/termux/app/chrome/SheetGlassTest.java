@@ -31,16 +31,15 @@ public class SheetGlassTest {
         return grid;
     }
 
-    /** #498: Trmx's glass wears its Blur stop's grain, whatever grain Global's v1 slot keeps. */
+    /** #498: Trmx's glass wears its Blur stop's grain. */
     @Test
     public void trmxGlassCarriesItsBlurStopsGrain() {
-        ElementGlass global = SheetGlass.global(global(70));
         for (int blur : new int[] {0, 5, 12, 25, 36}) {
-            GlassStack.Spec spec = SheetGlass.trmxSpec(global, 24f, null, blur, 60, true);
+            GlassStack.Spec spec = SheetGlass.trmxSpec(24f, null, blur, 60, true);
             assertEquals(blur, spec.blurRadiusDp);
             assertEquals(com.termux.app.look.TrmxBlurStops.grainPercent(blur), spec.grainPercent);
         }
-        assertEquals(0, SheetGlass.trmxSpec(global, 24f, null, 0, 60, true).grainPercent);
+        assertEquals(0, SheetGlass.trmxSpec(24f, null, 0, 60, true).grainPercent);
     }
 
     @Test

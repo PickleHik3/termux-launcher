@@ -46,13 +46,7 @@ public class LookGlassSpecTest {
     }
 
     @Test
-    public void noStoreToReadIsTheShippedGlobal() {
-        LookGlassSpec spec = LookGlassSpec.read(null);
-        assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_BLUR, spec.blurDp);
-        assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_OPACITY, spec.opacityPercent);
-        assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_GRAIN, spec.grainPercent);
-        assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT, spec.tintPercent);
-        assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS, spec.cornerRadiusDp);
+    public void noStoreToReadHasTheShippedCorners() {
         assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS,
             LookGlassSpec.cornerRadiusDp((TermuxAppSharedPreferences) null));
     }

@@ -53,7 +53,7 @@ public class ElementGlassTest {
     }
 
     @Test
-    public void globalOnly_everyElementFollowsGlobalAndHandsTheGlobalLookBack() {
+    public void globalOnly_everyElementFollowsGlobal() {
         LookGrid grid = globalOnly();
         ElementGlass dock = ElementGlass.resolve(grid, LookGrid.Element.DOCK, PAGE);
         for (LookGrid.Element element : LookGrid.Element.values()) {
@@ -61,8 +61,6 @@ public class ElementGlassTest {
             assertSameGlass(dock, glass);
             assertNull(glass.ownHue);
             assertNull(glass.ownRim);
-            assertSame(FANCIER, glass.refraction(FANCIER));
-            assertNull(glass.refraction(null));
             GlassLook wall = GlassLook.of(null, "gradient", "secondary");
             assertSame(wall, glass.look(wall));
             assertFalse(glass.rimOff());
@@ -94,31 +92,6 @@ public class ElementGlassTest {
     }
 
     @Test
-    public void storeRefraction_followsGlobalUntilAnElementHoldsItsOwn() {
-        Context context = RuntimeEnvironment.getApplication().getApplicationContext();
-        SharedPreferences store = context.getSharedPreferences("element-glass-refraction",
-            Context.MODE_PRIVATE);
-        store.edit().clear().commit();
-        TermuxAppSharedPreferences preferences = new TermuxAppSharedPreferences(context, store, null);
-        preferences.migrateLookGrid(java.util.Collections.emptyList());
-        try {
-        for (LookGrid.Element element : LookGrid.Element.values()) {
-            assertSame(FANCIER, ElementGlass.refraction(preferences, element, PAGE, FANCIER));
-            assertNull(ElementGlass.refraction(preferences, element, PAGE, null));
-        }
-        // Depth and Shine are app-wide: a surface's own Depth cell is not read.
-        preferences.lookGrid().write(LookGrid.Property.DEPTH, LookGrid.Element.KEYBOARD, 2);
-        assertSame(FANCIER, ElementGlass.refraction(preferences, LookGrid.Element.KEYBOARD, PAGE,
-            FANCIER));
-        assertSame(FANCIER, ElementGlass.refraction(preferences, LookGrid.Element.KEYBOARD,
-            OTHER_PAGE, FANCIER));
-        assertSame(FANCIER, ElementGlass.refraction(preferences, LookGrid.Element.DOCK, PAGE,
-            FANCIER));
-        } finally {
-        }
-    }
-
-    @Test
     public void elementCell_changesOnlyThatElement() {
         LookGrid grid = globalOnly();
         grid.write(LookGrid.Property.OPACITY, LookGrid.Element.SHEETS, 80);
@@ -127,7 +100,6 @@ public class ElementGlassTest {
         grid.write(LookGrid.Property.RIM, LookGrid.Element.SHEETS, LookGrid.RIM_OFF);
         ElementGlass sheets = ElementGlass.resolve(grid, LookGrid.Element.SHEETS, -1);
         assertEquals(80, sheets.opacityPercent);
-        assertSame(FANCIER, sheets.refraction(FANCIER));
         GlassLook wall = GlassLook.of(null, "gradient", "secondary");
         assertEquals(GlassLook.Hue.TERTIARY, sheets.look(wall).hue);
         assertFalse(sheets.look(wall).gradientRim);
@@ -136,7 +108,6 @@ public class ElementGlassTest {
             if (element == LookGrid.Element.SHEETS) continue;
             ElementGlass other = ElementGlass.resolve(grid, element, -1);
             assertEquals(52, other.opacityPercent);
-            assertSame(FANCIER, other.refraction(FANCIER));
             assertSame(wall, other.look(wall));
         }
     }

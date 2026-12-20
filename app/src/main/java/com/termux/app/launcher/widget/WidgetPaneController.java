@@ -6082,10 +6082,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (own >= 0) return own;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = lookPreferences();
         return com.termux.app.chrome.SheetLook.widgets(com.termux.app.chrome.SheetLook.trmxLook(prefs),
-            com.termux.app.chrome.LookGlassSpec.read(prefs,
-                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot.WIDGETS,
-                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.PAGE_WALL))
-            .opacityPercent;
+            prefs != null && prefs.isUseSystemWallpaperEnabled()).opacityPercent;
     }
 
     /**
