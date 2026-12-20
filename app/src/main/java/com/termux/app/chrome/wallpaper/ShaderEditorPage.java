@@ -120,8 +120,8 @@ public final class ShaderEditorPage {
         /** Delete, confirmed. */
         void onDelete(@NonNull String id);
 
-        /** Share the saved shader as a file another phone can add. */
-        default void onShare(@NonNull String id) {}
+        /** Share, with the draft as it is now, as a file another phone can add. */
+        default void onShare(@NonNull Draft draft) {}
 
         /** Send to AI, with the draft as it is now (it has a photo). */
         default void onSendToAi(@NonNull Draft draft) {}
@@ -344,7 +344,7 @@ public final class ShaderEditorPage {
         mApply.setOnClickListener(v -> apply());
         mBack.setOnClickListener(v -> mActions.onBackToPhoto());
         mDelete.setOnClickListener(v -> confirmDelete());
-        mShare.setOnClickListener(v -> mActions.onShare(mId));
+        mShare.setOnClickListener(v -> mActions.onShare(draft()));
 
         mKeepMovingSwitch.setOnCheckedChangeListener((CompoundButton button, boolean on) -> {
             if (mBinding) return;

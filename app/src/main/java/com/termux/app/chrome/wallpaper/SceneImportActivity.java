@@ -25,7 +25,6 @@ import com.termux.R;
 import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.scene.ScenePackage;
 import com.termux.app.chrome.scene.ShaderCheck;
-import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
@@ -51,6 +50,15 @@ public final class SceneImportActivity extends Activity {
 
     /** The sha256 the gallery's index gives the package; absent for a file from elsewhere. */
     public static final String EXTRA_SHA256 = "com.termux.app.extra.SCENE_SHA256";
+    /**
+     * Opened from the wallpaper sheet: Add saves the scene and answers with its id
+     * ({@link #RESULT_ID}) instead of applying it, so the sheet tries it as it would a tile.
+     */
+    static final String EXTRA_PICK = "com.termux.app.extra.SCENE_PICK";
+    /** The added shader's id, in a pick's result. */
+    static final String RESULT_ID = "com.termux.app.extra.SCENE_ID";
+    /** In a pick's result: the scene draws over a photo and none was taken, so its editor should open. */
+    static final String RESULT_NEEDS_PHOTO = "com.termux.app.extra.SCENE_NEEDS_PHOTO";
 
     private static final String LOG_TAG = "SceneImport";
     /** A whole package: its three entries' caps and the zip's own overhead. */
@@ -67,7 +75,8 @@ public final class SceneImportActivity extends Activity {
 
     private final Handler mMain = new Handler(Looper.getMainLooper());
     @Nullable private android.app.Dialog mDialog;
-    private boolean mStarted;
+    /** Add was pressed: the save runs, and the card is past going back. */
+    private boolean mAdding;
 
     /** Opens the preview for {@code uri}, readable by this app. */
     public static void open(@NonNull Context context, @NonNull Uri uri) {
@@ -75,6 +84,13 @@ public final class SceneImportActivity extends Activity {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if (!(context instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(i);
+    }
+
+    /** The preview for {@code uri} as a pick: its result names the added shader. */
+    @NonNull
+    static Intent pickIntent(@NonNull Context context, @NonNull Uri uri) {
+        return new Intent(context, SceneImportActivity.class).setData(uri).putExtra(EXTRA_PICK, true)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }
 
     /** Whether a file named {@code name} is a scene package. */
@@ -85,8 +101,6 @@ public final class SceneImportActivity extends Activity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (mStarted) return;
-        mStarted = true;
         final Uri uri = getIntent().getData();
         if (uri == null) {
             finish();
@@ -95,13 +109,27 @@ public final class SceneImportActivity extends Activity {
         final String sha = getIntent().getStringExtra(EXTRA_SHA256);
         final Context app = getApplicationContext();
         IO.execute(() -> {
-            Read read = read(app, uri, sha);
+            Read read;
+            try {
+                read = read(app, uri, sha);
+            } catch (RuntimeException | StackOverflowError e) {
+                // Whatever a file holds, it is refused: a throw here would take Home down.
+                Logger.logStackTraceWithMessage(LOG_TAG, "Reading the scene file failed", e);
+                read = new Read();
+            }
+            final Read done = read;
             mMain.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (read.contents == null) refuse(read.message);
-                else preview(read.contents, read.poster);
+                if (done.contents == null) refuse(done.message);
+                else preview(done.contents, done.poster);
             });
         });
+    }
+
+    @Override
+    public void onBackPressed() {
+        // Once Add is pressed the scene is being saved: it finishes and applies.
+        if (!mAdding) super.onBackPressed();
     }
 
     @Override
@@ -174,7 +202,8 @@ public final class SceneImportActivity extends Activity {
         }
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = 1;
-        while (bounds.outWidth / (o.inSampleSize * 2) >= POSTER_WIDTH_PX) o.inSampleSize *= 2;
+        int shorter = Math.min(bounds.outWidth, bounds.outHeight);
+        while (shorter / (o.inSampleSize * 2) >= POSTER_WIDTH_PX) o.inSampleSize *= 2;
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
     }
 
@@ -226,38 +255,48 @@ public final class SceneImportActivity extends Activity {
         view.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private boolean mAdding;
-
-    /** Saves the scene as the user's own shader, checks it builds here, and makes it the wallpaper. */
+    /**
+     * Saves the scene as the user's own shader once it builds here. A pick answers with it; else
+     * it becomes the wallpaper, or, drawn over a photo with none to take, its editor opens so the
+     * Photo row can pick one.
+     */
     private void add(@NonNull ScenePackage.Contents c) {
         mAdding = true;
         final Context app = getApplicationContext();
+        final boolean pick = getIntent().getBooleanExtra(EXTRA_PICK, false);
         IO.execute(() -> {
-            String id = save(app, c);
-            final boolean isHome = WallpaperSlots.launcherIsHomeApp(app);
-            final boolean alsoPhone = WallpaperSlots.alsoSetPhone(app);
+            String saved = null;
+            try {
+                if (ShaderCheck.run(c.source).isEmpty()) saved = store(app, c);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Adding the scene failed", e);
+            }
+            final String id = saved;
+            final boolean needsPhoto = id != null && c.scene.overPhoto
+                && ShaderStore.readMeta(app, id).texture == null;
+            final boolean isHome = !pick && WallpaperSlots.launcherIsHomeApp(app);
+            final boolean alsoPhone = !pick && WallpaperSlots.alsoSetPhone(app);
             mMain.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
                 if (id == null) {
                     mAdding = false;
-                    refuse(R.string.scene_import_does_not_build);
+                    if (!isFinishing() && !isDestroyed()) refuse(R.string.scene_import_does_not_build);
                     return;
                 }
-                LiveWallpaperApplier.useMotion(this, WallpaperMotion.shader(id), isHome, alsoPhone, result -> {
+                if (pick) {
+                    setResult(RESULT_OK, new Intent().putExtra(RESULT_ID, id).putExtra(RESULT_NEEDS_PHOTO, needsPhoto));
+                    finish();
+                } else if (needsPhoto) {
+                    startActivity(com.termux.app.surfaces.AppearanceEditorEntry.shaderIntent(this, id, false));
+                    finish();
+                } else {
+                    LiveWallpaperApplier.useMotion(this, WallpaperMotion.shader(id), isHome, alsoPhone, result -> {
                         Toast.makeText(app, app.getString(R.string.scene_import_added, c.scene.name),
                             Toast.LENGTH_SHORT).show();
                         finish();
                     });
+                }
             });
         });
-    }
-
-    /** The new shader's id, or null when it does not build on this phone (nothing is kept then). */
-    @WorkerThread
-    @Nullable
-    private static String save(@NonNull Context app, @NonNull ScenePackage.Contents c) {
-        List<ShaderErrors.Error> errors = ShaderCheck.run(c.source);
-        return errors.isEmpty() ? store(app, c) : null;
     }
 
     /**

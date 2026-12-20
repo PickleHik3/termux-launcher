@@ -238,6 +238,7 @@ public final class WallpaperLiveHost {
     @Nullable private ActivityResultLauncher<String[]> mImportLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mTextureLauncher;
     @Nullable private ActivityResultLauncher<String[]> mVideoLauncher;
+    @Nullable private ActivityResultLauncher<Intent> mSceneLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mDepthLauncher;
     /** The framing step for a picked video: the activity's ({@link VideoFramingDoor}). */
     @Nullable private VideoFramingDoor mVideoFramingDoor;
@@ -370,8 +371,8 @@ public final class WallpaperLiveHost {
                     deleteShader(id);
                 }
 
-                @Override public void onShare(@NonNull String id) {
-                    shareShader(id);
+                @Override public void onShare(@NonNull ShaderEditorPage.Draft draft) {
+                    shareShader(draft);
                 }
 
                 @Override public void onSendToAi(@NonNull ShaderEditorPage.Draft draft) {
@@ -734,12 +735,14 @@ public final class WallpaperLiveHost {
         if (mTextureLauncher != null) mTextureLauncher.unregister();
         if (mDepthLauncher != null) mDepthLauncher.unregister();
         if (mVideoLauncher != null) mVideoLauncher.unregister();
+        if (mSceneLauncher != null) mSceneLauncher.unregister();
         if (mPhotoFramingLauncher != null) mPhotoFramingLauncher.unregister();
         mPhotoFramingLauncher = null;
         mImportLauncher = null;
         mTextureLauncher = null;
         mDepthLauncher = null;
         mVideoLauncher = null;
+        mSceneLauncher = null;
         if (mList != null) mLive.setVisibility(View.GONE);
     }
 
@@ -1745,14 +1748,15 @@ public final class WallpaperLiveHost {
         });
     }
 
-    /** Writes the saved shader as a file and opens the share sheet with it. */
-    private void shareShader(@NonNull String id) {
+    /** Writes the shader as the editor shows it as a file, and opens the share sheet with it. */
+    private void shareShader(@NonNull ShaderEditorPage.Draft d) {
         if (mReleased) return;
         final Context app = mContext.getApplicationContext();
         final ShaderLook look = ShaderLook.resolve(mContext);
         setBusy(true);
         IO.execute(() -> {
-            File file = SceneExport.write(app, id, look);
+            File file = SceneExport.write(app, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
+                d.depth, d.keepMoving, d.knobs), d.source, look);
             Uri uri = null;
             if (file != null) {
                 try {
@@ -1924,6 +1928,8 @@ public final class WallpaperLiveHost {
             new ActivityResultContracts.PickVisualMedia(), this::onDepthPicked);
         mVideoLauncher = activity.getActivityResultRegistry().register(prefix + "video",
             new ActivityResultContracts.OpenDocument(), this::onVideoPicked);
+        mSceneLauncher = activity.getActivityResultRegistry().register(prefix + "scene",
+            new ActivityResultContracts.StartActivityForResult(), this::onSceneAdded);
         mPhotoFramingLauncher = activity.getActivityResultRegistry().register(prefix + "photo_framing",
             new WallpaperFramingActivity.Contract(), this::onPhotoFramed);
     }
@@ -1948,11 +1954,32 @@ public final class WallpaperLiveHost {
             String text = scene ? null : readText(app, uri);
             mRoot.post(() -> {
                 if (mReleased || mEditor == null) return;
-                if (scene) SceneImportActivity.open(mContext, uri);
+                if (scene) openScene(uri);
                 else if (text == null) toast(R.string.shader_import_failed);
                 else mEditor.setSource(text);
             });
         });
+    }
+
+    /** A shader wallpaper package from Import: its card, answering with the shader it added. */
+    private void openScene(@NonNull Uri uri) {
+        ActivityResultLauncher<Intent> launcher = mSceneLauncher;
+        if (launcher == null) {
+            toast(R.string.shader_import_unavailable);
+            return;
+        }
+        mAwaitingResult = true;
+        launcher.launch(SceneImportActivity.pickIntent(mContext, uri));
+    }
+
+    /** The card added a shader: it is tried as its tile's tap would, or opened to pick its photo. */
+    private void onSceneAdded(@Nullable androidx.activity.result.ActivityResult result) {
+        mAwaitingResult = false;
+        if (mReleased || result == null || result.getData() == null) return;
+        String id = result.getData().getStringExtra(SceneImportActivity.RESULT_ID);
+        if (id == null) return;
+        if (result.getData().getBooleanExtra(SceneImportActivity.RESULT_NEEDS_PHOTO, false)) openShader(id, false);
+        else pickShader(id);
     }
 
     private static boolean isZip(@NonNull Context app, @NonNull Uri uri) {

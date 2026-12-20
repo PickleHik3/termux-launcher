@@ -31,13 +31,11 @@ final class SceneExport {
 
     private SceneExport() {}
 
-    /** The written file, or null when the shader is not saved or could not be written. */
+    /** The written file, or null when it could not be written. */
     @WorkerThread
     @Nullable
-    static File write(@NonNull Context app, @NonNull String id, @Nullable ShaderLook look) {
-        String source = ShaderStore.readText(ShaderStore.sourceFile(app, id));
-        if (source == null) return null;
-        ShaderStore.Meta meta = ShaderStore.readMeta(app, id);
+    static File write(@NonNull Context app, @NonNull ShaderStore.Meta meta, @NonNull String source,
+                      @Nullable ShaderLook look) {
         File dir = new File(app.getCacheDir(), DIR);
         File[] old = dir.listFiles();
         if (old != null) for (File f : old) f.delete();
