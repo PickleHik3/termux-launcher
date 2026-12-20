@@ -40,6 +40,7 @@ import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderExamples;
 import com.termux.app.chrome.scene.ShaderLayeredLink;
+import com.termux.app.chrome.scene.ScenePackage;
 import com.termux.app.chrome.scene.ScenePreview;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.VideoFramingStore;
@@ -54,6 +55,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -97,6 +99,12 @@ public final class WallpaperLiveHost {
     };
     /** What Choose video or GIF offers: any video, and GIFs (an import converts them). */
     private static final String[] VIDEO_TYPES = {"video/*", "image/gif"};
+
+    private static final ExecutorService DOWNLOAD = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "SceneDownload");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "WallpaperLiveHost");
@@ -287,6 +295,10 @@ public final class WallpaperLiveHost {
 
                 @Override public void onPickExample(@NonNull String slug) {
                     pickExample(slug);
+                }
+
+                @Override public void onGetScene(@NonNull SceneGallery.Entry entry) {
+                    getScene(entry);
                 }
 
                 @Override public void onOpen(@NonNull String id) {
@@ -1963,13 +1975,51 @@ public final class WallpaperLiveHost {
 
     /** A shader wallpaper package from Import: its card, answering with the shader it added. */
     private void openScene(@NonNull Uri uri) {
+        openScene(uri, null);
+    }
+
+    /** As above; a gallery download carries the sha256 its index gave, which the card checks. */
+    private void openScene(@NonNull Uri uri, @Nullable String sha256) {
         ActivityResultLauncher<Intent> launcher = mSceneLauncher;
         if (launcher == null) {
             toast(R.string.shader_import_unavailable);
             return;
         }
         mAwaitingResult = true;
-        launcher.launch(SceneImportActivity.pickIntent(mContext, uri));
+        Intent intent = SceneImportActivity.pickIntent(mContext, uri);
+        if (sha256 != null) intent.putExtra(SceneImportActivity.EXTRA_SHA256, sha256);
+        launcher.launch(intent);
+    }
+
+    /** A gallery tile: downloads its package into the cache, then opens its card. */
+    private void getScene(@NonNull SceneGallery.Entry entry) {
+        if (mReleased) return;
+        final Context app = mContext.getApplicationContext();
+        setBusy(true);
+        // Its own thread: a slow download holds none of the sheet's other reads and writes.
+        DOWNLOAD.execute(() -> {
+            File file = null;
+            try {
+                byte[] bytes = SceneGallery.fetch(entry.pkg, SceneImportActivity.MAX_PACKAGE_BYTES);
+                File dir = new File(app.getCacheDir(), "gallery");
+                if (bytes != null && (dir.isDirectory() || dir.mkdirs())) {
+                    file = new File(dir, entry.slug + ScenePackage.EXTENSION);
+                    try (FileOutputStream out = new FileOutputStream(file, false)) {
+                        out.write(bytes);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Downloading a gallery scene failed", e);
+                file = null;
+            }
+            final File got = file;
+            mRoot.post(() -> {
+                if (mReleased) return;
+                setBusy(false);
+                if (got == null) toast(R.string.shader_gallery_get_failed);
+                else openScene(Uri.fromFile(got), entry.sha256);
+            });
+        });
     }
 
     /** The card added a shader: it is tried as its tile's tap would, or opened to pick its photo. */

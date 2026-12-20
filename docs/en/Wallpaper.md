@@ -23,8 +23,14 @@ Bundled shaders are **Sea Lanterns**, **Glass Ring**, **Starfield** and **Storm 
 Ring is drawn over your Home photo and ripples where you touch. Starfield also shifts with your
 swipes. A shader moves for a few seconds when you unlock, slide pages, switch windows or touch Home,
 then rests; turn on **Keep moving** in its settings to play it all the time, which uses more
-battery. Its page also has Speed, Intensity, Colours and any sliders the shader offers. A video keeps
-playing while it is on screen, so it costs more battery than a photo.
+battery. Its page also has Speed, Intensity, Colours and any sliders the shader offers. A video keeps playing while it
+is on screen, so it costs more battery than a photo.
+
+More shaders are in the **Gallery** at the end of the Shader row, and on the
+[gallery site](https://picklehik3.github.io/scenes/). Tap one to see it and **Add** it. A shader
+someone sends you as a `.tlscene` file opens the same way from Files or the share sheet, or with the
+shader editor's **Import file**; **Share** in a shader's editor sends yours. To put your own scene
+on the gallery, see its [guide](https://github.com/PickleHik3/PickleHik3.github.io/blob/main/CONTRIBUTING.md).
 
 Scripts can set a photo with `launcherctl wallpaper set FILE --home|--lock|--both`; see
 [launcherctl](LauncherCtl.md).

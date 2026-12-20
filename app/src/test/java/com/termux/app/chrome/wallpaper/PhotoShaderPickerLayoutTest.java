@@ -76,8 +76,11 @@ public class PhotoShaderPickerLayoutTest {
         assertEquals(a.getTop(), b.getTop());
     }
 
+    private final java.util.List<SceneGallery.Entry> mGot = new java.util.ArrayList<>();
+
     private ShaderListPage shaderPage() {
         return new ShaderListPage(mThemed, new ShaderListPage.Listener() {
+            @Override public void onGetScene(@NonNull SceneGallery.Entry entry) { mGot.add(entry); }
             @Override public void onPick(@NonNull String id) {}
             @Override public void onPickExample(@NonNull String slug) {}
             @Override public void onOpen(@NonNull String id) {}
@@ -123,6 +126,51 @@ public class PhotoShaderPickerLayoutTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void theGalleryEndsTheRow_aTileGetsItsScene_andOfflineIsOneLine() {
+        ShaderListPage page = shaderPage();
+        layOutPage(page.root(), 360, 228);
+        page.showForTest(java.util.Collections.singletonList("Waves"), com.termux.app.chrome.scene.WallpaperMotion.photo());
+        SceneGallery.Entry fog = new SceneGallery.Entry("fog", "Harbour Fog", "", null,
+            "https://picklehik3.github.io/scenes/fog/fog.tlscene", "ab");
+        page.galleryForTest(java.util.Collections.singletonList(fog), false);
+        layOutPage(page.root(), 360, 228);
+        assertEquals("the saved shader and the gallery's scene", 2, page.tileCount());
+        View tile = page.tile(1);
+        assertEquals("Harbour Fog, from the gallery", tile.getContentDescription().toString());
+        assertTrue("the gallery tile fits the card like the others",
+            page.scrollContent().getTop() + ((View) page.rowScroll()).getTop() + tile.getBottom()
+                <= page.root().getHeight());
+        tile.performClick();
+        assertEquals(java.util.Collections.singletonList(fog), mGot);
+        assertTrue(rowTexts(page).contains("Gallery"));
+
+        page.galleryForTest(null, true);
+        assertEquals("offline: no gallery tiles", 1, page.tileCount());
+        assertTrue(rowTexts(page).contains("The gallery can't be reached right now"));
+
+        page.galleryForTest(java.util.Collections.emptyList(), false);
+        assertFalse("a gallery with nothing to add shows no heading", rowTexts(page).contains("Gallery"));
+
+        java.util.List<SceneGallery.Entry> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            many.add(new SceneGallery.Entry("s" + i, "Scene " + i, "", null, "https://picklehik3.github.io/scenes/x", "ab"));
+        }
+        page.galleryForTest(many, false);
+        assertEquals("each tile holds a poster: the row stops at its cap",
+            1 + ShaderListPage.MAX_GALLERY_TILES, page.tileCount());
+    }
+
+    private static java.util.List<String> rowTexts(ShaderListPage page) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        android.view.ViewGroup row = (android.view.ViewGroup) ((android.view.ViewGroup) page.rowScroll()).getChildAt(0);
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (v instanceof android.widget.TextView) out.add(((android.widget.TextView) v).getText().toString());
+        }
+        return out;
     }
 
     private static final java.util.List<String> MANY = java.util.Arrays.asList(
