@@ -343,6 +343,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return 0f;
         }
 
+        /** False under Reduce motion: a ground the glide leaves short of its frame changes outright. */
+        default boolean eases() {
+            return true;
+        }
+
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
 
@@ -2122,14 +2127,17 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     : mGroundSource.storedFrame(picture.radiusPx(), mFrameRect);
                 groundReady = frame != null && !frame.isRecycled() && !mFrameRect.isEmpty();
                 mGroundBitmap = groundReady ? frame : null;
-                // Asked only for a new frame: nothing eases into the one already recorded.
                 mGroundGlide = groundReady ? mGroundSource.glideFrame(picture.radiusPx()) : null;
                 mGroundGlideWeight = mGroundGlide == null ? 0f
                     : mGroundSource.glideWeight(picture.radiusPx());
-                // A frame the slide already glided in to shows already: nothing eases it in again.
-                mGroundCrossfade = groundReady && frame != picture.storedGroundFrame()
-                    && frame != picture.storedGlideFrame()
-                    && mGroundSource.crossfade(picture.radiusPx());
+                // Asked only for a new frame, or a glide let go short of its frame: nothing eases
+                // into the one already recorded, nor into the frame a slide already glided in.
+                android.graphics.Bitmap glided = picture.storedGlideFrame();
+                boolean glideLost = glided != null && mGroundGlide == null;
+                mGroundCrossfade = groundReady && frame != glided
+                    && ((frame != picture.storedGroundFrame()
+                        && mGroundSource.crossfade(picture.radiusPx()))
+                        || (glideLost && mGroundSource.eases()));
             }
             // A ground strip lies under the pages. One colour over the whole window (Home's tint)
             // goes into the ground layer, so the pages may stay frozen above it; seams that travel,

@@ -5387,6 +5387,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
 
                 @Override
+                public boolean eases() {
+                    return !ReducedMotion.isEnabled(TermuxActivity.this);
+                }
+
+                @Override
                 public float parallaxOffsetPx() {
                     return mWallpaperParallax.offsetPx();
                 }

@@ -247,6 +247,27 @@ public class WallpaperBlurCacheComposedTest {
         assertNull("served: the glide is done", cache.glideFrame(12));
     }
 
+    @Test
+    public void aGlideToAPageWhoseWidgetBehindMovedOnIsLetGoOnceItsReCutLands() {
+        cache.setPagesKept(2);
+        flat(12);
+        long oldMinute = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 1);
+        long newMinute = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 2);
+        Bitmap two = restOn(oldMinute);
+        restOn(PAGE_THREE);
+        cache.holdComposition();
+        cache.glide(newMinute);
+        assertSame("the page's kept frame, though cut a minute ago", two, cache.glideFrame(12));
+
+        cache.wantComposition(newMinute, composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        Bitmap recut = cache.obtain(12, wallpaperFrame);
+        assertEquals(newMinute, cache.composedKeyOf(12));
+        assertNotSame(two, recut);
+        assertNull("the re-cut is served: the glide is done", cache.glideFrame(12));
+    }
+
     /** The rest key with the subject {@code px} down and nothing else parted. */
     private static long subjectDown(int px) {
         return ((long) px) << 16;

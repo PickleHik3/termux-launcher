@@ -899,9 +899,10 @@ public final class WallpaperBlurCache implements CompositionSink {
             mGlideAt[slot] = Math.max(0f, Math.min(1f, at));
         } else {
             if (slot < 0) return null;
-            // At rest: shown in full until the frame it headed for is served, then let go.
+            // At rest: shown in full until the rest's own frame is served (the one glided to, or
+            // a re-cut of the same place), then let go; let go at once on another rest.
             if (!LayeredGlassFrame.samePlace(mGlideTo[slot], mWantKey)
-                    || peek(blurRadiusDp) == mGlideFrame[slot]) {
+                    || servesWanted(blurRadiusDp, shown)) {
                 dropGlide(slot);
                 return null;
             }
@@ -913,6 +914,13 @@ public final class WallpaperBlurCache implements CompositionSink {
             return null;
         }
         return frame;
+    }
+
+    /** Whether {@code shown}, what {@link #peek} gives for the radius, is the wanted rest's frame. */
+    private boolean servesWanted(int blurRadiusDp, @Nullable Bitmap shown) {
+        if (shown == null || mCompositionHeld) return false;
+        if (shown == servedComposed(blurRadiusDp)) return composedKey(blurRadiusDp) == mWantKey;
+        return mWantKey == LayeredGlassFrame.FLAT && shown == mByRadius.get(blurRadiusDp);
     }
 
     /** How much of {@link #glideFrame} shows over the frame glass has, 0 to 1; 0 with none. */

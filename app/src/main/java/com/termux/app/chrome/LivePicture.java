@@ -948,13 +948,19 @@ public final class LivePicture implements GlassPicture {
             && rectInRoot.equals(mGroundRect) && mGroundFilter == mFilter && tint == mGroundTint
             && glide == mGroundGlide && glideAlpha == mGroundGlideAlpha
             && ground.hasDisplayList()) return;
-        if (frame != mGroundFrame) {
+        // A glide let go short of its frame, the frame under it kept: eased back from what showed.
+        boolean glideLost = frame == mGroundFrame && mGroundGlide != null && glide == null;
+        if (frame != mGroundFrame || glideLost) {
             Bitmap from = mGroundFrame;
             // The frame a slide glided in shows already: it takes over outright.
             if (frame == mGroundGlide) crossfade = false;
             if (crossfade && from != null && !from.isRecycled() && mGroundGen == -1
                     && rectInRoot.equals(mGroundRect)) {
+                // The fade starts from what showed: the frame and the glide over it.
                 mGroundPrevious = from;
+                mGroundPreviousGlide = mGroundGlide != null && !mGroundGlide.isRecycled()
+                    ? mGroundGlide : null;
+                mGroundPreviousGlideAlpha = mGroundGlideAlpha;
                 mGroundFade.start();
                 fading = true;
             } else {
@@ -963,7 +969,10 @@ public final class LivePicture implements GlassPicture {
                 fading = false;
             }
         }
-        if (!fading) mGroundPrevious = null;
+        if (!fading) {
+            mGroundPrevious = null;
+            mGroundPreviousGlide = null;
+        }
         mGroundGlide = glide;
         mGroundGlideAlpha = glideAlpha;
         mGroundFrame = frame;
@@ -978,6 +987,12 @@ public final class LivePicture implements GlassPicture {
             mGroundDest.set(0, 0, rectInRoot.width(), rectInRoot.height());
             if (fading) {
                 canvas.drawBitmap(mGroundPrevious, null, mGroundDest, mGroundPaint);
+                Bitmap previousGlide = mGroundPreviousGlide;
+                if (previousGlide != null && !previousGlide.isRecycled()) {
+                    mGroundGlidePaint.setColorFilter(mFilter);
+                    mGroundGlidePaint.setAlpha(mGroundPreviousGlideAlpha);
+                    canvas.drawBitmap(previousGlide, null, mGroundDest, mGroundGlidePaint);
+                }
                 mGroundFadePaint.setColorFilter(mFilter);
                 mGroundFadePaint.setAlpha(Math.round(255f * mGroundFade.progress()));
                 canvas.drawBitmap(frame, null, mGroundDest, mGroundFadePaint);
@@ -1011,6 +1026,9 @@ public final class LivePicture implements GlassPicture {
 
     @Nullable private Bitmap mGroundGlide;
     private int mGroundGlideAlpha;
+    /** The glide that showed over {@link #mGroundPrevious} as the fade began; null for none. */
+    @Nullable private Bitmap mGroundPreviousGlide;
+    private int mGroundPreviousGlideAlpha;
     @NonNull private final android.graphics.Paint mGroundGlidePaint =
         new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
@@ -1060,6 +1078,7 @@ public final class LivePicture implements GlassPicture {
         mGroundFade.cancel();
         mGroundGlide = null;
         mGroundGlideAlpha = 0;
+        mGroundPreviousGlide = null;
         mGroundFrame = frame;
         mGroundGen = generation;
         mGroundTint = tint;
@@ -1235,6 +1254,7 @@ public final class LivePicture implements GlassPicture {
         mGroundFade.cancel();
         mGroundGlide = null;
         mGroundGlideAlpha = 0;
+        mGroundPreviousGlide = null;
         mGroundGen = -1;
         mSceneRegion.setEmpty();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
