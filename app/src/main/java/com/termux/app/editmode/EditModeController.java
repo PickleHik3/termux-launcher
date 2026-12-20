@@ -610,6 +610,8 @@ public final class EditModeController {
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mMonochromeSwitch;
     /** The Dock card's Frequent apps in dock switch. */
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mFrequentAppsSwitch;
+    /** The Apps item's Rows of apps: a taller item shows a row of apps a line, or one row of bigger icons. */
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDockAppRowsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
     @Nullable private String mAskedLook;
     /** The icon packs' listing and parsing, off the main thread; made on open, shut on leave. */
@@ -1256,6 +1258,7 @@ public final class EditModeController {
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
         mFrequentAppsSwitch = null;
+        mDockAppRowsSwitch = null;
         mAskedLook = null;
         mStrip = null;
         if (mLook != null) {
@@ -5574,6 +5577,11 @@ public final class EditModeController {
                     stepper.more);
             }
         }
+        mDockAppRowsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_dock_app_rows, on -> {
+            if (mSession == null) return;
+            mSession.setBarAppRows(on);
+            refresh();
+        });
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
@@ -5690,13 +5698,21 @@ public final class EditModeController {
             Context context = mDockIconSizeStepper.value.getContext();
             int largest = bar.largestAppIconSize();
             int size = DockIconSteps.shownSize(bar.appIconSize(), largest);
-            showStepper(mDockIconSizeStepper,
-                context.getString(R.string.edit_mode_dock_icon_size_value, size),
+            // No number between the signs: the Dock behind the card shows the size as it changes.
+            showStepper(mDockIconSizeStepper, "",
                 size > DockIconSteps.LEAST_SIZE, size < DockIconSteps.mostSize(largest), accent);
             int gap = bar.appGap();
             showStepper(mDockGapStepper, gap < 0
                     ? context.getString(R.string.edit_mode_dock_icon_spacing_auto) : String.valueOf(gap),
                 gap >= 0, gap < DockIconSteps.MOST_GAP, accent);
+        }
+        if (mDockAppRowsSwitch != null && mDockAppRowsSwitch.isChecked() != bar.appRows()) {
+            mSettingSwitch = true;
+            try {
+                mDockAppRowsSwitch.setChecked(bar.appRows());
+            } finally {
+                mSettingSwitch = false;
+            }
         }
         EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {

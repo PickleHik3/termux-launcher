@@ -16959,6 +16959,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mControlBar == null ? 100 : mControlBar.largestAppIconSize();
             }
 
+            @Override public boolean appRows() {
+                return mPreferences == null || mPreferences.isTrmxBarAppRows();
+            }
+
+            @Override public void setAppRows(boolean rows) {
+                if (mPreferences == null) return;
+                mPreferences.setTrmxBarAppRows(rows);
+                applyBarDeck();
+            }
+
             @Override public int appGap() {
                 return mPreferences == null ? GAP_AUTO : mPreferences.getTrmxBarAppGap();
             }
@@ -36931,6 +36941,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
@@ -36941,6 +36952,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
@@ -37302,6 +37314,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
+        mControlBar.setAppRows(mPreferences.isTrmxBarAppRows());
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
     }

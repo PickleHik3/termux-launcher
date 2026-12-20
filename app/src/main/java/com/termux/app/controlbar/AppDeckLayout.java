@@ -252,6 +252,11 @@ public final class AppDeckLayout {
          * the icons must not leave their line under it. Set before {@link #place}.
          */
         public boolean railHeld;
+        /**
+         * Whether a deck more than one line tall holds a row of icons a line (true, the default),
+         * or one row that grows with the band. Set before {@link #place}.
+         */
+        public boolean multiRow = true;
         public float radiusPx;
         /** How much the targets and icons grow (1 in a one-line apps row) and the density the icons are drawn at. */
         public float scale = 1f;
@@ -330,14 +335,15 @@ public final class AppDeckLayout {
         /**
          * As above in an item {@code lines} tall: it holds a row of icons a line, at the one-line
          * size, while every row keeps its least height above the rail's band; an item too short for
-         * two rows keeps one row at {@code scale}. {@code wanted} counts the apps of one row.
+         * two rows, or one with {@link #multiRow} off, keeps one row at {@code scale}. {@code wanted}
+         * counts the apps of one row.
          */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted,
                           int mostUsed, float scale, int lines) {
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
-            rows = oneLine ? 1 : rowsFor(lines, (deckBottom - deckTop) / density);
+            rows = oneLine || !multiRow ? 1 : rowsFor(lines, (deckBottom - deckTop) / density);
             // Rows keep the one-line icon; where two lines are a little short for two of them above
             // the rail, the icons give way, never past ROW_LEAST_SCALE.
             float rowsScale = rows <= 1 ? 1f : Math.min(1f, (((deckBottom - deckTop) / density - ROWS_RAIL_BAND_DP) / rows
@@ -547,6 +553,7 @@ public final class AppDeckLayout {
             iconDensity = other.iconDensity;
             iconScale = other.iconScale;
             gapDp = other.gapDp;
+            multiRow = other.multiRow;
             largestIconScale = other.largestIconScale;
             layoutDensity = other.layoutDensity;
             iconGapPx = other.iconGapPx;

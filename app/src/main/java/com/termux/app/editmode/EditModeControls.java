@@ -133,6 +133,7 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.BAR_ICON_SIZE, bar, "bar.app_icon_size", R.string.edit_mode_icon_size));
         list.add(new Control(EditSession.Setting.BAR_GAP, bar, "bar.app_gap", R.string.edit_mode_dock_icon_spacing));
+        list.add(new Control(EditSession.Setting.BAR_APP_ROWS, bar, "bar.app_rows", R.string.edit_mode_dock_app_rows));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));
         // Workspace: the Look tab (its Opacity and Blur are listed with the surfaces' own above),
