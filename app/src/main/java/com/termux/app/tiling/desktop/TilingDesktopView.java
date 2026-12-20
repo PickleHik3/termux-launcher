@@ -4486,9 +4486,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean restyle = mBare != bare;
             if (!restyle && reach == mBareReachPx && below == mBareBelowPx && shows == mBareHistory
                 && java.util.Objects.equals(spec, mBareLine)) return;
-            com.termux.app.chrome.MotionLog.log("pane-bare", "pane=" + mPaneId + " bare=" + bare + " reach=" + reach
-                + " line=" + (spec == null ? "none" : spec.top + "/" + spec.atBottom) + " was=" + mBare + "/" + mBareReachPx
-                + "/" + (mBareLine == null ? "none" : mBareLine.top + ""));
             mBare = bare;
             mBareReachPx = reach;
             mBareBelowPx = below;
@@ -4567,12 +4564,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
         @Override public int textTopInsetPx() {
             return terminalReachesUp() ? reachPx() : 0;
-        }
-
-        @NonNull @Override public String toString() {
-            return "pane" + mPaneId + "{bare=" + mBare + " reach=" + mBareReachPx + " tabBar=" + hasTabBar()
-                + " line=" + (hasTabBar() && mTabBar.isLine()) + " bottom=" + (hasTabBar() && mTabBar.atBottom())
-                + " ground=" + mGround + "}";
         }
 
         /** Whether a bare terminal reaches down under the fold's capsules itself: no bottom bar of its own there. */
