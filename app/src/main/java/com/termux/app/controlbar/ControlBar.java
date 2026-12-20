@@ -3366,6 +3366,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.appIconLook.set(new DockFeed.AppIconLook(sizePercent / 100f, gapDp));
     }
 
+    /** Rows of apps: a taller Apps item shows a row of apps a line, or one row of bigger icons. */
+    public void setAppRows(boolean rows) {
+        mView.setAppRows(rows);
+    }
+
     /** Swipe on the Dock to move: a swipe on the Dock steps between places ({@link #setSwipeFollows} sets which way). */
     public void setSwipeNavigates(boolean on) {
         mView.setSwipeNavigates(on);

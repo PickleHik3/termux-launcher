@@ -117,6 +117,27 @@ public class AppDeckLayoutTest {
         assertEquals(0f, two.slotRatioAt(two.deckRight + 50f), EPS);
     }
 
+    /**
+     * With rows of apps off, a taller deck holds one row that grows with the band: bigger icons
+     * and targets, at the spacing set, growing on as the band's scale does.
+     */
+    @Test
+    public void aTallerDeckWithRowsOffGrowsOneRow() {
+        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
+        one.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 1);
+        AppDeckLayout.Geometry two = new AppDeckLayout.Geometry();
+        two.multiRow = false;
+        two.gapDp = 8;
+        two.place(0f, 400f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1.6f, 2);
+        assertEquals(1, two.rows);
+        assertEquals(1.6f, two.scale, EPS);
+        int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(two.iconDensity(1f));
+        assertTrue("the icons look at least 140% of a one-line row's",
+            d >= 1.4f * com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(one.iconDensity(1f)));
+        assertEquals("the spacing grows with the band", 8f * 1.6f, iconLeft(two, 1) - (iconLeft(two, 0) + d), EPS);
+        assertEquals(two.slotCentreY(0), two.slotCentreY(two.perRow - 1), EPS);
+    }
+
     /** Apps that fit one row of a tall deck stand in one row in its middle; the rows in use share the height. */
     @Test
     public void aTallDeckWithFewAppsUsesOnlyTheRowsItNeeds() {

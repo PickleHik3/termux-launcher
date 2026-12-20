@@ -1040,6 +1040,19 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_GAP, dp)), false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_ROWS}. */
+    public boolean isTrmxBarAppRows() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ROWS);
+    }
+
+    /** Writes {@link #isTrmxBarAppRows}. */
+    public void setTrmxBarAppRows(boolean rows) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS, rows, false);
+    }
+
     private int clampedInt(@NonNull String key, int fallback, int min, int max) {
         return Math.max(min, Math.min(max, SharedPreferenceUtils.getInt(mSharedPreferences, key, fallback)));
     }

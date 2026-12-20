@@ -1714,6 +1714,13 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_VALUE_TRMX_BAR_APP_GAP = -1;
 
         /**
+         * Whether the Dock's Apps item, made more than one line tall, shows a row of apps a line
+         * (true, the default and today's look) or one row of bigger icons.
+         */
+        public static final String KEY_TRMX_BAR_APP_ROWS = "terl_bar_app_rows";
+        public static final boolean DEFAULT_VALUE_TRMX_BAR_APP_ROWS = true;
+
+        /**
          * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
          * (one bar under Android's status bar) or "hidden". {@link #KEY_TRMX_BAR_STATUS_LAST}
          * keeps the last place shown, for when Hidden is left.

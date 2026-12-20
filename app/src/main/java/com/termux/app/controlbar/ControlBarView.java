@@ -1442,6 +1442,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
+    /**
+     * Rows of apps: a taller Apps item holds a row of icons a line, or (off) one row that grows
+     * with the item ({@link AppDeckLayout.Geometry#multiRow}). Places again when it moved.
+     */
+    void setAppRows(boolean rows) {
+        if (rows == mDeck.multiRow) return;
+        mDeck.multiRow = rows;
+        place();
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
     /** Whether status stands in the dock (#492); without it Home's two rows are the app row alone. */
     private boolean mStatusInDock = true;
 
