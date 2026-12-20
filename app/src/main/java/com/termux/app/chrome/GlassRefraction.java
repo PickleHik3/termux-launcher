@@ -1952,12 +1952,6 @@ public final class GlassRefraction {
         }
 
         /**
-         * A program that compiles nothing and writes every uniform to {@code uniforms}: what the
-         * shader would be given, read on the JVM, where there is no {@code RuntimeShader}.
-         */
-        @androidx.annotation.VisibleForTesting
-        @NonNull
-        /**
          * Compiles a program drawn as an effect over a view's own pixels ({@link #effect}): those
          * pixels are the backdrop it bends, so they take the glass's colour as a stored frame
          * does, and its aim is identity. Null where the driver refuses it.
@@ -1982,6 +1976,12 @@ public final class GlassRefraction {
                 ? null : android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content");
         }
 
+        /**
+         * A program that compiles nothing and writes every uniform to {@code uniforms}: what the
+         * shader would be given, read on the JVM, where there is no {@code RuntimeShader}.
+         */
+        @androidx.annotation.VisibleForTesting
+        @NonNull
         static Program recording(float density, @NonNull GlassUniforms uniforms) {
             return new Program(density, null, uniforms);
         }

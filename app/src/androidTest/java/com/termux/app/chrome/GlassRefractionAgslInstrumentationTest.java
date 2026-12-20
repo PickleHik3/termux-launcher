@@ -242,7 +242,7 @@ public class GlassRefractionAgslInstrumentationTest {
         Picture picture = new Picture();
         Canvas canvas = picture.beginRecording(W, H);
         Paint paint = new Paint();
-        paint.setShader(program.shader());
+        program.applyTo(paint);
         canvas.drawRect(0, 0, W, H, paint);
         picture.endRecording();
         return Bitmap.createBitmap(picture).copy(Bitmap.Config.ARGB_8888, false);

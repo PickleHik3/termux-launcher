@@ -73,12 +73,12 @@ public class GlassEffectGoldenTest {
     public void aLiveSlabsEffectAsksTheProgramWhatItAlwaysHas() throws IOException {
         LiveGlassEffect effect = new LiveGlassEffect(2.75f);
         GlassPose pose = new GlassPose();
-        made(() -> effect.effect(300, 120, 16, 24f, TINTED, pose));
+        effect.effect(300, 120, 16, 24f, TINTED, pose);
         note("at rest");
         pose.tiltX = 0.12f;
         pose.tiltY = -0.05f;
         pose.scale = 1.02f;
-        made(() -> effect.effect(300, 120, 16, 24f, TINTED, pose));
+        effect.effect(300, 120, 16, 24f, TINTED, pose);
         note("turned");
         GlassProgramGoldenTest.assertGolden("glass-effect-live-slab.txt", mOut.toString());
     }
@@ -89,7 +89,7 @@ public class GlassEffectGoldenTest {
             new ColorDrawable(0xFF336699),
             java.util.Objects.requireNonNull(TrmxGlassWear.refraction(2.75f)),
             TINTED, 2.75f, 48f, GlassRefraction.SEAM_BOTTOM);
-        made(() -> bend.setBounds(0, 0, 1080, 900));
+        bend.setBounds(0, 0, 1080, 900);
         note("laid out");
         GlassProgramGoldenTest.assertGolden("glass-effect-sheet-bend.txt", mOut.toString());
     }
@@ -100,18 +100,6 @@ public class GlassEffectGoldenTest {
         RecordingUniforms record = new RecordingUniforms();
         mMade.add(record);
         return GlassRefraction.Program.recording(density, record);
-    }
-
-    /**
-     * Runs a step that ends in making the effect, which a recording program cannot: everything
-     * it wrote before is what is noted.
-     */
-    private static void made(@NonNull Runnable step) {
-        try {
-            step.run();
-        } catch (RuntimeException noShader) {
-            // A recording program has no shader to make an effect from.
-        }
     }
 
     /**
