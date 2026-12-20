@@ -582,7 +582,6 @@ public class DockControllerTest {
         @Override public boolean unifiedKeyboardGlass() { return false; }
         @Override public boolean frameStandsDown() { return false; }
         @Nullable @Override public ChromeRenderer chrome() { return chrome; }
-        @Override public void rebuildBackdropGlassEffectForLens() { }
         @Override public boolean glassParamsValid() { return true; }
         @Override public boolean dockGlassRefracts() { return false; }
         @Override public void lightDockGlass(float x, float y, float intensity) { }

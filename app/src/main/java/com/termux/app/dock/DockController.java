@@ -221,8 +221,6 @@ public final class DockController {
 
         /** The chrome's renderer; null before it is made. */
         @Nullable ChromeRenderer chrome();
-        /** The dock's effect rebuilt once, as a key lens's frame does. */
-        void rebuildBackdropGlassEffectForLens();
         /** Whether the glass effects' parameters are valid. */
         boolean glassParamsValid();
         /** Whether the dock's glass refracts now. */

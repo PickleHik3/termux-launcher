@@ -27391,11 +27391,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mChrome;
         }
 
-        @Override
-        public void rebuildBackdropGlassEffectForLens() {
-            TermuxActivity.this.rebuildBackdropGlassEffectForLens();
-        }
-
         @Nullable
         @Override
         public SuggestionBarView dockRow() {
