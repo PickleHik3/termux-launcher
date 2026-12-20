@@ -150,7 +150,7 @@
     <!-- Off, an Apps item more than one line tall shows one row of bigger icons. -->
     <string name="edit_mode_dock_app_rows">Rows of apps</string>
     <!-- Under Rows of apps while the Apps item is one row tall, where the switch is greyed out. -->
-    <string name="edit_mode_dock_app_rows_hint">Only when Apps is 2 rows tall</string>
+    <string name="edit_mode_dock_app_rows_hint">Needs Apps 2 or more rows tall</string>
     <string name="edit_mode_rail_side">Dock side in landscape</string>
     <string name="edit_mode_rail_left">Left</string>
     <string name="edit_mode_rail_right">Right</string>

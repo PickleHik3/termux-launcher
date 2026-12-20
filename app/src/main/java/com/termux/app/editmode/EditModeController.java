@@ -1260,6 +1260,8 @@ public final class EditModeController {
         mFrequentAppsSwitch = null;
         mDockAppRowsSwitch = null;
         mDockAppRowsHint = null;
+        // A form built anew stands live until an Apps item's card says how tall it is.
+        mDockAppsTall = true;
         mAskedLook = null;
         mStrip = null;
         if (mLook != null) {
