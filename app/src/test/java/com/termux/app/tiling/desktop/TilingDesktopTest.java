@@ -773,6 +773,47 @@ public class TilingDesktopTest {
         assertEquals("at rest on the split window, none of it", 0f, share[0], 0.001f);
     }
 
+    /**
+     * Home's top row is its own shape and tells its title line higher up; a Workspace's bare shell
+     * keeps the grid its Workspace's row gives it (the row never resizes the shell, 2026-12-16), so
+     * a crossing to Home and back resizes no shell.
+     */
+    @Test public void homesTopRowLeavesAWorkspaceShellsGridAsItWas() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        android.graphics.Rect workspaceLine = new android.graphics.Rect(0, 60, 1000, 100);
+        desktop.setTitleLineBand(workspaceLine, 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame bare = frame(desktop, 1);
+        assertTrue("the bare window wears the line", bare.inLine());
+        int grid = bare.textTopInsetPx();
+        assertTrue("its grid starts below the line", grid > 60);
+
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        // Home's shorter row: its line would stand higher up.
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 20, 1000, 60), 0f, false);
+        idle();
+        assertEquals("over Home the Workspace's shell keeps its grid", grid, frame(desktop, 1).textTopInsetPx());
+
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.setTitleLineBand(workspaceLine, 0f, false);
+        idle();
+        assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
+    }
+
     @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(new PaneLook.Source() {

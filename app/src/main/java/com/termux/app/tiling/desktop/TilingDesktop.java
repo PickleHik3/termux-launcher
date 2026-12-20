@@ -5458,6 +5458,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * corners: a bare pane's own bar stands right under it. Laid out again only on a change.
      */
     public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom) {
+        // Home's own top row stands elsewhere and hides the line: the Workspaces keep the band their
+        // row gives, so a crossing to Home resizes no shell (the row never resizes the shell).
+        if (!atBottom && mTitleLineBand != null && mStack.current().isHome()) return;
         android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
         float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
         if (java.util.Objects.equals(band, held) && cornerPx == corner) return;
