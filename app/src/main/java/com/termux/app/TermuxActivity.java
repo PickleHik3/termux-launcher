@@ -5383,6 +5383,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         && !ReducedMotion.isEnabled(TermuxActivity.this);
                 }
 
+                @Nullable @Override
+                public Bitmap glideFrame(float blurRadiusPx) {
+                    return mChrome.blurCache().glideFrame(Math.round(
+                        blurRadiusPx / getResources().getDisplayMetrics().density));
+                }
+
+                @Override
+                public float glideWeight(float blurRadiusPx) {
+                    return mChrome.blurCache().glideWeight(Math.round(
+                        blurRadiusPx / getResources().getDisplayMetrics().density));
+                }
+
+                @Override
+                public boolean eases() {
+                    return !ReducedMotion.isEnabled(TermuxActivity.this);
+                }
+
                 @Override
                 public float parallaxOffsetPx() {
                     return mWallpaperParallax.offsetPx();

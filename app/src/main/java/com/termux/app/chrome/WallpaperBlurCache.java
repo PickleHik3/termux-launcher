@@ -854,8 +854,172 @@ public final class WallpaperBlurCache implements CompositionSink {
         return mStaleComposed.contains(blurRadiusDp) ? ~mWantKey : composedKey(blurRadiusDp);
     }
 
+    // ---- Glide: glass follows a slide between kept rests -----------------------------------------
+
+    /** True from the row's first move until it rests: {@link #mGlideNow} is where the layers stand. */
+    private boolean mGliding;
+    private long mGlideNow = LayeredGlassFrame.FLAT;
+    /** One glide per radius: the rest glass shows, the rest it heads for, its frame and how far. */
+    private int mGlideCount;
+    @NonNull private final int[] mGlideRadius = new int[MAX_CACHED_WALLPAPER_BLUR_RADII];
+    @NonNull private final long[] mGlideFrom = new long[MAX_CACHED_WALLPAPER_BLUR_RADII];
+    @NonNull private final long[] mGlideTo = new long[MAX_CACHED_WALLPAPER_BLUR_RADII];
+    @NonNull private final Bitmap[] mGlideFrame = new Bitmap[MAX_CACHED_WALLPAPER_BLUR_RADII];
+    @NonNull private final float[] mGlideAt = new float[MAX_CACHED_WALLPAPER_BLUR_RADII];
+
+    @Override
+    public void glide(long now) {
+        mGliding = true;
+        mGlideNow = now;
+    }
+
+    /**
+     * The frame glass at {@code blurRadiusDp} glides toward over the one {@link #peek} gives, drawn
+     * over it at {@link #glideWeight}: while the row moves, the kept frame of the rest the layers
+     * head for (or the photo's, heading back where they register), as far as they have come; once
+     * it rests there, that frame in full until it is the one served. Null for none: no kept frame
+     * ahead, or nothing parted. Allocates nothing but when it picks the rest ahead.
+     */
+    @Nullable
+    public Bitmap glideFrame(int blurRadiusDp) {
+        if (blurRadiusDp <= 0 || (!mGliding && mGlideCount == 0)) return null;
+        int slot = glideSlot(blurRadiusDp);
+        // From the rest whose frame glass shows: the composed frame served, or the photo's own.
+        Bitmap shown = peek(blurRadiusDp);
+        long from = shown != null && shown == servedComposed(blurRadiusDp)
+            ? composedKey(blurRadiusDp) : LayeredGlassFrame.FLAT;
+        if (mGliding) {
+            float at = slot < 0 || mGlideFrom[slot] != from ? Float.NaN
+                : LayeredGlassFrame.along(from, mGlideNow, mGlideTo[slot]);
+            if (Float.isNaN(at) || at < -GLIDE_SLACK || at > 1f + GLIDE_SLACK) {
+                slot = pickGlide(blurRadiusDp, from, slot);
+                if (slot < 0) return null;
+                at = LayeredGlassFrame.along(from, mGlideNow, mGlideTo[slot]);
+            }
+            mGlideAt[slot] = Math.max(0f, Math.min(1f, at));
+        } else {
+            if (slot < 0) return null;
+            // At rest: shown in full until the rest's own frame is served (the one glided to, or
+            // a re-cut of the same place), then let go; let go at once on another rest.
+            if (!LayeredGlassFrame.samePlace(mGlideTo[slot], mWantKey)
+                    || servesWanted(blurRadiusDp, shown)) {
+                dropGlide(slot);
+                return null;
+            }
+            mGlideAt[slot] = 1f;
+        }
+        Bitmap frame = mGlideFrame[slot];
+        if (frame == null || frame.isRecycled()) {
+            dropGlide(slot);
+            return null;
+        }
+        return frame;
+    }
+
+    /** Whether {@code shown}, what {@link #peek} gives for the radius, is the wanted rest's frame. */
+    private boolean servesWanted(int blurRadiusDp, @Nullable Bitmap shown) {
+        if (shown == null || mCompositionHeld) return false;
+        if (shown == servedComposed(blurRadiusDp)) return composedKey(blurRadiusDp) == mWantKey;
+        return mWantKey == LayeredGlassFrame.FLAT && shown == mByRadius.get(blurRadiusDp);
+    }
+
+    /** How much of {@link #glideFrame} shows over the frame glass has, 0 to 1; 0 with none. */
+    public float glideWeight(int blurRadiusDp) {
+        int slot = glideSlot(blurRadiusDp);
+        return slot < 0 ? 0f : mGlideAt[slot];
+    }
+
+    /** How far past either rest the layers may stand before glass looks for another rest ahead. */
+    private static final float GLIDE_SLACK = 0.05f;
+
+    private int glideSlot(int blurRadiusDp) {
+        for (int i = 0; i < mGlideCount; i++) if (mGlideRadius[i] == blurRadiusDp) return i;
+        return -1;
+    }
+
+    /**
+     * Picks the rest the layers head for from {@code from}: among the frames kept for the radius
+     * and the photo's own, the one whose line from {@code from} the layers lie nearest, once they
+     * have set out along it. Returns its slot, or -1 (and none kept) when there is none.
+     */
+    private int pickGlide(int blurRadiusDp, long from, int slot) {
+        mGlideBestKey = LayeredGlassFrame.FLAT;
+        mGlideBest = null;
+        mGlideBestOff = Float.MAX_VALUE;
+        mGlideBestReach = Float.MAX_VALUE;
+        java.util.LinkedHashMap<Long, Bitmap> byKey = mComposed.get(blurRadiusDp);
+        if (byKey != null) {
+            for (Map.Entry<Long, Bitmap> entry : byKey.entrySet()) {
+                considerGlide(from, entry.getKey(), entry.getValue());
+            }
+        }
+        if (from != LayeredGlassFrame.FLAT) {
+            considerGlide(from, LayeredGlassFrame.FLAT, mByRadius.get(blurRadiusDp));
+        }
+        Bitmap best = mGlideBest;
+        long bestKey = mGlideBestKey;
+        mGlideBest = null;
+        if (best == null) {
+            if (slot >= 0) dropGlide(slot);
+            return -1;
+        }
+        if (slot < 0) {
+            if (mGlideCount >= mGlideRadius.length) return -1;
+            slot = mGlideCount++;
+            mGlideRadius[slot] = blurRadiusDp;
+        }
+        mGlideFrom[slot] = from;
+        mGlideTo[slot] = bestKey;
+        mGlideFrame[slot] = best;
+        return slot;
+    }
+
+    private long mGlideBestKey;
+    @Nullable private Bitmap mGlideBest;
+    private float mGlideBestOff;
+    private float mGlideBestReach;
+
+    /**
+     * One candidate rest for {@link #pickGlide}: taken when the layers lie nearer its line, or as
+     * near (within {@link #GLIDE_ON_LINE_PX}) and it is the nearer rest, so a slide past one page
+     * toward the next heads for the page it reaches first.
+     */
+    private void considerGlide(long from, long key, @Nullable Bitmap frame) {
+        if (frame == null || frame.isRecycled() || LayeredGlassFrame.samePlace(key, from)) return;
+        float at = LayeredGlassFrame.along(from, mGlideNow, key);
+        if (Float.isNaN(at) || at <= GLIDE_SLACK || at > 1f + GLIDE_SLACK) return;
+        float off = LayeredGlassFrame.offLine(from, mGlideNow, key, at);
+        float reach = LayeredGlassFrame.offLine(from, key, key, 0f);
+        boolean nearer = off < mGlideBestOff - GLIDE_ON_LINE_PX * GLIDE_ON_LINE_PX;
+        boolean asNear = off <= mGlideBestOff + GLIDE_ON_LINE_PX * GLIDE_ON_LINE_PX;
+        if (!nearer && !(asNear && reach < mGlideBestReach)) return;
+        mGlideBestKey = key;
+        mGlideBest = frame;
+        mGlideBestOff = off;
+        mGlideBestReach = reach;
+    }
+
+    /** How far off a rest's line (px) the layers may lie and still count as on it. */
+    private static final float GLIDE_ON_LINE_PX = 2f;
+
+    private void dropGlide(int slot) {
+        int last = --mGlideCount;
+        mGlideRadius[slot] = mGlideRadius[last];
+        mGlideFrom[slot] = mGlideFrom[last];
+        mGlideTo[slot] = mGlideTo[last];
+        mGlideFrame[slot] = mGlideFrame[last];
+        mGlideAt[slot] = mGlideAt[last];
+        mGlideFrame[last] = null;
+    }
+
+    private void dropGlides() {
+        mGliding = false;
+        while (mGlideCount > 0) dropGlide(mGlideCount - 1);
+    }
+
     @Override
     public void layersChanged() {
+        dropGlides();
         supersedeRecuts();
         java.util.Iterator<Map.Entry<Integer, java.util.LinkedHashMap<Long, Bitmap>>> radii =
             mComposed.entrySet().iterator();
@@ -1156,6 +1320,8 @@ public final class WallpaperBlurCache implements CompositionSink {
     @Override
     public void wantComposition(long key, @Nullable Composer composer) {
         if (key == LayeredGlassFrame.FLAT) composer = null;
+        // At rest: a glide toward this rest stays up until its frame is served (glideFrame).
+        mGliding = false;
         boolean changed = key != mWantKey || composer != mComposer;
         boolean wasHeld = mCompositionHeld;
         mCompositionHeld = false;
@@ -1756,6 +1922,7 @@ public final class WallpaperBlurCache implements CompositionSink {
         mComposed.clear();
         mComposedKeys.clear();
         mStaleComposed.clear();
+        dropGlides();
         supersedeRecuts();
         if (!keepCapture) dropCapture();
         mFrameRect.setEmpty();

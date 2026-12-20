@@ -23,4 +23,11 @@ public interface CompositionSink {
      * is let go, and glass keeps the one on screen only until its re-cut lands.
      */
     void layersChanged();
+
+    /**
+     * Each frame the row moves, after {@link #holdComposition}: the layers stand as {@code now}
+     * says. Glass glides toward the kept frame of the rest they head for, so it lands on it as the
+     * row does.
+     */
+    void glide(long now);
 }

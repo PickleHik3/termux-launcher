@@ -592,6 +592,9 @@ public class LayeredPhotoWallpaperTest {
         @Override public void layersChanged() {
         }
 
+        @Override public void glide(long now) {
+        }
+
         @Override public void wantComposition(long key,
                                               com.termux.app.chrome.WallpaperBlurCache.Composer composer) {
             calls.add("want");
