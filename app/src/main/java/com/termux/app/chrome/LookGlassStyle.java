@@ -110,8 +110,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (mPage != null) return mPage.spec().withOwnOpacity(mOwnOpacity);
         LookGlassSpec own = mHost.spec();
         if (own != null) return own;
-        // The Card-form widgets wear the Widgets element (ADR 0017) on the page being drawn.
-        // Under Trmx the widgets wear HOME_WIDGETS of the Trmx look instead.
+        // The Card-form widgets wear the Trmx look's Home widget glass.
         TermuxAppSharedPreferences preferences = mHost.preferences();
         return SheetLook.widgets(SheetLook.trmxLook(preferences),
             preferences != null && preferences.isUseSystemWallpaperEnabled());

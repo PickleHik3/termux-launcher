@@ -134,8 +134,6 @@ public final class WallpaperFrostPainter {
         mPassGate.add(blurRadiusDp).add(stripRadiusDp).add(capsule).add(lead.ordinal())
             .add(onPlank).add(paneSeams).add(rimCornerPx)
             .add(mSurfaces.statusLookPage()).add(mSurfaces.stackLookPage())
-            .add(java.util.Objects.hashCode(status().refraction()))
-            .add(java.util.Objects.hashCode(dock().refraction()))
             .add(java.util.Objects.hashCode(mSurfaces.fancierGlassLook()))
             .add(mLedger.frostRadiusDp(SurfaceDirtyLedger.FrostRadius.TOP_PANE))
             .add(mLedger.frostRadiusDp(SurfaceDirtyLedger.FrostRadius.OFF_DOCK))
@@ -159,22 +157,21 @@ public final class WallpaperFrostPainter {
             stripIsDockSheet ? SurfaceDirtyLedger.FrostRadius.OFF_DOCK
                 : SurfaceDirtyLedger.FrostRadius.TOP_PANE,
             0f, ChromeEdgeRule.seams(false, ChromeEdgeRule.flushEdges(
-                com.termux.app.place.PlaceLayout.Edge.TOP), ChromeEdgeRule.BOTTOM),
-            stripIsDockSheet ? dock() : status());
+                com.termux.app.place.PlaceLayout.Edge.TOP), ChromeEdgeRule.BOTTOM));
         if (lead == ChromeEdgeRule.TopLead.NONE)
             hide(statusFrost, SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS);
         boolean paneApplied = !onPlank && applyFrost(paneFrost,
             barShown && mainCard != null ? mainCard : barHost, blurRadiusDp,
             SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR, SurfaceDirtyLedger.FrostRadius.TOP_PANE,
             capsule ? mSurfaces.statusBarRimCornerRadiusPx() : 0f,
-            paneSeams, status());
+            paneSeams);
         if (onPlank) hide(paneFrost, SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR);
         boolean sideApplied = paneApplied && barShown && sideFrost != null && sideCard != null
             && sideCard.getVisibility() == View.VISIBLE && applyFrost(sideFrost, sideCard,
                 blurRadiusDp, SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR_SIDE,
                 SurfaceDirtyLedger.FrostRadius.TOP_PANE,
                 capsule ? mSurfaces.statusBarRimCornerRadiusPx() : 0f,
-                paneSeams, status());
+                paneSeams);
         if (!sideApplied && sideFrost != null)
             hide(sideFrost, SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR_SIDE);
         if (statusApplied || paneApplied) mPassGate.landed();
@@ -227,7 +224,7 @@ public final class WallpaperFrostPainter {
         return applyFrost(groundedSlot(frost, "command-palette"), glassOf(frost, null), radiusDp,
             SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true, false);
+            true, false);
     }
 
     /**
@@ -243,7 +240,7 @@ public final class WallpaperFrostPainter {
             mSurfaces.terminalSheetBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true, false);
+            true, false);
     }
 
     /**
@@ -257,7 +254,7 @@ public final class WallpaperFrostPainter {
             mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true, mSurfaces.wallpaperSampleable());
+            true, mSurfaces.wallpaperSampleable());
     }
 
     /** The frosts {@link #groundedSlot} has laid a ground on. */
@@ -310,7 +307,7 @@ public final class WallpaperFrostPainter {
                                      float cornerRadiusPx, int seams) {
         followMoves(frost);
         return applyFrost(groundedSlot(frost, "off-dock-sheet"), glassOf(frost, null),
-            mSurfaces.effectiveDockBlurRadiusDp(), rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams, dock());
+            mSurfaces.effectiveDockBlurRadiusDp(), rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams);
     }
 
     /**
@@ -375,10 +372,9 @@ public final class WallpaperFrostPainter {
     private boolean applyFrost(@NonNull Slot frost, @Nullable View boundsView, int blurRadiusDp,
                                @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
-                               float cornerRadiusPx, int seams,
-                               @NonNull ElementOn glass) {
+                               float cornerRadiusPx, int seams) {
         return applyFrost(frost, boundsView, blurRadiusDp, rectKey, radiusKey, cornerRadiusPx, seams,
-            glass, false, false);
+            false, false);
     }
 
     /**
@@ -394,7 +390,7 @@ public final class WallpaperFrostPainter {
                                @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
                                float cornerRadiusPx, int seams,
-                               @NonNull ElementOn glass, boolean panel, boolean clearAtNoBlur) {
+                               boolean panel, boolean clearAtNoBlur) {
         // The ground over this frost knows how blurred it is: a bare window's glass no less blurred
         // takes its place, a blurrier frost stays (spec bare-window-glass).
         frost.setFrostBlurDp(blurRadiusDp);
@@ -412,7 +408,7 @@ public final class WallpaperFrostPainter {
         Rect targetRect = new Rect(mTmpViewLocation[0], mTmpViewLocation[1],
             mTmpViewLocation[0] + boundsView.getWidth(), mTmpViewLocation[1] + boundsView.getHeight());
         SharedFrameDrawable installed = SharedFrameDrawable.of(frost.drawable());
-        GlassRefraction.Look look = glass.refraction();
+        GlassRefraction.Look look = mSurfaces.fancierGlassLook();
         if (installed != null) refract(installed, look, cornerRadiusPx, seams);
         Bitmap frame = mBlurCache.obtain(blurRadiusDp, wallpaperFrame);
         Rect frameRect = mBlurCache.frameRectRef();
@@ -461,31 +457,6 @@ public final class WallpaperFrostPainter {
         frost.setRefraction(look,
             mSurfaces.context().getResources().getDisplayMetrics().density, cornerRadiusPx, seams);
     }
-
-    /**
-     * The glass element a frost belongs to and the page it is drawn for: its refraction is the
-     * Fancier Glass look with that element's own Depth and Edge where it holds them (ADR 0017).
-     */
-    private final class ElementOn {
-        @Nullable final com.termux.shared.termux.settings.preferences.LookGrid.Element element;
-        final int page;
-
-        ElementOn(@Nullable com.termux.shared.termux.settings.preferences.LookGrid.Element element,
-                  int page) {
-            this.element = element;
-            this.page = page;
-        }
-
-        @Nullable
-        GlassRefraction.Look refraction() {
-            return mSurfaces.fancierGlassLook();
-        }
-    }
-
-    @NonNull private ElementOn status() { return new ElementOn(com.termux.shared.termux.settings.preferences.LookGrid.Element.STATUS, mSurfaces.statusLookPage()); }
-    @NonNull private ElementOn dock() { return new ElementOn(com.termux.shared.termux.settings.preferences.LookGrid.Element.DOCK, mSurfaces.stackLookPage()); }
-    /** The sheets wear Global's glass (the all-glass cell), not an element's own. */
-    @NonNull private ElementOn sheets() { return new ElementOn(null, mSurfaces.stackLookPage()); }
 
     /**
      * The sharp frame the glass's edge shows through the bend
