@@ -47,6 +47,19 @@ final class KittyImageStore {
      */
     static final long MAX_FRAME_BYTES = frameQuotaForThisDevice();
 
+    /** The app's memory step-down on the quota (ADR 0065): 1, or less for a while after a low-memory kill. */
+    private static volatile float sFrameQuotaScale = 1f;
+
+    /** Before any session: the share of {@link #MAX_FRAME_BYTES} this process may hold. */
+    static void setFrameQuotaScale(float scale) {
+        sFrameQuotaScale = Math.max(0.1f, Math.min(1f, scale));
+    }
+
+    /** The frame quota in force: {@link #MAX_FRAME_BYTES} under the app's step-down. */
+    static long frameQuota() {
+        return Math.max(1L, (long) (MAX_FRAME_BYTES * (double) sFrameQuotaScale));
+    }
+
     private static long frameQuotaForThisDevice() {
         long floor = 64L * 1024 * 1024;
         long ceiling = 256L * 1024 * 1024;
@@ -633,7 +646,7 @@ final class KittyImageStore {
      * one frame at a time exist outside this ledger.
      */
     boolean wouldExceedFrameBytes(int byteCount) {
-        return frameBudget.used() + byteCount > MAX_FRAME_BYTES;
+        return frameBudget.used() + byteCount > frameQuota();
     }
 
     boolean wouldExceedFrameLimits(Entry entry, int byteCount) {
@@ -755,6 +768,26 @@ final class KittyImageStore {
         entry.animationDurationMs = entry.rootGapMs;
         notePixelsChanged(entry);
         return freed;
+    }
+
+    /**
+     * Memory pressure: like {@link #dropFrames}, but the frame on screen becomes the still image,
+     * so the animation pauses where it was instead of jumping back to its first frame. Returns
+     * the bytes reclaimed.
+     */
+    int dropFramesKeepingShown(Entry entry) {
+        int shown = entry.currentFrame;
+        if (shown > 0 && shown <= entry.frames.size()) {
+            Frame frame = entry.frames.get(shown - 1);
+            // A frame always has pixels once it is in the list; the guard keeps a root that has.
+            if (frame.bitmap != null || entry.bitmap == null) {
+                // The shown frame's pixels move from the frame quota to the root's.
+                totalBytes += frame.byteCount - entry.byteCount;
+                entry.bitmap = frame.bitmap;
+                entry.byteCount = frame.byteCount;
+            }
+        }
+        return dropFrames(entry);
     }
 
     void addFrame(Entry entry, Bitmap bitmap, int byteCount, int gapMs) {

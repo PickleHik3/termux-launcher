@@ -68,7 +68,10 @@ final class GlassPagePool {
      */
     static synchronized void read(@NonNull Context context) {
         if (sRead) return;
-        sTier = tier(LiveBlurSwitch.totalMem(context), LiveBlurSwitch.lowRam(context));
+        // A memory step-down (ADR 0065) takes the smaller tier until it lapses.
+        boolean steppedDown = com.termux.app.memory.MemoryBudget.of(context).stepDownFactor() < 1f;
+        sTier = steppedDown ? EIGHTH
+            : tier(LiveBlurSwitch.totalMem(context), LiveBlurSwitch.lowRam(context));
         sRead = true;
     }
 

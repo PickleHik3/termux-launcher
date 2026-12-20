@@ -6072,8 +6072,16 @@ public final class TerminalEmulator {
     }
 
     /**
+     * Before any session: the share of the terminal image frame quota this process may hold, below
+     * 1 for a while after the app was killed for low memory (the app's memory budget decides).
+     */
+    public static void setImageFrameQuotaScale(float scale) {
+        KittyImageStore.setFrameQuotaScale(scale);
+    }
+
+    /**
      * Under memory pressure, give up animation and keep the picture: every stored animation drops
-     * its frames and rests on the still image it started from. The placements stay, so no cell goes
+     * its frames and pauses on the frame it shows. The placements stay, so no cell goes
      * blank and no session is lost.
      */
     public void dropKittyAnimationFrames() {
