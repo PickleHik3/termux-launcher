@@ -2504,6 +2504,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.setSearchResults(own, focus);
     }
 
+    /**
+     * The app or folder keyed {@code key} (a catalogue entry's stable id, or {@code folder:} and
+     * its id) is about to be pinned from elsewhere: when the pins next come with it, it grows into
+     * its place on the App deck as the others make room.
+     */
+    public void expectPinArrival(@NonNull String key) {
+        mView.expectArrival(key);
+        if (mTopBar != null) mTopBar.expectArrival(key);
+    }
+
     /** Home's pinned apps or their icons changed. */
     public void refreshPinnedApps() {
         mView.setPinnedApps(pinnedCopies());

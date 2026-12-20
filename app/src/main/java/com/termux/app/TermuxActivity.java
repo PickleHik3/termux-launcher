@@ -13674,6 +13674,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         mSuggestionBarView.setEditDockListener(mSurfaceLongPress::editDock);
+        // The app menu's Pin: the drawer gets out of the dock's way, then the pin grows into it.
+        mSuggestionBarView.setPinLanding((entry, commit) -> {
+            if (mControlBar != null) mControlBar.expectPinArrival(entry.appRef.stableId());
+            com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
+            if (drawer != null) drawer.closeThen(commit);
+            else commit.run();
+        });
         // The app menu's Add to Home, offered while there are Home pages to take the icon.
         mSuggestionBarView.setAddToHomeListener(new SuggestionBarView.AddToHomeListener() {
             @Override public boolean canAddToHome() { return mWidgetPaneController != null; }

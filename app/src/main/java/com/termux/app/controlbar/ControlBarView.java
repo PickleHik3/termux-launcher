@@ -708,6 +708,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private float[] mShiftFrom = new float[0];
     @NonNull private float[] mShiftTo = new float[0];
     @Nullable private ValueAnimator mShiftAnimator;
+    /** A pin put on the deck from the App menu, growing into its slot; see {@link DeckArrival}. */
+    @NonNull private final DeckArrival mArrival = new DeckArrival();
+    @Nullable private ValueAnimator mArrivalAnimator;
+    /** The arrival's frame: each pin's offset (across at 2i, down at 2i+1), the new pin's scale and alpha. */
+    @NonNull private float[] mArrivalOffsets = new float[0];
+    private float mArrivalScale = 1f;
+    private float mArrivalAlpha = 1f;
+    /** How long the arrival waits for a page turn to bring the new pin's page in front, ms. */
+    private long mArrivalDelayMs;
     /** Which end of the deck the carried icon rests at (-1, +1) or 0, and where, in px. */
     private int mEdgeDir;
     private float mEdgeX;
@@ -3298,6 +3307,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void applyPinnedApps(@NonNull List<PinnedApp> apps) {
         // An icon from outside over the deck starts its gap again on the new pins at its next move.
         if (mDrop.active() && mLiftSource < 0) endDrop();
+        // Where the pins stood, read only while a pin is expected: the arrival glides them from there.
+        boolean expecting = mArrival.expecting();
+        List<String> oldKeys = expecting || mArrival.running() ? pinKeys() : java.util.Collections.emptyList();
+        float[] oldXY = expecting ? pinPlaces() : new float[0];
+        int[] oldPage = expecting ? pinPages() : new int[0];
         mPinned = new ArrayList<>(apps);
         mPinCount = 0;
         while (mPinCount < mPinned.size() && !mPinned.get(mPinCount).mostUsed) mPinCount++;
@@ -3307,7 +3321,144 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         askBead();
         mDeckDrawer.invalidateContent();
         place();
+        // The same pins again (new art, a badge) leave an arrival running; any other hand ends it.
+        if (mArrival.running() && !oldKeys.equals(pinKeys())) {
+            if (mArrivalAnimator != null) mArrivalAnimator.cancel();
+            endArrival();
+        }
+        if (expecting) {
+            List<String> newKeys = pinKeys();
+            int at = mArrival.arrived(oldKeys, newKeys, mPinCount, android.os.SystemClock.uptimeMillis());
+            if (at >= 0) startArrival(at, oldKeys, oldXY, oldPage, newKeys);
+        }
         invalidate();
+    }
+
+    /**
+     * The pin keyed {@code key} (its catalogue entry's stable id, or a folder's) is about to be put
+     * on the deck from elsewhere: when it comes, it grows into its slot and the others make room.
+     */
+    void expectArrival(@NonNull String key) {
+        mArrival.expect(key, android.os.SystemClock.uptimeMillis());
+    }
+
+    /** The pins' keys, in order, the Most-used page's apps left out. */
+    @NonNull
+    private List<String> pinKeys() {
+        List<String> keys = new ArrayList<>(mPinCount);
+        for (int i = 0; i < mPinCount && i < mPinned.size(); i++) keys.add(DeckArrival.keyOf(mPinned.get(i)));
+        return keys;
+    }
+
+    /**
+     * Each pin's icon centre in the deck's strip as last placed, across then down; zeros with no
+     * deck. The centre, not the slot's left: with the even spread a new pin narrows every slot.
+     */
+    @NonNull
+    private float[] pinPlaces() {
+        float[] xy = new float[2 * mPinCount];
+        if (!mDeckShown) return xy;
+        for (int i = 0; i < mPinCount; i++) {
+            int slot = mDeck.slotOf(i);
+            xy[2 * i] = mDeck.pageOf(i) * mDeck.pageWidth() + mDeck.slotLeft(slot) + mDeck.targetPx / 2f;
+            xy[2 * i + 1] = mDeck.slotCentreY(slot);
+        }
+        return xy;
+    }
+
+    /** Each pin's page as last placed. */
+    @NonNull
+    private int[] pinPages() {
+        int[] pages = new int[mPinCount];
+        if (!mDeckShown) return pages;
+        for (int i = 0; i < mPinCount; i++) pages[i] = mDeck.pageOf(i);
+        return pages;
+    }
+
+    /**
+     * Pin {@code at} has just been put on the deck: its page comes in front if it is not, then it
+     * grows into its slot while the pins already there glide to theirs. With reduced motion or
+     * animations off it fades in and the others stand at once; with no deck shown it just stands.
+     */
+    private void startArrival(int at, @NonNull List<String> oldKeys, @NonNull float[] oldXY,
+                              @NonNull int[] oldPage, @NonNull List<String> newKeys) {
+        if (!mDeckShown || mDrop.active() || !isAttachedToWindow()) return;
+        Context context = getContext();
+        if (!ValueAnimator.areAnimatorsEnabled() || com.termux.app.AnimationSpeed.isOff(context)) return;
+        boolean grows = !ReducedMotion.isEnabled(context);
+        mArrival.begin(at, oldKeys, oldXY, oldPage, newKeys, pinPlaces(), pinPages(), mPinCount, grows);
+        int page = mDeck.pageOf(at);
+        mArrivalDelayMs = 0L;
+        if (page != mAppPage) {
+            setAppPage(page, true);
+            if (grows) mArrivalDelayMs = AppDeckLayout.PAGE_SETTLE_MS;
+        }
+        if (mArrivalOffsets.length < 2 * mPinCount) mArrivalOffsets = new float[2 * mPinCount];
+        ValueAnimator animator = mArrivalAnimator;
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setInterpolator(null);
+            animator.addUpdateListener(a -> {
+                arrivalFrame(a.getCurrentPlayTime() - mArrivalDelayMs);
+                invalidate();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator a) {
+                    endArrival();
+                }
+            });
+            mArrivalAnimator = animator;
+        }
+        animator.cancel();
+        animator.setDuration(mArrivalDelayMs + Math.max(DeckArrival.GROW_MS, DeckArrival.GLIDE_MS));
+        arrivalFrame(-mArrivalDelayMs);
+        animator.start();
+    }
+
+    /** The arrival's frame {@code elapsedMs} in (negative while a page turn brings it in front). */
+    private void arrivalFrame(long elapsedMs) {
+        if (!mArrival.running()) return;
+        // A carry over the deck owns the pins' places from its first move.
+        if (mDrop.active()) {
+            endArrival();
+            return;
+        }
+        long t = Math.max(0L, elapsedMs);
+        int n = Math.min(mArrival.count(), mArrivalOffsets.length / 2);
+        for (int i = 0; i < n; i++) {
+            mArrivalOffsets[2 * i] = mArrival.offset(i, false, t, mEase);
+            mArrivalOffsets[2 * i + 1] = mArrival.offset(i, true, t, mEase);
+        }
+        mArrivalScale = mArrival.scale(t);
+        mArrivalAlpha = elapsedMs < 0L ? 0f : mArrival.alpha(t);
+        mDeckDrawer.setArrival(mArrivalOffsets, n, mArrival.arriving(), mArrivalScale, mArrivalAlpha);
+    }
+
+    /** The arrival ended, or a carry or a new hand of pins took over: every pin stands at rest. */
+    private void endArrival() {
+        if (!mArrival.running()) return;
+        mArrival.end();
+        mDeckDrawer.setArrival(null, 0, -1, 1f, 1f);
+        invalidate();
+    }
+
+    /** Pin {@code index}'s arrival scale now (1 at rest), for tests. */
+    float arrivalScale(int index) {
+        return mArrival.running() && index == mArrival.arriving() ? mArrivalScale : 1f;
+    }
+
+    /** Pin {@code index}'s arrival offset across now, in px, for tests. */
+    float arrivalOffset(int index) {
+        return mArrival.running() && 2 * index < mArrivalOffsets.length ? mArrivalOffsets[2 * index] : 0f;
+    }
+
+    /** Runs the arrival to the frame {@code elapsedMs} in, for tests. */
+    void arrivalAt(long elapsedMs) {
+        arrivalFrame(elapsedMs - mArrivalDelayMs);
+        if (DeckArrival.done(elapsedMs - mArrivalDelayMs)) {
+            if (mArrivalAnimator != null) mArrivalAnimator.cancel();
+            endArrival();
+        }
     }
 
     /**
@@ -5892,6 +6043,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     protected void onDetachedFromWindow() {
         if (mTopSpot != null) mTopSpot.detached();
+        if (mArrivalAnimator != null) mArrivalAnimator.cancel();
+        endArrival();
         landMorph();
         removeCallbacks(mHold);
         removeCallbacks(mMediaTick);
