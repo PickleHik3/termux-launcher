@@ -229,6 +229,35 @@ public class WorkspaceGroundTest {
         assertEquals("outside a rounded corner it is tinted", 0xCC, alphaAt(drawn, 55, 55));
     }
 
+    /**
+     * Part way through a fade a bare window's glass is drawn over the whole cover, so every hole
+     * meets it, chrome cards beside the stack too: past the GPU's own clips they are erased from
+     * its layer, and still none of the glass shows in a window.
+     */
+    @Test
+    public void aFadingBareGlassKeepsOutOfManyHoles() {
+        Attached screen = new Attached();
+        // Two windows in the stack (0..160), three chrome cards below it.
+        screen.strip.setStackHoles(into -> {
+            into[0] = 5f; into[1] = 5f; into[2] = 45f; into[3] = 150f; into[4] = 6f;
+            into[5] = 55f; into[6] = 5f; into[7] = 95f; into[8] = 150f; into[9] = 6f;
+            return 2;
+        });
+        for (int i = 0; i < 3; i++) screen.strip.setChromeCard(screen.add(5 + i * 32, 170, 28, 20), 4f, true);
+        screen.strip.setStackGround(0);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setBareGlassAlpha(128);
+        screen.strip.followHoles();
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("none in the first window", 0, alphaAt(drawn, 25, 80));
+        assertEquals("none in the second", 0, alphaAt(drawn, 75, 80));
+        assertTrue("half of it between them (" + alphaAt(drawn, 50, 80) + ")",
+            Math.abs(alphaAt(drawn, 50, 80) - 128) <= 2);
+    }
+
     @Test
     public void overlappingWindowsAreOneHole() {
         strip.setStackHoles(into -> {

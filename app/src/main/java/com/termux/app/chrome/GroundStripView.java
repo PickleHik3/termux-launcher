@@ -1024,7 +1024,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         int save = canvas.save();
         canvas.clipRect(coverLeft, coverTop, coverRight, coverBottom);
-        if (holes && mHoleCount > 0) clipOutHoles(canvas);
+        // This draw meets every hole, chrome cards outside the stack too: past the GPU's own
+        // clips the holes are erased from the layer instead ({@link #MAX_CLIPPED_HOLES}).
+        boolean erase = holes && mHoleCount > MAX_CLIPPED_HOLES;
+        if (holes && mHoleCount > 0 && !erase) clipOutHoles(canvas);
+        if (erase) tintPath();
         // The parts' alphas first, nothing where no part stands; then the glass, kept only there.
         canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, null);
         if (outside > 0) {
@@ -1041,8 +1045,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             if (mStackSideways) maskRect(canvas, sx0 + from, sy0, sx0 + to, sy1, a);
             else maskRect(canvas, sx0, sy0 + from, sx1, sy0 + to, a);
         }
-        canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, mGlassInPaint);
+        int glassLayer = canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, mGlassInPaint);
         drawGlass(canvas);
+        canvas.restoreToCount(glassLayer);
+        if (erase) {
+            for (int i = 0; i < mHoleCount; i++) canvas.drawPath(mHolePaths[i], mErasePaint);
+        }
         canvas.restoreToCount(save);
     }
 
