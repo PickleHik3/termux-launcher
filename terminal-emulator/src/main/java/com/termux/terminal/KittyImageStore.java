@@ -770,6 +770,26 @@ final class KittyImageStore {
         return freed;
     }
 
+    /**
+     * Memory pressure: like {@link #dropFrames}, but the frame on screen becomes the still image,
+     * so the animation pauses where it was instead of jumping back to its first frame. Returns
+     * the bytes reclaimed.
+     */
+    int dropFramesKeepingShown(Entry entry) {
+        int shown = entry.currentFrame;
+        if (shown > 0 && shown <= entry.frames.size()) {
+            Frame frame = entry.frames.get(shown - 1);
+            // A frame always has pixels once it is in the list; the guard keeps a root that has.
+            if (frame.bitmap != null || entry.bitmap == null) {
+                // The shown frame's pixels move from the frame quota to the root's.
+                totalBytes += frame.byteCount - entry.byteCount;
+                entry.bitmap = frame.bitmap;
+                entry.byteCount = frame.byteCount;
+            }
+        }
+        return dropFrames(entry);
+    }
+
     void addFrame(Entry entry, Bitmap bitmap, int byteCount, int gapMs) {
         gapMs = Math.max(0, gapMs);
         entry.frames.add(new Frame(bitmap, gapMs, byteCount));
