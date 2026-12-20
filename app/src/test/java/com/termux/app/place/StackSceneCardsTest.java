@@ -26,7 +26,6 @@ public class StackSceneCardsTest {
     private static final Box TERMINAL_CARD = new Box(21f, 2200f, 1059f, 2298f);
     private static final int HOST = StackView.HOST.ordinal();
     private static final int T_HOST = StackView.TERMINAL_HOST.ordinal();
-    private static final int KEYS = StackView.KEYS_CARD.ordinal();
     private static final int HOME = Side.HOME.ordinal();
     private static final int TERMINAL = Side.TERMINAL.ordinal();
 
@@ -74,7 +73,7 @@ public class StackSceneCardsTest {
     }
 
     @Test public void theEndsOfACrossingAreEachEndsRestSoTheLandingWritesNothing() {
-        for (StackView terminalView : new StackView[] {StackView.TERMINAL_HOST, StackView.KEYS_CARD}) {
+        for (StackView terminalView : new StackView[] {StackView.TERMINAL_HOST}) {
             StackEnd home = apartEnd(PageRef.HOME, terminalView);
             StackEnd terminal = apartEnd(PageRef.TERMINAL, terminalView);
             StackScene.Frame rest = new StackScene.Frame();
@@ -98,12 +97,12 @@ public class StackSceneCardsTest {
     }
 
     @Test public void theTerminalsCardRidesTheRowsAndHomesTheHostsSink() {
-        StackEnd home = apartEnd(PageRef.HOME, StackView.KEYS_CARD);
-        StackEnd terminal = apartEnd(PageRef.TERMINAL, StackView.KEYS_CARD);
+        StackEnd home = apartEnd(PageRef.HOME, StackView.TERMINAL_HOST);
+        StackEnd terminal = apartEnd(PageRef.TERMINAL, StackView.TERMINAL_HOST);
         mMotion.layerSink(10f, 10f, 4f, 4f);
         at(home, terminal, 0.5f);
         assertEquals(4f + DROP, mFrame.cardTy[HOST], 0f);
-        assertEquals(10f - LIFT, mFrame.cardTy[KEYS], 0f);
+        assertEquals(10f - LIFT, mFrame.cardTy[T_HOST], 0f);
     }
 
     @Test public void homesCardStandsTheKeyboardsCoverTheTerminalsNone() {
@@ -140,12 +139,12 @@ public class StackSceneCardsTest {
     }
 
     @Test public void theSlabIsTheNearerEndsDockCard() {
-        StackEnd home = apartEnd(PageRef.HOME, StackView.KEYS_CARD);
-        StackEnd terminal = apartEnd(PageRef.TERMINAL, StackView.KEYS_CARD);
+        StackEnd home = apartEnd(PageRef.HOME, StackView.TERMINAL_HOST);
+        StackEnd terminal = apartEnd(PageRef.TERMINAL, StackView.TERMINAL_HOST);
         at(home, terminal, 0.25f);
         assertEquals(HOST, mFrame.slabView);
         at(home, terminal, 0.75f);
-        assertEquals(KEYS, mFrame.slabView);
+        assertEquals(T_HOST, mFrame.slabView);
         StackEnd bare = new StackEnd(PageRef.TERMINAL);
         at(bare, bare, 0f);
         assertEquals(StackEnd.NO_CARD, mFrame.slabView);
@@ -168,7 +167,6 @@ public class StackSceneCardsTest {
         }
         assertEquals(HOME, StackEnd.sideOf(StackView.HOST, true));
         assertEquals(TERMINAL, StackEnd.sideOf(StackView.TERMINAL_HOST, true));
-        assertEquals(TERMINAL, StackEnd.sideOf(StackView.KEYS_CARD, true));
         assertEquals(StackEnd.STACK_SIDE, StackEnd.sideOf(StackView.HOST, false));
         // #307 round 3: the keyboard and the A-Z bar off the dock are one card per side.
         assertEquals(HOME, StackEnd.sideOf(StackView.KEYBOARD_COLUMN, true));

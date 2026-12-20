@@ -19,15 +19,14 @@ import com.termux.app.statusbar.StatusBarEdgeGeometry;
 import com.termux.app.wall.PageRef;
 
 /**
- * The two Floating cards at rest (ADR 0032, #302): while Home's dock card and the Terminal's
- * extra-keys card stand apart ({@link com.termux.app.place.SideCards}), Home's card stays on the
- * glass host, laid out at Home's rest, and the Terminal's card is {@link KeysCardLayout} inside
- * its row host. Both are laid out once per rest from one {@link RestCards} answer, so no landing
+ * The two cards at rest (ADR 0032, #302, #304): while Home's dock card and the Terminal's card
+ * stand apart ({@link com.termux.app.place.SideCards}), Home's card stays on the glass host, laid
+ * out at Home's rest, and the Terminal's card is its own back host. Both are laid out once per rest from one {@link RestCards} answer, so no landing
  * and no crossing lays either out again, and a start on either page needs no visit to the other.
  *
  * <p>The seam between the activity and that answer: the activity fills {@link Host} with raw
  * numbers and views and calls {@link #update} from its geometry pass at rest; this class builds
- * the two rests, reads the answer, writes the keys card and the host's bounds (compare before
+ * the two rests, reads the answer, writes the Terminal's host and the glass host's bounds (compare before
  * write), and hands the stack's container margin and the renderer's side numbers back. Nothing
  * here runs while a crossing is live: the activity calls {@link #update} at rest only.
  */
@@ -50,8 +49,7 @@ public final class SideCardsController {
         /** The screen's width, height and density; the window is edge to edge. */
         @NonNull android.util.DisplayMetrics displayMetrics();
         /**
-         * A row's band as the activity measures it on {@code layout}: the extra-keys row's
-         * height ({@link com.termux.app.place.Element#EXTRA_KEYS}), or the A–Z bar's thickness
+         * A row's band as the activity measures it on {@code layout}: the A–Z bar's thickness
          * off the dock ({@link com.termux.app.place.Element#AZ}: its edge host's height on the
          * top, width on a side, the one measure the shape model reads; 0 where the bar is on the
          * dock, a tab, hidden or not laid out yet). 0 for any other element.
@@ -101,18 +99,12 @@ public final class SideCardsController {
     private int mHostHeightPx;
     /** From the container's bottom edge up to the host's bottom edge, screen px. */
     private int mHostAboveContainerBottomPx;
-    private boolean mKeysCardOn;
-    private int mKeysCardLeftPx;
-    private int mKeysCardRightPx;
-    private int mKeysCardHeightPx;
-    private float mKeysCardRadiusPx;
     private boolean mAnswered;
     /** What the glass host wears at Home's rest while the cards stand apart; null otherwise. */
     @Nullable private RestCards.HostLook mHostLook;
     private int mHostLookRevision;
     /** Where the host is drawn at Home's rest, screen px; the host's even-out is measured under it. */
     @Nullable private Box mHostRestRect;
-    @Nullable private Box mKeysCardRestRect;
 
     public SideCardsController(@NonNull Host host) {
         mHost = host;
@@ -147,12 +139,6 @@ public final class SideCardsController {
     @Nullable
     public Box hostRestRect() {
         return mHostRestRect;
-    }
-
-    /** Where the Terminal's extra-keys card is drawn at its rest while apart; null otherwise. */
-    @Nullable
-    public Box keysCardRestRect() {
-        return mKeysCardRestRect;
     }
 
     @Nullable private RestCards.Card mHomeDockCard;
@@ -222,7 +208,7 @@ public final class SideCardsController {
 
     /**
      * One rest: works the answer out from {@code frontPass} (the pass the activity just laid the
-     * front side out with) and the other side's rest, lays out the keys card, and hands the
+     * front side out with) and the other side's rest, and hands the
      * renderer its numbers. Called at rest only: a live crossing lays nothing out.
      *
      * @return whether the host's bounds, the container's margin or the apart state moved
@@ -281,7 +267,6 @@ public final class SideCardsController {
         mHostAboveContainerBottomPx = above;
 
         mTerminalLiftPx = apart ? answer.terminalSideLiftPx() : 0;
-        applyKeysCard(answer);
         moved |= applyTerminalHost(answer, margin);
         moved |= applyFoot(answer, margin);
         boolean frontHome = answer != null && answer.page().isHome();
@@ -311,32 +296,6 @@ public final class SideCardsController {
         if (a == b) return true;
         if (a == null || b == null) return false;
         return a.floats == b.floats && a.foot == b.foot && a.keyboardUp == b.keyboardUp;
-    }
-
-    /** The Terminal's card in its row host: from the answer when the cards stand apart, gone otherwise. */
-    private void applyKeysCard(@Nullable RestCards answer) {
-        View view = mHost.view(R.id.extra_keys_card);
-        if (!(view instanceof KeysCardLayout)) return;
-        KeysCardLayout card = (KeysCardLayout) view;
-        Box box = answer != null && answer.apart()
-            ? answer.laidOut(RestCards.StackView.KEYS_CARD) : null;
-        RestCards.Card cardAnswer = box == null ? null
-            : answer.cardOn(RestCards.StackView.KEYS_CARD);
-        if (box == null || cardAnswer == null) {
-            mKeysCardOn = false;
-            mKeysCardRestRect = null;
-            if (card.getVisibility() != View.GONE) card.setVisibility(View.GONE);
-            return;
-        }
-        mKeysCardOn = true;
-        mKeysCardRestRect = cardAnswer.box;
-        mKeysCardLeftPx = Math.round(box.left);
-        mKeysCardRightPx = Math.round(mHost.displayMetrics().widthPixels - box.right);
-        mKeysCardHeightPx = Math.round(box.height());
-        mKeysCardRadiusPx = cardAnswer.corners.topLeft;
-        card.setBounds(mKeysCardLeftPx, mKeysCardRightPx, mKeysCardHeightPx);
-        card.setCornerRadiusPx(mKeysCardRadiusPx);
-        if (card.getVisibility() != View.VISIBLE) card.setVisibility(View.VISIBLE);
     }
 
     /**
@@ -502,11 +461,6 @@ public final class SideCardsController {
         return mTerminalHostFootPx;
     }
 
-    /** Whether the keys card stands now (the last rest). */
-    public boolean keysCardOn() {
-        return mKeysCardOn;
-    }
-
     // ---- The rests ---------------------------------------------------------------------------
 
     /** The other side's own rest's answer, worked out beside the front's ({@link #answerOf}). */
@@ -538,9 +492,6 @@ public final class SideCardsController {
         PageKind kind = page.isHome() ? PageKind.HOME : PageKind.TERMINAL;
         StackLayout.Input in = new StackLayout.Input(mHost.dockSnapshot(layout, kind));
         in.toolbarShown = PlaceChromePolicy.dockShown(layout);
-        in.extraKeysRowEnabled = PlaceChromePolicy.extraKeysRowShown(layout);
-        in.toolbarHeightPx = in.extraKeysRowEnabled
-            ? mHost.measuredBandPx(com.termux.app.place.Element.EXTRA_KEYS, layout) : 0;
         // The other side's own keyboard, not the front's: toggling the Terminal's keyboard leaves
         // Home's parked rest where it was, and each side is laid out at the rest it lands at.
         int keyboard = mHost.restKeyboardPx(page);
@@ -562,9 +513,7 @@ public final class SideCardsController {
         android.util.DisplayMetrics metrics = mHost.displayMetrics();
         float density = metrics.density;
         RestCards.Rest rest = new RestCards.Rest(pass, page, metrics.widthPixels,
-            metrics.heightPixels, density,
-            mHost.measuredBandPx(com.termux.app.place.Element.EXTRA_KEYS, pass.dock.arrangement),
-            mHost.measuredKeyboardPx(),
+            metrics.heightPixels, density, mHost.measuredKeyboardPx(),
             StatusBarEdgeGeometry.thicknessPx(Edge.TOP, false, false, density),
             StatusBarEdgeGeometry.thicknessPx(Edge.TOP, true, false, density));
         rest.keptBandPx = mHost.keptBandPx();

@@ -36,20 +36,19 @@ public class KeyboardCardShapeTest {
     private static final float SCREEN = 28f;
 
     private static final ChromeShapeModel.Thickness THICKNESS =
-        ChromeShapeModel.Thickness.of(40f, 50f, 60f, 70f, 30f, 24f, 50f, 45f, 200f);
+        ChromeShapeModel.Thickness.of(40f, 50f, 60f, 70f, 30f, 24f, 200f);
 
-    private static PlaceLayout layout(Slot status, Slot apps, Slot az, Slot keys) {
+    private static PlaceLayout layout(Slot status, Slot apps, Slot az) {
         EnumMap<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, status);
         slots.put(Element.APPS, apps);
         slots.put(Element.AZ, az);
-        slots.put(Element.EXTRA_KEYS, keys);
         return new PlaceLayout(slots, KeyboardMode.RESIZE, KeyboardForm.DOCKED, true, 4, 6);
     }
 
     private static PlaceLayout bottomStack() {
         return layout(Slot.on(Edge.TOP, Element.STATUS), Slot.on(Edge.BOTTOM, Element.APPS),
-            Slot.on(Edge.BOTTOM, Element.AZ), Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
+            Slot.on(Edge.BOTTOM, Element.AZ));
     }
 
     private static ChromeShape shape(PlaceLayout layout, LayoutStyle style) {
@@ -74,7 +73,7 @@ public class KeyboardCardShapeTest {
         ChromeShape.Card card = shape.cardOf(keyboard);
         assertFalse("its own card, not a slice of the Docked frame", card.frame);
         assertEquals("not the dock's card", 1, card.members.size());
-        ChromeShape.Card dockCard = shape.cardOf(shape.piece(PieceId.EXTRA_KEYS));
+        ChromeShape.Card dockCard = shape.cardOf(shape.piece(PieceId.AZ));
         assertFalse(dockCard == card);
         assertEquals("a rim all round", ChromeEdgeRule.ALL,
             LiveChromeShape.rimEdges(shape, Collections.singletonList(PieceId.KEYBOARD)));

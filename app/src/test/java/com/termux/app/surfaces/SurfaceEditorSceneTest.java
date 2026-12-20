@@ -17,7 +17,7 @@ import org.junit.Test;
 public class SurfaceEditorSceneTest {
 
     private static PlaceLayout layout(Edge edge, RowPlacement apps, RowPlacement keys) {
-        return new PlaceLayout(edge, apps, false, Edge.BOTTOM, keys, KeyboardMode.RESIZE,
+        return new PlaceLayout(edge, apps, false, Edge.BOTTOM, KeyboardMode.RESIZE,
             KeyboardForm.DOCKED, 4, 4);
     }
 
@@ -62,15 +62,6 @@ public class SurfaceEditorSceneTest {
         assertFalse(scene.offersSurface(SurfaceSlot.DOCK));
         assertTrue(scene.offersSurface(SurfaceSlot.STATUS));
         assertTrue(scene.offersSurface(SurfaceSlot.CANVAS));
-    }
-
-    /** The extra keys on the dock with the apps in a rail: the dock is a surface again. */
-    @Test
-    public void aDockCarryingOnlyTheExtraKeysIsStillADock() {
-        SurfaceEditorScene scene = SurfaceEditorScene.of(
-            layout(Edge.LEFT, RowPlacement.LEFT, RowPlacement.BOTTOM), false, true);
-
-        assertTrue(scene.offersSurface(SurfaceSlot.DOCK));
     }
 
     @Test

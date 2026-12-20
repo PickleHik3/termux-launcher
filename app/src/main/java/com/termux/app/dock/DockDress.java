@@ -491,7 +491,7 @@ final class DockDress {
     void onDockRowsChanged(@NonNull com.termux.app.dock.DockRows.Shown shown) {
         SuggestionBarView bar = mHost.dockRow();
         // A drag on the pinned apps ends while its source is still attached and visible. The
-        // letters' and the extra keys' rows are deliberately not part of this decision.
+        // letters' row is deliberately not part of this decision.
         if (!shown.apps && bar != null) bar.cancelActiveDockDrag();
         // Back on the dock, the row's ticks say again whether anything shows in their band.
         if (shown.pageBand == com.termux.app.dock.DockRows.PageBand.TICKS && bar != null)

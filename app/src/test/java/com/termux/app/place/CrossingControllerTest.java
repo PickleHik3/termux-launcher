@@ -72,16 +72,16 @@ public class CrossingControllerTest {
 
     /** A window with the pinned apps and the extra keys along the bottom. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** Home: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     /** Another Home page's layout: the A-Z index along the bottom as well. */
     private static final PlaceLayout HOME_AZ = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        true, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        true, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     private static ResolvedArrangement home(PlaceLayout layout, PageRef page, LayoutVariant v) {
@@ -109,7 +109,7 @@ public class CrossingControllerTest {
             return variant == LayoutVariant.HOME;
         }
         @Override public boolean shows(@NonNull PageKind kind, @NonNull Element element) {
-            return kind != PageKind.HOME || element != Element.EXTRA_KEYS;
+            return true;
         }
         @NonNull @Override public WallShape shape() { return SHAPE; }
     }
@@ -386,7 +386,7 @@ public class CrossingControllerTest {
 
     /** The two ends' dock rows, in px, of the rest the row is dressed to. */
     private int restRowsPx(DockLayout rest) {
-        return rest.combinedHeight(0, false);
+        return rest.combinedHeight();
     }
 
     private void goTo(PageKind page) {

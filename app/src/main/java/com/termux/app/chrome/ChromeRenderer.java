@@ -52,8 +52,8 @@ public final class ChromeRenderer {
         @Nullable TermuxAppSharedPreferences preferences();
 
         /**
-         * The half of the wall whose look values the stack (the dock, its sheets and bands, the
-         * extra keys and the keyboard) wears now (ADR 0013): the half whose rows it stands.
+         * The half of the wall whose look values the stack (the dock, its sheets and bands and
+         * the keyboard) wears now (ADR 0013): the half whose rows it stands.
          */
         @NonNull
         default int stackLookPage() {

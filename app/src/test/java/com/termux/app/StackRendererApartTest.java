@@ -1,7 +1,6 @@
 package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
@@ -29,7 +28,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * The stack's writer while Home's card and the Terminal's extra-keys card stand apart (SideCards):
+ * The stack's writer while Home's card and the Terminal's card stand apart (SideCards):
  * the glass host is Home's card alone, so it takes no shift, slides with Home's lane, and stands
  * Home's drop lower with Home's other layers and lane rows; the plank tilts the Terminal's card
  * while the Terminal is in front. Not apart, every one of those is as it was.
@@ -48,39 +47,34 @@ public class StackRendererApartTest {
     private View mHost;
     private View mUnderlay;
     private View mHomeRow;
-    private View mKeysRow;
-    private View mSharedRow;
-    private View mKeysCard;
+    private View mTerminalRow;
+    private View mTerminalHost;
 
     @Before public void setUp() {
         Context context = RuntimeEnvironment.getApplication();
         FrameLayout container = new FrameLayout(context);
         EdgeStackView rowStack = new EdgeStackView(context);
         rowStack.setEdge(Edge.BOTTOM);
-        mSharedRow = new FrameLayout(context);
         mHomeRow = new FrameLayout(context);
-        mKeysRow = new FrameLayout(context);
-        mSharedRow.setId(SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST));
+        mTerminalRow = new FrameLayout(context);
         mHomeRow.setId(SideRowViews.id(Element.AZ, SideRowViews.Part.BOTTOM_HOST));
-        mKeysRow.setId(SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST));
-        rowStack.addView(mSharedRow);
+        mTerminalRow.setId(SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST));
         rowStack.addView(mHomeRow);
-        rowStack.addView(mKeysRow);
+        rowStack.addView(mTerminalRow);
         rowStack.setLane(mHomeRow, StackLanes.HOME);
-        rowStack.setLane(mKeysRow, StackLanes.TERMINAL);
+        rowStack.setLane(mTerminalRow, StackLanes.TERMINAL);
         container.addView(rowStack);
         container.layout(0, 0, WIDTH, 600);
         mHost = new FrameLayout(context);
         mUnderlay = new FrameLayout(context);
-        mKeysCard = new FrameLayout(context);
+        mTerminalHost = new FrameLayout(context);
         mViews.put(R.id.accessory_stack_container, container);
         mViews.put(R.id.accessory_row_stack, rowStack);
         mViews.put(R.id.accessory_surface_host, mHost);
         mViews.put(R.id.apps_bar_az_fx_underlay, mUnderlay);
-        mViews.put(R.id.extra_keys_card, mKeysCard);
-        mViews.put(mSharedRow.getId(), mSharedRow);
+        mViews.put(R.id.terminal_dock_host, mTerminalHost);
         mViews.put(mHomeRow.getId(), mHomeRow);
-        mViews.put(mKeysRow.getId(), mKeysRow);
+        mViews.put(mTerminalRow.getId(), mTerminalRow);
         mRenderer = new StackRenderer(new StackRenderer.Views() {
             @Nullable @Override public View view(int id) { return mViews.get(id); }
             @Override public int keyboardDesiredHeightPx() { return 0; }
@@ -92,13 +86,10 @@ public class StackRendererApartTest {
 
     /**
      * Docked (#304): the Terminal's own host rides the Terminal's lane, the rows' layer, the
-     * Terminal side's slide and its lift, exactly where the extra-keys row host is drawn, at both
-     * rests and across a crossing; Home's host keeps Home's slide.
+     * Terminal side's slide and its lift, exactly where the Terminal's lane rows are drawn, at
+     * both rests and across a crossing; Home's host keeps Home's slide.
      */
     @Test public void dockedTheTerminalsHostRidesTheTerminalsLane() {
-        View terminalHost = new FrameLayout(RuntimeEnvironment.getApplication());
-        mViews.put(R.id.terminal_dock_host, terminalHost);
-        mKeysCard.setVisibility(View.GONE);
         View rows = mViews.get(R.id.accessory_row_stack);
         for (boolean frontHome : new boolean[] {true, false}) {
             mFrontHome = frontHome;
@@ -106,42 +97,41 @@ public class StackRendererApartTest {
             mRenderer.setSidesApart(true, DROP, 21);
             mRenderer.apply();
             String at = frontHome ? "Home's rest" : "the Terminal's rest";
-            assertEquals(at, mKeysRow.getTranslationX(), terminalHost.getTranslationX(), 0f);
-            assertEquals(at, rows.getTranslationY() + mKeysRow.getTranslationY(),
-                terminalHost.getTranslationY(), 0f);
-            assertEquals(at, frontHome ? WIDTH : 0f, terminalHost.getTranslationX(), 0f);
+            assertEquals(at, mTerminalRow.getTranslationX(), mTerminalHost.getTranslationX(), 0f);
+            assertEquals(at, rows.getTranslationY() + mTerminalRow.getTranslationY(),
+                mTerminalHost.getTranslationY(), 0f);
+            assertEquals(at, frontHome ? WIDTH : 0f, mTerminalHost.getTranslationX(), 0f);
             assertEquals(at, !frontHome, mRenderer.terminalHostStands());
-            assertFalse(at, mRenderer.keysCardStands());
         }
         mFrontHome = true;
         mRenderer.apply();
         mRenderer.setEnds(true, false, 0.25f);
-        assertEquals(mKeysRow.getTranslationX(), terminalHost.getTranslationX(), 0.01f);
-        assertEquals(0.75f * WIDTH, terminalHost.getTranslationX(), 0.01f);
+        assertEquals(mTerminalRow.getTranslationX(), mTerminalHost.getTranslationX(), 0.01f);
+        assertEquals(0.75f * WIDTH, mTerminalHost.getTranslationX(), 0.01f);
         assertEquals(-0.25f * WIDTH, mHost.getTranslationX(), 0.01f);
     }
 
     /**
-     * The extra-keys card's glass samples where the card is drawn (ADR 0032 section 5): the
+     * The Terminal's card's glass samples where the card is drawn (ADR 0032 section 5): the
      * scene's pose of it is the rows' layer, its lane's slide and the Terminal's lift, the
      * translations its ancestors carry, at both rests and across a crossing.
      */
-    @Test public void theKeysCardsPoseIsWhereItsLaneDrawsIt() {
+    @Test public void theTerminalsCardsPoseIsWhereItsLaneDrawsIt() {
         View rows = mViews.get(R.id.accessory_row_stack);
         mFrontHome = true;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP, 21);
         mRenderer.apply();
         for (float p : new float[] {0f, 0.25f, 0.75f, 1f}) {
             mRenderer.setEnds(true, false, p);
             String at = "p=" + p;
-            assertEquals(at, mKeysRow.getTranslationX() + mKeysCard.getTranslationX(),
-                mRenderer.cardDrawnX(RestCards.StackView.KEYS_CARD), 0.01f);
-            assertEquals(at, rows.getTranslationY() + mKeysRow.getTranslationY(),
-                mRenderer.cardDrawnY(RestCards.StackView.KEYS_CARD), 0.01f);
+            assertEquals(at, mTerminalRow.getTranslationX(),
+                mRenderer.cardDrawnX(RestCards.StackView.TERMINAL_HOST), 0.01f);
+            assertEquals(at, rows.getTranslationY() + mTerminalRow.getTranslationY(),
+                mRenderer.cardDrawnY(RestCards.StackView.TERMINAL_HOST), 0.01f);
         }
-        assertEquals(0f, mRenderer.cardDrawnX(RestCards.StackView.KEYS_CARD), 0f);
-        assertEquals(-21f, mRenderer.cardDrawnY(RestCards.StackView.KEYS_CARD), 0f);
+        assertEquals(0f, mRenderer.cardDrawnX(RestCards.StackView.TERMINAL_HOST), 0f);
+        assertEquals(-21f, mRenderer.cardDrawnY(RestCards.StackView.TERMINAL_HOST), 0f);
     }
 
     /**
@@ -158,7 +148,7 @@ public class StackRendererApartTest {
         mViews.put(R.id.accessory_under_keyboard_stack, under);
         for (boolean frontHome : new boolean[] {true, false}) {
             mFrontHome = frontHome;
-            StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+            StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
             mRenderer.setSidesApart(true, DROP, 21);
             mRenderer.apply();
             for (float p : new float[] {0f, 0.25f, 0.75f, 1f}) {
@@ -174,21 +164,30 @@ public class StackRendererApartTest {
 
     @Test public void apartAtHomesRestTheHostStandsAtHomesDropAndSlideZero() {
         mFrontHome = true;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         assertEquals(0f, mHost.getTranslationX(), 0f);
         assertEquals(DROP, mHost.getTranslationY(), 0f);
         assertEquals(DROP, mUnderlay.getTranslationY(), 0f);
         assertEquals("Home's lane rows stand the drop lower", DROP, mHomeRow.getTranslationY(), 0f);
-        assertEquals(0f, mKeysRow.getTranslationY(), 0f);
-        // #305: a row both sides show stands with Home's rows at Home's rest.
-        assertEquals("the shared row stands with Home's", DROP, mSharedRow.getTranslationY(), 0f);
+        assertEquals(0f, mTerminalRow.getTranslationY(), 0f);
+    }
+
+    /** #305: a row both sides show stands with Home's rows at Home's rest. */
+    @Test public void apartAtHomesRestARowBothSidesShowStandsWithHomes() {
+        EdgeStackView rows = (EdgeStackView) mViews.get(R.id.accessory_row_stack);
+        rows.setLane(mTerminalRow, StackLanes.STACK);
+        mFrontHome = true;
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
+        mRenderer.setSidesApart(true, DROP);
+        mRenderer.apply();
+        assertEquals("the shared row stands with Home's", DROP, mTerminalRow.getTranslationY(), 0f);
     }
 
     @Test public void apartAtTheTerminalsRestTheHostIsParkedAWallToTheLeft() {
         mFrontHome = false;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         assertEquals(-WIDTH, mHost.getTranslationX(), 0f);
@@ -197,7 +196,7 @@ public class StackRendererApartTest {
 
     @Test public void apartMidCrossingTheHostFollowsHomesSlideAndTheDropStays() {
         mFrontHome = true;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         mRenderer.setEnds(true, false, 0.25f);
@@ -218,7 +217,7 @@ public class StackRendererApartTest {
 
     @Test public void aHomeToHomeCrossingMovesNothingNew() {
         mFrontHome = true;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         int writes = mRenderer.mWriteCount;
@@ -229,12 +228,12 @@ public class StackRendererApartTest {
 
     @Test public void aFrameEqualToTheLastWritesNothing() {
         mFrontHome = true;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         int writes = mRenderer.mWriteCount;
         mRenderer.apply();
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         assertEquals(writes, mRenderer.mWriteCount);
@@ -260,7 +259,7 @@ public class StackRendererApartTest {
      */
     @Test public void theHostsGlassReadsTheScenesPoseOfItsCard() {
         mFrontHome = false;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.apply();
         assertEquals(-WIDTH, mRenderer.cardDrawnX(RestCards.StackView.HOST), 0f);
@@ -280,17 +279,17 @@ public class StackRendererApartTest {
         DockPlankController.Slab slab = new DockPlankController.Slab();
         slab.translationY = 5f;
         mFrontHome = false;
-        StackRendererCards.apart(mRenderer, RestCards.StackView.KEYS_CARD);
+        StackRendererCards.apart(mRenderer, RestCards.StackView.TERMINAL_HOST);
         mRenderer.setSidesApart(true, DROP);
         mRenderer.onSlab(slab);
         mRenderer.apply();
-        assertEquals("the card dips with the plank", 5f, mKeysCard.getTranslationY(), 0f);
+        assertEquals("the Terminal's card dips with the plank", 5f,
+            mTerminalHost.getTranslationY(), 0f);
         assertEquals("the parked host does not", DROP, mHost.getTranslationY(), 0f);
-        assertEquals(mKeysCard, mRenderer.plankTargetView());
+        assertEquals(mTerminalHost, mRenderer.plankTargetView());
         mFrontHome = true;
         mRenderer.apply();
         assertEquals("Home in front: the host tilts", DROP + 5f, mHost.getTranslationY(), 0f);
-        assertEquals(0f, mKeysCard.getTranslationY(), 0f);
         assertEquals(mHost, mRenderer.plankTargetView());
     }
 
@@ -304,7 +303,6 @@ public class StackRendererApartTest {
         mRenderer.onSlab(slab);
         mRenderer.apply();
         assertEquals(5f, mHost.getTranslationY(), 0f);
-        assertEquals(0f, mKeysCard.getTranslationY(), 0f);
         assertEquals(mHost, mRenderer.plankTargetView());
     }
 

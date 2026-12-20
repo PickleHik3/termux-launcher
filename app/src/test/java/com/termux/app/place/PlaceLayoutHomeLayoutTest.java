@@ -59,27 +59,12 @@ public class PlaceLayoutHomeLayoutTest {
     }
 
     @Test
-    public void theHomeLayoutNeverShowsTheExtraKeysWhateverIsStored_andShowsTheBarAsPlaced() {
+    public void theHomeLayoutShowsTheBarAsPlaced() {
         PlaceLayoutStore home = store().forVariant(LayoutVariant.HOME);
         home.setSlot(PORTRAIT, Element.STATUS, Slot.on(Edge.BOTTOM, Element.STATUS));
-        home.setSlot(PORTRAIT, Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         PlaceLayout layout = home.resolve(PORTRAIT);
         assertFalse(layout.slot(Element.STATUS).hidden);
         assertEquals(Edge.BOTTOM, layout.slot(Element.STATUS).edge);
-        assertTrue(layout.slot(Element.EXTRA_KEYS).hidden);
-        assertFalse(PlaceChromePolicy.extraKeysShown(layout));
-    }
-
-    @Test
-    public void theBarAndTheDockRowsAreOfferedOnHome() {
-        assertTrue(LayoutVariant.HOME.offers(Element.APPS));
-        assertTrue(LayoutVariant.HOME.offers(Element.AZ));
-        assertTrue(LayoutVariant.HOME.offers(Element.STATUS));
-        assertFalse(LayoutVariant.HOME.offers(Element.EXTRA_KEYS));
-        for (Element element : Element.values()) {
-            assertTrue(LayoutVariant.NORMAL.offers(element));
-            assertTrue(LayoutVariant.MINIMAL.offers(element));
-        }
     }
 
     @Test

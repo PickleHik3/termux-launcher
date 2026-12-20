@@ -85,7 +85,7 @@ public class DressResolverTest {
         @Override public boolean shows(@NonNull PageKind kind, @NonNull Element element) {
             Boolean set = kindShown.get(kind + "." + element);
             if (set != null) return set;
-            return kind != PageKind.HOME || element != Element.EXTRA_KEYS;
+            return true;
         }
         /** A page layout's own visibility as a test sets it; absent follows the kind. */
         final java.util.Map<String, Boolean> layoutShown = new java.util.HashMap<>();
@@ -121,13 +121,11 @@ public class DressResolverTest {
             DressResolver.dressKindOf(PageKind.HOME));
     }
 
-    /** The bar on Home (#90): Home wears the status bar, and still not the extra keys. */
+    /** The bar on Home (#90): Home wears the status bar. */
     @Test
-    public void homeWearsTheStatusBarStillNotTheExtraKeys() {
+    public void homeWearsTheStatusBar() {
         assertTrue(home().wears(Element.STATUS));
-        assertFalse(home().wears(Element.EXTRA_KEYS));
         assertTrue(dresses.wears(PageKind.HOME, Element.STATUS));
-        assertFalse(dresses.wears(PageKind.HOME, Element.EXTRA_KEYS));
     }
 
     /** With the Home layout on too: the bar is an element of Home's own layout, offered there. */
@@ -136,10 +134,6 @@ public class DressResolverTest {
         stored.homeLayout = true;
         assertEquals(HOME_PAGE, home().layout());
         assertTrue(home().wears(Element.STATUS));
-        assertFalse(home().wears(Element.EXTRA_KEYS));
-        assertTrue(DressResolver.wornOn(HOME_PAGE, Element.STATUS));
-        assertTrue(HOME_PAGE.offers(Element.STATUS));
-        assertFalse(HOME_PAGE.offers(Element.EXTRA_KEYS));
     }
 
 
@@ -284,19 +278,13 @@ public class DressResolverTest {
         }
     }
 
-    /** One rule for what Home leaves out, asked by page or by the Home layout. */
+    /** A page wears what its dress wears, asked by page or by dress. */
     @Test
-    public void aLayoutAndAPageWearWhatTheDressWears() {
+    public void aPageWearsWhatTheDressWears() {
         for (Element element : Element.values()) {
             assertEquals(element.name(), home().wears(element),
                 dresses.wears(PageKind.HOME, element));
             assertTrue(dresses.wears(PageKind.TERMINAL, element));
-            assertEquals(element.name(), home().wears(element),
-                DressResolver.wornOn(HOME_PAGE, element));
-            assertTrue(DressResolver.wornOn(LayoutVariant.NORMAL, element));
-            assertTrue(DressResolver.wornOn(LayoutVariant.MINIMAL, element));
-            for (LayoutVariant layout : LayoutVariant.values())
-                assertEquals(DressResolver.wornOn(layout, element), layout.offers(element));
         }
     }
 
@@ -307,18 +295,14 @@ public class DressResolverTest {
     public void aPageWearsWhatItsKindShows() {
         stored.kindShown.put("TERMINAL.APPS", false);
         stored.kindShown.put("TERMINAL.AZ", false);
-        stored.kindShown.put("HOME.EXTRA_KEYS", true);
         stored.kindShown.put("HOME.APPS", false);
         Dress terminal = dresses.dressOf(PageKind.TERMINAL);
         assertFalse(terminal.wears(Element.APPS));
         assertFalse(terminal.wears(Element.AZ));
-        assertTrue(terminal.wears(Element.EXTRA_KEYS));
         assertTrue(terminal.wears(Element.STATUS));
-        assertTrue(home().wears(Element.EXTRA_KEYS));
         assertFalse(home().wears(Element.APPS));
         assertTrue(home().wears(Element.AZ));
         assertFalse(dresses.wears(PageKind.HOME, Element.APPS));
-        assertTrue(dresses.wears(PageKind.TERMINAL, Element.EXTRA_KEYS));
     }
 
     @Test
@@ -335,8 +319,6 @@ public class DressResolverTest {
         DressResolver empty = DressResolver.over(() -> null);
         assertTrue(empty.dressOf(PageKind.HOME).wears(Element.APPS));
         assertTrue(empty.dressOf(PageKind.HOME).wears(Element.AZ));
-        assertFalse(empty.dressOf(PageKind.HOME).wears(Element.EXTRA_KEYS));
-        assertTrue(empty.dressOf(PageKind.TERMINAL).wears(Element.EXTRA_KEYS));
         assertFalse(empty.dressOf(PageKind.TERMINAL).wears(Element.APPS));
         assertTrue(empty.dressOf(PageKind.TERMINAL).wears(Element.STATUS));
     }
@@ -360,7 +342,6 @@ public class DressResolverTest {
         LayoutVariant own = dresses.layoutOf(PageKind.TERMINAL);
         assertSame(LayoutVariant.NORMAL, own);
         assertFalse(own.isHomeKind());
-        assertTrue(own.offers(Element.EXTRA_KEYS));
         stored.minimal = true;
         assertSame(LayoutVariant.MINIMAL, dresses.layoutOf(PageKind.TERMINAL));
     }
@@ -377,7 +358,6 @@ public class DressResolverTest {
         assertEquals(LayoutVariant.HOME, home().layout());
         assertEquals("the Terminal's layout", LayoutVariant.NORMAL, terminal().layout());
         assertEquals("the Terminal's layout (ADR 0025)", LayoutVariant.NORMAL, display().layout());
-        assertFalse("Home leaves the extra keys out", home().wears(Element.EXTRA_KEYS));
         assertTrue(home().wears(Element.APPS));
         assertEquals(TERMINAL, home().shape());
     }
@@ -420,8 +400,8 @@ public class DressResolverTest {
         Dress before = home();
         stored.searchFields.put(LayoutVariant.HOME, true);
         assertNotEquals(before, home());
-        stored.kindShown.put(PageKind.HOME + "." + Element.EXTRA_KEYS, true);
-        assertTrue(home().wears(Element.EXTRA_KEYS));
+        stored.kindShown.put(PageKind.HOME + "." + Element.APPS, false);
+        assertFalse(home().wears(Element.APPS));
     }
 
     @Test

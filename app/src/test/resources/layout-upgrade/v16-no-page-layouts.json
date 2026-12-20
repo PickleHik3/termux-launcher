@@ -5,6 +5,7 @@
     "layout.home.portrait.apps_row": "bottom",
     "layout.portrait.apps_row": "hidden",
     "layout.minimal.portrait.extra_keys": "hidden",
+    "layout.minimal.portrait.apps_row": "hidden",
     "layout.portrait.extra_keys": "bottom",
     "layout.home.search_field": true,
     "layout.search_field": false,

@@ -14,7 +14,7 @@ import java.util.Objects;
  * Dock rows: the one adapter between the activity and the dock's accessory views (ADR 0011). Handed
  * the chrome spec and the applied DockLayout, it writes which of the views show (the stack, the
  * dock's glass host and its sheet, the shelf under it, the pinned apps' pager and their page band,
- * the A–Z row and its effect layers, the extra keys, the bands under the keyboard, the status bar)
+ * the A–Z row and its effect layers, the bands under the keyboard, the status bar)
  * and how tall the rows are, and it answers whether an Element's row is on screen and which design
  * dresses the rows shown. The keyboard's column has no presence of its own to write: it holds the
  * keyboard, whose own view is the keyboard's to show, and the bands under it, and it lays out at no
@@ -56,7 +56,7 @@ public final class DockRows {
         void setDockGlassShown(boolean shown);
         /** The shelf under the dock's glass: its contact shadow and glow. */
         void setShelfShown(boolean shown);
-        /** The pager of {@link Element#APPS}, the row of {@link Element#AZ}, or the extra keys. */
+        /** The pager of {@link Element#APPS} or the row of {@link Element#AZ}. */
         void setRowShown(@NonNull Element row, boolean shown);
         /** The pinned apps' page band; {@link PageBand#TICKS} hands it to the row's ticks. */
         void setPageBand(@NonNull PageBand band);
@@ -66,10 +66,7 @@ public final class DockRows {
         boolean setUnderKeyboardShown(boolean shown);
         /** The status bar, wherever it stands; answers whether it moved. */
         boolean setStatusBarShown(boolean shown);
-        /**
-         * The height of {@link Element#APPS}' pager, {@link Element#AZ}'s row or
-         * {@link Element#EXTRA_KEYS}' row; whether it moved.
-         */
+        /** The height of {@link Element#APPS}' pager or {@link Element#AZ}'s row; whether it moved. */
         boolean setRowHeight(@NonNull Element row, int px);
         /** The pinned apps' page band's height; whether it moved. */
         boolean setPageBandHeight(int px);
@@ -88,12 +85,10 @@ public final class DockRows {
     public static final class Union {
         public final boolean apps;
         public final boolean az;
-        public final boolean extraKeys;
 
-        public Union(boolean apps, boolean az, boolean extraKeys) {
+        public Union(boolean apps, boolean az) {
             this.apps = apps;
             this.az = az;
-            this.extraKeys = extraKeys;
         }
     }
 
@@ -110,7 +105,6 @@ public final class DockRows {
         public final boolean dockGlass;
         public final boolean apps;
         public final boolean az;
-        public final boolean extraKeys;
         public final boolean underKeyboard;
         /** A status bar standing along the bottom, in the stack beside the dock's rows. */
         public final boolean statusOnStack;
@@ -119,14 +113,13 @@ public final class DockRows {
         @Nullable public final DockSurfaceSpec surface;
 
         Shown(boolean stack, boolean surfaceHost, boolean dockGlass, boolean apps, boolean az,
-              boolean extraKeys, boolean underKeyboard, boolean statusOnStack,
+              boolean underKeyboard, boolean statusOnStack,
               @NonNull PageBand pageBand, @Nullable DockSurfaceSpec surface) {
             this.stack = stack;
             this.surfaceHost = surfaceHost;
             this.dockGlass = dockGlass;
             this.apps = apps;
             this.az = az;
-            this.extraKeys = extraKeys;
             this.underKeyboard = underKeyboard;
             this.statusOnStack = statusOnStack;
             this.pageBand = pageBand;
@@ -136,14 +129,14 @@ public final class DockRows {
         /** This with bands standing under the keyboard or not. */
         @NonNull
         Shown withUnderKeyboard(boolean shown) {
-            return new Shown(stack, surfaceHost, dockGlass, apps, az, extraKeys, shown,
+            return new Shown(stack, surfaceHost, dockGlass, apps, az, shown,
                 statusOnStack, pageBand, surface);
         }
 
         /** This dressed in {@code design}. */
         @NonNull
         Shown withSurface(@Nullable DockSurfaceSpec design) {
-            return new Shown(stack, surfaceHost, dockGlass, apps, az, extraKeys, underKeyboard,
+            return new Shown(stack, surfaceHost, dockGlass, apps, az, underKeyboard,
                 statusOnStack, pageBand, design);
         }
 
@@ -155,7 +148,6 @@ public final class DockRows {
             switch (element) {
                 case APPS: return apps;
                 case AZ: return az;
-                case EXTRA_KEYS: return extraKeys;
                 case STATUS: return statusOnStack;
                 default: return false;
             }
@@ -168,14 +160,14 @@ public final class DockRows {
             Shown that = (Shown) other;
             return stack == that.stack && surfaceHost == that.surfaceHost
                 && dockGlass == that.dockGlass && apps == that.apps && az == that.az
-                && extraKeys == that.extraKeys && underKeyboard == that.underKeyboard
+                && underKeyboard == that.underKeyboard
                 && statusOnStack == that.statusOnStack && pageBand == that.pageBand
                 && Objects.equals(surface, that.surface);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(stack, surfaceHost, dockGlass, apps, az, extraKeys, underKeyboard,
+            return Objects.hash(stack, surfaceHost, dockGlass, apps, az, underKeyboard,
                 statusOnStack, pageBand, surface);
         }
     }
@@ -187,15 +179,15 @@ public final class DockRows {
     private boolean mShelfShown;
     private boolean mStatusBarShown;
     private boolean mKeyboardLaidOut;
-    /** The side in front, and whose lane each of APPS, AZ and EXTRA_KEYS is (null: the stack's). */
+    /** The side in front, and whose lane each of APPS and AZ is (null: the stack's). */
     @NonNull private com.termux.app.page.Side mFrontSide = com.termux.app.page.Side.TERMINAL;
-    @NonNull private final com.termux.app.page.Side[] mLaneSides = new com.termux.app.page.Side[3];
+    @NonNull private final com.termux.app.page.Side[] mLaneSides = new com.termux.app.page.Side[2];
     /** The other side's applied rest, which sizes the rows only that side shows; null for none. */
     @Nullable private DockLayout mOtherLayout;
 
     public DockRows(@NonNull Views views) {
         mViews = views;
-        mShown = new Shown(false, false, false, false, false, false, false, false,
+        mShown = new Shown(false, false, false, false, false, false, false,
             PageBand.GONE, null);
     }
 
@@ -224,7 +216,6 @@ public final class DockRows {
             dock,
             apps,
             dock && chrome.azRowEnabled,
-            dock && chrome.extraKeysRowEnabled,
             underKeyboard,
             bottomStatusBar,
             band,
@@ -286,8 +277,6 @@ public final class DockRows {
         mViews.setRowShown(Element.APPS, shown.apps || (union != null && union.apps));
         mViews.setPageBand(standingBand(shown.pageBand, union != null && union.apps,
             ticksAreTheDocks));
-        mViews.setRowShown(Element.EXTRA_KEYS,
-            shown.extraKeys || (union != null && union.extraKeys));
         mViews.setRowShown(Element.AZ, shown.az || (union != null && union.az));
         mViews.setAzLayersShown(false);
     }
@@ -325,15 +314,6 @@ public final class DockRows {
      */
     public void setOtherLayout(@Nullable DockLayout other) {
         mOtherLayout = other;
-    }
-
-    /**
-     * The extra-keys row's height for this pass, 0 while the row is off.
-     *
-     * @return whether it moved
-     */
-    public boolean setExtraKeysHeight(int px) {
-        return mViews.setRowHeight(Element.EXTRA_KEYS, Math.max(0, px));
     }
 
     /**
@@ -376,12 +356,10 @@ public final class DockRows {
      */
     public void setLanes(@NonNull com.termux.app.page.Side front,
                          @Nullable com.termux.app.page.Side apps,
-                         @Nullable com.termux.app.page.Side az,
-                         @Nullable com.termux.app.page.Side extraKeys) {
+                         @Nullable com.termux.app.page.Side az) {
         mFrontSide = front;
         mLaneSides[0] = apps;
         mLaneSides[1] = az;
-        mLaneSides[2] = extraKeys;
     }
 
     /**
@@ -390,13 +368,13 @@ public final class DockRows {
      */
     @NonNull
     public DockLayout dressFor(@NonNull Element row, @NonNull DockLayout front) {
-        int i = row == Element.APPS ? 0 : row == Element.AZ ? 1 : row == Element.EXTRA_KEYS ? 2 : -1;
+        int i = row == Element.APPS ? 0 : row == Element.AZ ? 1 : -1;
         return i < 0 ? front : LaneDress.layoutFor(mLaneSides[i], mFrontSide, front, mOtherLayout);
     }
 
     /** Whether {@code row} is a lane of the side that is not in front. */
     public boolean isOtherSidesLane(@NonNull Element row) {
-        int i = row == Element.APPS ? 0 : row == Element.AZ ? 1 : row == Element.EXTRA_KEYS ? 2 : -1;
+        int i = row == Element.APPS ? 0 : row == Element.AZ ? 1 : -1;
         return i >= 0 && mLaneSides[i] != null && mLaneSides[i] != mFrontSide
             && mOtherLayout != null;
     }

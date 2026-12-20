@@ -28,11 +28,11 @@ public class PageTopInsetsTest {
 
     private static EdgeStackPolicy.Metrics metrics(int bar) {
         return EdgeStackPolicy.Metrics.builder()
-            .status(bar, 200).apps(150, 90).az(AZ_ROW, 60).extraKeys(80, 100).build();
+            .status(bar, 200).apps(150, 90).az(AZ_ROW, 60).build();
     }
 
     private static PlaceLayout layout(Edge status, Edge azEdge) {
-        return new PlaceLayout(status, RowPlacement.BOTTOM, true, azEdge, RowPlacement.HIDDEN,
+        return new PlaceLayout(status, RowPlacement.BOTTOM, true, azEdge,
             KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
     }
 

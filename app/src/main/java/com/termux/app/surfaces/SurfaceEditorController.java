@@ -1489,13 +1489,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 "", animate, this::closeSubcard);
             return;
         }
-        if (mSubcardRow == Row.AZ_SHOW || mSubcardRow == Row.EXTRA_KEYS_EDITOR) {
-            boolean az = mSubcardRow == Row.AZ_SHOW;
-            sheet.showSubcard(parent,
-                az ? R.string.editor_dock_bar_az : R.string.editor_dock_bar_extra_keys,
-                az ? com.termux.app.surfaces.cards.DockCard.azRows()
-                    : com.termux.app.surfaces.cards.DockCard.extraKeysRows(),
-                "", animate, this::closeSubcard);
+        if (mSubcardRow == Row.AZ_SHOW) {
+            sheet.showSubcard(parent, R.string.editor_dock_bar_az,
+                com.termux.app.surfaces.cards.DockCard.azRows(), "", animate, this::closeSubcard);
             return;
         }
         sheet.showSubcard(parent, R.string.appearance_row_pane_borders,
@@ -3256,7 +3252,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // Every link is one list row (overhaul §4); Font and Camera cutout are drawn by
             // their cards, which own what the tap opens.
             if (row.kind == EditorRows.Kind.LINK && row != Row.LINK_FONT
-                    && row != Row.CAMERA_CUTOUT && row != Row.EXTRA_KEYS_EDITOR
+                    && row != Row.CAMERA_CUTOUT
                     && !linkChip(card, row))
                 return linkRow(row).root;
             if (card == EditorCard.DOCK) {
@@ -3281,7 +3277,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             if (row == Row.ICON_PACK_PAGE)
                 return;
             if (row.kind == EditorRows.Kind.LINK && row != Row.LINK_FONT
-                    && row != Row.CAMERA_CUTOUT && row != Row.EXTRA_KEYS_EDITOR
+                    && row != Row.CAMERA_CUTOUT
                     && !linkChip(card, row))
                 return;
             if (row == Row.TINT_HUE) {
@@ -6296,22 +6292,22 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mPendingBarCard = smallBarOf(bar);
     }
 
-    /** The bar that opens its own small card (A-Z, Extra keys), or null for any other. */
+    /** The bar that opens its own small card (A-Z), or null for any other. */
     @Nullable
     private static Element smallBarOf(@Nullable Element bar) {
-        return bar == Element.AZ || bar == Element.EXTRA_KEYS ? bar : null;
+        return bar == Element.AZ ? bar : null;
     }
 
     /** The small card the next Dock card opens on, or null for the Dock card itself. */
     @Nullable private Element mPendingBarCard;
 
-    /** The A-Z or Extra keys small card in the Dock card's place (spec #326). */
+    /** The A-Z small card in the Dock card's place (spec #326). */
     private void openBarCard(@NonNull Element bar) {
         EditorCardSheet sheet = mSheet;
         if (sheet == null || mCard != EditorCard.DOCK || !sheet.isShown())
             return;
         mSubcardParent = mCard;
-        mSubcardRow = bar == Element.AZ ? Row.AZ_SHOW : Row.EXTRA_KEYS_EDITOR;
+        mSubcardRow = Row.AZ_SHOW;
         showSubcard(true);
     }
 
@@ -6453,17 +6449,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         private void azWritten() {
             LayoutEditorController layout = mHost.layoutEditor();
             if (layout != null) layout.applyStoreWrite();
-        }
-
-        @Override public void openExtraKeysEditor() {
-            // The extra keys are Dock buttons: the link opens the Dock editor.
-            Context context = mHost.context();
-            try {
-                context.startActivity(com.termux.app.fragments.settings.termux.SettingsEditorDoors
-                    .dockEditorIntent(context));
-            } catch (RuntimeException e) {
-                // Nothing to open: the editor stays as it is.
-            }
         }
 
         @Override public boolean option(

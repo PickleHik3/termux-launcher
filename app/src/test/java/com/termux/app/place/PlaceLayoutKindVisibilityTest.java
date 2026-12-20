@@ -61,20 +61,18 @@ public class PlaceLayoutKindVisibilityTest {
     @Test
     public void theKeysAreDressKindElement() {
         assertEquals("place.dress.home.portrait.apps_row", dress(PageKind.HOME, PORTRAIT, Element.APPS));
-        assertEquals("place.dress.terminal.landscape.extra_keys",
-            dress(PageKind.TERMINAL, LANDSCAPE, Element.EXTRA_KEYS));
+        assertEquals("place.dress.terminal.landscape.az_bar",
+            dress(PageKind.TERMINAL, LANDSCAPE, Element.AZ));
     }
 
     @Test
-    public void aNewInstallShowsTheStatusBarAndDockOnHomeAndTheStatusBarAndKeysOnTheTerminal() {
+    public void aNewInstallShowsTheStatusBarAndDockOnHomeAndTheStatusBarOnTheTerminal() {
         PlaceLayoutStore store = store();
         for (PageKind kind : PageKind.values())
             assertTrue(kind.name(), store.kindShows(kind, PORTRAIT, Element.STATUS));
         assertTrue(store.kindShows(PageKind.HOME, PORTRAIT, Element.APPS));
         assertTrue(store.kindShows(PageKind.HOME, PORTRAIT, Element.AZ));
-        assertFalse(store.kindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS));
         for (PageKind kind : new PageKind[] {PageKind.TERMINAL, PageKind.DISPLAY}) {
-            assertTrue(kind.name(), store.kindShows(kind, PORTRAIT, Element.EXTRA_KEYS));
             assertFalse(kind.name(), store.kindShows(kind, PORTRAIT, Element.APPS));
             assertFalse(kind.name(), store.kindShows(kind, PORTRAIT, Element.AZ));
         }
@@ -88,32 +86,11 @@ public class PlaceLayoutKindVisibilityTest {
         PlaceLayout terminal = store.resolve(PORTRAIT, PageKind.TERMINAL);
         assertTrue(terminal.slot(Element.APPS).hidden);
         assertTrue(terminal.slot(Element.AZ).hidden);
-        assertFalse(terminal.slot(Element.EXTRA_KEYS).hidden);
         assertFalse(terminal.slot(Element.STATUS).hidden);
         PlaceLayout home = store.resolve(PORTRAIT, PageKind.HOME);
         assertFalse(home.slot(Element.APPS).hidden);
         assertFalse(home.slot(Element.AZ).hidden);
-        assertTrue(home.slot(Element.EXTRA_KEYS).hidden);
         assertFalse(home.slot(Element.STATUS).hidden);
-    }
-
-    @Test
-    public void theToolbarSwitchStillPutsTheExtraKeysAwayEverywhere() {
-        PlaceLayoutStore store = store();
-        store.setKindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS, true);
-        launcher.setShowTerminalToolbar(false);
-        assertTrue(store.resolve(PORTRAIT, PageKind.TERMINAL).slot(Element.EXTRA_KEYS).hidden);
-        assertTrue(store.resolve(PORTRAIT, PageKind.HOME).slot(Element.EXTRA_KEYS).hidden);
-    }
-
-    @Test
-    public void homesExtraKeysKeyMeansThePillSoTheStackNeverDocksTheBar() {
-        PlaceLayoutStore store = store();
-        store.setKindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS, true);
-        assertTrue(store.kindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS));
-        assertTrue(store.resolve(PORTRAIT, PageKind.HOME).slot(Element.EXTRA_KEYS).hidden);
-        assertFalse("the Terminal still docks it",
-            store.resolve(PORTRAIT, PageKind.TERMINAL).slot(Element.EXTRA_KEYS).hidden);
     }
 
     @Test
@@ -122,7 +99,8 @@ public class PlaceLayoutKindVisibilityTest {
         store.setKindShows(PageKind.TERMINAL, PORTRAIT, Element.APPS, true);
         assertFalse(store.resolve(PORTRAIT, PageKind.TERMINAL).slot(Element.APPS).hidden);
         assertTrue(store.resolve(LANDSCAPE, PageKind.TERMINAL).slot(Element.APPS).hidden);
-        assertFalse("Home is its own kind", store.kindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS));
+        assertFalse("Home is its own kind",
+            prefs.contains(dress(PageKind.HOME, PORTRAIT, Element.APPS)));
     }
 
     // ------------------------------------------------------------------ the editor's writers
@@ -138,7 +116,7 @@ public class PlaceLayoutKindVisibilityTest {
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
         home.setSlot(PORTRAIT, Element.AZ, home.slot(PORTRAIT, Element.AZ).withHidden(true));
         assertFalse(store.kindShows(PageKind.HOME, PORTRAIT, Element.AZ));
-        assertTrue(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.EXTRA_KEYS));
+        assertTrue(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.STATUS));
         assertEquals("an edge stays an arrangement", Edge.BOTTOM,
             home.slot(PORTRAIT, Element.AZ).edge);
     }
@@ -147,11 +125,11 @@ public class PlaceLayoutKindVisibilityTest {
     public void aSnapshotRestoreBringsTheKindBack() {
         PlaceLayoutStore store = store();
         PlaceLayoutStore normal = store.forVariant(LayoutVariant.NORMAL);
-        Slot before = normal.slot(PORTRAIT, Element.EXTRA_KEYS);
-        normal.setSlot(PORTRAIT, Element.EXTRA_KEYS, before.withHidden(true));
-        assertFalse(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.EXTRA_KEYS));
-        normal.setSlot(PORTRAIT, Element.EXTRA_KEYS, before);
-        assertTrue(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.EXTRA_KEYS));
+        Slot before = normal.slot(PORTRAIT, Element.STATUS);
+        normal.setSlot(PORTRAIT, Element.STATUS, before.withHidden(true));
+        assertFalse(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.STATUS));
+        normal.setSlot(PORTRAIT, Element.STATUS, before);
+        assertTrue(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.STATUS));
     }
 
     @Test
@@ -211,12 +189,11 @@ public class PlaceLayoutKindVisibilityTest {
                     && store.kindShows(PageKind.HOME, PORTRAIT, Element.APPS));
                 assertEquals(why, homeDock, !home.slot(Element.AZ).hidden
                     && store.kindShows(PageKind.HOME, PORTRAIT, Element.AZ));
-                assertFalse(why, store.kindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS));
                 assertTrue(why, store.kindShows(PageKind.HOME, PORTRAIT, Element.STATUS));
                 for (PageKind kind : new PageKind[] {PageKind.TERMINAL, PageKind.DISPLAY}) {
                     assertEquals(why, sharedDock, store.kindShows(kind, PORTRAIT, Element.APPS));
                     assertEquals(why, sharedDock, store.kindShows(kind, PORTRAIT, Element.AZ));
-                    assertTrue(why, store.kindShows(kind, PORTRAIT, Element.EXTRA_KEYS));
+                    assertTrue(why, store.kindShows(kind, PORTRAIT, Element.STATUS));
                 }
                 assertEquals(why, PlaceLayoutStore.MIGRATION_VERSION,
                     prefs.getInt("place.migrated", 0));
@@ -230,7 +207,6 @@ public class PlaceLayoutKindVisibilityTest {
         PlaceLayout terminal = store.resolve(PORTRAIT, PageKind.TERMINAL);
         assertFalse(terminal.slot(Element.APPS).hidden);
         assertFalse(terminal.slot(Element.AZ).hidden);
-        assertFalse(terminal.slot(Element.EXTRA_KEYS).hidden);
         assertFalse(store.resolve(PORTRAIT, PageKind.HOME).slot(Element.APPS).hidden);
     }
 
@@ -238,10 +214,9 @@ public class PlaceLayoutKindVisibilityTest {
     public void withTheHomeLayoutOffHomeTakesTheSharedLayoutsVisibility() {
         PlaceLayoutStore store = upgrade(false, true, false);
         assertTrue("Home kind = the shared layout's", store.kindShows(PageKind.HOME, PORTRAIT, Element.APPS));
-        assertFalse("minus the extra keys", store.kindShows(PageKind.HOME, PORTRAIT, Element.EXTRA_KEYS));
         assertTrue("the dock stays on the Terminal", store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.APPS));
         assertTrue(store.kindShows(PageKind.DISPLAY, LANDSCAPE, Element.AZ));
-        assertTrue(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.EXTRA_KEYS));
+        assertTrue(store.kindShows(PageKind.TERMINAL, PORTRAIT, Element.STATUS));
     }
 
     @Test

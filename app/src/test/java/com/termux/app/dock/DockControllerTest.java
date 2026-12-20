@@ -166,11 +166,11 @@ public class DockControllerTest {
 
     /** A Home layout: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-    /** A window with the pinned apps and the extra keys along the bottom. */
+    /** A window with the pinned apps and the A-Z index along the bottom. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        true, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     /** Thrown where the dock is worked out again rather than read from the applied one. */
@@ -249,8 +249,7 @@ public class DockControllerTest {
         mHost.views.put(R.id.accessory_row_stack, rowStack);
         mHost.views.put(R.id.apps_bar_row_host, rowHost);
         mHost.rows.apply(new ChromeSpec(PlaceChromePolicy.dockShown(HOME), false, 0, true,
-            PlaceChromePolicy.appsRowShown(HOME), PlaceChromePolicy.azRowOnDock(HOME),
-            PlaceChromePolicy.extraKeysRowShown(HOME), 0.8f, 24), false);
+            PlaceChromePolicy.appsRowShown(HOME), PlaceChromePolicy.azRowOnDock(HOME), 0.8f, 24), false);
     }
 
     @Test

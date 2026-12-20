@@ -1183,7 +1183,7 @@ public final class TerminalCommandPaletteController
 
     /** The keys the glass stays above; the dock's stack only while no bar is shown. */
     private static final int[] BAR_ROOM_KEYS = {R.id.inapp_keyboard_container,
-        R.id.terminal_toolbar_host, R.id.accessory_stack_container};
+        R.id.accessory_stack_container};
 
     /**
      * The control bar moved (laid out again, or riding the stack): an open palette from the bar

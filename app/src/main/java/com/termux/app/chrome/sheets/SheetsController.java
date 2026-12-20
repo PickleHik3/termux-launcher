@@ -381,8 +381,7 @@ public final class SheetsController {
     public boolean isFolderRenameTypingTouch(float rawX, float rawY) {
         return isFolderRenameActive()
             && (mHost.isPointOnInAppKeyboard(rawX, rawY)
-                || mHost.viewContainsScreenPoint(mHost.activity().findViewById(R.id.inapp_keyboard_container), rawX, rawY)
-                || mHost.viewContainsScreenPoint(mHost.activity().findViewById(R.id.terminal_toolbar_host), rawX, rawY));
+                || mHost.viewContainsScreenPoint(mHost.activity().findViewById(R.id.inapp_keyboard_container), rawX, rawY));
     }
 
     public void cancelFolderRename() { mFolderRenameController.cancel(); }

@@ -89,12 +89,6 @@ public final class DressResolver {
     }
 
     /**
-     * What the Layout editor does not offer on the Home layout: the extra keys. Only an offer
-     * ({@link #wornOn}); what a page wears is its kind's visibility ({@link Source#shows}).
-     */
-    @NonNull private static final Set<Element> HOME_NOT_OFFERED = EnumSet.of(Element.EXTRA_KEYS);
-
-    /**
      * The kind whose dress a wall page wears: Home's on the Home pages' row, the Terminal's
      * ({@link PageKind#TERMINAL}) on every other page. Terminal windows, Display pages and the
      * Assistant page are one Terminal and wear one dress (ADR 0025).
@@ -270,15 +264,6 @@ public final class DressResolver {
      */
     public boolean wears(@NonNull PageKind page, @NonNull Element element) {
         return mSource.layoutShows(layoutOf(page), dressKindOf(page), element);
-    }
-
-    /**
-     * Whether the Layout editor offers {@code element} on {@code layout}: the Home layout leaves
-     * out the extra keys, the Terminal's layouts are offered whole. An offer only; whether a
-     * page wears an element is its kind's visibility ({@link #wears}).
-     */
-    public static boolean wornOn(@NonNull LayoutVariant layout, @NonNull Element element) {
-        return !layout.isHomeKind() || !HOME_NOT_OFFERED.contains(element);
     }
 
 }

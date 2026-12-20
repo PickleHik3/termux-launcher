@@ -23,8 +23,6 @@ public enum Side {
         AZ,
         /** Home's search field. */
         SEARCH,
-        /** The Terminal's extra-keys bar. */
-        EXTRA_KEYS,
         /** The Terminal's minimal-layout tab. */
         MINIMAL_TAB,
         /** The Terminal's window chips. */

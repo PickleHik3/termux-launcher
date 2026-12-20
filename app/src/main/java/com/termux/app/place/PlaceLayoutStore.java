@@ -52,7 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * PageKind)}), unless Home holds a <b>Home layout</b> of its own ({@link #hasHomeLayout},
  * {@code place.home_layout}). That is a third arrangement ({@link LayoutVariant#HOME}), under
  * {@code layout.home.<portrait|landscape>.<key>}: the status bar, the dock's rows and the keyboard
- * are its elements, so the extra keys always resolve put away there. Turned on, it
+ * are its elements. Turned on, it
  * starts as a copy of what Home wore ({@link #setHomeLayout}). The sizes are not its own: the
  * apps row's height, the Strip row's, and the keyboard's height and chin are <b>linked</b> keys
  * ({@link #LINKED_KEYS}), which the Home layout reads and writes in the normal layout's scope,
@@ -127,7 +127,6 @@ public final class PlaceLayoutStore {
      * says on or off, so an index that was minimised comes back as the band it folded from.
      */
     private static final String LEGACY_KEY_AZ_MINIMISED = "az_minimised";
-    private static final String KEY_EXTRA_KEYS = Element.EXTRA_KEYS.storageKey();
 
     /**
      * An element's position in its edge's stack sits beside its placement:
@@ -146,8 +145,8 @@ public final class PlaceLayoutStore {
 
     /**
      * The edge a put-away bar comes back to, beside its placement:
-     * {@code layout.<orientation>.<placement key>_restore_edge}. The status bar, the pinned apps and
-     * the extra keys store {@code hidden} in their placement key, which leaves no room for the edge
+     * {@code layout.<orientation>.<placement key>_restore_edge}. The status bar and the pinned apps
+     * store {@code hidden} in their placement key, which leaves no room for the edge
      * they went away from, so the Layout editor's tray could only ever bring them back to where
      * each one started (spec §3.6). Written when a bar is put away and read only while it is;
      * absent is the bar's own default edge — the top for the status bar, the bottom for the rows.
@@ -269,19 +268,26 @@ public final class PlaceLayoutStore {
      */
     private static final String LEGACY_KEY_X11_HIDE_STATUS_BAR = "x11_hide_status_bar";
 
+    /**
+     * The extra keys' placement keys, from when they were an element of the layout. Nothing reads
+     * them; version 6 still drops each place's own copy of them with the rest.
+     */
+    private static final String LEGACY_KEY_EXTRA_KEYS = "extra_keys";
+    private static final String[] LEGACY_EXTRA_KEYS_KEYS = {
+        LEGACY_KEY_EXTRA_KEYS, LEGACY_KEY_EXTRA_KEYS + ORDER_SUFFIX,
+        LEGACY_KEY_EXTRA_KEYS + UNDER_KEYBOARD_SUFFIX, LEGACY_KEY_EXTRA_KEYS + RESTORE_EDGE_SUFFIX
+    };
+
     private static final String[] ARRANGEMENT_KEYS = {
-        KEY_STATUS_BAR, KEY_APPS_ROW, KEY_AZ_ROW, KEY_AZ_BAR, KEY_EXTRA_KEYS,
+        KEY_STATUS_BAR, KEY_APPS_ROW, KEY_AZ_ROW, KEY_AZ_BAR,
         KEY_KEYBOARD_MODE,
         KEY_KEYBOARD_FORM, KEY_WIDGET_COLUMNS, KEY_WIDGET_ROWS,
         KEY_DOCK_HEIGHT, KEY_KEYBOARD_HEIGHT, KEY_KEYBOARD_CHIN,
         // The stack positions ride with the placements they belong to, so the Layout editor's
         // Discard and its reset put a re-order back the same way they put a move back.
         orderKeyName(Element.STATUS), orderKeyName(Element.APPS), orderKeyName(Element.AZ),
-        orderKeyName(Element.EXTRA_KEYS),
         underKeyboardKeyName(Element.APPS), underKeyboardKeyName(Element.AZ),
-        underKeyboardKeyName(Element.EXTRA_KEYS),
         restoreEdgeKeyName(Element.STATUS), restoreEdgeKeyName(Element.APPS),
-        restoreEdgeKeyName(Element.EXTRA_KEYS),
         PlaceLayoutStore.KEY_BAR_ORDER
     };
 
@@ -712,8 +718,7 @@ public final class PlaceLayoutStore {
      * bar stands in either orientation, which are put away and their order, the keyboard's form,
      * and the Dock design with its Search field and Drawer tile. Not copied: the widget grid
      * (Home's alone), the linked sizes when Home is either side (one value already, {@link
-     * #LINKED_KEYS}), and when Home is either side the extra keys, which only the Terminal wears
-     * ({@link DressResolver#wornOn}). A key {@code from} does not hold is removed from {@code to},
+     * #LINKED_KEYS}). A key {@code from} does not hold is removed from {@code to},
      * so the copy reads exactly as the source did. {@link #arrangementKeys} names every key this
      * writes, for an undo snapshot taken before it.
      */
@@ -738,7 +743,6 @@ public final class PlaceLayoutStore {
             PlaceLayoutStore source = forVariant(from);
             for (PlaceOrientation orientation : PlaceOrientation.values()) {
                 for (Element element : Element.values()) {
-                    if (!from.offers(element) || !to.offers(element)) continue;
                     editor.putBoolean(kindKey(kindOfVariant(to), orientation, element),
                         !source.slot(orientation, element).hidden);
                 }
@@ -750,7 +754,6 @@ public final class PlaceLayoutStore {
             PlaceLayoutStore target = forVariant(to);
             for (PlaceOrientation orientation : PlaceOrientation.values()) {
                 for (Element element : Element.values()) {
-                    if (!from.offers(element) || !to.offers(element)) continue;
                     boolean hide = source.slot(orientation, element).hidden;
                     Slot stored = target.storedSlot(orientation, element);
                     if (stored.hidden != hide)
@@ -803,15 +806,7 @@ public final class PlaceLayoutStore {
         if (isGridKey(key)) return false;
         // A layout that reads its sizes from the normal one would hold a dead copy of them.
         if (isLinkedKey(key) && (from.linksSizes() || to.linksSizes())) return false;
-        boolean home = from.isHomeKind() || to.isHomeKind();
-        return !home || !isTerminalOnlyKey(key);
-    }
-
-    /** The extra keys' placement keys: the one element only the Terminal wears. */
-    private static boolean isTerminalOnlyKey(@NonNull String key) {
-        return KEY_EXTRA_KEYS.equals(key) || orderKeyName(Element.EXTRA_KEYS).equals(key)
-            || underKeyboardKeyName(Element.EXTRA_KEYS).equals(key)
-            || restoreEdgeKeyName(Element.EXTRA_KEYS).equals(key);
+        return true;
     }
 
     /** {@code to} set to what {@code all} holds under {@code from}, or removed where it holds none. */
@@ -842,8 +837,7 @@ public final class PlaceLayoutStore {
         PlaceLayoutStore second = forVariant(b);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (Element element : Element.values()) {
-                if (element == ignored || !DressResolver.wornOn(a, element)
-                    || !DressResolver.wornOn(b, element))
+                if (element == ignored)
                     continue;
                 if (!first.slot(orientation, element).equals(second.slot(orientation, element)))
                     return true;
@@ -927,14 +921,13 @@ public final class PlaceLayoutStore {
     /**
      * What a kind shows with nothing stored: Home pages the status bar and the dock (the apps row
      * and the A-Z index); the Terminal's pages (Terminal, Display and Assistant, ADR 0025) the
-     * status bar and the extra keys. A new install writes Home's status bar hidden
+     * status bar alone. A new install writes Home's status bar hidden
      * ({@link #newInstallHiddenHomeStatusKeys}), so this default stays what every install that
      * predates that reads.
      */
     public static boolean kindShowsByDefault(@NonNull PageKind kind, @NonNull Element element) {
         if (element == Element.STATUS) return true;
-        if (kind == PageKind.HOME) return element == Element.APPS || element == Element.AZ;
-        return element == Element.EXTRA_KEYS;
+        return kind == PageKind.HOME && (element == Element.APPS || element == Element.AZ);
     }
 
     /** Whether pages of {@code kind} show {@code element}, as stored. */
@@ -992,11 +985,10 @@ public final class PlaceLayoutStore {
 
     /**
      * {@code variant}'s layout as {@code page} wears it. A window wears it whole, its dock in the
-     * Dock design the layout holds (#93). A Home page on the shared layout leaves out what Home
-     * never wears (the extra keys, {@link DressResolver#wornBy}), its keyboard element is always
-     * on, Home's own whichever layout it wears ({@link #isHomeKeyboardAlwaysOn}), and its dock
-     * draws the design the layout holds too. The extra keys never dock on a Home page. On the Home
-     * layout it is that layout as it resolves.
+     * Dock design the layout holds (#93). A Home page on the shared layout has its keyboard
+     * element always on, Home's own whichever layout it wears ({@link #isHomeKeyboardAlwaysOn}),
+     * and its dock draws the design the layout holds too. On the Home layout it is that layout as
+     * it resolves.
      */
     @NonNull
     public PlaceLayout resolve(@NonNull PlaceOrientation orientation,
@@ -1009,8 +1001,7 @@ public final class PlaceLayoutStore {
         PageKind kind = DressResolver.dressKindOf(page);
         for (Element element : Element.values()) {
             Slot slot = resolved.slot(element);
-            // The extra keys never dock on a Home page.
-            boolean shown = element != Element.EXTRA_KEYS && kindShows(kind, orientation, element);
+            boolean shown = kindShows(kind, orientation, element);
             if (slot.hidden == shown) resolved = resolved.withSlot(element, slot.withHidden(!shown));
         }
         return resolved.withKeyboardShown(isHomeKeyboardAlwaysOn())
@@ -1087,16 +1078,9 @@ public final class PlaceLayoutStore {
             // An element the page's kind does not show is not shown, whatever is stored.
             // Minimal mode's layout and a page's own hold their own visibility; the others
             // follow their kind.
-            // The extra keys never dock on a Home page.
-            boolean homeKeys = element == Element.EXTRA_KEYS && variant.isHomeKind();
-            boolean shown = !homeKeys && (mMigrating.get() ? variant.offers(element)
-                : variant.holdsOwnVisibility()
-                    || kindShows(kindOfVariant(variant), orientation, element));
+            boolean shown = mMigrating.get() || variant.holdsOwnVisibility()
+                || kindShows(kindOfVariant(variant), orientation, element);
             slots.put(element, shown || slot.hidden ? slot : slot.withHidden(true));
-        }
-        // The terminal's own toolbar switch can still have put the extra keys away everywhere.
-        if (!mPreferences.shouldShowTerminalToolbar()) {
-            slots.put(Element.EXTRA_KEYS, slots.get(Element.EXTRA_KEYS).withHidden(true));
         }
         return new PlaceLayout(slots,
             keyboardMode(orientation),
@@ -1391,10 +1375,8 @@ public final class PlaceLayoutStore {
             case AZ:
                 return new Slot(!azRowShown(orientation), azBarEdge(orientation), order, under);
             case APPS:
-            case EXTRA_KEYS:
             default:
-                return new Slot(VALUE_HIDDEN.equals(readString(orientation,
-                    element == Element.APPS ? KEY_APPS_ROW : KEY_EXTRA_KEYS)),
+                return new Slot(VALUE_HIDDEN.equals(readString(orientation, KEY_APPS_ROW)),
                     elementEdge(orientation, element), order, under);
         }
     }
@@ -1417,16 +1399,8 @@ public final class PlaceLayoutStore {
                 setAzBarEdge(orientation, slot.edge);
                 break;
             case APPS:
-                writeString(orientation, KEY_APPS_ROW, rowValue(slot));
-                break;
-            case EXTRA_KEYS:
             default:
-                // Placing the extra keys somewhere is also asking to see them, the same way
-                // setExtraKeys means it.
-                if (!slot.hidden && !mPreferences.shouldShowTerminalToolbar()) {
-                    mPreferences.setShowTerminalToolbar(true);
-                }
-                writeString(orientation, KEY_EXTRA_KEYS, rowValue(slot));
+                writeString(orientation, KEY_APPS_ROW, rowValue(slot));
                 break;
         }
         syncKind(orientation, element, !slot.hidden);
@@ -1479,8 +1453,7 @@ public final class PlaceLayoutStore {
     @NonNull
     private Edge elementEdge(@NonNull PlaceOrientation orientation, @NonNull Element element) {
         if (element == Element.AZ) return azBarEdge(orientation);
-        String key = element == Element.STATUS ? KEY_STATUS_BAR
-            : element == Element.APPS ? KEY_APPS_ROW : KEY_EXTRA_KEYS;
+        String key = element == Element.STATUS ? KEY_STATUS_BAR : KEY_APPS_ROW;
         Edge fallback = element == Element.STATUS ? Edge.TOP
             : element == Element.APPS && orientation == PlaceOrientation.LANDSCAPE
                 ? Edge.LEFT : Edge.BOTTOM;
@@ -1494,7 +1467,7 @@ public final class PlaceLayoutStore {
         return Edge.parse(readString(orientation, restoreEdgeKeyName(element)), hiddenFallback);
     }
 
-    /** A slot as the pinned apps and the extra keys have always spelled it. */
+    /** A slot as the pinned apps have always spelled it. */
     @NonNull
     private static String rowValue(@NonNull Slot slot) {
         return slot.hidden ? VALUE_HIDDEN : slot.edge.storageValue();
@@ -1554,8 +1527,7 @@ public final class PlaceLayoutStore {
     private void syncKind(@NonNull PlaceOrientation orientation, @NonNull Element element,
                           boolean shown) {
         // A page's own layout keeps its visibility in its slots: its edits never reach the kind.
-        if (mMigrating.get() || activeVariant().holdsOwnVisibility()
-            || !activeVariant().offers(element)) return;
+        if (mMigrating.get() || activeVariant().holdsOwnVisibility()) return;
         setKindShows(kindOfVariant(activeVariant()), orientation, element, shown);
     }
 
@@ -1619,26 +1591,6 @@ public final class PlaceLayoutStore {
 
     public void setAzBarEdge(@NonNull PlaceOrientation orientation, @NonNull Edge edge) {
         writeString(orientation, KEY_AZ_BAR, edge.storageValue());
-    }
-
-    /** Where the extra keys stand when they are shown at all. */
-    @NonNull
-    public RowPlacement extraKeys(@NonNull PlaceOrientation orientation) {
-        return placementOf(slot(orientation, Element.EXTRA_KEYS));
-    }
-
-    /**
-     * Placing the extra keys somewhere is also asking to see them: the terminal's own toolbar
-     * toggle can have hidden them everywhere, and a placement that toggle still vetoes would read
-     * back as hidden the moment it was written.
-     */
-    public void setExtraKeys(@NonNull PlaceOrientation orientation,
-                             @NonNull RowPlacement placement) {
-        if (placement != RowPlacement.HIDDEN && !mPreferences.shouldShowTerminalToolbar()) {
-            mPreferences.setShowTerminalToolbar(true);
-        }
-        writeString(orientation, KEY_EXTRA_KEYS, placement.storageValue());
-        syncKind(orientation, Element.EXTRA_KEYS, placement != RowPlacement.HIDDEN);
     }
 
     /**
@@ -2088,8 +2040,7 @@ public final class PlaceLayoutStore {
      * has stored nothing: the normal layout as it stands, with the variant's own changes taken off
      * it. The minimal layout is the normal one with {@link MinimalMode#apply}, which is what
      * minimal mode looked like before it had a layout of its own; the Home layout is the normal
-     * one with the element it does not offer (the extra keys) put away, its
-     * keyboard element put away by having no key yet. Only what the normal layout has actually
+     * one with its keyboard element put away by having no key yet. Only what the normal layout has actually
      * stored is copied, so a default that still moves - the dock's height with its style - keeps
      * moving. Written once; from then on the user's edits are the layout, and {@link #clear} puts
      * it back to this.
@@ -2524,7 +2475,7 @@ public final class PlaceLayoutStore {
      * #171). The Home layout's visibility becomes the Home kind's (the shared layout's while Home
      * holds no layout of its own); the shared layout's becomes the Terminal kind's, and the
      * Display kind's, which a display window shares with it for now, so the dock stays on the
-     * Terminal page and nothing moves. Each orientation is copied on its own. The extra keys were never worn on Home, so Home keeps them off. The stored
+     * Terminal page and nothing moves. Each orientation is copied on its own. The stored
      * "hidden" values stay where they are, as the legacy arrangement.
      */
     private void migrateToKindVisibility() {
@@ -2533,8 +2484,7 @@ public final class PlaceLayoutStore {
         SharedPreferences.Editor editor = mStore.edit();
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (Element element : Element.values()) {
-                boolean home = element != Element.EXTRA_KEYS
-                    && !forVariant(homeSource).storedSlot(orientation, element).hidden;
+                boolean home = !forVariant(homeSource).storedSlot(orientation, element).hidden;
                 boolean terminal =
                     !forVariant(LayoutVariant.NORMAL).storedSlot(orientation, element).hidden;
                 editor.putBoolean(kindKey(PageKind.HOME, orientation, element), home);
@@ -2574,7 +2524,6 @@ public final class PlaceLayoutStore {
         PlaceLayoutStore shared = forVariant(LayoutVariant.NORMAL);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (Element element : Element.values()) {
-                if (!LayoutVariant.HOME.offers(element)) continue;
                 if (!home.storedSlot(orientation, element).withHidden(false)
                     .equals(shared.storedSlot(orientation, element).withHidden(false)))
                     return true;
@@ -2703,17 +2652,6 @@ public final class PlaceLayoutStore {
                 }
             }
 
-            // The display's extra keys column, which then became every place's.
-            if (mStore.contains(TERMUX_APP.KEY_X11_EXTRA_KEYS_SIDE)) {
-                RowPlacement side = RowPlacement.parse(
-                    mStore.getString(TERMUX_APP.KEY_X11_EXTRA_KEYS_SIDE, null), RowPlacement.BOTTOM);
-                if (side == RowPlacement.HIDDEN) side = RowPlacement.BOTTOM;
-                for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                    editor.putString(legacyArrangementKey(PageKind.DISPLAY, orientation,
-                        KEY_EXTRA_KEYS), side.storageValue());
-                }
-            }
-
             // The display's own hide switch is not carried over: the shared layout starts with
             // the bar shown, and the Layout editor's tray is where it is put away now.
             editor.remove(LEGACY_KEY_X11_HIDE_STATUS_BAR);
@@ -2740,21 +2678,13 @@ public final class PlaceLayoutStore {
         }
 
         if (fromVersion < 2) {
-            // The Layout page replaced the global apps-row and extra-keys switches with a Hidden
+            // The Layout page replaced the global apps-row switch with a Hidden
             // placement. A master that was off becomes Hidden everywhere, once; resolve() has no
             // more use for the master afterwards.
             if (!mPreferences.isAppLauncherAppsRowEnabled()) {
                 for (PageKind place : PageKind.values()) {
                     for (PlaceOrientation orientation : PlaceOrientation.values()) {
                         editor.putString(legacyArrangementKey(place, orientation, KEY_APPS_ROW),
-                            RowPlacement.HIDDEN.storageValue());
-                    }
-                }
-            }
-            if (!mPreferences.isAppLauncherExtraKeysRowEnabled()) {
-                for (PageKind place : PageKind.values()) {
-                    for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                        editor.putString(legacyArrangementKey(place, orientation, KEY_EXTRA_KEYS),
                             RowPlacement.HIDDEN.storageValue());
                     }
                 }
@@ -2844,6 +2774,10 @@ public final class PlaceLayoutStore {
             for (String key : FOLDED_KEYS) {
                 Object seed = all.get(legacyArrangementKey(sourceOf(key), orientation, key));
                 if (seed != null) put(editor, layoutKey(orientation, key), seed);
+                for (PageKind place : PageKind.values())
+                    editor.remove(legacyArrangementKey(place, orientation, key));
+            }
+            for (String key : LEGACY_EXTRA_KEYS_KEYS) {
                 for (PageKind place : PageKind.values())
                     editor.remove(legacyArrangementKey(place, orientation, key));
             }

@@ -58,14 +58,14 @@ public class RestCardsTest {
         assertEquals(EdgeKind.SCREEN, dock.edge(Edge.RIGHT));
     }
 
-    @Test public void floatingTrayOnTheTerminalIsACardInsetByMarginWithItsRimAllRound() {
-        RestCards cards = rest(TRAY, PageRef.TERMINAL, false, true);
+    @Test public void floatingTrayOnHomeIsACardInsetByMarginWithItsRimAllRound() {
+        RestCards cards = rest(TRAY, PageRef.HOME, false, true);
         RestCards.Card dock = cards.card(CardId.DOCK);
         assertNotNull(dock);
-        DockLayout layout = dock(TRAY, PageRef.TERMINAL, false, true);
+        DockLayout layout = dock(TRAY, PageRef.HOME, false, true);
         assertEquals(layout.horizontalInsetPx, dock.box.left, 0f);
         assertEquals(PONG.widthPx - layout.horizontalInsetPx, dock.box.right, 0f);
-        float radius = Math.min(cornersPx(TRAY, PageRef.TERMINAL, true), dock.box.height() / 2f);
+        float radius = Math.min(cornersPx(TRAY, PageRef.HOME, true), dock.box.height() / 2f);
         assertEquals(radius, dock.corners.topLeft, 0f);
         assertEquals(radius, dock.corners.topRight, 0f);
         assertEquals(radius, dock.corners.bottomRight, 0f);
@@ -241,8 +241,7 @@ public class RestCardsTest {
             assertEquals(f.name + " " + page + " floating=" + floating + " up=" + up,
                 r.stackHeightPx, total);
             assertEquals(f.name + " rows are the dock's combined rows",
-                pass.toolbarShown ? r.dock.combinedHeight(pass.toolbarHeightPx,
-                    pass.extraKeysRowEnabled) : 0, rows);
+                pass.toolbarShown ? r.dock.combinedHeight() : 0, rows);
         }
     }
 
@@ -359,15 +358,13 @@ public class RestCardsTest {
     }
 
     /**
-     * Floating with the apps row or A-Z beside the keys (#305): the cards stand apart and the
-     * Terminal's card is its own back host, the one host's Floating card at the Terminal's rest
-     * (box, corners, edges, pieces: the rows beside the keys included), never the keys row's
-     * card; Home's host keeps Home's card (the apps row's) at Home's rest.
+     * Floating, the cards standing apart (#305): the Terminal's card is its own back host, the
+     * one host's Floating card at the Terminal's rest (box, corners, edges, pieces); Home's host
+     * keeps Home's card (the apps row's) at Home's rest.
      */
-    @Test public void floatingWithRowsBesideTheKeysTheTerminalsHostIsTheOneHostsCard() {
+    @Test public void floatingApartTheTerminalsHostIsTheOneHostsCard() {
         int cases = 0;
         for (LayoutFixtures.Fixture base : LayoutFixtures.cardFixtures()) {
-            if (SideCards.keysAlone(base.layoutOf(PageRef.TERMINAL))) continue;
             for (DockStyle design : DockStyle.CHOICES) {
                 LayoutFixtures.Fixture f = base.withHomeDesign(design);
                 for (boolean up : new boolean[] {false, true}) {
@@ -378,8 +375,6 @@ public class RestCardsTest {
                     RestCards alone = RestCards.of(f.cardsRestOf(PageRef.TERMINAL, up, true));
                     String want = cardsOn(alone.cards(), StackView.HOST);
                     assertEquals(label, want, cardsOn(terminal.cards(), StackView.TERMINAL_HOST));
-                    assertEquals(label, "", cardsOn(terminal.cards(), StackView.KEYS_CARD));
-                    assertEquals(label, null, terminal.laidOut(StackView.KEYS_CARD));
                     assertEquals(label, "", cardsOn(terminal.cards(), StackView.HOST));
                     RestCards home = RestCards.of(f.cardsRest(PageRef.HOME, false, up, true));
                     assertEquals(label + " parked", want,
@@ -428,15 +423,15 @@ public class RestCardsTest {
 
     /**
      * The three layouts that still shared the glass host after #305's first round stand apart
-     * too (#305): a Terminal with no keys row, its keys under the keyboard, and its status bar on
-     * the dock's plank. Home's card travels with Home and is Home's rest's; the Terminal's card,
+     * too (#305): a Terminal with its pinned apps along the bottom, one with nothing there, and one
+     * with its status bar on the dock's plank. Home's card travels with Home and is Home's rest's; the Terminal's card,
      * where it has one, is its own host's, the one host's card at the Terminal's rest (box,
      * corners, edges, pieces), under either Style. A Terminal with no card of its own shows none.
      */
     @Test public void theLayoutsThatSharedTheHostStandApartEachSideWithItsOwnCard() {
         int own = 0;
         int none = 0;
-        LayoutFixtures.Fixture[] shared = {LayoutFixtures.NO_KEYS_ROW, LayoutFixtures.KEYS_UNDER,
+        LayoutFixtures.Fixture[] shared = {LayoutFixtures.TL16, LayoutFixtures.DEFAULT_INSTALL,
             LayoutFixtures.STATUS_ON_PLANK};
         assertTrue(LayoutFixtures.STATUS_ON_PLANK.cardsRestOf(PageRef.TERMINAL, false, false)
             .statusOnDockPlank);
@@ -450,11 +445,8 @@ public class RestCardsTest {
             RestCards alone = RestCards.of(f.cardsRestOf(PageRef.TERMINAL, up, floating));
             String want = cardsOn(alone.cards(), StackView.HOST);
             assertTrue(label + " apart", terminal.apart());
-            assertEquals(label, StackView.TERMINAL_HOST, RestCards.terminalCardView(floating,
-                f.window, f.cardsRestOf(PageRef.TERMINAL, up, floating).statusOnDockPlank));
             assertEquals(label, want, cardsOn(terminal.cards(), StackView.TERMINAL_HOST));
             assertEquals(label, "", cardsOn(terminal.cards(), StackView.HOST));
-            assertNull(label, terminal.laidOut(StackView.KEYS_CARD));
             RestCards home = RestCards.of(f.cardsRest(PageRef.HOME, false, up, floating));
             assertTrue(label + " apart from Home", home.apart());
             assertEquals(label + " parked", want, cardsOn(home.parked(), StackView.TERMINAL_HOST));

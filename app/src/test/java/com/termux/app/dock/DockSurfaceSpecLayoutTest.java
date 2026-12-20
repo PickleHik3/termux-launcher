@@ -53,8 +53,8 @@ public class DockSurfaceSpecLayoutTest {
         }
         assertEquals(what, expected.appsRowViewBandPx(), actual.appsRowViewBandPx());
         assertEquals(what, expected.appsRowPaddingBesideTicksPx(), actual.appsRowPaddingBesideTicksPx());
-        assertEquals(what, expected.combinedHeight(BASE_TOOLBAR_PX, true),
-            actual.combinedHeight(BASE_TOOLBAR_PX, true));
+        assertEquals(what, expected.combinedHeight(),
+            actual.combinedHeight());
     }
 
     @Test

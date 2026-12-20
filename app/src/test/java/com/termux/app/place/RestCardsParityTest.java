@@ -71,9 +71,6 @@ public class RestCardsParityTest {
      *   <li>Docked Home bottom, keyboard up, with a foot: Home's keyboard covers the dock (#309),
      *       which stands at its keyboard-down rect and stops at the foot's top, while the shape
      *       model's one card runs on to the screen's edge: pong with a foot 2412 vs 2349.</li>
-     *   <li>Docked Terminal bottom: the model's one card runs down through the keyboard and the
-     *       bands under it, the host stops where its column starts: kbDown 2412 vs 2261, kbUp
-     *       2412 vs 1591.</li>
      *   <li>Floating: the model stands cards Margin apart and from the screen's edge, the host
      *       keeps its own 4dp gap over the keyboard and the dock's gap under it: Home kbDown
      *       bottom 2380.5 vs 2396 and top 2214.5 vs 2247 (the slab inset on top of the gap),
@@ -86,9 +83,7 @@ public class RestCardsParityTest {
         "DOCK shape≠layout: DOCKED HOME kbDown top",
         "DOCK shape≠layout: DOCKED HOME kbUp bottom",
         "DOCK shape≠layout: DOCKED HOME kbUp top",
-        "DOCK shape≠layout: DOCKED TERMINAL kbDown bottom",
         "DOCK shape≠layout: DOCKED TERMINAL kbDown top",
-        "DOCK shape≠layout: DOCKED TERMINAL kbUp bottom",
         "DOCK shape≠layout: DOCKED TERMINAL kbUp top",
         "DOCK shape≠layout: FLOATING HOME kbDown bottom",
         "DOCK shape≠layout: FLOATING HOME kbDown top",
@@ -185,14 +180,10 @@ public class RestCardsParityTest {
         switch (e) {
             case APPS:
                 return AccessoryStackLayoutPolicy.computeCombinedHeight(d.appsBarHeightPx > 0,
-                    false, false, d.appsBarHeightPx + d.promptFieldBandPx, 0,
-                    0, d.indicatorBandHeightPx);
+                    false, d.appsBarHeightPx + d.promptFieldBandPx, 0, d.indicatorBandHeightPx);
             case AZ:
                 return AccessoryStackLayoutPolicy.computeCombinedHeight(false,
-                    d.azRowHeightPx > 0, false, 0, d.azRowHeightPx, 0, 0);
-            case EXTRA_KEYS:
-                return AccessoryStackLayoutPolicy.computeCombinedHeight(false, false,
-                    pass.extraKeysRowEnabled, 0, 0, pass.toolbarHeightPx, 0);
+                    d.azRowHeightPx > 0, 0, d.azRowHeightPx, 0);
             default:
                 return 0;
         }
@@ -203,9 +194,9 @@ public class RestCardsParityTest {
         if (!StackLanes.hasLanes(f.layoutOf(page), f.layoutOf(other), Side.of(page.isHome())))
             return 0;
         int front = StackLayout.restRowsPx(new StackLayout.RestInput(snapshot, page)
-            .ownRows(f.extraKeysRowPx));
+            .ownRows());
         int back = StackLayout.restRowsPx(new StackLayout.RestInput(snapshot, other)
-            .ownRows(f.extraKeysRowPx));
+            .ownRows());
         return Math.max(0, back - front);
     }
 
@@ -293,17 +284,6 @@ public class RestCardsParityTest {
         return v;
     }
 
-    /** The extra-keys row's top as drawn: on the column's top, the bands nearer the edge under it. */
-    private static float drawnKeysRowTop(Views v, PlaceLayout layout, StackLayout.Input pass) {
-        float below = 0f;
-        for (Element e : EdgeStackPolicy.overKeyboard(layout)) {
-            if (e == Element.EXTRA_KEYS) break;
-            below += bandOf(e, v.dock, pass);
-        }
-        return v.containerTop + v.frame.ty[StackScene.V_CONTAINER] + v.frame.ty[StackScene.V_ROWS]
-            + v.columnTop - below - bandOf(Element.EXTRA_KEYS, v.dock, pass);
-    }
-
     /** The host as drawn on the screen: laid out, moved by the transforms, cut by the clips. */
     private static Box drawnHost(Views v, int widthPx) {
         float shift = v.containerTop + v.frame.ty[StackScene.V_CONTAINER];
@@ -335,11 +315,10 @@ public class RestCardsParityTest {
             : PlaceChromePolicy.azRowShown(layout)
                 ? com.termux.app.terminal.AccessoryStackLayoutPolicy.computeAzRowHeightPx(true,
                     false, false, f.density) : 0f;
-        float keys = bandOf(Element.EXTRA_KEYS, dock, pass);
         float keyboard = up ? pass.keyboardHeightPx : 0f;
         return LiveChromeShape.of(layout, floating ? LayoutStyle.FLOATING : LayoutStyle.DOCKED,
             f.widthPx, f.heightPx, ChromeShapeModel.Thickness.of(status, status, apps, apps, az,
-                az, keys, keys, keyboard), cornersPx,
+                az, keyboard), cornersPx,
             Math.max(0, pass.dock.rowsHalf().marginDp) * f.density, 0f, f.density, 1,
             ChromeShapeModel.SplitAxis.STACKED, 0f, null);
     }
@@ -412,11 +391,9 @@ public class RestCardsParityTest {
             RestCards termSolo = RestCards.of(restAlone(PageRef.TERMINAL, up));
             assertEquals(at, termRest.apart(), homeRest.apart());
             assertTrue(at + " every layout stands apart (#305)", termRest.apart());
-            // (i) Home draws what it drew alone; the Terminal's dock card is the keys card, or
-            // with rows beside the keys (#305) its own back host, the one host's card.
-            StackView termView = RestCards.terminalCardView(true, f.window,
-                statusOnPlank(f.window));
-            boolean keysCard = termView == StackView.KEYS_CARD;
+            // (i) Home draws what it drew alone; the Terminal's dock card is its own back host
+            // (#305), the one host's card.
+            StackView termView = StackView.TERMINAL_HOST;
             // With the keyboard up at both rests Home's column, its keys, the bands under them
             // and the foot under those are the Terminal's (#307, 2026-11-25:
             // KeyboardColumnParityTest); everything else Home draws is what it drew alone.
@@ -433,23 +410,7 @@ public class RestCardsParityTest {
             for (int i = 0; i < termWant.size(); i++) {
                 RestCards.Card want = termWant.get(i);
                 RestCards.Card got = termGot.get(i);
-                if (want.id == CardId.DOCK && !up && keysCard) {
-                    // The keys card is the keys band only (ADR 0032, the developer's 2026-11-21
-                    // decision): with the keyboard down the capsule alone stands the flush
-                    // padding taller, and the card does not. The keys stand where they stood in
-                    // the capsule, under the flush padding's upper part, so the card's top is the
-                    // capsule's that much lower; its sides are the capsule's.
-                    assertEquals(at + " terminal DOCK id", want.id, got.id);
-                    assertEquals(at + " terminal DOCK left", want.box.left, got.box.left, EPS);
-                    assertTrue(at + " terminal DOCK top within the capsule",
-                        got.box.top >= want.box.top - EPS);
-                    assertEquals(at + " terminal DOCK right", want.box.right, got.box.right, EPS);
-                    assertTrue(at + " terminal DOCK is never taller than the capsule",
-                        got.box.bottom <= want.box.bottom + EPS);
-                    assertEquals(at + " terminal DOCK pieces", want.pieces, got.pieces);
-                } else {
-                    assertSameCard(at + " terminal", want, got);
-                }
+                assertSameCard(at + " terminal", want, got);
                 // An A-Z bar off the dock is the Terminal's own card on its own edge host unless
                 // Home draws it at the same rect (#307 round 3).
                 // The keyboard is the Terminal's own card on its own column unless both rests draw
@@ -480,38 +441,9 @@ public class RestCardsParityTest {
                     StackEnd.sideOf(c.view, true));
             for (RestCards.Card c : homeRest.cards())
                 assertTrue(at + " Home draws no Terminal card", c.view != termView);
-            StackLayout.Input termPass = f.pass(PageRef.TERMINAL, up, true);
-            Views tv = views(PageRef.TERMINAL, up, true, termPass);
-            if (keysCard) {
-            // (ii) The keys card is the extra-keys row's band inset by the dock's side margin,
-            // its corners Corners clamped to half its height, a rim on every edge.
-            RestCards.Card keys = termRest.card(CardId.DOCK);
-            assertNotNull(at, keys);
-            assertEquals(at, StackView.KEYS_CARD, keys.view);
-            int side = DockHostBounds.sideMarginPx(true, tv.dock.horizontalInsetPx);
-            // One size in both keyboard states: the keys band only, never the flush padding's
-            // lower half the capsule wears with the keyboard down.
-            assertEquals(at + " keys card height",
-                bandOf(Element.EXTRA_KEYS, tv.dock, termPass), keys.box.height(), EPS);
-            assertEquals(at + " keys card left", side, keys.box.left, EPS);
-            assertEquals(at + " keys card right", w - side, keys.box.right, EPS);
-            // Where the keys row is drawn: on the column, above the bands nearer the edge.
-            assertEquals(at + " keys card top", drawnKeysRowTop(tv, f.layoutOf(PageRef.TERMINAL),
-                termPass), keys.box.top, EPS);
-            float radius = Math.min(cornersPx(termPass, f.density), keys.box.height() / 2f);
-            assertEquals(at + " keys card corners", radius, keys.corners.topLeft, EPS);
-            assertEquals(at + " keys card corners", radius, keys.corners.bottomRight, EPS);
-            for (Edge e : Edge.values())
-                assertEquals(at + " keys card " + e, EdgeKind.RIM, keys.edge(e));
-            assertEquals(at + " keys card pieces",
-                java.util.Collections.singletonList(PieceId.EXTRA_KEYS), keys.pieces);
-            }
             // (iii) A view is laid out the same at both rests.
             assertBox(at + " HOST laid out at both", homeRest.laidOut(StackView.HOST),
                 termRest.laidOut(StackView.HOST));
-            assertEquals(at + " KEYS_CARD laid out at both",
-                String.valueOf(homeRest.laidOut(StackView.KEYS_CARD)),
-                String.valueOf(termRest.laidOut(StackView.KEYS_CARD)));
             assertEquals(at + " TERMINAL_HOST laid out at both",
                 String.valueOf(homeRest.laidOut(StackView.TERMINAL_HOST)),
                 String.valueOf(termRest.laidOut(StackView.TERMINAL_HOST)));
@@ -534,6 +466,7 @@ public class RestCardsParityTest {
                 assertEquals(at + " home host drop", drop,
                     hv.containerTop + hv.hostTop - homeRest.laidOut(StackView.HOST).top, EPS);
             }
+            Views tv = views(PageRef.TERMINAL, up, true, f.pass(PageRef.TERMINAL, up, true));
             assertEquals(at + " terminal drop", 0f,
                 tv.containerTop - termRest.laidOut(StackView.CONTAINER).top, EPS);
         }
@@ -695,7 +628,9 @@ public class RestCardsParityTest {
             assertEquals(at + " corner vs the dock's own", v.dock.capsuleCornerRadiusPx(
                 Math.round(v.hostBottom - v.hostTop)), dock.corners.topRight, EPS);
             for (Edge e : Edge.values()) assertEquals(at + " " + e, EdgeKind.RIM, dock.edge(e));
-        } else {
+        } else if (!ids.isEmpty()) {
+            // A dock card with no band of its own (the host laid out for its foot alone) has no
+            // outline to compare.
             LiveChromeShape.Clip clip = LiveChromeShape.outlineOf(shape, ids);
             assertNotNull(at, clip);
             assertEquals(at + " TL", clip.topLeft, dock.corners.topLeft, 0f);
@@ -814,8 +749,7 @@ public class RestCardsParityTest {
         for (Edge e : Edge.values()) assertEquals(at + " " + e, EdgeKind.RIM, kb.edge(e));
         // The shape model handed this frame gives the card's corners.
         PlaceLayout layout = f.layoutOf(page).withKeyboardShown(true);
-        ChromeShapeModel.Thickness thickness = ChromeShapeModel.Thickness.of(0, 0, 0, 0, 0, 0, 0,
-            0, f.keyboardPx);
+        ChromeShapeModel.Thickness thickness = ChromeShapeModel.Thickness.of(0, 0, 0, 0, 0, 0, f.keyboardPx);
         LayoutStyle style = floating ? LayoutStyle.FLOATING : LayoutStyle.DOCKED;
         float marginPx = Math.max(0, pass.dock.rowsHalf().marginDp) * f.density;
         ChromeShape.Piece piece = ChromeShapeModel.shape(ChromeShapeModel.input(layout, style,

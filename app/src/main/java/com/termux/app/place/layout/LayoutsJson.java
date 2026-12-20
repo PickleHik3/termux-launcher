@@ -38,14 +38,12 @@ import java.util.Map;
  *     keyboard_rows           int      rows shown at rest, 0 = all
  *     keyboard_open           bool     whether the keyboard was open when last left
  *   "portrait" / "landscape"
- *     status_bar, apps_row, extra_keys     string  an edge ("top", "bottom", "left", "right")
- *                                                  or "hidden"
+ *     status_bar, apps_row    string   an edge ("top", "bottom", "left", "right") or "hidden"
  *     az_bar                  string   an edge
  *     az_row                  bool     whether the A-Z bar shows
- *     &lt;element&gt;_order         int      stack position (status_bar, apps_row, az_bar, extra_keys)
- *     &lt;element&gt;_under_keyboard bool   (apps_row, az_bar, extra_keys)
- *     &lt;element&gt;_restore_edge  string   where a put-away bar comes back (status_bar, apps_row,
- *                                       extra_keys)
+ *     &lt;element&gt;_order         int      stack position (status_bar, apps_row, az_bar)
+ *     &lt;element&gt;_under_keyboard bool   (apps_row, az_bar)
+ *     &lt;element&gt;_restore_edge  string   where a put-away bar comes back (status_bar, apps_row)
  *     keyboard_mode           string   KeyboardMode storage value
  *     keyboard_form           string   KeyboardForm storage value
  *     bar_order               string   the Dock card's bar order
@@ -53,6 +51,8 @@ import java.util.Map;
  *     dress.&lt;element&gt;        bool     whether the kind shows the element (was place.dress.*)
  *     widget_columns          int      "home" only
  *     widget_rows             int      "home" only
+ *   A file written before the extra keys left the layout may still hold extra_keys and its
+ *   _order, _under_keyboard, _restore_edge and dress.extra_keys fields: kept, never read.
  *
  * "sizes": "portrait" / "landscape"
  *     dock_height             float    multiple of the unscaled apps row

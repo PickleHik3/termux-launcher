@@ -18,13 +18,11 @@ public class SideTest {
         assertTrue(Side.HOME.owns(Side.Row.APPS));
         assertTrue(Side.HOME.owns(Side.Row.AZ));
         assertTrue(Side.HOME.owns(Side.Row.SEARCH));
-        assertFalse(Side.HOME.owns(Side.Row.EXTRA_KEYS));
         assertFalse(Side.HOME.owns(Side.Row.MINIMAL_TAB));
         assertFalse(Side.HOME.owns(Side.Row.WINDOW_CHIPS));
     }
 
     @Test public void theTerminalOwnsItsRows() {
-        assertTrue(Side.TERMINAL.owns(Side.Row.EXTRA_KEYS));
         assertTrue(Side.TERMINAL.owns(Side.Row.MINIMAL_TAB));
         assertTrue(Side.TERMINAL.owns(Side.Row.WINDOW_CHIPS));
         assertFalse(Side.TERMINAL.owns(Side.Row.APPS));

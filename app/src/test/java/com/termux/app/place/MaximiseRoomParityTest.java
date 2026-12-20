@@ -82,9 +82,10 @@ public class MaximiseRoomParityTest {
     private int roomGiven(@NonNull ResolvedArrangement a, boolean now, boolean up,
                           boolean floating) {
         keyboardNow = now;
-        LayoutFixtures.Fixture chrome = standing(controller.arrangement(a).layout());
-        StackLayout.RestInput in = chrome.rest(PageRef.TERMINAL, PageRef.TERMINAL, up, floating);
-        in.ownRows(controller.layoutAt(a, up), f.extraKeysRowPx);
+        PlaceLayout layout = controller.arrangement(a).layout();
+        StackLayout.RestInput in = standing(layout).rest(PageRef.TERMINAL, PageRef.TERMINAL, up,
+            floating);
+        in.ownRows(layout);
         return PageRoom.bottomInsetPx(in);
     }
 
@@ -98,7 +99,7 @@ public class MaximiseRoomParityTest {
         for (boolean maximised : BOOLS) {
             if (maximised != controller.isMaximised()) controller.toggle(window());
             for (boolean floating : BOOLS) for (boolean up : BOOLS) for (boolean now : BOOLS) {
-                PlaceLayout shown = maximised ? MaximisePolicy.layoutFor(f.window, false, up)
+                PlaceLayout shown = maximised ? MaximisePolicy.layoutFor(f.window, false)
                     : f.window;
                 assertEquals(f.name + " maximised=" + maximised + " floating=" + floating
                         + " up=" + up + " read with the keyboard up=" + now,

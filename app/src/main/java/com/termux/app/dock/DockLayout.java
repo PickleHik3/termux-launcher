@@ -298,18 +298,13 @@ public final class DockLayout {
         return DockLayoutPolicy.appsRowSideInsetPx(capsule ? capsuleContentInsetPx : horizontalInsetPx);
     }
 
-    /**
-     * The dock's stacked height for the given extra-keys toolbar height: its rows, the Prompt
-     * line's field band under the apps row.
-     */
-    public int combinedHeight(int toolbarHeightPx, boolean extraKeysRowEnabled) {
+    /** The dock's stacked height: its rows, the Prompt line's field band under the apps row. */
+    public int combinedHeight() {
         return AccessoryStackLayoutPolicy.computeCombinedHeight(
             appsBarHeightPx > 0,
             azRowHeightPx > 0,
-            extraKeysRowEnabled,
             appsBarHeightPx + promptFieldBandPx,
             azRowHeightPx,
-            toolbarHeightPx,
             indicatorBandHeightPx);
     }
 

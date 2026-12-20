@@ -42,7 +42,7 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     boolean blurHealthy = true;
     /** Fancier Glass as the Activity would answer it; null is the default mode. */
     @Nullable GlassRefraction.Look look;
-    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, true, 1f, 12);
+    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, 1f, 12);
 
     /**
      * The chrome the apply itself asks for, which is how the Activity's apply behaves: it re-cuts

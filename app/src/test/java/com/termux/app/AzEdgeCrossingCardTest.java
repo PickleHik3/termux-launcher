@@ -111,7 +111,7 @@ public class AzEdgeCrossingCardTest {
         int split = 0;
         for (boolean floating : new boolean[] {false, true})
             for (PageRef front : new PageRef[] {PageRef.HOME, PageRef.TERMINAL}) {
-                RestCards answer = answer(LayoutFixtures.AZ_LEFT, front, false, floating);
+                RestCards answer = answer(LayoutFixtures.AZ_LEFT_APART, front, false, floating);
                 String label = front + (floating ? " FLOATING" : " DOCKED");
                 RestCards.Card parked = null;
                 for (RestCards.Card card : answer.parked())
