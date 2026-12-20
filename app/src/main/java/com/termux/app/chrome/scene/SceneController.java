@@ -80,6 +80,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
         default boolean overDock(float rawX, float rawY) {
             return false;
         }
+
+        /**
+         * A scene went up on the wallpaper ({@code moves}) or came down for good: glass over a
+         * moving ground shows it live, whatever else is beneath.
+         */
+        default void groundMoves(boolean moves) {}
     }
 
     private static final DebugChoice SHADER_FILE =
@@ -671,6 +677,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         ViewGroup host = hostFor(mContainer, mBackdrop);
         int index = insertIndex(host, mBackdrop);
         mLayer = layer;
+        mHost.groundMoves(true);
         // A debug file or a choice only tried is not the stored choice: it proves nothing.
         if (!spec.debugFile && ScenePreview.motion() == null) layer.setProofKey(ShaderStore.proofKey(mActivity, mMotion));
         watchPower();
@@ -792,6 +799,9 @@ public final class SceneController implements LatencyProbe.CommitListener {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
+        // Whatever takes it down (a stop too, after which a still choice puts none back up): a
+        // layer that follows says so as it goes up.
+        mHost.groundMoves(false);
         mClockKey = layer.key();
         mClockSec = layer.clockSec();
         unwatchPower();

@@ -83,8 +83,10 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
     }
 
     /**
-     * Tells the glass service which slabs are held aside, as they stand now. Called when a slab
-     * is worn or dropped and when a turn of Home page traded the cells; never as the page moves.
+     * Tells the glass service which slabs are held aside, as they stand now, and that a widget's
+     * card follows what is beneath it (a Float's stays on the effect route, over whatever the page
+     * holds). Called when a slab is worn or dropped and when a turn of Home page traded the cells;
+     * never as the page moves.
      *
      * @return whether a route moved, so a grant may have
      */
@@ -93,14 +95,17 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
         java.util.Map<com.termux.app.glass.GlassHandle, com.termux.app.glass.GlassRegistry.Routing> routes =
             new java.util.HashMap<>();
         java.util.function.Predicate<View> aside = mAside;
-        if (aside != null) {
-            mSlabs.each((slab, place) -> {
-                if (aside.test(slab)) {
-                    routes.put(place, new com.termux.app.glass.GlassRegistry.Routing(
-                        com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));
-                }
-            });
-        }
+        mSlabs.each((slab, place, seat, blurPx) -> {
+            boolean held = aside != null && aside.test(slab);
+            if (seat == com.termux.app.glass.GlassSeat.WIDGET) {
+                routes.put(place, com.termux.app.glass.GlassRegistry.Routing.followingBeneath(
+                    com.termux.app.glass.GlassRoute.EFFECT, 0L, !held,
+                    held ? ASIDE_GROUP : com.termux.app.glass.GlassRegistry.Routing.NO_GROUP, blurPx));
+            } else if (held) {
+                routes.put(place, new com.termux.app.glass.GlassRegistry.Routing(
+                    com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));
+            }
+        });
         if (routes.equals(mRoutes)) return false;
         mRoutes = routes;
         mGlass.setPlaceRoutes(ROUTES_OWNER, routes);

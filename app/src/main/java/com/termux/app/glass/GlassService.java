@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.view.View;
 
@@ -59,6 +61,11 @@ public final class GlassService {
          * not in what this core records.
          */
         default boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+            return false;
+        }
+
+        /** Whether the wall is anywhere but at rest: what is beneath the glass is not looked at then. */
+        default boolean moving() {
             return false;
         }
     }
@@ -184,6 +191,8 @@ public final class GlassService {
     /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */
     public static void install(@NonNull View decor, @Nullable GlassService service) {
         decor.setTag(R.id.glass_service, service);
+        // A layout may put glass beneath glass, or take it away: looked at once the window rests.
+        if (service != null) decor.getViewTreeObserver().addOnGlobalLayoutListener(service::beneathMayMove);
     }
 
     /** The glass service of the window {@code view} is in; null before one is installed or off a window. */
@@ -219,6 +228,7 @@ public final class GlassService {
 
     public void setLiveCore(@Nullable LiveCore core) {
         mCore = core;
+        beneathMayMove();
     }
 
     public void setLiveSource(@Nullable LiveSource source) {
@@ -404,6 +414,7 @@ public final class GlassService {
             mRegistry.register(entry, coveredNow(entry));
             arm();
             afterGrants();
+            beneathMayMove();
             // A surface this one displaced from a Live slot lets its picture go now, before the
             // newcomer takes one in the recorder: the registry is the only budget.
             redressMoved(entry.element);
@@ -420,6 +431,7 @@ public final class GlassService {
      * as it comes.
      */
     void cover(@NonNull String element, @NonNull android.graphics.Rect windowRect) {
+        beneathMayMove();
         if (mRegistry.entry(element) == null || windowRect.isEmpty()) {
             uncover(element);
             return;
@@ -477,12 +489,95 @@ public final class GlassService {
         mRedress.remove(element);
         arm();
         afterGrants();
+        beneathMayMove();
     }
 
     /** The Live policy's answer now (the switch, battery saver and what Live needs). */
     public void setLiveOn(boolean on) {
         mRegistry.setLiveOn(on);
         afterGrants();
+        beneathMayMove();
+    }
+
+    /**
+     * Whether the ground beneath the glass stands still: no scene or video plays on the wallpaper.
+     * Only over a still ground does glass with nothing else beneath it take the parity route
+     * ({@link GlassRoutePolicy}). A policy event.
+     */
+    public void setGroundStill(boolean still) {
+        mRegistry.setGroundStill(still);
+        afterGrants();
+        beneathMayMove();
+    }
+
+    @Nullable private Handler mBeneathHandler;
+    @NonNull private final Runnable mBeneathCheck = this::checkBeneath;
+
+    /**
+     * Something that may move glass beneath glass happened (a layout, a surface registered or let
+     * go, a route or the Live policy told): what is beneath is looked at once the window has stood
+     * {@link GlassRoutePolicy#QUIET_MS} with nothing more. Main thread; cheap, so a layout may call
+     * it as often as it likes.
+     */
+    public void beneathMayMove() {
+        Handler handler = mBeneathHandler;
+        if (handler == null) mBeneathHandler = handler = new Handler(Looper.getMainLooper());
+        handler.removeCallbacks(mBeneathCheck);
+        handler.postDelayed(mBeneathCheck, GlassRoutePolicy.QUIET_MS);
+    }
+
+    /**
+     * At rest: every surface whose route follows what is beneath it is told whether only the ground
+     * is there, a policy event when any moved. Only while Live is on (routes matter to a Live grant
+     * alone) and never while the wall moves; a surface not shown or not laid out is not looked at,
+     * and keeps its own route.
+     */
+    @androidx.annotation.VisibleForTesting
+    void checkBeneath() {
+        LiveCore core = mCore;
+        if (core == null || !mRegistry.liveOn()) return;
+        if (core.moving()) {
+            beneathMayMove();
+            return;
+        }
+        HashSet<String> clear = new HashSet<>();
+        for (int i = 0; i < mRegistry.size(); i++) {
+            GlassRegistry.Routing routing = mRegistry.routingAt(i);
+            if (!routing.followsBeneath) continue;
+            View surface = mRegistry.entryAt(i).view;
+            if (!surface.isShown() || !surface.isLaidOut()) continue;
+            if (!glassBeneath(surface, routing.marginPx, core)) clear.add(mRegistry.entryAt(i).element);
+        }
+        mRegistry.setClearBeneath(clear);
+        afterGrants();
+    }
+
+    @NonNull private final int[] mBeneathAt = new int[2];
+
+    /**
+     * Whether a shown, laid-out glass surface other than {@code surface} stands where its blur
+     * reads ({@code marginPx} past its edges) and is drawn beneath it ({@link LiveCore#recordsBeneath}).
+     */
+    private boolean glassBeneath(@NonNull View surface, int marginPx, @NonNull LiveCore core) {
+        surface.getLocationInWindow(mWhere);
+        int left = mWhere[0];
+        int top = mWhere[1];
+        int right = left + surface.getWidth();
+        int bottom = top + surface.getHeight();
+        for (int j = 0; j < mRegistry.size(); j++) {
+            View other = mRegistry.entryAt(j).view;
+            if (other == surface || !other.isShown() || !other.isLaidOut()) continue;
+            if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
+            other.getLocationInWindow(mBeneathAt);
+            View window = surface.getRootView();
+            if (!GlassRoutePolicy.reads(left, top, right, bottom, marginPx, mBeneathAt[0],
+                    mBeneathAt[1], mBeneathAt[0] + other.getWidth(), mBeneathAt[1] + other.getHeight(),
+                    window.getWidth(), window.getHeight())) {
+                continue;
+            }
+            if (core.recordsBeneath(surface, other)) return true;
+        }
+        return false;
     }
 
     /** A memory trim let the blur frames go, or the window came back after one. */
@@ -537,6 +632,7 @@ public final class GlassService {
     public void setRoutes(@NonNull String owner, @NonNull java.util.Map<String, GlassRegistry.Routing> routes) {
         mRegistry.setRoutes(owner, routes);
         afterGrants();
+        beneathMayMove();
     }
 
     /** The area, in px, hot effect-route surfaces may take together (a RAM tier's, at rest). */

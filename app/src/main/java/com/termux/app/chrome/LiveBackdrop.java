@@ -1099,6 +1099,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return true;
     }
 
+    /** The wall of pages is anywhere but at rest: a finger on it, or a slide under way. */
+    @Override
+    public boolean moving() {
+        ViewGroup wall = mWall;
+        return wall != null && ((Wall) wall).isMovingForBackdrop();
+    }
+
     /**
      * Whether recording {@code surface} draws {@code view}'s place: the view, or a container that
      * holds it, is among the views {@link #recordBelow} draws beneath the surface. A surface in a

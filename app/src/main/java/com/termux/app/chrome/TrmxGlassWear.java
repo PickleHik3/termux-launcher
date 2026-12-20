@@ -390,16 +390,21 @@ public final class TrmxGlassWear {
     /**
      * The bar's or a sheet's glass counts its effect layer in the Live area budget (review P3-2):
      * the effect route, on screen, the surface and its blur margin each side, and its bend pass
-     * ({@link LiveBackdrop#bendAreaPx}). A window's glass is
-     * routed by the tiling desktop, which knows its ring, not here.
+     * ({@link LiveBackdrop#bendAreaPx}). The Dock, the keyboard and the bars take it only while
+     * something other than a still ground is beneath them ({@link com.termux.app.glass.GlassRoutePolicy});
+     * a sheet, over whatever the page holds, always. A window's glass is routed by the tiling
+     * desktop, which knows its ring, not here.
      */
     private void routeChrome(@NonNull GlassHandle place, @NonNull Worn worn) {
         if (worn.priority != GlassEntry.PRIORITY_DOCK) return;
         int margin = Math.round(worn.blurRadiusPx);
-        com.termux.app.glass.GlassRegistry.Routing routing = new com.termux.app.glass.GlassRegistry.Routing(
-            com.termux.app.glass.GlassRoute.EFFECT,
-            LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin)
-                + LiveBackdrop.bendAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight()), true);
+        long area = LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin)
+            + LiveBackdrop.bendAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight());
+        com.termux.app.glass.GlassRegistry.Routing routing = covers(worn.layer)
+            ? new com.termux.app.glass.GlassRegistry.Routing(com.termux.app.glass.GlassRoute.EFFECT, area, true)
+            : com.termux.app.glass.GlassRegistry.Routing.followingBeneath(
+                com.termux.app.glass.GlassRoute.EFFECT, area, true,
+                com.termux.app.glass.GlassRegistry.Routing.NO_GROUP, margin);
         place.routing(routing);
     }
 

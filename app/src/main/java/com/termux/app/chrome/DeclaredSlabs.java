@@ -24,11 +24,21 @@ public final class DeclaredSlabs {
     /** One slab's place in the service and the redress the service calls. */
     private static final class Surface {
         @NonNull final GlassHandle place;
+        @NonNull final GlassSeat seat;
         @Nullable final GlassService.Redress redress;
-        Surface(@NonNull GlassHandle place, @Nullable GlassService.Redress redress) {
+        /** The blur it last asked for, in px: how far past its edges it reads what is beneath. */
+        float blurPx;
+        Surface(@NonNull GlassHandle place, @NonNull GlassSeat seat,
+                @Nullable GlassService.Redress redress) {
             this.place = place;
+            this.seat = seat;
             this.redress = redress;
         }
+    }
+
+    /** One slab that wears glass, for its owner's routes. */
+    public interface Slab {
+        void accept(@NonNull View slab, @NonNull GlassHandle place, @NonNull GlassSeat seat, int blurPx);
     }
 
     @NonNull private final GlassService mGlass;
@@ -51,13 +61,13 @@ public final class DeclaredSlabs {
                             @Nullable Runnable redress) {
         Surface surface = mSurfaces.get(slab);
         if (surface == null) {
-            surface = new Surface(mGlass.join(slab, seat), redress == null ? null : k -> redress.run());
+            surface = new Surface(mGlass.join(slab, seat), seat, redress == null ? null : k -> redress.run());
             mSurfaces.put(slab, surface);
             // Only a new slab changes what the page declares; a repeat wear only asks for the picture.
             mRedeclare.run();
         }
-        return surface.place.livePicture(blurDp * slab.getResources().getDisplayMetrics().density,
-            LivePicture.class);
+        surface.blurPx = blurDp * slab.getResources().getDisplayMetrics().density;
+        return surface.place.livePicture(surface.blurPx, LivePicture.class);
     }
 
     /** The slab gave its glass back: the next declaration leaves it out and the service lets go. */
@@ -68,6 +78,14 @@ public final class DeclaredSlabs {
     /** Every slab that wears glass, with its place, in the order they were first worn. */
     public void each(@NonNull java.util.function.BiConsumer<View, GlassHandle> out) {
         for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) out.accept(held.getKey(), held.getValue().place);
+    }
+
+    /** Every slab that wears glass, with its place, seat and blur, in the order they were first worn. */
+    public void each(@NonNull Slab out) {
+        for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) {
+            Surface surface = held.getValue();
+            out.accept(held.getKey(), surface.place, surface.seat, Math.round(surface.blurPx));
+        }
     }
 
     /** Adds one Live entry per slab that wears glass, at the place the service gave it. */
