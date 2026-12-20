@@ -17,9 +17,9 @@ import java.util.List;
 final class DeckArrival {
 
     /** How long the new pin grows: Launcher3's new-icon bounce. */
-    static final long GROW_MS = 450L;
+    static final long GROW_MS = com.termux.app.launcher.icon.NewIconBounce.GROW_MS;
     /** The bounce's overshoot tension: Launcher3's. */
-    static final float OVERSHOOT_TENSION = 1.3f;
+    static final float OVERSHOOT_TENSION = com.termux.app.launcher.icon.NewIconBounce.TENSION;
     /** How long the pins already there take to reach their new places: the deck's page settle. */
     static final long GLIDE_MS = AppDeckLayout.PAGE_SETTLE_MS;
     /** An expectation not met by then is dropped (the pin was refused, or landed elsewhere). */

@@ -30934,10 +30934,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Puts an app on Home as an icon, from the app menu's Add to Home or the sheet's Add an app:
      * the page in front when it has room, else the first that has, else a new page. Home turns to
-     * it, the icon pulses and a notice offers Undo.
+     * it, the icon grows into its place and a notice offers Undo. An open drawer gets out of the
+     * way first, so the icon is seen landing.
      */
     private void addAppToHome(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         if (mWidgetPaneController == null) return;
+        com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
+        if (drawer != null) drawer.closeThen(() -> placeAppOnHome(entry));
+        else placeAppOnHome(entry);
+    }
+
+    private void placeAppOnHome(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+        if (mWidgetPaneController == null || isFinishing()) return;
         // Under Trmx the icon lands on Home, so Home comes forward first, whatever Workspace was.
         if (mTilingDesktop != null) mTilingDesktop.home();
         int page = mWidgetPaneController.addAppShowing(entry);
