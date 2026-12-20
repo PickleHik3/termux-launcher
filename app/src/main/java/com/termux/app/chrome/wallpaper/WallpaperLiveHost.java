@@ -1269,7 +1269,7 @@ public final class WallpaperLiveHost {
         // Only a shader never saved: a saved one's settings change on Apply alone.
         if (!draft.isNew || mEditorSaved) return;
         final ShaderStore.Meta meta = new ShaderStore.Meta(draft.name, draft.quality, draft.rateHz, draft.texture,
-            draft.depth);
+            draft.depth, draft.keepMoving);
         IO.execute(() -> {
             try {
                 ShaderStore.writeMeta(app, draft.id, meta);
