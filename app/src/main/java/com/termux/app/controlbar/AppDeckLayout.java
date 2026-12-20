@@ -258,7 +258,8 @@ public final class AppDeckLayout {
         public float iconDensity;
         /**
          * The Pinned apps item's Icon size, as a share of the deck's own icon (1 is today's), and
-         * its Spacing in dp ({@link #GAP_AUTO}: the even spread). Set before {@link #place}.
+         * its Spacing in dp at the one-line size, growing with the band as the icons do
+         * ({@link #GAP_AUTO}: the even spread). Set before {@link #place}.
          */
         public float iconScale = 1f;
         public int gapDp = GAP_AUTO;
@@ -365,7 +366,8 @@ public final class AppDeckLayout {
             if (gapDp >= 0) {
                 // A set spacing: the icons stand exactly that far apart, as many as fit while the
                 // first and last keep today's margin; a page's icons stand centred (spread).
-                iconGapPx = gapDp * density;
+                // In the band's dp, as the icons and margins are: a taller band keeps the proportions.
+                iconGapPx = gapDp * layoutDensity;
                 float pitch = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(iconDensity) + iconGapPx;
                 float room = deckRight - plateLeft - 2f * EDGE_DP * layoutDensity;
                 int fit = room > 0f ? (int) Math.floor((room + iconGapPx + 1e-3f) / pitch) : 0;
