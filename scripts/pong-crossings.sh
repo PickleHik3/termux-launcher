@@ -64,23 +64,27 @@ if [ "${RESCAN:-0}" != 1 ]; then
         sleep 1
     fi
 
+    # Clips stay on the phone until the end and come back in one xfer: adb over Tailscale is relayed.
+    CLIPS=/data/local/tmp/crossings
+    adbs "rm -rf $CLIPS; mkdir -p $CLIPS; chmod 755 $CLIPS"
     MEM="dumpsys meminfo $PKG | grep -E 'TOTAL PSS|Native Heap|Java Heap|Graphics|GL mtrack|EGL mtrack|Views:'"
     CPU='for t in /proc/$P/task/*; do cat $t/stat 2>/dev/null; done'
     while IFS=$'\t' read -r NAME SETUP SECS STEPS; do
         [ -n "$NAME" ] || continue
         D="$OUT/$NAME"; mkdir -p "$D"
         echo "== $NAME (from $SETUP)"
-        adbs "$FRONT" || { echo "the launcher left the front: stopping" >&2; break; }
-        ctl go "$SETUP" > "$D/setup.json"
-        # The Dock gestures are placed for the keyboard down: a Terminal Workspace raises it.
-        case "$SETUP" in workspace:*) ssh -n "$SSHA" "launcherctl keyboard hide" >/dev/null 2>&1 ;; esac
-        sleep 2.5
-        ctl clear >/dev/null
+        # One call sets the place up: the place, the window in front (workspace:N@PANE) and, for a
+        # Workspace, the keyboard down, which the Dock gestures are placed for.
+        PLACE=${SETUP%@*}; PANE=; [ "$PLACE" != "$SETUP" ] && PANE=${SETUP#*@}
+        EXTRA=
+        [ -n "$PANE" ] && EXTRA="launcherctl window focus $PANE >/dev/null 2>&1;"
+        case "$PLACE" in workspace:*) EXTRA="$EXTRA launcherctl keyboard hide >/dev/null 2>&1;" ;; esac
+        ssh -n "$SSHA" "launcherctl motion-log go $PLACE; $EXTRA sleep 2.2; launcherctl motion-log clear >/dev/null" > "$D/setup.json"
         adbs "P=\$(pidof $PKG); $FRONT || exit 3
 dumpsys gfxinfo $PKG reset >/dev/null
 echo ==MEM0; $MEM
 echo ==CPU0; $CPU
-screenrecord --time-limit $SECS --bit-rate 20000000 /data/local/tmp/crossing.mp4 & sleep 0.8
+screenrecord --time-limit $SECS --bit-rate 20000000 $CLIPS/$NAME.mp4 & sleep 0.8
 echo ==T0 \$(cut -d' ' -f1 /proc/uptime)
 $STEPS
 wait
@@ -90,8 +94,8 @@ sleep 2
 echo ==CPU2; $CPU
 echo ==T2 \$(cut -d' ' -f1 /proc/uptime)
 echo ==MEM1; $MEM
-echo ==GFX; dumpsys gfxinfo $PKG framestats" > "$D/device.txt"
-        "$AD" -s "$TARGET" adb pull /data/local/tmp/crossing.mp4 "$D/clip.mp4" </dev/null >/dev/null 2>&1
+echo ==GFX; dumpsys gfxinfo $PKG framestats; chmod 644 $CLIPS/$NAME.mp4" > "$D/device.txt"
+        grep -q "^==GFX" "$D/device.txt" || { echo "the launcher left the front: stopping" >&2; break; }
         ctl dump > "$D/motion.log"
         printf '%s\n%s\n%s\n' "$SETUP" "$SECS" "$STEPS" > "$D/crossing.txt"
     done < "$OUT/plan.tsv"
@@ -107,6 +111,15 @@ echo ==GFX; dumpsys gfxinfo $PKG framestats" > "$D/device.txt"
     fi
     ctl go home:1 >/dev/null
     adbs "svc power stayon false"
+    KEY="crossings-$(date +%s).tar"
+    ssh -n "$SSHA" "tar cf \$TMPDIR/$KEY -C $CLIPS . && xfer put \$TMPDIR/$KEY >/dev/null; rm -f \$TMPDIR/$KEY"
+    adbs "rm -rf $CLIPS"
+    if xfer get "$KEY" "$OUT" >/dev/null; then
+        tar xf "$OUT/$KEY" -C "$OUT"; rm -f "$OUT/$KEY"
+        for f in "$OUT"/*.mp4; do n=$(basename "$f" .mp4); [ -d "$OUT/$n" ] && mv "$f" "$OUT/$n/clip.mp4"; done
+    else
+        echo "the clips did not come back" >&2
+    fi
 fi
 
 python3 "$HERE/crossings/report.py" "$OUT"
