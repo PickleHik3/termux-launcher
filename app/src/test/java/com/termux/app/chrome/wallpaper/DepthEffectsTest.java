@@ -163,7 +163,7 @@ public class DepthEffectsTest {
 
         void fire(@NonNull String id, @NonNull LayeredMaker.Phase phase) {
             currentId = id;
-            current = new LayeredMaking.Make(phase, "", 0, 0, "", "subject", false);
+            current = new LayeredMaking.Make(phase, "", 0, 0, "");
             if (listener != null) listener.onMake(id, current);
         }
     }

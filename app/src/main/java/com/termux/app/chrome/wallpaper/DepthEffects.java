@@ -1645,7 +1645,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (showsMake) {
             LayeredMaking.Make make = mMake;
             if (mStartFailure != null) {
-                make = new LayeredMaking.Make(LayeredMaker.Phase.FAILED, "", 0, 0, mStartFailure, "", false);
+                make = new LayeredMaking.Make(LayeredMaker.Phase.FAILED, "", 0, 0, mStartFailure);
             }
             making = LayeredMaking.of(make, true, mMissing < 0L ? 0L : mMissing, mAgreed);
         }

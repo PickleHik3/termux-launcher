@@ -13,8 +13,7 @@ import org.junit.Test;
 public class DepthRowTest {
 
     private static LayeredMaking.Shown running(String step, int percent) {
-        return LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.RUNNING, step, percent, percent, "", "",
-            false), true, 0L, true);
+        return LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.RUNNING, step, percent, percent, ""), true, 0L, true);
     }
 
     @Test public void sixStepsDownloadToSave() {
@@ -53,14 +52,14 @@ public class DepthRowTest {
 
     @Test public void aFailureShowsItsReasonWithTryAgain() {
         DepthRow row = DepthRow.of(false, false, true, LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.FAILED,
-            "download", 0, 0, "no_space", "", false), true, 0L, true), 0);
+            "download", 0, 0, "no_space"), true, 0L, true), 0);
         assertEquals(DepthRow.Line.FAILED, row.line);
         assertEquals(com.termux.ai.MakeFailure.Cause.NO_SPACE, row.failure.cause);
     }
 
     @Test public void readyIsTheSwitchOnWithNoLine() {
         DepthRow row = DepthRow.of(true, true, true, LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.DONE,
-            "save", 100, 100, "", "subject", false), true, 0L, true), 0);
+            "save", 100, 100, ""), true, 0L, true), 0);
         assertTrue(row.on);
         assertEquals(DepthRow.Line.NONE, row.line);
     }
@@ -89,7 +88,7 @@ public class DepthRowTest {
     /** Between the make's end and its taking up, Make never shows again (review, 2026-12-11). */
     @Test public void aFinishedMakeReadsAsItsLastStepUntilTakenUp() {
         LayeredMaking.Shown done = LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.DONE,
-            "save", 100, 100, "", "subject", false), true, 0L, true);
+            "save", 100, 100, ""), true, 0L, true);
         DepthRow row = DepthRow.of(false, false, true, done, 5);
         assertEquals(DepthRow.Trail.MAKING, row.trail());
         assertEquals(DepthRow.STEPS, row.stepNumber);

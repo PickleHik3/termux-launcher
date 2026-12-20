@@ -178,7 +178,7 @@ public class WallpaperPickerLogicTest {
 
     private static LayeredMaking.Make make(com.termux.ai.LayeredMaker.Phase phase, String step, int stepPercent,
                                            String code, String front) {
-        return new LayeredMaking.Make(phase, step, stepPercent, 0, code, front, false);
+        return new LayeredMaking.Make(phase, step, stepPercent, 0, code);
     }
 
     @Test
