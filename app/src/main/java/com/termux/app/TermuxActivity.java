@@ -5212,7 +5212,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * rather than in a per-surface bitmap.
      */
     private void updateTerminalGlassFrost() {
-        if (mFrostCoveredByPass) return;
+        if (mFrostCoveredByPass) {
+            // Once: a refresh nested in the strip's step (the bar's frost edge moved) runs it.
+            mFrostCoveredByPass = false;
+            return;
+        }
         mSurfacePassFrosted = true;
         // Whether the slabs refract is decided before the style is read: a knob the editor just
         // turned, or the switch flipped in Settings, has to land on this very pass.
