@@ -761,8 +761,8 @@
                 </com.termux.app.wall.PaneWallLayout>
 
                 <!-- Optional thin outline framing the terminal area; background/shape/margins
-                     are set programmatically in applyTerminalBorderAppearance(). Draws the
-                     shared glass rim instead of the plain stroke while the glass pane is on. -->
+                     are set programmatically in applyTerminalBorderAppearance(). Hidden while
+                     the glass pane is on: the glass draws its own edge. -->
                 <com.termux.app.TerminalGlassFrameView
                     android:id="@+id/terminal_border_overlay"
                     android:layout_width="match_parent"

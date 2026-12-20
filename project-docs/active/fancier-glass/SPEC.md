@@ -72,7 +72,7 @@ The look is `TermuxActivity.mFancierGlassLook` (null in the default mode). The d
 
 **The edge rule** (`chrome/ChromeEdgeRule`, since 2026-09-30). Docked is two cards peeking in from the top and the bottom of the screen: every edge of a docked surface that touches the screen or runs on into a system-bar strip is a refraction seam and draws no containing stroke; only the inner edge facing the terminal keeps the line it had. The capsule is unchanged. Every rim, stroke and seam decision above comes from that class.
 
-The dock's frame, tint, grain, rim and refraction, the keyboard capsule's and the under-keyboard card's are one stack, `chrome/GlassStack` (a plain `Spec` in, the layered drawable out), so a value that differs between them is a value in the spec and nowhere else. The rim is `GlassSurfaceFactory.rim`, written once.
+The dock's frame, tint, grain, rim and refraction, the keyboard capsule's and the under-keyboard card's are one stack, `chrome/GlassStack` (a plain `Spec` in, the layered drawable out), so a value that differs between them is a value in the spec and nowhere else. Where the program runs, the rim is the shader's; the one plain rim left is a focused pane's (`GlassRimRenderer`).
 
 Deliberately without refraction:
 - **The A–Z pull tab and the letters it slides out** (`AzPullTabLayer`): tint only. They stand over live content, not over the wallpaper.
