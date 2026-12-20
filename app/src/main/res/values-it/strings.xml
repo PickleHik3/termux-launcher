@@ -6,7 +6,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
 <resources>
-    <string name="extra_keys_command_hint">Inserisci comando…</string>
     <string name="msg_select_url_copied_to_clipboard">URL copiato negli appunti</string>
     <string name="error_run_command_service_invalid_execution_command_runner">Comando di esecuzione non valido per RunCommandService: `%1$s`</string>
     <string name="error_run_command_service_mandatory_extra_missing">Parametro obbligatorio mancante per RunCommandService: \"%1$s\"</string>

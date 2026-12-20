@@ -15108,11 +15108,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.page.PageKind.values();
 
     /**
-     * A crossing between two kinds of page begins: the extra keys' ink at each end is chosen from
-     * the face rest kept for that page (the ground under the dock differs by page, the look does
-     * not, ADR 0031), so the legends drift between the two on the glass's own curve instead of
-     * flipping at the landing. Without a kept face for both ends nothing drifts and the landing's
-     * re-dress inks as it always did; nothing is measured either way.
+     * A crossing between two kinds of page begins: the control bar's ink at each end is chosen
+     * from the face rest kept for that page (the ground under the dock differs by page, the look
+     * does not, ADR 0031), so its legends drift between the two on the glass's own curve instead
+     * of flipping at the landing. Without a kept face for both ends nothing drifts and the
+     * landing's re-dress inks as it always did; nothing is measured either way.
      */
     private void beginLegendBlend(@NonNull com.termux.app.wall.PageRef here,
                                   @NonNull com.termux.app.wall.PageRef there) {
@@ -29936,12 +29936,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Brings the wall and the chrome that reads it up to date after a place came or went at
-     * rest: the bar's marks and gesture, the key row's place switches, and the shipped key row
-     * itself, which carries a switch only for the places the wall has.
+     * Brings the chrome that reads the wall up to date after a place came or went at rest: the
+     * bar's marks and gesture, then the stack's geometry, which a place coming or going can move.
      */
     private void onWallPlacesChanged() {
         refreshPlaceBar();
+        setTerminalToolbarHeight();
     }
 
     /** The display window is wanted: its page and the server connection built, if they are not. */
@@ -29956,8 +29956,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The row re-read after the display came up or went down, and the chrome that names the
-     * row's windows with it: the chips, and the key row's display switch when the display came
-     * or went.
+     * row's windows with it: the chips, and the place bar when the display came or went.
      */
     private void syncDisplayOnRow() {
         if (mPaneWallController == null) return;
@@ -40832,19 +40831,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** Where the Dock's keys went when last looked: the place, or a Home float's terminal. */
-    @Nullable private com.termux.app.page.PageKind mKeyTarget;
+    private final com.termux.app.terminal.extrakeys.DockKeyTarget mKeyTarget =
+        new com.termux.app.terminal.extrakeys.DockKeyTarget();
 
-    /**
-     * Drops a CTRL or ALT armed on the Dock once its keys go somewhere else: another place, or on
-     * Home a floating terminal taking or giving back the focus. The first look only notes it.
-     */
     private void syncKeyTarget() {
-        com.termux.app.page.PageKind place = settledWallPage();
-        if (place == null) place = com.termux.app.page.PageKind.TERMINAL;
-        boolean homeFloat = place == com.termux.app.page.PageKind.HOME && mPaneController != null
-            && mPaneController.focusedHomeFloat() != null;
-        com.termux.app.page.PageKind target = homeFloat ? com.termux.app.page.PageKind.TERMINAL : place;
-        if (mKeyTarget != null && target != mKeyTarget) mExtraKeyModifiers.clear();
-        mKeyTarget = target;
+        mKeyTarget.sync(settledWallPage(),
+            mPaneController != null && mPaneController.focusedHomeFloat() != null, mExtraKeyModifiers);
     }
 }

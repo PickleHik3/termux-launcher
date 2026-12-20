@@ -33,7 +33,6 @@
     <string name="action_rename_session_confirm">设置</string>
     <string name="action_toggle_soft_keyboard">键盘</string>
     <!-- Terminal Extra Keys -->
-    <string name="extra_keys_command_hint">插入命令...</string>
     <!-- Terminal Popup -->
     <string name="action_select_url">选择网址</string>
     <string name="title_select_url_dialog">点击网址复制或长按打开</string>

@@ -9,7 +9,6 @@
     <string name="title_rename_session">Đặt tên phiên</string>
     <string name="action_rename_session_confirm">Đặt</string>
     <string name="action_toggle_soft_keyboard">Bàn phím</string>
-    <string name="extra_keys_command_hint">Chèn lệnh…</string>
     <string name="action_select_url">Chọn URL</string>
     <string name="title_select_url_none_found">Không tìm thấy URL trong thiết bị đầu cuối.</string>
     <string name="msg_select_url_copied_to_clipboard">Đã sao chép URL vào khay nhớ tạm</string>

@@ -574,7 +574,6 @@ public final class LauncherToolRegistry {
     public static final String TOOL_APP_OPEN_LOOK_AND_FEEL = "app.open_look_and_feel";
     public static final String TOOL_APP_OPEN_APPS_BAR = "app.open_apps_bar";
     public static final String TOOL_APP_COMMAND_PALETTE = "app.command_palette";
-    /** The page switcher panel, opened above the key row as a tap on its key would. */
     public static final String TOOL_APP_LAUNCH = "app.launch";
     /** A contact's card, by the lookup key that survives a rename. */
     public static final String TOOL_CONTACT_OPEN = "contact.open";

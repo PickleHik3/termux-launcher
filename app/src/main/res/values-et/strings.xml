@@ -18,7 +18,6 @@
     <string name="bootstrap_error_try_again">Proovi veel</string>
     <string name="action_rename_session_confirm">Määra</string>
     <string name="msg_terminal_reset">Terminali lähtestamine</string>
-    <string name="extra_keys_command_hint">Sisesta käsk…</string>
     <string name="action_select_url">Vali URL</string>
     <string name="msg_max_terminals_reached">Sulgege mõned enne uue avamist.</string>
     <string name="title_select_url_none_found">Terminalis ei leitud URL\'i.</string>

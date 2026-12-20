@@ -34,7 +34,6 @@
     <string name="action_rename_session_confirm">Renomear</string>
     <string name="action_toggle_soft_keyboard">Teclado</string>
     <!-- Terminal Extra Keys -->
-    <string name="extra_keys_command_hint">Inserir comando...</string>
     <!-- Terminal Popup -->
     <string name="action_select_url">Selecionar URL</string>
     <string name="title_select_url_dialog">Clique na URL para copiar ou clique longo para abrir </string>

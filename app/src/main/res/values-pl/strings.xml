@@ -6,7 +6,6 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
 <resources>
-    <string name="extra_keys_command_hint">Wprowadź komendę…</string>
     <string name="msg_select_url_copied_to_clipboard">Adres URL skopiowany do schowka</string>
     <string name="error_termux_service_start_failed_general">Nie udało się uruchomić usługi TermuxService. Sprawdź komunikat wyjątku w logcat.</string>
     <string name="action_reset_terminal">Resetuj</string>

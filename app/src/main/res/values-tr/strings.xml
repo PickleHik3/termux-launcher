@@ -49,7 +49,6 @@
 \n%1$s.</string>
     <string name="title_rename_session">Oturum ismini ayarla</string>
     <string name="title_select_url_none_found">Terminalde URL bulunamadı.</string>
-    <string name="extra_keys_command_hint">Komut ekle…</string>
     <string name="msg_select_url_copied_to_clipboard">URL panoya kopyalandı</string>
     <string name="title_select_url_dialog">Kopyalamak için URL\'ye tıklayın veya açmak için uzun basın</string>
     <string name="title_share_transcript">Terminal transkripti</string>
