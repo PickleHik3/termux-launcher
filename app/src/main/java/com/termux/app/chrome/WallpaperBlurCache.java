@@ -895,11 +895,14 @@ public final class WallpaperBlurCache implements CompositionSink, FrameGlide.Sou
      */
     @Override
     public int radiusServing(@NonNull Bitmap frame) {
-        for (int radius : mComposed.keySet()) {
-            if (peek(radius) == frame) return radius;
-        }
-        for (int radius : mByRadius.keySet()) {
-            if (peek(radius) == frame) return radius;
+        // Over a copy of the radii: peek reads mByRadius, which is in access order, so asking it
+        // while walking the map's own keys moves them under the walk (a crash on pong, 12-20).
+        int[] radii = new int[mComposed.size() + mByRadius.size()];
+        int n = 0;
+        for (int radius : mComposed.keySet()) radii[n++] = radius;
+        for (int radius : mByRadius.keySet()) radii[n++] = radius;
+        for (int i = 0; i < n; i++) {
+            if (peek(radii[i]) == frame) return radii[i];
         }
         return -1;
     }
