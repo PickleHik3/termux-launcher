@@ -3335,6 +3335,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         // A setting saved while away (launcherctl config) refreshes now; a field write otherwise.
         LauncherSettings.onLauncherResumed(mSettingsScreen);
+        // Android's High contrast text, turned on or off while away, moves the Reading floor (#518):
+        // the terminals' colours and the glass are dressed again, as for a Contrast change.
+        if (com.termux.app.chrome.AndroidReading.refresh(this)) {
+            if (mTermuxTerminalSessionActivityClient != null)
+                mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
+            reloadActivityStyling(false);
+            // The glass, the panes' lift and edit mode's Reading line hear it as a look change.
+            if (mPreferences != null) trmxLooks().floorMoved();
+        }
         // The frost under a keyboard over the display was let go at pause; a pass makes it again.
         if (isInAppKeyboardShown() && inAppKeyboardSeesThroughToDisplay())
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);

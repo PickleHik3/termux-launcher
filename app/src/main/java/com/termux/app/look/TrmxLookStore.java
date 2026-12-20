@@ -209,8 +209,8 @@ public interface TrmxLookStore {
 
     /**
      * How far the legibility floors lift the worn Look now, percent ({@link
-     * TrmxLookSource.Look#floorShare}): none while {@link #readableGlass} is off; else a shipped
-     * Look's own, and Custom wears them whole.
+     * TrmxLookSource.Look#floorShare}): none while {@link #readableGlass} is off and Android's High
+     * contrast text is too; else a shipped Look's own, and Custom wears them whole.
      */
     int floorShare();
 
@@ -262,6 +262,12 @@ public interface TrmxLookStore {
     void clearGrain();
 
     void addListener(@NonNull Listener listener);
+
+    /**
+     * Tells the listeners the look moved without a write (#518): Android's High contrast text,
+     * a floor under {@link #floorShare}, turned on or off. Glass is dressed again, as for a switch.
+     */
+    default void floorMoved() {}
 
     void removeListener(@NonNull Listener listener);
 }

@@ -1620,8 +1620,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      */
     public static double terminalContrastFloor(
             @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
-        if (preferences == null) return com.termux.view.ContrastFloor.TEXT;
-        return preferences.getTerminalContrastLevel().bodyTarget;
+        if (preferences == null && !com.termux.app.chrome.AndroidReading.highContrastText())
+            return com.termux.view.ContrastFloor.TEXT;
+        return com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences).bodyTarget;
     }
 
     private void onTerminalTextGroundSettled() {

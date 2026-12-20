@@ -580,6 +580,8 @@ public final class EditModeController {
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDriftSwitch;
     /** The Reading tab's Thicker glass behind text, while the Global card is built. */
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mReadableGlassSwitch;
+    /** Reading's line that Android's High contrast text is on (#518); shown only while it is. */
+    @Nullable private TextView mAndroidContrastNote;
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mColoursSwitch;
     /** A refresh is setting a switch: its listener must not write. */
     private boolean mSettingSwitch;
@@ -1236,6 +1238,7 @@ public final class EditModeController {
         mThemeChips.clear();
         mDriftSwitch = null;
         mReadableGlassSwitch = null;
+        mAndroidContrastNote = null;
         mColoursSwitch = null;
         mLookTiles.clear();
         mTileFrames.clear();
@@ -1961,6 +1964,15 @@ public final class EditModeController {
             mSession.setReadableGlass(on);
             refresh();
         });
+        // Android's High contrast text is a floor under these (#518): they keep their values.
+        mAndroidContrastNote = new TextView(context);
+        mAndroidContrastNote.setText(R.string.edit_mode_android_high_contrast);
+        mAndroidContrastNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        mAndroidContrastNote.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
+        mAndroidContrastNote.setPadding(0, dp(4), 0, dp(4));
+        setVisible(mAndroidContrastNote, com.termux.app.chrome.AndroidReading.highContrastText());
+        readingTab.addView(mAndroidContrastNote);
 
         addTabs(context, card, Card.GLOBAL, new int[] {R.string.edit_mode_tab_look,
             R.string.edit_mode_tab_shape, R.string.edit_mode_tab_colour, R.string.edit_mode_tab_reading},
@@ -6371,6 +6383,8 @@ public final class EditModeController {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
         if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
+        if (mAndroidContrastNote != null)
+            setVisible(mAndroidContrastNote, com.termux.app.chrome.AndroidReading.highContrastText());
         if (mReadableGlassSwitch != null && mReadableGlassSwitch.isChecked() != looks.readableGlass()) {
             mSettingSwitch = true;
             try {

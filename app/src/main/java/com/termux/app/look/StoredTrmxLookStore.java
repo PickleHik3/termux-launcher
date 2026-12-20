@@ -189,7 +189,8 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public int floorShare() {
-        if (!readableGlass()) return 0;
+        // Android's High contrast text wears Thicker glass too, without writing the switch (#518).
+        if (!readableGlass() && !com.termux.app.chrome.AndroidReading.highContrastText()) return 0;
         TrmxLookSource.Look worn = preset(look());
         return worn == null ? TrmxGlass.FULL_FLOOR : worn.floorShare;
     }
@@ -429,6 +430,11 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     public void removeListener(@NonNull Listener listener) {
         listeners.remove(listener);
         if (listeners.isEmpty()) store.removeListener(storeListener);
+    }
+
+    @Override
+    public void floorMoved() {
+        notifyChanged();
     }
 
     private void notifyChanged() {

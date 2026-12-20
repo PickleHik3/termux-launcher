@@ -170,6 +170,8 @@ public class TermuxApplication extends Application {
                 surfacePreferences.getSharedPreferences(),
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
                 terminalId);
+            // Android's High contrast text, read before anything is dressed (#518).
+            com.termux.app.chrome.AndroidReading.refresh(context);
             // A build with a higher appearance reset number puts everything the Appearance editor
             // owns back to a new install's, once; the look steps below then run as on a new
             // install. After the wall and page steps, which it keeps; never throws.
