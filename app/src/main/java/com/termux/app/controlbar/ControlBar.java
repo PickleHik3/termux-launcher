@@ -3248,6 +3248,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
             place.bottom + mTitleLineLayerAt[1]);
         if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
+        // Home's own row is not where a Workspace's line stands: the band told last stays the
+        // Workspaces', so the one their row gives on the way back is told whenever it differs.
+        if (mDockKind == DockLayoutKind.HOME && mTitleLineBand != null) return;
         mTitleLineBand = band;
         mTitleLineCorner = place.cornerPx;
         TitleLineListener listener = mTitleLineListener;
