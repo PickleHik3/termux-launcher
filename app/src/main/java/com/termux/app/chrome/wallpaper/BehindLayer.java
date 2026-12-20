@@ -184,7 +184,13 @@ public final class BehindLayer {
         } else {
             view.setLayoutParams(new FrameLayout.LayoutParams(widthPx, heightPx));
         }
-        mStage.setLayoutParams(new ViewGroup.LayoutParams(widthPx, heightPx));
+        // Resized in place: the params are the window's own kind (a FrameLayout reads margins).
+        ViewGroup.LayoutParams params = mStage.getLayoutParams();
+        if (params != null && (params.width != widthPx || params.height != heightPx)) {
+            params.width = widthPx;
+            params.height = heightPx;
+            mStage.setLayoutParams(params);
+        }
         mStage.layoutSelf();
         // A new widget or size is drawn at once; the gap only spaces the widget's own changes.
         recordNow();
