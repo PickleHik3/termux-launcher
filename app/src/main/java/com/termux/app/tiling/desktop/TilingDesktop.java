@@ -3963,17 +3963,32 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     private void placeChanged() {
-        Place front = mStack.current();
-        if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
-        noteFocusForPictures();
-        // Home sets the trackpad aside; a Workspace in front resumes it.
-        applyTrackpadMode();
-        CommitListener commits = mCommitListener;
-        if (commits != null) commits.frontCommitted(mStack.current());
-        mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
-        mView.moveTo(currentLevel(), true);
-        render();
-        scheduleSave();
+        android.os.Trace.beginSection("Place.changed");
+        try {
+            Place front = mStack.current();
+            if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
+            android.os.Trace.beginSection("Place.pictures");
+            noteFocusForPictures();
+            android.os.Trace.endSection();
+            // Home sets the trackpad aside; a Workspace in front resumes it.
+            android.os.Trace.beginSection("Place.trackpad");
+            applyTrackpadMode();
+            android.os.Trace.endSection();
+            CommitListener commits = mCommitListener;
+            android.os.Trace.beginSection("Place.commit");
+            if (commits != null) commits.frontCommitted(mStack.current());
+            android.os.Trace.endSection();
+            android.os.Trace.beginSection("Place.moveTo");
+            mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+            mView.moveTo(currentLevel(), true);
+            android.os.Trace.endSection();
+            android.os.Trace.beginSection("Place.render");
+            render();
+            android.os.Trace.endSection();
+            scheduleSave();
+        } finally {
+            android.os.Trace.endSection();
+        }
     }
 
     // ---- pane pictures (Trmx spec B) ----------------------------------------------------------
