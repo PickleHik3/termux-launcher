@@ -185,7 +185,9 @@ public final class ScenePackage {
         }
         if (sceneJson == null || source == null) throw new Refused(Reason.NOT_A_PACKAGE);
         String json = new String(sceneJson, StandardCharsets.UTF_8);
-        // The JSON parser recurses: a deep file would overflow the thread's stack.
+        // The JSON parser recurses: a deep file would overflow the thread's stack. This scan refuses
+        // the plain case; the parser also reads comments and unquoted keys, which can hide nesting
+        // from it, so the import's worker still catches StackOverflowError as the real guard.
         if (depth(json) > MAX_SCENE_DEPTH) throw new Refused(Reason.BAD_SCENE);
         Scene scene = parseScene(json);
         if (scene == null) throw new Refused(Reason.BAD_SCENE);

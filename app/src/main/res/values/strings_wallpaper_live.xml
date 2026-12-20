@@ -10,6 +10,10 @@
 
     <string name="shader_list_heading">Shaders</string>
     <string name="shader_examples_heading">Examples</string>
+    <string name="shader_gallery_heading">Gallery</string>
+    <string name="shader_gallery_offline">The gallery can\'t be reached right now</string>
+    <string name="shader_gallery_tile">%1$s, from the gallery</string>
+    <string name="shader_gallery_get_failed">Could not download this shader wallpaper</string>
     <string name="shader_example_note">Example. Apply saves a copy you can edit.</string>
     <string name="shader_edit_named">Edit %1$s</string>
     <string name="shader_new">New shader</string>
