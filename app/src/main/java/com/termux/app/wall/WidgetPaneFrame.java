@@ -265,8 +265,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private static final int ACTION_ADD_PAGE = 8;
     /** "Appearance": the Appearance editor on Home's card, as every corner tab opens it. */
     private static final int ACTION_APPEARANCE = 9;
-    /** Minimal mode on or off; the glyph shows which. The same button every place's tab has. */
-    private static final int ACTION_MINIMAL = 10;
 
     private final PaneRim mRim = new PaneRim();
     @Nullable private PaneGlassBackdropView mGlass;
@@ -585,7 +583,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mHost == null) return;
         if (id == ACTION_HELP) { mHost.showHelpOverlay(); dismissControls(); }
         else if (id == ACTION_APPEARANCE) { dismissControls(); mHost.openSurfaceEditor(); }
-        else if (id == ACTION_MINIMAL) { dismissControls(); mHost.toggleMinimalMode(); }
         // An empty page has no widget to edit, but its grid can still be sized for what comes.
         else if (id == ACTION_EDIT && !mHost.editWidgets()) openGridSizePopup();
     }

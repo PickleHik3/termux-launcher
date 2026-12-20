@@ -2946,7 +2946,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case FULL_SCREEN:
                     return AppearanceSettingsStore.getBoolean(context,
                         AppearanceSettingsStore.KEY_FULLSCREEN, false) ? 1 : 0;
-                case MINIMAL: return mHost.isMinimalMode() ? 1 : 0;
                 case SHINE: return Control.SHINE.clamp(prefs.getGlassShine());
                 default: return cardRowValue(row);
             }
@@ -3646,10 +3645,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 AppearanceSettingsStore.putBoolean(context, AppearanceSettingsStore.KEY_FULLSCREEN,
                     value != 0);
                 settingsWritten();
-                break;
-            case MINIMAL:
-                mHost.setMinimalMode(value != 0);
-                syncDirty();
                 break;
             case SHINE: writeGlassShine(value); break;
             default:
@@ -6829,7 +6824,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case SHINE: return R.drawable.ic_ms_auto_awesome;
             case DEPTH: return R.drawable.ic_ms_layers;
             case FULL_SCREEN: return R.drawable.ic_ms_fullscreen;
-            case MINIMAL: return R.drawable.ic_ms_crop_free;
             case TOOL_COLOURS: return R.drawable.ic_ms_format_paint;
             default: return 0;
         }

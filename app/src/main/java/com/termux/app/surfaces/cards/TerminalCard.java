@@ -60,7 +60,7 @@ public final class TerminalCard {
         // Screen events and Composite signal stand only while a Screen effect is on (shown).
         if (offers.terminalEffect)
             rows.chips(3, Row.SCREEN_EVENTS, Row.COMPOSITE_SIGNAL);
-        rows.chips(3, Row.MINIMAL, Row.SEARCH_FIELD, Row.DRAWER_ICON);
+        rows.chips(3, Row.SEARCH_FIELD, Row.DRAWER_ICON);
         rows.links(3, Row.LINK_FONT, Row.PANE_BORDERS);
         return rows.build();
     }

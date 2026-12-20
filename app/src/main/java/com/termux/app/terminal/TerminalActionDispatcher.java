@@ -307,7 +307,6 @@ public final class TerminalActionDispatcher {
             case TOOL_KEYBOARD_CLIPBOARD:
             case TOOL_KEYBOARD_TOGGLE_ENABLED:
             case TOOL_VOICE_DICTATE:
-            case TOOL_MINIMAL_TOGGLE:
             case TOOL_TERMINAL_FONT_SIZE_INCREASE:
             case TOOL_TERMINAL_FONT_SIZE_DECREASE:
             case TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT:
@@ -1278,9 +1277,6 @@ public final class TerminalActionDispatcher {
                     if (viewClient == null) return error(503, "unavailable", "Terminal view client is not ready");
                     return ok().put("enabled", viewClient.toggleKeyboardTurnedOff());
                 }
-                case TOOL_MINIMAL_TOGGLE:
-                    // The corner tab's button, so Home toggles the one flag as a window does.
-                    return ok().put("minimal", host.toggleMinimalMode());
                 case TOOL_VOICE_DICTATE:
                     // Start or stop; the text waits in the dictation panel, never typed on its own.
                     return ok().put("listening", host.toggleVoiceDictation());

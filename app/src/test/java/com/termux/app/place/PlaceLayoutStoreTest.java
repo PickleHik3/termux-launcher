@@ -414,9 +414,6 @@ public class PlaceLayoutStoreTest {
         assertFalse(MinimalMode.keyboardOnEnter(store.wasKeyboardOpen(PageKind.TERMINAL),
             store.isMinimal()));
 
-        // Remembered until it is turned off, across a new store over the same preferences.
-        assertTrue(store().isMinimal());
-
         store.setMinimal(false);
         assertFalse(store.isMinimal());
         assertTrue("off again, the keyboard comes back as it was",
@@ -425,43 +422,21 @@ public class PlaceLayoutStoreTest {
     }
 
     /**
-     * Version 7: the per-place flags fold into the one flag. The terminal's decides; a terminal
-     * that never stored one defers to the display's; and every place's own flag goes.
+     * Minimal mode has no way in any more (#513): a launcher left in it, by the one flag or by the
+     * per-place flags of before version 7, starts in the normal layout, and the flag is gone.
      */
     @Test
-    public void thePerPlaceMinimalFlagsFoldIntoOne() {
-        prefs.edit().putInt("place.migrated", 6)
-            .putBoolean("place.terminal.minimal", true)
-            .putBoolean("place.display.minimal", false)
-            .commit();
-        assertTrue("the terminal's flag decides", store().isMinimal());
-        assertFalse(prefs.contains("place.terminal.minimal"));
-        assertFalse(prefs.contains("place.display.minimal"));
-        assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
-
-        prefs.edit().clear().putInt("place.migrated", 6)
-            .putBoolean("place.terminal.minimal", false)
-            .putBoolean("place.display.minimal", true)
-            .commit();
-        assertFalse("a terminal that said no wins over a display that said yes",
-            store().isMinimal());
-
-        prefs.edit().clear().putInt("place.migrated", 6)
-            .putBoolean("place.display.minimal", true)
-            .commit();
-        assertTrue("with no word from the terminal, the display's flag decides",
-            store().isMinimal());
-
-        prefs.edit().clear().putInt("place.migrated", 6).commit();
+    public void aLauncherLeftInMinimalModeStartsInTheNormalLayout() {
+        prefs.edit().putInt("place.migrated", MIGRATED).putBoolean("place.minimal", true).commit();
         assertFalse(store().isMinimal());
-        assertFalse("nothing to fold writes nothing", prefs.contains("place.minimal"));
+        assertFalse(prefs.contains("place.minimal"));
 
-        // An install already on version 7 keeps its flag: the fold does not run again.
-        prefs.edit().clear().putInt("place.migrated", 7)
-            .putBoolean("place.minimal", true)
-            .putBoolean("place.terminal.minimal", false)
+        prefs.edit().clear().putInt("place.migrated", 6)
+            .putBoolean("place.terminal.minimal", true)
             .commit();
-        assertTrue(store().isMinimal());
+        assertFalse(store().isMinimal());
+        assertFalse(prefs.contains("place.minimal"));
+        assertFalse(prefs.contains("place.terminal.minimal"));
     }
 
     /**

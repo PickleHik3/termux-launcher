@@ -25,14 +25,12 @@ public class EditorScreenCardsTest {
 
     private static final EditorRows.Offers ALL = new EditorRows.Offers(true, true);
 
-    /** The Terminal's rows live on the Terminal card, each once: Contrast, Layout, Minimal. */
+    /** The Terminal's rows live on the Terminal card, each once: Contrast and the Layout chips. */
     @Test
     public void theTerminalCardHoldsTheTerminalsRowsOnce() {
         List<Row> rows = rowsOf(EditorCard.TERMINAL);
-        for (Row row : new Row[] {Row.CONTRAST, Row.SEARCH_FIELD, Row.DRAWER_ICON, Row.MINIMAL})
+        for (Row row : new Row[] {Row.CONTRAST, Row.SEARCH_FIELD, Row.DRAWER_ICON})
             assertEquals(row + " once", 1, java.util.Collections.frequency(rows, row));
-        // #344: Search field and Drawer icon are switch chips beside Minimal layout.
-        assertTrue("the chips follow Minimal", rows.indexOf(Row.MINIMAL) < rows.indexOf(Row.SEARCH_FIELD));
     }
 
     @Test

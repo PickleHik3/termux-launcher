@@ -426,6 +426,7 @@ public final class PlaceLayoutStore {
         mVariantViews = new java.util.concurrent.ConcurrentHashMap<>();
         mShownPages = new java.util.concurrent.atomic.AtomicReference<>();
         migrateIfNeeded();
+        retireMinimalMode();
         resetPortraitKeyboardResizeOnce();
         foldIntoLayoutsIfNeeded();
         useLayoutDocumentsIfFolded();
@@ -1854,6 +1855,15 @@ public final class PlaceLayoutStore {
 
     public void setMinimal(boolean minimal) {
         writeBoolean(minimalKey(), minimal);
+    }
+
+    /**
+     * Minimal mode has no way in any more (#513): a launcher left in it comes back to the normal
+     * layout, once, at start-up. Its flag is deleted, so this writes nothing on later starts.
+     */
+    private void retireMinimalMode() {
+        if (mStore != null && mStore.contains(minimalKey()))
+            mStore.edit().remove(minimalKey()).apply();
     }
 
     /** {@code place.minimal}: the launcher's, not a place's. */
