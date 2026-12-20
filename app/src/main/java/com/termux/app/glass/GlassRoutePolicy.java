@@ -4,7 +4,8 @@ import androidx.annotation.NonNull;
 
 /**
  * Which route a Live surface draws by when what is beneath it decides (live window residency,
- * section 0 rule 3, carried from the windows to the Dock, the keyboard, the bars and the widgets):
+ * section 0 rule 3, carried from the windows to the Dock and the keyboard; a widget's card, with
+ * only the ground ever beneath it, follows the ground alone):
  * the parity route, the stored frame, while only a still ground is beneath it, so a still
  * wallpaper costs Live nothing where there is nothing else to show; its own route (the effect
  * route) as soon as other glass stands beneath it or the ground moves.

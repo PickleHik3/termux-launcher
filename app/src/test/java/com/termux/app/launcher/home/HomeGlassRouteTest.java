@@ -96,6 +96,17 @@ public class HomeGlassRouteTest {
     }
 
     @Test
+    public void aWidgetsCardOnThePageBesideIsStoredBeforeItSlidesIn() {
+        // The Home page beside the one in front is kept hidden until a turn shows it: its cards
+        // are stored before the slide, so they glide in on the stored frame instead of arriving Live.
+        View widget = slab(0);
+        home.wearWidget(widget, 12, null);
+        widget.setVisibility(View.GONE);
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route(glass.entryOf(widget).element));
+    }
+
+    @Test
     public void aWidgetsCardOverTheWallpaperIsStoredAndAFloatStaysLive() {
         View widget = slab(0);
         View pane = slab(400);

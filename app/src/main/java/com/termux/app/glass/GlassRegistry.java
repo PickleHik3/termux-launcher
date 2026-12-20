@@ -73,6 +73,12 @@ public final class GlassRegistry {
         public final boolean followsBeneath;
         /** How far past its edges the surface's blur reads what is beneath, in px. */
         public final int marginPx;
+        /**
+         * The route follows the ground alone: the parity route while it is still, {@link #route}
+         * while it moves. For a surface nothing is ever drawn beneath but the ground, so it needs
+         * no look, shown or not (a widget's card: Floats and the Dock are drawn over it).
+         */
+        public final boolean followsGround;
 
         public Routing(@NonNull GlassRoute route, long areaPx, boolean hot) {
             this(route, areaPx, hot, NO_GROUP);
@@ -84,6 +90,12 @@ public final class GlassRegistry {
 
         public Routing(@NonNull GlassRoute route, long areaPx, boolean hot, int group,
                        boolean followsBeneath, int marginPx) {
+            this(route, areaPx, hot, group, followsBeneath, marginPx, false);
+        }
+
+        private Routing(@NonNull GlassRoute route, long areaPx, boolean hot, int group,
+                        boolean followsBeneath, int marginPx, boolean followsGround) {
+            this.followsGround = followsGround;
             this.route = route;
             this.areaPx = Math.max(0L, areaPx);
             this.hot = hot;
@@ -99,16 +111,23 @@ public final class GlassRegistry {
             return new Routing(route, areaPx, hot, group, true, marginPx);
         }
 
+        /** {@code route} as {@link #route} while the ground moves, the parity route while it is still. */
+        @NonNull
+        public static Routing followingGround(@NonNull GlassRoute route, long areaPx, boolean hot, int group) {
+            return new Routing(route, areaPx, hot, group, false, 0, true);
+        }
+
         @Override public boolean equals(Object o) {
             if (!(o instanceof Routing)) return false;
             Routing r = (Routing) o;
             return route == r.route && areaPx == r.areaPx && hot == r.hot && group == r.group
-                && followsBeneath == r.followsBeneath && marginPx == r.marginPx;
+                && followsBeneath == r.followsBeneath && marginPx == r.marginPx
+                && followsGround == r.followsGround;
         }
 
         @Override public int hashCode() {
-            return ((((route.hashCode() * 31 + Long.hashCode(areaPx)) * 31 + (hot ? 1 : 0)) * 31
-                + group) * 31 + (followsBeneath ? 1 : 0)) * 31 + marginPx;
+            return (((((route.hashCode() * 31 + Long.hashCode(areaPx)) * 31 + (hot ? 1 : 0)) * 31
+                + group) * 31 + (followsBeneath ? 1 : 0)) * 31 + marginPx) * 31 + (followsGround ? 1 : 0);
         }
     }
 
@@ -421,6 +440,7 @@ public final class GlassRegistry {
     @NonNull
     private GlassRoute route(@NonNull Slot slot) {
         Routing routing = routing(slot);
+        if (routing.followsGround) return GlassRoutePolicy.route(routing.route, mGroundStill, true);
         if (!routing.followsBeneath) return routing.route;
         return GlassRoutePolicy.route(routing.route, mGroundStill, slot.clearBeneath);
     }

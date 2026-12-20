@@ -53,6 +53,10 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      */
     @Nullable
     public LivePicture wearWidget(@NonNull View slab, int blurDp, @Nullable Runnable redress) {
+        // Stored over a still wallpaper, live over a moving one: one edge on both.
+        if (slab instanceof com.termux.app.terminal.PaneGlassBackdropView) {
+            ((com.termux.app.terminal.PaneGlassBackdropView) slab).setFrostsWhileLive(true);
+        }
         LivePicture picture = mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
         // A slab new to the page in front may have taken its Live slot from one held aside.
         return route() ? mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress) : picture;
@@ -84,8 +88,8 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
 
     /**
      * Tells the glass service which slabs are held aside, as they stand now, and that a widget's
-     * card follows what is beneath it (a Float's stays on the effect route, over whatever the page
-     * holds). Called when a slab is worn or dropped and when a turn of Home page traded the cells;
+     * card follows the ground alone, only the ground being ever beneath it (a Float's stays on the
+     * effect route, over whatever the page holds). Called when a slab is worn or dropped and when a turn of Home page traded the cells;
      * never as the page moves.
      *
      * @return whether a route moved, so a grant may have
@@ -98,9 +102,12 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
         mSlabs.each((slab, place, seat, blurPx) -> {
             boolean held = aside != null && aside.test(slab);
             if (seat == com.termux.app.glass.GlassSeat.WIDGET) {
-                routes.put(place, com.termux.app.glass.GlassRegistry.Routing.followingBeneath(
+                // Only the ground is ever beneath a widget's card (Floats and the Dock are drawn
+                // over it), so it follows the ground alone: the card on the page beside, hidden
+                // until a turn shows it, is stored before it slides in.
+                routes.put(place, com.termux.app.glass.GlassRegistry.Routing.followingGround(
                     com.termux.app.glass.GlassRoute.EFFECT, 0L, !held,
-                    held ? ASIDE_GROUP : com.termux.app.glass.GlassRegistry.Routing.NO_GROUP, blurPx));
+                    held ? ASIDE_GROUP : com.termux.app.glass.GlassRegistry.Routing.NO_GROUP));
             } else if (held) {
                 routes.put(place, new com.termux.app.glass.GlassRegistry.Routing(
                     com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));

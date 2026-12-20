@@ -21,7 +21,7 @@ rule to the rest of the glass.
 
 We decided:
 
-1. **The route follows what is beneath.** The Dock, the keyboard and a widget's card take
+1. **The route follows what is beneath.** The Dock and the keyboard take
    the parity route (the stored frame; no recording, no blur layer, no Live slot) while the ground
    is still and no other glass stands where their blur reads (their rect grown by the blur radius)
    and is drawn beneath them. Otherwise they take the effect route, as every Live surface did
@@ -41,6 +41,12 @@ We decided:
    below the Dock, but it is drawn first and within the Dock's blur reach, so it counts beneath the
    Dock. Only what is on the screen counts: the Workspace one screen over, kept in the window beside
    Home, is drawn nowhere.
+
+6. **A widget's card follows the ground alone.** Only the ground is ever beneath it: Floats and the
+   Dock are drawn over it. So it takes the parity route whenever the ground is still, with no look,
+   shown or not. The Home page beside the one in front is kept hidden until a turn shows it; a look
+   would skip its cards, and they would slide in Live and change only once the page rests (pong,
+   2026-12-21: a Home swipe no cheaper than with every surface Live).
 
 The stored route glides with a slide as the live one does (`FrameGlide`, 2026-12-20), so a Home
 swipe looks the same on either route.

@@ -933,6 +933,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return mClearFrame;
     }
 
+    /**
+     * Whether this slab's stored edge keeps the frost while Live blur is on, as its live route's
+     * does ({@link GlassPrograms#setFrostsWhileLive}): a widget's card, which takes either route.
+     */
+    public void setFrostsWhileLive(boolean frost) {
+        mPrograms.setFrostsWhileLive(frost);
+        syncClarity();
+        invalidate();
+    }
+
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
     private void syncClarity() {
         mPrograms.setClarity(mFrame, mClearFrame, mClearShader);
