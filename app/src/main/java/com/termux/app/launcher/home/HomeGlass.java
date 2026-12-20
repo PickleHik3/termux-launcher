@@ -98,9 +98,12 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
         mSlabs.each((slab, place, seat, blurPx) -> {
             boolean held = aside != null && aside.test(slab);
             if (seat == com.termux.app.glass.GlassSeat.WIDGET) {
-                routes.put(place, com.termux.app.glass.GlassRegistry.Routing.followingBeneath(
+                // Only the ground is ever beneath a widget's card (Floats and the Dock are drawn
+                // over it), so it follows the ground alone: the card on the page beside, hidden
+                // until a turn shows it, is stored before it slides in.
+                routes.put(place, com.termux.app.glass.GlassRegistry.Routing.followingGround(
                     com.termux.app.glass.GlassRoute.EFFECT, 0L, !held,
-                    held ? ASIDE_GROUP : com.termux.app.glass.GlassRegistry.Routing.NO_GROUP, blurPx));
+                    held ? ASIDE_GROUP : com.termux.app.glass.GlassRegistry.Routing.NO_GROUP));
             } else if (held) {
                 routes.put(place, new com.termux.app.glass.GlassRegistry.Routing(
                     com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));
