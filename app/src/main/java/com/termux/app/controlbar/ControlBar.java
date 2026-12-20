@@ -3270,6 +3270,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setAppsPerPage(apps);
     }
 
+    /**
+     * The Pinned apps' Icon size in percent of the deck's own icon, and their Spacing in dp
+     * ({@link AppDeckLayout#GAP_AUTO}: spread evenly).
+     */
+    public void setAppIconLook(int sizePercent, int gapDp) {
+        mFeed.appIconLook.set(new DockFeed.AppIconLook(sizePercent / 100f, gapDp));
+    }
+
     /** Swipe on the Dock to move: a swipe on the Dock steps between places ({@link #setSwipeFollows} sets which way). */
     public void setSwipeNavigates(boolean on) {
         mView.setSwipeNavigates(on);
@@ -3419,6 +3427,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The most apps a page of Home's deck holds on this screen; 0 before the deck was placed. */
     public int appsPerPageCapacity() {
         return mView.appsPerPageCapacity();
+    }
+
+    /** The largest Icon size, in percent, the deck's rows hold on this screen; 100 before it was placed. */
+    public int largestAppIconSize() {
+        // The least of the decks shown: the Dock's, and the top spot's when the pins stand there.
+        float largest = Float.MAX_VALUE;
+        if (mView.deckShown()) largest = mView.largestAppIconScale();
+        if (mTopBar != null && mTopBar.deckShown()) largest = Math.min(largest, mTopBar.largestAppIconScale());
+        if (largest == Float.MAX_VALUE) largest = mView.largestAppIconScale();
+        return (int) Math.floor(largest * 100f + 1e-3f);
     }
 
     /** {@code bar.reading} or {@code bar.reading_kind} changed: the slot is read again. */

@@ -147,6 +147,8 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.BAR_SHOW_WEATHER.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_MEDIA.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_APP_ICON_SIZE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_APP_GAP.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);

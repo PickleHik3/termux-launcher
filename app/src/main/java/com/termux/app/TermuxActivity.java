@@ -16863,6 +16863,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mControlBar == null ? 0 : mControlBar.appsPerPageCapacity();
             }
 
+            @Override public int appIconSize() {
+                return mPreferences == null ? 100 : mPreferences.getTrmxBarAppIconSize();
+            }
+
+            @Override public void setAppIconSize(int percent) {
+                if (mPreferences == null) return;
+                mPreferences.setTrmxBarAppIconSize(percent);
+                applyBarDeck();
+            }
+
+            @Override public int largestAppIconSize() {
+                return mControlBar == null ? 100 : mControlBar.largestAppIconSize();
+            }
+
+            @Override public int appGap() {
+                return mPreferences == null ? GAP_AUTO : mPreferences.getTrmxBarAppGap();
+            }
+
+            @Override public void setAppGap(int dp) {
+                if (mPreferences == null) return;
+                mPreferences.setTrmxBarAppGap(dp);
+                applyBarDeck();
+            }
+
             @NonNull @Override public String readingDetail() {
                 return mPreferences == null ? DETAIL_GLYPHS : mPreferences.getTrmxBarReadingDetail();
             }
@@ -36844,6 +36868,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
@@ -36852,6 +36878,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
@@ -37212,6 +37240,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyBarDeck() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
+        mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
     }

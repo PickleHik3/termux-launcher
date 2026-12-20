@@ -599,6 +599,9 @@ public final class EditModeController {
     @Nullable private Stepper mColumnStepper;
     /** The Dock card's Apps per page (#501). */
     @Nullable private Stepper mAppsStepper;
+    /** The Pinned apps item's Icon size and Spacing. */
+    @Nullable private Stepper mDockIconSizeStepper;
+    @Nullable private Stepper mDockGapStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLabelsSwitch;
@@ -1227,6 +1230,8 @@ public final class EditModeController {
         mEffectsShown = false;
         mRailChips.clear();
         mAppsStepper = null;
+        mDockIconSizeStepper = null;
+        mDockGapStepper = null;
         mAzChips.clear();
         mThemeChips.clear();
         mDriftSwitch = null;
@@ -2485,6 +2490,17 @@ public final class EditModeController {
      * starts from portrait's while landscape follows it.
      */
     private void step(@NonNull EditSession.Setting setting, int by) {
+        if (setting == EditSession.Setting.BAR_ICON_SIZE || setting == EditSession.Setting.BAR_GAP) {
+            EditSession.Bar bar = barSettings();
+            if (mSession == null || bar == null) return;
+            if (setting == EditSession.Setting.BAR_ICON_SIZE) {
+                mSession.setBarIconSize(DockIconSteps.stepSize(bar.appIconSize(), by, bar.largestAppIconSize()));
+            } else {
+                mSession.setBarGap(DockIconSteps.stepGap(bar.appGap(), by));
+            }
+            refresh();
+            return;
+        }
         if (setting == EditSession.Setting.BAR_APPS) {
             // Apps per page: held to what fits the dock on this screen (#501).
             EditSession.Bar bar = barSettings();
@@ -2515,11 +2531,15 @@ public final class EditModeController {
 
     /** A stepper showing {@code current}: its buttons dim at the ends of {@code min}..{@code max}. */
     private void showStepper(@Nullable Stepper stepper, int current, int min, int max, int accent) {
+        showStepper(stepper, String.valueOf(current), current > min, current < max, accent);
+    }
+
+    private void showStepper(@Nullable Stepper stepper, @NonNull String shown, boolean fewer,
+                             boolean more, int accent) {
         if (stepper == null) return;
-        String shown = String.valueOf(current);
         if (!shown.contentEquals(stepper.value.getText())) stepper.value.setText(shown);
-        showStepButton(stepper.fewer, current > min, accent);
-        showStepButton(stepper.more, current < max, accent);
+        showStepButton(stepper.fewer, fewer, accent);
+        showStepButton(stepper.more, more, accent);
     }
 
     private void showStepButton(@NonNull TextView button, boolean enabled, int accent) {
@@ -5530,6 +5550,18 @@ public final class EditModeController {
             StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
                 mAppsStepper.more);
         }
+        mDockIconSizeStepper = addStepperRow(context, appsRows, R.string.edit_mode_icon_size,
+            R.string.edit_mode_dock_icons_smaller, R.string.edit_mode_dock_icons_bigger,
+            EditSession.Setting.BAR_ICON_SIZE);
+        mDockGapStepper = addStepperRow(context, appsRows, R.string.edit_mode_dock_icon_spacing,
+            R.string.edit_mode_dock_icon_spacing_less, R.string.edit_mode_dock_icon_spacing_more,
+            EditSession.Setting.BAR_GAP);
+        for (Stepper stepper : new Stepper[] {mDockIconSizeStepper, mDockGapStepper}) {
+            if (stepper.value.getParent() instanceof LinearLayout) {
+                StepperPill.dress((LinearLayout) stepper.value.getParent(), stepper.fewer, stepper.value,
+                    stepper.more);
+            }
+        }
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
@@ -5642,6 +5674,18 @@ public final class EditModeController {
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
+        if (mDockIconSizeStepper != null && mDockGapStepper != null) {
+            Context context = mDockIconSizeStepper.value.getContext();
+            int largest = bar.largestAppIconSize();
+            int size = DockIconSteps.shownSize(bar.appIconSize(), largest);
+            showStepper(mDockIconSizeStepper,
+                context.getString(R.string.edit_mode_dock_icon_size_value, size),
+                size > DockIconSteps.LEAST_SIZE, size < DockIconSteps.mostSize(largest), accent);
+            int gap = bar.appGap();
+            showStepper(mDockGapStepper, gap < 0
+                    ? context.getString(R.string.edit_mode_dock_icon_spacing_auto) : String.valueOf(gap),
+                gap >= 0, gap < DockIconSteps.MOST_GAP, accent);
+        }
         EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {
             mSettingSwitch = true;

@@ -69,6 +69,19 @@ public class ControlBarAnchorTest {
         view.layout(0, 0, WIDTH, HEIGHT);
     }
 
+    /**
+     * Pinned apps in the top row stand in the top spot's own view: the Pinned apps item's Icon
+     * size and Spacing reach it as they reach the Dock, or the live top row would keep the old look.
+     */
+    @Test public void theTopSpotsDeckWearsTheIconSizeAndSpacing() {
+        bar.setAppIconLook(120, 8);
+
+        AppDeckLayout.Geometry top = bar.topBar().deckGeometry();
+        assertEquals(1.2f, top.iconScale, 1e-4f);
+        assertEquals(8, top.gapDp);
+        assertEquals(8, view.deckGeometry().gapDp);
+    }
+
     @Test public void aScreenReadersClickOnTheDockAfterTheTopRowWasTouchedOpensFromTheDock() {
         View top = bar.topBarView();
         long t = android.os.SystemClock.uptimeMillis();
