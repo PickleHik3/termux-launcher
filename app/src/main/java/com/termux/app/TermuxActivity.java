@@ -3883,6 +3883,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         updateTerminalGlassFrost();
     }
 
+    /**
+     * {@link #applyTerminalSurfaceAppearance}'s border step ran {@link #updateTerminalGlassFrost};
+     * while it holds, the bar strip's top-pane frost sync, a few steps later in the same pass and
+     * against nothing changed in between (the gutter glass the frost lays itself, the strip's
+     * colour), does not run it a second time: it cost every Dock step between windows 4 to 9 ms
+     * (pong 2026-12-20).
+     */
+    private boolean mSurfacePassFrosted;
+    private boolean mFrostCoveredByPass;
+
     private void applyTerminalSurfaceAppearance() {
         if (mPreferences == null) {
             return;
@@ -3894,8 +3904,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (terminalSurfaceHost == null || terminalBodySurface == null || terminalStatusSurface == null) {
             return;
         }
+        Trace.beginSection("Surface.resolve");
         boolean wallpaperMode = shouldUseWallpaperPassthroughMode();
         int accessoryBaseColor = resolveAccessoryGlassBaseColor();
+        Trace.endSection();
         // The dock plank's tint is deliberately NOT painted here. This pass used to flat-colour it
         // opaque and leave the re-glazing to the chrome apply every caller made straight
         // afterwards — until the content view's insets listener stopped asking for one when the
@@ -3904,13 +3916,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // own blurred backdrop and stays that way, while the keyboard below it — painted by
         // applyInAppKeyboardSurfaceState — stays glass. doApplyChromeSpec owns extrakeys_background
         // and builds it from the glass model; nothing else may write it.
+        Trace.beginSection("Surface.bottomSpace");
         applyGlassSurfaceColor(R.id.activity_termux_bottom_space_background, accessoryBaseColor);
+        Trace.endSection();
 
         if (wallpaperMode) {
+            Trace.beginSection("Surface.resolveWall");
             boolean showSurface = shouldShowTerminalOverlaySurface();
             int terminalSurfaceColor = showSurface ? resolveTerminalSurfaceColor() : Color.TRANSPARENT;
             int wallpaperDim = resolveWallpaperBackdropDimColor();
             boolean glassPane = isTerminalPaneGlassActive();
+            Trace.endSection();
             // With glass on, the terminal tint lives on each pane's own slab (a Floating card's, or
             // the Docked insert's), so the root carries only the wallpaper dim and the gaps between
             // and around the panes show the wallpaper, or under Docked the frame glass, at whatever
@@ -3924,12 +3940,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWallGroundPainted = true;
             mGroundGlassPane = glassPane;
             mGroundCanvasTint = terminalSurfaceColor;
+            Trace.beginSection("Surface.dim");
             applyUnifiedBackgroundDim(Color.TRANSPARENT);
+            Trace.endSection();
+            Trace.beginSection("Surface.groundStrip");
             refreshGroundStrip();
+            Trace.endSection();
+            mSurfacePassFrosted = false;
+            Trace.beginSection("Surface.border");
             applyTerminalBorderAppearance();
+            Trace.endSection();
             terminalSurfaceHost.setBackgroundColor(Color.TRANSPARENT);
+            Trace.beginSection("Surface.body");
             applyTerminalBodySurface(terminalBodySurface, Color.TRANSPARENT, false);
+            Trace.endSection();
+            Trace.beginSection("Surface.gutterGlass");
             applyFrameGutterGlass(frameGlassHost(), frameGlassShows(glassPane));
+            Trace.endSection();
             terminalStatusSurface.setBackgroundColor(Color.TRANSPARENT);
             terminalStatusSurface.setVisibility(View.GONE);
             if (terminalView != null) {
@@ -3938,15 +3965,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ((TerminalView) terminalView).setTransparentFrameOverlayColor(Color.TRANSPARENT);
                 }
             }
+            Trace.beginSection("Surface.statusColor");
             applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
-            applyTerminalWindowBarBackdropInsets();
+            Trace.endSection();
+            Trace.beginSection("Surface.barInsets");
+            mFrostCoveredByPass = mSurfacePassFrosted;
+            try {
+                applyTerminalWindowBarBackdropInsets();
+            } finally {
+                mFrostCoveredByPass = false;
+            }
+            Trace.endSection();
+            Trace.beginSection("Surface.keyboard");
             redressKeyboardForStyle();
+            Trace.endSection();
             return;
         }
 
         // Opaque (non-wallpaper) mode keeps the bounded terminal surface; no full-screen dim needed.
         applyFrameGutterGlass(frameGlassHost(), false);
+        Trace.beginSection("Surface.dim");
         applyUnifiedBackgroundDim(Color.TRANSPARENT);
+        Trace.endSection();
         refreshGroundStrip();   // hides the strip: opaque mode keeps the terminal's own surface
         boolean showSurface = true;
         int terminalSurfaceColor = resolveTerminalSurfaceColor();
@@ -3955,7 +3995,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfaceBase,
                 R.color.termux_surface_base));
         mWallGroundPainted = true;
+        Trace.beginSection("Surface.border");
         applyTerminalBorderAppearance();
+        Trace.endSection();
         terminalSurfaceHost.setBackgroundColor(Color.TRANSPARENT);
         applyTerminalBodySurface(terminalBodySurface, terminalSurfaceColor,
             showSurface && Color.alpha(terminalSurfaceColor) > 0);
@@ -3967,9 +4009,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ((TerminalView) terminalView).setTransparentFrameOverlayColor(Color.TRANSPARENT);
             }
         }
+        Trace.beginSection("Surface.statusColor");
         applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
+        Trace.endSection();
+        Trace.beginSection("Surface.barInsets");
         applyTerminalWindowBarBackdropInsets();
+        Trace.endSection();
+        Trace.beginSection("Surface.keyboard");
         redressKeyboardForStyle();
+        Trace.endSection();
     }
 
     /**
@@ -4211,7 +4259,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         //
         // Keyed off the preference rather than off `enabled`, so splitting a window does not shift
         // the terminal: the pane borders land exactly where the terminal border was.
+        Trace.beginSection("Border.frameInsets");
         terminalFrameInsetsPx(mTmpFrameInsets);
+        Trace.endSection();
         int borderVerticalInsetPx = mTmpFrameInsets[1];
         int borderHorizontalInsetPx = mTmpFrameInsets[0];
         // The side stacks flank the canvas, so their bars start and end where the terminal's own
@@ -4219,7 +4269,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // frame the model stands the side bars flush between the top and bottom stacks, and the
         // insert's gutter is frame glass, not air: padding them by it left a wallpaper gap at each
         // end of the A-Z bar and the extra-keys column.
+        Trace.beginSection("Border.sideStacks");
         applySideStackFrameInset(hasDockedFrameCard() ? 0 : borderVerticalInsetPx);
+        Trace.endSection();
 
         ViewGroup.LayoutParams borderParams = borderView.getLayoutParams();
         if (borderParams instanceof ViewGroup.MarginLayoutParams) {
@@ -4281,13 +4333,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             borderView.setBackground(null);
             // The host rounds nothing itself: each pane's slab clips its own corners, a card
             // under Floating and the insert under Docked.
+            Trace.beginSection("Border.cornerPadding");
             applyPaneHostCornerPadding(paneHost, 0);
+            Trace.endSection();
+            Trace.beginSection("Border.azInsets");
             refreshAzTabTextInsets();
+            Trace.endSection();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 setOutlineIfChanged(paneHost, paneHostContainmentOutlineProvider(), glass);
             }
+            Trace.beginSection("Border.plankFx");
             setupTerminalPlankFx(glass);
+            Trace.endSection();
+            Trace.beginSection("Border.frost");
             updateTerminalGlassFrost();
+            Trace.endSection();
             return;
         }
 
@@ -4298,7 +4358,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         borderView.setBackground(terminalBorderRim(borderView, cornerRadiusPx));
 
         setupTerminalPlankFx(false);
+        Trace.beginSection("Border.frost");
         updateTerminalGlassFrost();
+        Trace.endSection();
 
         float innerRadiusPx = Math.max(0f, cornerRadiusPx - paneInsetPx);
         // Padding the host by the arc's own depth (PaneShape.contentInsetPx) is what keeps the
@@ -4309,7 +4371,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // (TerminalPaneController.updateActiveBorders), so the terminal does not pay for the
         // same corner twice. Split panes round their own corners and pay their own clearance.
         applyPaneHostCornerPadding(paneHost, PaneShape.contentInsetPx(innerRadiusPx));
+        Trace.beginSection("Border.azInsets");
         refreshAzTabTextInsets();
+        Trace.endSection();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             applyPaneHostOutline(paneHost, innerRadiusPx);
@@ -5148,6 +5212,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * rather than in a per-surface bitmap.
      */
     private void updateTerminalGlassFrost() {
+        if (mFrostCoveredByPass) {
+            // Once: a refresh nested in the strip's step (the bar's frost edge moved) runs it.
+            mFrostCoveredByPass = false;
+            return;
+        }
+        mSurfacePassFrosted = true;
         // Whether the slabs refract is decided before the style is read: a knob the editor just
         // turned, or the switch flipped in Settings, has to land on this very pass.
         Trace.beginSection("Frost.terminal.backdrop");
@@ -5168,20 +5238,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyFrameGutterGlass(gutterBody, frameGlassShows(isTerminalPaneGlassActive()));
         Trace.endSection();
         // The open drawer's section switch wears the card's own glass and frame.
+        Trace.beginSection("Frost.terminal.drawer");
         if (mSheets.appDrawerControllerIfBuilt() != null)
             mSheets.appDrawerControllerIfBuilt().onGlassChanged();
+        Trace.endSection();
         // The key's page bar, opened while its raised blur was baking, wears the frame that landed.
         if (mPageBar != null) mPageBar.onGlassFramesMoved();
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
+        Trace.beginSection("Frost.terminal.storedWear");
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().refreshStored();
+        Trace.endSection();
         // So does the bare window's glass the screen around it wears.
+        Trace.beginSection("Frost.terminal.bareGlass");
         if (mGroundStrip != null && mGroundStrip.getVisibility() == View.VISIBLE && mBareFade == null)
             dressBareGlass(mGroundStrip);
+        Trace.endSection();
         // The wallpaper under the bar may read anew (a new picture, its frame landed): its ink too.
+        Trace.beginSection("Frost.terminal.reink");
         if (mControlBar != null) {
             mControlBar.reink();
             syncAzJoinedRowInk();
         }
+        Trace.endSection();
         if (mPaneController == null) return;
         com.termux.app.terminal.PaneSurfaceStyle style = paneSurfaceStyle();
         // This runs behind every chrome apply, several times a page change, and the style is a
@@ -11883,11 +11961,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View host = findViewById(R.id.terminal_window_bar_host);
         View statusGlass = findViewById(R.id.terminal_status_bar_background);
         if (host == null || statusGlass == null) return;
+        Trace.beginSection("BarInsets.lead");
         com.termux.app.chrome.ChromeEdgeRule.TopLead lead = statusInsetStripLead();
+        Trace.endSection();
         com.termux.app.chrome.ChromeEdgeRule.TopLead previous = mStatusStripLead;
         mStatusStripLead = lead;
         // The deck's band over the strip follows the lead this pass lays.
+        Trace.beginSection("BarInsets.deckBands");
         applyDeckBands();
+        Trace.endSection();
         if (previous != lead) {
             // The surface the strip used to continue, or now continues, renders a different slice
             // and takes a different top seam: re-glaze it, after this pass rather than inside it.
@@ -11906,7 +11988,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 statusGlass.setVisibility(View.GONE);
             statusGlass.setTranslationY(0f);
             if (statusSurface != null) statusSurface.setVisibility(View.GONE);
+            Trace.beginSection("BarInsets.frostSync");
             mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+            Trace.endSection();
             return;
         }
         if (lead == com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET) {
@@ -11931,13 +12015,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (statusSurface != null) {
             // Mid-crossing the fade holds the strip's glass (and the bar's): both are built once
             // in the arriving half's dress and cross with the finger (TopBandFade).
+            Trace.beginSection("BarInsets.stripSurface");
             if (!topFadeTakesRedress()) statusSurface.setBackground(buildStatusInsetStripSurface(host));
+            Trace.endSection();
             statusSurface.setVisibility(View.VISIBLE);
         }
         // Shown, or dressed again, while the bar rides: it stands where the bar stands from this
         // pass, not at its rest until the bar's next move.
+        Trace.beginSection("BarInsets.topStack");
         mTopStackRenderer.requestApply();
+        Trace.endSection();
+        Trace.beginSection("BarInsets.frostSync");
         mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        Trace.endSection();
     }
 
     /**
