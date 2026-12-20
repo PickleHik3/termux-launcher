@@ -4243,7 +4243,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         //
         // Keyed off the preference rather than off `enabled`, so splitting a window does not shift
         // the terminal: the pane borders land exactly where the terminal border was.
+        Trace.beginSection("Border.frameInsets");
         terminalFrameInsetsPx(mTmpFrameInsets);
+        Trace.endSection();
         int borderVerticalInsetPx = mTmpFrameInsets[1];
         int borderHorizontalInsetPx = mTmpFrameInsets[0];
         // The side stacks flank the canvas, so their bars start and end where the terminal's own
@@ -4251,7 +4253,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // frame the model stands the side bars flush between the top and bottom stacks, and the
         // insert's gutter is frame glass, not air: padding them by it left a wallpaper gap at each
         // end of the A-Z bar and the extra-keys column.
+        Trace.beginSection("Border.sideStacks");
         applySideStackFrameInset(hasDockedFrameCard() ? 0 : borderVerticalInsetPx);
+        Trace.endSection();
 
         ViewGroup.LayoutParams borderParams = borderView.getLayoutParams();
         if (borderParams instanceof ViewGroup.MarginLayoutParams) {
@@ -4313,13 +4317,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             borderView.setBackground(null);
             // The host rounds nothing itself: each pane's slab clips its own corners, a card
             // under Floating and the insert under Docked.
+            Trace.beginSection("Border.cornerPadding");
             applyPaneHostCornerPadding(paneHost, 0);
+            Trace.endSection();
+            Trace.beginSection("Border.azInsets");
             refreshAzTabTextInsets();
+            Trace.endSection();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 setOutlineIfChanged(paneHost, paneHostContainmentOutlineProvider(), glass);
             }
+            Trace.beginSection("Border.plankFx");
             setupTerminalPlankFx(glass);
+            Trace.endSection();
+            Trace.beginSection("Border.frost");
             updateTerminalGlassFrost();
+            Trace.endSection();
             return;
         }
 
@@ -4330,7 +4342,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         borderView.setBackground(terminalBorderRim(borderView, cornerRadiusPx));
 
         setupTerminalPlankFx(false);
+        Trace.beginSection("Border.frost");
         updateTerminalGlassFrost();
+        Trace.endSection();
 
         float innerRadiusPx = Math.max(0f, cornerRadiusPx - paneInsetPx);
         // Padding the host by the arc's own depth (PaneShape.contentInsetPx) is what keeps the
@@ -4341,7 +4355,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // (TerminalPaneController.updateActiveBorders), so the terminal does not pay for the
         // same corner twice. Split panes round their own corners and pay their own clearance.
         applyPaneHostCornerPadding(paneHost, PaneShape.contentInsetPx(innerRadiusPx));
+        Trace.beginSection("Border.azInsets");
         refreshAzTabTextInsets();
+        Trace.endSection();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             applyPaneHostOutline(paneHost, innerRadiusPx);
@@ -11915,11 +11931,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View host = findViewById(R.id.terminal_window_bar_host);
         View statusGlass = findViewById(R.id.terminal_status_bar_background);
         if (host == null || statusGlass == null) return;
+        Trace.beginSection("BarInsets.lead");
         com.termux.app.chrome.ChromeEdgeRule.TopLead lead = statusInsetStripLead();
+        Trace.endSection();
         com.termux.app.chrome.ChromeEdgeRule.TopLead previous = mStatusStripLead;
         mStatusStripLead = lead;
         // The deck's band over the strip follows the lead this pass lays.
+        Trace.beginSection("BarInsets.deckBands");
         applyDeckBands();
+        Trace.endSection();
         if (previous != lead) {
             // The surface the strip used to continue, or now continues, renders a different slice
             // and takes a different top seam: re-glaze it, after this pass rather than inside it.
@@ -11938,7 +11958,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 statusGlass.setVisibility(View.GONE);
             statusGlass.setTranslationY(0f);
             if (statusSurface != null) statusSurface.setVisibility(View.GONE);
+            Trace.beginSection("BarInsets.frostSync");
             mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+            Trace.endSection();
             return;
         }
         if (lead == com.termux.app.chrome.ChromeEdgeRule.TopLead.DOCK_SHEET) {
@@ -11963,13 +11985,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (statusSurface != null) {
             // Mid-crossing the fade holds the strip's glass (and the bar's): both are built once
             // in the arriving half's dress and cross with the finger (TopBandFade).
+            Trace.beginSection("BarInsets.stripSurface");
             if (!topFadeTakesRedress()) statusSurface.setBackground(buildStatusInsetStripSurface(host));
+            Trace.endSection();
             statusSurface.setVisibility(View.VISIBLE);
         }
         // Shown, or dressed again, while the bar rides: it stands where the bar stands from this
         // pass, not at its rest until the bar's next move.
+        Trace.beginSection("BarInsets.topStack");
         mTopStackRenderer.requestApply();
+        Trace.endSection();
+        Trace.beginSection("BarInsets.frostSync");
         mChrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
+        Trace.endSection();
     }
 
     /**
