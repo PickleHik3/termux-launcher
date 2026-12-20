@@ -1,7 +1,7 @@
 package com.termux.app.chrome;
 
 /**
- * The size and strength of the wallpaper pre-blur ({@link WallpaperBlurRenderer}), the same for
+ * The size and strength of the wallpaper pre-blur ({@link FrameBake}), the same for
  * the GPU bake and RenderScript so both give one frame. Pure.
  *
  * <p>Low radii must keep the source crisp: a fixed 4x down/up resample softened the frame far

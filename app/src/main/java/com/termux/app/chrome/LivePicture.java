@@ -465,7 +465,7 @@ public final class LivePicture implements GlassPicture {
      * The {@code RenderEffect} blur radius, at full scale, that blurs as much as the stored frame
      * does at {@code storedRadiusPx}, so switching Live on keeps the glass's strength. The stored
      * frame blurs with RenderScript's intrinsic (sigma = 0.4 r + 0.6 at its downsample factor f,
-     * {@code WallpaperBlurRenderer}), so 0.4 r + 0.6 f full-scale; Skia reads a RenderEffect radius
+     * {@code FrameBake}), so 0.4 r + 0.6 f full-scale; Skia reads a RenderEffect radius
      * as sigma = 0.57735 r + 0.5, here on a 1/{@link #SCALE} node, so 0.57735 R + 0.5 SCALE.
      * Pure.
      */

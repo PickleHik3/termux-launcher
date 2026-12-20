@@ -313,11 +313,12 @@ public final class ChromeRenderer {
 
         // ---- the wallpaper the blurred frames are captured from: WallpaperBlurCache.Source
 
-        /** Blurs a captured frame with the shared renderer; a fake overrides this to skip the blur. */
+        /** Bakes a captured frame with the frame bake; a fake overrides this to skip the blur. */
         @Nullable
         @Override
-        default Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp) {
-            return WallpaperBlurRenderer.preBlur(context(), sourceBitmap, blurRadiusDp);
+        default Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                                 int frameTint, boolean hardware) {
+            return FrameBake.bake(context(), sourceBitmap, blurRadiusDp, vibrancy, frameTint, hardware);
         }
 
         // ---- chrome state
