@@ -52,6 +52,9 @@ public class LowMemoryKillsTest {
             500, counted(Arrays.asList(exit(RUNTIME, CRASH, 200), exit(MAIN, LOW_MEMORY, 500)), open));
         assertEquals("no runtime exit on record: still resident",
             0, counted(Collections.singletonList(exit(MAIN, LOW_MEMORY, 500)), open));
+        long late = 100 + LowMemoryKills.OPEN_SPAN_MAX_MS + 1;
+        assertEquals("but not forever: Android forgets old exits",
+            late, counted(Collections.singletonList(exit(MAIN, LOW_MEMORY, late)), open));
     }
 
     @Test

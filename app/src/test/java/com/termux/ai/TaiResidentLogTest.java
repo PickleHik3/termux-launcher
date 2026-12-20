@@ -16,7 +16,7 @@ public class TaiResidentLogTest {
         List<long[]> spans = TaiResidentLog.parse(lines);
         assertEquals(4, spans.size());
         assertSpan(spans.get(0), 100, 200);
-        assertSpan("a start after a start: the runtime died holding a model", spans.get(1), 300, -1);
+        assertSpan("a start after a start: the runtime died holding a model by then", spans.get(1), 300, 400);
         assertSpan(spans.get(2), 400, 500);
         assertSpan("still resident", spans.get(3), 600, -1);
         assertEquals(0, TaiResidentLog.parse(Collections.singletonList("E 5")).size());

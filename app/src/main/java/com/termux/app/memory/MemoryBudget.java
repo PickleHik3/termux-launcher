@@ -26,7 +26,7 @@ import java.util.List;
  * <p>The {@link MemoryTier} is chosen once per process from the phone's RAM, a tier lower while a
  * low-memory kill of the launcher's own process is fresh ({@link LowMemoryKills}). Android 14 and
  * later send a foreground app no running-low warnings at all, so there the launcher reads the
- * phone's free memory itself at quiet moments (a place at rest, back in front, out of view) and
+ * phone's free memory itself at quiet moments (a place at rest, back in front) and
  * hands each change of {@link MemoryStep} to its {@link Steps}; trims and kills are logged, never
  * shown. Before Android 14 the running levels still arrive and the stores read them directly.</p>
  */

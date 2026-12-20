@@ -59,15 +59,4 @@ public final class MemoryStepPolicy {
             && availBytes / (double) thresholdBytes >= RELIEF_ABOVE;
         return relieved ? MemoryStep.NONE : current;
     }
-
-    /** The step Android's own running level names (before Android 14); NONE for any other level. */
-    @NonNull
-    public static MemoryStep fromRunningLevel(int trimLevel) {
-        switch (trimLevel) {
-            case TRIM_RUNNING_MODERATE: return MemoryStep.FAR;
-            case TRIM_RUNNING_LOW: return MemoryStep.NEIGHBOURS;
-            case TRIM_RUNNING_CRITICAL: return MemoryStep.FRONT_ONLY;
-            default: return MemoryStep.NONE;
-        }
-    }
 }

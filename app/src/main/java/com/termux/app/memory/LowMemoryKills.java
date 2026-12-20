@@ -17,6 +17,12 @@ public final class LowMemoryKills {
     /** {@code ApplicationExitInfo.REASON_LOW_MEMORY}, copied so this stays pure. */
     static final int REASON_LOW_MEMORY = 3;
 
+    /**
+     * The longest a span the runtime never closed is taken to last when no runtime exit is on
+     * record (Android keeps only a short history): an idle model is unloaded well within it.
+     */
+    static final long OPEN_SPAN_MAX_MS = 12L * 60L * 60L * 1000L;
+
     /** How long a counted kill keeps the launcher a tier lower. */
     public static final long RECOVERY_MS = 3L * 24L * 60L * 60L * 1000L;
 
@@ -48,7 +54,8 @@ public final class LowMemoryKills {
      * The newest kill that counts, or {@code knownMs} (the newest counted before, 0 for none) when
      * that is newer. A kill counts when it is {@code mainProcess}'s, for low memory, and no model
      * was resident then. A span left open (the runtime died holding the model) is closed by the
-     * runtime process's next exit, {@code runtimeProcess}; with none recorded it stays open.
+     * runtime process's next exit, {@code runtimeProcess}; with none recorded, after
+     * {@link #OPEN_SPAN_MAX_MS}.
      */
     public static long newestCounted(@NonNull List<Exit> exits, @NonNull String mainProcess,
                                      @NonNull String runtimeProcess,
@@ -75,7 +82,8 @@ public final class LowMemoryKills {
             if (resident.sinceMs > atMs) continue;
             long until = resident.untilMs >= 0L ? resident.untilMs
                 : runtimeExitAfter(resident.sinceMs, exits, runtimeProcess);
-            if (until < 0L || until >= atMs) return true;
+            if (until < 0L) until = resident.sinceMs + OPEN_SPAN_MAX_MS;
+            if (until >= atMs) return true;
         }
         return false;
     }

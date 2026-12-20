@@ -72,8 +72,8 @@ public final class TaiResidentLog {
                 continue;
             }
             if ("S".equals(parts[0])) {
-                // A start after a start: the runtime died holding a model; that span closes unknown.
-                if (open >= 0L) spans.add(new long[] {open, -1L});
+                // A start after a start: the runtime died holding a model, at the latest now.
+                if (open >= 0L) spans.add(new long[] {open, ms});
                 open = ms;
             } else if ("E".equals(parts[0]) && open >= 0L) {
                 spans.add(new long[] {open, ms});

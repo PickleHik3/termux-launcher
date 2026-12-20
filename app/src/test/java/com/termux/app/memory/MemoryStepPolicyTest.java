@@ -40,8 +40,5 @@ public class MemoryStepPolicyTest {
         assertEquals(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, MemoryStep.NEIGHBOURS.trimLevel());
         assertEquals(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
             MemoryStep.FRONT_ONLY.trimLevel());
-        for (MemoryStep step : MemoryStep.values()) {
-            if (step != MemoryStep.NONE) assertEquals(step, MemoryStepPolicy.fromRunningLevel(step.trimLevel()));
-        }
     }
 }

@@ -3345,12 +3345,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mDepthEffects != null) mDepthEffects.unpark();
         // Back after a trim: a policy event, so the Live kinds return at once.
         mGlass.setMemoryShort(false);
-        // Everything came back with the window; memory is read again in case it is still short.
+        // Live window residency: the rings are rebuilt around the place in front.
+        if (mTilingDesktop != null) mTilingDesktop.onResume();
+        // Everything came back with the window; memory is read again in case it is still short,
+        // after the rings are rebuilt so a step it finds is not undone by them.
         com.termux.app.memory.MemoryBudget memory = com.termux.app.memory.MemoryBudget.of(this);
         memory.resumed();
         memory.check("back in front", true);
-        // Live window residency: the rings are rebuilt around the place in front.
-        if (mTilingDesktop != null) mTilingDesktop.onResume();
         // Back in front: the Trmx pane in focus is seen, and what it wanted acknowledged (#488).
         scheduleTrmxMarks();
         if (mShellWatch != null) mShellWatch.start();
@@ -12790,8 +12791,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The frozen pages pictures of the glass go at the same levels and when the UI hides.
         if (mLiveBackdrop != null) mLiveBackdrop.trimPages(level);
-        // A Linux window on its own layer goes back to its TextureView; the layer's buffers go.
-        if (mLinuxWindows != null) mLinuxWindows.onTrimMemory();
+        // A Linux window on its own layer goes back to its TextureView; the layer's buffers go. It is
+        // on screen, so only at the last step (and out of view, whose levels are higher).
+        if (mLinuxWindows != null && level >= TRIM_MEMORY_RUNNING_CRITICAL) mLinuxWindows.onTrimMemory();
         // The Dock's App buttons give their icons back to the icon store's budget once hidden.
         if (mControlBar != null) mControlBar.onTrimMemory(level);
         // Live window residency (section 4.8): views beyond the adjacent ring, and from
@@ -27482,8 +27484,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // corrected here. No keyboard is recorded for a page that was never left.
         boolean first = !mWallSettledOnce;
         mWallSettledOnce = true;
-        // A place at rest is a quiet moment to read memory (ADR 0065).
-        com.termux.app.memory.MemoryBudget.of(this).check("place at rest", false);
+        // A place at rest is a quiet moment to read memory (ADR 0065), while the window is in front:
+        // out of view, Android's own hide signal has already let go of more.
+        if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            com.termux.app.memory.MemoryBudget.of(this).check("place at rest", false);
+        }
         // A raise made while the wall moved belongs to where it came to rest.
         if (mInAppKeyboard != null) mInAppKeyboard.onWallSettled(page);
         com.termux.app.page.PageKind from =

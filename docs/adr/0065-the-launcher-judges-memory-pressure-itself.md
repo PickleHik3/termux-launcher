@@ -43,7 +43,8 @@ We decided, with the developer (2026-12-20):
      shows.
    - **NEIGHBOURS:** the neighbours' views and window pictures, and the frozen page pictures.
      Animated terminal images pause on the frame they show.
-   - **FRONT_ONLY:** only what is on screen is kept, and Live glass falls back to the stored frame.
+   - **FRONT_ONLY:** only what is on screen is kept. Live glass falls back to the stored frame, and a
+     Linux window on its own layer goes back to its view.
 6. **Nothing extra at screen off or an app switch.** What `UI_HIDDEN` and `BACKGROUND` already let
    go stays as it was.
 7. **Silent.** Tier, counted kills and step changes go to the log, never to the screen.
