@@ -132,9 +132,12 @@ sky. Every other scene goes to the gallery.
   names `hash` and `noise`, and the package check compiles every scene on the emulator before it
   ships.
 
-- **Layout.** `assets/shaders/scenes/<slug>/image.glsl` + `scene.json`:
-  `{"name", "tagline", "keepMovingDefault", "quality", "rate"}`. A top-level `index.json` gives the
-  order.
+- **Layout.** `assets/shaders/scenes/<slug>/image.glsl` + `scene.json`, the package's own fields
+  (§5a) less `minLauncher`, which means nothing for a scene that ships with the app. A top-level
+  `index.json` is the slugs in order.
+- **A scene over the photo** (Glass Ring, `channel0: "photo"`): picking its tile copies the Home
+  photo into the saved copy; with no Home photo to copy, its editor opens so the Photo row can
+  pick one.
 - `ShaderExamples` reads the new layout. Picking a bundled scene still saves a copy
   (`ShaderListPage.onPickExample`), now with `keepMoving` taken from `keepMovingDefault`.
 - A saved copy of a scene that leaves the bundled set keeps working, since it is the user's own.

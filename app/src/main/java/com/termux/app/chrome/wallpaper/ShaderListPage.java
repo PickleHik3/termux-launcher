@@ -261,8 +261,12 @@ public final class ShaderListPage {
                     ShaderStore.depthFile(app, e.id, meta), meta.knobs));
             }
             final List<Loaded> examples = new ArrayList<>();
+            File home = null;
             for (ShaderExamples.Example e : ShaderExamples.load(app)) {
-                examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source, null, null));
+                // A scene drawn over the photo shows the Home photo it would take.
+                if (e.overPhoto() && home == null) home = WallpaperSlots.homePhoto(app);
+                examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source,
+                    e.overPhoto() ? home : null, null));
             }
             mRoot.post(() -> {
                 if (mReleased || generation != mGeneration) return;

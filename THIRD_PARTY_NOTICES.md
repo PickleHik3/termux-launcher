@@ -50,14 +50,12 @@ and in the source files' own headers. The same texts are in the app's
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
-- **[Paper Design shaders](https://github.com/paper-design/shaders)** — Apache-2.0 — Paper Design
-  contributors; reached through **[Mirage](https://github.com/AndroidPoet/mirage)** — Apache-2.0 —
-  Copyright 2026 Ranbir Singh (AndroidPoet), whose AGSL port at commit
-  `9da9b00f678d57ce9989838ac513ffa88a11b038` (`MeshGradient.kt`, `Water.kt`, `FlutedGlass.kt`,
-  `core/Agsl.kt`) was adapted into the example wallpaper shaders `mesh-gradient.glsl`, `water.glsl`
-  and `fluted-glass.glsl` under `app/src/main/assets/shaders/examples/`. Mirage itself is not a
-  dependency. The shaders use fixed settings and a built-in picture, and each file's header states
-  the changes.
+- **[Android AGSL Shader Playground](https://github.com/mejdi14/Android-AGSL-Shader-Playground)** —
+  MIT — Copyright (c) 2025 Mejdi Hafiene. The ring's bevel refraction and colour split in the
+  bundled Glass Ring wallpaper (`app/src/main/assets/shaders/scenes/glass-ring/image.glsl`) are
+  adapted from its `LiquidGlassRingEffect`, ported from AGSL to GLSL ES 3.00; the finger lens and
+  the launch on lift are new. The file's header states the changes. The full notice is in "MIT
+  notice for Android AGSL Shader Playground" below.
 - **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
   contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
   tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in
@@ -376,6 +374,28 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 ## MIT notice for Kindalive
 
 Copyright (c) 2026 Andrew Smith
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## MIT notice for Android AGSL Shader Playground
+
+Copyright (c) 2025 Mejdi Hafiene
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

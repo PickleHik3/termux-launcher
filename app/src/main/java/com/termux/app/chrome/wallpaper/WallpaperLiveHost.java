@@ -1388,14 +1388,55 @@ public final class WallpaperLiveHost {
             meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving, meta.knobs), id);
     }
 
-    /** A tap on an example's tile: applies a copy of it, as Apply does from its editor. */
+    /**
+     * A tap on an example's tile: applies a copy of it, as Apply does from its editor. A scene
+     * drawn over the user's photo takes a copy of the Home photo; with none to take, its editor
+     * opens so the Photo row can pick one.
+     */
     private void pickExample(@NonNull String slug) {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;
-        ShaderStore.Meta meta = example.meta();
-        applyShader(new ShaderEditorPage.Draft(ShaderStore.newId(), meta.name, example.source, meta.quality,
-            meta.rateHz, null, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+        final ShaderStore.Meta meta = example.meta();
+        final String id = ShaderStore.newId();
+        final String source = example.source;
+        if (!example.overPhoto()) {
+            applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality,
+                meta.rateHz, null, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+            return;
+        }
+        final Context app = mContext.getApplicationContext();
+        setBusy(true);
+        IO.execute(() -> {
+            String photoName = null;
+            java.io.File home = WallpaperSlots.homePhoto(app);
+            if (home != null && home.isFile()) {
+                try {
+                    photoName = ShaderStore.importTexture(app, id, Uri.fromFile(home), "home-" + home.getName(),
+                        null, null);
+                    // The part of the photo Home shows, not its centre.
+                    com.termux.app.chrome.FramedPicture.carryFraming(home,
+                        new java.io.File(ShaderStore.shaderDir(app, id), photoName));
+                } catch (IOException | RuntimeException e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Copying the Home photo failed", e);
+                }
+            }
+            final String photo = photoName;
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null) {
+                    // Gone before it was applied: the copy of the photo goes too.
+                    if (photo != null) IO.execute(() -> ShaderStore.delete(app, id));
+                    return;
+                }
+                setBusy(false);
+                if (photo == null) {
+                    openExample(slug);
+                    return;
+                }
+                applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality,
+                    meta.rateHz, photo, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+            });
+        });
     }
 
     /**
@@ -1409,6 +1450,8 @@ public final class WallpaperLiveHost {
         IO.execute(() -> {
             List<ShaderErrors.Error> errors = ShaderCheck.run(draft.source);
             if (ShaderEditorLogic.applyDecision(errors) == ShaderEditorLogic.Decision.STAY) {
+                // A picked example's folder holds only the photo copied for it: nothing keeps it.
+                if (draft.isExample && listKey != null && draft.texture != null) ShaderStore.delete(app, draft.id);
                 mRoot.post(() -> {
                     if (mReleased || mEditor == null) return;
                     setBusy(false);
