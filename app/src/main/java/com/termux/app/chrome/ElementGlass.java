@@ -111,23 +111,6 @@ public final class ElementGlass {
         return opacityPercent / 100f;
     }
 
-    /**
-     * The refraction this element draws with: {@code global} (the Fancier Glass look, null while
-     * it is off). Depth and Shine are app-wide, so no surface holds a look of its own.
-     */
-    @Nullable
-    public GlassRefraction.Look refraction(@Nullable GlassRefraction.Look global) {
-        return global;
-    }
-
-    /** {@link #refraction(GlassRefraction.Look)} for the path a surface takes on every dress pass. */
-    @Nullable
-    public static GlassRefraction.Look refraction(@Nullable TermuxAppSharedPreferences preferences,
-                                                  @NonNull LookGrid.Element element, int pageId,
-                                                  @Nullable GlassRefraction.Look global) {
-        return global;
-    }
-
     /** {@code base} (the wall's tint colour and rim style) as this element wears it. */
     @NonNull
     public GlassLook look(@NonNull GlassLook base) {
@@ -150,7 +133,7 @@ public final class ElementGlass {
     @NonNull
     public GlassStack.Spec spec(float cornerRadiusPx, @Nullable GlassRefraction.Look global) {
         return GlassStack.Spec.of(blurDp, tintAlpha(), grainPercent,
-            cornerRadiusPx, refraction(global)).withTintStrength(tintPercent);
+            cornerRadiusPx, global).withTintStrength(tintPercent);
     }
 
     private static int clamp(int value, int min, int max) {

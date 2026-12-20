@@ -478,8 +478,7 @@ public final class WallpaperFrostPainter {
 
         @Nullable
         GlassRefraction.Look refraction() {
-            return ElementGlass.refraction(mSurfaces.preferences(), element, page,
-                mSurfaces.fancierGlassLook());
+            return mSurfaces.fancierGlassLook();
         }
     }
 

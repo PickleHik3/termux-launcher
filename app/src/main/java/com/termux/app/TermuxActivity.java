@@ -4584,8 +4584,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reset that runs just before leaves a transparent colour drawable and hides the view, and
         // taking that for the glass left the gutter bare from the second pass on.
         // The dock's material, with the dock's own Depth and Edge where it holds them (ADR 0017).
-        com.termux.app.chrome.GlassRefraction.Look gutterLook = com.termux.app.chrome.ElementGlass.refraction(mPreferences,
-            com.termux.shared.termux.settings.preferences.LookGrid.Element.DOCK, restingPage(), mFancierGlassLook);
+        com.termux.app.chrome.GlassRefraction.Look gutterLook = mFancierGlassLook;
         List<Object> key = Arrays.asList(frame, blurRadiusDp, dockOpacityPercent(),
             dockGrainPercent(), gutterLook, dockTintPercent());
         if (mFrameGutterShown && mFrameGutterDrawable != null
@@ -5027,8 +5026,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public int glassBaseColor() { return resolveAccessoryGlassBaseColor(); }
                     @Override public com.termux.app.chrome.GlassRefraction.Look refraction() {
                         // The Widgets element's own Depth and Edge where it holds them (ADR 0017).
-                        return com.termux.app.chrome.ElementGlass.refraction(mPreferences, com.termux.shared.termux.settings.preferences.LookGrid.Element.WIDGETS,
-                            pageId(), mFancierGlassLook);
+                        return mFancierGlassLook;
                     }
                     // The Home page the widgets stand on, whatever is in front: a surface only
                     // Home has keeps Home's look across a crossing and never blends (ADR 0029
@@ -5076,8 +5074,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     // The sheets element, as WallpaperFrostPainter.sheets() answers it.
                     @Override public com.termux.app.chrome.GlassRefraction.Look refraction() {
-                        return com.termux.app.chrome.ElementGlass.refraction(mPreferences, null,
-                            stackLookPage(), mFancierGlassLook);
+                        return mFancierGlassLook;
                     }
                     @Override public com.termux.app.chrome.WallpaperParallax parallax() {
                         return mWallpaperParallax;
@@ -7076,7 +7073,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (backdrop == null) releaseUnderKeyboardBackdrop();
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.GlassStack.Spec.of(
                 state.blurRadiusDp, state.barAlpha, dockGrainPercent(),
-                radiusPx, com.termux.app.chrome.ElementGlass.refraction(mPreferences, com.termux.shared.termux.settings.preferences.LookGrid.Element.DOCK, stackLookPage(), mFancierGlassLook))
+                radiusPx, mFancierGlassLook)
             .withTintStrength(dockTintPercent())
             // A card under Floating, with its whole rim. Docked it joins the frame below the
             // keyboard: its top is a join and the rest is the screen's edge, so it draws none.
