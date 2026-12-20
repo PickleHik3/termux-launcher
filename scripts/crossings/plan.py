@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""The crossing matrix for pong-crossings.sh, from the stack as `launcherctl motion-log places` gives it.
+
+    plan.py PLACES_JSON > plan.tsv
+
+One line per crossing: name, setup place (home:N / workspace:N), seconds to record, then the on-device
+shell steps. Every Home page pair, every Workspace step up and down, the Home key and the Home gesture
+from each Workspace, the Dock's page pill, and the surfaces over a place (Overview, the keyboard, the
+app drawer, the palette). Coordinates are pong's (1080x2412, gesture navigation) from the flow-audit kit.
+"""
+import json
+import sys
+
+HOME_NEXT = "input swipe 900 1300 150 1300 250"
+HOME_PREV = "input swipe 150 1300 900 1300 250"
+TO_WORKSPACE = "input swipe 580 2255 580 1850 200"
+WS_NEXT = "input swipe 420 2218 420 1850 200"
+WS_PREV = "input swipe 420 2180 420 2390 200"
+HOME_KEY = "input keyevent 3"
+HOME_GESTURE = "input swipe 540 2405 540 1500 140"
+BACK = "input keyevent 4"
+OVERVIEW = "input motionevent DOWN 580 2255; sleep 1.0; input motionevent UP 580 2255"
+KEYBOARD = "input tap 997 2218"
+DRAWER = "input swipe 540 1700 540 900 250"
+PALETTE = "input tap 790 2255"
+# The Dock's page pill: one item per Home page, from the left.
+PILL_X = [131, 335, 539, 743]
+PILL_Y = 2255
+
+
+def label(workspace):
+    kinds = []
+    for pane in workspace.get("panes", []):
+        kind = pane.get("kind", "?")
+        app = pane.get("app") or ""
+        kinds.append(app.split(".")[-1] if kind == "linux_app" and app else kind)
+    return "+".join(kinds) or "empty"
+
+
+def main():
+    places = json.load(open(sys.argv[1]))
+    places = places.get("places", places)
+    homes = max(1, int(places.get("homePages", 1)))
+    workspaces = [w for w in places.get("workspaces", []) if w.get("panes")]
+    rows = []
+
+    def add(name, setup, steps, seconds=4):
+        rows.append((name, setup, str(seconds), steps))
+
+    for i in range(1, homes):
+        add(f"home{i}-to-home{i+1}.swipe", f"home:{i}", HOME_NEXT)
+        add(f"home{i+1}-to-home{i}.swipe", f"home:{i+1}", HOME_PREV)
+    if 1 < homes <= len(PILL_X):
+        for i in range(1, homes + 1):
+            for j in range(1, homes + 1):
+                if i != j:
+                    add(f"home{i}-to-home{j}.pill", f"home:{i}", f"input tap {PILL_X[j-1]} {PILL_Y}")
+    if homes > 1:
+        add(f"home{homes}-to-home.homekey", f"home:{homes}", HOME_KEY)
+
+    names = {w["number"]: f"ws{w['number']}[{label(w)}]" for w in workspaces}
+    numbers = sorted(names)
+    if numbers:
+        first = numbers[0]
+        for i in range(1, homes + 1):
+            add(f"home{i}-to-{names[first]}.dock", f"home:{i}", TO_WORKSPACE)
+        add(f"{names[first]}-to-home.dock", f"workspace:{first}", WS_PREV)
+    for a, b in zip(numbers, numbers[1:]):
+        add(f"{names[a]}-to-{names[b]}.dock", f"workspace:{a}", WS_NEXT)
+        add(f"{names[b]}-to-{names[a]}.dock", f"workspace:{b}", WS_PREV)
+    for n in numbers:
+        add(f"{names[n]}-to-home.homekey", f"workspace:{n}", HOME_KEY)
+        add(f"{names[n]}-to-home.gesture", f"workspace:{n}", HOME_GESTURE)
+        add(f"{names[n]}.overview", f"workspace:{n}", f"{OVERVIEW}; sleep 1.5; {BACK}", 6)
+        if "shell" in label(next(w for w in workspaces if w["number"] == n)):
+            add(f"{names[n]}.keyboard", f"workspace:{n}", f"{KEYBOARD}; sleep 1.6; {BACK}", 5)
+
+    add("home1.overview", "home:1", f"{OVERVIEW}; sleep 1.5; {BACK}", 6)
+    add("home1.drawer", "home:1", f"{DRAWER}; sleep 1.6; {BACK}", 5)
+    add("home1.palette", "home:1", f"{PALETTE}; sleep 1.6; {BACK}", 5)
+
+    for row in rows:
+        print("\t".join(row))
+
+
+if __name__ == "__main__":
+    main()

@@ -147,6 +147,12 @@ public final class SharedFrameDrawable extends Drawable
         // (draw() skips a frame that is itself recycled) until the next pass hands a live one.
         if (frame.isRecycled()) return;
         if (frame == mFrame && mFrameRect.equals(frameRect)) return;
+        if (MotionLog.enabled) {
+            Callback host = getCallback();
+            MotionLog.log("glass", "s=" + (host instanceof android.view.View
+                ? MotionLog.surfaceName((android.view.View) host) : "drawable" + MotionLog.tag(this))
+                + " r=shared f=" + MotionLog.tag(frame) + (crossfade && mFrame != null ? " fade" : ""));
+        }
         if (crossfade && mFrame != null && mFrame != frame && !mFrame.isRecycled()
             && mFrameRect.equals(frameRect)) {
             mPreviousFrame = mFrame;

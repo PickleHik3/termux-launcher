@@ -675,6 +675,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mStack.workspaceCount();
     }
 
+    /** Workspace {@code number}'s panes; empty for one that does not exist. */
+    @NonNull
+    public List<TilingPane> workspacePanes(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        return workspace == null ? Collections.emptyList() : workspace.panes();
+    }
+
     /** The Display place's number (its level), 0 for none ({@link TilingStack#displayPlaceNumber}). */
     public int displayPlaceNumber() {
         return mStack.displayPlaceNumber();

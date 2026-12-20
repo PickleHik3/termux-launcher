@@ -1012,6 +1012,34 @@ public final class LivePicture implements GlassPicture {
         if (fading) mSurface.postInvalidateOnAnimation();
     }
 
+    // ---- Motion log: the ground as last logged, so a line is written only when it changes -----
+
+    @Nullable private String mTraceName;
+    @Nullable private String mTraceRoute;
+    @Nullable private Object mTraceFrame;
+    @Nullable private Object mTraceGlide;
+    private int mTraceGlideStep = -1;
+
+    /**
+     * One {@code glass} line when this surface's ground changes: its route ({@code stored},
+     * {@code scene}, {@code one}), the frame, the glide over it in tenths, a fade starting. Only
+     * called with {@link MotionLog#enabled} on.
+     */
+    void traceGround(@NonNull String route, @Nullable Object frame, @Nullable Object glide,
+                     float glideWeight, boolean fade) {
+        int step = glide == null ? -1 : Math.round(glideWeight * 10f);
+        if (!fade && route.equals(mTraceRoute) && frame == mTraceFrame && glide == mTraceGlide
+            && step == mTraceGlideStep) return;
+        mTraceRoute = route;
+        mTraceFrame = frame;
+        mTraceGlide = glide;
+        mTraceGlideStep = step;
+        if (mTraceName == null) mTraceName = MotionLog.surfaceName(mSurface);
+        MotionLog.log("glass", "s=" + mTraceName + " r=" + route + " f=" + MotionLog.tag(frame)
+            + (glide == null ? "" : " g=" + MotionLog.tag(glide) + ":" + (step / 10f))
+            + (fade ? " fade" : ""));
+    }
+
     /** The stored frame the ground was last recorded with; null for none or the scene's. */
     @Nullable
     Bitmap storedGroundFrame() {
@@ -1237,6 +1265,7 @@ public final class LivePicture implements GlassPicture {
      * same pre-draw, so the landed frame is the resting glass.
      */
     void showOne() {
+        if (MotionLog.enabled) traceGround("one", null, null, 0f, false);
         if (!mLayered) return;
         mLayered = false;
         mDrawable.invalidateSelf();
