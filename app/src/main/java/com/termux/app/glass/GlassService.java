@@ -105,26 +105,56 @@ public final class GlassService {
     private boolean mLiveHeld;
 
     /**
-     * The ink text on raised glass wears where it stands: {@code themeInk} where it reads on the
-     * face that glass shows at {@code screenRect} (the wallpaper there under a fill of
-     * {@code tintRgb} at {@code opacity}, 0..1), else the nearest tone that does, held to the
-     * user's Contrast.
+     * What ink reads on raised glass: the window's legibility engine, behind the service as the
+     * picture is. Asked at rest, after a layout, never per frame.
      */
-    public interface InkSource {
-        int inkAt(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb, int themeInk);
+    public interface InkEngine {
+        /**
+         * {@code themeInk} where it reads on the face the glass shows at {@code screenRect} (the
+         * wallpaper there, under the launcher's ground when {@code overGround}, under a fill of
+         * {@code tintRgb} at {@code opacity}, 0..1), else the nearest tone that does, held to the
+         * user's Contrast; {@code themeInk} while nothing can be read there.
+         */
+        int ink(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb,
+                boolean overGround, int themeInk);
+
+        /** That face with no ground, opaque; transparent while nothing can be read there. */
+        int face(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb);
     }
 
-    @Nullable private InkSource mInkSource;
+    @Nullable private InkEngine mInk;
+    @NonNull private final int[] mInkAt = new int[2];
 
-    /** Where popups in this window learn their ink ({@link InkSource}); null for none. */
-    public void setInkSource(@Nullable InkSource source) {
-        mInkSource = source;
+    /** The window's {@link InkEngine}; null leaves every surface its theme's inks. */
+    public void setInkEngine(@Nullable InkEngine engine) {
+        mInk = engine;
     }
 
-    /** The window's {@link InkSource}; null while none is set. */
-    @Nullable
-    public InkSource inkSource() {
-        return mInkSource;
+    /**
+     * The ink text in {@code themeInk} wears on {@code surface}'s raised glass where it stands now
+     * ({@link InkEngine#ink} over the surface's rect on screen); {@code themeInk} while the surface
+     * is not laid out or the window has no engine.
+     */
+    public int ink(@NonNull View surface, float opacity, int tintRgb, boolean overGround,
+                   int themeInk) {
+        if (mInk == null || !surface.isAttachedToWindow() || surface.getWidth() <= 0
+                || surface.getHeight() <= 0) return themeInk;
+        surface.getLocationOnScreen(mInkAt);
+        return mInk.ink(new android.graphics.Rect(mInkAt[0], mInkAt[1],
+            mInkAt[0] + surface.getWidth(), mInkAt[1] + surface.getHeight()), opacity, tintRgb,
+            overGround, themeInk);
+    }
+
+    /** {@link InkEngine#ink} at a rect on screen; {@code themeInk} with no engine. */
+    public int ink(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb,
+                   boolean overGround, int themeInk) {
+        return mInk == null ? themeInk : mInk.ink(screenRect, opacity, tintRgb, overGround, themeInk);
+    }
+
+    /** {@link InkEngine#face} at a rect on screen; transparent with no engine. */
+    public int face(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb) {
+        return mInk == null ? android.graphics.Color.TRANSPARENT
+            : mInk.face(screenRect, opacity, tintRgb);
     }
 
     /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */

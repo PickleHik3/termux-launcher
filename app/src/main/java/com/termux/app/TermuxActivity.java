@@ -2517,9 +2517,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View panelDecor = getWindow().getDecorView();
         com.termux.app.chrome.PanelBackdrop.install(panelDecor, mPanelBackdropSource);
         com.termux.app.glass.GlassService.install(panelDecor, mGlass);
-        // A popup's text reads where it stands, on the face its own fill shows (PopupGlass).
-        mGlass.setInkSource((rect, opacity, tintRgb, themeInk) -> mChrome == null ? themeInk
-            : mChrome.ink().popupInk(rect, opacity, tintRgb, themeInk));
+        // Text on raised glass reads where it stands, on the face its glass shows (popups, sheet
+        // cards, a Float's title, the palette).
+        mGlass.setInkEngine(new com.termux.app.glass.GlassService.InkEngine() {
+            @Override public int ink(@NonNull Rect rect, float opacity, int tintRgb,
+                                     boolean overGround, int themeInk) {
+                if (mChrome == null) return themeInk;
+                return overGround ? mChrome.ink().popupInk(rect, opacity, tintRgb, themeInk)
+                    : mChrome.ink().raisedInk(rect, opacity, tintRgb, themeInk);
+            }
+
+            @Override public int face(@NonNull Rect rect, float opacity, int tintRgb) {
+                return mChrome == null ? Color.TRANSPARENT
+                    : mChrome.ink().raisedFace(rect, opacity, tintRgb);
+            }
+        });
         // The window's content root holds the shell and every overlay placed over it by absolute
         // geometry (the layout editor's frame, the hide zone, the dictation pill), so it stays left
         // to right in every locale. Reading-order overlays added here (help, tour, notices, the
@@ -36500,9 +36512,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPaneLook.setGlass(this::paneGlass);
             // A Float is raised and its glass clear: its title bar's words follow what shows through.
             mPaneLook.setFloatTitleInk((rect, theme) -> {
-                if (mChrome == null) return theme;
                 com.termux.app.look.TrmxGlass.Worn worn = trmxLooks().wear(com.termux.app.look.Wearer.FLOAT);
-                return mChrome.ink().raisedInk(rect, worn.opacityPercent / 100f, raisedTintBase(worn), theme);
+                return mGlass.ink(rect, worn.opacityPercent / 100f, raisedTintBase(worn), false, theme);
             });
             mPaneLook.setGroundTint(paneGroundTint());
             mPaneLook.setInkFloor(this::paneGroundFloor);
@@ -38712,13 +38723,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @androidx.annotation.ColorInt
     int raisedInk(@Nullable View card) {
         int theme = com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
-        if (card == null || mChrome == null || mPreferences == null || !card.isAttachedToWindow()
-                || card.getWidth() <= 0 || card.getHeight() <= 0) return theme;
-        card.getLocationOnScreen(mRaisedInkAt);
+        if (card == null || mPreferences == null) return theme;
         com.termux.app.look.TrmxGlass.Worn worn = raisedWorn();
-        return mChrome.ink().raisedInk(new Rect(mRaisedInkAt[0], mRaisedInkAt[1],
-            mRaisedInkAt[0] + card.getWidth(), mRaisedInkAt[1] + card.getHeight()),
-            worn.opacityPercent / 100f, raisedTintBase(worn), theme);
+        return mGlass.ink(card, worn.opacityPercent / 100f, raisedTintBase(worn), false, theme);
     }
 
     /** The sheets' raised glass, whose face {@link #raisedInk} and {@link #raisedFace} measure. */
@@ -38739,12 +38746,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @androidx.annotation.ColorInt
     int raisedFace(@NonNull Rect screenRect) {
-        if (mChrome == null || mPreferences == null) return Color.TRANSPARENT;
+        if (mPreferences == null) return Color.TRANSPARENT;
         com.termux.app.look.TrmxGlass.Worn worn = raisedWorn();
-        return mChrome.ink().raisedFace(screenRect, worn.opacityPercent / 100f, raisedTintBase(worn));
+        return mGlass.face(screenRect, worn.opacityPercent / 100f, raisedTintBase(worn));
     }
 
-    @NonNull private final int[] mRaisedInkAt = new int[2];
     /** The palette's ink ground ({@code PalettePlaceHost#inkGround}), made once. */
     @Nullable private com.termux.app.terminal.CommandPaletteView.InkGround mPaletteInkGround;
 
