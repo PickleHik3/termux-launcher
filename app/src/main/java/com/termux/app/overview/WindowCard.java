@@ -127,6 +127,9 @@ public final class WindowCard extends FrameLayout {
         else mIcon.setImageResource(kindIcon(kind));
         if (mLabel != null) mLabel.setText(name);
         if (mMark != null) mMark.setFacts(facts);
+        // A terminal's picture shows its top, where its text starts (#515: a new one's centre is
+        // empty, so its card read as a blank tile).
+        mPicture.setPictureFromTop(kind == PaneKind.SHELL);
         setLit(lit);
     }
 
