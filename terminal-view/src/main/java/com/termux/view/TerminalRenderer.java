@@ -928,9 +928,6 @@ public final class TerminalRenderer {
         final int backdrop = (color >>> 24) == 0 ? 0 : color | 0xFF000000;
         if (ContrastFloor.sameBackdrop(mContrastBackdrop, backdrop)) return;
         mContrastBackdrop = backdrop;
-        Trace.beginSection("Terminal.contrastInvalidate");
-        mRowCache.invalidate();
-        Trace.endSection();
     }
 
     public int getContrastBackdrop() {
@@ -947,9 +944,6 @@ public final class TerminalRenderer {
         if (mContrastFloor == text) return;
         mContrastFloor = text;
         mContrastMemo.setTextFloor(text);
-        Trace.beginSection("Terminal.contrastInvalidate");
-        mRowCache.invalidate();
-        Trace.endSection();
     }
 
     public double getContrastFloor() {
@@ -957,6 +951,10 @@ public final class TerminalRenderer {
     }
 
     private boolean mContrastHeldPale;
+    /** The contrast {@link #mRowNodes} were recorded with ({@link #recordAndReplayRows}). */
+    private int mRecordedContrastBackdrop;
+    private double mRecordedContrastFloor = Double.NaN;
+    private boolean mRecordedContrastHeldPale;
 
     /**
      * Whether text on the default background is held pale ({@link ContrastFloor#atLeastPale}):
@@ -967,9 +965,6 @@ public final class TerminalRenderer {
         if (mContrastHeldPale == heldPale) return;
         mContrastHeldPale = heldPale;
         mContrastMemo.setHeldPale(heldPale);
-        Trace.beginSection("Terminal.contrastInvalidate");
-        mRowCache.invalidate();
-        Trace.endSection();
     }
 
     public boolean isContrastHeldPale() {
@@ -1318,6 +1313,18 @@ public final class TerminalRenderer {
         if (mRowNodes == null) {
             mRowNodes = new TerminalRowNodes();
             mRowCache.invalidate();
+        }
+        // The contrast the rows were recorded with: a change re-records them, here at the frame
+        // rather than when it is set, so one handed away and back before the pane next draws (a
+        // crossing to Home and back, out of sight) re-records nothing.
+        if (mRecordedContrastBackdrop != mContrastBackdrop || mRecordedContrastFloor != mContrastFloor
+            || mRecordedContrastHeldPale != mContrastHeldPale) {
+            mRecordedContrastBackdrop = mContrastBackdrop;
+            mRecordedContrastFloor = mContrastFloor;
+            mRecordedContrastHeldPale = mContrastHeldPale;
+            Trace.beginSection("Terminal.contrastInvalidate");
+            mRowCache.invalidate();
+            Trace.endSection();
         }
         final TerminalRowNodes nodes = mRowNodes;
         mRowCache.beginFrame(mEmulator, mEmulator.mRows, columns, topRow, extraRows,
