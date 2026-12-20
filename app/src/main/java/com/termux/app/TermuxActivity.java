@@ -5368,6 +5368,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
 
                 @Override
+                public boolean crossfade(float blurRadiusPx) {
+                    return mChrome.blurCache().isCrossfadedRadius(Math.round(
+                        blurRadiusPx / getResources().getDisplayMetrics().density))
+                        && !ReducedMotion.isEnabled(TermuxActivity.this);
+                }
+
+                @Override
                 public float parallaxOffsetPx() {
                     return mWallpaperParallax.offsetPx();
                 }

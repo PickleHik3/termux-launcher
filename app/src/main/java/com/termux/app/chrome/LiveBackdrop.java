@@ -320,6 +320,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         @Nullable
         android.graphics.Bitmap storedFrame(float blurRadiusPx, @NonNull Rect outScreenRect);
 
+        /**
+         * True when the stored frame for {@code blurRadiusPx} arrived to replace the one before it
+         * on the settle curve rather than outright ({@link WallpaperBlurCache#isCrossfadedRadius}).
+         */
+        default boolean crossfade(float blurRadiusPx) {
+            return false;
+        }
+
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
 
@@ -338,6 +346,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     // Scratch for the backdrop layers; UI thread only.
     @Nullable private android.graphics.Bitmap mGroundBitmap;
+    /** Whether {@link #mGroundBitmap}, when it is a new frame, eases in over the one before it. */
+    private boolean mGroundCrossfade;
     /** The ground strip's one colour the ground layer carries this frame; 0 for none. */
     private int mGroundTint;
     @NonNull private final Rect mFrameRect = new Rect();
@@ -2094,6 +2104,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     : mGroundSource.storedFrame(picture.radiusPx(), mFrameRect);
                 groundReady = frame != null && !frame.isRecycled() && !mFrameRect.isEmpty();
                 mGroundBitmap = groundReady ? frame : null;
+                mGroundCrossfade = groundReady && mGroundSource.crossfade(picture.radiusPx());
             }
             // A ground strip lies under the pages. One colour over the whole window (Home's tint)
             // goes into the ground layer, so the pages may stay frozen above it; seams that travel,
@@ -2227,7 +2238,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 if (frame == null) return false;
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
-                picture.groundStored(frame, mGroundRect, mGroundTint);
+                picture.groundStored(frame, mGroundRect, mGroundTint, mGroundCrossfade);
                 // The parallax carries the wallpaper left under the surface, the stack's pan up.
                 mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }

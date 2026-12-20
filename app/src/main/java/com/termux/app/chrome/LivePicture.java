@@ -927,13 +927,31 @@ public final class LivePicture implements GlassPicture {
      * The ground as the stored frame: {@code frame} over {@code rectInRoot}, drawn with the frost
      * as the stored route draws it (the frame already carries its blur and colours), {@code tint}
      * over it (the ground strip's one colour, {@link BackdropLayers#strip}; 0 for none). Recorded
-     * again only when the frame, its rect, the frost or the tint moved.
+     * again only when the frame, its rect, the frost or the tint moved. A new frame with
+     * {@code crossfade} eases in over the one before it ({@link FrameCrossfade}), as the stored
+     * route's glass does: a Home page's glass frame served at rest would otherwise jump.
      */
     @RequiresApi(Build.VERSION_CODES.S)
-    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint) {
+    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint, boolean crossfade) {
         RenderNode ground = groundNode();
-        if (frame == mGroundFrame && mGroundGen == -1 && rectInRoot.equals(mGroundRect)
+        Bitmap previous = mGroundPrevious;
+        boolean fading = previous != null && !previous.isRecycled() && !mGroundFade.isFinished();
+        if (!fading && frame == mGroundFrame && mGroundGen == -1 && rectInRoot.equals(mGroundRect)
             && mGroundFilter == mFilter && tint == mGroundTint && ground.hasDisplayList()) return;
+        if (frame != mGroundFrame) {
+            Bitmap from = mGroundFrame;
+            if (crossfade && from != null && !from.isRecycled() && mGroundGen == -1
+                    && rectInRoot.equals(mGroundRect)) {
+                mGroundPrevious = from;
+                mGroundFade.start();
+                fading = true;
+            } else {
+                mGroundPrevious = null;
+                mGroundFade.cancel();
+                fading = false;
+            }
+        }
+        if (!fading) mGroundPrevious = null;
         mGroundFrame = frame;
         mGroundGen = -1;
         mGroundRect.set(rectInRoot);
@@ -944,12 +962,27 @@ public final class LivePicture implements GlassPicture {
         RecordingCanvas canvas = ground.beginRecording(rectInRoot.width(), rectInRoot.height());
         try {
             mGroundDest.set(0, 0, rectInRoot.width(), rectInRoot.height());
-            canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
+            if (fading) {
+                canvas.drawBitmap(mGroundPrevious, null, mGroundDest, mGroundPaint);
+                mGroundFadePaint.setColorFilter(mFilter);
+                mGroundFadePaint.setAlpha(Math.round(255f * mGroundFade.progress()));
+                canvas.drawBitmap(frame, null, mGroundDest, mGroundFadePaint);
+            } else {
+                canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
+            }
             drawGroundTint(canvas, tint);
         } finally {
             ground.endRecording();
         }
+        // The next frame records the fade further on; none once it has landed.
+        if (fading) mSurface.postInvalidateOnAnimation();
     }
+
+    /** The frame the ground eases from while {@link #mGroundFade} runs; null otherwise. */
+    @Nullable private Bitmap mGroundPrevious;
+    @NonNull private final FrameCrossfade mGroundFade = new FrameCrossfade();
+    @NonNull private final android.graphics.Paint mGroundFadePaint =
+        new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
     @NonNull private final Rect mGroundDest = new Rect();
 
@@ -987,6 +1020,8 @@ public final class LivePicture implements GlassPicture {
             return;
         }
         if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
+        mGroundPrevious = null;
+        mGroundFade.cancel();
         mGroundFrame = frame;
         mGroundGen = generation;
         mGroundTint = tint;
@@ -1158,6 +1193,8 @@ public final class LivePicture implements GlassPicture {
         mRecordHoldsLocal = false;
         mRecordedLocal.clear();
         mGroundFrame = null;
+        mGroundPrevious = null;
+        mGroundFade.cancel();
         mGroundGen = -1;
         mSceneRegion.setEmpty();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
