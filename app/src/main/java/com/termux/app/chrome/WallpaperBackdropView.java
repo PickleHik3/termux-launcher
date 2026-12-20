@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Picture;
+import android.os.Build;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.AttributeSet;
@@ -773,6 +774,11 @@ public final class WallpaperBackdropView extends View {
     private void drawBetweenLayers(@NonNull Canvas canvas) {
         Picture picture = mBehindPicture;
         if (!behindShown() || picture == null) return;
+        // A picture holding hardware bitmaps cannot go onto a software canvas (a snapshot).
+        if (!canvas.isHardwareAccelerated() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            && picture.requiresHardwareAcceleration()) {
+            return;
+        }
         int save = mBehindAlpha < 1f
             ? canvas.saveLayerAlpha(mBehindBox.left - mBehindX, mBehindBox.top + mBehindY,
                 mBehindBox.right - mBehindX, mBehindBox.bottom + mBehindY, Math.round(255f * mBehindAlpha))

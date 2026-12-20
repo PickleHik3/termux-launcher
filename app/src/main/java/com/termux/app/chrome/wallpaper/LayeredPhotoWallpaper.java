@@ -842,6 +842,8 @@ public final class LayeredPhotoWallpaper {
         boolean hadBehind = mBehind != null;
         mBehind = null;
         mPreviewScene = null;
+        // The widget leaves the stage with the wallpaper: nothing stays hosted for it.
+        if (mStageClient != null) mStageClient.hide();
         mComposeBehind = null;
         mComposePicture = null;
         mBehindStamp = 0;
