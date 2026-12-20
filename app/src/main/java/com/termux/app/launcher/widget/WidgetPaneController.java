@@ -728,6 +728,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         setCurrentPage(page);
     }
 
+    /** Turn Home to page {@code page} (clamped), sliding it in as a committed swipe does. */
+    public void turnToHomePage(int page) {
+        int before = currentPage;
+        setCurrentPage(page);
+        if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
+    }
+
     /**
      * The run of Home pages the one Home frame pages inside (ADR 0015, A2a), global indexes,
      * both included; {@code last} below 0 for every page.
