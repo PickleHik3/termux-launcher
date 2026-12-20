@@ -598,7 +598,7 @@ public final class TrmxGlassWear {
 
     /** A refraction program for a Live picture, or null where none can run (below Android 13). */
     @Nullable
-    private static GlassRefraction.Program refraction(float density) {
+    static GlassRefraction.Program refraction(float density) {
         if (!GlassRefraction.available() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return null;
         }

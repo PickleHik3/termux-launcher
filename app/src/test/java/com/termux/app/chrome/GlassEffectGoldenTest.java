@@ -32,6 +32,10 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.TIRAMISU, application = Application.class)
 public class GlassEffectGoldenTest {
 
+    /** A coloured look: the colour reaches only content the program treats as a backdrop. */
+    private static final GlassRefraction.Look TINTED =
+        GlassRefraction.Look.DEFAULT.withColour(140, 0x3366AAFF);
+
     private final List<RecordingUniforms> mMade = new ArrayList<>();
     private final StringBuilder mOut = new StringBuilder();
     private final List<String> mNoted = new ArrayList<>();
@@ -69,12 +73,12 @@ public class GlassEffectGoldenTest {
     public void aLiveSlabsEffectAsksTheProgramWhatItAlwaysHas() throws IOException {
         LiveGlassEffect effect = new LiveGlassEffect(2.75f);
         GlassPose pose = new GlassPose();
-        made(() -> effect.effect(300, 120, 16, 24f, GlassRefraction.Look.DEFAULT, pose));
+        made(() -> effect.effect(300, 120, 16, 24f, TINTED, pose));
         note("at rest");
         pose.tiltX = 0.12f;
         pose.tiltY = -0.05f;
         pose.scale = 1.02f;
-        made(() -> effect.effect(300, 120, 16, 24f, GlassRefraction.Look.DEFAULT, pose));
+        made(() -> effect.effect(300, 120, 16, 24f, TINTED, pose));
         note("turned");
         GlassProgramGoldenTest.assertGolden("glass-effect-live-slab.txt", mOut.toString());
     }
@@ -83,8 +87,8 @@ public class GlassEffectGoldenTest {
     public void aSheetsBendAsksTheProgramWhatItAlwaysHas() throws IOException {
         TrmxGlassWear.RefractedPicture bend = new TrmxGlassWear.RefractedPicture(
             new ColorDrawable(0xFF336699),
-            program(2.75f / TrmxGlassWear.REFRACTION_SCALE),
-            GlassRefraction.Look.DEFAULT, 2.75f, 48f, GlassRefraction.SEAM_BOTTOM);
+            java.util.Objects.requireNonNull(TrmxGlassWear.refraction(2.75f)),
+            TINTED, 2.75f, 48f, GlassRefraction.SEAM_BOTTOM);
         made(() -> bend.setBounds(0, 0, 1080, 900));
         note("laid out");
         GlassProgramGoldenTest.assertGolden("glass-effect-sheet-bend.txt", mOut.toString());
@@ -149,7 +153,7 @@ public class GlassEffectGoldenTest {
         }
 
         @Nullable @Override public GlassRefraction.Look fancierLook() {
-            return GlassRefraction.Look.DEFAULT;
+            return TINTED;
         }
 
         @Override public float dockCover() {
