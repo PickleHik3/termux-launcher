@@ -5334,6 +5334,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncFancierGlassLook() {
         com.termux.app.chrome.GlassRefraction.Look look = currentFancierGlassLook();
         boolean live = currentLiveBlur(look != null);
+        // Before the re-dress below: a surface that takes either route shows one edge on both.
+        com.termux.app.chrome.GlassPrograms.setLiveOn(live);
         // A policy event for the glass service when it moved: every Live kind follows at once.
         mGlass.setLiveOn(live);
         // Light to dark makes every legibility correction stale; the same report again does not.

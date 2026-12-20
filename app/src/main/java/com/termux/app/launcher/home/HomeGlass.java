@@ -53,6 +53,10 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      */
     @Nullable
     public LivePicture wearWidget(@NonNull View slab, int blurDp, @Nullable Runnable redress) {
+        // Stored over a still wallpaper, live over a moving one: one edge on both.
+        if (slab instanceof com.termux.app.terminal.PaneGlassBackdropView) {
+            ((com.termux.app.terminal.PaneGlassBackdropView) slab).setFrostsWhileLive(true);
+        }
         LivePicture picture = mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
         // A slab new to the page in front may have taken its Live slot from one held aside.
         return route() ? mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress) : picture;

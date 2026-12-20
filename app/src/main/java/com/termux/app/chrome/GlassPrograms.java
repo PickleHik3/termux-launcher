@@ -21,6 +21,31 @@ import androidx.annotation.Nullable;
  */
 public final class GlassPrograms {
 
+    /**
+     * Whether Live blur is on, so a surface that takes either route as the ground beneath it
+     * moves or stills (ADR 0067) may be on the live one, whose edge keeps the frost ({@link
+     * #setFrostsWhileLive}). With Live blur off every surface is stored and its bevel shows the
+     * sharp picture behind it.
+     */
+    private static volatile boolean sLiveOn;
+
+    /** Set before the glass is dressed again for a Live blur change. */
+    public static void setLiveOn(boolean on) {
+        sLiveOn = on;
+    }
+
+    /**
+     * This surface's stored edge keeps the frost while Live blur is on, as its live route's does,
+     * so it looks the same on both (a widget's card: stored over a still wallpaper, live over a
+     * moving one).
+     */
+    private boolean mFrostsWhileLive;
+
+    public void setFrostsWhileLive(boolean frost) {
+        mFrostsWhileLive = frost;
+    }
+
+
     @NonNull private final Paint mPaint;
     @Nullable private final Paint mPreviousPaint;
     @Nullable private GlassRefraction.Program mProgram;
@@ -99,13 +124,14 @@ public final class GlassPrograms {
 
     /**
      * Hands the program a clearer frame the rim may read through, at its pixel size against
-     * {@code frame}'s; nothing when either is missing. A plain picture ignores it.
+     * {@code frame}'s; nothing when either is missing or the edge keeps the frost
+     * ({@link #setFrostsWhileLive}). A plain picture ignores it.
      */
     public void setClarity(@Nullable Bitmap frame, @Nullable Bitmap clear,
                            @Nullable BitmapShader clearShader) {
         GlassRefraction.Program program = mProgram;
         if (program == null) return;
-        if (frame == null || clear == null || clearShader == null || clear.isRecycled()) {
+        if ((sLiveOn && mFrostsWhileLive) || frame == null || clear == null || clearShader == null || clear.isRecycled()) {
             program.setClarityInput(null, 1f, 1f);
             return;
         }
