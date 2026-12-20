@@ -359,6 +359,8 @@ public final class TerminalRenderer {
 
     /** How many rows the last frame had to record again, for tests and for a trace to read. */
     private int mRowsRecordedLastFrame;
+    // Trace only: rows recorded again although unchanged, their drawing dropped by the renderer.
+    private int mRowsLostLastFrame;
     /** How many rows the last frame re-recorded image draws for; zero when they were drawn inline. */
     private int mImageRowsRecordedLastFrame;
     private boolean mRowCacheBypassed;
@@ -1305,7 +1307,8 @@ public final class TerminalRenderer {
             Trace.endSection();
         }
         if (Trace.isEnabled()) {
-            Trace.beginSection("Terminal.recorded " + mRowsRecordedLastFrame + "/" + visibleRows);
+            Trace.beginSection("Terminal.recorded " + mRowsRecordedLastFrame + "/" + visibleRows
+                + " lost " + mRowsLostLastFrame);
             Trace.endSection();
         }
         return true;
@@ -1351,6 +1354,7 @@ public final class TerminalRenderer {
         final long placementGeneration = mEmulator.getKittyPlacementGeneration();
         mImageGenerationSource = mEmulator;
         int recorded = 0;
+        mRowsLostLastFrame = 0;
         int imageRowsRecorded = 0;
         final CursorSpan span = mCursorSpan;
         final Selection selection = mSelection;
@@ -1444,6 +1448,7 @@ public final class TerminalRenderer {
                 images.discardDisplayList();
             }
             if (!changed && background.hasDisplayList() && glyphs.hasDisplayList()) continue;
+            if (!changed) mRowsLostLastFrame++;
             Canvas into = background.beginRecording(viewWidth, viewHeight);
             try {
                 drawRowBackgroundAndCursor(into, lineObject, palette, heightOffset, columns,
@@ -3496,6 +3501,23 @@ public final class TerminalRenderer {
         mTextPaint.setColor(color);
         canvas.drawRect(left, center - mStrikethroughThickness / 2f,
             right, center + mStrikethroughThickness / 2f, mTextPaint);
+    }
+
+    /**
+     * Draws the rows' text and background recordings into {@code canvas}, for a holder that keeps
+     * them in the window's render tree while the view itself is hidden: the renderer drops a
+     * recording no drawn node holds, and a hidden view's own node is not drawn. The caller draws
+     * them where nothing is painted. Image rows are left to go: their recordings hold pixels,
+     * which stay within the image store's budget only while drawn.
+     */
+    public void drawKeptRows(@NonNull Canvas canvas) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+            || mRowNodes == null) return;
+        TerminalRowNodes nodes = mRowNodes;
+        for (int slot = 0; slot < nodes.size(); slot++) {
+            if (nodes.background(slot).hasDisplayList()) canvas.drawRenderNode(nodes.background(slot));
+            if (nodes.glyphs(slot).hasDisplayList()) canvas.drawRenderNode(nodes.glyphs(slot));
+        }
     }
 
     /**
