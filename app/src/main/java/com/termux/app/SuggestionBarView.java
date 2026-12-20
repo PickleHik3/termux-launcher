@@ -698,9 +698,11 @@ public final class SuggestionBarView extends GridLayout
         invalidateIconArtwork();
         scheduleCatalogRefreshRender();
     };
+    /** The icons the last config chose; null before the first. */
+    @Nullable private String configIconSignature;
     private final LauncherConfigRepository.Listener configListener = snapshot -> post(() -> {
         pinnedItems = new ArrayList<>(snapshot.dockItems);
-        invalidateRenderedIconCaches();
+        dropIconsIfChanged(snapshot);
         reloadWithInput("", lastTerminalView);
         if (appCatalogChangedListener != null) appCatalogChangedListener.run();
         // Recomposing the drawer dismisses its popups, so a change made from inside the folder
@@ -2287,6 +2289,9 @@ public final class SuggestionBarView extends GridLayout
         this.configRepository = configRepository;
         if (this.configRepository != null) {
             this.configRepository.addListener(configListener);
+            // The icons drawn so far are this config's: its first change keeps them unless it
+            // changes an icon too.
+            configIconSignature = this.configRepository.loadSnapshot().iconSignature();
             syncPinnedItemsWithStore();
         }
     }
@@ -3958,6 +3963,9 @@ public final class SuggestionBarView extends GridLayout
 
         int surfaceRenderSignature = computeSurfaceRenderSignature(entries, azPreview, pinnedSurface, buttonCount);
         if (surfaceRenderSignature != 0 && surfaceRenderSignature == lastSurfaceRenderSignature && getChildCount() > 0) {
+            // A save that left the row as it stands (a drawer folder's edit) has nothing to show:
+            // a feedback held over would play on some later, unrelated render.
+            pendingPinnedMutationFeedback = false;
             invalidate();
             // No layout pass follows a render that changed nothing, and the ticks may have been
             // told something else since the column was last laid out: they hear what stands.
@@ -6067,8 +6075,20 @@ public final class SuggestionBarView extends GridLayout
             pinnedItems = configRepository.loadPinnedItems();
         }
         pendingPinnedMutationFeedback = true;
-        invalidateRenderedIconCaches();
+        if (configRepository != null) dropIconsIfChanged(configRepository.loadSnapshot());
+        else invalidateRenderedIconCaches();
         reloadWithInput("", lastTerminalView);
+    }
+
+    /**
+     * Drops the rendered icons only when the config now chooses different ones: dropping them for
+     * a pin or a folder made every icon in an open drawer blink to a blank tile and fade back in.
+     */
+    private void dropIconsIfChanged(@NonNull com.termux.app.launcher.data.LauncherConfigSnapshot snapshot) {
+        String icons = snapshot.iconSignature();
+        if (icons.equals(configIconSignature)) return;
+        configIconSignature = icons;
+        invalidateRenderedIconCaches();
     }
 
     /** Whether a folder popup is up: {@code folderId}'s, or any with null. */
