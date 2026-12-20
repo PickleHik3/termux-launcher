@@ -93,6 +93,46 @@ public final class TrmxUpgrade {
         return true;
     }
 
+    /** Stored once {@link #keepOwnKeyboardOnce} has looked, so it looks only once per install. */
+    static final String KEY_OWN_KEYBOARD_KEPT = "terl_keyboard_own_layout_kept";
+
+    /**
+     * A user's own keyboard ({@code ~/.termux/keyboard/layout.xml}) stays theirs (#513): on an
+     * install that is not new and has no layout chosen, Custom is chosen, the one layout that
+     * reads the file. Once per install, on its own marker, so a pre-release install that took
+     * the v1 upgrade before this step existed gets it too. Saving in the layout editor chooses
+     * Custom itself, so "no choice and a file" means a file from 1.x or one written by hand.
+     * Ctrl+Alt stays the leader where the file has no Trmx key. Never throws.
+     */
+    public static void keepOwnKeyboardOnce(@NonNull Context context, boolean freshInstall) {
+        try {
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
+            if (prefs == null) return;
+            keepOwnKeyboardOnce(prefs.getSharedPreferences(), freshInstall,
+                new File(TermuxConstants.TERMUX_HOME_DIR, ".termux"));
+        } catch (Throwable t) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "The own keyboard check failed", t);
+        }
+    }
+
+    @VisibleForTesting
+    static void keepOwnKeyboardOnce(@androidx.annotation.Nullable SharedPreferences store,
+                                    boolean freshInstall, @NonNull File termuxDir) {
+        if (store == null || store.getBoolean(KEY_OWN_KEYBOARD_KEPT, false)) return;
+        SharedPreferences.Editor editor = store.edit().putBoolean(KEY_OWN_KEYBOARD_KEPT, true);
+        File own = com.termux.app.terminal.inappkeyboard.KeyboardLayoutFiles.overrideFile(termuxDir,
+            com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.LAYOUT_MAIN);
+        if (!freshInstall && own != null && own.isFile()
+            && !store.contains(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY)) {
+            editor.putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY,
+                com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.CUSTOM);
+            editor.putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.BASE_KEY,
+                com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.QWERTY);
+            Logger.logInfo(LOG_TAG, "Chose Custom for the user's own keyboard layout");
+        }
+        editor.apply();
+    }
+
     /** Stores the marker and nothing else; always false, since nothing of v1's was removed. */
     private static boolean markDone(@androidx.annotation.Nullable SharedPreferences store) {
         if (store != null && !store.contains(TrmxUpgradePlan.KEY_DONE))
