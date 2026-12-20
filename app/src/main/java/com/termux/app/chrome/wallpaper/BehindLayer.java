@@ -65,6 +65,10 @@ public final class BehindLayer {
     /** The widget changed while the window was not visible: recorded when it is. */
     private boolean mStale;
     @NonNull private final Runnable mRecord = this::recordNow;
+    /** The size a hand last asked for, stood once it rests ({@link #RESIZE_SETTLE_MS}). */
+    private int mSettleWidth;
+    private int mSettleHeight;
+    @NonNull private final Runnable mResize = this::resizeNow;
 
     public BehindLayer(@NonNull ViewGroup window, @NonNull Widgets widgets) {
         mWidgets = widgets;
@@ -92,7 +96,11 @@ public final class BehindLayer {
                 hide();
                 return;
             }
-            if (widget.equals(mWants) && widthPx == mWantsWidth && heightPx == mWantsHeight) return;
+            if (widget.equals(mWants) && widthPx == mWantsWidth && heightPx == mWantsHeight) {
+                // A widget that found no view (its page not up yet) is asked for again.
+                if (mFront == this && mView == null) settle();
+                return;
+            }
             mWants = widget;
             mWantsWidth = widthPx;
             mWantsHeight = heightPx;
@@ -152,10 +160,27 @@ public final class BehindLayer {
 
     private void standNow(@Nullable BehindWidget widget, int widthPx, int heightPx) {
         boolean sameWidget = widget != null && widget.sameWidget(mShown);
-        if (sameWidget && widget.settings.equals(mShown.settings) && widthPx == mWidth && heightPx == mHeight) {
+        boolean sameLook = sameWidget && widget.settings.equals(mShown.settings);
+        if (sameLook && widthPx == mWidth && heightPx == mHeight) {
+            mStage.removeCallbacks(mResize);
             mShown = widget;
             return;
         }
+        if (sameLook && mView != null && mPicture != null && widthPx > 0 && heightPx > 0) {
+            // Only the size moved, as under a hand: the picture stretches to the new box, and the
+            // widget is laid out and drawn at its size once the hand rests, not on every move.
+            mShown = widget;
+            mSettleWidth = widthPx;
+            mSettleHeight = heightPx;
+            mStage.removeCallbacks(mResize);
+            mStage.postDelayed(mResize, RESIZE_SETTLE_MS);
+            return;
+        }
+        standAt(widget, sameWidget, widthPx, heightPx);
+    }
+
+    /** Stands {@code widget} at the size given, laid out and drawn now; another widget goes first. */
+    private void standAt(@Nullable BehindWidget widget, boolean sameWidget, int widthPx, int heightPx) {
         if (!sameWidget) clear();
         if (widget == null || widthPx <= 0 || heightPx <= 0) {
             if (mPicture != null) {
@@ -164,17 +189,24 @@ public final class BehindLayer {
             }
             return;
         }
+        mStage.removeCallbacks(mResize);
         View view = mWidgets.viewFor(widget, widthPx, heightPx);
-        mShown = widget;
-        mWidth = widthPx;
-        mHeight = heightPx;
         if (view == null) {
+            // Nothing stands: the next ask tries again.
+            if (mView != null) mStage.removeView(mView);
+            mView = null;
+            mShown = null;
+            mWidth = 0;
+            mHeight = 0;
             if (mPicture != null) {
                 mPicture = null;
                 notifyListeners();
             }
             return;
         }
+        mShown = widget;
+        mWidth = widthPx;
+        mHeight = heightPx;
         if (view != mView) {
             if (mView != null) mStage.removeView(mView);
             ViewGroup parent = view.getParent() instanceof ViewGroup ? (ViewGroup) view.getParent() : null;
@@ -194,6 +226,17 @@ public final class BehindLayer {
         mStage.layoutSelf();
         // A new widget or size is drawn at once; the gap only spaces the widget's own changes.
         recordNow();
+    }
+
+    /** How long a hand's size rests before the widget is laid out and drawn at it. */
+    static final long RESIZE_SETTLE_MS = 150L;
+
+    /** The hand rested: the widget takes the size it last asked for. */
+    private void resizeNow() {
+        BehindWidget shown = mShown;
+        if (shown == null || mView == null) return;
+        if (mSettleWidth == mWidth && mSettleHeight == mHeight) return;
+        standAt(shown, true, mSettleWidth, mSettleHeight);
     }
 
     /** {@code listener} hears of each new picture from now on. */
@@ -230,6 +273,7 @@ public final class BehindLayer {
 
     private void clear() {
         mStage.removeCallbacks(mRecord);
+        mStage.removeCallbacks(mResize);
         mRecordPosted = false;
         if (mView != null) mStage.removeView(mView);
         mView = null;
