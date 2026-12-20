@@ -397,3 +397,6 @@ fails when the catalogue has gone stale.
 5. Run `./gradlew :inapp-keyboard:assembleDebug
    :inapp-keyboard:testDebugUnitTest --console=plain` and the forbidden-import
    grep documented in the project design before merging.
+
+- The launcher's own layout is named "QWERTY (Trmx Launcher)" (2026-12-20, #513), in
+  `termux_launcher_qwerty.xml` and its `inapp_layout_entries` item; it was "QWERTY (Termux Launcher)".
