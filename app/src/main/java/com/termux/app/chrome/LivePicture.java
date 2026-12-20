@@ -1311,6 +1311,19 @@ public final class LivePicture implements GlassPicture {
             }
             if (mSceneGround != null && mSceneGround.hasDisplayList()) mSceneGround.discardDisplayList();
             if (mPagesAt != null && mPagesAt.hasDisplayList()) mPagesAt.discardDisplayList();
+            emptyStackNodes(0);
+        }
+    }
+
+    /**
+     * Empties the stack nodes from {@code from} on: ones a recording no longer draws keep no
+     * pixels (a Linux window's still) for as long as the picture lives.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    void emptyStackNodes(int from) {
+        for (int i = from; i < mStackNodes.size(); i++) {
+            RenderNode node = mStackNodes.get(i);
+            if (node.hasDisplayList()) node.discardDisplayList();
         }
     }
 

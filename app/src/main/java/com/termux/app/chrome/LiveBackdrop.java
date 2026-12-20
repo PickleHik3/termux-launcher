@@ -1211,7 +1211,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         int clip = canvas.save();
         try {
             parent.clipChildForBackdrop(canvas, below);
-            if (inWeighedStack(below)) {
+            if (!mInWeighed && inWeighedStack(below)) {
                 drawWeighed(parent, canvas, below);
                 return;
             }
@@ -1234,6 +1234,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @Nullable private WallGround mWeighedStrip;
     @Nullable private LivePicture mWeighedPicture;
     @NonNull private final Rect mWeighedBounds = new Rect();
+    /** Recording into a stack node ({@link #drawWeighed}): what lies inside is not weighed again. */
+    private boolean mInWeighed;
 
     private void weighStackFor(@NonNull LivePicture picture) {
         mWeighedStack = null;
@@ -1291,10 +1293,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         RenderNode node = picture.nextStackNode();
         node.setPosition(mWeighedBounds);
         RecordingCanvas inner = node.beginRecording(mWeighedBounds.width(), mWeighedBounds.height());
+        // What lies inside is drawn whole into this node: weighed again, the share would compound.
+        mInWeighed = true;
         try {
             inner.translate(-mWeighedBounds.left, -mWeighedBounds.top);
             drawBeneathClipped(parent, inner, below);
         } finally {
+            mInWeighed = false;
             node.endRecording();
         }
         node.setAlpha(share);
@@ -2348,6 +2353,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                         } finally {
                             stopWeighing();
                         }
+                        picture.emptyStackNodes(picture.mStackNodesUsed);
                     } finally {
                         node.endRecording();
                     }
