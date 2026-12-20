@@ -1,0 +1,186 @@
+package com.termux.app.glass;
+
+import static org.junit.Assert.assertEquals;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Looper;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.window.FramePipeline;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * With Live blur on over a still wallpaper, glass that follows what is beneath it draws the stored
+ * frame (the parity route, no Live slot) while only the wallpaper is there, and goes live as soon
+ * as other glass stands where its blur reads or a scene plays; looked at only at rest.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.S)
+public class GlassServiceBeneathTest {
+
+    private static final int BLUR = 20;
+
+    private FrameLayout root;
+    private GlassService glass;
+    /** What the fake core says each surface records beneath it. */
+    private final Map<View, Set<View>> beneath = new HashMap<>();
+    private boolean wallMoving;
+
+    @Before
+    public void setUp() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        root = new FrameLayout(activity);
+        activity.setContentView(root);
+        glass = new GlassService((FramePipeline) null);
+        GlassService.install(activity.getWindow().getDecorView(), glass);
+        glass.setLiveOn(true);
+        glass.setGroundStill(true);
+        glass.setLiveCore(new GlassService.LiveCore() {
+            @Override public boolean commitLive() {
+                return false;
+            }
+
+            @Override public boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+                Set<View> under = beneath.get(surface);
+                return under != null && under.contains(view);
+            }
+
+            @Override public boolean moving() {
+                return wallMoving;
+            }
+        });
+    }
+
+    private View surface(String element, int priority, int left, int top, int width, int height) {
+        View view = new View(root.getContext());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height);
+        lp.leftMargin = left;
+        lp.topMargin = top;
+        root.addView(view, lp);
+        glass.register(new GlassEntry(element, view, GlassKind.LIVE, priority), null);
+        return view;
+    }
+
+    /** The Dock along the bottom, following what is beneath it. */
+    private View dock() {
+        View dock = surface("dock", GlassEntry.PRIORITY_DOCK, 0, 700, 800, 100);
+        route("dock", GlassRegistry.Routing.followingBeneath(GlassRoute.EFFECT, 80_000L, true,
+            GlassRegistry.Routing.NO_GROUP, BLUR));
+        return dock;
+    }
+
+    private final Map<String, GlassRegistry.Routing> routes = new HashMap<>();
+
+    private void route(String element, GlassRegistry.Routing routing) {
+        routes.put(element, routing);
+        glass.setRoutes("test", new HashMap<>(routes));
+    }
+
+    /** {@code under} is drawn beneath {@code surface}. */
+    private void under(View surface, View under) {
+        beneath.computeIfAbsent(surface, k -> new HashSet<>()).add(under);
+    }
+
+    /** Lays the window out and lets it stand {@code ms}. */
+    private void rest(long ms) {
+        root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 800, 800);
+        root.getViewTreeObserver().dispatchOnGlobalLayout();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+    }
+
+    private void rest() {
+        rest(GlassRoutePolicy.QUIET_MS);
+    }
+
+    /** Lets the window stand {@code ms} more, with nothing laid out. */
+    private void stand(long ms) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+    }
+
+    @Test
+    public void overTheWallpaperAloneTheDockDrawsTheStoredFrameOnceTheWindowRests() {
+        dock();
+        rest(GlassRoutePolicy.QUIET_MS - 1);
+        assertEquals("not looked at before the window rests", GlassRoute.EFFECT, glass.route("dock"));
+        stand(1);
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+        assertEquals(GlassKind.LIVE, glass.granted("dock"));
+        assertEquals("no Live slot taken", 0, glass.effectAreaPx());
+    }
+
+    @Test
+    public void aFloatLeftWhereTheDocksBlurReadsMakesItLiveAndItsLeavingStoredAgain() {
+        View dock = dock();
+        // Ending just above the Dock, inside its blur's reach.
+        View pane = surface("float", GlassEntry.PRIORITY_FLOAT, 100, 300, 300, 400 - BLUR / 2);
+        under(dock, pane);
+        rest();
+        assertEquals(GlassRoute.EFFECT, glass.route("dock"));
+
+        // Dragged up, out of the blur's reach.
+        ((FrameLayout.LayoutParams) pane.getLayoutParams()).topMargin = 300 - BLUR;
+        pane.requestLayout();
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+    }
+
+    @Test
+    public void glassDrawnOverTheDockLeavesItOnTheStoredFrame() {
+        dock();
+        // A sheet over the Dock: in its blur's reach, but drawn above it, not beneath.
+        surface("sheet", GlassEntry.PRIORITY_DOCK, 0, 600, 800, 200);
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+    }
+
+    @Test
+    public void overAPlayingSceneTheDockStaysLive() {
+        dock();
+        rest();
+        glass.setGroundStill(false);
+        assertEquals("live as soon as the scene goes up", GlassRoute.EFFECT, glass.route("dock"));
+        glass.setGroundStill(true);
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+    }
+
+    @Test
+    public void whileTheWallMovesNoRouteChangesTillItRests() {
+        View dock = dock();
+        rest();
+        View pane = surface("float", GlassEntry.PRIORITY_FLOAT, 100, 300, 300, 400);
+        under(dock, pane);
+        wallMoving = true;
+        rest(3 * GlassRoutePolicy.QUIET_MS);
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+        wallMoving = false;
+        rest();
+        assertEquals(GlassRoute.EFFECT, glass.route("dock"));
+    }
+
+    @Test
+    public void glassThatDoesNotFollowWhatIsBeneathKeepsItsOwnRoute() {
+        surface("palette", GlassEntry.PRIORITY_DOCK, 0, 0, 800, 400);
+        route("palette", new GlassRegistry.Routing(GlassRoute.EFFECT, 320_000L, true));
+        rest();
+        assertEquals(GlassRoute.EFFECT, glass.route("palette"));
+    }
+}

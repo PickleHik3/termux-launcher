@@ -2571,6 +2571,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.setParallax(mWallpaperParallax);
         View sceneContainer = findViewById(R.id.terminal_root_container);
         if (sceneContainer instanceof android.widget.FrameLayout) {
+            // Still until a scene goes up on it: glass with nothing but the wallpaper beneath it
+            // then draws the stored frame, Live blur on or not.
+            mGlass.setGroundStill(true);
             mScene = new com.termux.app.chrome.scene.SceneController(this,
                 (android.widget.FrameLayout) sceneContainer, mWallpaperBackdropView,
                 new com.termux.app.chrome.scene.SceneController.Host() {
@@ -2592,6 +2595,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     @Override public boolean homeInFront() {
                         return homeInFrontNow();
+                    }
+                    @Override public void groundMoves(boolean moves) {
+                        mGlass.setGroundStill(!moves);
                     }
                     private final int[] mDockAt = new int[2];
                     @Override public boolean overDock(float rawX, float rawY) {
