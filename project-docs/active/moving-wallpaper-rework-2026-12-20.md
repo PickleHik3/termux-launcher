@@ -1,4 +1,4 @@
-# Moving wallpaper rework: rest, wake, knobs and a new bundled set (2026-12-20)
+# Moving wallpaper rework: rest, wake, knobs, a new set and a scene gallery (2026-12-20)
 
 Status: spec. Behaviour decided with the developer on 2026-12-20, in two rounds; the decision record
 is [ADR 0066](../../docs/adr/0066-a-shader-wallpaper-rests-until-something-wakes-it.md). Builds on
@@ -18,7 +18,9 @@ whose event model (an effect that is not woken draws nothing) this follows.
   when they swipe pages and when they touch it, then settles.
 - A shader can be retuned from its page (speed, how much is going on, colours) without touching
   code.
-- A new, polished set of bundled shaders.
+- A new, polished set of shaders: a few in the app, more in a gallery they can browse on the phone
+  or on the web and add with one tap.
+- A scene they made can be exported as one file and shared.
 
 ## Decisions (developer, 2026-12-20)
 
@@ -31,7 +33,12 @@ As in ADR 0066:
 6. Knobs: Speed, Intensity and Colours, plus up to two of the shader's own.
 7. The Live blur tie stays.
 8. The renderer stays.
-9. The bundled set is re-picked from original candidates, with today's four competing.
+9. The bundled set is re-picked from original candidates, with today's four competing; three to five
+   ship in the app.
+10. Scenes travel as `.tlscene` packages. A gallery site and a row on the shader page both browse
+    the hosted ones; a Get link on the site opens the launcher's import.
+11. The shader editor exports the same package.
+12. An imported scene is a saved shader of the user's own, behind the same safety rules.
 
 ## Design
 
@@ -115,6 +122,66 @@ off.
   `THIRD_PARTY_NOTICES.md` entry when not original. Shadertoy's default licence (CC BY-NC-SA) is
   not GPL-compatible.
 
+### 5a. Scene packages
+
+One format serves the bundled set, the gallery, import and export.
+
+- **The file.** `<slug>.tlscene`, a zip holding:
+  - `scene.json`: `format` (1), `name`, `tagline`, `author`, `licence`, `credit` (when adapted),
+    `source` (a link), `keepMovingDefault`, `quality`, `rate`, `minLauncher`, `channel0`
+    (`"photo"` for a scene drawn over the user's own photo, else absent), and the own knobs'
+    defaults;
+  - `image.glsl`;
+  - `poster.jpg`, optional, used only by the import preview.
+- **Bundled scenes use the same layout** unzipped under `assets/shaders/scenes/<slug>/`, so one
+  reader (`ScenePackage`) serves both.
+- **Import** writes a new saved shader through `ShaderStore` (source, meta, and the photo channel
+  wired to the current photo when `channel0` is `photo`). Everything downstream is unchanged.
+- **Checks before anything is saved** (pure, tested):
+  - only the known entry names, no folders, no `..`;
+  - a cap on entry count and on each entry's unpacked size (text within `ShaderStore.MAX_TEXT_BYTES`);
+  - the poster decoded with bounds first and refused past a pixel cap (memory rule);
+  - `scene.json` parses and names a known `format`;
+  - `minLauncher` against the running release, the way tlstore's `min-launcher` works (a `dev`
+    build reports a stale version, so the same caveat applies);
+  - a gallery download must match the sha256 the gallery's index gives it.
+- The first draw goes through `ShaderSafety` as for any user shader (offscreen compile, heavy-frame
+  step-down, pending marker).
+
+### 5b. Where a package comes from
+
+- **The gallery row** on the shader page. It reads the gallery's `index.json` over HTTPS from the one
+  host built into the app, only while the page is open, and shows posters through a bounded cache.
+  Offline, the row says so in one line. Tapping a poster opens the import preview.
+- **A Get link on the gallery site.** It opens the launcher's import preview for that scene; without
+  the launcher it downloads the `.tlscene`. How the link reaches the app is open question 4.
+- **A `.tlscene` file** opened or shared into the app. `FileViewReceiverActivity` and
+  `FileShareReceiverActivity` already receive files for Termux; a `.tlscene` goes to the import
+  preview instead.
+- **The import preview**: poster, name, tagline, credit and licence, with **Add** and **Cancel**.
+  Add saves it and selects it on the shader page.
+
+### 5c. Export
+
+The shader editor gets an **Export** action that writes the current shader as a `.tlscene` (its
+source, meta, knob values and a poster drawn from its frozen frame) and hands it to the share sheet.
+It appears in the mockup of §6.
+
+### 5d. The gallery site
+
+- Its own repository, published with GitHub Pages: one folder per scene (`scenes/<slug>/image.glsl`
+  + `scene.json`).
+- CI renders each scene's clip and poster with the same headless renderer used for the candidates
+  page (no GPU needed), packs each `.tlscene`, and writes `index.json`:
+  `{format, scenes: [{slug, name, tagline, author, licence, minLauncher, poster, clip, package,
+  sha256}]}`.
+- The pages: the candidates page's design, one card per scene with its clip, the launcher-over-it
+  toggle, credit, licence and Get.
+- Curated: a scene lands by pull request, after the developer reviews it.
+- **Licences.** Hosted scenes are not linked into the GPL app, so they need not be GPL-compatible,
+  but each carries its licence and credit, and anything non-commercial or share-alike is published
+  only on terms it allows. Bundled scenes keep §5's rule.
+
 ### 6. The shader's page (proposed; mockup before build)
 
 On `ShaderEditorPage`, above the code box, rows appear only when they apply:
@@ -123,6 +190,8 @@ On `ShaderEditorPage`, above the code box, rows appear only when they apply:
 - Colours (Follow the Look / three swatches);
 - one slider per own knob;
 - Keep moving (switch).
+
+The shader list gets the gallery row (§5b), and the editor gets Export (§5c).
 
 Copy for the switch: **Keep moving**, "Plays all the time, not only when you wake it. Uses more
 battery." Nothing existing is removed or renamed. The page is a settings-like page
@@ -151,9 +220,14 @@ Each wave is merged alone after review.
    - This is the battery change.
 2. **Knobs.** `tlIntensity`, `ShaderParams`, the meta fields, colour override, Speed in
    `ShaderInputs`, and the rows of §6, after the mockup.
-3. **The bundled set.** The developer's pick from the candidates page, moved into the new layout and
-   polished to their notes; `ShaderExamples` on the new layout; retire what lost.
-4. **Cleanup.** §7.
+3. **The bundled set.** The developer's pick of three to five from the candidates page, moved into
+   the package layout and polished to their notes; `ScenePackage` and `ShaderExamples` on that
+   layout; retire what lost.
+4. **Import and export.** The package checks, the import preview, `.tlscene` files received by the
+   app, and Export in the editor.
+5. **The gallery.** The site's repository and CI, the gallery row on the shader page, and the Get
+   link.
+6. **Cleanup.** §7.
 
 ## Tests (at the seam where each behaviour lives)
 
@@ -169,6 +243,11 @@ Each wave is merged alone after review.
 - `ShaderStore.Meta`: absent fields read as defaults, and a round trip.
 - `ShaderPrelude`: `tlIntensity` is declared only when named.
 - `ShaderExamples`: the new layout's index and `scene.json`.
+- `ScenePackage`:
+  - a good package reads into the right source, meta and knob values;
+  - each refusal: an unknown entry, a folder or `..`, an oversized entry, a poster past the pixel
+    cap, a bad `scene.json`, an unknown format, a newer `minLauncher`, a sha256 mismatch;
+  - export then import gives back the same shader.
 - Whether frames stop at rest is shown by a frame trace on a device, not a unit test.
 
 ## Open questions for the developer
@@ -176,6 +255,14 @@ Each wave is merged alone after review.
 1. **Existing installs.** Today every saved shader moves while visible. After the update, should
    saved shaders rest too (Keep moving off), or keep moving until the user turns the switch off?
    My recommendation: rest. The battery win is the point, and pre-release users get a Notes line.
-2. **The candidates page.** Which five or six scenes to keep, and what to polish in each.
+2. **The candidates page.** Which three to five ship in the app, which go to the gallery, and what
+   to polish in each.
 3. **"The wallpaper itself" on Workspaces.** On Home it is empty space. On a Workspace the
    wallpaper shows only around windows and panes. Does a touch there count?
+4. **The Get link.** Two ways for a link on the site to open the launcher:
+   - a `terl://` link with a download fallback, which works with any host; or
+   - a verified `https` link, which needs a small verification file at the root of the site's
+     domain (a custom domain, or the `PickleHik3.github.io` site) listing every edition's package.
+   Which domain will the gallery live on?
+5. **Outside scenes.** Should the gallery accept scenes from users by pull request, or only the
+   developer's own picks?

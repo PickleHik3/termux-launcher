@@ -39,8 +39,18 @@ We decided, with the developer (2026-12-20):
 8. **The renderer stays.** That means the scene layer, its GL thread, the safety rules of ADR 0024
    decision 4, the video and photo channels, the glass's low-res pass and the still for the system
    wallpaper. Pacing, knobs, storage and the picker are rebuilt on top of it.
-9. **The bundled set is chosen again.** Original scenes are written and reviewed as clips. Today's
-   four compete with them, and the developer keeps five or six.
+9. **The bundled set is chosen again, and kept small.** Original scenes are written and reviewed as
+   clips, and today's four compete with them. Three to five ship inside the app, so the shader page
+   works on a new phone and offline. The rest of the picks are hosted (decision 10).
+10. **Scenes travel as packages, from a hosted gallery.** A scene is one file (`.tlscene`) that the
+    shader page imports as a saved shader of the user's own. A gallery on its own GitHub Pages site
+    shows each scene as a clip with a Get link that opens the launcher's import, and the shader page
+    has a row that browses the same gallery in the app. A scene can be added or fixed without an app
+    release.
+11. **The shader editor exports the same package,** so people can share the scenes they write and
+    send them to the gallery.
+12. **An imported scene is treated like a shader the user wrote.** It passes the same safety rules
+    (ADR 0024 decision 4), and the import checks the package before anything is saved.
 
 Considered:
 - Always moving while visible (ADR 0024): kept only as the Keep moving switch.
@@ -49,5 +59,10 @@ Considered:
 - Resting video too: rejected; a clip plays whole.
 - Easing back to a composed still: rejected; the rewind would show.
 - Freeing the moving kinds from Live blur: rejected; the glass must show the motion exactly.
+- Shipping every pick in the app: rejected; a fix would need a release.
+- Hosting everything: rejected; the page would be empty offline and on a new phone.
+- Only the website, or only the in-app row: rejected for both.
+- Delivering scenes through tlstore: rejected; a scene is a few kilobytes of data, not a Termux
+  package.
 - Multipass shaders (Shadertoy Buffer A-D) and launcher events beyond the three wakes: not asked
   for in this rework.

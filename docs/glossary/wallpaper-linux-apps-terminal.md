@@ -85,6 +85,17 @@ resting between **wakes** (ADR 0066). Off by default; described as a battery cos
 wallpapers keep playing regardless.
 _Avoid_: ambient mode, always on
 
+**Scene package**:
+A shader wallpaper as one `.tlscene` file: its source, its settings and knobs, its credit and
+licence, and a poster. The shader page imports one as a saved shader of the user's own, and the
+editor exports one (ADR 0066). The bundled scenes use the same layout.
+_Avoid_: shader pack, theme
+
+**Scene gallery**:
+The hosted collection of scene packages: a website with a clip of each and a Get link, and a row on
+the shader page that browses the same scenes (ADR 0066).
+_Avoid_: store, marketplace, tlstore
+
 **Lent buffer**:
 A hardware buffer the Linux windows host allocates and lends to a **Linux app**, which draws its frames
 straight into it, so a **Linux window** on its **Own layer** shows them with no copy (ADR 0059). In
