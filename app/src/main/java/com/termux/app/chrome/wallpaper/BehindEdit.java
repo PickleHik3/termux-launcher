@@ -374,6 +374,8 @@ final class BehindEdit {
         final int visit = mVisit;
         // Under way before it starts: the system may report back before begin returns.
         mAdding = true;
+        mBeginning = true;
+        mLandedAtOnce = false;
         boolean started = apps.begin(picked.info, new BehindAppWidgets.Added() {
             @Override public void added(int appWidgetId, @NonNull android.content.ComponentName provider,
                                         long profileSerial, @NonNull AppWidgetProviderInfo info) {
@@ -385,7 +387,10 @@ final class BehindEdit {
                 }
                 mOwner.change(current.withBehind(BehindWidget.app(appWidgetId, provider.flattenToString(),
                     profileSerial, across, height, box[0], box[1])));
-                mOwner.host().select(ThingIds.BEHIND);
+                // Bound at once (consent given before, no setup): the pick returns it like the
+                // launcher's own, and the sheet selects it as it closes.
+                if (mBeginning) mLandedAtOnce = true;
+                else mOwner.host().select(ThingIds.BEHIND);
             }
 
             @Override public void notAdded() {
@@ -393,9 +398,15 @@ final class BehindEdit {
                 Logger.logInfo(LOG_TAG, "The widget was not added behind the subject");
             }
         });
+        mBeginning = false;
         if (!started) mAdding = false;
-        return null;
+        return mLandedAtOnce ? ThingIds.BEHIND : null;
     }
+
+    /** True while {@link #place} waits in the system's bind call; an answer then is at once. */
+    private boolean mBeginning;
+    /** The app widget {@link #place} began was bound and stood before the bind call returned. */
+    private boolean mLandedAtOnce;
 
     /** True right after {@link #place} started an app widget's bind: the sheet steps aside. */
     boolean handedOn() {

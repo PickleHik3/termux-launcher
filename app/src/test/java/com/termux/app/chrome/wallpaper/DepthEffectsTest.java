@@ -2162,7 +2162,8 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.openBehind();
-        assertNull("bound elsewhere: the sheet does not place it", depth.place(appItem("org.example/.Weather"), null));
+        assertEquals("bound at once: the pick lands like the launcher's own, and the sheet closes",
+            ThingIds.BEHIND, depth.place(appItem("org.example/.Weather"), null));
         assertEquals(42, depth.values().look.behind.appWidgetId);
         assertFalse("nothing is under way", depth.handedOn());
 
@@ -2173,7 +2174,7 @@ public class DepthEffectsTest {
         collect(depth.card(thing).build(app, thing), all);
         clickableWith(all, app.getString(com.termux.R.string.depth_effects_behind_replace)).performClick();
         assertTrue("Replace's sheet places here", depth.canPlace(appItem("org.example/.Notes"), ThingIds.BEHIND));
-        depth.place(appItem("org.example/.Notes"), ThingIds.BEHIND);
+        assertEquals(ThingIds.BEHIND, depth.place(appItem("org.example/.Notes"), ThingIds.BEHIND));
         assertEquals(43, depth.values().look.behind.appWidgetId);
     }
 
