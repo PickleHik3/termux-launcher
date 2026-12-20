@@ -4,6 +4,8 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.lang.ref.WeakReference;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -54,15 +56,23 @@ public final class FrameGlide {
     public static final int NONE = 0;
     /** A glide began, or turned to another rest: {@link #target} is the frame to fade into. */
     public static final int START = 1;
-    /** The glide's frame is served now: the surface keeps it, fading the rest of the way. */
+    /**
+     * The glide came to rest away from its base (its frame served, or a fresh cut of its rest on
+     * the way): the surface keeps the frame, fading the rest of the way.
+     */
     public static final int LAND = 2;
-    /** The glide was let go short of its frame: the surface fades back to its base. */
+    /** The slide went back: its base is served again, and the surface fades back to it. */
     public static final int LOSE = 3;
 
     private static final int MAX_SURFACES = 32;
 
     @Nullable private static Source sSource;
-    @NonNull private static final Surface[] sDrawn = new Surface[MAX_SURFACES];
+    /**
+     * Weak: a surface drawn once and never again (an activity recreated for a theme switch) must
+     * not keep its views alive, and goes when the list is full.
+     */
+    @SuppressWarnings("unchecked")
+    @NonNull private static final WeakReference<Surface>[] sDrawn = new WeakReference[MAX_SURFACES];
     private static int sDrawnCount;
     @Nullable private static Handler sMain;
     @NonNull private static final Runnable MOVED = FrameGlide::invalidateDrawn;
@@ -92,9 +102,22 @@ public final class FrameGlide {
      */
     public static void noteDrawn(@NonNull Surface surface) {
         for (int i = 0; i < sDrawnCount; i++) {
-            if (sDrawn[i] == surface) return;
+            if (sDrawn[i].get() == surface) return;
         }
-        if (sDrawnCount < MAX_SURFACES) sDrawn[sDrawnCount++] = surface;
+        if (sDrawnCount == MAX_SURFACES) {
+            // Full: the surfaces gone go first, then the one listed longest ago.
+            int kept = 0;
+            for (int i = 0; i < sDrawnCount; i++) {
+                if (sDrawn[i].get() != null) sDrawn[kept++] = sDrawn[i];
+            }
+            if (kept == MAX_SURFACES) {
+                System.arraycopy(sDrawn, 1, sDrawn, 0, MAX_SURFACES - 1);
+                kept--;
+            }
+            for (int i = kept; i < sDrawnCount; i++) sDrawn[i] = null;
+            sDrawnCount = kept;
+        }
+        sDrawn[sDrawnCount++] = new WeakReference<>(surface);
     }
 
     /** Any thread: the layers moved, or a glide came to rest: the listed surfaces draw again. */
@@ -115,7 +138,7 @@ public final class FrameGlide {
     private static void invalidateDrawn() {
         int n = sDrawnCount;
         for (int i = 0; i < n; i++) {
-            Surface s = sDrawn[i];
+            Surface s = sDrawn[i] == null ? null : sDrawn[i].get();
             sDrawn[i] = null;
             if (s != null) s.invalidateGlide();
         }
@@ -174,12 +197,14 @@ public final class FrameGlide {
             mTarget = target;
             return START;
         }
-        // The glide ended: landed when its frame is the one served now, else let go short.
-        boolean landed = source != null && !mTarget.isRecycled()
-            && source.radiusServing(mTarget) == mRadius;
+        // The glide ended. Let go short only when the slide went back: the frame it set out from
+        // is served again. Its own frame served, or a fresh cut of its rest on the way, it is
+        // kept until the surface is handed what the radius serves, which fades in over it.
+        boolean back = source != null && base != null && !base.isRecycled()
+            && source.radiusServing(base) == mRadius;
         mTarget = null;
         mRadius = -1;
-        return landed ? LAND : LOSE;
+        return back ? LOSE : LAND;
     }
 
     /** The surface was handed another frame or let its frame go: no glide runs from here. */
@@ -197,7 +222,7 @@ public final class FrameGlide {
     @VisibleForTesting
     static void clearForTest() {
         sSource = null;
-        for (int i = 0; i < sDrawnCount; i++) sDrawn[i] = null;
+        for (int i = 0; i < MAX_SURFACES; i++) sDrawn[i] = null;
         sDrawnCount = 0;
     }
 }

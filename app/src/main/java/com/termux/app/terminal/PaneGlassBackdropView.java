@@ -1219,8 +1219,13 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             syncRefraction();
             mAimStale = true;
         } else if (step == com.termux.app.chrome.FrameGlide.LAND) {
-            // Its frame is served: the rest of the way on the clock, from where the slide left it.
-            mCrossfade.startAt(mGlide.weight());
+            // At rest away from the base: the rest of the way on the clock, from where the slide
+            // left it, or at once under Reduce motion.
+            if (!com.termux.app.ReducedMotion.isEnabled(getContext())) {
+                mCrossfade.startAt(mGlide.weight());
+            } else {
+                mCrossfade.cancel();
+            }
         } else if (step == com.termux.app.chrome.FrameGlide.LOSE) {
             Bitmap base = mPreviousFrame;
             if (base == null || base.isRecycled()) {
@@ -1233,7 +1238,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             mFrame = base;
             mFrameShader = new BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             mFramePaint.setShader(mFrameShader);
-            mCrossfade.startAt(1f - mGlide.weight());
+            if (!com.termux.app.ReducedMotion.isEnabled(getContext())) {
+                mCrossfade.startAt(1f - mGlide.weight());
+            } else {
+                mCrossfade.cancel();
+            }
             syncRefraction();
             mAimStale = true;
         }

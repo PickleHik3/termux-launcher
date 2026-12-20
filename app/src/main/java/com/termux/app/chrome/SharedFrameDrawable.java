@@ -425,6 +425,13 @@ public final class SharedFrameDrawable extends Drawable
      * glide that starts puts the rest's frame over the one shown, one that turns swaps the frame
      * over it, one that lands or is let go carries on as a timed fade from where it stood.
      */
+    /** False under Reduce motion: a glide that ends short of 1 lands outright. */
+    private boolean glideEases() {
+        Callback host = getCallback();
+        return !(host instanceof android.view.View)
+            || !com.termux.app.ReducedMotion.isEnabled(((android.view.View) host).getContext());
+    }
+
     private void stepGlide() {
         boolean was = mGlide.gliding();
         int step = mGlide.step(was ? mPreviousFrame : mFrame);
@@ -447,8 +454,10 @@ public final class SharedFrameDrawable extends Drawable
             mShader = new BitmapShader(target, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             syncRefraction();
         } else if (step == FrameGlide.LAND) {
-            // Its frame is served: the rest of the way on the clock, from where the slide left it.
-            mCrossfade.startAt(mGlide.weight());
+            // At rest away from the base: the rest of the way on the clock, from where the slide
+            // left it, or at once under Reduce motion.
+            if (glideEases()) mCrossfade.startAt(mGlide.weight());
+            else mCrossfade.cancel();
         } else if (step == FrameGlide.LOSE) {
             Bitmap base = mPreviousFrame;
             if (base == null || base.isRecycled()) {
@@ -460,7 +469,8 @@ public final class SharedFrameDrawable extends Drawable
             mPreviousShader = mShader;
             mFrame = base;
             mShader = new BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            mCrossfade.startAt(1f - mGlide.weight());
+            if (glideEases()) mCrossfade.startAt(1f - mGlide.weight());
+            else mCrossfade.cancel();
             syncRefraction();
         }
     }

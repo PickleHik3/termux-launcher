@@ -280,6 +280,74 @@ public class WallpaperBlurCacheComposedTest {
         }
     }
 
+    @Test
+    public void storedGlassOnASlideLetGoBackSettlesOnItsOwnPageWithNoFade() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        FrameGlide.setSource(cache);
+        try {
+            SharedFrameDrawable glass = storedGlass(three);
+            cache.holdComposition();
+            cache.glide(PAGE_THREE);
+            cache.glide(subjectDown(32));
+            assertEquals(java.util.Arrays.asList(255, Math.round(255f * 11f / 21f)),
+                drawnAlphas(glass));
+
+            // The finger lets go and the row goes back to page three.
+            cache.glide(PAGE_THREE);
+            assertEquals("page two's frame faded out with the slide",
+                java.util.Arrays.asList(255, 0), drawnAlphas(glass));
+            cache.wantComposition(PAGE_THREE, composer);
+            assertEquals(java.util.Arrays.asList(255), drawnAlphas(glass));
+            assertSame(three, glass.frame());
+            assertFalse(glass.shows(two));
+        } finally {
+            FrameGlide.clearForTest();
+        }
+    }
+
+    @Test
+    public void storedGlassLandingOnAPageReCutAsItRestsKeepsItsFrameUntilTheReCutFadesIn() {
+        cache.setPagesKept(2);
+        flat(12);
+        long oldMinute = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 1);
+        long newMinute = PAGE_TWO | LayeredGlassFrame.behindStamp(true, 2);
+        Bitmap two = restOn(oldMinute);
+        Bitmap three = restOn(PAGE_THREE);
+        FrameGlide.setSource(cache);
+        try {
+            SharedFrameDrawable glass = storedGlass(three);
+            cache.holdComposition();
+            cache.glide(newMinute);
+            assertEquals(java.util.Arrays.asList(255), drawnAlphas(glass));
+            assertSame(two, glass.frame());
+
+            // At rest the widget behind moved on a minute: the page is cut again and served.
+            cache.wantComposition(newMinute, composer);
+            cache.obtain(12, wallpaperFrame);
+            runWorker();
+            Bitmap recut = cache.obtain(12, wallpaperFrame);
+            assertEquals("no fade back toward page three", java.util.Arrays.asList(255),
+                drawnAlphas(glass));
+            assertSame(two, glass.frame());
+            assertFalse(glass.shows(three));
+
+            glass.setFrame(recut, cache.frameRectRef(), cache.isCrossfadedRadius(12));
+            assertTrue("the re-cut fades in over the frame the slide landed on", glass.shows(two));
+        } finally {
+            FrameGlide.clearForTest();
+        }
+    }
+
+    private SharedFrameDrawable storedGlass(Bitmap frame) {
+        SharedFrameDrawable glass = new SharedFrameDrawable(frame, cache.frameRectRef(), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        glass.setBounds(0, 0, 100, 40);
+        return glass;
+    }
+
     /** The alpha of each rect {@code glass} draws on a GPU canvas, bottom first. */
     private static List<Integer> drawnAlphas(SharedFrameDrawable glass) {
         List<Integer> alphas = new ArrayList<>();
