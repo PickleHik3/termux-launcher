@@ -148,6 +148,15 @@ public class ShaderEditorLogicTest {
     }
 
     @Test
+    public void aNameOnlyInACommentShowsNoRow() {
+        ShaderEditorLogic.KnobRows rows = ShaderEditorLogic.knobRows(
+            "// one ring at a time, brighter with tlIntensity\n/* tlColor0 */\nvoid main() { gl_FragColor = vec4(1.0); }", 30);
+        assertFalse(rows.speed);
+        assertFalse(rows.intensity);
+        assertFalse(rows.colors);
+    }
+
+    @Test
     public void movingAKnobIsAnEditApplyCanSave() {
         ShaderEditorPage.Draft resting = withImages("p.jpg", "d.png");
         ShaderEditorPage.Draft faster = new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30,

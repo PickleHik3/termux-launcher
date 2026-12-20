@@ -170,9 +170,11 @@ public final class ShaderEditorLogic {
 
     @NonNull
     public static KnobRows knobRows(@NonNull String source, int rateHz) {
-        boolean clock = reads(source, "iTime") || reads(source, "time") || reads(source, "iTimeDelta");
-        return new KnobRows(rateHz != 0 && clock, reads(source, "tlIntensity"),
-            reads(source, "tlColor0") || reads(source, "tlColor1") || reads(source, "tlColor2"),
+        // The prelude's own test: a name only in a comment is not read.
+        String code = com.termux.app.chrome.scene.ShaderPrelude.stripComments(source);
+        boolean clock = reads(code, "iTime") || reads(code, "time") || reads(code, "iTimeDelta");
+        return new KnobRows(rateHz != 0 && clock, reads(code, "tlIntensity"),
+            reads(code, "tlColor0") || reads(code, "tlColor1") || reads(code, "tlColor2"),
             com.termux.app.chrome.scene.ShaderParams.parse(source));
     }
 

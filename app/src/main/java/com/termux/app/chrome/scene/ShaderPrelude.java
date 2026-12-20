@@ -285,7 +285,7 @@ public final class ShaderPrelude {
 
     /** Comments replaced by spaces, newlines kept, so offsets and line numbers stay the user's. */
     @NonNull
-    static String stripComments(@NonNull String text) {
+    public static String stripComments(@NonNull String text) {
         StringBuilder out = new StringBuilder(text.length());
         int n = text.length();
         int i = 0;
