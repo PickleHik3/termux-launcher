@@ -327,6 +327,39 @@ public class WallpaperBlurCacheComposedTest {
     }
 
     @Test
+    public void storedGlassThatLeftTheScreenAsTheSlideWentBackGlidesFromItsRestOnTheNextSlide() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap three = restOn(PAGE_THREE);
+        Bitmap two = restOn(PAGE_TWO);
+        FrameGlide.setSource(cache);
+        try {
+            // Glass at the far edge of page three, drawn as the row peeks toward it, then off
+            // screen as the finger lets go and the row goes back to page two.
+            SharedFrameDrawable glass = storedGlass(two);
+            cache.holdComposition();
+            cache.glide(PAGE_TWO);
+            cache.glide(subjectDown(32));
+            drawnAlphas(glass);
+            cache.glide(PAGE_TWO);
+            cache.wantComposition(PAGE_TWO, composer);
+            assertSame(two, cache.obtain(12, wallpaperFrame));
+            glass.setFrame(two, cache.frameRectRef(), cache.isCrossfadedRadius(12));
+
+            // Now the row does go to page three: the glass glides there from page two.
+            cache.holdComposition();
+            cache.glide(PAGE_TWO);
+            cache.glide(subjectDown(32));
+            drawnAlphas(glass);
+            drawnAlphas(glass);
+            assertSame(three, glass.frame());
+            assertTrue("page two's frame under the incoming one", glass.shows(two));
+        } finally {
+            FrameGlide.clearForTest();
+        }
+    }
+
+    @Test
     public void storedGlassOnASlideLetGoBackSettlesOnItsOwnPageWithNoFade() {
         cache.setPagesKept(2);
         flat(12);

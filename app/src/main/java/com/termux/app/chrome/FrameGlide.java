@@ -194,12 +194,15 @@ public final class FrameGlide {
         }
         if (source != null && source.glideGeneration() != mGeneration) {
             // A glide from an earlier slide the surface was not drawn to the end of: it left the
-            // screen as the slide ran. Unseen since, it ends where it stood, with no fade; the
-            // next draw sets out from the frame it holds, as the rest of the glass does.
+            // screen as the slide ran. Unseen since, it ends with no fade on the frame its rest
+            // serves (its base, when that slide went back), and the next draw sets out from there,
+            // as the rest of the glass does.
+            boolean back = base != null && !base.isRecycled()
+                && source.radiusServing(base) == mRadius;
             mTarget = null;
             mRadius = -1;
-            mWeight = 1f;
-            return LAND;
+            mWeight = back ? 0f : 1f;
+            return back ? LOSE : LAND;
         }
         Bitmap target = source == null ? null : source.glideFrame(mRadius);
         if (target != null && !target.isRecycled()) {
