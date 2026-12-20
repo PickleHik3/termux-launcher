@@ -189,9 +189,10 @@ _Avoid_: usage mode, launcher mode, terminal alone
 
 **Wake** (a shader wallpaper):
 What brings a resting shader wallpaper to life for about 4 s, after which its clock eases to a stop
-and it freezes where it stopped (ADR 0066). Three things wake it: the screen coming on or an unlock,
-swiping Home's pages or the stack, and a touch on the wallpaper itself. At **rest** it draws nothing
-and the glass holds the matching picture.
+and it freezes where it stopped (ADR 0066). It wakes where the launcher is already drawing: the
+screen coming on, unlocking, sliding pages or the stack, switching windows, any touch on Home, a
+touch on the Dock, and a long press anywhere. At **rest** it draws nothing and the glass holds the
+matching picture.
 _Avoid_: trigger, play, animate (for the state)
 
 **Wallpaper tilt**:

@@ -16,10 +16,17 @@ We decided, with the developer (2026-12-20):
 
 1. **A shader rests by default.** At rest it draws nothing: the frame it reached stays on screen and
    the glass holds the matching picture.
-2. **Three things wake it:**
-   - the screen coming on, or Home showing again after an unlock;
+2. **It wakes where the launcher is already drawing** (the developer, 2026-12-20: show the motion
+   where its cost is already being paid, to keep the added cost minimal):
+   - the screen coming on, and unlocking;
    - swiping Home's pages or moving through the stack;
-   - a touch on the wallpaper itself, not on an icon, a widget, a pane or the keys.
+   - switching windows on a Workspace;
+   - any touch on Home, where the wallpaper is the page;
+   - a touch on the Dock, anywhere;
+   - a long press, anywhere.
+
+   Other touches on a Workspace (typing, scrolling, tapping in a pane) leave it at rest, though the
+   wallpaper shows through the panes there. The keys never wake it.
 3. **A wake plays for about 4 seconds after the last wake,** then the shader's clock eases to a
    stop. It freezes where it stopped, and the next wake continues from there. There is no rewind and
    no set still.

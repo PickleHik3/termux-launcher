@@ -70,13 +70,23 @@ posts no callback at all, as it already does while hidden. A wake posts one.
 
 ### 2. Where the wakes come from
 
-| Wake | Source today | Rule |
-|---|---|---|
-| Screen on / unlock | `SceneController`'s gates: screen on, visible | The rising edge of "the layer can be seen", when the screen came on within the last 2 s (on, or keyguard gone) |
-| Page or stack swipe | `SceneController.setPageOffset` and the view offset `SceneLayerView` already takes (ADR 0047 reach) | Every change wakes; continuous movement keeps it awake |
-| Touch on the wallpaper | `SceneController.onWindowTouch` (every window touch except over the keys) | Only a gesture no launcher view takes: a down that lands on Home's empty space. The hit-test belongs to the Home view, not the scene (see open question 3) |
+Every wake rides on work the launcher is already doing (ADR 0066 decision 2, as the developer set
+it on 2026-12-20). `SceneLayerView.wakeMotion()` records the time; the scene thread hands it to
+`SceneWake`.
 
-`onWindowTouch` keeps feeding `iMouse` for every touch, as today. Only the wake is narrowed.
+| Wake | Where it is heard |
+|---|---|
+| Screen on | `SceneLayerView.onScreenStateChanged` |
+| Unlock | `ACTION_USER_PRESENT`, on the controller's power receiver. A wake heard while the window is still hidden counts from then, so it plays as Home shows |
+| Page or stack slide | `SceneLayerView.setWallPan` / `setWallPanDown`: every change wakes, so a slide keeps it awake |
+| Window switch | `SceneController.onFocusedWindow`: the focused window's label changed |
+| Touch on Home | `SceneController.onWindowTouch`: a down while `Host.homeInFront()` |
+| Touch on the Dock | a down where `Host.overDock()` |
+| Long press | a finger held within the touch slop for the long-press timeout, anywhere (`TouchWake`) |
+
+`onWindowTouch` keeps feeding `iMouse` for every touch, as today, and a rate-0 shader still draws
+a frame for a touch whether or not it wakes. Only the wake is narrowed. The rules for touches are
+the pure `TouchWake`.
 
 ### 3. Holds still win
 
@@ -264,12 +274,9 @@ Each wave is merged alone after review.
 
 ## Open questions for the developer
 
-1. **Existing installs.** Today every saved shader moves while visible. After the update, should
-   saved shaders rest too (Keep moving off), or keep moving until the user turns the switch off?
-   My recommendation: rest. The battery win is the point, and pre-release users get a Notes line.
+1. ~~Existing installs~~: decided 2026-12-20, saved shaders rest too (Keep moving absent reads as
+   off); pre-release users get a Notes line.
 2. **The gallery's first scenes.** A second round of candidates, briefed on natural motion after the
    first round's motion was judged unnatural (2026-12-20).
-3. **"The wallpaper itself" on Workspaces.** On Home it is empty space. On a Workspace the
-   wallpaper shows only around windows and panes. Does a touch there count?
-4. **Outside scenes.** Should the gallery accept scenes from users by pull request, or only the
+3. **Outside scenes.** Should the gallery accept scenes from users by pull request, or only the
    developer's own picks?
