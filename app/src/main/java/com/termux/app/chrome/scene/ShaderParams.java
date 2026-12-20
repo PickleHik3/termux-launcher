@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 /**
  * A shader's own knobs, as its text declares them (ADR 0066, spec §4):
  * {@code uniform float uName; // @param "Label" min max default}. At most {@link #MAX} are honoured,
- * in the order they appear; one with a range that is not a range, or a name the prelude owns, is
+ * in the order they appear, outside comments; one with a range that is not a range, or a name the prelude owns, is
  * skipped and stays an ordinary uniform the launcher never sets. Pure.
  */
 public final class ShaderParams {
@@ -61,9 +61,12 @@ public final class ShaderParams {
         for (ShaderPrelude.Uniform u : ShaderPrelude.UNIFORMS) owned.add(u.name);
         List<Param> out = new ArrayList<>(MAX);
         Set<String> seen = new HashSet<>();
+        // Comments blanked in place: a declaration whose name is blank there sits in a comment.
+        String code = ShaderPrelude.stripComments(source);
         Matcher m = DECLARATION.matcher(source);
         while (m.find() && out.size() < MAX) {
             String name = m.group(1);
+            if (code.charAt(m.start(1)) == ' ') continue;
             if (owned.contains(name) || !seen.add(name)) continue;
             float min, max, def;
             try {

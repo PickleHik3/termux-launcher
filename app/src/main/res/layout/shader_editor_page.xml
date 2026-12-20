@@ -11,7 +11,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Nested scrolling: in edit mode's Wallpaper card this sits in the sheet's own scroll
+    <!-- Nested scrolling: in edit mode's Wallpaper card this sits in the panel's own scroll
          view, which otherwise takes every vertical drag and the rows below Quality are out of reach. -->
     <ScrollView
         android:id="@+id/shader_editor_scroll"

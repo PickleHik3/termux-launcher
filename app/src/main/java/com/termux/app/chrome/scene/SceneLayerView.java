@@ -824,9 +824,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 // A wake or Keep moving set during this frame found the flag still up and posted
                 // nothing: they are looked at again like a touch record.
                 if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()
-                || mKnobsGen != mSeenKnobsGen) {
-                start();
-            }
+                    || mKnobsGen != mSeenKnobsGen) {
+                    start();
+                }
             }
         }
 
