@@ -341,6 +341,40 @@ public class WallpaperBlurCacheComposedTest {
         }
     }
 
+    @Test
+    public void underReduceMotionStoredGlassInAGlassStackLandsWithNoFade() {
+        cache.setPagesKept(2);
+        flat(12);
+        restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        FrameGlide.setSource(cache);
+        android.content.ContentResolver resolver =
+            RuntimeEnvironment.getApplication().getContentResolver();
+        android.provider.Settings.Global.putFloat(resolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        try {
+            SharedFrameDrawable glass = storedGlass(three);
+            // As the Dock wears it: inside the glass stack's layers, the view's background.
+            android.graphics.drawable.LayerDrawable stack = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[] {glass});
+            new View(RuntimeEnvironment.getApplication()).setBackground(stack);
+            cache.holdComposition();
+            cache.glide(PAGE_THREE);
+            cache.glide(subjectDown(32));
+            assertEquals(2, drawnAlphas(glass).size());
+
+            // The row snaps back to page three before the glass draws again.
+            cache.glide(PAGE_THREE);
+            cache.wantComposition(PAGE_THREE, composer);
+            assertEquals("page three's frame at once, no fade", java.util.Arrays.asList(255),
+                drawnAlphas(glass));
+        } finally {
+            android.provider.Settings.Global.putFloat(resolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            FrameGlide.clearForTest();
+        }
+    }
+
     private SharedFrameDrawable storedGlass(Bitmap frame) {
         SharedFrameDrawable glass = new SharedFrameDrawable(frame, cache.frameRectRef(), null,
             out -> { out[0] = 0; out[1] = 0; });

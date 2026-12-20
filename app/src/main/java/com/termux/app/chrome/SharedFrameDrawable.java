@@ -421,17 +421,23 @@ public final class SharedFrameDrawable extends Drawable
     }
 
     /**
-     * One step of a slide's glide, before this draw picks its frame ({@link FrameGlide#step}): a
-     * glide that starts puts the rest's frame over the one shown, one that turns swaps the frame
-     * over it, one that lands or is let go carries on as a timed fade from where it stood.
+     * False under Reduce motion: a glide that ends short of 1 lands outright. The view is found
+     * through any drawable this one sits in (a glass stack's layers, an outline around it).
      */
-    /** False under Reduce motion: a glide that ends short of 1 lands outright. */
     private boolean glideEases() {
         Callback host = getCallback();
+        for (int depth = 0; depth < 8 && host instanceof Drawable; depth++) {
+            host = ((Drawable) host).getCallback();
+        }
         return !(host instanceof android.view.View)
             || !com.termux.app.ReducedMotion.isEnabled(((android.view.View) host).getContext());
     }
 
+    /**
+     * One step of a slide's glide, before this draw picks its frame ({@link FrameGlide#step}): a
+     * glide that starts puts the rest's frame over the one shown, one that turns swaps the frame
+     * over it, one that lands or is let go carries on as a timed fade from where it stood.
+     */
     private void stepGlide() {
         boolean was = mGlide.gliding();
         int step = mGlide.step(was ? mPreviousFrame : mFrame);
