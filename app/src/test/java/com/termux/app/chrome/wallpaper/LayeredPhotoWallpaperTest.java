@@ -589,10 +589,7 @@ public class LayeredPhotoWallpaperTest {
             calls.add("hold");
         }
 
-        int layersChanged;
-
         @Override public void layersChanged() {
-            layersChanged++;
         }
 
         @Override public void wantComposition(long key,

@@ -286,6 +286,22 @@ public class WallpaperBlurCacheComposedTest {
     }
 
     @Test
+    public void aPageLeftBeforeItsNewSubjectLandedIsCutAgainOnTheReturn() {
+        cache.setPagesKept(2);
+        Bitmap photo = flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        int captures = cache.composedCapturesBegun();
+
+        // The subject changes on page two; the row goes back to page one before the re-cut lands.
+        cache.layersChanged();
+        assertSame(photo, restOn(LayeredGlassFrame.FLAT));
+        Bitmap back = restOn(PAGE_TWO);
+
+        assertNotSame("not the old subject's frame", two, back);
+        assertEquals(captures + 1, cache.composedCapturesBegun());
+    }
+
+    @Test
     public void aPhoneThatKeepsOnePageCutsAPageAgainOnEveryReturn() {
         flat(12);
         restOn(PAGE_TWO);
