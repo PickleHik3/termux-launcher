@@ -36586,7 +36586,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar != null) mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
     }
 
-    /** Moves when a pane is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
     /** How far a pane's ground is lifted where it stands; the ink engine answers it for every pane. */
     @NonNull private final com.termux.app.tiling.desktop.PaneLift mPaneLift =
         new com.termux.app.tiling.desktop.PaneLift(new com.termux.app.tiling.desktop.PaneLift.Ground() {
