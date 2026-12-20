@@ -176,6 +176,8 @@ public class TermuxApplication extends Application {
             // An install coming from v1 starts its look and layout fresh, once (ADR 0037); the look
             // steps below then run as on a new install. After the wall's pages, which it reads.
             final boolean fromV1 = com.termux.app.upgrade.TrmxUpgrade.runOnce(context, freshInstall);
+            // A user's own keyboard layout file is the keyboard, once, v1 upgrade or not (#513).
+            com.termux.app.upgrade.TrmxUpgrade.keepOwnKeyboardOnce(context, freshInstall);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
                 context, surfacePreferences, freshInstall) || freshInstall || fromV1;
             // Every look value moves into the one grid (ADR 0017), once, before the glass

@@ -128,26 +128,35 @@ public class TrmxUpgradeTest {
     }
 
     /**
-     * A v1 user's own keyboard stays theirs (#513): with a layout.xml and no layout chosen, the
-     * upgrade chooses Custom, the layout that reads the file; one already chosen is kept.
+     * A user's own keyboard stays theirs (#513): with a layout.xml and no layout chosen, Custom
+     * is chosen, the layout that reads the file, once per install, even one that took the v1
+     * upgrade before this step existed; one already chosen is kept.
      */
     @Test
-    public void anUpgradeKeepsTheUsersOwnKeyboardLayout() throws IOException {
-        File keyboard = new File(new File(home.getRoot(), ".termux"), "keyboard");
+    public void anInstallWithItsOwnKeyboardFileKeepsIt() throws IOException {
+        File termux = new File(home.getRoot(), ".termux");
+        File keyboard = new File(termux, "keyboard");
         assertTrue(keyboard.isDirectory() || keyboard.mkdirs());
         try (FileOutputStream out = new FileOutputStream(new File(keyboard, "layout.xml"))) {
             out.write("<keyboard/>".getBytes(StandardCharsets.UTF_8));
         }
-        store.edit().remove(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY).commit();
+        // A pre-release install: the v1 upgrade already ran before this step existed.
+        store.edit().remove(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY)
+            .putInt(TrmxUpgradePlan.KEY_DONE, TrmxUpgradePlan.VERSION).commit();
 
-        assertTrue(TrmxUpgrade.run(app, prefs, home.getRoot()));
+        TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
         assertFalse("the user's file is the layout",
             com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.ignoresMainFile(app));
 
-        // A layout the user had already chosen is theirs too: the upgrade leaves it.
+        // Once only: a choice made since stays, file or not.
+        store.edit().putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY, "dvorak").commit();
+        TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
+        assertEquals("dvorak", com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.choice(app));
+
+        // A layout the user had already chosen is theirs too.
         setUp();
         store.edit().putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY, "dvorak").commit();
-        assertTrue(TrmxUpgrade.run(app, prefs, home.getRoot()));
+        TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
         assertEquals("dvorak", com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.choice(app));
     }
 
