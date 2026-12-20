@@ -127,6 +127,30 @@ public class TrmxUpgradeTest {
         assertTrue("a saved file stays", saved.exists());
     }
 
+    /**
+     * A v1 user's own keyboard stays theirs (#513): with a layout.xml and no layout chosen, the
+     * upgrade chooses Custom, the layout that reads the file; one already chosen is kept.
+     */
+    @Test
+    public void anUpgradeKeepsTheUsersOwnKeyboardLayout() throws IOException {
+        File keyboard = new File(new File(home.getRoot(), ".termux"), "keyboard");
+        assertTrue(keyboard.isDirectory() || keyboard.mkdirs());
+        try (FileOutputStream out = new FileOutputStream(new File(keyboard, "layout.xml"))) {
+            out.write("<keyboard/>".getBytes(StandardCharsets.UTF_8));
+        }
+        store.edit().remove(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY).commit();
+
+        assertTrue(TrmxUpgrade.run(app, prefs, home.getRoot()));
+        assertFalse("the user's file is the layout",
+            com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.ignoresMainFile(app));
+
+        // A layout the user had already chosen is theirs too: the upgrade leaves it.
+        setUp();
+        store.edit().putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY, "dvorak").commit();
+        assertTrue(TrmxUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals("dvorak", com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.choice(app));
+    }
+
     /** A pre-release install with the old switch on is Trmx's already: its look and desktop stay. */
     @Test
     public void anInstallAlreadyOnTrmxKeepsEverythingAndIsMarkedOnce() throws IOException {

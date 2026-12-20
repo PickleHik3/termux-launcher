@@ -84,6 +84,7 @@ public final class TrmxUpgrade {
             if (startIn != null) editor.putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN, startIn);
             editor.putBoolean(KEY_START_IN_CARRIED, true);
         }
+        keepOwnKeyboard(store, editor, new File(homeDir, ".termux"));
         editor.putInt(TrmxUpgradePlan.KEY_DONE, TrmxUpgradePlan.VERSION);
         if (!editor.commit()) {
             Logger.logError(LOG_TAG, "The upgrade to Trmx did not write; it runs next start");
@@ -91,6 +92,24 @@ public final class TrmxUpgrade {
         }
         Logger.logInfo(LOG_TAG, "Upgraded to Trmx: " + plan.removed.size() + " settings removed");
         return true;
+    }
+
+    /**
+     * A v1 user's own keyboard ({@code ~/.termux/keyboard/layout.xml}) stays theirs: with no
+     * layout chosen yet, the upgrade chooses Custom, which is the one layout that reads the file
+     * (#513). Ctrl+Alt stays their leader where the file has no Trmx key.
+     */
+    private static void keepOwnKeyboard(@NonNull SharedPreferences store,
+                                        @NonNull SharedPreferences.Editor editor,
+                                        @NonNull File termuxDir) {
+        if (store.contains(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY)) return;
+        File own = com.termux.app.terminal.inappkeyboard.KeyboardLayoutFiles.overrideFile(termuxDir,
+            com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.LAYOUT_MAIN);
+        if (own == null || !own.isFile()) return;
+        editor.putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY,
+            com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.CUSTOM);
+        editor.putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.BASE_KEY,
+            com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.QWERTY);
     }
 
     /** Stores the marker and nothing else; always false, since nothing of v1's was removed. */
