@@ -2454,7 +2454,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A wallpaper-colour recreate waits while edit mode is open or its wallpaper still
         // settles: it would end the visit and put its tried photo back.
         TermuxThemeManager.setRecreateGate(this, () -> mEditMode.isOpen() || mEditWallpaperSettling);
-        // Depth effects and the wallpaper clock: after the wallpaper, so Done sets it after the photo.
+        // Depth effects and the widget behind the subject: after the wallpaper, so Done sets it after the photo.
         mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
             new DepthEffectsHost(), mEditWallpaper);
         mEditMode.registerProvider(mDepthEffects);
@@ -2614,6 +2614,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() {
                         return mPreferences;
+                    }
+                    @Nullable @Override public com.termux.app.chrome.wallpaper.BehindLayer behindStage() {
+                        com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
+                        return depth == null ? null : depth.stage();
                     }
                 });
         }
@@ -3041,6 +3045,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWidgetHostController != null) mWidgetHostController.onStart();
         applyHomeSettings();
         if (mWidgetPaneController != null) mWidgetPaneController.onStart();
+        if (mDepthWidgets != null) mDepthWidgets.start();
         // Pin requests (Add to home screen, Add widget) are placed on Home while it is started.
         if (mWidgetPaneController != null) {
             com.termux.app.launcher.pin.HomePinHandoff.attach(mWidgetPaneController.pinTarget());
@@ -3341,7 +3346,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         scheduleTrmxMarks();
         if (mShellWatch != null) mShellWatch.start();
         mHomePress.onResume();
-        // The wallpaper clock ticks only while the launcher is in front.
+        // Glass takes the widget behind the subject's new pictures only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         if (mFirstRunTips != null && mControlBar != null) {
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
@@ -10280,7 +10285,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.wall.WallCanvas.legacyFrameSourceInto(facts.managedWidth,
                 facts.managedHeight, captureRect.width(), captureRect.height(), part);
         }
-        // The home view in the frame: the frame less its reach and margins (the wallpaper clock's place).
+        // The home view in the frame: the frame less its reach and margins (where the widget behind the subject stands).
         int[] extents = wallFrame.extents();
         int[] home = record == null ? null : new int[] {
             extents[com.termux.app.wall.WallCanvas.LEFT], extents[com.termux.app.wall.WallCanvas.TOP],
@@ -10294,6 +10299,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The active Layered photo and its pictures; made on first use, released with the activity. */
     @Nullable private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper mLayeredPhoto;
+
+    /** What stands behind a Layered photo's subject (ADR 0064); made on first use, released with the activity. */
+    @Nullable private com.termux.app.launcher.widget.DepthWidgetHost mDepthWidgets;
+
+    /** {@link #mDepthWidgets}, made once the window is up; null before it is. */
+    @Nullable
+    public com.termux.app.launcher.widget.DepthWidgetHost depthWidgets() {
+        if (mDepthWidgets == null && mTermuxActivityRootView != null && !isDestroyed()) {
+            com.termux.app.launcher.widget.DepthWidgetHost host =
+                new com.termux.app.launcher.widget.DepthWidgetHost(this, () -> mWidgetPaneController);
+            mDepthWidgets = host;
+            // App widgets only the stored look stands; one an edit added and never kept goes.
+            host.keepOnly(com.termux.app.chrome.wallpaper.DepthLookStore.read(
+                mPreferences == null ? null : mPreferences.getSharedPreferences()).behind);
+            if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                host.start();
+            }
+        }
+        return mDepthWidgets;
+    }
 
     @NonNull
     private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layeredPhoto() {
@@ -10321,6 +10346,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED));
             // Parallax's motion runs as a step of the window's frames.
             mLayeredPhoto.setFrames(com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.pipelineFrames(mFrames));
+            com.termux.app.launcher.widget.DepthWidgetHost depth = depthWidgets();
+            if (depth != null) mLayeredPhoto.setBehindStage(depth.stage());
         }
         return mLayeredPhoto;
     }
@@ -12623,6 +12650,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.TouchDownHint.detach(this);
         if (mScene != null) mScene.detach();
         if (mStarSkyWatch != null) mStarSkyWatch.detach();
+        if (mDepthWidgets != null) mDepthWidgets.stop();
         mHomePress.onStop();
         if (mWidgetPaneController != null) {
             com.termux.app.launcher.pin.HomePinHandoff.detach(mWidgetPaneController.pinTarget());
@@ -12888,6 +12916,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
         if (mLayeredPhoto != null) mLayeredPhoto.shutdown();
+        if (mDepthWidgets != null) mDepthWidgets.release();
         if (mPackageQueryExecutor != null) mPackageQueryExecutor.shutdown();
         unregisterReducedMotionObserver();
         // The inspector holds this Activity strongly for the life of its overlay, so it has to go
@@ -16261,7 +16290,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Edit mode's wallpaper: a picked photo previews on the live screen and is set on Done. */
     private com.termux.app.chrome.wallpaper.EditWallpaper mEditWallpaper;
-    /** Edit mode's Depth effects and wallpaper clock; its park is let go where the wallpaper's is. */
+    /** Edit mode's Depth effects and the widget behind the subject; its park is let go where the wallpaper's is. */
     private com.termux.app.chrome.wallpaper.DepthEffects mDepthEffects;
     /** Edit mode's Wallpaper card: it hosts the picker and the framing. */
     private com.termux.app.chrome.wallpaper.WallpaperCard mWallpaperCard;
@@ -16305,7 +16334,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 windowTop = at[1];
             }
             int bottom = windowTop + mLastStatusBarInsetTop;
-            // The wallpaper clock is Home's: Home's top bar, by the band its own placement gives it.
+            // The widget behind the subject is Home's: Home's top bar, by the band its own placement gives it.
             boolean homeBar = mControlBar != null && mControlBar.topHeld();
             if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar, true));
             // The bars of the top edge's stack: the window bar, the pinned-apps plank, the A-Z bar.
@@ -16327,6 +16356,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
+
+        @Override public void openAddAimedAt(@NonNull String thingId) {
+            if (mEditMode.isOpen()) mEditMode.openAddAimedAt(thingId);
+        }
+
+        @Override public void openAddReplacing(@NonNull String thingId) {
+            if (mEditMode.isOpen()) mEditMode.openAddReplacing(thingId);
+        }
+
+        @Nullable @Override public com.termux.app.launcher.widget.DepthWidgetHost depthWidgets() {
+            return TermuxActivity.this.depthWidgets();
+        }
+
+        @Nullable @Override public com.termux.app.launcher.widget.builtin.BuiltinWidgetHost builtins() {
+            return mWidgetPaneController == null ? null : mWidgetPaneController.builtins();
+        }
+
+        @Nullable @Override public com.termux.app.launcher.widget.WidgetGridMetrics gridMetrics() {
+            return mWidgetPaneController == null ? null : mWidgetPaneController.gridMetrics();
+        }
     }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
@@ -24768,6 +24817,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && mWidgetHostController.handleActivityResult(requestCode, resultCode, data)) {
             return;
         }
+        if (mDepthWidgets != null && mDepthWidgets.handleActivityResult(requestCode, resultCode, data)) return;
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
@@ -35555,8 +35605,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The empty Home page's hint steps out from under the drawer and the palette, both
-     * see-through, as it does from under a float, and stays out while the wallpaper clock is
-     * switched on, even while the wallpaper is still coming back (WidgetEmptyHintPolicy).
+     * see-through, as it does from under a float, and stays out while a widget stands behind the
+     * subject, even while the wallpaper is still coming back (WidgetEmptyHintPolicy).
      */
     private void attachWidgetHintCover() {
         View view = findViewById(R.id.widget_pane);
@@ -35570,8 +35620,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         || mSurfaceEditor.isActive() || mAppearance.isOpen();
                 }
                 @Override public boolean overviewUp() { return isSessionsPanelShowing(); }
-                @Override public boolean wallpaperClockUp() {
-                    return mBackdropSelfDrawn && mLayeredPhoto != null && mLayeredPhoto.clockSet();
+                @Override public boolean behindWidgetUp() {
+                    return mBackdropSelfDrawn && mLayeredPhoto != null && mLayeredPhoto.behindSet();
                 }
             });
     }

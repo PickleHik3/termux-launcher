@@ -3264,6 +3264,15 @@ public final class EditModeController {
     }
 
     /**
+     * Opens the Add sheet aimed at {@code thingId}: its owner takes what is picked before the
+     * others. Does nothing until the one Add sheet registers.
+     */
+    public void openAddAimedAt(@NonNull String thingId) {
+        if (mAddSheet == null) return;
+        mAddSheet.open(mThings.find(thingId), null);
+    }
+
+    /**
      * A card's replace glyph: opens the Add sheet in replace mode for {@code thingId}. Does nothing
      * until the one Add sheet registers.
      */

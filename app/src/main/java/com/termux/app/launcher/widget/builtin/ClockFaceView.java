@@ -16,7 +16,7 @@ import java.time.ZonedDateTime;
 
 /**
  * One clock face drawn into its whole box by the shared {@link ClockFaceDrawer}, which the
- * Layered photo's wallpaper clock draws through as well. This view only hosts it: the widget hands
+ * Dock's clock draws through as well. This view only hosts it: the widget hands
  * it the time on the minute (and on the second while Seconds is on and it is seen) and the colours
  * it stands on, and it draws again while a digit change animates.
  */
@@ -46,6 +46,9 @@ final class ClockFaceView extends View {
 
     /** The span the Flip's tiles are planned for; set before {@link #configure}. */
     void setSpan(@NonNull BuiltinWidgetSpan span) { drawer.setSpan(span); }
+
+    /** How far the face may grow to fill its box; set before {@link #configure}. */
+    void setFitCeiling(float ceiling) { drawer.setFitCeiling(ceiling); }
 
     /**
      * How the Flip's tiles stand: on the widget card cut to them, on their own (a gear chip), or

@@ -10,9 +10,9 @@ import androidx.annotation.NonNull;
  * register and that frame is the photo. On every other page they sit parted, so when the row
  * rests there the frame is cut again from the picture as it is composed on that page. A composed
  * frame is named by a <em>key</em>: the layer offsets the wallpaper's own view draws at rest,
- * rounded to whole screen pixels and packed into a long, with the wallpaper clock's minute while
- * one is on (ticket 471: on Home page 1 too, and anew each minute). {@link #FLAT} names the photo
- * itself.
+ * rounded to whole screen pixels and packed into a long, with the picture of the widget behind the
+ * subject while one stands there (ADR 0064: on Home page 1 too, and anew at most each minute).
+ * {@link #FLAT} names the photo itself.
  * The offsets come from {@link LayeredPhotoLayers}, read from the one array the view was handed,
  * so glass and the view cannot disagree about where the subject stands.</p>
  *
@@ -36,9 +36,16 @@ public final class LayeredGlassFrame {
     /** Each layer offset takes 12 signed bits (+-2047 px, far past the policy's maxima)... */
     private static final int FIELD_BITS = 12;
     private static final long FIELD_MASK = 0xFFFL;
-    /** ...above the wallpaper clock's 16 ({@link WallpaperClockPolicy#stamp}). */
-    private static final int CLOCK_BITS = 16;
-    private static final long CLOCK_MASK = 0xFFFFL;
+    /** ...above the widget behind's 16 ({@link #behindStamp}). */
+    private static final int BEHIND_BITS = 16;
+    private static final long BEHIND_MASK = 0xFFFFL;
+
+    /**
+     * Glass takes the newest picture of the widget behind the subject this long after a minute
+     * turns: past the widget's own once-a-second recording of the new minute.
+     */
+    public static final long BEHIND_SLACK_MS = 1_100L;
+    private static final long MINUTE_MS = 60_000L;
     private static final int OFFSET_MAX = (1 << (FIELD_BITS - 1)) - 1;
 
     /**
@@ -51,29 +58,45 @@ public final class LayeredGlassFrame {
     }
 
     /**
-     * {@link #keyFor(float[], boolean)} with the wallpaper clock: {@code clockStamp} is
-     * {@link WallpaperClockPolicy#stamp}, 0 with no clock. A clock is drawn into the composed
-     * frame even where the layers register (Home page 1) and with animations off, so a stamp makes
-     * the key composed there too, and a new minute names a new frame: a re-cut, eased in like any.
+     * {@link #keyFor(float[], boolean)} with the widget behind the subject: {@code behindStamp} is
+     * {@link #behindStamp}, 0 with nothing there. The widget is drawn into the composed frame even
+     * where the layers register (Home page 1) and with animations off, so a stamp makes the key
+     * composed there too, and a new picture names a new frame: a re-cut, eased in like any.
      */
-    public static long keyFor(@NonNull float[] offsets, boolean animationsOn, int clockStamp) {
-        long clock = clockStamp & CLOCK_MASK;
-        if (!animationsOn) return clock;
+    public static long keyFor(@NonNull float[] offsets, boolean animationsOn, int behindStamp) {
+        long behind = behindStamp & BEHIND_MASK;
+        if (!animationsOn) return behind;
         int backgroundX = px(offsets[LayeredPhotoLayers.OUT_BACKGROUND_X]);
         int backgroundY = px(offsets[LayeredPhotoLayers.OUT_BACKGROUND_Y]);
         int subjectX = px(offsets[LayeredPhotoLayers.OUT_SUBJECT_X]);
         int subjectY = px(offsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
-        return pack(backgroundX, backgroundY, subjectX, subjectY) | clock;
+        return pack(backgroundX, backgroundY, subjectX, subjectY) | behind;
     }
 
-    /** The wallpaper clock's stamp {@code key} was cut for; 0 when it has no clock. */
-    public static int clockStamp(long key) {
-        return (int) (key & CLOCK_MASK);
+    /**
+     * The widget behind's part of the key: 0 with nothing there, else a flag and which of its
+     * pictures glass takes ({@code picture}, counted by the wallpaper), in 15 bits: it repeats long
+     * after any frame cut for it has been cut again.
+     */
+    public static int behindStamp(boolean present, int picture) {
+        if (!present) return 0;
+        return 0x8000 | (picture & 0x7FFF);
     }
 
-    /** True when {@code key} names a frame with the wallpaper clock drawn into it. */
-    public static boolean hasClock(long key) {
-        return clockStamp(key) != 0;
+    /** The widget behind's stamp {@code key} was cut for; 0 when nothing stands there. */
+    public static int behindStamp(long key) {
+        return (int) (key & BEHIND_MASK);
+    }
+
+    /** True when {@code key} names a frame with the widget behind the subject drawn into it. */
+    public static boolean hasBehind(long key) {
+        return behindStamp(key) != 0;
+    }
+
+    /** How long from {@code wallMs} until glass next takes a new picture of the widget behind. */
+    public static long msToNextBehindRecut(long wallMs) {
+        long into = Math.floorMod(wallMs, MINUTE_MS);
+        return MINUTE_MS - into + BEHIND_SLACK_MS;
     }
 
     /** The background's x offset {@code key} was cut for, in screen px (added to the pan). */
@@ -134,14 +157,14 @@ public final class LayeredGlassFrame {
     }
 
     private static long pack(int backgroundX, int backgroundY, int subjectX, int subjectY) {
-        return ((backgroundX & FIELD_MASK) << (CLOCK_BITS + 3 * FIELD_BITS))
-            | ((backgroundY & FIELD_MASK) << (CLOCK_BITS + 2 * FIELD_BITS))
-            | ((subjectX & FIELD_MASK) << (CLOCK_BITS + FIELD_BITS))
-            | ((subjectY & FIELD_MASK) << CLOCK_BITS);
+        return ((backgroundX & FIELD_MASK) << (BEHIND_BITS + 3 * FIELD_BITS))
+            | ((backgroundY & FIELD_MASK) << (BEHIND_BITS + 2 * FIELD_BITS))
+            | ((subjectX & FIELD_MASK) << (BEHIND_BITS + FIELD_BITS))
+            | ((subjectY & FIELD_MASK) << BEHIND_BITS);
     }
 
     private static int field(long key, int index) {
-        int raw = (int) ((key >>> (CLOCK_BITS + index * FIELD_BITS)) & FIELD_MASK);
+        int raw = (int) ((key >>> (BEHIND_BITS + index * FIELD_BITS)) & FIELD_MASK);
         // The field's 12 bits, sign-extended.
         return (raw << (32 - FIELD_BITS)) >> (32 - FIELD_BITS);
     }

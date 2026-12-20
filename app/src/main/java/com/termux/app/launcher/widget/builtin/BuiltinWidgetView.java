@@ -390,6 +390,22 @@ public abstract class BuiltinWidgetView extends FrameLayout
         style = glassWorn ? onInk.glassVariant(getContext()) : onInk;
     }
 
+    /** True while the widget stands behind a depth photo's subject, far larger than any card. */
+    private boolean behindSubject;
+
+    /**
+     * Stands the widget behind a depth photo's subject: its box can be most of the screen, so a
+     * face may grow past a card's limit. Set before {@link #bind}.
+     */
+    public final void setBehindSubject(boolean behind) {
+        behindSubject = behind;
+    }
+
+    /** True while the widget stands behind a depth photo's subject. */
+    protected final boolean behindSubject() {
+        return behindSubject;
+    }
+
     /** The cells the widget spans on its grid, from its record. */
     public final void setCells(int columns, int rows) {
         if (columns == cellColumns && rows == cellRows) return;

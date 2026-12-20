@@ -118,23 +118,26 @@ public class LayeredGlassFrameTest {
     }
 
     @Test
-    public void withTheClockOnHomePageOneWantsAComposedFrameForTheMinute() {
-        int stamp = WallpaperClockPolicy.stamp(true, 120_000L);
+    public void withAWidgetBehindHomePageOneWantsAComposedFrameForItsPicture() {
+        int stamp = LayeredGlassFrame.behindStamp(true, 3);
         long key = LayeredGlassFrame.keyFor(restAt(0f, true), true, stamp);
         assertNotEquals(FLAT, key);
-        assertTrue(LayeredGlassFrame.hasClock(key));
-        assertEquals(stamp, LayeredGlassFrame.clockStamp(key));
+        assertTrue(LayeredGlassFrame.hasBehind(key));
+        assertEquals(stamp, LayeredGlassFrame.behindStamp(key));
         assertEquals(0, LayeredGlassFrame.subjectX(key));
-        // Animations off: no layer moves, but the clock is still drawn into the frame.
+        // Animations off: no layer moves, but the widget is still drawn into the frame.
         assertEquals(key, LayeredGlassFrame.keyFor(restAt(540f, true), false, stamp));
-        // The clock off is exactly the key without it.
+        // Nothing behind is exactly the key without it.
         assertEquals(LayeredGlassFrame.keyFor(restAt(540f, true), true),
-            LayeredGlassFrame.keyFor(restAt(540f, true), true, 0));
-        assertFalse(LayeredGlassFrame.hasClock(LayeredGlassFrame.keyFor(restAt(540f, true), true)));
+            LayeredGlassFrame.keyFor(restAt(540f, true), true, LayeredGlassFrame.behindStamp(false, 3)));
+        assertFalse(LayeredGlassFrame.hasBehind(LayeredGlassFrame.keyFor(restAt(540f, true), true)));
+        // The first picture of all (counted from 0) still marks the key.
+        assertTrue(LayeredGlassFrame.hasBehind(LayeredGlassFrame.keyFor(restAt(0f, true), true,
+            LayeredGlassFrame.behindStamp(true, 0x8000))));
     }
 
     @Test
-    public void theClockAndTheOffsetsShareTheKeyWithoutTouching() {
+    public void theWidgetAndTheOffsetsShareTheKeyWithoutTouching() {
         float[] offsets = new float[LayeredPhotoLayers.OUT_SIZE];
         LayeredPhotoLayers.writeRest(offsets);
         offsets[LayeredPhotoLayers.OUT_BACKGROUND_X] = -2047f;
@@ -147,19 +150,25 @@ public class LayeredGlassFrameTest {
         assertEquals(2047, LayeredGlassFrame.backgroundY(key));
         assertEquals(-2047, LayeredGlassFrame.subjectX(key));
         assertEquals(-1, LayeredGlassFrame.subjectY(key));
-        assertEquals(stamp, LayeredGlassFrame.clockStamp(key));
+        assertEquals(stamp, LayeredGlassFrame.behindStamp(key));
     }
 
     @Test
-    public void aNewMinuteIsARecutWhileTheOldMinuteIsServedAndNothingIsCutWhileTheRowMoves() {
-        long nine = LayeredGlassFrame.keyFor(restAt(0f, true), true,
-            WallpaperClockPolicy.stamp(true, 9 * 60_000L));
-        long ten = LayeredGlassFrame.keyFor(restAt(0f, true), true,
-            WallpaperClockPolicy.stamp(true, 10 * 60_000L));
+    public void aNewPictureIsARecutWhileTheOldIsServedAndNothingIsCutWhileTheRowMoves() {
+        long nine = LayeredGlassFrame.keyFor(restAt(0f, true), true, LayeredGlassFrame.behindStamp(true, 9));
+        long ten = LayeredGlassFrame.keyFor(restAt(0f, true), true, LayeredGlassFrame.behindStamp(true, 10));
         assertTrue(LayeredGlassFrame.isStale(nine, ten));
         assertEquals(SERVE_COMPOSED | RECUT, LayeredGlassFrame.decide(ten, false, true, nine, true, false));
         assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, true, true, nine, true, false));
         assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, false, true, ten, true, false));
+    }
+
+    @Test
+    public void aNewPictureWaitsForTheMinuteToTurnAndASecondMore() {
+        assertEquals(60_000L - 5_000L + LayeredGlassFrame.BEHIND_SLACK_MS,
+            LayeredGlassFrame.msToNextBehindRecut(10 * 60_000L + 5_000L));
+        assertEquals("on the minute: the next one", 60_000L + LayeredGlassFrame.BEHIND_SLACK_MS,
+            LayeredGlassFrame.msToNextBehindRecut(10 * 60_000L));
     }
 
     @Test

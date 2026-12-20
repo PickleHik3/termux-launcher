@@ -26,8 +26,9 @@ import com.termux.R;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.surfaces.EditSurfaceLook;
-import com.termux.app.wall.WallpaperClockPolicy;
 import com.termux.app.things.Selection;
+import com.termux.app.things.AddItem;
+import com.termux.app.things.AddTarget;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
 import com.termux.app.things.ThingIds;
@@ -49,15 +50,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Depth effects and the wallpaper clock in edit mode: the Wallpaper card's switch row
+ * Depth effects and the widget behind the subject in edit mode: the Wallpaper card's switch row
  * ({@link DepthEffectsRow}, handed over through {@link EditWallpaper#setDepthRow}), the make it
  * starts (download gate, six steps, failure and Try again, all in the row), and two things:
  * {@link ThingIds#DEPTH} (its card; while it is selected the subject is outlined on the live
  * screen and a tap on the picture puts something in front or takes it out) and
- * {@link ThingIds#CLOCK} (the clock drawn on the wallpaper: a ring, height by drag, its card).
+ * {@link ThingIds#BEHIND} (the widget behind the subject, kept by {@link BehindEdit}: a ring, a
+ * hand that moves and sizes it, its card, and what the Add sheet hands it).
  *
  * <p>Nothing is written while edit mode is open: each change is a {@link DepthDraft} step in the
- * wallpaper's Undo domain and previews on the live screen (the made layers, the clock, tilt, the
+ * wallpaper's Undo domain and previews on the live screen (the made layers, the widget behind, tilt, the
  * subject's outline). On Done the wallpaper takes the draft as a {@link LayersWrite}
  * ({@link #doneWrite}) and runs it in its own commit job, right after the photo is set or kept;
  * the outcome then reaches {@link #committed} only to end the preview. Back and Revert put the
@@ -67,7 +69,7 @@ import java.util.concurrent.Executors;
  * the live screen shows ({@link #shown}): a draft for another photo shows nothing, and its write
  * runs only when Done set the draft's photo, or kept the committed picture it was made for.</p>
  */
-public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWatcher,
+public final class DepthEffects implements ThingProvider, AddTarget, EditWallpaper.PhotoWatcher,
     EditWallpaper.DoneParticipant {
 
     private static final String LOG_TAG = "DepthEffects";
@@ -79,7 +81,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     public interface Host {
         @Nullable WallpaperBackdropView backdrop();
 
-        /** The active Layered photo's pictures and clock; null while there is none. */
+        /** The active Layered photo's pictures and widget behind; null while there is none. */
         @Nullable LayeredPhotoWallpaper layered();
 
         @Nullable SharedPreferences prefs();
@@ -95,7 +97,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
         /**
          * The bottom, in screen pixels, of the bars over the top of the screen (the system's
-         * status bar and the launcher's own bar when it sits at the top): the clock is not
+         * status bar and the launcher's own bar when it sits at the top): the widget behind is not
          * dragged above it. 0 when nothing covers the top.
          */
         default int topBarsBottomOnScreen() {
@@ -112,6 +114,30 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
         /** Edit mode's rows, which the Depth cards and the Wallpaper card's row are built from. */
         @NonNull CardRows rows();
+
+        /** Opens the Add sheet aimed at {@code thingId}: its owner takes what is picked first. */
+        void openAddAimedAt(@NonNull String thingId);
+
+        /** Opens the Add sheet to replace {@code thingId}. */
+        void openAddReplacing(@NonNull String thingId);
+
+        /** What stands behind the subject that lives with the activity; null before it exists. */
+        @Nullable
+        default com.termux.app.launcher.widget.DepthWidgetHost depthWidgets() {
+            return null;
+        }
+
+        /** Home's own widgets: their data, style and settings; null while Home has none. */
+        @Nullable
+        default com.termux.app.launcher.widget.builtin.BuiltinWidgetHost builtins() {
+            return null;
+        }
+
+        /** Home's grid as laid out now, for a new widget's size; null while Home has none. */
+        @Nullable
+        default com.termux.app.launcher.widget.WidgetGridMetrics gridMetrics() {
+            return null;
+        }
     }
 
     /** What the maker says about one make. */
@@ -258,7 +284,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @NonNull private final DepthDraft.Steps mSteps;
     @NonNull private final DepthEffectsRow mRow;
     @NonNull private final DepthCards.Depth mDepthCard;
-    @NonNull private final DepthCards.Clock mClockCard;
+    @NonNull private final BehindEdit mBehind;
     @NonNull private final MakerListener mMakerListener = this::onMake;
     private final int mTouchSlop;
 
@@ -303,7 +329,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     // Selection and gestures.
     private boolean mDepthSelected;
-    private boolean mClockSelected;
     @Nullable private Thing mMoving;
     private float mDownX, mDownY;
     private boolean mTravelled;
@@ -315,22 +340,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private boolean mPicking;
     /** A press on the picture is down while choosing by tapping. */
     private boolean mChooseDown;
-    /** What a hand on the clock is doing: nothing, moving it, pulling its corner, or pinching it. */
-    private int mClockHand = HAND_NONE;
-    static final int HAND_NONE = 0;
-    static final int HAND_MOVE = 1;
-    static final int HAND_CORNER = 2;
-    static final int HAND_SCALE = 3;
-    /** Where the clock's box and its home view stood on screen as the hand began, and the clock then. */
-    @NonNull private final android.graphics.RectF mHandBox = new android.graphics.RectF();
-    @NonNull private final android.graphics.RectF mHandHome = new android.graphics.RectF();
-    @Nullable private WallpaperClock mHandClock;
-    /** The highest the clock's top may go on screen while a hand moves it: under the bars. */
-    private float mHandFloor;
-    @NonNull private final float[] mHandOut = new float[WallpaperClockPolicy.PLACE_SIZE_OUT];
-    @NonNull private final float[] mBoxes = new float[WallpaperClockPolicy.OUT_SIZE];
-    @NonNull private final android.graphics.RectF mRingOnScreen = new android.graphics.RectF();
-    @NonNull private final float[] mVertex = new float[2];
     /** The subject photo's taps could not be read (its objects were never found): tapping is off. */
     private boolean mTapsUnavailable;
     /** What the row and the card last showed. */
@@ -456,7 +465,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             }
         });
         mDepthCard = new DepthCards.Depth(this);
-        mClockCard = new DepthCards.Clock(this);
+        mBehind = new BehindEdit(mApp, new BehindEdit.Owner() {
+            @Nullable @Override public DepthDraft.Values values() { return mDraft.now(); }
+            @Override public boolean live(@Nullable DepthDraft.Values values) { return DepthEffects.this.live(values); }
+            @Override public void change(@NonNull DepthDraft.Values next) { DepthEffects.this.change(next); }
+            @Override public void preview(@NonNull DepthDraft.Values next) { mDraft.preview(next); }
+            @Override public void settle() { mDraft.settle(mSteps); }
+            @Override public void cancelDrag() { mDraft.cancelDrag(); }
+            @NonNull @Override public Host host() { return mHost; }
+        });
         wallpaper.setDepthRow(mRow);
         wallpaper.setPhotoWatcher(this);
         wallpaper.addDoneParticipant(this);
@@ -519,25 +536,25 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         renderRow();
     }
 
-    /** The Clock card's ‹: up to the Depth card. */
-    @MainThread
-    void upFromClock() {
-        mHost.select(ThingIds.DEPTH);
-    }
-
     /** The card's ‹: up to the Wallpaper card. */
     @MainThread
     void up() {
         mHost.select(ThingIds.WALLPAPER);
     }
 
-    /** "Clock ›": the Clock card, the clock turned on first when it is off. */
+    /** "Behind the subject ›": the widget's card, or the Add sheet's widgets when nothing stands there. */
     @MainThread
-    void openClock() {
+    void openBehind() {
         DepthDraft.Values now = turnOnIfMade();
         if (now == null || !live(now)) return;
-        if (!now.look.clock.on) change(now.withClock(now.look.clock.withOn(true)));
-        mHost.select(ThingIds.CLOCK);
+        mBehind.open();
+    }
+
+    /** What stands behind the subject, by name, for the Depth card's row. */
+    @NonNull
+    String behindLabel() {
+        DepthDraft.Values now = mDraft.now();
+        return mBehind.label(now == null ? null : now.look.behind);
     }
 
     /**
@@ -630,50 +647,27 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return true;
     }
 
-    /** The selected clock's ring's corner radius, dp. */
-    static final float CLOCK_RING_RADIUS_DP = 12f;
-
     /** The handle a press on the picture takes while choosing: wins over anything standing on it. */
     static final String CHOOSE_HANDLE = "choose";
-    /** The selected clock's resize corner, its bracket. */
-    static final String CORNER_HANDLE = "corner";
 
     @Nullable
     @Override
     public Handle handleAt(float x, float y, @NonNull Selection selection) {
-        if (mClockSelected && cornerAt(x, y)) return new Handle(ThingIds.CLOCK, CORNER_HANDLE);
+        if (mBehind.cornerAt(x, y)) return new Handle(ThingIds.BEHIND, BehindEdit.CORNER_HANDLE);
         // Only while Choose front is open and taps can choose: elsewhere presses are what stands on it.
         if (!mPicking || !mDepthSelected || !(mTapSession != null || mTapsLoading) || !live(mDraft.now())) {
             return null;
         }
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (backdrop == null || !backdrop.frameAt(x, y, mPoint)) return null;
-        // The clock stays the clock's: a press on it is not a tap on the subject.
-        if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return null;
+        // The widget behind stays the widget's: a press on it is not a tap on the subject.
+        if (mBehind.contains(x, y)) return null;
         return new Handle(ThingIds.DEPTH, CHOOSE_HANDLE);
-    }
-
-    /** Whether ({@code x}, {@code y}) is on the selected clock's resize bracket, as it is drawn. */
-    private boolean cornerAt(float x, float y) {
-        WallpaperBackdropView backdrop = mHost.backdrop();
-        if (backdrop == null || !live(mDraft.now()) || !backdrop.clockBracketOnScreen(mRingOnScreen, mVertex)) {
-            return false;
-        }
-        float scale = mHost.miniatureScale();
-        float hit = com.termux.app.things.ResizeBracket.HIT_DP
-            * backdrop.getResources().getDisplayMetrics().density / (scale > 0f ? scale : 1f);
-        return com.termux.app.things.ResizeBracket.hits(mRingOnScreen, mVertex[0], mVertex[1],
-            hit, backdrop.clockBracketRtl(), x, y);
     }
 
     @Override
     public boolean beginSize(@NonNull Handle handle, float x, float y) {
-        if (CORNER_HANDLE.equals(handle.handle)) {
-            if (!beginHand(HAND_CORNER)) return false;
-            mDownX = x;
-            mDownY = y;
-            return true;
-        }
+        if (BehindEdit.CORNER_HANDLE.equals(handle.handle)) return mBehind.begin(BehindEdit.HAND_CORNER, x, y);
         if (!CHOOSE_HANDLE.equals(handle.handle)) return false;
         mChooseDown = true;
         mDownX = x;
@@ -684,8 +678,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @Override
     public void size(float x, float y) {
-        if (mClockHand == HAND_CORNER) {
-            pullCorner(x - mDownX, y - mDownY);
+        if (mBehind.hand() == BehindEdit.HAND_CORNER) {
+            mBehind.moveTo(x, y);
             return;
         }
         if (Math.abs(x - mDownX) > mTouchSlop || Math.abs(y - mDownY) > mTouchSlop) mTravelled = true;
@@ -693,8 +687,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @Override
     public void endSize(boolean canceled) {
-        if (mClockHand == HAND_CORNER) {
-            endHand(canceled);
+        if (mBehind.hand() == BehindEdit.HAND_CORNER) {
+            mBehind.end(canceled);
             return;
         }
         boolean down = mChooseDown;
@@ -705,98 +699,30 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @Override
     public boolean beginScale(@NonNull Thing thing) {
-        if (!ThingIds.CLOCK.equals(thing.id)) return false;
+        if (!ThingIds.BEHIND.equals(thing.id)) return false;
         // A move under way hands over: what it did stays in the draft, and settles with the scale.
-        boolean moving = mClockHand == HAND_MOVE;
+        boolean moving = mBehind.hand() == BehindEdit.HAND_MOVE;
         mMoving = null;
-        if (moving) mClockHand = HAND_NONE;
-        if (beginHand(HAND_SCALE)) return true;
+        mBehind.handOver();
+        if (mBehind.begin(BehindEdit.HAND_SCALE, 0f, 0f)) return true;
         if (moving) mDraft.cancelDrag();
         return false;
     }
 
     @Override
     public void scale(float factor) {
-        if (mClockHand != HAND_SCALE || Float.isNaN(factor) || factor <= 0f) return;
-        WallpaperClock start = mHandClock;
-        if (start == null) return;
-        float width = WallpaperClockPolicy.heldWidth(mHandBox.width() * factor, mHandHome.width());
-        float group = WallpaperClockPolicy.groupHeight(width, start.date);
-        placeHand(mHandBox.centerX() - width / 2f, mHandBox.centerY() - group / 2f, width, false, true);
+        mBehind.scale(factor);
     }
 
     @Override
     public void endScale(boolean canceled) {
-        if (mClockHand == HAND_SCALE) endHand(canceled);
+        if (mBehind.hand() == BehindEdit.HAND_SCALE) mBehind.end(canceled);
     }
 
-    // ---- The clock under a hand ---------------------------------------------------------------
-
-    /**
-     * A hand on the clock begins ({@code hand}): its box and home view on screen are taken from
-     * the draft, as the policy places it, so a hand that takes over from another starts where the
-     * clock is drawn. False with no live draft or no clock placed.
-     */
-    private boolean beginHand(int hand) {
-        DepthDraft.Values now = mDraft.now();
-        WallpaperBackdropView backdrop = mHost.backdrop();
-        if (now == null || !live(now) || backdrop == null || !backdrop.clockHomeOnScreen(mHandHome)) return false;
-        WallpaperClock c = now.look.clock;
-        WallpaperClockPolicy.boxesInto(mHandHome.left, mHandHome.top, mHandHome.right, mHandHome.bottom,
-            c.size, c.across, c.height, c.date, mBoxes);
-        mHandBox.set(mBoxes[WallpaperClockPolicy.CLOCK_LEFT], mBoxes[WallpaperClockPolicy.CLOCK_TOP],
-            mBoxes[WallpaperClockPolicy.CLOCK_RIGHT], mBoxes[WallpaperClockPolicy.CLOCK_TOP]
-                + WallpaperClockPolicy.groupHeight(mBoxes[WallpaperClockPolicy.CLOCK_RIGHT]
-                    - mBoxes[WallpaperClockPolicy.CLOCK_LEFT], c.date));
-        if (mHandBox.width() <= 0f) return false;
-        // The clock stops under the bars at the top of the screen, where it can still be held.
-        mHandFloor = mHost.topBarsBottomOnScreen();
-        Logger.logDebug(LOG_TAG, "Clock hand " + hand + ": box " + mHandBox.toShortString() + ", home "
-            + mHandHome.toShortString() + ", bars " + mHandFloor);
-        mHandClock = c;
-        mClockHand = hand;
-        return true;
-    }
-
-    /** The corner pulled by ({@code dx}, {@code dy}): the clock grows or shrinks from its far top corner. */
-    private void pullCorner(float dx, float dy) {
-        WallpaperClock start = mHandClock;
-        WallpaperBackdropView backdrop = mHost.backdrop();
-        if (start == null || backdrop == null) return;
-        boolean rtl = backdrop.clockBracketRtl();
-        float width = WallpaperClockPolicy.heldWidth(
-            WallpaperClockPolicy.pulledWidth(mHandBox.width(), mHandBox.height(), dx, dy, rtl), mHandHome.width());
-        placeHand(rtl ? mHandBox.right - width : mHandBox.left, mHandBox.top, width, false, true);
-    }
-
-    /**
-     * Previews the clock with its box's top left at ({@code left}, {@code top}) on screen and
-     * {@code width} wide, held inside its home view and under the bars; the size kept as it began
-     * unless {@code resized}, and the middle snapped when {@code snap}.
-     */
-    private void placeHand(float left, float top, float width, boolean snap, boolean resized) {
-        WallpaperClock start = mHandClock;
-        DepthDraft.Values now = mDraft.now();
-        if (start == null || now == null) return;
-        WallpaperClockPolicy.placeBoxInto(mHandHome.left, mHandHome.top, mHandHome.right, mHandHome.bottom,
-            left, top, width, start.date, mHandFloor, snap, mHandOut);
-        float size = resized ? mHandOut[WallpaperClockPolicy.PLACE_SIZE] : start.size;
-        mDraft.preview(now.withClock(now.look.clock.withBox(size, mHandOut[WallpaperClockPolicy.PLACE_ACROSS],
-            mHandOut[WallpaperClockPolicy.PLACE_HEIGHT])));
-    }
-
-    /** The hand let go: one step for what it did, or put back when {@code canceled}. */
-    private void endHand(boolean canceled) {
-        mClockHand = HAND_NONE;
-        mHandClock = null;
-        if (canceled) mDraft.cancelDrag();
-        else mDraft.settle(mSteps);
-    }
-
-    /** What a hand on the clock is doing now, for tests. */
+    /** What a hand on the widget behind is doing now, for tests. */
     @VisibleForTesting
-    int clockHand() {
-        return mClockHand;
+    int behindHand() {
+        return mBehind.hand();
     }
 
     /**
@@ -889,7 +815,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         updateScreen();
         renderRow();
         mDepthCard.refresh();
-        mClockCard.refresh();
+        mBehind.card.refresh();
         notifyChanged();
     }
 
@@ -1036,7 +962,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (!live(mDraft.now())) return null;
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (backdrop == null) return null;
-        if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return clockThing();
+        if (mBehind.contains(x, y)) return mBehind.thing();
         // The picture is Depth effects' only while choosing, through handleAt: elsewhere a tap there
         // is the screen's, so a tap meant to leave never runs the model.
         return null;
@@ -1049,10 +975,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         // The Depth card opens before anything is made: to make it, to watch it, to try again.
         if (live(now) || mHasPhoto || mMaking) out.add(depthThing());
         if (!live(now)) return;
-        // Listed whenever the draft draws a clock, not only while its box is known: a face, size or
-        // colour change rebuilds the drawing, and edit mode reads a thing gone from the list as
-        // removed and drops its card. The box itself is asked for when needed, and may be null.
-        if (now.look.clock.on) out.add(clockThing());
+        // Listed whenever the draft stands a widget, not only while its box is known: a settings
+        // change records it again, and edit mode reads a thing gone from the list as removed and
+        // drops its card. The box itself is asked for when needed, and may be null.
+        Thing behind = mBehind.thing();
+        if (behind != null) out.add(behind);
     }
 
     @NonNull
@@ -1067,32 +994,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             });
     }
 
-    @NonNull
-    private Thing clockThing() {
-        // Under Depth effects: the bar's path reads Wallpaper › Depth effects › Clock, as Back goes.
-        return new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.DEPTH,
-            mApp.getString(R.string.wallpaper_clock), () -> {
-                WallpaperBackdropView backdrop = mHost.backdrop();
-                Rect box = new Rect();
-                if (backdrop == null || !backdrop.clockBoxOnScreen(box)) return null;
-                return new Thing.Box(box.left, box.top, box.right, box.bottom);
-            });
-    }
-
     @Override
     public void selectionChanged(@NonNull Selection selection) {
         boolean depth = selection.contains(ThingIds.DEPTH);
-        boolean clock = selection.contains(ThingIds.CLOCK);
-        if (clock != mClockSelected) {
-            mClockSelected = clock;
-            WallpaperBackdropView backdrop = mHost.backdrop();
-            if (backdrop != null) {
-                // Ringed with its resize bracket at the corner, as the Dock's selected item is.
-                float radius = backdrop.getResources().getDisplayMetrics().density * CLOCK_RING_RADIUS_DP;
-                backdrop.setClockRing(clock ? EditSurfaceLook.ring(backdrop.getContext(), true, radius) : null,
-                    radius, clock ? EditSurfaceLook.accent(backdrop.getContext()) : 0);
-            }
-        }
+        mBehind.selectionChanged(selection.contains(ThingIds.BEHIND));
         if (depth != mDepthSelected) {
             mDepthSelected = depth;
             if (!depth && mPicking) endPicking();
@@ -1112,9 +1017,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDownX = x;
         mDownY = y;
         mTravelled = false;
-        if (ThingIds.CLOCK.equals(thing.id)) {
+        if (ThingIds.BEHIND.equals(thing.id)) {
             // Moved anywhere on its home view, held under the bars at the top.
-            if (!beginHand(HAND_MOVE)) {
+            if (!mBehind.begin(BehindEdit.HAND_MOVE, x, y)) {
                 mMoving = null;
                 return false;
             }
@@ -1128,8 +1033,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         Thing thing = mMoving;
         if (thing == null) return;
         if (Math.abs(x - mDownX) > mTouchSlop || Math.abs(y - mDownY) > mTouchSlop) mTravelled = true;
-        if (!ThingIds.CLOCK.equals(thing.id) || mClockHand != HAND_MOVE) return;
-        placeHand(mHandBox.left + x - mDownX, mHandBox.top + y - mDownY, mHandBox.width(), true, false);
+        if (!ThingIds.BEHIND.equals(thing.id) || mBehind.hand() != BehindEdit.HAND_MOVE) return;
+        mBehind.moveTo(x, y);
     }
 
     @Override
@@ -1137,14 +1042,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         Thing thing = mMoving;
         mMoving = null;
         if (thing == null) return;
-        if (ThingIds.CLOCK.equals(thing.id) && mClockHand == HAND_MOVE) endHand(canceled);
+        if (ThingIds.BEHIND.equals(thing.id) && mBehind.hand() == BehindEdit.HAND_MOVE) mBehind.end(canceled);
     }
 
     @Nullable
     @Override
     public String backTo(@NonNull Thing thing) {
         if (ThingIds.DEPTH.equals(thing.id)) return ThingIds.WALLPAPER;
-        if (ThingIds.CLOCK.equals(thing.id)) return ThingIds.DEPTH;
+        if (ThingIds.BEHIND.equals(thing.id)) return ThingIds.DEPTH;
         return null;
     }
 
@@ -1152,8 +1057,31 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Override
     public ThingCard card(@NonNull Thing thing) {
         if (ThingIds.DEPTH.equals(thing.id)) return mDepthCard;
-        if (ThingIds.CLOCK.equals(thing.id)) return mClockCard;
+        if (ThingIds.BEHIND.equals(thing.id)) return mBehind.card;
         return null;
+    }
+
+    // ---- AddTarget: the Add sheet, aimed at what stands behind -------------------------------
+
+    @Override
+    public boolean canPlace(@NonNull AddItem item, @Nullable String replacing) {
+        return mBehind.canPlace(item, replacing);
+    }
+
+    @Nullable
+    @Override
+    public String place(@NonNull AddItem item, @Nullable String replacing) {
+        return mBehind.place(item, replacing);
+    }
+
+    @Override
+    public boolean handedOn() {
+        return mBehind.handedOn();
+    }
+
+    @Override
+    public void sheetClosed() {
+        mBehind.sheetClosed();
     }
 
     @Override
@@ -1252,10 +1180,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             File kept = resume == null ? null : mWallpaper.keptOriginal();
             boolean ours = kept != null && resume.equals(mMaker.saved(kept, resume));
             LayeredStore.Choices left = resume == null || !ours ? null : choicesOf(resume);
-            // A make the person left comes back with its clock placed as one taken up at once is.
+            // A make the person left comes back with its widget placed as one taken up at once is.
             final LayeredStore.Choices resumed = left;
             final DepthLook resumedLook = left != null && left.made && placement != null
-                ? firstClockPlaced(resume, look, placement) : look;
+                ? firstBehindPlaced(resume, look, placement) : look;
             // A parked visit is this one's only when it opened on the same Layered photo.
             final DepthDraft.Carried carried = parked != null && !active.isEmpty()
                 && parked.draft.saved().id.equals(active)
@@ -1342,15 +1270,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mChooseDown = false;
         mShown = null;
         mMoving = null;
-        mClockHand = HAND_NONE;
-        mHandClock = null;
+        // App widgets an edit added and never kept go; the one the draft holds stays until the
+        // next start, behind a Done still writing it.
+        com.termux.app.launcher.widget.DepthWidgetHost depth = mHost.depthWidgets();
+        DepthDraft.Values last = mDraft.now();
+        if (depth != null) {
+            depth.keepOnly(DepthLookStore.read(mHost.prefs()).behind, last == null ? null : last.look.behind);
+        }
+        mBehind.close();
         endVisitPreview();
         applyOutline();
-        if (mClockSelected) {
-            mClockSelected = false;
-            WallpaperBackdropView backdrop = mHost.backdrop();
-            if (backdrop != null) backdrop.setClockRing(null);
-        }
         renderRow();
     }
 
@@ -1570,7 +1499,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     || (!source.identity.isEmpty() && source.identity.equals(mWallpaper.keptIdentity())));
                 final LayeredStore.Choices choices = choicesOf(id);
                 final DepthLook placed = same && choices != null && placement != null
-                    ? firstClockPlaced(id, look, placement) : look;
+                    ? firstBehindPlaced(id, look, placement) : look;
                 mMain.post(() -> adopt(visit, request, id, same ? choices : null, placed, same));
             });
         }
@@ -1609,23 +1538,25 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     /**
-     * The look with a clock the user never set placed where the subject of Layered photo {@code id}
-     * hides it least; a clock the user set stays where it is, on every photo. Worker.
+     * The look with the first Clock, which the user never moved, placed where the subject of
+     * Layered photo {@code id} hides it least; a widget the user set stays where it is, on every
+     * photo. Worker.
      */
     @WorkerThread
     @NonNull
-    private DepthLook firstClockPlaced(@NonNull String id, @NonNull DepthLook look,
-                                       @NonNull LayeredPhotoPictures.Placement placement) {
-        WallpaperClock c = look.clock;
-        if (!c.equals(WallpaperClock.FIRST)) return look;
+    private DepthLook firstBehindPlaced(@NonNull String id, @NonNull DepthLook look,
+                                        @NonNull LayeredPhotoPictures.Placement placement) {
+        BehindWidget widget = look.behind;
+        if (widget == null || !widget.equals(DepthLook.FIRST_CLOCK)) return look;
         File dir;
         try {
             dir = LayeredStore.dir(mApp, id);
         } catch (IllegalArgumentException e) {
             return look;
         }
-        float height = WallpaperClockScene.leastHiddenHeight(dir, placement, c);
-        return height == c.height ? look : look.withClock(c.withPlace(c.across, height));
+        float height = BehindScene.leastHiddenHeight(dir, placement, widget);
+        return height == widget.height ? look
+            : look.withBehind(widget.withBox(widget.across, height, widget.width, widget.shape));
     }
 
     @Nullable
@@ -1690,12 +1621,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         renderRow();
         mDepthCard.refresh();
-        mClockCard.refresh();
+        mBehind.card.refresh();
         notifyChanged();
     }
 
     /**
-     * Puts on the live screen what the draft says: the made layers (or the plain photo), the clock,
+     * Puts on the live screen what the draft says: the made layers (or the plain photo), the widget behind,
      * tilt, and the subject's outline. A Layered photo the phone has but this draft is not for (a
      * photo was tried over it) is not drawn either; the layers load again only when the preview's
      * photo changes.
@@ -1720,24 +1651,23 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         layered.setPreview(id, tilt, now.look.strength);
         if (changed) mHost.syncLayered();
         pushHeldFront();
-        applyClock();
+        applyBehind();
         applyOutline();
     }
 
-    /** The previewed photo's pictures landed: its clock and the line round its subject can go on. */
+    /** The previewed photo's pictures landed: its widget behind and the line round its subject can go on. */
     @MainThread
     private void previewLoaded() {
-        applyClock();
+        applyBehind();
         applyOutline();
     }
 
-    /** The clock the draft shows on the live screen, built over the previewed photo's own place for it. */
-    private void applyClock() {
+    /** The widget the draft stands behind the subject on the live screen. */
+    private void applyBehind() {
         DepthDraft.Values now = mDraft.now();
         LayeredPhotoWallpaper layered = mHost.layered();
         if (now == null || layered == null || !layered.previewing()) return;
-        WallpaperClockScene base = layered.clockBase();
-        layered.setClockPreview(base != null && live(now) && now.look.clock.on ? base.withClock(now.look.clock) : null);
+        layered.setBehindPreview(live(now) ? now.look.behind : null);
     }
 
     /** Back or Revert, or the write is over: the live screen as the phone has it. */
@@ -1751,7 +1681,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mPreviewId = null;
         layered.setPreviewLoaded(null);
         layered.setPreview(null, false);
-        layered.setClockPreview(null);
         if (sync) mHost.syncLayered();
     }
 

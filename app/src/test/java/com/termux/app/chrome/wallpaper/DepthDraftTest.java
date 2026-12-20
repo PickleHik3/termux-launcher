@@ -120,14 +120,14 @@ public class DepthDraftTest {
     @Test public void aDragIsOneStepWhenLetGo() {
         DepthDraft.Values saved = saved();
         mDraft.open(saved);
-        WallpaperClock c = saved.look.clock;
+        BehindWidget w = saved.look.behind;
         for (float height : new float[] {0.3f, 0.4f, 0.5f}) {
-            mDraft.preview(mDraft.now().withClock(c.withPlace(c.across, height)));
+            mDraft.preview(mDraft.now().withBehind(w.withBox(w.across, height, w.width, w.shape)));
         }
         assertEquals(0, mJournal.size());
         mDraft.settle(mSteps);
         assertEquals(1, mJournal.size());
-        assertEquals(0.5f, mDraft.now().look.clock.height, 0f);
+        assertEquals(0.5f, mDraft.now().look.behind.height, 0f);
         assertTrue(mJournal.undo());
         assertEquals(saved, mDraft.now());
     }
@@ -194,7 +194,7 @@ public class DepthDraftTest {
         assertNotEquals(saved.hashCode(), stronger.hashCode());
         assertEquals(stronger, saved.withStrength(0.8f));
         assertEquals("kept by a tilt change", 0.8f, stronger.withTilt(false).look.strength, 0f);
-        assertEquals("by the clock", 0.8f, stronger.withClock(stronger.look.clock.withSize(0.9f)).look.strength, 0f);
+        assertEquals("by the widget behind", 0.8f, stronger.withBehind(null).look.strength, 0f);
         assertEquals("by the level", 0.8f, stronger.withLevel(0.3f).look.strength, 0f);
         assertEquals("by the lock", 0.8f, stronger.withLock(false).look.strength, 0f);
         assertEquals("by the switch", 0.8f, stronger.withOn(false).look.strength, 0f);

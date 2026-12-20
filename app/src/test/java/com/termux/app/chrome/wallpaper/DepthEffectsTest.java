@@ -28,9 +28,9 @@ import com.termux.ai.LayeredTapping;
 import com.termux.ai.LayeredTaps;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.journal.EditJournal;
-import com.termux.app.wall.WallpaperClockPolicy;
 import com.termux.app.things.ThingProvider;
 import com.termux.app.things.Selection;
+import com.termux.app.things.AddItem;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingIds;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -54,7 +54,7 @@ import java.util.List;
 /**
  * Depth effects in edit mode over a fake wallpaper engine, a fake maker and the real Layered photo
  * module: what a make previews, which photo a draft is for, the switch against a queued
- * completion, the saved level, the saved-off clock and the line round the subject.
+ * completion, the saved level, the widget behind and the line round the subject.
  */
 @RunWith(RobolectricTestRunner.class)
 public class DepthEffectsTest {
@@ -226,6 +226,14 @@ public class DepthEffectsTest {
                 (id, dir, placement, budget) -> new LayeredPhotoPictures.Load(
                     LayeredPhotoPictures.Status.MADE, pictures(id, placement.frameWidth, placement.frameHeight)),
                 new LayeredPhotoPictureStore(storeBudget));
+            // The stage the activity hands the wallpaper: any widget is a plain view, recorded at once.
+            layered.setBehindStage(new BehindLayer(new android.widget.FrameLayout(app), new BehindLayer.Widgets() {
+                @Override public View viewFor(@NonNull BehindWidget widget, int widthPx, int heightPx) {
+                    return new View(app);
+                }
+
+                @Override public void released(@NonNull BehindWidget widget) { }
+            }));
         }
 
         @Nullable @Override public WallpaperBackdropView backdrop() {
@@ -255,6 +263,10 @@ public class DepthEffectsTest {
         }
 
         @Override public CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
+        /** The things the Add sheet was opened for, and what it replaces, in order. */
+        final List<String> adds = new ArrayList<>();
+        @Override public void openAddAimedAt(@NonNull String thingId) { adds.add("for " + thingId); }
+        @Override public void openAddReplacing(@NonNull String thingId) { adds.add("replacing " + thingId); }
         /** Where the bars at the top of the screen end, px; 0 when nothing covers the top. */
         int bars;
         @Override public int topBarsBottomOnScreen() { return bars; }
@@ -310,8 +322,8 @@ public class DepthEffectsTest {
             new int[] {0, 0, PHOTO_W, PHOTO_H}, new float[] {0f, 0f, PHOTO_W, PHOTO_H});
     }
 
-    /** A made Layered photo {@code id}; the launcher's look wears {@code clock}, with Lock screen on. */
-    private File made(String id, LayeredStore.Front front, float level, WallpaperClock clock)
+    /** A made Layered photo {@code id}; the launcher's look stands {@code behind}, with Lock screen on. */
+    private File made(String id, LayeredStore.Front front, float level, @Nullable BehindWidget behind)
         throws IOException {
         File dir = LayeredStore.dirIn(LayeredStore.rootIn(app.getFilesDir()), id);
         assertTrue(dir.isDirectory() || dir.mkdirs());
@@ -319,7 +331,7 @@ public class DepthEffectsTest {
         // Only a subject front names the model that found it; a depth cut made as one names none.
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(front, front == LayeredStore.Front.SUBJECT ? "m" : "",
             level, false, true, 1L, true, Collections.<LayeredTaps.Tap>emptyList(), 0));
-        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withClock(clock).withLock(true)));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(behind).withLock(true)));
         return dir;
     }
 
@@ -438,7 +450,7 @@ public class DepthEffectsTest {
 
     /** The switch on a tried photo, the make done: the draft is the made photo's. */
     private void makeFor(File tried, String id) throws IOException {
-        made(id, LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made(id, LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         env.kept = tried;
         depth.shown(tried);
         drain();
@@ -462,7 +474,7 @@ public class DepthEffectsTest {
     // ---- Picture report (run with -Preports.renders) ----
 
     /**
-     * The Depth effects row, the Depth card (before a make and once made) and the Clock card, drawn
+     * The Depth effects row, the Depth card (before a make and once made) and the card of the widget behind, drawn
      * as edit mode's sheet holds them, light and dark, into app/build/reports/edit-mode/depth-*.png.
      */
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -499,9 +511,9 @@ public class DepthEffectsTest {
             shoot(activity, "depth-row" + tail, row);
             DepthCards.Depth made = new DepthCards.Depth(depth);
             shoot(activity, "depth-card-made" + tail, made.build(activity, depthThing));
-            Thing clockThing = new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.DEPTH, "Clock", () -> null);
-            View clock = new DepthCards.Clock(depth).build(activity, clockThing);
-            shoot(activity, "depth-clock-card" + tail, clock);
+            Thing behindThing = new Thing(ThingIds.BEHIND, ThingIds.BEHIND, ThingIds.DEPTH, "Clock", () -> null);
+            View behind = depth.card(behindThing).build(activity, behindThing);
+            shoot(activity, "depth-behind-card" + tail, behind);
             close(false);
         }
     }
@@ -541,48 +553,46 @@ public class DepthEffectsTest {
         assertTrue("the made photo previews before Done", host.layered.previewing());
         assertEquals("m1", host.layered.wantedId());
         assertNotNull("its tap placement is its own", host.layered.placement());
-        assertNotNull("its clock is on the screen", host.backdrop.wallpaperClock());
+        assertNotNull("its widget behind is on the screen", host.backdrop.behindScene());
         assertEquals("nothing reached the phone", "", LayeredPhotoWallpaper.activeId(prefs));
 
         depth.leaving(false);
         depth.attach(null);
         drain();
         assertFalse(host.layered.previewing());
-        assertNull("Back takes the clock off", host.backdrop.wallpaperClock());
+        assertNull("Back takes the widget off", host.backdrop.behindScene());
         assertEquals("", host.layered.wantedId());
     }
 
     /**
-     * A face, size or colour change rebuilds the clock's drawing, and for that frame its box is not
-     * known. The clock must stay listed: edit mode reads a thing gone from the list as removed and
-     * drops its card for Home's (the Clock card jumped to Home on pong, 2026-12-10).
+     * A settings change re-records the widget, and for that frame its box may not be known. The
+     * widget must stay listed: edit mode reads a thing gone from the list as removed and drops its
+     * card for Home's (the Clock card jumped to Home on pong, 2026-12-10).
      */
-    @Test public void clockStaysListedWhileItsDrawingIsNotReady() throws IOException {
+    @Test public void theWidgetBehindStaysListedWhileItsDrawingIsNotReady() throws IOException {
         File a = photo("a.jpg");
         open();
         makeFor(a, "m1");
         Rect box = new Rect();
-        assertFalse("the test backdrop is never laid out: no clock box, as in a rebuild",
-            host.backdrop.clockBoxOnScreen(box));
+        assertFalse("the test backdrop is never laid out: no box, as in a rebuild",
+            host.backdrop.behindBoxOnScreen(box));
 
         List<Thing> things = new ArrayList<>();
         depth.things(things);
-        assertTrue("the clock is listed though its box is unknown", hasThing(things, ThingIds.CLOCK));
+        assertTrue("the widget is listed though its box is unknown", hasThing(things, ThingIds.BEHIND));
 
         DepthDraft.Values now = depth.values();
         assertNotNull(now);
-        WallpaperClock c = now.look.clock;
-        depth.change(now.withClock(c.withFace("slab")));
+        BehindWidget w = now.look.behind;
+        depth.change(now.withBehind(w.withSettings(java.util.Collections.singletonMap("face", "slab"))));
         things.clear();
         depth.things(things);
-        assertTrue("a face change keeps it listed", hasThing(things, ThingIds.CLOCK));
+        assertTrue("a settings change keeps it listed", hasThing(things, ThingIds.BEHIND));
 
-        now = depth.values();
-        c = now.look.clock;
-        depth.change(now.withClock(c.withOn(false)));
+        depth.change(depth.values().withBehind(null));
         things.clear();
         depth.things(things);
-        assertFalse("with the clock off there is no clock to select", hasThing(things, ThingIds.CLOCK));
+        assertFalse("with nothing behind there is nothing to select", hasThing(things, ThingIds.BEHIND));
         assertTrue("Depth effects itself stays", hasThing(things, ThingIds.DEPTH));
     }
 
@@ -600,13 +610,13 @@ public class DepthEffectsTest {
         depth.things(things);
         assertFalse("the draft is live for photo A", things.isEmpty());
 
-        // B is picked over A: A's layers and clock are gone; the Depth card offers to make B's (✦).
+        // B is picked over A: A's layers and widget are gone; the Depth card offers to make B's (✦).
         depth.shown(b);
         drain();
         things.clear();
         depth.things(things);
         assertTrue(hasThing(things, ThingIds.DEPTH));
-        assertFalse("no clock for B", hasThing(things, ThingIds.CLOCK));
+        assertFalse("no widget behind for B", hasThing(things, ThingIds.BEHIND));
         assertEquals(DepthRow.Trail.MAKE, depth.row().trail());
         assertFalse("the switch is off for B", rowSwitch().isChecked());
         assertEquals("A's layers are not drawn over B", "", host.layered.wantedId());
@@ -659,7 +669,7 @@ public class DepthEffectsTest {
      * Depth effects off; the switch then takes back the layers made of it, and nothing is made.
      */
     @Test public void aPhotoChosenAgainStaysPlainUntilTheSwitchTakesBackItsSavedLayers() throws IOException {
-        made("old", LayeredStore.Front.DEPTH, 0.4f, WallpaperClock.FIRST);
+        made("old", LayeredStore.Front.DEPTH, 0.4f, DepthLook.FIRST_CLOCK);
         maker.savedByMark.put((byte) 7, "old");
         open();
         File again = photo("again.png", (byte) 7);
@@ -700,7 +710,7 @@ public class DepthEffectsTest {
      * takes the wallpaper's layers back for it.
      */
     @Test public void aRecentCopyOfTheLayeredWallpaperStaysPlainUntilTheSwitch() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         maker.savedByMark.put((byte) 7, "act");
         open();
@@ -723,7 +733,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void savedLayersAreNotTakenBackOverTheCardsStop() throws IOException {
-        made("old", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("old", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         maker.savedByMark.put((byte) 7, "old");
         open();
         // The switch turned on and the card's Stop pressed while the answer is on its way: the
@@ -756,8 +766,8 @@ public class DepthEffectsTest {
 
     /** A new make clears out old Layered photos, never one this visit has had in its draft. */
     @Test public void aNewMakeLeavesWhatTheVisitHoldsInTheStore() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
-        made("old", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
+        made("old", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         maker.savedByMark.put((byte) 7, "old");
         open();
@@ -774,7 +784,7 @@ public class DepthEffectsTest {
 
     /** Among several made of one photo, the wallpaper Home has now is the one asked for first. */
     @Test public void theLookupPrefersTheLayeredPhotoThatIsTheWallpaperNow() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.shown(photo("again.png", (byte) 7));
@@ -784,7 +794,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void doneAfterAPhotoTookItsLayersBackSetsThatLayeredPhoto() throws IOException {
-        made("old", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("old", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         maker.savedByMark.put((byte) 7, "old");
         open();
         File again = photo("again.png", (byte) 7);
@@ -804,7 +814,7 @@ public class DepthEffectsTest {
 
     /** The switch on the wallpaper Home already has takes back its saved layers: no download, no make. */
     @Test public void theSwitchTakesBackSavedLayersOfTheWallpaperHomeHas() throws IOException {
-        made("old", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("old", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         maker.savedByMark.put((byte) 7, "old");
         env.kept = photo("kept.png", (byte) 7);
         open();
@@ -837,7 +847,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void foregroundEditsPreviewAndUndo() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
@@ -880,14 +890,14 @@ public class DepthEffectsTest {
     }
 
     @Test public void depthStepsSurviveARebuildOfTheWindow() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         DepthDraft.Values opened = depth.values();
         depth.change(depth.values().withLevel(0.3f));
         depth.change(depth.values().withTilt(true));
-        WallpaperClock c = depth.values().look.clock;
-        depth.change(depth.values().withClock(c.withPlace(c.across, 0.42f)));
+        BehindWidget c = depth.values().look.behind;
+        depth.change(depth.values().withBehind(c.withBox(c.across, 0.42f, c.width, c.shape)));
         drain();
         assertEquals(3, journal.size());
         DepthDraft.Values edited = depth.values();
@@ -910,7 +920,7 @@ public class DepthEffectsTest {
         assertTrue(rebuilt.undo());
         assertEquals(0.3f, depth2.values().level, 0f);
         assertTrue(depth2.values().look.tilt);
-        assertEquals(c.height, depth2.values().look.clock.height, 0f);
+        assertEquals(c.height, depth2.values().look.behind.height, 0f);
         assertTrue(rebuilt.undo());
         assertFalse(depth2.values().look.tilt);
         assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
@@ -930,7 +940,7 @@ public class DepthEffectsTest {
     }
 
     private DepthDraft.Values openedAndEdited() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         DepthDraft.Values opened = depth.values();
@@ -986,7 +996,7 @@ public class DepthEffectsTest {
         openedAndEdited();
         depth.park();
         close(false);
-        made("other", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("other", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "other").commit();
 
         EditJournal rebuilt = new EditJournal();
@@ -1040,7 +1050,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void subjectTapsUpdateTheDisplayedForegroundAndUndo() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] auto = new byte[8 * 8];
         for (int y = 2; y < 6; y++) for (int x = 2; x < 6; x++) auto[y * 8 + x] = (byte) 255;
@@ -1084,7 +1094,7 @@ public class DepthEffectsTest {
      * card moves the level, and an untouched photo has nothing to start over (review, 2026-12-19).
      */
     @Test public void startOverKeepsADepthCutsLevel() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.3f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.3f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         assertFalse("nothing to start over", depth.canStartOver());
@@ -1099,7 +1109,7 @@ public class DepthEffectsTest {
 
     @Test public void stopWinsOverQueuedCompletion() throws IOException {
         File tried = photo("a.jpg");
-        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         open();
         env.kept = tried;
         depth.shown(tried);
@@ -1123,23 +1133,24 @@ public class DepthEffectsTest {
         assertFalse(host.layered.previewing());
     }
 
-    @Test public void enablingSavedOffClockMakesItSelectable() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.OFF);
+    @Test public void aWidgetPutBehindNothingDrawsLiveAndBackTakesItOff() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, null);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         host.syncLayered();
-        assertNull("saved off: no clock on the phone", host.backdrop.wallpaperClock());
+        assertNull("saved with nothing behind", host.backdrop.behindScene());
 
-        WallpaperClock on = WallpaperClock.FIRST;
-        depth.change(depth.values().withClock(on));
+        depth.change(depth.values().withBehind(DepthLook.FIRST_CLOCK));
         drain();
-        assertNotNull("turning it on draws a live clock", host.backdrop.wallpaperClock());
-        assertNotNull(host.layered.clockBase());
+        assertNotNull("the widget draws at once", host.backdrop.behindScene());
+        List<Thing> things = new ArrayList<>();
+        depth.things(things);
+        assertTrue("and can be selected", hasThing(things, ThingIds.BEHIND));
 
         depth.leaving(false);
         depth.attach(null);
         drain();
-        assertNull("Back takes it off again", host.backdrop.wallpaperClock());
+        assertNull("Back takes it off again", host.backdrop.behindScene());
     }
 
     @Test public void startMakeRunsFilesystemWorkOffMain() throws IOException {
@@ -1230,7 +1241,7 @@ public class DepthEffectsTest {
         // Back while it makes; it finishes, and its notice brings edit mode back.
         close(false);
         drain();
-        made("m9", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("m9", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         DepthEffects.offerResume("m9");
         open();
         assertEquals("no make runs again", 1, maker.starts);
@@ -1249,7 +1260,7 @@ public class DepthEffectsTest {
         startMake("m5");
         close(false);
         drain();
-        made("m5", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("m5", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         DepthEffects.offerResume("m5");
         open();
         assertFalse("the tried photo's make is not this photo's", depth.values().on);
@@ -1269,7 +1280,7 @@ public class DepthEffectsTest {
         // Home's picture was replaced: the folder no longer holds the kept original's bytes.
         env.kept = photo("replaced.jpg", (byte) 8);
         maker.savedByMark.put((byte) 7, "m6");
-        made("m6", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("m6", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         DepthEffects.offerResume("m6");
         open();
         assertFalse("another picture is Home now", depth.values().on);
@@ -1296,17 +1307,11 @@ public class DepthEffectsTest {
         assertEquals("the make reads A, the photo it was asked for", 10, markOf(maker.lastPhoto));
 
         // It finishes: its layers are A's, and not drawn over B.
-        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         maker.fire("m1", LayeredMaker.Phase.DONE);
         drain();
         assertEquals(a, depth.values().photo);
         assertEquals("", host.layered.wantedId());
-    }
-
-    @Test public void theClockHeightIsAShareOfTheHomeView() {
-        WallpaperClockScene scene = new WallpaperClockScene(WallpaperClock.FIRST, 0xFFFFFFFF,
-            new float[] {0f, 100f, 100f, 300f}, 100, 400);
-        assertEquals(200f, scene.homeHeight(), 0f);
     }
 
     // ---- Round 3: the engine's watcher, which photo landed, the front ----
@@ -1329,7 +1334,7 @@ public class DepthEffectsTest {
         // Picked again and made: the draft is for the copy the engine shows.
         wallpaper.show(picked, false, null);
         drain();
-        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         startMake("m1");
         maker.fire("m1", LayeredMaker.Phase.DONE);
         drain();
@@ -1367,7 +1372,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void doneWritesTheCutAndSetsTheLayeredPhoto() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.change(depth.values().withLevel(0.3f).withTilt(true));
@@ -1382,7 +1387,7 @@ public class DepthEffectsTest {
 
     /** The slider is on a subject photo too: it cuts the depth map, and the reset arrow brings the subject back. */
     @Test public void theSliderCutsASubjectPhotoAndResetBringsTheSubjectBack() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
         byte[] down = new byte[8 * 8];
@@ -1419,7 +1424,7 @@ public class DepthEffectsTest {
 
     /** Where the make found the photo's objects, taps choose over a cut with no subject behind it. */
     @Test public void aCutWithNoSubjectBehindItTakesTapsWhereTheObjectsWereFound() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.5f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.5f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         LayeredPlanes.Taps loaded = subjectTaps();
         loaded.autoPlane = null;
@@ -1447,7 +1452,7 @@ public class DepthEffectsTest {
     @Test public void switchingMakeReloadsForeground() throws IOException {
         ArrayDeque<Runnable> tapsQueue = new ArrayDeque<>();
         depth = new DepthEffects(app, host, wallpaper, maker, planes, tapsQueue::add, writes);
-        made("act", LayeredStore.Front.DEPTH, 0.5f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.5f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         // A's nearness rises left to right, B's top to bottom: their fronts differ.
         byte[] across = new byte[16 * 16];
@@ -1469,7 +1474,7 @@ public class DepthEffectsTest {
         File tried = photo("t.jpg");
         depth.shown(tried);
         drain();
-        made("m2", LayeredStore.Front.DEPTH, 0.5f, WallpaperClock.FIRST);
+        made("m2", LayeredStore.Front.DEPTH, 0.5f, DepthLook.FIRST_CLOCK);
         startMake("m2");
         maker.fire("m2", LayeredMaker.Phase.DONE);
         drain();
@@ -1487,7 +1492,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void motionWinDropsCommittedPictureDraft() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.change(depth.values().withLevel(0.3f));
@@ -1537,7 +1542,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void aFailedFrontRemakeKeepsThePictures() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
@@ -1560,7 +1565,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void noFullSizeFrontOutsideBudget() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         int w = 64;
         int h = 64;
@@ -1605,7 +1610,7 @@ public class DepthEffectsTest {
     @Test public void aFrontCutWhileParkedIsDrawnWhenTheDraftGoesLive() throws IOException {
         ArrayDeque<Runnable> tapsQueue = new ArrayDeque<>();
         depth = new DepthEffects(app, host, wallpaper, maker, planes, tapsQueue::add, writes);
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
@@ -1639,7 +1644,7 @@ public class DepthEffectsTest {
     private void triedAndMade(String id) throws IOException {
         wallpaper.show(photo("a.jpg"), false, null);
         drain();
-        made(id, LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made(id, LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         startMake(id);
         maker.fire(id, LayeredMaker.Phase.DONE);
         drain();
@@ -1661,7 +1666,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void motionWinOrFailureRunsNoWrite() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.change(depth.values().withLevel(0.3f));
@@ -1718,7 +1723,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void backWithCommittedPictureDraftWritesNothing() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.change(depth.values().withLevel(0.3f).withTilt(true));
@@ -1831,7 +1836,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void sliderCutsAgainAfterTheDepthMapWasLetGo() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[64 * 64];
         for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) ramp[y * 64 + x] = (byte) (x * 4);
@@ -1846,7 +1851,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void newestUnsentFrontIsNeverShed() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[64 * 64];
         for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) ramp[y * 64 + x] = (byte) (x * 4);
@@ -1872,7 +1877,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void doneTakenPreviewSurvivesANotEngagedScreen() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         host.syncLayered();
@@ -1890,7 +1895,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void visitPlanesChargedAgainstBudget() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         int w = 64;
         int h = 64;
@@ -1933,7 +1938,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void rotationKeepsTheEditedSubjectInPreview() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
@@ -1981,7 +1986,7 @@ public class DepthEffectsTest {
             (long) edge.width * edge.height <= DepthEffects.OUTLINE_PIXEL_BUDGET);
         assertTrue("the subject is still outlined", SubjectOutline.any(edge.pixels));
 
-        made("act", LayeredStore.Front.DEPTH, 0.5f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.5f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         byte[] ramp = new byte[w * h];
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ramp[y * w + x] = (byte) (x * 255 / w);
@@ -2017,7 +2022,7 @@ public class DepthEffectsTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void outlineRendersWithPaddedRows() throws IOException {
         // An odd width: each row of the picture is laid out at the bitmap's own stride.
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         int w = 13;
         int h = 9;
@@ -2056,45 +2061,92 @@ public class DepthEffectsTest {
         }
     }
 
-    private View clockCard() {
+    /** The card of the widget behind, built as edit mode builds it, Depth effects open on a made photo. */
+    private View behindCard() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
-        return new DepthCards.Clock(depth).build(app, new Thing(ThingIds.CLOCK, ThingIds.CLOCK,
-            ThingIds.WALLPAPER, "Clock", () -> null));
+        Thing thing = new Thing(ThingIds.BEHIND, ThingIds.BEHIND, ThingIds.DEPTH, "Clock", () -> null);
+        return depth.card(thing).build(app, thing);
     }
 
-    @Test public void theFaceChipsAreAllEightFaces() {
-        assertEquals(com.termux.app.launcher.widget.builtin.ClockFace.values().length,
-            new java.util.HashSet<>(java.util.Arrays.asList(WallpaperClockArt.CARD_FACES)).size());
-        List<View> all = new ArrayList<>();
-        collect(clockCard(), all);
-        int chips = 0;
+    @Nullable private static View withText(@NonNull List<View> all, @NonNull String text) {
         for (View v : all) {
-            if (v instanceof android.widget.TextView && !(v instanceof CompoundButton) && v.getTag() instanceof String) chips++;
-        }
-        assertEquals(8, chips);
-    }
-
-    @Test public void sevenSwatchesIncludingFromThePhotoAreTheSameSize() {
-        List<View> all = new ArrayList<>();
-        collect(clockCard(), all);
-        List<View> swatches = new ArrayList<>();
-        for (View v : all) {
-            if (v.getTag() instanceof Integer && v.getParent() != null
-                && v.getParent().getParent() instanceof android.widget.HorizontalScrollView) {
-                swatches.add(v);
+            if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) {
+                return v;
             }
         }
-        assertEquals(7, swatches.size());
-        int width = swatches.get(0).getLayoutParams().width;
-        assertTrue(width > 0);
-        for (View v : swatches) {
-            assertEquals(width, v.getLayoutParams().width);
-            assertEquals(width, v.getLayoutParams().height);
-        }
+        return null;
+    }
+
+    /** The row or button {@code text} names: the clickable view that holds it. */
+    @NonNull private static View clickableWith(@NonNull List<View> all, @NonNull String text) {
+        View v = withText(all, text);
+        assertNotNull(text, v);
+        while (!v.isClickable() && v.getParent() instanceof View) v = (View) v.getParent();
+        return v;
+    }
+
+    @Test public void theCardOfTheWidgetBehindReplacesAndRemovesIt() throws IOException {
+        List<View> all = new ArrayList<>();
+        collect(behindCard(), all);
+        assertNotNull("its title is the widget's name", withText(all,
+            app.getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetKind.CLOCK.label)));
+        assertEquals("the Clock has settings", View.VISIBLE,
+            clickableWith(all, app.getString(com.termux.R.string.depth_effects_behind_settings)).getVisibility());
+
+        clickableWith(all, app.getString(com.termux.R.string.depth_effects_behind_replace)).performClick();
+        assertEquals("Replace opens the Add sheet in its place", "replacing " + ThingIds.BEHIND,
+            host.adds.get(host.adds.size() - 1));
+
+        clickableWith(all, app.getString(com.termux.R.string.depth_effects_behind_remove)).performClick();
+        assertNull("Remove leaves nothing behind", depth.values().look.behind);
+        assertEquals("and goes up to the Depth card", ThingIds.DEPTH, host.selected.get(host.selected.size() - 1));
+        assertTrue("one step", journal.canUndo());
+    }
+
+    private static AddItem builtinItem(String kind) {
+        return new AddItem(AddItem.KIND_WIDGET, "builtin:" + kind, kind,
+            com.termux.app.launcher.widget.WidgetProviderItem.builtin(0L, kind, kind, 4, 2, 2, 1, true));
+    }
+
+    @Test public void theAddSheetPutsAWidgetBehindOnlyWhenAimedHereAndKeepsThePlace() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, null);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        AddItem weather = builtinItem("weather");
+        assertFalse("the sheet opened for Home does not place here", depth.canPlace(weather, null));
+
+        depth.openBehind();
+        assertEquals("with nothing behind, the door opens the Add sheet", "for " + ThingIds.DEPTH,
+            host.adds.get(host.adds.size() - 1));
+        assertTrue(depth.canPlace(weather, null));
+        assertFalse("a Dock entry is not a widget", depth.canPlace(new AddItem("dock", "k", "Dock", null), null));
+        assertEquals(ThingIds.BEHIND, depth.place(weather, null));
+        BehindWidget placed = depth.values().look.behind;
+        assertEquals("weather", placed.builtinKind);
+        assertEquals(BehindWidget.DEFAULT_HEIGHT, placed.height, 0f);
+
+        // Moved, then replaced: the new widget stands where the old one stood.
+        depth.change(depth.values().withBehind(placed.withBox(0.3f, 0.6f, placed.width, placed.shape)));
+        depth.sheetClosed();
+        assertFalse("a closed sheet places nothing", depth.canPlace(builtinItem("clock"), ThingIds.BEHIND));
+        select(ThingIds.BEHIND);
+        List<View> all = new ArrayList<>();
+        Thing thing = new Thing(ThingIds.BEHIND, ThingIds.BEHIND, ThingIds.DEPTH, "Weather", () -> null);
+        collect(depth.card(thing).build(app, thing), all);
+        clickableWith(all, app.getString(com.termux.R.string.depth_effects_behind_replace)).performClick();
+        assertEquals(ThingIds.BEHIND, depth.place(builtinItem("clock"), ThingIds.BEHIND));
+        BehindWidget replaced = depth.values().look.behind;
+        assertEquals("clock", replaced.builtinKind);
+        assertEquals(0.3f, replaced.across, 0f);
+        assertEquals(0.6f, replaced.height, 0f);
+        assertTrue(journal.undo());
+        assertEquals("weather", depth.values().look.behind.builtinKind);
     }
 
     @Test public void theDepthCardFollowsTheDraft() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.4f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.4f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         View card = new DepthCards.Depth(depth).build(app, new Thing(ThingIds.DEPTH, ThingIds.DEPTH,
@@ -2103,7 +2155,7 @@ public class DepthEffectsTest {
         collect(card, all);
         int switches = 0;
         for (View v : all) if (v instanceof CompoundButton) switches++;
-        assertEquals("Clock behind the subject, Move with the phone, Also on the lock screen", 3, switches);
+        assertEquals("Move with the phone, Also on the lock screen", 2, switches);
     }
 
     // ---- The flow of 2026-12-10: the row is a door, the make runs in the card, Back goes up ----
@@ -2124,15 +2176,15 @@ public class DepthEffectsTest {
         assertEquals("the row opens the Depth card", ThingIds.DEPTH, host.selected.get(host.selected.size() - 1));
     }
 
-    @Test public void backGoesUpOneCard() {
-        open();
+    @Test public void backGoesUpOneCard() throws IOException {
+        View card = behindCard();
         Thing depthThing = new Thing(ThingIds.DEPTH, ThingIds.DEPTH, ThingIds.WALLPAPER, "Depth effects", () -> null);
-        Thing clockThing = new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.WALLPAPER, "Clock", () -> null);
+        Thing behindThing = new Thing(ThingIds.BEHIND, ThingIds.BEHIND, ThingIds.WALLPAPER, "Clock", () -> null);
         assertEquals(ThingIds.WALLPAPER, depth.backTo(depthThing));
-        assertEquals(ThingIds.DEPTH, depth.backTo(clockThing));
+        assertEquals(ThingIds.DEPTH, depth.backTo(behindThing));
 
         List<View> all = new ArrayList<>();
-        collect(clockCard(), all);
+        collect(card, all);
         android.widget.ImageButton up = null;
         for (View v : all) {
             if (v instanceof android.widget.ImageButton && app.getString(com.termux.R.string.edit_mode_back)
@@ -2140,7 +2192,7 @@ public class DepthEffectsTest {
                 up = (android.widget.ImageButton) v;
             }
         }
-        assertNotNull("the Clock card has ‹", up);
+        assertNotNull("the widget's card has ‹", up);
         up.performClick();
         assertEquals("‹ goes up to the Depth card", ThingIds.DEPTH, host.selected.get(host.selected.size() - 1));
     }
@@ -2185,7 +2237,7 @@ public class DepthEffectsTest {
 
     /** Taps on the picture choose only while Choose front is open; Done, Back and leaving close it. */
     @Test public void picturePressesAreDepthsOnlyWhilePicking() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
         open();
@@ -2216,7 +2268,7 @@ public class DepthEffectsTest {
         assertFalse("Done closes it", depth.picking());
 
         depth.chooseFront();
-        select(ThingIds.CLOCK);
+        select(ThingIds.BEHIND);
         assertFalse("leaving the Depth card stops picking", depth.picking());
     }
 
@@ -2225,7 +2277,7 @@ public class DepthEffectsTest {
      * is open (2026-12-19: the slider, the finger and the reset arrow made the front hard to choose).
      */
     @Test public void theDepthCardHoldsEveryControlAtItsRoot() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
         open();
@@ -2236,10 +2288,10 @@ public class DepthEffectsTest {
         String shown = dump(card);
         String door = app.getString(com.termux.R.string.depth_effects_choose_front);
         String done = app.getString(com.termux.R.string.depth_effects_done);
-        String clock = app.getString(com.termux.R.string.layered_photo_clock);
+        String behind = app.getString(com.termux.R.string.depth_effects_behind);
         assertTrue(shown, textShown(card, door));
         assertFalse("Choose front is closed", textShown(card, done));
-        assertTrue(shown, shown.contains("[" + clock + ":0]"));
+        assertTrue(shown, shown.contains("[" + behind + ":0]"));
         assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_tilt) + ":0]"));
         assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_lock) + ":0]"));
         assertFalse("no In front door", shown.contains("In front]"));
@@ -2260,10 +2312,10 @@ public class DepthEffectsTest {
 
         depth.chooseFront();
         assertTrue("Choose front opens", textShown(card, done));
-        assertFalse("and stands alone", textShown(card, clock) || textShown(card, door)
+        assertFalse("and stands alone", textShown(card, behind) || textShown(card, door)
             || shownIn(strength, card));
         depth.stopPicking();
-        assertTrue("Done brings the rows back", textShown(card, clock) && textShown(card, door));
+        assertTrue("Done brings the rows back", textShown(card, behind) && textShown(card, door));
     }
 
     /** Whether a text reading {@code text} under {@code root} is on screen, every parent shown. */
@@ -2289,17 +2341,17 @@ public class DepthEffectsTest {
         assertEquals(0f, DepthCards.shareOf(0f), 0f);
     }
 
-    // ---- The clock under a hand ----
+    // ---- The widget behind under a hand ----
 
-    /** A made photo previewing with its clock drawn on a laid-out backdrop, the clock selected. */
-    private void clockOnScreen() throws IOException {
+    /** A made photo previewing with its widget behind drawn on a laid-out backdrop, the widget selected. */
+    private void behindOnScreen() throws IOException {
         open();
         makeFor(photo("a.jpg"), "m1");
-        assertNotNull("the made photo's clock is on the screen", host.backdrop.wallpaperClock());
+        assertNotNull("the made photo's widget is on the screen", host.backdrop.behindScene());
         layOutBackdrop();
-        select(ThingIds.CLOCK);
+        select(ThingIds.BEHIND);
         android.graphics.RectF box = new android.graphics.RectF();
-        assertTrue("the clock is drawn", host.backdrop.clockBoxOnScreen(box));
+        assertTrue("the widget is drawn", host.backdrop.behindBoxOnScreen(box));
     }
 
     private void layOutBackdrop() {
@@ -2307,105 +2359,104 @@ public class DepthEffectsTest {
             View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY));
         host.backdrop.layout(0, 0, 540, 1200);
         host.backdrop.showFrame(Bitmap.createBitmap(540, 1200, Bitmap.Config.ARGB_8888), new Rect(0, 0, 540, 1200), 0);
-        host.backdrop.setClockTime(System.currentTimeMillis(), true);
     }
 
-    private android.graphics.RectF clockBox() {
+    private android.graphics.RectF behindBox() {
         android.graphics.RectF box = new android.graphics.RectF();
         layOutBackdrop();
-        assertTrue(host.backdrop.clockBoxOnScreen(box));
+        assertTrue(host.backdrop.behindBoxOnScreen(box));
         return box;
     }
 
-    /** The clock moves across and down, both, and lands on the middle when let go near it. */
-    @Test public void theClockMovesEveryWayAndSnapsToTheMiddle() throws IOException {
-        clockOnScreen();
-        WallpaperClock before = depth.values().look.clock;
-        android.graphics.RectF box = clockBox();
-        Thing clock = depth.find(ThingIds.CLOCK);
-        assertNotNull(clock);
-        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
-        assertEquals(DepthEffects.HAND_MOVE, depth.clockHand());
+    /** The widget moves across and down, both, and lands on the middle when let go near it. */
+    @Test public void theWidgetMovesEveryWayAndSnapsToTheMiddle() throws IOException {
+        behindOnScreen();
+        BehindWidget before = depth.values().look.behind;
+        android.graphics.RectF box = behindBox();
+        Thing behind = depth.find(ThingIds.BEHIND);
+        assertNotNull(behind);
+        assertTrue(depth.beginMove(behind, box.centerX(), box.centerY()));
+        assertEquals(BehindEdit.HAND_MOVE, depth.behindHand());
         depth.move(box.centerX() + 60f, box.centerY() + 120f);
-        WallpaperClock moved = depth.values().look.clock;
+        BehindWidget moved = depth.values().look.behind;
         assertTrue("it went right: " + moved.across, moved.across > before.across);
         assertTrue("and down: " + moved.height, moved.height > before.height);
-        assertEquals("a move keeps the size", before.size, moved.size, 0f);
-        android.graphics.RectF after = clockBox();
+        assertEquals("a move keeps the size", before.width, moved.width, 0f);
+        android.graphics.RectF after = behindBox();
         assertEquals("the box followed the finger across", box.left + 60f, after.left, 1.5f);
         assertEquals("and down", box.top + 120f, after.top, 1.5f);
 
         // Back near the middle: it lands on it.
         depth.move(box.centerX() + 4f, box.centerY() + 120f);
-        assertEquals(WallpaperClockPolicy.CENTRE, depth.values().look.clock.across, 0f);
+        assertEquals(com.termux.app.wall.BehindBox.CENTRE, depth.values().look.behind.across, 0f);
         depth.endMove(false);
-        assertEquals(DepthEffects.HAND_NONE, depth.clockHand());
+        assertEquals(BehindEdit.HAND_NONE, depth.behindHand());
 
         // One step back undoes the whole move.
         assertTrue(journal.undo());
         drain();
-        assertEquals(before.height, depth.values().look.clock.height, 1e-6f);
-        assertEquals(before.across, depth.values().look.clock.across, 1e-6f);
+        assertEquals(before.height, depth.values().look.behind.height, 1e-6f);
+        assertEquals(before.across, depth.values().look.behind.across, 1e-6f);
     }
 
-    /** The clock never leaves its home view, across or down. */
-    @Test public void aMovedClockStaysOnItsHomeView() throws IOException {
-        clockOnScreen();
-        android.graphics.RectF box = clockBox();
-        Thing clock = depth.find(ThingIds.CLOCK);
-        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+    /** The widget never leaves its home view, across or down. */
+    @Test public void aMovedWidgetStaysOnItsHomeView() throws IOException {
+        behindOnScreen();
+        android.graphics.RectF box = behindBox();
+        Thing behind = depth.find(ThingIds.BEHIND);
+        assertTrue(depth.beginMove(behind, box.centerX(), box.centerY()));
         depth.move(box.centerX() + 5000f, box.centerY() + 5000f);
         android.graphics.RectF home = new android.graphics.RectF();
-        assertTrue(host.backdrop.clockHomeOnScreen(home));
-        android.graphics.RectF far = clockBox();
+        assertTrue(host.backdrop.behindHomeOnScreen(home));
+        android.graphics.RectF far = behindBox();
         assertTrue(far.right <= home.right + 1f);
         assertTrue(far.bottom <= home.bottom + 1f);
         depth.move(box.centerX() - 5000f, box.centerY() - 5000f);
-        far = clockBox();
+        far = behindBox();
         assertTrue(far.left >= home.left - 1f);
         assertTrue(far.top >= home.top - 1f);
         depth.endMove(true);
-        assertEquals("a cancelled move puts it back", box.left, clockBox().left, 1f);
+        assertEquals("a cancelled move puts it back", box.left, behindBox().left, 1f);
     }
 
-    /** Dragged up past the bars at the top of the screen, the clock stops under them, and a pinch keeps it there. */
-    @Test public void aMovedClockStopsUnderTheBars() throws IOException {
-        clockOnScreen();
+    /** Dragged up past the bars at the top of the screen, the widget stops under them, and a pinch keeps it there. */
+    @Test public void aMovedWidgetStopsUnderTheBars() throws IOException {
+        behindOnScreen();
         android.graphics.RectF home = new android.graphics.RectF();
-        assertTrue(host.backdrop.clockHomeOnScreen(home));
-        android.graphics.RectF box = clockBox();
+        assertTrue(host.backdrop.behindHomeOnScreen(home));
+        android.graphics.RectF box = behindBox();
         host.bars = Math.round(home.top + 0.25f * (box.top - home.top) + 40f);
-        Thing clock = depth.find(ThingIds.CLOCK);
-        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+        Thing behind = depth.find(ThingIds.BEHIND);
+        assertTrue(depth.beginMove(behind, box.centerX(), box.centerY()));
         depth.move(box.centerX(), box.centerY() - 5000f);
-        assertEquals("it stops under the bars", host.bars, clockBox().top, 1.5f);
+        assertEquals("it stops under the bars", host.bars, behindBox().top, 1.5f);
         depth.move(box.centerX() - 5000f, box.centerY() - 5000f);
-        assertEquals("across as well", host.bars, clockBox().top, 1.5f);
+        assertEquals("across as well", host.bars, behindBox().top, 1.5f);
         depth.endMove(false);
         drain();
-        assertEquals("and stays there once let go", host.bars, clockBox().top, 1.5f);
+        assertEquals("and stays there once let go", host.bars, behindBox().top, 1.5f);
     }
 
-    /** The selected clock's bracket is a handle: pulled out, the clock grows from its top left. */
-    @Test public void pullingTheCornerResizesTheClockFromItsTopLeft() throws IOException {
-        clockOnScreen();
-        WallpaperClock before = depth.values().look.clock;
-        android.graphics.RectF box = clockBox();
+    /** The selected widget's bracket is a handle: pulled out, the widget grows from its top left. */
+    @Test public void pullingTheCornerResizesTheWidgetFromItsTopLeft() throws IOException {
+        behindOnScreen();
+        BehindWidget before = depth.values().look.behind;
+        android.graphics.RectF box = behindBox();
         android.graphics.RectF ring = new android.graphics.RectF();
         float[] vertex = new float[2];
-        assertTrue("the selected clock wears its bracket", host.backdrop.clockBracketOnScreen(ring, vertex));
+        assertTrue("the selected widget wears its bracket", host.backdrop.behindBracketOnScreen(ring, vertex));
         Selection selection = new Selection();
-        selection.select(ThingIds.CLOCK);
+        selection.select(ThingIds.BEHIND);
         ThingProvider.Handle handle = depth.handleAt(vertex[0], vertex[1], selection);
         assertNotNull("a press on the bracket takes it", handle);
-        assertEquals(DepthEffects.CORNER_HANDLE, handle.handle);
-        assertNull("a press in the clock's middle moves it instead",
+        assertEquals(BehindEdit.CORNER_HANDLE, handle.handle);
+        assertNull("a press in the widget's middle moves it instead",
             depth.handleAt(box.centerX(), box.centerY(), selection));
 
         assertTrue(depth.beginSize(handle, vertex[0], vertex[1]));
         depth.size(vertex[0] + 40f, vertex[1] + 40f * box.height() / box.width());
-        assertTrue("it grew", depth.values().look.clock.size > before.size);
-        android.graphics.RectF grown = clockBox();
+        assertTrue("it grew", depth.values().look.behind.width > before.width);
+        android.graphics.RectF grown = behindBox();
         assertEquals("its left stays", box.left, grown.left, 1.5f);
         assertEquals("its top stays", box.top, grown.top, 1.5f);
         assertEquals("its corner follows the finger", box.right + 40f, grown.right, 2f);
@@ -2413,21 +2464,21 @@ public class DepthEffectsTest {
 
         assertTrue(journal.undo());
         drain();
-        assertEquals(before.size, depth.values().look.clock.size, 1e-6f);
+        assertEquals(before.width, depth.values().look.behind.width, 1e-6f);
     }
 
-    /** Two fingers scale the clock about its middle; a move under way hands over to them. */
-    @Test public void aPinchScalesTheClockAboutItsMiddle() throws IOException {
-        clockOnScreen();
-        WallpaperClock before = depth.values().look.clock;
-        android.graphics.RectF box = clockBox();
-        Thing clock = depth.find(ThingIds.CLOCK);
-        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+    /** Two fingers scale the widget about its middle; a move under way hands over to them. */
+    @Test public void aPinchScalesTheWidgetAboutItsMiddle() throws IOException {
+        behindOnScreen();
+        BehindWidget before = depth.values().look.behind;
+        android.graphics.RectF box = behindBox();
+        Thing behind = depth.find(ThingIds.BEHIND);
+        assertTrue(depth.beginMove(behind, box.centerX(), box.centerY()));
         depth.move(box.centerX(), box.centerY() + 50f);
-        assertTrue("two fingers take over the move", depth.beginScale(clock));
-        assertEquals(DepthEffects.HAND_SCALE, depth.clockHand());
+        assertTrue("two fingers take over the move", depth.beginScale(behind));
+        assertEquals(BehindEdit.HAND_SCALE, depth.behindHand());
         depth.scale(0.8f);
-        android.graphics.RectF scaled = clockBox();
+        android.graphics.RectF scaled = behindBox();
         assertEquals("narrower by the fingers' share", box.width() * 0.8f, scaled.width(), 2f);
         assertEquals("about its middle across", box.centerX(), scaled.centerX(), 1.5f);
         assertEquals("and down, where the move left it", box.centerY() + 50f, scaled.centerY(), 2f);
@@ -2437,23 +2488,23 @@ public class DepthEffectsTest {
 
         assertTrue(journal.undo());
         drain();
-        assertEquals("one step undoes the move and the scale", before.size, depth.values().look.clock.size, 1e-6f);
-        assertEquals(before.height, depth.values().look.clock.height, 1e-6f);
+        assertEquals("one step undoes the move and the scale", before.width, depth.values().look.behind.width, 1e-6f);
+        assertEquals(before.height, depth.values().look.behind.height, 1e-6f);
     }
 
-    @Test public void onlyTheClockScales() throws IOException {
-        clockOnScreen();
+    @Test public void onlyTheWidgetBehindScales() throws IOException {
+        behindOnScreen();
         assertFalse(depth.beginScale(depth.find(ThingIds.DEPTH)));
     }
 
-    @Test public void aCancelledPinchPutsTheClockBack() throws IOException {
-        clockOnScreen();
-        WallpaperClock before = depth.values().look.clock;
-        assertTrue(depth.beginScale(depth.find(ThingIds.CLOCK)));
+    @Test public void aCancelledPinchPutsTheWidgetBack() throws IOException {
+        behindOnScreen();
+        BehindWidget before = depth.values().look.behind;
+        assertTrue(depth.beginScale(depth.find(ThingIds.BEHIND)));
         depth.scale(1.4f);
-        assertTrue(depth.values().look.clock.size > before.size);
+        assertTrue(depth.values().look.behind.width > before.width);
         depth.endScale(true);
-        assertEquals(before.size, depth.values().look.clock.size, 0f);
+        assertEquals(before.width, depth.values().look.behind.width, 0f);
     }
 
     /** Whether {@code view} and every group up to {@code root} are visible. */
@@ -2482,7 +2533,7 @@ public class DepthEffectsTest {
     }
 
     @Test public void undoLastTapTakesOneTapOff() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
         open();
@@ -2499,7 +2550,7 @@ public class DepthEffectsTest {
 
     /** A subject photo whose objects were never found says so, never failing silently (pong 2026-12-10). */
     @Test public void tapsThatCannotWorkSaySo() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         LayeredPlanes.Taps loaded = subjectTaps();
         loaded.objects = null;
@@ -2515,7 +2566,7 @@ public class DepthEffectsTest {
      * offers no Choose front that would wait for taps forever (review, 2026-12-19).
      */
     @Test public void aDepthCutWithoutObjectsOffersNoChooseFront() throws IOException {
-        made("act", LayeredStore.Front.DEPTH, 0.7f, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         LayeredPlanes.Taps loaded = subjectTaps();
         loaded.autoPlane = null;
@@ -2538,7 +2589,7 @@ public class DepthEffectsTest {
      * to draw: the whole photo dims, so it never reads as all in front (review, 2026-12-19).
      */
     @Test public void chooseFrontDimsTheBackWithNothingInFront() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
         open();
@@ -2553,23 +2604,27 @@ public class DepthEffectsTest {
         assertFalse("Done: full light again", host.backdrop.backShaded());
     }
 
-    /** "Clock ›" opens the Clock card, turning a clock that is off on first. */
-    @Test public void theClockRowOpensTheClockCard() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.OFF);
+    /** "Behind the subject ›" opens the widget's card, or with nothing there the Add sheet aimed here. */
+    @Test public void theBehindDoorOpensTheWidgetsCardOrTheAddSheet() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, null);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
-        assertFalse(depth.values().look.clock.on);
-        depth.openClock();
-        assertTrue("the clock comes on", depth.values().look.clock.on);
-        assertEquals(ThingIds.CLOCK, host.selected.get(host.selected.size() - 1));
-        Thing clock = depth.find(ThingIds.CLOCK);
-        assertNotNull(clock);
-        assertEquals("the clock sits under Depth effects", ThingIds.DEPTH, clock.parentId);
+        assertNull(depth.values().look.behind);
+        depth.openBehind();
+        assertEquals("nothing behind: the Add sheet", "for " + ThingIds.DEPTH, host.adds.get(host.adds.size() - 1));
+        assertNull("the Add sheet puts nothing there by itself", depth.values().look.behind);
+
+        depth.change(depth.values().withBehind(DepthLook.FIRST_CLOCK));
+        depth.openBehind();
+        assertEquals(ThingIds.BEHIND, host.selected.get(host.selected.size() - 1));
+        Thing behind = depth.find(ThingIds.BEHIND);
+        assertNotNull(behind);
+        assertEquals("the widget sits under Depth effects", ThingIds.DEPTH, behind.parentId);
     }
 
     /** Switched off from the row, a made photo's doors still open what they name, turning it on first. */
     @Test public void doorsOnAMadePhotoThatIsOffTurnItOn() throws IOException {
-        made("act", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
         open();
@@ -2585,9 +2640,9 @@ public class DepthEffectsTest {
         depth.stopPicking();
         rowSwitch().setChecked(false);
         drain();
-        depth.openClock();
-        assertTrue("Clock › turns it on", depth.values().on);
-        assertEquals(ThingIds.CLOCK, host.selected.get(host.selected.size() - 1));
+        depth.openBehind();
+        assertTrue("Behind the subject › turns it on", depth.values().on);
+        assertEquals(ThingIds.BEHIND, host.selected.get(host.selected.size() - 1));
     }
 
     private static void writePicture(File file, int w, int h, int topRowsWhite) throws IOException {
@@ -2600,11 +2655,11 @@ public class DepthEffectsTest {
         }
     }
 
-    /** A clock the user never set starts a new make where the subject hides it least. */
-    @Test public void aNewMakesClockIsPlacedClearOfTheSubject() throws IOException {
-        File dir = made("m1", LayeredStore.Front.SUBJECT, Float.NaN, WallpaperClock.FIRST);
+    /** The first Clock, never moved, starts a new make where the subject hides it least. */
+    @Test public void aNewMakesFirstClockIsPlacedClearOfTheSubject() throws IOException {
+        File dir = made("m1", LayeredStore.Front.SUBJECT, Float.NaN, DepthLook.FIRST_CLOCK);
         writePicture(new File(dir, "photo.png"), PHOTO_W, PHOTO_H, 0);
-        // The subject fills the top 60% of the photo: where a new make's clock would stand.
+        // The subject fills the top 60% of the photo: where a new make's Clock would stand.
         writePicture(new File(dir, LayeredStore.SUBJECT_FILE), PHOTO_W, PHOTO_H, PHOTO_H * 6 / 10);
         File tried = photo("a.jpg");
         open();
@@ -2621,16 +2676,19 @@ public class DepthEffectsTest {
         maker.fire("m1", LayeredMaker.Phase.DONE);
         drain();
         assertEquals("m1", depth.values().id);
-        float height = depth.values().look.clock.height;
+        float height = depth.values().look.behind.height;
         assertTrue("below the subject, not at the default: " + height, height > 0.6f);
     }
 
     /**
-     * The clock is the launcher's: a new photo's make wears the clock the user set on the photo
-     * before, face and place and all (every new make went back to Minimal, 2026-12-19).
+     * The widget behind is the launcher's: a new photo's make stands the widget the user set on the
+     * photo before, its settings and place and all (every new make went back to Minimal, 2026-12-19).
      */
-    @Test public void aNewPhotosMakeKeepsTheClockTheUserSet() throws IOException {
-        WallpaperClock mine = WallpaperClock.FIRST.withFace("slab").withPlace(0.3f, 0.7f).withDate(true);
+    @Test public void aNewPhotosMakeKeepsTheWidgetTheUserSet() throws IOException {
+        java.util.Map<String, String> slab = new java.util.LinkedHashMap<>();
+        slab.put("face", "slab");
+        slab.put("show_date", "on");
+        BehindWidget mine = DepthLook.FIRST_CLOCK.withSettings(slab).withBox(0.3f, 0.7f, 0.6f, 0.5f);
         made("act", LayeredStore.Front.SUBJECT, Float.NaN, mine);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         made("m1", LayeredStore.Front.SUBJECT, Float.NaN, mine);
@@ -2649,9 +2707,9 @@ public class DepthEffectsTest {
         drain();
 
         assertEquals("m1", depth.values().id);
-        assertEquals(mine, depth.values().look.clock);
+        assertEquals(mine, depth.values().look.behind);
         close(true);
         drain();
-        assertEquals("Done keeps it the launcher's", mine, DepthLookStore.read(prefs).clock);
+        assertEquals("Done keeps it the launcher's", mine, DepthLookStore.read(prefs).behind);
     }
 }

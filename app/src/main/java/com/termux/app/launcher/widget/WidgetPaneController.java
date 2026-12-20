@@ -649,6 +649,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public void onCalendarPermissionChanged() { builtins.services().onCalendarPermissionChanged(); }
     /** The built-in widgets' services, for the activity to reach a widget's sources. */
     @NonNull public BuiltinWidgetHost builtins() { return builtins; }
+
+    /** Home's grid as it is laid out now: the cells a box of pixels takes. */
+    @NonNull public WidgetGridMetrics gridMetrics() { return pane.grid().metrics(); }
     public void onStop() {
         hold = null;
         hideDropTargets();

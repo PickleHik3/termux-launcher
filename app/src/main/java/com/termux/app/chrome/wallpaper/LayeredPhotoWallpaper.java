@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Picture;
+import android.graphics.RectF;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
@@ -18,6 +20,7 @@ import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.CompositionSink;
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.WallpaperBlurCache;
+import com.termux.app.wall.BehindBox;
 import com.termux.app.wall.LayeredEntranceRule;
 import com.termux.app.wall.LayeredGlassFrame;
 import com.termux.app.chrome.WallpaperBackdropView;
@@ -34,7 +37,6 @@ import com.termux.app.wall.WallCanvas;
 import com.termux.app.wall.WallFraming;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
-import com.termux.app.wall.WallpaperClockPolicy;
 import com.termux.app.wall.WallpaperTiltRule;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -539,8 +541,8 @@ public final class LayeredPhotoWallpaper {
     @NonNull private String mWantId = "";
     /** The Layered photo the last sync found on screen, or empty; kept through {@link #release}. */
     @NonNull private String mSyncId = "";
-    /** The Layered photo whose own load last found its clock on, or empty; kept through a release. */
-    @NonNull private String mClockOnId = "";
+    /** The Layered photo whose own load last found a widget behind its subject, or empty; kept through a release. */
+    @NonNull private String mBehindOnId = "";
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
@@ -560,31 +562,42 @@ public final class LayeredPhotoWallpaper {
     @NonNull private final Runnable mRestCheck = this::checkRest;
     /** The pictures the worker composes from; null once they are let go. */
     @Nullable private volatile LayeredPhotoPictures mComposePictures;
-    /** The clock the worker composes, and its hour format; null once let go. */
-    @Nullable private volatile WallpaperClockScene mComposeClock;
-    private volatile boolean mComposeIs24 = true;
-    /** Draws the held pictures and the clock onto glass's capture, on the blur worker. Made once. */
+    /** What stands behind the subject as the worker composes it, and the picture of it glass has; null once let go. */
+    @Nullable private volatile BehindScene mComposeBehind;
+    @Nullable private volatile Picture mComposePicture;
+    /** Draws the held pictures and the widget behind onto glass's capture, on the blur worker. Made once. */
     @NonNull private final WallpaperBlurCache.Composer mComposer = (frame, frameRect, key) -> {
         LayeredPhotoPictures pictures = mComposePictures;
-        WallpaperClockScene scene = LayeredGlassFrame.hasClock(key) ? mComposeClock : null;
-        WallpaperClockArt clock = scene == null ? null : clockArtFor(scene, frame);
-        if (pictures == null && clock == null) return null;
-        return LayeredFrameComposer.compose(frame, frameRect, pictures, clock, key);
+        BehindScene scene = LayeredGlassFrame.hasBehind(key) ? mComposeBehind : null;
+        Picture picture = scene == null ? null : mComposePicture;
+        RectF box = picture == null ? null : behindBoxIn(scene, frame);
+        if (pictures == null && box == null) return null;
+        return LayeredFrameComposer.compose(frame, frameRect, pictures, box == null ? null : picture, box, key);
     };
 
-    // ---- The wallpaper clock (ticket 471): main thread ----
-    /** Where the clock's art gets its sizes and fonts; null in tests, which then compose no clock. */
+    // ---- The widget behind the subject (ADR 0064): main thread ----
+    /** The app's context; null in tests. */
     @Nullable private final Context mContext;
-    /** The held clock, or null: none, off, or no Layered photo. */
-    @Nullable private WallpaperClockScene mClock;
-    /** The view the pictures and the clock were last handed to ({@link #dress}). */
+    /** What stands behind the subject, placed, or null: nothing, or no Layered photo. */
+    @Nullable private BehindScene mBehind;
+    /** The view the pictures and the widget behind were last handed to ({@link #dress}). */
     @Nullable private WallpaperBackdropView mBackdrop;
-    /** The launcher is in front: the clock ticks only then. */
+    /** The launcher is in front: glass takes the widget's new pictures only then. */
     private boolean mInFront;
     private boolean mTickPosted;
-    /** {@link WallpaperClockPolicy#stamp} of the minute the clock shows; 0 with no clock. */
-    private int mClockStamp;
-    @NonNull private final Runnable mMinuteTick = this::onMinute;
+    /** {@link LayeredGlassFrame#behindStamp} of the picture glass has; 0 with nothing behind. */
+    private int mBehindStamp;
+    /** Counts the pictures glass has taken of the widget behind: each names a new frame. */
+    private int mBehindTaken;
+    /** The widget's picture changed since glass took one: glass takes it at the next minute. */
+    private boolean mBehindStale;
+    /** Hosts and records the widget behind; null in tests and until the activity hands it over. */
+    @Nullable private BehindLayer mStage;
+    @Nullable private BehindLayer.Client mStageClient;
+    @NonNull private final BehindLayer.Listener mPictureListener = this::onBehindPicture;
+    /** Where edit mode's preview places its widget, made when the widget or the frame changes. */
+    @Nullable private BehindScene mPreviewScene;
+    @NonNull private final Runnable mRecutTick = this::onRecutTick;
     @VisibleForTesting
     @NonNull java.util.function.LongSupplier mWallClock = System::currentTimeMillis;
 
@@ -621,23 +634,32 @@ public final class LayeredPhotoWallpaper {
         LayeredPhotoLayers.writeRest(mRestOffsets);
     }
 
-    /**
-     * Worker: the clock's art for one composed frame, in {@code frame}'s pixels at the time now.
-     * Made per frame (once a minute at most), so nothing is shared across threads.
-     */
+    /** Worker: the widget's box in a composed frame of {@code frame}'s size; null when it has none. */
     @Nullable
-    private WallpaperClockArt clockArtFor(@NonNull WallpaperClockScene scene,
-                                          @NonNull android.graphics.Bitmap frame) {
-        Context context = mContext;
-        if (context == null || scene.frameWidth <= 0 || scene.frameHeight <= 0) return null;
-        WallpaperClockArt art = new WallpaperClockArt(context);
-        art.configure(scene.clock, scene.ink, scene.ground, mComposeIs24);
-        art.setTime(mWallClock.getAsLong());
-        float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
-        scene.boxesInto(0f, 0f, (float) frame.getWidth() / scene.frameWidth,
-            (float) frame.getHeight() / scene.frameHeight, boxes);
-        art.setBoxes(boxes);
-        return art.ready() ? art : null;
+    private static RectF behindBoxIn(@NonNull BehindScene scene, @NonNull Bitmap frame) {
+        if (scene.frameWidth <= 0 || scene.frameHeight <= 0) return null;
+        float[] box = new float[BehindBox.BOX_SIZE];
+        scene.boxInto(0f, 0f, (float) frame.getWidth() / scene.frameWidth,
+            (float) frame.getHeight() / scene.frameHeight, box);
+        RectF out = new RectF(box[BehindBox.LEFT], box[BehindBox.TOP], box[BehindBox.RIGHT], box[BehindBox.BOTTOM]);
+        return out.isEmpty() ? null : out;
+    }
+
+    /**
+     * Hands over where the widget behind the subject is hosted and recorded: the activity's,
+     * made once its window is up. Null lets it go.
+     */
+    @MainThread
+    public void setBehindStage(@Nullable BehindLayer stage) {
+        if (stage == mStage) return;
+        if (mStage != null) {
+            mStage.removeListener(mPictureListener);
+            if (mStageClient != null) mStage.drop(mStageClient);
+        }
+        mStage = stage;
+        mStageClient = stage == null ? null : stage.client();
+        if (stage != null) stage.addListener(mPictureListener);
+        showBehind();
     }
 
     /** The pictures to draw, or null: the wallpaper is then the plain photo. */
@@ -725,23 +747,17 @@ public final class LayeredPhotoWallpaper {
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
-                // The clock stands between the layers, or on top of the plain photo whenever there
+                // The widget stands between the layers, or on top of the plain photo whenever there
                 // are no layers to stand between (no subject, the budget, a failed decode): a made
-                // Layered photo never loses its clock. Only a Layered photo that is gone has none.
-                WallpaperClockScene clock = null;
-                if (load.status != LayeredPhotoPictures.Status.MISSING) {
-                    try {
-                        clock = WallpaperClockScene.load(dir, placement, look.clock, wantPreview);
-                    } catch (RuntimeException | OutOfMemoryError failed) {
-                        clock = null;
-                    }
-                }
+                // Layered photo never loses it. Only a Layered photo that is gone has none.
+                final BehindScene landedBehind = look.behind == null
+                    || load.status == LayeredPhotoPictures.Status.MISSING ? null
+                    : BehindScene.of(look.behind, placement);
                 final LayeredPhotoPictures.Load landed = load;
-                final WallpaperClockScene landedClock = clock;
                 final boolean savedTilt = look.tilt;
                 final float savedStrength = look.strength;
                 mMainThread.execute(() -> {
-                    onLoaded(generation, landed, landedClock);
+                    onLoaded(generation, landed, landedBehind);
                     if (generation == mGeneration) {
                         // A preview's switch is read as it stands now: one flipped while this
                         // load ran is not put back to what it was when the load began.
@@ -761,19 +777,16 @@ public final class LayeredPhotoWallpaper {
 
     @MainThread
     private void onLoaded(int generation, @NonNull LayeredPhotoPictures.Load load,
-                          @Nullable WallpaperClockScene clock) {
+                          @Nullable BehindScene behind) {
         if (generation != mGeneration) {
             if (load.pictures != null) load.pictures.recycle();
             return;
         }
         mSettled = true;
         if (!mWantPreview) {
-            mClockOnId = clock != null && load.status != LayeredPhotoPictures.Status.MISSING ? mWantId : "";
+            mBehindOnId = behind != null && load.status != LayeredPhotoPictures.Status.MISSING ? mWantId : "";
         }
         if (mWantPreview) {
-            // Edit mode's preview wants the scene even for a clock saved off; only an on one is held.
-            mClockBase = clock;
-            if (clock != null && !clock.clock.on) clock = null;
             Runnable loaded = mPreviewLoaded;
             if (loaded != null) mMainThread.execute(loaded);
         }
@@ -784,38 +797,32 @@ public final class LayeredPhotoWallpaper {
         }
         if (load.pictures == null) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
-                + (clock != null ? "with the clock on top: " : "plain: ") + load.status);
-            if (clock != null) holdClock(clock);
+                + (behind != null ? "with its widget on top: " : "plain: ") + load.status);
+            holdBehind(behind);
             tryEntrance();
             return;
         }
         mComposePictures = null;
         if (!mStore.offer(load.pictures)) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
-                + (clock != null ? "with the clock on top: " : "plain: ") + "over budget");
-            if (clock != null) holdClock(clock);
+                + (behind != null ? "with its widget on top: " : "plain: ") + "over budget");
+            holdBehind(behind);
             tryEntrance();
             return;
         }
         mComposePictures = load.pictures;
-        if (clock != null) {
-            holdClock(clock);
-        } else {
-            mListener.onPicturesChanged();
-        }
+        holdBehind(behind);
+        mListener.onPicturesChanged();
         tryEntrance();
     }
 
-    /** The clock lands: held, handed to the drawers through the listener, and ticking if in front. */
+    /** What stands behind lands: held, and handed to the drawers through the listener. */
     @MainThread
-    private void holdClock(@NonNull WallpaperClockScene clock) {
-        mClock = clock;
-        mComposeClock = clock;
-        long now = mWallClock.getAsLong();
-        mClockStamp = WallpaperClockPolicy.stamp(true, now);
-        mComposeIs24 = is24Hour();
-        mListener.onPicturesChanged();
-        syncTick();
+    private void holdBehind(@Nullable BehindScene behind) {
+        mBehind = behind;
+        mPreviewScene = null;
+        if (behind != null) mListener.onPicturesChanged();
+        showBehind();
     }
 
     /**
@@ -832,11 +839,13 @@ public final class LayeredPhotoWallpaper {
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
         mComposePictures = null;
-        boolean hadClock = mClock != null;
-        mClock = null;
-        mClockBase = null;
-        mComposeClock = null;
-        mClockStamp = 0;
+        boolean hadBehind = mBehind != null;
+        mBehind = null;
+        mPreviewScene = null;
+        mComposeBehind = null;
+        mComposePicture = null;
+        mBehindStamp = 0;
+        mBehindStale = false;
         mTiltOn = false;
         mMotion.snapTo(0f, 0f);
         mTiltX = 0f;
@@ -847,7 +856,7 @@ public final class LayeredPhotoWallpaper {
         backToFlatGlass();
         LayeredPhotoPictures held = mStore.take();
         if (held == null) {
-            if (hadClock) mListener.onPicturesChanged();
+            if (hadBehind) mListener.onPicturesChanged();
             return;
         }
         mListener.onPicturesChanged();
@@ -859,6 +868,7 @@ public final class LayeredPhotoWallpaper {
     public void shutdown() {
         unregisterUnlock();
         release();
+        setBehindStage(null);
         if (mWorker instanceof java.util.concurrent.ExecutorService) {
             ((java.util.concurrent.ExecutorService) mWorker).shutdown();
         }
@@ -909,9 +919,9 @@ public final class LayeredPhotoWallpaper {
             mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_Y],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_X],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
-        backdrop.setClockPlacement(mOffsets[LayeredPhotoLayers.OUT_CLOCK_X],
-            mOffsets[LayeredPhotoLayers.OUT_CLOCK_Y],
-            mOffsets[LayeredPhotoLayers.OUT_CLOCK_ALPHA]);
+        backdrop.setBehindPlacement(mOffsets[LayeredPhotoLayers.OUT_BEHIND_X],
+            mOffsets[LayeredPhotoLayers.OUT_BEHIND_Y],
+            mOffsets[LayeredPhotoLayers.OUT_BEHIND_ALPHA]);
         if (mEntranceProgress < 1f && !mEntranceFrameLogged) {
             mEntranceFrameLogged = true;
             Logger.logInfo(LOG_TAG, "Entrance: first frame");
@@ -963,14 +973,14 @@ public final class LayeredPhotoWallpaper {
     private boolean mPreviewTilt;
     private float mPreviewStrength = DepthLook.DEFAULT_STRENGTH;
     private boolean mWantPreview;
-    /** The clock edit mode draws in preview mode; null draws none. */
-    @Nullable private WallpaperClockScene mClockPreview;
+    /** The widget edit mode stands behind in preview mode; null stands none. */
+    @Nullable private BehindWidget mBehindPreview;
 
     /**
      * Shows Layered photo {@code id} (empty: the plain photo) in place of the stored one until
      * {@code null} puts the stored one back; nothing is written. The next {@link #sync} loads it,
-     * with its clock even when that is saved off (see {@link #clock}), and {@code tilt} is its
-     * tilt switch. While previewing, the clock drawn is the one {@link #setClockPreview} holds.
+     * and {@code tilt} is its tilt switch. While previewing, what stands behind the subject is
+     * what {@link #setBehindPreview} holds.
      */
     @MainThread
     public void setPreview(@Nullable String id, boolean tilt) {
@@ -1000,7 +1010,10 @@ public final class LayeredPhotoWallpaper {
         mPreview = id;
         mPreviewTilt = tilt;
         mPreviewStrength = strength;
-        if (id == null) mClockPreview = null;
+        if (id == null) {
+            mBehindPreview = null;
+            mPreviewScene = null;
+        }
         if (id != null && id.equals(mWantId)) {
             setStrength(strength);
             setTilt(tilt);
@@ -1035,14 +1048,13 @@ public final class LayeredPhotoWallpaper {
     @MainThread
     private void endPreviewNow() {
         mPreviewLoaded = null;
-        // The Done wrote what the preview showed: its clock is the setting from here on.
+        // The Done wrote what the preview showed: its widget is the setting from here on.
         String shown = mPreview;
         if (shown != null && !shown.isEmpty()) {
-            if (mClockPreview != null) mClockOnId = shown;
-            else if (shown.equals(mClockOnId)) mClockOnId = "";
+            if (mBehindPreview != null) mBehindOnId = shown;
+            else if (shown.equals(mBehindOnId)) mBehindOnId = "";
         }
         setPreview(null, false);
-        mClockPreview = null;
         sync(mPrefs, mSyncManaged, mSyncPlacement, mAnimationsOn);
     }
 
@@ -1214,18 +1226,13 @@ public final class LayeredPhotoWallpaper {
         mFrontLoader = loader;
     }
 
-    /** The clock drawn while previewing: null draws none. Handed to the view on the next {@link #dress}. */
+    /** What stands behind the subject while previewing: null stands nothing. Shown on the next {@link #dress}. */
     @MainThread
-    public void setClockPreview(@Nullable WallpaperClockScene scene) {
-        mClockPreview = scene;
+    public void setBehindPreview(@Nullable BehindWidget widget) {
+        if (java.util.Objects.equals(widget, mBehindPreview)) return;
+        mBehindPreview = widget;
+        mPreviewScene = null;
         if (mBackdrop != null && mPreview != null) dress(mBackdrop);
-    }
-
-    /** The scene the previewed photo's saved clock makes, even when saved off; null before it loads. */
-    @MainThread
-    @Nullable
-    public WallpaperClockScene clockBase() {
-        return mClockBase;
     }
 
     /** Runs {@code loaded} (main thread) each time a preview's pictures have landed or been refused. */
@@ -1234,7 +1241,6 @@ public final class LayeredPhotoWallpaper {
         mPreviewLoaded = loaded;
     }
 
-    @Nullable private WallpaperClockScene mClockBase;
     @Nullable private Runnable mPreviewLoaded;
 
     /** Whether edit mode's preview stands in for the stored Layered photo. */
@@ -1458,54 +1464,114 @@ public final class LayeredPhotoWallpaper {
         return mTilt != null && mTilt.registered();
     }
 
-    // ---- The wallpaper clock -------------------------------------------------------------------
+    // ---- The widget behind the subject ----------------------------------------------------------
 
-    /** The held clock, or null: no Layered photo, its clock off, or not loaded yet. */
+    /** What stands behind the subject, placed, or null: no Layered photo, nothing there, or not loaded yet. */
     @Nullable
     @MainThread
-    public WallpaperClockScene clock() {
-        return mClock;
+    public BehindScene behind() {
+        return mBehind;
     }
 
     /**
-     * Whether the wallpaper the launcher last synced to is a Layered photo on screen with its clock
-     * switched on: while edit mode previews, the preview's clock; otherwise the photo's own, as its
+     * Whether the wallpaper the launcher last synced to is a Layered photo on screen with a widget
+     * behind its subject: while edit mode previews, the preview's; otherwise the photo's own, as its
      * last load (or the Done that ended a preview) found it. A setting, not what is drawn: a
      * release (pixels let go) and the reload after it keep it, so the empty Home page's hint does
      * not come through while the wallpaper comes back after an unlock or a Done.
      */
     @MainThread
-    public boolean clockSet() {
+    public boolean behindSet() {
         if (mSyncId.isEmpty()) return false;
-        if (mPreview != null) return mClockPreview != null;
-        return mSyncId.equals(mClockOnId);
+        if (mPreview != null) return mBehindPreview != null;
+        return mSyncId.equals(mBehindOnId);
     }
 
-    /** True while there is anything to draw between or over the layers: pictures or a clock. */
+    /** True while there is anything to draw between or over the layers: pictures or a widget behind. */
     @MainThread
     public boolean drawsLayers() {
-        return mStore.held() != null || mClock != null;
+        return mStore.held() != null || shownBehind() != null;
     }
 
     /**
-     * Hands the wallpaper's own view what it draws of the Layered photo: the pictures, the clock
-     * and the time it shows. Called wherever the view is dressed; cheap when nothing changed. The
-     * view is remembered so the minute tick can move its clock.
+     * Hands the wallpaper's own view what it draws of the Layered photo: the pictures and the
+     * widget behind the subject. Called wherever the view is dressed; cheap when nothing changed.
      */
     @MainThread
     public void dress(@Nullable WallpaperBackdropView backdrop) {
         mBackdrop = backdrop;
         if (backdrop == null) return;
         backdrop.setLayeredPictures(pictures());
-        WallpaperClockScene clock = mPreview != null ? mClockPreview : mClock;
-        backdrop.setWallpaperClock(clock);
-        if (clock != null) backdrop.setClockTime(mWallClock.getAsLong(), is24Hour());
+        showBehind();
+    }
+
+    /** What stands behind now: edit mode's preview while it previews, else the held one. */
+    @Nullable
+    private BehindScene shownBehind() {
+        if (mPreview == null) return mBehind;
+        if (mBehindPreview == null) return null;
+        LayeredPhotoPictures.Placement placement = mWantPlacement;
+        if (placement == null) return null;
+        BehindScene scene = mPreviewScene;
+        if (scene == null || scene.widget != mBehindPreview) {
+            scene = BehindScene.of(mBehindPreview, placement);
+            mPreviewScene = scene;
+        }
+        return scene;
     }
 
     /**
-     * Whether the launcher is in front (resumed, screen on). The clock ticks only then: its view
-     * redraws on the minute and glass's frame is re-cut for it; behind, nothing runs at all.
-     * Coming to the front catches the clock up at once.
+     * Stands what is shown behind the subject on the stage, hands it and its newest picture to the
+     * view, and to glass: a new widget or place at once, a new picture of the same at the next
+     * minute. Cheap when nothing changed.
+     */
+    @MainThread
+    private void showBehind() {
+        BehindScene scene = shownBehind();
+        BehindLayer.Client client = mStageClient;
+        Picture picture = null;
+        if (client != null) {
+            if (scene == null) {
+                client.hide();
+            } else {
+                int[] size = mSizeScratch;
+                scene.sizeInto(size);
+                client.show(scene.widget, size[0], size[1]);
+                picture = client.picture();
+            }
+        }
+        WallpaperBackdropView backdrop = mBackdrop;
+        if (backdrop != null) backdrop.setBehind(scene, picture);
+        BehindScene composed = mComposeBehind;
+        if (scene == null ? composed != null : !scene.sameAs(composed)) {
+            mComposeBehind = scene;
+            mComposePicture = picture;
+            mBehindStale = false;
+            mBehindStamp = scene == null ? 0 : LayeredGlassFrame.behindStamp(true, ++mBehindTaken);
+            recutForBehind();
+        } else if (scene != null && picture != mComposePicture) {
+            if (mComposePicture == null) {
+                // The first picture of a widget glass has none of yet: taken at once.
+                takeNewestPicture();
+            } else {
+                mBehindStale = true;
+            }
+        }
+        syncTick();
+    }
+
+    @NonNull private final int[] mSizeScratch = new int[2];
+
+    /** The stage has a new picture of the widget. */
+    @MainThread
+    private void onBehindPicture() {
+        showBehind();
+    }
+
+    /**
+     * Whether the launcher is in front (resumed, screen on). Glass takes the widget behind's new
+     * pictures only then, at most once a minute; behind, nothing runs at all. Coming to the front
+     * catches glass up at once.
      */
     @MainThread
     public void setInFront(boolean inFront) {
@@ -1521,10 +1587,12 @@ public final class LayeredPhotoWallpaper {
         if (inFront) mTiltStill = false;
         syncTilt();
         if (inFront) tryEntrance();
-        if (inFront && mClock != null) {
-            onMinute();
+        // Coming to the front catches glass up with the widget at once.
+        if (inFront && mBehindStale) {
+            takeNewestPicture();
             return;
         }
+        if (inFront && mComposeBehind != null) recutForBehind();
         syncTick();
     }
 
@@ -1688,10 +1756,13 @@ public final class LayeredPhotoWallpaper {
         return mEntranceProgress < 1f;
     }
 
-    /** Starts the minute tick when it should run and is not posted, or stops it when it should not. */
+    /**
+     * Starts the re-cut tick when glass holds an old picture of the widget and the launcher is in
+     * front, or stops it when not. Nothing runs while the widget does not change.
+     */
     private void syncTick() {
         GlassHost host = mGlass;
-        boolean want = mInFront && mClock != null && host != null;
+        boolean want = mInFront && mBehindStale && mComposeBehind != null && host != null;
         if (want == mTickPosted) return;
         if (host == null) {
             mTickPosted = false;
@@ -1699,39 +1770,40 @@ public final class LayeredPhotoWallpaper {
         }
         if (want) {
             mTickPosted = true;
-            host.postDelayed(mMinuteTick, WallpaperClockPolicy.msToNextMinute(mWallClock.getAsLong()));
+            host.postDelayed(mRecutTick, LayeredGlassFrame.msToNextBehindRecut(mWallClock.getAsLong()));
         } else {
             mTickPosted = false;
-            host.cancel(mMinuteTick);
+            host.cancel(mRecutTick);
         }
     }
 
-    /**
-     * The minute turned (or the launcher came to the front): the view's clock moves on, glass's
-     * frame is re-cut for the new minute if the row rests, and the next tick is posted.
-     */
+    /** The minute turned with a new picture of the widget waiting: glass takes it. */
     @VisibleForTesting
-    void onMinute() {
+    void onRecutTick() {
         GlassHost host = mGlass;
-        if (mTickPosted && host != null) host.cancel(mMinuteTick);
+        if (mTickPosted && host != null) host.cancel(mRecutTick);
         mTickPosted = false;
-        if (!mInFront || mClock == null) return;
-        long now = mWallClock.getAsLong();
-        boolean is24 = is24Hour();
-        mComposeIs24 = is24;
-        mClockStamp = WallpaperClockPolicy.stamp(true, now);
-        WallpaperBackdropView backdrop = mBackdrop;
-        if (backdrop != null) backdrop.setClockTime(now, is24);
-        recutForClock();
+        if (!mInFront || !mBehindStale || mComposeBehind == null) return;
+        takeNewestPicture();
+    }
+
+    /** Glass takes the stage's newest picture of the widget: a new key, re-cut if the row rests. */
+    private void takeNewestPicture() {
+        BehindLayer.Client client = mStageClient;
+        mBehindStale = false;
+        if (mComposeBehind == null) return;
+        mComposePicture = client == null ? null : client.picture();
+        mBehindStamp = LayeredGlassFrame.behindStamp(true, ++mBehindTaken);
+        recutForBehind();
         syncTick();
     }
 
     /**
-     * Glass's frame for the minute now, when the row rests: the same ask a settled row makes, so a
-     * new minute is one re-cut eased in. While the row moves nothing is asked; the rest check
-     * that ends the move names the current minute.
+     * Glass's frame for the widget's picture now, when the row rests: the same ask a settled row
+     * makes, so a new picture is one re-cut eased in. While the row moves nothing is asked; the
+     * rest check that ends the move names the newest.
      */
-    private void recutForClock() {
+    private void recutForBehind() {
         GlassHost host = mGlass;
         if (host == null || mGlassMoving) return;
         long key = restKey();
@@ -1741,19 +1813,13 @@ public final class LayeredPhotoWallpaper {
         if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
     }
 
-    /** The composed frame the rest now wants: the layers' offsets and the clock's minute. */
+    /** The composed frame the rest now wants: the layers' offsets and the widget's picture. */
     private long restKey() {
         if (!drawsLayers()) return LayeredGlassFrame.FLAT;
-        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mClockStamp);
+        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mBehindStamp);
     }
 
-    /** The system's 12 or 24 hour setting; 24 where there is no context to ask. */
-    private boolean is24Hour() {
-        Context context = mContext;
-        return context == null || android.text.format.DateFormat.is24HourFormat(context);
-    }
-
-    /** True while the minute tick is posted. For tests. */
+    /** True while the re-cut tick is posted. For tests. */
     @VisibleForTesting
     boolean ticking() {
         return mTickPosted;
@@ -1770,9 +1836,11 @@ public final class LayeredPhotoWallpaper {
     public void setGlassHost(@Nullable GlassHost host) {
         if (mGlass == host) return;
         backToFlatGlass();
-        if (mTickPosted && mGlass != null) mGlass.cancel(mMinuteTick);
+        if (mTickPosted && mGlass != null) mGlass.cancel(mRecutTick);
         mTickPosted = false;
         mGlass = host;
+        // A widget that landed before glass did is asked for now.
+        if (mComposeBehind != null) recutForBehind();
         syncTick();
     }
 

@@ -21,7 +21,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
 /**
- * The Clock widget's view and the drawer it hosts (which the wallpaper clock draws through) paint
+ * The Clock widget's view and the drawer it hosts (which the Dock's clock draws through) paint
  * the same pixels for every face, so the two cannot drift.
  */
 @RunWith(RobolectricTestRunner.class)

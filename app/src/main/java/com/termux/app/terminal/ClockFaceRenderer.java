@@ -345,8 +345,8 @@ public final class ClockFaceRenderer {
      */
     public static final float WIDGET_FIT_MAX_SCALE = 8f;
     /**
-     * The ceiling of the wallpaper clock's fit ({@link #setFitCeiling}): its box is most of a
-     * screen's width, past what the widget's ceiling reaches on a large phone.
+     * The ceiling of a Clock widget's fit behind a depth photo's subject ({@link #setFitCeiling}):
+     * its box can be most of a screen's width, past what the widget's ceiling reaches on a large phone.
      */
     public static final float WALLPAPER_FIT_MAX_SCALE = 24f;
     /** The largest scale the fit grows the FULL face to; the bar's, unless a host hands another. */

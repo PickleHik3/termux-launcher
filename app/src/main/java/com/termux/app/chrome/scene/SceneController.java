@@ -66,6 +66,9 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
         /** The preferences the wallpaper choice is stored in, or null before they exist. */
         @Nullable TermuxAppSharedPreferences preferences();
+
+        /** Where the widget behind a Layered photo's subject is hosted, or null before it exists. */
+        @Nullable com.termux.app.chrome.wallpaper.BehindLayer behindStage();
     }
 
     private static final DebugChoice SHADER_FILE =
@@ -91,7 +94,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @NonNull private final Host mHost;
     @NonNull private final int[] mLoc = new int[2];
     @Nullable private SceneLayerView mLayer;
-    /** The clock and the front drawn over a Layered photo's shader, directly above {@link #mLayer}; or null. */
+    /** The widget behind and the front drawn over a Layered photo's shader, directly above {@link #mLayer}; or null. */
     @Nullable private ShaderFrontView mFront;
     private float mPageOffset;
     /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
@@ -597,9 +600,10 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.setWallPan(mWallPanScreens);
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
-            // A shader on a Layered photo: its clock and subject go over the output, above the layer.
+            // A shader on a Layered photo: the widget behind and the subject go over the output,
+            // above the layer.
             ShaderFrontView front = new ShaderFrontView(mActivity, spec.layeredId, spec.photoHome,
-                layer::followsPan);
+                layer::followsPan, mHost.behindStage());
             mFront = front;
             host.addView(front, index + 1, new FrameLayout.LayoutParams(0, 0));
         }
