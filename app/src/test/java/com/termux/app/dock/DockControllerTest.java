@@ -584,7 +584,9 @@ public class DockControllerTest {
         @Nullable @Override public ChromeRenderer chrome() { return chrome; }
         @Override public void rebuildBackdropGlassEffectForLens() { }
         @Override public boolean glassParamsValid() { return true; }
-        @Nullable @Override public GlassRefraction.Program dockGlassProgram() { return null; }
+        @Override public boolean dockGlassRefracts() { return false; }
+        @Override public void lightDockGlass(float x, float y, float intensity) { }
+        @Override public void unlightDockGlass() { }
         @Override public boolean keyLensActive() { return false; }
         @Override public float glassOriginLeft() { return 0f; }
         @Override public float glassOriginTop() { return 0f; }

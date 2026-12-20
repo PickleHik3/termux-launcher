@@ -6578,9 +6578,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public float dockCover() {
                 return mDockGlassCover;
             }
-            @Override public void applyDockSurfaceGlass(
-                @NonNull com.termux.app.chrome.GlassRefraction.Program program) {
-                mDock.applyDockSurfaceGlass(program);
+            @Override public void slabSurface(@NonNull float[] out) {
+                mDock.slabSurface(out);
             }
             @Override public boolean keyLensActive() {
                 return mKeyLensActive;
@@ -27488,10 +27487,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mGlassEffects.paramsValid();
         }
 
-        @Nullable
         @Override
-        public com.termux.app.chrome.GlassRefraction.Program dockGlassProgram() {
-            return mGlassEffects.dockProgram();
+        public boolean dockGlassRefracts() {
+            return mGlassEffects.refracts();
+        }
+
+        @Override
+        public void lightDockGlass(float x, float y, float intensity) {
+            mGlassEffects.touch(x, y, intensity);
+        }
+
+        @Override
+        public void unlightDockGlass() {
+            mGlassEffects.clearTouch();
         }
 
         @Override

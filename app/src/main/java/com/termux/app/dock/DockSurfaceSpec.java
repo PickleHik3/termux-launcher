@@ -8,7 +8,7 @@ import com.termux.app.chrome.GlassRefraction;
 /**
  * What the dock's slab asks of the glass: where its page dashes stand and which of the glass's
  * dock-surface features it wears. One value, so the geometry ({@link DockLayoutPolicy}), the glass
- * program ({@link GlassRefraction.Program#setDockSurface}) and the shelf under the slab each read
+ * ({@code GlassEffects.Host#slabSurface}) and the shelf under the slab each read
  * the part that is theirs.
  *
  * <p>{@link #PLAIN} is the dock exactly as it was, which a layout pass that names no surface

@@ -62,3 +62,13 @@ uLensActive = 0.00000
 uLensCenter = 0.00000 0.00000
 uLensHalf = 1.00000 1.00000
 uLensRadius = 0.00000
+== touched
+-- program 0, what moved
+uTouch = 300.000 1900.00
+uTouchActive = 0.800000
+uTouchRadius = 154.000
+== let go
+-- program 0, what moved
+uTouch = 0.00000 0.00000
+uTouchActive = 0.00000
+uTouchRadius = 1.00000

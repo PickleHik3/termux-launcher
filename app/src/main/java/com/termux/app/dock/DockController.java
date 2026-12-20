@@ -20,7 +20,6 @@ import com.termux.app.AzScrubRowView;
 import com.termux.app.DockEdgeGlowView;
 import com.termux.app.DockPlankController;
 import com.termux.app.DockShelfView;
-import com.termux.app.chrome.GlassRefraction;
 import com.termux.app.DockSurfaceHostLayout;
 import com.termux.R;
 import com.termux.app.SuggestionBarView;
@@ -226,8 +225,12 @@ public final class DockController {
         void rebuildBackdropGlassEffectForLens();
         /** Whether the glass effects' parameters are valid. */
         boolean glassParamsValid();
-        /** The dock's glass program; null while none is up. */
-        @Nullable GlassRefraction.Program dockGlassProgram();
+        /** Whether the dock's glass refracts now. */
+        boolean dockGlassRefracts();
+        /** Lights the dock's glass at a point in its effect's coordinates ({@code GlassEffects#touch}). */
+        void lightDockGlass(float x, float y, float intensity);
+        /** Puts the dock's touch light out ({@code GlassEffects#clearTouch}). */
+        void unlightDockGlass();
         /** Whether a key's lens holds the dock's glass now. */
         boolean keyLensActive();
         /** The glass origin's offset, so the dock host's coordinates map to the effect's. */
@@ -393,10 +396,9 @@ public final class DockController {
         return mSurface.dockSlabSpec();
     }
 
-    /** The dock's style's own glass on its program (GlassEffects.Host). */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
-        mSurface.applyDockSurfaceGlass(program);
+    /** The dock style's own glass, soft rim and shelf (GlassEffects.Host#slabSurface). */
+    public void slabSurface(@NonNull float[] out) {
+        mSurface.slabSurface(out);
     }
 
     /** The shelf under a floating slab, shown or put away for {@code state}. */
@@ -815,7 +817,7 @@ public final class DockController {
     @Nullable
     private float[] dockTouchLightPoint(float rawX, float rawY) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !mHost.glassParamsValid()
-            || mHost.dockGlassProgram() == null || mHost.keyLensActive() || mHost.isAppDrawerEngaged()) return null;
+            || !mHost.dockGlassRefracts() || mHost.keyLensActive() || mHost.isAppDrawerEngaged()) return null;
         SuggestionBarView bar = mHost.dockRow();
         View container = mHost.hotView(R.id.accessory_stack_container);
         View surfaceHost = mHost.hotView(R.id.accessory_surface_host);
@@ -847,23 +849,11 @@ public final class DockController {
         mDockTouchFade = new com.termux.app.chrome.DockTouchFade(mHost.context(), mHost.decorView(),
             new com.termux.app.chrome.DockTouchFade.Sink() {
                 @Override public void light(float x, float y, float intensity) {
-                    com.termux.app.chrome.GlassRefraction.Program program = mHost.dockGlassProgram();
-                    if (program == null) return;
-                    // A key's lens took the glass meanwhile: no light, and no rebuild of its effect.
-                    if (mHost.keyLensActive()) {
-                        program.clearTouch();
-                        return;
-                    }
-                    program.setTouch(x, y, com.termux.app.chrome.GlassTouchLight.RADIUS_DP
-                        * mHost.density(), intensity);
-                    mHost.rebuildBackdropGlassEffectForLens();
+                    mHost.lightDockGlass(x, y, intensity);
                 }
 
                 @Override public void clear() {
-                    com.termux.app.chrome.GlassRefraction.Program program = mHost.dockGlassProgram();
-                    if (program == null) return;
-                    program.clearTouch();
-                    if (!mHost.keyLensActive()) mHost.rebuildBackdropGlassEffectForLens();
+                    mHost.unlightDockGlass();
                 }
             }, mHost::isGlassTouchLightAllowed);
         return mDockTouchFade;
