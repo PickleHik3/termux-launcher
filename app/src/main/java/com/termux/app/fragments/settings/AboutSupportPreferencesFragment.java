@@ -74,7 +74,7 @@ public final class AboutSupportPreferencesFragment extends MaterialPreferenceFra
         click("about", preference -> {
             new Thread(() -> {
                 String title = getString(R.string.settings_version_build_title);
-                String report = "## Termux Launcher\n\n" + TermuxUtils.getAppInfoMarkdownString(context,
+                String report = "## Trmx Launcher\n\n" + TermuxUtils.getAppInfoMarkdownString(context,
                     TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES) + "\n\n"
                     + AndroidUtils.getDeviceInfoMarkdownString(context, true);
                 ReportInfo info = new ReportInfo(UserAction.ABOUT.getName(), TermuxConstants.TERMUX_APP.TERMUX_SETTINGS_ACTIVITY_NAME, title);

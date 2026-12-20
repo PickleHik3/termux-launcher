@@ -11,7 +11,7 @@
        the pager (the rest of the height): Lock then Home, each a small label ("Lock screen",
          "Home screen") over a card at the 360x800 aspect of the lock cutout, the neighbour peeking
          (WallpaperPickerPage sizes the cards, less the label, and the padding); while the
-         launcher is not the home app, one card instead, labelled "Termux Launcher", and under it
+         launcher is not the home app, one card instead, labelled "Trmx Launcher", and under it
          the round "Also set as phone wallpaper" with one line saying what it changes;
        the thumbnail strip card: Same as Home (Lock only) then up to five photos last applied
          (six tiles), in equal cells across the row (no heading, no pre-made backgrounds); each

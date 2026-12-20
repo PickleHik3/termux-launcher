@@ -1,7 +1,7 @@
 # Text to speech
 <!-- asked: How can I get my phone to read text out loud? | Will my private text leave the phone to be read aloud? | read text aloud -->
 
-Termux Launcher can read text aloud with a voice model that runs on the phone. Hear a terminal
+Trmx Launcher can read text aloud with a voice model that runs on the phone. Hear a terminal
 selection with **Read aloud**, have a script or an agent speak with `tai speak`, or get the audio
 from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
 

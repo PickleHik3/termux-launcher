@@ -187,7 +187,7 @@ public class TaiRuntimePreferencesFragment extends MaterialPreferenceFragment {
     private static void copyToClipboard(@NonNull Context context, String text) {
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null) return;
-        clipboard.setPrimaryClip(ClipData.newPlainText("Termux Launcher", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("Trmx Launcher", text));
         AppNotice.show(context, R.string.termux_ai_runtime_logs_copied, false);
     }
 

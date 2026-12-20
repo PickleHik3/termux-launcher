@@ -1,7 +1,7 @@
 # Agent skills
 <!-- asked: how do I get my coding assistant to answer launcher questions? | my terminal agent only knows Termux and ignores the launcher | launcher agent skills -->
 
-A coding agent in the terminal knows Termux, not Termux Launcher. Two skills from
+A coding agent in the terminal knows Termux, not Trmx Launcher. Two skills from
 [tlstore](Tlstore.md) teach it the rest, and Claude Code, Codex, OpenCode, pi or any agent that
 reads skills picks them up on its own.
 

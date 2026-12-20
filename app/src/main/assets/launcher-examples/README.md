@@ -1,4 +1,4 @@
-# Termux Launcher example configuration
+# Trmx Launcher example configuration
 
 Everything in this directory is a reference copy, rewritten every time the app
 starts. Do not edit these files — edit the live ones listed below. Anything you

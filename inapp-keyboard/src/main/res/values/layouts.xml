@@ -95,7 +95,7 @@
     <item>hang_dubeolsik_kr</item>
   </string-array>
   <string-array name="inapp_layout_entries">
-    <item>QWERTY (Termux Launcher)</item>
+    <item>QWERTY (Trmx Launcher)</item>
     <item>QWERTY (US)</item>
     <item>Colemak</item>
     <item>Dvorak</item>
