@@ -120,22 +120,25 @@ off.
 ### 5. Bundled scenes
 
 **The bundled four** (developer, 2026-12-20, final): **Sea Lanterns** in its window form (jellies
-rise through the frame and leave it), **Glass Ring** (over the user's photo; adapted from the AGSL
-Shader Playground, MIT, so it gets a `THIRD_PARTY_NOTICES.md` entry), today's **Starfield**, and
-**Storm District** from Astra's second round (a squall over a neon waterfront: wind-driven rain,
-lightning, reflections). The first three do not change with the light Look: the deep sea, space and
-a photo have no daytime. Storm District has one: by day it keeps the same city under an overcast
-sky. Every other scene goes to the gallery.
+rise through the frame and leave it), **Slow Burn** (a lava lamp; Astra's round-2 candidate refined
+by Astra on the developer's ask to behave like a real lamp and take every colour from the Material
+theme, `tlColor0..2` and `tlDark`), today's **Starfield**, and **Storm District** from Astra's second
+round (a squall over a neon waterfront: wind-driven rain, lightning, reflections). Sea Lanterns and
+Starfield do not change with the light Look: the deep sea and space have no daytime; Slow Burn
+follows the theme's colours in both. Storm District has one: by day it keeps the same city under an
+overcast sky. Every other scene goes to the gallery. The animated effects (Glass Ring, the pebble
+ring) were left out "for now" (developer, 2026-12-20, replacing Glass Ring with Slow Burn).
 
 - **Helper names.** The office emulator's GL refused Sea Lanterns' `float hash(vec2)` ("overloaded
-  functions must have the same return type") and took it renamed. Bundled scenes avoid the bare
-  names `hash` and `noise`, and the package check compiles every scene on the emulator before it
-  ships.
+  functions must have the same return type") and later its `float noise2(vec2)` (`noise1..4` are
+  desktop GLSL built-ins, and the emulator translates ES to desktop GL). Bundled scenes and gallery
+  scenes avoid the bare names `hash`, `noise` and `noise1..4` (`ShaderExamplesTest`, the site's
+  `build.py`), and every bundled scene is tried on the emulator before it ships.
 
 - **Layout.** `assets/shaders/scenes/<slug>/image.glsl` + `scene.json`, the package's own fields
   (§5a) less `minLauncher`, which means nothing for a scene that ships with the app. A top-level
   `index.json` is the slugs in order.
-- **A scene over the photo** (Glass Ring, `channel0: "photo"`): picking its tile copies the Home
+- **A scene over the photo** (`channel0: "photo"`; none of the bundled four is one now): picking its tile copies the Home
   photo into the saved copy; with no Home photo to copy, its editor opens so the Photo row can
   pick one.
 - `ShaderExamples` reads the new layout. Picking a bundled scene still saves a copy
