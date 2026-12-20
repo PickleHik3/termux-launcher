@@ -19,7 +19,7 @@ public class SideRowViewsTest {
         assertEquals(R.id.apps_bar_az_row, SideRowViews.id(Element.AZ, SideRowViews.Part.ROW));
         assertEquals(R.id.place_az_bar_host,
             SideRowViews.id(Element.AZ, SideRowViews.Part.EDGE_HOST));
-        assertEquals(R.id.terminal_toolbar_view_pager,
+        assertEquals("no key row stands in its host any more", 0,
             SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.ROW));
         assertEquals(R.id.terminal_toolbar_host,
             SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST));
@@ -28,7 +28,8 @@ public class SideRowViewsTest {
 
     @Test public void onlyTheTerminalHasAnExtraKeysBar() {
         assertEquals(0, SideRowViews.id(Side.HOME, Side.Row.EXTRA_KEYS, SideRowViews.Part.ROW));
-        assertNotEquals(0, SideRowViews.id(Side.TERMINAL, Side.Row.EXTRA_KEYS, SideRowViews.Part.ROW));
+        assertNotEquals(0,
+            SideRowViews.id(Side.TERMINAL, Side.Row.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST));
     }
 
     @Test public void aSideHasNoViewForARowItDoesNotOwn() {

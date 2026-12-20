@@ -81,7 +81,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         View radiusSlider = mActivity.findViewById(
             R.id.inapp_keyboard_key_corner_radius_slider);
         FrameLayout keyboardHost = mActivity.findViewById(R.id.inapp_keyboard_view_host);
-        View toolbarPager = mActivity.findViewById(R.id.terminal_toolbar_view_pager);
 
         assertNotNull(keyboardContainer);
         assertNotNull(suggestionHost);
@@ -108,9 +107,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         // parent-bottom fallback, RelativeLayout drops the ABOVE anchor entirely and the whole
         // toolbar stack collapses to the top of the dock.
         assertTrue(rowStackParams.alignWithParent);
-        // Updated for P8: the hairline over the keys is no longer a view of theirs — the stack
-        // draws one in each gap between two of its bands, so it can never sit on the dock's rim.
-        assertSame(mActivity.findViewById(R.id.terminal_toolbar_host), toolbarPager.getParent());
         int[] toolbarOnlyLayerIds = {
             R.id.accessory_surface_host,
             R.id.apps_bar_az_fx_underlay,
@@ -370,13 +366,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         View rootRelativeLayout = mActivity.findViewById(R.id.activity_termux_root_relative_layout);
         View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        View toolbarPager = mActivity.findViewById(R.id.terminal_toolbar_view_pager);
         View appsBar = mActivity.findViewById(R.id.apps_bar_viewpager);
         // Updated with a reason: the apps row's host is its icons and the strip its ticks stand
         // in, with the letters off the dock as much as on it, so the dock counts both.
         View appsTicks = mActivity.findViewById(R.id.apps_bar_indicator_band);
-        int dockContentHeight = toolbarPager.getLayoutParams().height
-            + appsBar.getLayoutParams().height + appsTicks.getLayoutParams().height;
+        int dockContentHeight = appsBar.getLayoutParams().height
+            + appsTicks.getLayoutParams().height;
         int keyboardHeight = desiredKeyboardHeightPx();
         int[] location = new int[2];
         rootRelativeLayout.getLocationInWindow(location);
@@ -417,7 +412,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         }
         assertEquals(View.VISIBLE, keyboardContainer.getVisibility());
-        assertEquals(View.VISIBLE, toolbarPager.getVisibility());
         assertEquals(View.VISIBLE, appsBar.getVisibility());
         assertTrue(dockContentHeight > 0);
         assertEquals(combinedHeight, accessoryContainer.getLayoutParams().height);
@@ -445,7 +439,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
         View keyboardColumn = mActivity.findViewById(R.id.accessory_keyboard_column);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        View toolbarPager = mActivity.findViewById(R.id.terminal_toolbar_view_pager);
         // Floating to docked dresses the host in the docked card's gaps and rim; docked to split
         // keeps the dock-side dressing. Either way the pass the switch runs, before any render,
         // has to reserve the keyboard as it is about to lay out.
@@ -466,8 +459,6 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             int rowsPx = appliedDockContentHeightPx();
             assertEquals(form + ": the stack is the rows plus the keyboard column",
                 rowsPx + keyboardColumn.getHeight(), accessoryContainer.getHeight());
-            assertEquals(form + ": the extra keys row keeps its height",
-                toolbarPager.getLayoutParams().height, toolbarPager.getHeight());
         }
     }
 
@@ -817,9 +808,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
-        View toolbarPager = mActivity.findViewById(R.id.terminal_toolbar_view_pager);
-        ReflectionHelpers.setField(mActivity, "mTerminalToolbarDefaultHeight",
-            (float) toolbarPager.getLayoutParams().height);
+        ReflectionHelpers.setField(mActivity, "mAccessoryStackReady", true);
 
         layoutActivityRoot();
         return preferences;

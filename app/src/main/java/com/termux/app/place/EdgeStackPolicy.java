@@ -102,8 +102,7 @@ public final class EdgeStackPolicy {
      *   <li>A&#8211;Z row — {@code getDockLayout().azRowHeightPx} on the dock, or
      *       {@code AzBarHostGeometry.rowHeightPx} for a host of its own; A&#8211;Z column —
      *       {@code AzBarHostGeometry.thicknessPx} plus twice the rail's edge margin.</li>
-     *   <li>extra keys row — {@code AccessoryStackLayoutPolicy.computeTerminalToolbarHeightPx};
-     *       extra keys column — {@code extraKeysColumnKeysWidthPx()} plus twice that margin.</li>
+     *   <li>extra keys row and column — 0: nothing draws the old extra-keys strip any more.</li>
      * </ul>
      *
      * <p>{@code cutoutLeftPx} and {@code cutoutRightPx} are the display cutout the side stacks

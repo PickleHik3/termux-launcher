@@ -480,7 +480,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     @Nullable private View mAzFxUnderlay;
     @Nullable private View mAzFxOverlay;
     @Nullable private View mAzLabelOverlay;
-    @Nullable private View mExtraKeysView;
     @Nullable private View mKeyboardView;
     /** The dock as one object: the glass and every row standing on it, hopping together. */
     @Nullable private View[] mDockLiftGroup;
@@ -1863,14 +1862,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      *     away, and the band the recipe needs is the one they rest in.
      */
     private void captureBands(@NonNull Frame dockRect, boolean resting) {
-        mExtraKeysView = mHost.findView(R.id.terminal_toolbar_view_pager);
         // A keyboard that is down stands laid out below the screen and is cut by the stack's one
         // writer: it has no band to choreograph, and the drawer writes none of its properties.
         mKeyboardView = mHost.inAppKeyboardShown()
             ? mHost.findView(R.id.inapp_keyboard_container) : null;
         mKeyboardBandGone = false;
-        Frame extraKeys = isBandVisible(mExtraKeysView)
-            ? (resting ? restingFrameOf(mExtraKeysView) : frameOf(mExtraKeysView)) : null;
         Frame keyboard = isBandVisible(mKeyboardView)
             ? (resting ? restingFrameOf(mKeyboardView) : frameOf(mKeyboardView)) : null;
         // Read at the pull only: a keyboard the search raises later is the drawer's, not this.
@@ -1888,23 +1884,20 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             card = new Frame(card.left, card.top - dy, card.right, card.bottom - dy);
         }
         mKeyboardCardFrame = card;
-        mHasBands = extraKeys != null || keyboard != null;
+        mHasBands = keyboard != null;
         if (!mHasBands) {
             mExtraKeysBand = null;
             mKeyboardBand = null;
             mCapturedGapPx = 0f;
             return;
         }
-        float pinTop = extraKeys != null ? extraKeys.top : keyboard.top;
+        float pinTop = keyboard.top;
         // The gap the rounded recipe must hold constant: the 4dp topMargin plus stack spacing,
         // measured rather than assumed, because the dock's height scale moves it.
         mCapturedGapPx = Math.max(0f, pinTop - dockRect.bottom);
-        mExtraKeysBand = extraKeys != null
-            ? new AppDrawerAccessoryChoreography.Band(extraKeys.top, extraKeys.height())
-            : new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
-        mKeyboardBand = keyboard != null
-            ? new AppDrawerAccessoryChoreography.Band(keyboard.top, keyboard.height())
-            : new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
+        // No key row stands over the keyboard any more: the recipe's row is an empty band on it.
+        mExtraKeysBand = new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
+        mKeyboardBand = new AppDrawerAccessoryChoreography.Band(keyboard.top, keyboard.height());
     }
 
     /**
@@ -2931,8 +2924,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mRoundedStyle, p, mExtraKeysBand, mKeyboardBand, mCapturedGapPx, planeBottomPx);
         // Byte-identical to `result` at reveal 0, so this is unconditional rather than branched.
         result = AppDrawerAccessoryChoreography.blendTowardIdentity(result, reveal);
-        applyBand(mExtraKeysView, result.extraKeysTranslationY + stackOffsetPx,
-            result.extraKeysClipTopPx, result.extraKeysAlpha);
         applyBand(keyboardBandView(), result.keyboardTranslationY + keyboardExitPx,
             result.keyboardClipTopPx, lowering
                 ? AppDrawerKeyboardLowering.keyboardAlpha(result.keyboardAlpha, p)
@@ -3057,7 +3048,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             applyAlpha(mAccessorySurface, 1f);
             applyGroupTranslationY(mDockLiftGroup, 0f);
             applyGroupAlpha(mDockRowFadeGroup, 1f);
-            applyBand(mExtraKeysView, 0f, 0f, 1f);
             if (mKeyboardBandGone && mKeyboardView != null) {
                 // Down and cut by the stack's writer: only what the drawer wrote goes back, its
                 // translation and the alpha its slide out ended on, never the writer's clip.

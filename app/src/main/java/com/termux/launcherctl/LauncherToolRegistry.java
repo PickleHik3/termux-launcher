@@ -552,7 +552,6 @@ public final class LauncherToolRegistry {
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
     public static final String TOOL_MINIMAL_TOGGLE = "minimal.toggle";
-    public static final String TOOL_TERMINAL_TOGGLE_TOOLBAR = "terminal.toggle_toolbar";
     public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
     public static final String TOOL_TERMINAL_FONT_SIZE_DECREASE = "terminal.font_size_decrease";
     public static final String TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT = "terminal.font_size_toggle_compact";
@@ -575,8 +574,6 @@ public final class LauncherToolRegistry {
     public static final String TOOL_APP_OPEN_LOOK_AND_FEEL = "app.open_look_and_feel";
     public static final String TOOL_APP_OPEN_APPS_BAR = "app.open_apps_bar";
     public static final String TOOL_APP_COMMAND_PALETTE = "app.command_palette";
-    /** The page switcher panel, opened above the key row as a tap on its key would. */
-    public static final String TOOL_APP_PAGE_SWITCHER = "app.page_switcher";
     public static final String TOOL_APP_LAUNCH = "app.launch";
     /** A contact's card, by the lookup key that survives a rename. */
     public static final String TOOL_CONTACT_OPEN = "contact.open";
@@ -967,11 +964,6 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_voice_dictate,
             R.string.tool_desc_voice_dictate, null);
-        addUi(map, TOOL_TERMINAL_TOGGLE_TOOLBAR,
-            "Show or hide the dock.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_TERMINAL, R.string.tool_terminal_toggle_toolbar, R.string.tool_desc_terminal_toggle_toolbar, null, REQUIRES_SESSION);
         addUi(map, TOOL_TERMINAL_FONT_SIZE_INCREASE,
             "Increase the terminal font size.",
             schemaEmpty(),
@@ -1097,14 +1089,6 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_command_palette, R.string.tool_desc_app_command_palette, null);
-        // The key's own touch is handled by the row (it slides along the panel); this is the
-        // plain click: an accessibility tap or a script, which opens the panel as a tap would.
-        addUi(map, TOOL_APP_PAGE_SWITCHER,
-            "Open the page switcher above the key row.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_app_page_switcher, R.string.tool_desc_app_page_switcher,
-            null);
         // Required 'query' keeps this out of the palette's tool rows; the palette
         // contributes one Apps row per installed app instead, and each row runs
         // this tool. Unbound by default: which app deserves a stroke is personal.

@@ -187,12 +187,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_TERMINAL_TOOLBAR, value, false);
     }
 
-    public boolean toogleShowTerminalToolbar() {
-        boolean currentValue = shouldShowTerminalToolbar();
-        setShowTerminalToolbar(!currentValue);
-        return !currentValue;
-    }
-
     public int getAppLauncherButtonCount() {
         int buttonCount = SharedPreferenceUtils.getIntStoredAsString(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_BUTTON_COUNT, TERMUX_APP.DEFAULT_APP_LAUNCHER_BUTTON_COUNT);
         return DataUtils.clamp(buttonCount, 1, 20);

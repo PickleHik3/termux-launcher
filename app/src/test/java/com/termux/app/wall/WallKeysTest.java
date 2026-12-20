@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.io.ExtraKeyEligibility;
-import com.termux.app.terminal.io.ExtraKeysDefaultRow;
 import com.termux.app.terminal.io.ExtraKeysLayoutModel;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -78,23 +77,4 @@ public class WallKeysTest {
         assertFalse(ExtraKeyEligibility.isUsable(term, PageKind.HOME, noTerm));
     }
 
-    /**
-     * The shipped row carries no place switch any more (they moved to the navigation dot), so no
-     * wall shape adds or cuts one: the row is the same on every wall.
-     */
-    @Test
-    public void theShippedRowIsTheSameOnEveryWall() {
-        List<List<PageKind>> walls = new ArrayList<>();
-        walls.add(Arrays.asList(H, T, D));
-        walls.add(Arrays.asList(H, T));
-        walls.add(Collections.singletonList(T));
-        for (List<PageKind> kinds : walls) {
-            String row = ExtraKeysDefaultRow.forWall(SHIPPED,
-                WallKeys.kinds(of(kinds.toArray(new PageKind[0])), UseAs.HOME));
-            assertEquals(SHIPPED, row);
-            assertFalse(tools(row).contains(LauncherToolRegistry.TOOL_WALL_WIDGETS));
-            assertFalse(tools(row).contains(LauncherToolRegistry.TOOL_WALL_TERMINAL));
-            assertFalse(tools(row).contains(LauncherToolRegistry.TOOL_WALL_DISPLAY));
-        }
-    }
 }

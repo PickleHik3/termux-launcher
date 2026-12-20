@@ -1111,12 +1111,9 @@
 
     <string name="action_toggle_soft_keyboard">Keyboard</string>
 
-    <string name="msg_enabling_terminal_toolbar">Enabling terminal toolbar</string>
-    <string name="msg_disabling_terminal_toolbar">Disabling terminal toolbar</string>
 
 
     <!-- Terminal Extra Keys -->
-    <string name="extra_keys_command_hint">Insert command…</string>
 
 
     <!-- Terminal Popup -->
@@ -2778,7 +2775,6 @@
     <string name="tool_desc_keyboard_toggle_enabled">Turn the keyboard off so tapping the terminal leaves it closed, or turn it back on.</string>
     <string name="tool_keyboard_cycle_layout">Cycle keyboard layout</string>
     <string name="tool_keyboard_select_layout">Switch keyboard layout</string>
-    <string name="tool_terminal_toggle_toolbar">Toggle dock</string>
     <string name="tool_terminal_font_size_increase">Increase font size</string>
     <string name="tool_terminal_font_size_decrease">Decrease font size</string>
     <string name="tool_terminal_font_size_toggle_compact">Switch text size</string>
@@ -2931,7 +2927,6 @@
     <string name="tool_app_open_look_and_feel">Look and feel settings</string>
     <string name="tool_app_open_apps_bar">Apps bar settings</string>
     <string name="tool_app_command_palette">Command palette</string>
-    <string name="tool_app_page_switcher">Page switcher</string>
     <string name="tool_app_launch">Launch app</string>
     <string name="tool_app_open_app_drawer">App drawer</string>
     <string name="tool_terminal_action_sheet">Terminal actions</string>
@@ -2961,7 +2956,6 @@
     <string name="tool_desc_keyboard_hide">Close the on-screen keyboard.</string>
     <string name="tool_desc_keyboard_cycle_layout">Move to the next layout in the in-app keyboard\'s cycle.</string>
     <string name="tool_desc_keyboard_select_layout">Switch the in-app keyboard to a named layout.</string>
-    <string name="tool_desc_terminal_toggle_toolbar">Show or hide the dock.</string>
     <string name="tool_desc_terminal_font_size_increase">Make the terminal text larger.</string>
     <string name="tool_desc_terminal_font_size_toggle_compact">Switch this terminal between its text size and your smaller one.</string>
     <string name="tool_desc_terminal_font_size_decrease">Make the terminal text smaller.</string>
@@ -3014,7 +3008,6 @@
     <string name="tool_desc_app_open_look_and_feel">Open the look and feel settings.</string>
     <string name="tool_desc_app_open_apps_bar">Open the apps bar settings.</string>
     <string name="tool_desc_app_command_palette">Open the searchable command palette.</string>
-    <string name="tool_desc_app_page_switcher">Tap or slide along your pages and let go to switch</string>
     <string name="tool_desc_app_launch">Launch an installed app by package name or label.</string>
     <string name="terminal_key_chord_pending">Waiting for key: %1$s  ›  …</string>
     <string name="terminal_key_mode_active">Key mode: %1$s</string>

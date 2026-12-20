@@ -122,9 +122,7 @@ public class TermuxActivityPageRoomMemoryTest {
         ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
-        View toolbarPager = mActivity.findViewById(R.id.terminal_toolbar_view_pager);
-        ReflectionHelpers.setField(mActivity, "mTerminalToolbarDefaultHeight",
-            (float) toolbarPager.getLayoutParams().height);
+        ReflectionHelpers.setField(mActivity, "mAccessoryStackReady", true);
         layout();
 
         ReflectionHelpers.callInstanceMethod(mActivity, "createPaneWallController",

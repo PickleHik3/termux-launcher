@@ -1,11 +1,9 @@
 package com.termux.app.dock;
 
-import android.os.Build;
 import android.os.Trace;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -66,9 +64,6 @@ final class DockDress {
     }
 
     private int getDockBaseToolbarHeightPx() {
-        if (mHost.terminalToolbarDefaultHeight() > 0) {
-            return Math.round(mHost.terminalToolbarDefaultHeight());
-        }
         return DockLayoutPolicy.baseToolbarHeightPx(mHost.displayMetrics().density);
     }
 
@@ -583,11 +578,8 @@ final class DockDress {
         // A lane row wears its own side's layout (LaneDress), not the front's.
         DockLayout appsLayout = mHost.dockRows().dressFor(Element.APPS, layout);
         DockLayout azLayout = mHost.dockRows().dressFor(Element.AZ, layout);
-        DockLayout keysLayout = mHost.dockRows().dressFor(Element.EXTRA_KEYS, layout);
         int azContentInset = azLayout.capsule ? azLayout.capsuleContentInsetPx
             : azLayout.horizontalInsetPx;
-        int extraKeysInset = keysLayout.capsule ? keysLayout.capsuleExtraKeysInsetPx
-            : keysLayout.horizontalInsetPx;
         // The band the ticks stand in is that side's air rather than a band added to it: the
         // pager keeps whatever is left of the air there, which is nothing while the strip fills
         // it. Which side that is follows the row's place in the bottom stack.
@@ -609,27 +601,10 @@ final class DockDress {
         moved |= updateViewHorizontalMargins(R.id.apps_bar_indicator_band, contentInset);
         moved |= updateViewHorizontalMargins(SideRowViews.id(Element.AZ, SideRowViews.Part.ROW),
             azContentInset);
-        moved |= updateViewHorizontalMargins(
-            SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.ROW), extraKeysInset);
         moved |= mHost.updateViewPadding(mHost.findViewById(appsRow(SideRowViews.Part.ROW)), 0,
             appsTopPadding, 0, appsBottomPadding);
         moved |= updateViewHorizontalMargins(R.id.apps_bar_az_fx_underlay, surfaceInset);
         moved |= updateViewHorizontalMargins(R.id.apps_bar_az_fx_overlay, surfaceInset);
-
-        // Keep the extra-keys bar from leaking its adjacent (text-input) page. In capsule mode
-        // the bar is inset from the dock edges, so the off-screen page's edge (the "❮" button)
-        // peeked into the visible page. Its pages sit side by side, so hard-clip the bar to its
-        // own rectangular bounds via clipToOutline.
-        View toolbarPager = mHost.findViewById(
-            SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.ROW));
-        if (toolbarPager instanceof ViewGroup) {
-            ((ViewGroup) toolbarPager).setClipChildren(true);
-            ((ViewGroup) toolbarPager).setClipToPadding(true);
-        }
-        if (toolbarPager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            toolbarPager.setOutlineProvider(ViewOutlineProvider.BOUNDS);
-            toolbarPager.setClipToOutline(true);
-        }
         return moved;
     }
 }

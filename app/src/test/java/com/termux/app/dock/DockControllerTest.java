@@ -306,18 +306,14 @@ public class DockControllerTest {
     public void theCapsuleInsetsItsRowsByTheirOwnInsetsAndTheFindStripByTheSurfaces() {
         View find = marginedView(R.id.terminal_find_bar_host);
         View az = marginedView(R.id.apps_bar_az_row);
-        View keys = marginedView(R.id.terminal_toolbar_view_pager);
         DockLayout capsule = TestDockLayouts.capsule(2.625f, 26);
         mDock.applyDockLayout(capsule);
         assertEquals("the find strip spans the dock's own width", 26, sideMargin(find));
         assertEquals(capsule.capsuleContentInsetPx, sideMargin(az));
-        assertEquals(capsule.capsuleExtraKeysInsetPx, sideMargin(keys));
-        assertTrue("the keys' pager is clipped to its bounds", keys.getClipToOutline());
 
         DockLayout docked = TestDockLayouts.defaultStyle(2.625f, 0);
         mDock.applyDockLayout(docked);
         assertEquals("Docked, every row is the surface's inset", 0, sideMargin(az));
-        assertEquals(0, sideMargin(keys));
     }
 
     // ------------------------------------------------------------------ Surface
@@ -522,7 +518,6 @@ public class DockControllerTest {
         }
         @Override public int cutoutInsetLeft() { return 0; }
         @Override public int cutoutInsetRight() { return 0; }
-        @Override public float terminalToolbarDefaultHeight() { return 0f; }
         @Override public int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics) {
             return 5;
         }

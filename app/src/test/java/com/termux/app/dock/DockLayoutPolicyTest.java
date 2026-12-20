@@ -155,8 +155,6 @@ public class DockLayoutPolicyTest {
         DockLayout l = compute();
         assertEquals("horizontalInsetPx", expectedInsetPx, l.horizontalInsetPx);
         assertEquals("capsuleContentInsetPx", expectedCapsuleContentInsetPx, l.capsuleContentInsetPx);
-        assertEquals("capsuleExtraKeysInsetPx", expectedCapsuleContentInsetPx + 6,
-            l.capsuleExtraKeysInsetPx);
         assertEquals("appsTopPaddingPx", expectedAppsTopPx, l.appsTopPaddingPx);
         assertEquals("appsBottomPaddingPx", expectedAppsBottomPx, l.appsBottomPaddingPx);
         assertEquals("capsuleBottomGapPx", 17, l.capsuleBottomGapPx);

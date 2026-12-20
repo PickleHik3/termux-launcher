@@ -39,7 +39,6 @@ public class AppDrawerLaidOutKeyboardTest {
 
     private static final int WIDTH = 360;
     private static final int HEIGHT = 640;
-    private static final int KEYS = 60;
     private static final int KEYBOARD = 240;
 
     private FakeAppDrawerHost host;
@@ -51,9 +50,6 @@ public class AppDrawerLaidOutKeyboardTest {
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
-        View keys = new View(activity);
-        keys.setId(R.id.terminal_toolbar_view_pager);
-        root.addView(keys, new FrameLayout.LayoutParams(WIDTH, KEYS, android.view.Gravity.BOTTOM));
         keyboard = new View(activity);
         keyboard.setId(R.id.inapp_keyboard_container);
         root.addView(keyboard, new FrameLayout.LayoutParams(WIDTH, KEYBOARD,
@@ -150,7 +146,7 @@ public class AppDrawerLaidOutKeyboardTest {
     private void capture() {
         ReflectionHelpers.callInstanceMethod(controller, "captureBands",
             ReflectionHelpers.ClassParameter.from(Frame.class,
-                new Frame(0f, HEIGHT - KEYS - KEYBOARD - 40f, WIDTH, HEIGHT - KEYS - KEYBOARD)));
+                new Frame(0f, HEIGHT - KEYBOARD - 40f, WIDTH, HEIGHT - KEYBOARD)));
     }
 
     private void applyBands(float p) {

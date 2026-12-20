@@ -90,7 +90,7 @@ public class ChromeRetroEffectTest {
         List<View> roots = new ChromeRetroEffect(root).targets();
         int[] covered = {
             R.id.terminal_window_bar_host, R.id.place_az_bar_host, R.id.place_off_dock_plank_host,
-            R.id.place_apps_bar_host, R.id.place_extra_keys_host, R.id.accessory_surface_host,
+            R.id.place_apps_bar_host, R.id.accessory_surface_host,
             R.id.apps_bar_row_host, R.id.apps_bar_az_host, R.id.terminal_toolbar_host,
             R.id.inapp_keyboard_container, R.id.inapp_keyboard_view_host,
             R.id.inapp_keyboard_suggestion_host, R.id.accessory_under_keyboard_stack,

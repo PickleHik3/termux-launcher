@@ -6315,15 +6315,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         showSubcard(true);
     }
 
-    /** The bar a tap at a raw screen point landed on: the A–Z strip, the extra keys, or neither. */
+    /** The bar a tap at a raw screen point landed on: the A–Z strip, or neither. */
     @Nullable
     private Element dockBarAt(float rawX, float rawY) {
         if (dockViewHit(R.id.apps_bar_az_row, rawX, rawY)
             || dockViewHit(R.id.place_az_bar_host, rawX, rawY))
             return Element.AZ;
-        if (dockViewHit(R.id.place_extra_keys_host, rawX, rawY)
-            || dockViewHit(R.id.terminal_toolbar_view_pager, rawX, rawY))
-            return Element.EXTRA_KEYS;
         return null;
     }
 
