@@ -1,6 +1,0 @@
-[
-  {"slug": "starfield", "name": "Starfield", "quality": "half", "rate": 0},
-  {"slug": "aurora", "name": "Aurora", "quality": "half", "rate": 30},
-  {"slug": "caustics", "name": "Caustics", "quality": "half", "rate": 30},
-  {"slug": "water", "name": "Water", "quality": "half", "rate": 30}
-]

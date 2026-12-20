@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "author": "Termux Launcher",
+  "licence": "GPL-3.0-only",
+  "keepMovingDefault": false,
+  "quality": "half",
+  "name": "Starfield",
+  "tagline": "A quiet field of stars that drifts as you slide pages.",
+  "rate": 0
+}

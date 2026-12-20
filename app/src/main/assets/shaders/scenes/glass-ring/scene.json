@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "author": "Termux Launcher",
+  "licence": "MIT",
+  "keepMovingDefault": false,
+  "quality": "half",
+  "name": "Glass Ring",
+  "tagline": "Your photo, with a ring of glass that spreads from your touch.",
+  "rate": 30,
+  "channel0": "photo",
+  "credit": "Adapted from Android AGSL Shader Playground by Mejdi Hafiene",
+  "source": "https://github.com/mejdi14/Android-AGSL-Shader-Playground"
+}

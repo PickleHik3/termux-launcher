@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "author": "Termux Launcher",
+  "licence": "GPL-3.0-only",
+  "keepMovingDefault": false,
+  "quality": "half",
+  "name": "Sea Lanterns",
+  "tagline": "Moon jellies drift up through deep water and out of view.",
+  "rate": 30
+}

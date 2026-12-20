@@ -31,7 +31,7 @@ import java.util.concurrent.Executors;
 public final class StarSkyFeed {
 
     /** The bundled Starfield wallpaper's source, read from the app's assets. */
-    static final String STARFIELD_ASSET = "shaders/examples/starfield.glsl";
+    static final String STARFIELD_ASSET = "shaders/scenes/starfield/image.glsl";
 
     private static float sPanX;
     private static float sPanY;

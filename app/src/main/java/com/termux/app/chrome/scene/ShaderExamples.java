@@ -19,15 +19,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The example shaders bundled in {@code assets/shaders/examples}: an {@code index.json} naming
- * each ({@code slug}, {@code name}, {@code quality}, {@code rate}) and one {@code <slug>.glsl}
- * per entry. Read-only: opening one in the editor and applying saves a copy as the user's own.
+ * The scenes bundled in {@code assets/shaders/scenes} (ADR 0066, spec §5): an {@code index.json}
+ * giving their order as a list of slugs, and per slug a folder holding {@code image.glsl} and
+ * {@code scene.json}, read by {@link ScenePackage}. Read-only: picking or applying one saves a
+ * copy as the user's own, so a scene that leaves the set later keeps working for whoever has it.
  */
 public final class ShaderExamples {
 
-    public static final String DIR = "shaders/examples";
+    public static final String DIR = "shaders/scenes";
 
-    /** One example: its slug (the file name), name and the knobs it ships with. */
+    /** One bundled scene: its slug (the folder), what its {@code scene.json} says, and its source. */
     public static final class Example {
         @NonNull public final String slug;
         @NonNull public final String name;
@@ -35,43 +36,51 @@ public final class ShaderExamples {
         public final int rateHz;
         /** The shader text, or null before it is read. */
         @Nullable public final String source;
+        @Nullable public final ScenePackage.Scene scene;
 
         public Example(@NonNull String slug, @NonNull String name, @NonNull ShaderSafety.Quality quality,
                        int rateHz, @Nullable String source) {
+            this(slug, name, quality, rateHz, source, null);
+        }
+
+        Example(@NonNull String slug, @NonNull String name, @NonNull ShaderSafety.Quality quality,
+                int rateHz, @Nullable String source, @Nullable ScenePackage.Scene scene) {
             this.slug = slug;
             this.name = name;
             this.quality = quality;
             this.rateHz = rateHz;
             this.source = source;
+            this.scene = scene;
         }
 
-        /** The knobs as a saved shader's settings (no texture). */
+        /** Drawn over the user's own photo: a saved copy takes the Home photo. */
+        public boolean overPhoto() {
+            return scene != null && scene.overPhoto;
+        }
+
+        /** The settings a saved copy starts with (no photo yet). */
         @NonNull
         public ShaderStore.Meta meta() {
-            return new ShaderStore.Meta(name, quality, rateHz, null, null);
+            return scene != null ? scene.meta() : new ShaderStore.Meta(name, quality, rateHz, null, null);
         }
     }
 
     private ShaderExamples() {}
 
     /**
-     * The entries of an {@code index.json}, in file order; entries without a safe slug or a name
-     * are skipped, and so is everything when the text is not a JSON array. Sources are left null.
+     * The slugs an {@code index.json} lists, in order; unsafe or repeated ones are skipped, and
+     * everything when the text is not a JSON array of strings.
      */
     @NonNull
-    public static List<Example> parseIndex(@Nullable String json) {
-        List<Example> out = new ArrayList<>();
+    public static List<String> parseOrder(@Nullable String json) {
+        List<String> out = new ArrayList<>();
         if (json == null) return out;
         try {
             JSONArray a = new JSONArray(json);
             for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null) continue;
-                String slug = o.optString("slug", "");
-                String name = o.optString("name", "").trim();
-                if (!WallpaperMotion.safeName(slug) || name.isEmpty()) continue;
-                out.add(new Example(slug, name, ShaderSafety.Quality.parse(o.optString("quality", "half")),
-                    o.optInt("rate", 30), null));
+                Object v = a.opt(i);
+                String slug = v instanceof String ? (String) v : "";
+                if (WallpaperMotion.safeName(slug) && !out.contains(slug)) out.add(slug);
             }
         } catch (JSONException e) {
             out.clear();
@@ -79,21 +88,29 @@ public final class ShaderExamples {
         return out;
     }
 
-    /** Every example with its source; those whose file is missing are left out. */
+    /** One scene from its folder's two files; null when either is missing or {@code scene.json} is unreadable. */
+    @Nullable
+    static Example example(@NonNull String slug, @Nullable String sceneJson, @Nullable String source) {
+        ScenePackage.Scene scene = ScenePackage.parseScene(sceneJson);
+        if (scene == null || source == null || source.trim().isEmpty()) return null;
+        return new Example(slug, scene.name, scene.quality, scene.rateHz, source, scene);
+    }
+
+    /** Every bundled scene in order; one whose files are missing or unreadable is left out. */
     @WorkerThread
     @NonNull
     public static List<Example> load(@NonNull Context context) {
         AssetManager assets = context.getAssets();
         List<Example> out = new ArrayList<>();
-        for (Example e : parseIndex(readAsset(assets, DIR + "/index.json"))) {
-            String source = readAsset(assets, DIR + "/" + e.slug + ".glsl");
-            if (source == null || source.trim().isEmpty()) continue;
-            out.add(new Example(e.slug, e.name, e.quality, e.rateHz, source));
+        for (String slug : parseOrder(readAsset(assets, DIR + "/index.json"))) {
+            Example e = example(slug, readAsset(assets, DIR + "/" + slug + "/" + ScenePackage.SCENE_JSON),
+                readAsset(assets, DIR + "/" + slug + "/" + ScenePackage.IMAGE));
+            if (e != null) out.add(e);
         }
         return out;
     }
 
-    /** One example by slug, or null. */
+    /** One scene by slug, or null. */
     @WorkerThread
     @Nullable
     public static Example find(@NonNull Context context, @NonNull String slug) {
