@@ -85,6 +85,8 @@ final class DeckArrival {
         mCount = newPins;
         if (mFrom.length < 2 * newPins) mFrom = new float[2 * newPins];
         java.util.Arrays.fill(mFrom, 0f);
+        // Reduced motion: the new pin fades in and the others stand in their new places at once.
+        if (!grows) return;
         for (int i = 0; i < newPins; i++) {
             if (i == arriving) continue;
             int was = oldKeys.indexOf(newKeys.get(i));

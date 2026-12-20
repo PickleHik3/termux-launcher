@@ -233,6 +233,10 @@ final class DeckDrawer {
                     continue;
                 }
                 canvas.scale(mArrivingScale, mArrivingScale, g.targetPx / 2f, g.slotCentreY(slot) - g.deckTop);
+                if (mArrivingAlpha < 1f) {
+                    canvas.saveLayerAlpha(0f, 0f, g.targetPx, g.deckHeight(),
+                        Math.round(255f * mArrivingAlpha));
+                }
             }
             drawIcon(canvas, g, source, i, 0f);
             canvas.restoreToCount(iconSaved);
@@ -268,8 +272,9 @@ final class DeckDrawer {
             node.setScaleY(pressScale);
             mScaledNode = pressed;
         }
-        if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
+        // The arrival first: a carry that starts while one is put back owns the nodes' places.
         if (arrivalShown() || mNodesArrived) placeArrival(source.appCount(), pressed);
+        if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
         canvas.drawRenderNode(pane);
     }
 

@@ -41,4 +41,14 @@ public class DeckArrivalTest {
         assertEquals("a glides one slot along", -50f, arrival.offset(1, false, 0L, linear), 1e-3f);
         assertEquals("b changed page", 0f, arrival.offset(2, false, 0L, linear), 1e-3f);
     }
+
+    @Test public void withReducedMotionTheNewPinFadesInAndTheOthersStandAtOnce() {
+        List<String> before = Arrays.asList("a");
+        List<String> after = Arrays.asList("a", "new");
+        arrival.begin(1, before, new float[] {100f, 10f}, new int[] {0}, after,
+            new float[] {50f, 10f, 150f, 10f}, new int[] {0, 0}, 2, false);
+        assertEquals(0f, arrival.offset(0, false, 0L, new LinearInterpolator()), 1e-3f);
+        assertEquals(1f, arrival.scale(0L), 1e-3f);
+        assertEquals(0f, arrival.alpha(0L), 1e-3f);
+    }
 }
