@@ -5,12 +5,19 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RenderNode;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * The wall's ground strip (page-chrome spec C): between the wallpaper and the pane wall, it paints
@@ -428,6 +435,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mStack;
     }
 
+    /** Chrome pictures' recordings of the stack, kept at the share as it moves. */
+    @NonNull private final Set<RenderNode> mWeighed =
+        Collections.newSetFromMap(new WeakHashMap<>());
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @Override
+    public void weigh(@NonNull RenderNode node) {
+        mWeighed.add(node);
+    }
+
     /** The Wallpaper tint at full strength, as {@link #setStackGround} set it. */
     public int stackGround() {
         return mStackColor;
@@ -457,6 +474,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         boolean pagesTurn = mStack != null && (share > 0f) != (mStackShare > 0f) && pagesTinted();
         mStackShare = share;
         mStackSideways = sideways;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            float alpha = Math.max(0f, Math.min(1f, share));
+            for (RenderNode node : mWeighed) node.setAlpha(alpha);
+        }
         if (was || tintInSight() || pagesTurn) {
             followHoles();
             stackChanged();
@@ -899,6 +920,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (extent <= 0f) return;
         if (asOutside) {
             float share = Math.max(0f, Math.min(1f, mStackShare));
+            getLocationOnScreen(mBareAt);
             canvas.save();
             canvas.translate(-originX, -originY);
             int glass = Math.round(glassAlpha * share);

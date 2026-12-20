@@ -182,6 +182,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         default float stackShare() {
             return 1f;
         }
+
+        /**
+         * Keeps {@code node}'s alpha at {@link #stackShare} from now on: a chrome picture's
+         * recording of the stack, so it follows a slide without being recorded again.
+         */
+        @RequiresApi(Build.VERSION_CODES.Q)
+        default void weigh(@NonNull RenderNode node) {}
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -1204,9 +1211,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         int clip = canvas.save();
         try {
             parent.clipChildForBackdrop(canvas, below);
-            int weight = stackWeight(below);
-            if (weight <= 0) return;
-            if (weight < 255) canvas.saveLayerAlpha(null, weight);
+            if (inWeighedStack(below)) {
+                drawWeighed(parent, canvas, below);
+                return;
+            }
             drawBeneathClipped(parent, canvas, below);
         } finally {
             canvas.restoreToCount(clip);
@@ -1214,40 +1222,84 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     }
 
     /**
-     * Set while a chrome picture records ({@link #weighStackFor}): the Workspaces' view and the
-     * alpha its part beneath is recorded at. Chrome stays while the stack moves, so a Workspace
-     * sliding away shows through it by how far the slide has still to go, not by the strip of it
-     * that happens to stand beneath (the developer, 2026-12-20: the Dock stayed dark through a
-     * slide's slow end after the rest of the screen was Home).
+     * Set while a chrome picture records ({@link #weighStackFor}): the Workspaces' view, the strip
+     * that knows how far it stands from Home, and the picture recording. Chrome stays while the
+     * stack moves, so a Workspace sliding away shows through it by how far the slide has still to
+     * go, not by the strip of it that happens to stand beneath (the developer, 2026-12-20: the Dock
+     * stayed dark through a slide's slow end after the rest of the screen was Home). The stack is
+     * recorded into its own node whose alpha the strip moves per frame, since the local layer is
+     * not recorded again while the stack slides.
      */
     @Nullable private View mWeighedStack;
-    private int mWeighedStackAlpha = 255;
+    @Nullable private WallGround mWeighedStrip;
+    @Nullable private LivePicture mWeighedPicture;
+    @NonNull private final Rect mWeighedBounds = new Rect();
 
     private void weighStackFor(@NonNull LivePicture picture) {
         mWeighedStack = null;
+        mWeighedStrip = null;
+        mWeighedPicture = null;
+        picture.mStackNodesUsed = 0;
         if (picture.mRank != RANK_CHROME) return;
         for (View below : mBeneath) {
             if (!(below instanceof WallGround)) continue;
             WallGround strip = (WallGround) below;
             View stack = strip.stack();
-            float share = Math.max(0f, Math.min(1f, strip.stackShare()));
-            if (stack == null || share >= 1f) return;
+            if (stack == null) return;
             mWeighedStack = stack;
-            mWeighedStackAlpha = Math.round(255f * share);
+            mWeighedStrip = strip;
+            mWeighedPicture = picture;
             return;
         }
     }
 
-    /** The alpha {@code below} is recorded at: the weighed stack's, for it and what it holds. */
-    private int stackWeight(@NonNull View below) {
+    private void stopWeighing() {
+        mWeighedStack = null;
+        mWeighedStrip = null;
+        mWeighedPicture = null;
+    }
+
+    /** Whether {@code below} is the weighed stack or inside it. */
+    private boolean inWeighedStack(@NonNull View below) {
         View stack = mWeighedStack;
-        if (stack == null) return 255;
+        if (stack == null) return false;
         for (View view = below; view != null; ) {
-            if (view == stack) return mWeighedStackAlpha;
+            if (view == stack) return true;
             ViewParent parent = view.getParent();
             view = parent instanceof View ? (View) parent : null;
         }
-        return 255;
+        return false;
+    }
+
+    /**
+     * Draws {@code below}, inside the weighed stack, through a node of the picture's own that the
+     * strip keeps at its share; a canvas that cannot hold a node takes the share as it is now.
+     */
+    private void drawWeighed(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        WallGround strip = mWeighedStrip;
+        LivePicture picture = mWeighedPicture;
+        if (strip == null || picture == null) return;
+        float share = Math.max(0f, Math.min(1f, strip.stackShare()));
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !(canvas instanceof RecordingCanvas)) {
+            int weight = Math.round(255f * share);
+            if (weight <= 0) return;
+            if (weight < 255) canvas.saveLayerAlpha(null, weight);
+            drawBeneathClipped(parent, canvas, below);
+            return;
+        }
+        if (!canvas.getClipBounds(mWeighedBounds)) return;
+        RenderNode node = picture.nextStackNode();
+        node.setPosition(mWeighedBounds);
+        RecordingCanvas inner = node.beginRecording(mWeighedBounds.width(), mWeighedBounds.height());
+        try {
+            inner.translate(-mWeighedBounds.left, -mWeighedBounds.top);
+            drawBeneathClipped(parent, inner, below);
+        } finally {
+            node.endRecording();
+        }
+        node.setAlpha(share);
+        strip.weigh(node);
+        ((RecordingCanvas) canvas).drawRenderNode(node);
     }
 
     private void drawBeneathClipped(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
@@ -2294,7 +2346,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                         try {
                             drawLocal(canvas);
                         } finally {
-                            mWeighedStack = null;
+                            stopWeighing();
                         }
                     } finally {
                         node.endRecording();
