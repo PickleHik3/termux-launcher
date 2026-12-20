@@ -209,8 +209,8 @@ public interface TrmxLookStore {
 
     /**
      * How far the legibility floors lift the worn Look now, percent ({@link
-     * TrmxLookSource.Look#floorShare}): none while {@link #readableGlass} is off; else a shipped
-     * Look's own, and Custom wears them whole.
+     * TrmxLookSource.Look#floorShare}): none while {@link #readableGlass} is off and Android's High
+     * contrast text is too; else a shipped Look's own, and Custom wears them whole.
      */
     int floorShare();
 
