@@ -353,7 +353,8 @@ public class WindowChipGlassWiringTest {
 
         @Nullable
         @Override
-        public Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp) {
+        public Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                                int frameTint, boolean hardware) {
             return null;
         }
 

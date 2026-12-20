@@ -81,8 +81,14 @@ public final class WallpaperBlurCache implements CompositionSink {
          */
         @Nullable FrameCapture beginCapture(@NonNull Rect frameRect, @NonNull View wallpaperFrame);
 
-        /** Blurs a captured frame; may return {@code sourceBitmap} itself when the radius is 0. */
-        @Nullable Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp);
+        /**
+         * Bakes a captured frame ({@link FrameBake}): blurred at {@code blurRadiusDp}, coloured
+         * with {@code vibrancy} and {@code frameTint} where they bake, and published as a
+         * {@code HARDWARE} frame when {@code hardware}. Radius 0 may return {@code sourceBitmap}
+         * itself; it is never recycled here. Null for a bake that failed.
+         */
+        @Nullable Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                                   int frameTint, boolean hardware);
 
         /**
          * True while some view still draws this exact bitmap. Only a capture that was never handed
@@ -1253,40 +1259,9 @@ public final class WallpaperBlurCache implements CompositionSink {
             if (wallpaperBitmap == null || wallpaperBitmap.isRecycled()) {
                 return null;
             }
-            Bitmap blurredBitmap = mSource.preBlur(wallpaperBitmap, blurRadiusDp);
-            if (blurredBitmap == null) {
-                return null;
-            }
-            if (blurredBitmap != wallpaperBitmap) {
-                // Vibrancy and the frame tint are the glass's, baked here once, in one pass;
-                // radius 0 is the wallpaper itself.
-                if (GlassVibrancy.bakes(blurRadiusDp, vibrancy)
-                    || GlassFrameTint.bakes(blurRadiusDp, frameTint)) {
-                    blurredBitmap = GlassVibrancy.baked(blurredBitmap, vibrancy, frameTint);
-                    if (blurredBitmap == null) return null;
-                }
-            }
-            return publish(blurredBitmap, wallpaperBitmap);
-        } finally {
-            Trace.endSection();
-        }
-    }
-
-    /**
-     * The frame as it is handed out: its {@code HARDWARE} twin when the source publishes those
-     * and the twin could be made, the software frame otherwise. A blurred frame nobody else holds
-     * is recycled once its twin exists; the capture itself (radius 0) is the capture's own to let
-     * go, which {@link #settleCapture} does now that it is no longer the frame handed out.
-     */
-    @NonNull
-    private Bitmap publish(@NonNull Bitmap frame, @NonNull Bitmap capture) {
-        if (!mSource.publishesHardwareFrames()) return frame;
-        Trace.beginSection("Blur.publish");
-        try {
-            Bitmap twin = HardwareFrame.publish(frame);
-            if (twin == null) return frame;
-            if (twin != frame && frame != capture) frame.recycle();
-            return twin;
+            // Vibrancy and the frame tint are the glass's, baked with the blur in one pass.
+            return mSource.bakeFrame(wallpaperBitmap, blurRadiusDp, vibrancy, frameTint,
+                mSource.publishesHardwareFrames());
         } finally {
             Trace.endSection();
         }

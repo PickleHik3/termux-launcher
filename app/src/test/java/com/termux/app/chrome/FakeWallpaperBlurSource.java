@@ -83,13 +83,16 @@ final class FakeWallpaperBlurSource implements WallpaperBlurCache.Source {
 
     @Nullable
     @Override
-    public Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp) {
-        // The real renderer returns the source itself at radius 0 and a new bitmap otherwise; the
-        // cache's recycling bookkeeping differs between those, so mirror both.
-        if (blurRadiusDp <= 0) return sourceBitmap;
-        if (blurScale <= 1) return sourceBitmap.copy(Bitmap.Config.ARGB_8888, false);
-        return Bitmap.createBitmap(Math.max(1, sourceBitmap.getWidth() / blurScale),
-            Math.max(1, sourceBitmap.getHeight() / blurScale), Bitmap.Config.ARGB_8888);
+    public Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                            int frameTint, boolean hardware) {
+        // The real bake returns the source itself (or its twin) at radius 0 and a new bitmap
+        // otherwise; the cache's recycling bookkeeping differs between those, so mirror both. The
+        // blur is a copy or a smaller bitmap; what follows it is the frame bake's own.
+        if (blurRadiusDp <= 0) return FrameBake.sharp(sourceBitmap, hardware);
+        Bitmap blurred = blurScale <= 1 ? sourceBitmap.copy(Bitmap.Config.ARGB_8888, false)
+            : Bitmap.createBitmap(Math.max(1, sourceBitmap.getWidth() / blurScale),
+                Math.max(1, sourceBitmap.getHeight() / blurScale), Bitmap.Config.ARGB_8888);
+        return FrameBake.finish(blurred, blurRadiusDp, vibrancy, frameTint, hardware);
     }
 
     @Override

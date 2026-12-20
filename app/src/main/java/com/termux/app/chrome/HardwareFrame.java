@@ -65,6 +65,14 @@ public final class HardwareFrame {
         return twin;
     }
 
+    /**
+     * Any thread: files {@code sample} as the sampling copy of {@code frame}, a {@code HARDWARE}
+     * frame made on the GPU ({@link WallpaperGpuBlur}) rather than by {@link #publish}.
+     */
+    static void register(@NonNull Bitmap frame, @NonNull Bitmap sample) {
+        sSamples.put(frame, sample);
+    }
+
     /** One side of the sampling copy for a frame side of {@code size} pixels; at least 1. */
     @VisibleForTesting
     static int sampleSize(int size) {
