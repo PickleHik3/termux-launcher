@@ -22,6 +22,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -216,6 +217,39 @@ public class WallpaperBlurCacheComposedTest {
         assertSame(three, restOn(PAGE_THREE));
         assertEquals("no capture, no compose", captures, cache.composedCapturesBegun());
         assertTrue("eased in as a re-cut is", cache.isCrossfadedRadius(12));
+    }
+
+    @Test
+    public void aSlideBetweenKeptPagesGlidesGlassToTheNextPagesFrameAndLandsWithIt() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        cache.holdComposition();
+        cache.glide(PAGE_THREE);
+        assertNull("not moved yet", cache.glideFrame(12));
+
+        // Half way back toward page two; the photo's rest lies on the same line, further on.
+        cache.glide(subjectDown(32));
+        assertSame(three, cache.peek(12));
+        assertSame("the page reached first", two, cache.glideFrame(12));
+        assertEquals(11f / 21f, cache.glideWeight(12), 0.01f);
+
+        cache.glide(PAGE_TWO);
+        assertSame(two, cache.glideFrame(12));
+        assertEquals(1f, cache.glideWeight(12), 0f);
+        cache.wantComposition(PAGE_TWO, composer);
+        assertEquals("shown in full until it is served", 1f,
+            cache.glideWeight(12), 0f);
+        assertSame(two, cache.glideFrame(12));
+
+        assertSame(two, cache.obtain(12, wallpaperFrame));
+        assertNull("served: the glide is done", cache.glideFrame(12));
+    }
+
+    /** The rest key with the subject {@code px} down and nothing else parted. */
+    private static long subjectDown(int px) {
+        return ((long) px) << 16;
     }
 
     @Test

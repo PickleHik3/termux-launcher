@@ -930,19 +930,28 @@ public final class LivePicture implements GlassPicture {
      * again only when the frame, its rect, the frost or the tint moved. A new frame with
      * {@code crossfade} eases in over the one before it ({@link FrameCrossfade}), as the stored
      * route's glass does: a Home page's glass frame served at rest would otherwise jump.
+     * {@code glide}, while the row slides toward another rest, is that rest's frame drawn over
+     * at {@code glideWeight}, so the ground lands on it with the row; null for none.
      */
     @RequiresApi(Build.VERSION_CODES.S)
-    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint, boolean crossfade) {
+    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint, boolean crossfade,
+                      @Nullable Bitmap glide, float glideWeight) {
         RenderNode ground = groundNode();
         Bitmap previous = mGroundPrevious;
         boolean fading = previous != null && !previous.isRecycled() && !mGroundFade.isFinished();
+        int glideAlpha = glide == null || glide.isRecycled() || glide == frame ? 0
+            : Math.round(255f * Math.max(0f, Math.min(1f, glideWeight)));
+        if (glideAlpha == 0) glide = null;
         // A fade that has landed is recorded once more with the frame alone, letting the one it
         // eased from go (the recording holds it too).
         if (!fading && previous == null && frame == mGroundFrame && mGroundGen == -1
             && rectInRoot.equals(mGroundRect) && mGroundFilter == mFilter && tint == mGroundTint
+            && glide == mGroundGlide && glideAlpha == mGroundGlideAlpha
             && ground.hasDisplayList()) return;
         if (frame != mGroundFrame) {
             Bitmap from = mGroundFrame;
+            // The frame a slide glided in shows already: it takes over outright.
+            if (frame == mGroundGlide) crossfade = false;
             if (crossfade && from != null && !from.isRecycled() && mGroundGen == -1
                     && rectInRoot.equals(mGroundRect)) {
                 mGroundPrevious = from;
@@ -955,6 +964,8 @@ public final class LivePicture implements GlassPicture {
             }
         }
         if (!fading) mGroundPrevious = null;
+        mGroundGlide = glide;
+        mGroundGlideAlpha = glideAlpha;
         mGroundFrame = frame;
         mGroundGen = -1;
         mGroundRect.set(rectInRoot);
@@ -973,6 +984,11 @@ public final class LivePicture implements GlassPicture {
             } else {
                 canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
             }
+            if (glide != null) {
+                mGroundGlidePaint.setColorFilter(mFilter);
+                mGroundGlidePaint.setAlpha(glideAlpha);
+                canvas.drawBitmap(glide, null, mGroundDest, mGroundGlidePaint);
+            }
             drawGroundTint(canvas, tint);
         } finally {
             ground.endRecording();
@@ -986,6 +1002,17 @@ public final class LivePicture implements GlassPicture {
     Bitmap storedGroundFrame() {
         return mGroundGen == -1 ? mGroundFrame : null;
     }
+
+    /** The frame a slide glides the ground toward, as last recorded; null for none. */
+    @Nullable
+    Bitmap storedGlideFrame() {
+        return mGroundGen == -1 ? mGroundGlide : null;
+    }
+
+    @Nullable private Bitmap mGroundGlide;
+    private int mGroundGlideAlpha;
+    @NonNull private final android.graphics.Paint mGroundGlidePaint =
+        new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
     /** The frame the ground eases from while {@link #mGroundFade} runs; null otherwise. */
     @Nullable private Bitmap mGroundPrevious;
@@ -1031,6 +1058,8 @@ public final class LivePicture implements GlassPicture {
         if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
         mGroundPrevious = null;
         mGroundFade.cancel();
+        mGroundGlide = null;
+        mGroundGlideAlpha = 0;
         mGroundFrame = frame;
         mGroundGen = generation;
         mGroundTint = tint;
@@ -1204,6 +1233,8 @@ public final class LivePicture implements GlassPicture {
         mGroundFrame = null;
         mGroundPrevious = null;
         mGroundFade.cancel();
+        mGroundGlide = null;
+        mGroundGlideAlpha = 0;
         mGroundGen = -1;
         mSceneRegion.setEmpty();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

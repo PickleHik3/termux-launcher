@@ -1882,12 +1882,14 @@ public final class LayeredPhotoWallpaper {
     private void noteGlassPlacement() {
         GlassHost host = mGlass;
         if (host == null) return;
+        CompositionSink sink = host.glassFrame();
+        long now = restKey();
         if (!mGlassMoving) {
-            if (restKey() == mToldKey) return;
+            if (now == mToldKey) return;
             mGlassMoving = true;
-            CompositionSink sink = host.glassFrame();
             if (sink != null) sink.holdComposition();
         }
+        if (sink != null) sink.glide(now);
         mLastMovedMs = host.uptimeMs();
         if (!mRestCheckPosted) {
             mRestCheckPosted = true;

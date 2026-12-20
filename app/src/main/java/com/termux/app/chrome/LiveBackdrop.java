@@ -328,6 +328,21 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return false;
         }
 
+        /**
+         * While the row slides between rests, the stored frame of the rest it heads for, drawn over
+         * {@link #storedFrame} at {@link #glideWeight} so glass lands on it with the row
+         * ({@link WallpaperBlurCache#glideFrame}); null for none.
+         */
+        @Nullable
+        default android.graphics.Bitmap glideFrame(float blurRadiusPx) {
+            return null;
+        }
+
+        /** How much of {@link #glideFrame} shows, 0 to 1. */
+        default float glideWeight(float blurRadiusPx) {
+            return 0f;
+        }
+
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
 
@@ -348,6 +363,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @Nullable private android.graphics.Bitmap mGroundBitmap;
     /** Whether {@link #mGroundBitmap}, when it is a new frame, eases in over the one before it. */
     private boolean mGroundCrossfade;
+    /** The frame a slide glides the ground toward this frame, and how much of it shows. */
+    @Nullable private android.graphics.Bitmap mGroundGlide;
+    private float mGroundGlideWeight;
     /** The ground strip's one colour the ground layer carries this frame; 0 for none. */
     private int mGroundTint;
     @NonNull private final Rect mFrameRect = new Rect();
@@ -2105,7 +2123,12 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 groundReady = frame != null && !frame.isRecycled() && !mFrameRect.isEmpty();
                 mGroundBitmap = groundReady ? frame : null;
                 // Asked only for a new frame: nothing eases into the one already recorded.
+                mGroundGlide = groundReady ? mGroundSource.glideFrame(picture.radiusPx()) : null;
+                mGroundGlideWeight = mGroundGlide == null ? 0f
+                    : mGroundSource.glideWeight(picture.radiusPx());
+                // A frame the slide already glided in to shows already: nothing eases it in again.
                 mGroundCrossfade = groundReady && frame != picture.storedGroundFrame()
+                    && frame != picture.storedGlideFrame()
                     && mGroundSource.crossfade(picture.radiusPx());
             }
             // A ground strip lies under the pages. One colour over the whole window (Home's tint)
@@ -2240,7 +2263,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 if (frame == null) return false;
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
-                picture.groundStored(frame, mGroundRect, mGroundTint, mGroundCrossfade);
+                picture.groundStored(frame, mGroundRect, mGroundTint, mGroundCrossfade,
+                    mGroundGlide, mGroundGlideWeight);
                 // The parallax carries the wallpaper left under the surface, the stack's pan up.
                 mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }

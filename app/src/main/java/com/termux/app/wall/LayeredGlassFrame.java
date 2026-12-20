@@ -127,6 +127,39 @@ public final class LayeredGlassFrame {
         return (a & ~BEHIND_MASK) == (b & ~BEHIND_MASK);
     }
 
+    /**
+     * How far the layers standing as {@code now} have come from the rest {@code from} toward the
+     * rest {@code to}: 0 at {@code from}, 1 at {@code to}, below 0 or past 1 off that way; the
+     * layers' offsets projected onto the line between the two rests. {@link Float#NaN} when the
+     * two name the same place. The widget behind's picture is not a place: it is left out.
+     */
+    public static float along(long from, long now, long to) {
+        float ex = 0f;
+        float dot = 0f;
+        for (int i = 0; i < 4; i++) {
+            int e = field(to, i) - field(from, i);
+            int d = field(now, i) - field(from, i);
+            ex += (float) e * e;
+            dot += (float) d * e;
+        }
+        return ex == 0f ? Float.NaN : dot / ex;
+    }
+
+    /**
+     * The square of how far the layers standing as {@code now} lie off the line from the rest
+     * {@code from} toward {@code to}, at {@link #along} {@code s}: the one rest a slide heads for
+     * is the one whose line the layers follow.
+     */
+    public static float offLine(long from, long now, long to, float s) {
+        float off = 0f;
+        for (int i = 0; i < 4; i++) {
+            float at = field(from, i) + s * (field(to, i) - field(from, i));
+            float d = field(now, i) - at;
+            off += d * d;
+        }
+        return off;
+    }
+
     /** True when a frame cut for {@code heldKey} is not the one {@code wantedKey} asks for. */
     public static boolean isStale(long heldKey, long wantedKey) {
         return heldKey != wantedKey;
