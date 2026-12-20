@@ -63,7 +63,9 @@ public class StackLanesParityTest {
     }
 
     @Test public void theLanesAreTheSidesOwnWhateverLayoutACrossingComposes() {
+        boolean conflicting = false;
         for (Element element : StackLanes.ROWS) {
+            conflicting |= StackLanes.conflicts(element, f.home, f.window);
             Side lane = StackLanes.laneSide(element, f.home, f.window);
             // From either front the lane is the same (a crossing's end is the rest from its side).
             // A row the layouts stand in two places has no lane here (laneSide's guard).
@@ -72,6 +74,12 @@ public class StackLanesParityTest {
             assertEquals(f.name + " " + element, expected,
                 lane == null ? StackLanes.STACK : StackLanes.laneOf(lane));
         }
+        // A row the two layouts stand in two places is the front layout's to place
+        // (StackLanes#resolve), so only without one is the answer the same from either front.
+        if (!conflicting)
+            assertEquals(f.name + ": lanes by the two own layouts, from either front",
+                StackLanes.hasLanes(f.home, f.window, Side.HOME),
+                StackLanes.hasLanes(f.window, f.home, Side.TERMINAL));
     }
 
     @Test public void theContainerStandsTheUnionAtEveryFrameOfACrossingAndAtBothRests() {

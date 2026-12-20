@@ -305,18 +305,18 @@ public class LayoutEditorPlanTest {
     /** A tray chip brings a hidden bar back to the edge it was put away from. */
     @Test
     public void aTrayChipBringsABarBackToTheEdgeItLeft() {
-        places.setSlot(PORTRAIT, com.termux.app.place.Element.AZ,
-            com.termux.app.place.Slot.on(Edge.TOP, com.termux.app.place.Element.AZ));
+        places.setSlot(PORTRAIT, com.termux.app.place.Element.APPS,
+            com.termux.app.place.Slot.on(Edge.TOP, com.termux.app.place.Element.APPS));
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
 
-        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.AZ_INDEX, null));
-        assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.AZ_INDEX));
+        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.APPS_ROW, null));
+        assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.PINNED_APPS));
 
         assertEquals(LayoutEditorPlan.Drop.LIVE,
-            plan.restore(LayoutEditorPlan.TrayItem.AZ_INDEX));
-        assertFalse(plan.trayItems().contains(LayoutEditorPlan.TrayItem.AZ_INDEX));
+            plan.restore(LayoutEditorPlan.TrayItem.PINNED_APPS));
+        assertFalse(plan.trayItems().contains(LayoutEditorPlan.TrayItem.PINNED_APPS));
         assertEquals("back on the top edge, not folded to the bottom", Edge.TOP,
-            plan.shownLayout().slot(com.termux.app.place.Element.AZ).edge);
+            plan.shownLayout().slot(com.termux.app.place.Element.APPS).edge);
         assertFalse("the bar is where it started", plan.isDirty());
         assertEquals("a chip for a bar on the phone does nothing", LayoutEditorPlan.Drop.NONE,
             plan.restore(LayoutEditorPlan.TrayItem.STATUS_BAR));
