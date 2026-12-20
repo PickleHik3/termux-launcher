@@ -19,7 +19,10 @@ WS_PREV = "input swipe 420 2180 420 2390 200"
 HOME_KEY = "input keyevent 3"
 HOME_GESTURE = "input swipe 540 2405 540 1500 140"
 BACK = "input keyevent 4"
-OVERVIEW = "input motionevent DOWN 580 2255; sleep 1.0; input motionevent UP 580 2255"
+# Overview: on Home a hold on the Dock's page pill, in a Workspace a hold on the top bar's left chip.
+# A still swipe is a hold of exactly its duration (separate motionevents drift by the shell's start-up).
+OVERVIEW_HOME = "input swipe 580 2255 580 2255 1200"
+OVERVIEW_WS = "input swipe 75 177 75 177 1200"
 KEYBOARD = "input tap 997 2218"
 DRAWER = "input swipe 540 1700 540 900 250"
 PALETTE = "input tap 790 2255"
@@ -68,14 +71,26 @@ def main():
         first = numbers[0]
         for i in range(1, homes + 1):
             add(f"home{i}-to-{names[first]}.dock", f"home:{i}", TO_WORKSPACE)
-        add(f"{names[first]}-to-home.dock", f"workspace:{first}", WS_PREV)
+    # The Dock swipe steps through a Workspace's windows and leaves it only from one window: in a
+    # Workspace of several it is a window step, named so.
+    def many(n):
+        return len(next(w for w in workspaces if w["number"] == n)["panes"]) > 1
+    if numbers:
+        if many(first):
+            add(f"{names[first]}.dock-window-prev", f"workspace:{first}", WS_PREV)
+        else:
+            add(f"{names[first]}-to-home.dock", f"workspace:{first}", WS_PREV)
     for a, b in zip(numbers, numbers[1:]):
-        add(f"{names[a]}-to-{names[b]}.dock", f"workspace:{a}", WS_NEXT)
-        add(f"{names[b]}-to-{names[a]}.dock", f"workspace:{b}", WS_PREV)
+        if many(a):
+            add(f"{names[a]}.dock-window-next", f"workspace:{a}", WS_NEXT)
+        else:
+            add(f"{names[a]}-to-{names[b]}.dock", f"workspace:{a}", WS_NEXT)
+        if not many(b):
+            add(f"{names[b]}-to-{names[a]}.dock", f"workspace:{b}", WS_PREV)
     for n in numbers:
         add(f"{names[n]}-to-home.homekey", f"workspace:{n}", HOME_KEY)
         add(f"{names[n]}-to-home.gesture", f"workspace:{n}", HOME_GESTURE)
-        add(f"{names[n]}.overview", f"workspace:{n}", f"{OVERVIEW}; sleep 1.5; {BACK}", 6)
+        add(f"{names[n]}.overview", f"workspace:{n}", f"{OVERVIEW_WS}; sleep 1.5; {BACK}", 6)
         workspace = next(w for w in workspaces if w["number"] == n)
         panes = workspace["panes"]
         # Focus moving between the Workspace's windows: each in turn, then back to the first.
@@ -86,7 +101,7 @@ def main():
         if "shell" in label(workspace):
             add(f"{names[n]}.keyboard", f"workspace:{n}", f"{KEYBOARD}; sleep 1.6; {BACK}", 5)
 
-    add("home1.overview", "home:1", f"{OVERVIEW}; sleep 1.5; {BACK}", 6)
+    add("home1.overview", "home:1", f"{OVERVIEW_HOME}; sleep 1.5; {BACK}", 6)
     # The drawer opens with its keyboard up: the first Back hides the keyboard, the second the drawer.
     add("home1.drawer", "home:1", f"{DRAWER}; sleep 1.6; {BACK}; sleep 0.5; {BACK}", 6)
     add("home1.palette", "home:1", f"{PALETTE}; sleep 1.6; {BACK}", 5)
