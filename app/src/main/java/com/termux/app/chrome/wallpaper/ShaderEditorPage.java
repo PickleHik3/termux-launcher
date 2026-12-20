@@ -135,6 +135,8 @@ public final class ShaderEditorPage {
     private final ImageRowView mPhotoRow;
     private final ImageRowView mDepthRow;
     private final View mAlsoRow;
+    private final View mKeepMovingRow;
+    private final MaterialSwitch mKeepMovingSwitch;
     private final MaterialSwitch mAlso;
     private final View mProgress;
     private final MaterialButton mApply;
@@ -149,7 +151,7 @@ public final class ShaderEditorPage {
     private boolean mIsExample;
     @NonNull private ShaderSafety.Quality mQualityValue = ShaderSafety.Quality.HALF;
     private int mRateValue = 30;
-    /** Keep moving as the shader was saved with it; carried into the draft. */
+    /** Keep moving, as its switch shows: opened from the saved shader, carried into the draft. */
     private boolean mKeepMoving;
     @Nullable private String mTexture;
     @Nullable private String mSavedTexture;
@@ -195,6 +197,8 @@ public final class ShaderEditorPage {
         mPhotoRow = new ImageRowView(context, mRoot.findViewById(R.id.shader_photo_row), this::onPhotoAction);
         mDepthRow = new ImageRowView(context, mRoot.findViewById(R.id.shader_depth_row), this::onDepthAction);
         mAlsoRow = mRoot.findViewById(R.id.live_also_row);
+        mKeepMovingRow = mRoot.findViewById(R.id.shader_keep_moving_row);
+        mKeepMovingSwitch = mRoot.findViewById(R.id.shader_keep_moving_switch);
         mAlso = mRoot.findViewById(R.id.live_also_switch);
         mDescription = mRoot.findViewById(R.id.shader_description);
         mProgress = mRoot.findViewById(R.id.shader_progress);
@@ -268,6 +272,7 @@ public final class ShaderEditorPage {
             View b = group.findViewById(checkedId);
             if (b != null && b.getTag() instanceof Integer) {
                 mRateValue = (Integer) b.getTag();
+                showKeepMoving();
                 updateApply();
             }
         });
@@ -278,6 +283,14 @@ public final class ShaderEditorPage {
         mApply.setOnClickListener(v -> apply());
         mBack.setOnClickListener(v -> mActions.onBackToPhoto());
         mDelete.setOnClickListener(v -> confirmDelete());
+
+        mKeepMovingSwitch.setOnCheckedChangeListener((CompoundButton button, boolean on) -> {
+            if (mBinding) return;
+            mKeepMoving = on;
+            updateApply();
+        });
+        ((TextView) mRoot.findViewById(R.id.shader_keep_moving_title)).setLabelFor(R.id.shader_keep_moving_switch);
+        mKeepMovingRow.setOnClickListener(v -> mKeepMovingSwitch.toggle());
 
         mAlso.setOnCheckedChangeListener((CompoundButton button, boolean on) -> {
             if (mBinding) return;
@@ -342,6 +355,8 @@ public final class ShaderEditorPage {
             mInUse = inUse;
             checkByTag(mQuality, mQualityValue);
             checkByTag(mRate, Integer.valueOf(mRateValue));
+            mKeepMovingSwitch.setChecked(mKeepMoving);
+            showKeepMoving();
             bindImages();
             showErrors(null);
             mAlso.setChecked(alsoPhone);
@@ -667,6 +682,11 @@ public final class ShaderEditorPage {
         mAlso.setEnabled(!busy);
         mPaste.setEnabled(!busy);
         mImport.setEnabled(!busy);
+    }
+
+    /** Keep moving means nothing at Still: the row goes while the frame rate is Still. */
+    private void showKeepMoving() {
+        mKeepMovingRow.setVisibility(mRateValue == 0 ? View.GONE : View.VISIBLE);
     }
 
     /** Apply is on when there is something to apply and the page is not working. */

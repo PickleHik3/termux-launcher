@@ -139,6 +139,15 @@ public class ShaderEditorLogicTest {
     }
 
     @Test
+    public void flippingKeepMovingIsAnEditApplyCanSave() {
+        ShaderEditorPage.Draft resting = withImages("p.jpg", "d.png");
+        ShaderEditorPage.Draft moving = new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30,
+            "p.jpg", null, "d.png", null, false, false, true);
+        assertTrue(ShaderEditorLogic.canApply(moving, "a", SAVED_IMAGES, true));
+        assertTrue(ShaderEditorLogic.edited(resting, moving));
+    }
+
+    @Test
     public void canApply_applyRulesAreUnchangedForNotInUse() {
         assertTrue(ShaderEditorLogic.canApply(withImages("p.jpg", "d.png"), "a", SAVED_IMAGES, false));
     }

@@ -57,6 +57,8 @@
     <string name="shader_photo_gallery">Gallery</string>
     <string name="shader_photo_layered">Layered photo, %1$s</string>
     <string name="shader_too_heavy">Too heavy at this quality</string>
+    <string name="shader_keep_moving">Keep moving</string>
+    <string name="shader_keep_moving_hint">Plays all the time, not only when you wake it. Uses more battery.</string>
     <string name="shader_knob_quality">Quality</string>
     <string name="shader_quality_full">Full</string>
     <string name="shader_quality_half">Half</string>
