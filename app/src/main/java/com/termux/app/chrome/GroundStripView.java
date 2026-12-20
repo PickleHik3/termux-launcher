@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RenderNode;
 import android.graphics.drawable.Drawable;
@@ -137,6 +139,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private int mBareGlassAlpha = 255;
     /** The bare glass's parts' alphas, laid in a layer part way through a seam, a share or a fade. */
     @NonNull private final Paint mMaskPaint = new Paint();
+    /** Erases a window from the tint's layer ({@link #MAX_CLIPPED_HOLES}). */
+    @NonNull private final Paint mErasePaint = erasePaint();
     /** Draws the bare glass into the parts' alphas: kept only where a part stands, at its alpha. */
     @NonNull private final Paint mGlassInPaint = new Paint();
 
@@ -921,6 +925,22 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (stack == null) return;
         float extent = stackBands(stack, color);
         if (extent <= 0f) return;
+        if (holes && mHoleCount > MAX_CLIPPED_HOLES) {
+            // More windows than the GPU clips by itself: the tint whole in one layer, then the
+            // windows erased from it, rather than a clip it would draw into a mask on the CPU.
+            tintPath();
+            canvas.save();
+            canvas.translate(-originX, -originY);
+            int layer = canvas.saveLayer(coverLeft, coverTop, coverRight, coverBottom, null);
+            canvas.translate(originX, originY);
+            drawTint(canvas, originX, originY, coverLeft, coverTop, coverRight, coverBottom, color,
+                alpha, false, glassAlpha, asOutside);
+            canvas.translate(-originX, -originY);
+            for (int i = 0; i < mHoleCount; i++) canvas.drawPath(mHolePaths[i], mErasePaint);
+            canvas.restoreToCount(layer);
+            canvas.restore();
+            return;
+        }
         if (asOutside) {
             float share = Math.max(0f, Math.min(1f, mStackShare));
             getLocationOnScreen(mBareAt);
@@ -1083,6 +1103,20 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         clipOutHoles(canvas);
         canvas.drawRect(left, top, right, bottom, mTintPaint);
         canvas.restore();
+    }
+
+    /**
+     * Windows clipped out one by one at most; past it the GPU would draw the clip into a mask on
+     * the CPU (pong 2026-12-20: six windows brought the screen-sized mask back), so the tint is
+     * drawn whole into a layer and the windows erased from it.
+     */
+    private static final int MAX_CLIPPED_HOLES = 4;
+
+    @NonNull
+    private static Paint erasePaint() {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+        return paint;
     }
 
     @NonNull

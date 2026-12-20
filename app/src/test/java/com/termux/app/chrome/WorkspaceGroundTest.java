@@ -197,6 +197,38 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
     }
 
+    /**
+     * More windows than the GPU clips by itself are erased from the tint's layer, not clipped:
+     * each is still a hole with its round corners, and the gaps between them keep the tint.
+     */
+    @Test
+    public void manyWindowsAreHolesInTheTintToo() {
+        // Six windows, two columns of three, corners 6 px.
+        strip.setStackHoles(into -> {
+            for (int i = 0; i < 6; i++) {
+                int at = i * WorkspaceGround.HOLE_STRIDE;
+                float left = i % 2 == 0 ? 5f : 55f;
+                float top = 5f + (i / 2) * 50f;
+                into[at] = left;
+                into[at + 1] = top;
+                into[at + 2] = left + 40f;
+                into[at + 3] = top + 40f;
+                into[at + 4] = 6f;
+            }
+            return 6;
+        });
+        strip.setStackPosition(1f, false);
+        Bitmap drawn = draw();
+        for (int i = 0; i < 6; i++) {
+            int x = i % 2 == 0 ? 25 : 75;
+            int y = 25 + (i / 2) * 50;
+            assertEquals("window " + i + " shows the wallpaper", 0, alphaAt(drawn, x, y));
+        }
+        assertEquals("the gap between the columns is tinted", 0xCC, alphaAt(drawn, 50, 25));
+        assertEquals("the gap between the rows is tinted", 0xCC, alphaAt(drawn, 25, 50));
+        assertEquals("outside a rounded corner it is tinted", 0xCC, alphaAt(drawn, 55, 55));
+    }
+
     @Test
     public void overlappingWindowsAreOneHole() {
         strip.setStackHoles(into -> {
