@@ -292,6 +292,74 @@ public class WallpaperBlurCacheComposedTest {
     }
 
     @Test
+    public void storedGlassThatLeftTheScreenMidSlideGlidesFromWhatItsRestServedOnTheNextSlide() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap two = restOn(PAGE_TWO);
+        Bitmap three = restOn(PAGE_THREE);
+        FrameGlide.setSource(cache);
+        try {
+            // A widget's glass on page three, drawn as the row sets out for page two, then off
+            // screen and not drawn again until the row comes back.
+            SharedFrameDrawable glass = storedGlass(three);
+            cache.holdComposition();
+            cache.glide(PAGE_THREE);
+            cache.glide(subjectDown(32));
+            drawnAlphas(glass);
+            cache.glide(PAGE_TWO);
+            cache.wantComposition(PAGE_TWO, composer);
+            assertSame(two, cache.obtain(12, wallpaperFrame));
+            // The pass hands it what page two serves, the frame it was gliding to.
+            glass.setFrame(two, cache.frameRectRef(), cache.isCrossfadedRadius(12));
+
+            // Back toward page three: it comes into view gliding as the rest of the glass does,
+            // from page two's frame, not from where it stood before it left.
+            cache.holdComposition();
+            cache.glide(PAGE_TWO);
+            cache.glide(subjectDown(32));
+            drawnAlphas(glass);
+            drawnAlphas(glass);
+            assertSame(three, glass.frame());
+            assertTrue("page two's frame under the incoming one", glass.shows(two));
+        } finally {
+            FrameGlide.clearForTest();
+        }
+    }
+
+    @Test
+    public void storedGlassThatLeftTheScreenAsTheSlideWentBackGlidesFromItsRestOnTheNextSlide() {
+        cache.setPagesKept(2);
+        flat(12);
+        Bitmap three = restOn(PAGE_THREE);
+        Bitmap two = restOn(PAGE_TWO);
+        FrameGlide.setSource(cache);
+        try {
+            // Glass at the far edge of page three, drawn as the row peeks toward it, then off
+            // screen as the finger lets go and the row goes back to page two.
+            SharedFrameDrawable glass = storedGlass(two);
+            cache.holdComposition();
+            cache.glide(PAGE_TWO);
+            cache.glide(subjectDown(32));
+            drawnAlphas(glass);
+            cache.glide(PAGE_TWO);
+            cache.wantComposition(PAGE_TWO, composer);
+            assertSame(two, cache.obtain(12, wallpaperFrame));
+            glass.setFrame(two, cache.frameRectRef(), cache.isCrossfadedRadius(12));
+
+            // Now the row does go to page three: the glass glides there from page two.
+            cache.holdComposition();
+            cache.glide(PAGE_TWO);
+            cache.glide(subjectDown(32));
+            drawnAlphas(glass);
+            drawnAlphas(glass);
+            assertSame(three, glass.frame());
+            assertTrue("page two's frame under the incoming one", glass.shows(two));
+        } finally {
+            FrameGlide.clearForTest();
+        }
+    }
+
+    @Test
     public void storedGlassOnASlideLetGoBackSettlesOnItsOwnPageWithNoFade() {
         cache.setPagesKept(2);
         flat(12);
