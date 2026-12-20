@@ -38,20 +38,24 @@ public class DockRowsSeamTest {
 
     /** A window with the pinned apps and the extra keys along the bottom. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        PlaceLayout.KeyboardForm.DOCKED, 4, 5);
+    /** A window with the letters on the dock beside its pinned apps. */
+    private static final PlaceLayout WINDOW_AZ = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
+        true, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** A window whose layout puts every dock row away. */
     private static final PlaceLayout WINDOW_BARE = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** A Home layout: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     /** A Home layout that puts every dock row away. */
     private static final PlaceLayout HOME_BARE = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     // ---- the fake adapter ----
@@ -130,8 +134,7 @@ public class DockRowsSeamTest {
     /** The chrome spec the activity builds for {@code layout}. */
     private static ChromeSpec chrome(PlaceLayout layout, boolean keyboard) {
         return new ChromeSpec(PlaceChromePolicy.dockShown(layout), keyboard, keyboard ? 700 : 0,
-            true, PlaceChromePolicy.appsRowShown(layout), PlaceChromePolicy.azRowOnDock(layout),
-            PlaceChromePolicy.extraKeysRowShown(layout), 0.8f, 24);
+            true, PlaceChromePolicy.appsRowShown(layout), PlaceChromePolicy.azRowOnDock(layout), 0.8f, 24);
     }
 
     private static Half half(PlaceLayout layout, DockStyle design) {
@@ -166,12 +169,10 @@ public class DockRowsSeamTest {
         assertTrue("the dock's glass host is up", views.surface);
         assertTrue("its sheet is up", views.dockGlass);
         assertTrue("the pinned apps show", views.row(Element.APPS));
-        assertFalse("Home leaves the extra keys out", views.row(Element.EXTRA_KEYS));
         assertFalse("the letters are not on the dock", views.row(Element.AZ));
         assertFalse("the letters' effect layers rest hidden", views.azLayers);
         assertEquals("the row's own ticks draw its band", DockRows.PageBand.TICKS, views.pageBand);
         assertTrue(rows.isRowOnScreen(Element.APPS));
-        assertFalse(rows.isRowOnScreen(Element.EXTRA_KEYS));
         assertFalse(rows.isRowOnScreen(Element.AZ));
         assertEquals("the row is as tall as the dock says", dock.appsBarHeightPx,
             (int) views.heights.get(Element.APPS));
@@ -179,7 +180,7 @@ public class DockRowsSeamTest {
     }
 
     @Test
-    public void aWindowShowsThePinnedAppsAndTheExtraKeys() {
+    public void aWindowShowsThePinnedApps() {
         Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
             half(WINDOW, DockStyle.GLASS_TRAY));
         FakeViews views = new FakeViews();
@@ -189,9 +190,7 @@ public class DockRowsSeamTest {
 
         assertTrue(views.stack);
         assertTrue(views.row(Element.APPS));
-        assertTrue(views.row(Element.EXTRA_KEYS));
         assertTrue(rows.isRowOnScreen(Element.APPS));
-        assertTrue(rows.isRowOnScreen(Element.EXTRA_KEYS));
         assertFalse("no status bar stands on the dock", rows.isRowOnScreen(Element.STATUS));
     }
 
@@ -214,7 +213,6 @@ public class DockRowsSeamTest {
         assertFalse(views.surface);
         assertFalse(views.dockGlass);
         assertFalse(views.row(Element.APPS));
-        assertFalse(views.row(Element.EXTRA_KEYS));
         assertFalse(views.row(Element.AZ));
         assertEquals(DockRows.PageBand.GONE, views.pageBand);
         for (Element element : Element.values())
@@ -231,7 +229,7 @@ public class DockRowsSeamTest {
         assertFalse(views.surface);
     }
 
-    // ---- the status bar, the shelf and the extra keys' height ----
+    // ---- the status bar and the shelf ----
 
     @Test
     public void theStatusBarIsOnTheStackWhileItShowsAlongTheBottom() {
@@ -273,17 +271,6 @@ public class DockRowsSeamTest {
     }
 
     @Test
-    public void theExtraKeysRowsHeightIsWrittenHereAndReportsWhetherItMoved() {
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        assertTrue(rows.setExtraKeysHeight(150));
-        assertEquals(150, (int) views.heights.get(Element.EXTRA_KEYS));
-        assertFalse("the same height moves nothing", rows.setExtraKeysHeight(150));
-        assertTrue("off, the row is no height", rows.setExtraKeysHeight(-4));
-        assertEquals(0, (int) views.heights.get(Element.EXTRA_KEYS));
-    }
-
-    @Test
     public void midCrossingTheStackShowsTheRowsOfTheHalfItStands() {
         Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
             half(WINDOW, DockStyle.GLASS_TRAY));
@@ -295,8 +282,6 @@ public class DockRowsSeamTest {
             .build()));
         rows.apply(chrome(towardHome, false), false);
         assertTrue("Home's pinned apps", views.row(Element.APPS));
-        assertFalse("without the window's extra keys", views.row(Element.EXTRA_KEYS));
-        assertFalse(rows.isRowOnScreen(Element.EXTRA_KEYS));
 
         // And back, from Home toward a window: the window's rows.
         PlaceLayout towardWindow = SeamTravel.withDockOf(HOME, WINDOW);
@@ -304,7 +289,6 @@ public class DockRowsSeamTest {
             .arrangement(towardWindow).build()));
         rows.apply(chrome(towardWindow, false), false);
         assertTrue(views.row(Element.APPS));
-        assertTrue("the window's extra keys come with its rows", views.row(Element.EXTRA_KEYS));
     }
 
     // ---- the listener ----
@@ -389,29 +373,29 @@ public class DockRowsSeamTest {
     public void aRowOnlyTheOtherSideShowsStaysShownThroughACommit() {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
-        DockRows.Union both = new DockRows.Union(true, false, true);
-        // Home in front: the Terminal's extra keys are its lane, laid out and shown.
+        DockRows.Union both = new DockRows.Union(true, true);
+        // Home in front: the Terminal's letters are its lane, laid out and shown.
         rows.apply(chrome(HOME, false), false, both);
-        assertTrue("the extra keys stand for the Terminal", views.row(Element.EXTRA_KEYS));
+        assertTrue("the letters stand for the Terminal", views.row(Element.AZ));
         assertTrue(views.row(Element.APPS));
         assertFalse("what the readers ask is the front layout's",
-            rows.isRowOnScreen(Element.EXTRA_KEYS));
+            rows.isRowOnScreen(Element.AZ));
         // The landing's commit on the Terminal changes no row's visibility.
         views.log.clear();
-        rows.apply(chrome(WINDOW, false), false, both);
-        assertTrue(views.row(Element.EXTRA_KEYS));
+        rows.apply(chrome(WINDOW_AZ, false), false, both);
+        assertTrue(views.row(Element.AZ));
         assertTrue(views.row(Element.APPS));
-        assertTrue(rows.isRowOnScreen(Element.EXTRA_KEYS));
+        assertTrue(rows.isRowOnScreen(Element.AZ));
         // And back: the front layout's answer changes, the views do not.
         rows.apply(chrome(HOME, false), false, both);
-        assertTrue(views.row(Element.EXTRA_KEYS));
+        assertTrue(views.row(Element.AZ));
     }
 
     @Test
     public void homesPageBandStandsAsAtHomesRestWhileTheBareTerminalIsInFront() {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
-        DockRows.Union homesApps = new DockRows.Union(true, false, false);
+        DockRows.Union homesApps = new DockRows.Union(true, false);
         // Home's rest: the row's own ticks draw its band.
         rows.apply(chrome(HOME, false), false, homesApps);
         DockRows.PageBand homeRest = views.pageBand;
@@ -433,7 +417,7 @@ public class DockRowsSeamTest {
         rows.apply(chrome(WINDOW_BARE, false), false, homesApps);
         assertEquals(DockRows.PageBand.HELD, views.pageBand);
         // Neither side shows the apps row: gone.
-        rows.apply(chrome(WINDOW_BARE, false), false, new DockRows.Union(false, false, false));
+        rows.apply(chrome(WINDOW_BARE, false), false, new DockRows.Union(false, false));
         assertEquals(DockRows.PageBand.GONE, views.pageBand);
     }
 
@@ -441,7 +425,7 @@ public class DockRowsSeamTest {
     public void aRowNeitherSideUsesStaysGoneWhateverIsInFront() {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
-        DockRows.Union both = new DockRows.Union(true, false, true);
+        DockRows.Union both = new DockRows.Union(true, false);
         rows.apply(chrome(HOME, false), false, both);
         assertFalse(views.row(Element.AZ));
         rows.apply(chrome(WINDOW, false), false, both);
@@ -452,10 +436,10 @@ public class DockRowsSeamTest {
     public void withoutAUnionTheFrontLayoutAloneDecidesAsBefore() {
         FakeViews views = new FakeViews();
         DockRows rows = new DockRows(views);
-        rows.apply(chrome(WINDOW, false), false);
-        assertTrue(views.row(Element.EXTRA_KEYS));
+        rows.apply(chrome(WINDOW_AZ, false), false);
+        assertTrue(views.row(Element.AZ));
         rows.apply(chrome(HOME, false), false);
-        assertFalse("no union, no lane", views.row(Element.EXTRA_KEYS));
+        assertFalse("no union, no lane", views.row(Element.AZ));
     }
 
     @Test
@@ -471,7 +455,7 @@ public class DockRowsSeamTest {
         // The bare Terminal shows no apps row of its own: Home's lane sizes the row.
         rows.setOtherLayout(home);
         rows.apply(chrome(WINDOW_BARE, false), false,
-            new DockRows.Union(true, false, false));
+            new DockRows.Union(true, false));
         rows.applyLayout(bare);
         assertEquals(home.appsBarHeightPx, (int) views.heights.get(Element.APPS));
     }
@@ -498,9 +482,9 @@ public class DockRowsSeamTest {
         DockRows rows = new DockRows(views);
         // At rest with the owner of the rows in front.
         rows.setOtherLayout(arrivingLayout);
-        rows.setLanes(owner, owner, owner, null);
+        rows.setLanes(owner, owner, owner);
         rows.apply(chrome(leavingPlace, false), false,
-            new DockRows.Union(true, true, false));
+            new DockRows.Union(true, true));
         rows.applyLayout(leavingLayout);
         int apps = views.heights.get(Element.APPS);
         int az = views.heights.get(Element.AZ);
@@ -510,14 +494,14 @@ public class DockRowsSeamTest {
         // The landing: the front and the other layout already describe the arriving side while
         // the rows still show the leaving side's.
         rows.setOtherLayout(leavingLayout);
-        rows.setLanes(arriving, owner, owner, null);
+        rows.setLanes(arriving, owner, owner);
         rows.applyLayout(arrivingLayout);
         assertEquals("apps in the commit pass", apps, (int) views.heights.get(Element.APPS));
         assertEquals("az in the commit pass", az, (int) views.heights.get(Element.AZ));
         assertEquals("the apps row's page band in the commit pass", band, views.pageBandHeight);
         // The settle: the rows are renewed for the arriving side, then laid out again.
         rows.apply(chrome(arrivingPlace, false), false,
-            new DockRows.Union(true, true, false));
+            new DockRows.Union(true, true));
         rows.applyLayout(arrivingLayout);
         assertEquals("apps after the settle", apps, (int) views.heights.get(Element.APPS));
         assertEquals("az after the settle", az, (int) views.heights.get(Element.AZ));
@@ -545,27 +529,27 @@ public class DockRowsSeamTest {
         assertTrue("the fixture's two sides must differ for this to prove anything",
             home != window);
 
-        // Home in front: the Terminal's extra-keys bar is a lane, the window's rest the other.
+        // Home in front: the Terminal's letters are a lane, the window's rest the other.
         DockRows homeFront = new DockRows(new FakeViews());
         homeFront.setOtherLayout(window);
-        homeFront.setLanes(com.termux.app.page.Side.HOME, null, null,
+        homeFront.setLanes(com.termux.app.page.Side.HOME, null,
             com.termux.app.page.Side.TERMINAL);
         // The Terminal in front: the same bar is the front's own.
         DockRows windowFront = new DockRows(new FakeViews());
         windowFront.setOtherLayout(home);
-        windowFront.setLanes(com.termux.app.page.Side.TERMINAL, null, null,
+        windowFront.setLanes(com.termux.app.page.Side.TERMINAL, null,
             com.termux.app.page.Side.TERMINAL);
 
-        assertSame(window, homeFront.dressFor(Element.EXTRA_KEYS, home));
-        assertSame(window, windowFront.dressFor(Element.EXTRA_KEYS, window));
-        assertTrue(homeFront.isOtherSidesLane(Element.EXTRA_KEYS));
-        assertFalse(windowFront.isOtherSidesLane(Element.EXTRA_KEYS));
+        assertSame(window, homeFront.dressFor(Element.AZ, home));
+        assertSame(window, windowFront.dressFor(Element.AZ, window));
+        assertTrue(homeFront.isOtherSidesLane(Element.AZ));
+        assertFalse(windowFront.isOtherSidesLane(Element.AZ));
         // A row of the shared stack wears the front layout.
         assertSame(home, homeFront.dressFor(Element.APPS, home));
         assertSame(window, windowFront.dressFor(Element.APPS, window));
         // A page change alone (same two layouts) changes no lane row's dress.
-        assertSame(homeFront.dressFor(Element.EXTRA_KEYS, home),
-            windowFront.dressFor(Element.EXTRA_KEYS, window));
+        assertSame(homeFront.dressFor(Element.AZ, home),
+            windowFront.dressFor(Element.AZ, window));
     }
 
     @Test

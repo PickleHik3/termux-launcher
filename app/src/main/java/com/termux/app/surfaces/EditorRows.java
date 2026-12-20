@@ -202,9 +202,6 @@ public final class EditorRows {
         /** The small A-Z card's Glass background, and how the strip shows. */
         AZ_GLASS(Kind.SWITCH, R.string.editor_dock_az_glass, R.drawable.ic_ms_blur_on),
         AZ_SHOW(Kind.SEGMENTS, R.string.editor_dock_az_show, R.drawable.ic_ms_visibility),
-        /** The small Extra keys card's way to the extra keys editor. */
-        EXTRA_KEYS_EDITOR(Kind.LINK, R.string.editor_dock_extra_keys_editor,
-            R.drawable.ic_symbol_edit),
         // The Keyboard, Home, Global and Terminal cards' own rows (editor-redesign §2), drawn by
         // CardBody through EditorCardSheet.Model#rowView like the rows above; where the Kind is
         // not the row's own (a section's header, a stepper, the opacity link) it is the stand-in.

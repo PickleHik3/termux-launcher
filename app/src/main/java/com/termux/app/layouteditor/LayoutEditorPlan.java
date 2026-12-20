@@ -204,8 +204,8 @@ public final class LayoutEditorPlan {
 
     /**
      * The arrangement the layout canvas draws: the shown orientation's, resolved as the edited
-     * layout's page wears it, so a Home page on the shared layout is drawn without the extra keys
-     * and with its own keyboard element.
+     * layout's page wears it, so a Home page on the shared layout is drawn with its own keyboard
+     * element.
      */
     @NonNull
     public PlaceLayout shownLayout() {
@@ -397,7 +397,6 @@ public final class LayoutEditorPlan {
         STATUS_BAR(Element.STATUS),
         PINNED_APPS(Element.APPS),
         AZ_INDEX(Element.AZ),
-        EXTRA_KEYS(Element.EXTRA_KEYS),
         KEYBOARD(null),
         /** Home's page bar, put away by its own setting; the plan never lists it ({@link LayoutEditorPlan#withPageBar}). */
         PAGE_BAR(null);
@@ -413,8 +412,7 @@ public final class LayoutEditorPlan {
     /**
      * What the tray holds for the shown orientation, in the order it lists them: the bars the
      * arrangement puts away, then the keyboard while it is switched off. Only what the page whose
-     * layout is being edited wears: Home's tray never holds the status bar or the extra keys,
-     * and its keyboard chip, brought back, turns always on on.
+     * layout is being edited wears; Home's keyboard chip, brought back, turns always on on.
      */
     @NonNull
     public List<TrayItem> trayItems() {
@@ -425,8 +423,7 @@ public final class LayoutEditorPlan {
                 continue;
             if (item.element == null) {
                 if (!layout.keyboardShown) items.add(item);
-            } else if (DressResolver.wornOn(mVariant, item.element)
-                    && layout.slot(item.element).hidden) {
+            } else if (layout.slot(item.element).hidden) {
                 items.add(item);
             }
         }
@@ -459,15 +456,9 @@ public final class LayoutEditorPlan {
             return Drop.NONE;
         if (item.element == null)
             return setKeyboardShown(true);
-        // What the kind can wear, not what it wears now: an element put away in both
-        // orientations is no longer in the dress, and must still come back.
-        if (!DressResolver.wornOn(mVariant, item.element))
-            return Drop.NONE;
         Slot slot = mPlaces.slot(mShownOrientation, item.element);
         if (!slot.hidden && !shownLayout().slot(item.element).hidden)
             return Drop.NONE;
-        // The terminal's own toolbar switch can have put the extra keys away everywhere; setSlot
-        // turns it back on, since placing the keys somewhere is asking to see them.
         mPlaces.setSlot(mShownOrientation, item.element, slot.withHidden(false));
         return liveFollows() ? Drop.LIVE : Drop.MINIATURE;
     }
@@ -538,7 +529,7 @@ public final class LayoutEditorPlan {
     @NonNull
     public Drop drop(@NonNull MiniatureDragPolicy.Bar bar, @Nullable PlaceLayout.Edge edge,
                      int index, boolean underKeyboard) {
-        // A bar the page does not wear stands nowhere on it: Home's status bar and extra keys.
+        // A bar the page does not wear stands nowhere on it.
         if (!dress().wears(bar.element()))
             return Drop.NONE;
         if (!LayoutChooserModel.applyDrop(mPlaces, mShownOrientation, bar, edge, index,
@@ -551,15 +542,6 @@ public final class LayoutEditorPlan {
     @NonNull
     public Drop drop(@NonNull MiniatureDragPolicy.Bar bar, @Nullable PlaceLayout.Edge edge) {
         return drop(bar, edge, -1);
-    }
-
-    /**
-     * Whether this arrangement has left the canvas narrow enough to say so: bars down the side of
-     * a portrait screen, with little width beside them. The editor shows a line about it and
-     * nothing else — a narrow canvas is allowed, it is only worth knowing about.
-     */
-    public boolean warnsNarrowCanvas() {
-        return MiniatureDragPolicy.warnsNarrowCanvas(shownLayout(), mShownOrientation);
     }
 
     /**

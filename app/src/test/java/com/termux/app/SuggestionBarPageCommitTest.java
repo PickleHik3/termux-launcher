@@ -227,14 +227,14 @@ public class SuggestionBarPageCommitTest {
     private static final int PHONE_HEIGHT = 2412;
 
     /**
-     * The arrangement the ghost swipe was reported on: extra keys, apps row and letters all on the
-     * bottom edge in that order reading down, with the status bar innermost on its own sheet above
+     * The arrangement the ghost swipe was reported on: apps row and letters on the bottom edge in
+     * that order reading down, with the status bar innermost on its own sheet above
      * them. Every band is the one the real {@code activity_termux.xml} and {@code DockLayoutPolicy}
      * give it, so the row is handed the height and the hint the arrangement actually produces.
      */
     private SuggestionBarView rowInTheDockStack() {
         return rowInTheDockStack(
-            bottomStack(Element.STATUS, Element.EXTRA_KEYS, Element.APPS, Element.AZ));
+            bottomStack(Element.STATUS, Element.APPS, Element.AZ));
     }
 
     private SuggestionBarView rowInTheDockStack(PlaceLayout arrangement) {
@@ -437,11 +437,11 @@ public class SuggestionBarPageCommitTest {
 
     /**
      * The stack on the phone today, reading down the screen: the page ticks, the pinned apps row,
-     * the A-Z letters, the extra keys — with the status bar moved back to the top edge.
+     * the A-Z letters — with the status bar moved back to the top edge.
      */
     private static PlaceLayout developersStack() {
         Map<Element, Slot> slots = new EnumMap<>(Element.class);
-        Element[] innermostFirst = {Element.APPS, Element.AZ, Element.EXTRA_KEYS};
+        Element[] innermostFirst = {Element.APPS, Element.AZ};
         for (int i = 0; i < innermostFirst.length; i++)
             slots.put(innermostFirst[i],
                 new Slot(false, PlaceLayout.Edge.BOTTOM, innermostFirst.length - i));

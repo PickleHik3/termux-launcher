@@ -14,8 +14,8 @@ import androidx.annotation.NonNull;
 import com.termux.app.chrome.GlassRefraction;
 
 /**
- * The numbers and view writes of one Floating capsule's glass, which the dock's host and the
- * Terminal's extra-keys card ({@link KeysCardDress}) both dress through, so the two cannot drift.
+ * The numbers and view writes of one Floating capsule's glass, which the dock's host dresses
+ * through.
  * Each is the body the activity ran inline for the host, moved here with its inputs as
  * parameters; nothing in it reads a view of its own, so the host and the card, given the same
  * size, get the same answer ({@code FloatingHostGlassTest}).

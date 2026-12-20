@@ -108,9 +108,9 @@ public class LayoutEditorPlanTest {
     public void aDropInTheTrayHidesTheBarForTheShownOrientation() {
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
 
-        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.EXTRA_KEYS, null));
-        assertEquals("hidden", prefs.getString("layout.portrait.extra_keys", null));
-        assertEquals(RowPlacement.HIDDEN, places.extraKeys(PORTRAIT));
+        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.APPS_ROW, null));
+        assertEquals("hidden", prefs.getString("layout.portrait.apps_row", null));
+        assertEquals(RowPlacement.HIDDEN, places.appsRow(PORTRAIT));
     }
 
     @Test
@@ -150,25 +150,25 @@ public class LayoutEditorPlanTest {
     public void aReOrderIsAnUnsavedChangeAndTheRevertPutsTheStackBack() {
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
         assertEquals("the bottom as it ships, outermost first",
-            Arrays.asList("EXTRA_KEYS", "AZ", "APPS"), bottomStack());
+            Arrays.asList("AZ", "APPS"), bottomStack());
         assertFalse(plan.isDirty());
 
         // The pinned apps dropped against the screen edge: same edge, new position.
         assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.APPS_ROW, Edge.BOTTOM, 0));
-        assertEquals(Arrays.asList("APPS", "EXTRA_KEYS", "AZ"), bottomStack());
+        assertEquals(Arrays.asList("APPS", "AZ"), bottomStack());
         assertTrue("moving a bar within its edge is a change like any other", plan.isDirty());
 
         plan.revert();
         assertFalse(plan.isDirty());
         assertEquals("the stack is back the way the editor found it",
-            Arrays.asList("EXTRA_KEYS", "AZ", "APPS"), bottomStack());
+            Arrays.asList("AZ", "APPS"), bottomStack());
     }
 
     @Test
     public void aBarDroppedBackIntoItsOwnGapChangesNothing() {
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
-        // The extra keys are already the outermost band of the bottom.
-        plan.drop(Bar.EXTRA_KEYS, Edge.BOTTOM, 0);
+        // The letters are already the outermost band of the bottom.
+        plan.drop(Bar.AZ_INDEX, Edge.BOTTOM, 0);
         assertFalse("it landed where it already stood", plan.isDirty());
     }
 
@@ -221,7 +221,7 @@ public class LayoutEditorPlanTest {
     public void theRevertLeavesTheSessionOpenOnWhatItWasShowing() {
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
         plan.showOrientation(LANDSCAPE);
-        plan.drop(Bar.EXTRA_KEYS, null);
+        plan.drop(Bar.AZ_INDEX, null);
 
         plan.revert();
         assertEquals("the toggle does not move", LANDSCAPE, plan.shownOrientation());
@@ -231,7 +231,7 @@ public class LayoutEditorPlanTest {
     @Test
     public void aSecondDoorMovesTheEditorToThatPlaceAndDiscardStillCoversTheFirst() {
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
-        plan.drop(Bar.EXTRA_KEYS, null);
+        plan.drop(Bar.AZ_INDEX, null);
 
         plan.showPlace(PageKind.HOME);
         assertEquals(PageKind.HOME, plan.place());
@@ -240,8 +240,8 @@ public class LayoutEditorPlanTest {
 
         plan.revert();
         assertFalse(plan.isDirty());
-        assertEquals("the place the editor opened on is back too",
-            RowPlacement.BOTTOM, places.extraKeys(PORTRAIT));
+        assertFalse("the place the editor opened on is back too",
+            places.resolve(PORTRAIT).slot(com.termux.app.place.Element.AZ).hidden);
     }
 
     // ----------------------------------------------------------------------- the notice slot
@@ -305,18 +305,18 @@ public class LayoutEditorPlanTest {
     /** A tray chip brings a hidden bar back to the edge it was put away from. */
     @Test
     public void aTrayChipBringsABarBackToTheEdgeItLeft() {
-        places.setSlot(PORTRAIT, com.termux.app.place.Element.EXTRA_KEYS,
-            com.termux.app.place.Slot.on(Edge.TOP, com.termux.app.place.Element.EXTRA_KEYS));
+        places.setSlot(PORTRAIT, com.termux.app.place.Element.AZ,
+            com.termux.app.place.Slot.on(Edge.TOP, com.termux.app.place.Element.AZ));
         LayoutEditorPlan plan = enterOnTerminalInPortrait();
 
-        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.EXTRA_KEYS, null));
-        assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.EXTRA_KEYS));
+        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.drop(Bar.AZ_INDEX, null));
+        assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.AZ_INDEX));
 
         assertEquals(LayoutEditorPlan.Drop.LIVE,
-            plan.restore(LayoutEditorPlan.TrayItem.EXTRA_KEYS));
-        assertFalse(plan.trayItems().contains(LayoutEditorPlan.TrayItem.EXTRA_KEYS));
+            plan.restore(LayoutEditorPlan.TrayItem.AZ_INDEX));
+        assertFalse(plan.trayItems().contains(LayoutEditorPlan.TrayItem.AZ_INDEX));
         assertEquals("back on the top edge, not folded to the bottom", Edge.TOP,
-            plan.shownLayout().slot(com.termux.app.place.Element.EXTRA_KEYS).edge);
+            plan.shownLayout().slot(com.termux.app.place.Element.AZ).edge);
         assertFalse("the bar is where it started", plan.isDirty());
         assertEquals("a chip for a bar on the phone does nothing", LayoutEditorPlan.Drop.NONE,
             plan.restore(LayoutEditorPlan.TrayItem.STATUS_BAR));

@@ -6,8 +6,7 @@ import com.termux.app.place.PlaceLayout.Edge;
 
 /**
  * Turns a resolved {@link PlaceLayout} into the handful of booleans the chrome is built from: which
- * dock rows are shown, whether the pinned apps stand in a rail, and whether the extra keys stand in
- * a column. Pure, so the derivation can be read and tested in one place instead of being spelled
+ * dock rows are shown and whether the pinned apps stand in a rail. Pure, so the derivation can be read and tested in one place instead of being spelled
  * out again at every call site.
  *
  * <p>Every answer here is read off {@link EdgeStackPolicy}, which is the whole truth about what
@@ -113,32 +112,8 @@ public final class PlaceChromePolicy {
         return appsShown(layout) && appsEdge(layout) == Edge.RIGHT;
     }
 
-    /** Whether the extra keys are on screen at all, wherever they stand. */
-    public static boolean extraKeysShown(@NonNull PlaceLayout layout) {
-        return EdgeStackPolicy.isShown(layout, Element.EXTRA_KEYS);
-    }
-
-    /** The edge the extra keys stand on. Only meaningful while {@link #extraKeysShown} holds. */
-    @NonNull
-    public static Edge extraKeysEdge(@NonNull PlaceLayout layout) {
-        return EdgeStackPolicy.edgeOf(layout, Element.EXTRA_KEYS);
-    }
-
-    /** The extra keys as the dock's bottom row — the one the toolbar pager holds. */
-    public static boolean extraKeysRowShown(@NonNull PlaceLayout layout) {
-        return extraKeysShown(layout) && extraKeysEdge(layout) == Edge.BOTTOM;
-    }
-
-    public static boolean extraKeysColumnShown(@NonNull PlaceLayout layout) {
-        return extraKeysShown(layout) && extraKeysEdge(layout).isOnSide();
-    }
-
-    public static boolean extraKeysColumnOnRight(@NonNull PlaceLayout layout) {
-        return extraKeysShown(layout) && extraKeysEdge(layout) == Edge.RIGHT;
-    }
-
     /** Whether anything at all lands on the dock, which is what decides it is drawn. */
     public static boolean dockShown(@NonNull PlaceLayout layout) {
-        return appsRowShown(layout) || azRowOnDock(layout) || extraKeysRowShown(layout);
+        return appsRowShown(layout) || azRowOnDock(layout);
     }
 }

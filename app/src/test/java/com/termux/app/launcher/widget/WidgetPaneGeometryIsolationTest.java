@@ -29,9 +29,9 @@ public class WidgetPaneGeometryIsolationTest {
             .inflate(R.layout.view_widget_pane, null);
         WidgetPaneView pane = page.findViewById(R.id.widget_pane);
         pane.picker().setReducedMotion(true); pane.picker().open();
-        int before = AccessoryStackLayoutPolicy.computeCombinedHeight(30, 40, 20, 3);
+        int before = AccessoryStackLayoutPolicy.computeCombinedHeight(40, 20, 3);
         pane.picker().close();
-        int after = AccessoryStackLayoutPolicy.computeCombinedHeight(30, 40, 20, 3);
+        int after = AccessoryStackLayoutPolicy.computeCombinedHeight(40, 20, 3);
         assertEquals(before, after);
     }
 }

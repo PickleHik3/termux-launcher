@@ -139,47 +139,27 @@ public class MaximiseControllerTest {
         assertFalse(controller.revealed());
     }
 
-    // ---- The keyboard: one arrangement for what shows and for the room ----
+    // ---- The keyboard: one arrangement whichever way it is ----
 
     private static ResolvedArrangement terminal() {
         PlaceLayout layout = new PlaceLayout(PlaceLayout.Edge.TOP, PlaceLayout.RowPlacement.BOTTOM,
-            false, PlaceLayout.Edge.BOTTOM, PlaceLayout.RowPlacement.BOTTOM,
+            false, PlaceLayout.Edge.BOTTOM,
             PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
         return ResolvedArrangement.of(layout, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, false,
             false, PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL, PageRef.TERMINAL);
     }
 
-    @Test public void theKeyboardGoingUpStandsTheExtraKeysAndAppliesOnce() {
+    @Test public void theKeyboardGoingUpChangesNothingAndAppliesNothing() {
         ResolvedArrangement a = terminal();
         controller.toggle(window(0));
         ResolvedArrangement down = controller.arrangement(a);
-        assertTrue(down.layout().slot(Element.EXTRA_KEYS).hidden);
         assertTrue(down.layout().slot(Element.APPS).hidden);
         assertSame("read again, built once", down, controller.arrangement(a));
         assertTrue(posted.isEmpty());
         keyboard = true;
-        ResolvedArrangement up = controller.arrangement(a);
-        assertFalse("the extra keys stand over the keyboard", up.layout().slot(Element.EXTRA_KEYS).hidden);
-        assertTrue(up.layout().slot(Element.APPS).hidden);
-        assertEquals("the layout is applied again for it", 1, posted.size());
-        runPosted();
-        assertEquals("apply max", calls.get(calls.size() - 1));
-        assertSame(up, controller.arrangement(a));
-        assertTrue("one apply per change", posted.isEmpty());
-    }
-
-    @Test public void eitherKeyboardsRestIsReadFromOneAnswerWhicheverWayItIsNow() {
-        ResolvedArrangement a = terminal();
-        assertSame("not maximised: the stored layout", a.layout(), controller.layoutAt(a, true));
-        controller.toggle(window(0));
-        PlaceLayout up = controller.layoutAt(a, true);
-        PlaceLayout down = controller.layoutAt(a, false);
-        assertFalse(up.slot(Element.EXTRA_KEYS).hidden);
-        assertTrue(down.slot(Element.EXTRA_KEYS).hidden);
-        assertSame("kept", up, controller.layoutAt(a, true));
-        assertSame("what shows with the keyboard down", down, controller.arrangement(a).layout());
-        keyboard = true;
-        assertSame("what shows with the keyboard up", up, controller.arrangement(a).layout());
+        assertSame("one arrangement whichever way the keyboard is", down,
+            controller.arrangement(a));
+        assertTrue("nothing to apply again", posted.isEmpty());
         controller.toggle(window(0));
         assertSame("restored", a, controller.arrangement(a));
     }

@@ -51,9 +51,6 @@ public final class StackLayout {
         @NonNull public final DockGeometry.Snapshot dock;
         public boolean toolbarShown;
         public boolean keyboardShown;
-        public boolean extraKeysRowEnabled;
-        /** The extra-keys row's height, 0 while the row is off. */
-        public int toolbarHeightPx;
         /** The in-app keyboard's reserved height, 0 while it is down. */
         public int keyboardHeightPx;
         /** A status bar standing along the bottom, with its margin; 0 elsewhere. */
@@ -137,7 +134,7 @@ public final class StackLayout {
             int keyboardOverlapPx = KeyboardOverlayPolicy.contentOverlapPx(
                 in.keyboardOverlays, in.keyboardShown, in.keyboardHeightPx);
             int projectedPx = stackHeightPx(
-                probe.combinedHeight(in.toolbarHeightPx, in.extraKeysRowEnabled)
+                probe.combinedHeight()
                     + in.statusBandPx + base.airPx, 0, in.keyboardHeightPx);
             // The ceiling exists to keep a usable slice of content under the stack. A floating
             // keyboard takes none of that slice, so only what the stack really costs the content
@@ -161,8 +158,7 @@ public final class StackLayout {
             underKeyboardBottomMarginPx = bandsUnderKeyboard
                 ? UnderKeyboardBand.bottomAirPx(dock, base.edgeGapPx) : 0;
             statusBandPx = in.statusBandPx;
-            dockContentHeightPx = base.dockContentPx(dock, in.toolbarShown, in.toolbarHeightPx,
-                in.extraKeysRowEnabled, in.statusBandPx);
+            dockContentHeightPx = base.dockContentPx(dock, in.toolbarShown, in.statusBandPx);
             int accessoryContentPx = stackHeightPx(dockContentHeightPx, 0, in.keyboardHeightPx);
             flushPaddingPx = in.keyboardShown || !in.toolbarShown || !in.flushAllowed ? 0
                 : in.flush.paddingPx(accessoryContentPx, base.marginPx);
@@ -241,9 +237,8 @@ public final class StackLayout {
         }
 
         /** The dock's rows (none while it is away), the status band and the air under the keyboard. */
-        int dockContentPx(@NonNull DockLayout dock, boolean toolbarShown, int toolbarHeightPx,
-                          boolean extraKeysRowEnabled, int statusBandPx) {
-            return (toolbarShown ? dock.combinedHeight(toolbarHeightPx, extraKeysRowEnabled) : 0)
+        int dockContentPx(@NonNull DockLayout dock, boolean toolbarShown, int statusBandPx) {
+            return (toolbarShown ? dock.combinedHeight() : 0)
                 + statusBandPx + airPx;
         }
     }
@@ -276,14 +271,14 @@ public final class StackLayout {
     // ---- A half at rest, for a slide ----
 
     /**
-     * {@code page}'s dock rows at rest, less the extra keys row itself: its own rows in its own
+     * {@code page}'s dock rows at rest: its own rows in its own
      * arrangement, its own Search field wholly in or out as its dress has them,
      * nothing squeezed. Worked out apart from the memo, which keeps the frame's answers. Whichever
      * half is committed, the answer is the same: a half's rest is its own.
      */
     public static int restDockRowsPx(@NonNull DockGeometry.Snapshot snapshot,
                                      @NonNull PageRef page) {
-        return DockGeometry.compute(snapshot.restOf(page)).combinedHeight(0, false);
+        return DockGeometry.compute(snapshot.restOf(page)).combinedHeight();
     }
 
     /**
@@ -305,8 +300,6 @@ public final class StackLayout {
         /** The page whose rest it is. */
         @NonNull public final PageRef page;
         public boolean toolbarShown;
-        public boolean extraKeysRowEnabled;
-        public int toolbarHeightPx;
         @NonNull public StatusBand statusBand = floating -> 0;
         public int imeLiftPx;
         /** Whether the half wants its keyboard up, and how tall it stands. */
@@ -326,46 +319,29 @@ public final class StackLayout {
         }
 
         /**
-         * The half's own dock rows, as a pass on it sets them: whether its dock stands, whether
-         * its extra-keys row does, and that row at {@code measuredExtraKeysRowPx}. Read off the
-         * half's layout in the snapshot, never the half on screen: from Home, whose layout has no
-         * extra-keys row, the row is laid out 0 tall and the Terminal's rest came out a row short.
+         * The half's own dock rows, as a pass on it sets them: whether its dock stands. Read off
+         * the half's layout in the snapshot, never the half on screen.
          */
         @NonNull
-        public RestInput ownRows(int measuredExtraKeysRowPx) {
-            return ownRows(dock.half(page).layout, measuredExtraKeysRowPx);
+        public RestInput ownRows() {
+            return ownRows(dock.half(page).layout);
         }
 
-        /**
-         * The same, read off {@code layout}: the half's layout as that rest stands it, where it
-         * differs from the half's now with the keyboard (a maximised window's extra keys).
-         */
+        /** The same, read off {@code layout}: the half's layout as that rest stands it. */
         @NonNull
-        public RestInput ownRows(@NonNull PlaceLayout layout, int measuredExtraKeysRowPx) {
+        public RestInput ownRows(@NonNull PlaceLayout layout) {
             toolbarShown = PlaceChromePolicy.dockShown(layout);
-            extraKeysRowEnabled = PlaceChromePolicy.extraKeysRowShown(layout);
-            toolbarHeightPx = extraKeysRowPx(layout, measuredExtraKeysRowPx);
             return this;
         }
     }
 
     /**
-     * The extra-keys row {@code layout} stands on its dock, at the height a pass gives the row
-     * ({@code measuredRowPx}: the device's row for its key rows and scale); 0 while it stands none.
-     */
-    public static int extraKeysRowPx(@NonNull PlaceLayout layout, int measuredRowPx) {
-        return PlaceChromePolicy.extraKeysRowShown(layout) ? Math.max(0, measuredRowPx) : 0;
-    }
-
-    /**
-     * {@code page}'s dock rows at rest with its own extra-keys row, nothing squeezed, 0 while its
-     * dock is away: the band the side stands over the keyboard. The taller of the two sides' is the
+     * {@code page}'s dock rows at rest, nothing squeezed, 0 while its dock is away: the band the side stands over the keyboard. The taller of the two sides' is the
      * band the stack lays out once ({@link StackLanes#slackPx}).
      */
     public static int restRowsPx(@NonNull RestInput in) {
         return in.toolbarShown
-            ? DockGeometry.compute(in.dock.restOf(in.page))
-                .combinedHeight(in.toolbarHeightPx, in.extraKeysRowEnabled)
+            ? DockGeometry.compute(in.dock.restOf(in.page)).combinedHeight()
             : 0;
     }
 
@@ -381,8 +357,7 @@ public final class StackLayout {
         Base base = new Base(rest, half, half.layout, in.toolbarShown, in.keyboardShown,
             in.imeLiftPx, in.page.kind, in.homeKeyboardAlwaysOn);
         int statusBandPx = statusAlongTheBottom(half.layout) ? in.statusBand.px(half.floating) : 0;
-        int dockContentPx = base.dockContentPx(rest, in.toolbarShown, in.toolbarHeightPx,
-            in.extraKeysRowEnabled, statusBandPx);
+        int dockContentPx = base.dockContentPx(rest, in.toolbarShown, statusBandPx);
         // Home's chrome takes no room. A Display page's rows take theirs in either mode, below the
         // display; an overlaying keyboard hands back only its own height.
         return KeyboardOverlayPolicy.restReservationPx(in.page.isHome(), dockContentPx,
@@ -402,8 +377,7 @@ public final class StackLayout {
         Base base = new Base(rest, half, half.layout, in.toolbarShown, in.keyboardShown,
             in.imeLiftPx, in.page.kind, in.homeKeyboardAlwaysOn);
         int statusBandPx = statusAlongTheBottom(half.layout) ? in.statusBand.px(half.floating) : 0;
-        int dockContentPx = base.dockContentPx(rest, in.toolbarShown, in.toolbarHeightPx,
-            in.extraKeysRowEnabled, statusBandPx);
+        int dockContentPx = base.dockContentPx(rest, in.toolbarShown, statusBandPx);
         boolean stackShown = DockRows.stackShown(in.toolbarShown, in.keyboardShown,
             statusBandPx > 0);
         return KeyboardOverlayPolicy.homeGridDockReservePx(in.page.isHome() && stackShown,

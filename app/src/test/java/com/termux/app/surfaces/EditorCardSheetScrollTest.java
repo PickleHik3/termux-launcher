@@ -324,7 +324,6 @@ public class EditorCardSheetScrollTest {
         @Override public void setAzGlass(boolean on) {}
         @Override public int azShow() { return 0; }
         @Override public void setAzShow(int index) {}
-        @Override public void openExtraKeysEditor() {}
         @Override public boolean option(
                 @NonNull com.termux.app.surfaces.cards.DockCard.Option option) {
             return option.ordinal() % 2 == 0;

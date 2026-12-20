@@ -43,7 +43,7 @@ public class DockLiftParityTest {
             r.statusBandPx);
         // What the settle laid out as the dock: its rows (DockGeometry), the air under the
         // keyboard and the flush padding.
-        int settled = r.dock.combinedHeight(in.toolbarHeightPx, in.extraKeysRowEnabled)
+        int settled = r.dock.combinedHeight()
             + r.underKeyboardAirPx + r.flushPaddingPx;
         assertEquals(what + ": rows", settled, rows);
         int dockPx = PlaceChromeTravel.dockLaidOutPx(rows, r.bottomMarginPx);

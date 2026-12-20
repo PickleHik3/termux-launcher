@@ -127,14 +127,13 @@ public class CrossingViewsTest {
     @Before public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mHost = new FakeHost();
-        // The row stack holds the extra keys, laid out first so its own layout leaves them be.
+        // The row stack holds a row, laid out first so its own layout leaves it be.
         CountedFrame rowStack = new CountedFrame(mActivity, mWrites);
-        CountedView keys = new CountedView(mActivity, mWrites);
-        rowStack.addView(keys);
+        CountedView row = new CountedView(mActivity, mWrites);
+        rowStack.addView(row);
         rowStack.layout(0, 0, WIDTH, 300);
-        keys.layout(0, 150, WIDTH, 250);
+        row.layout(0, 150, WIDTH, 250);
         mHost.views.put(R.id.accessory_row_stack, rowStack);
-        mHost.views.put(R.id.terminal_toolbar_host, keys);
         for (int id : LAYERS) {
             if (id == R.id.accessory_row_stack) continue;
             CountedView layer = new CountedView(mActivity, mWrites);

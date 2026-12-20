@@ -141,17 +141,6 @@ public final class CrossingController {
         /** {@code page}'s arrangement, the crossing's held one while it runs. */
         ResolvedArrangement arrangementOf(@NonNull com.termux.app.wall.PageRef page);
 
-        /**
-         * The layout {@code side}'s rest with its keyboard {@code keyboardShown} reads its dock
-         * rows from: {@code halfLayout} (the half's layout now), unless that rest stands it
-         * otherwise (a maximised window keeps its extra keys only while the keyboard is up).
-         */
-        @NonNull
-        default PlaceLayout restRowsLayout(@NonNull com.termux.app.wall.PageRef side,
-                                           boolean keyboardShown, @NonNull PlaceLayout halfLayout) {
-            return halfLayout;
-        }
-
         /** {@code page}'s arrangement, the crossing's held one while it runs. */
         ResolvedArrangement arrangementOf(@NonNull com.termux.app.page.PageKind page);
 
@@ -939,7 +928,6 @@ public final class CrossingController {
         com.termux.app.place.StackLayout.RestInput in =
             new com.termux.app.place.StackLayout.RestInput(rests, homePage);
         in.toolbarShown = home.dockShown();
-        in.extraKeysRowEnabled = home.extraKeysRowShown();
         in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
@@ -1072,10 +1060,9 @@ public final class CrossingController {
 
     /**
      * The same, for the place with its keyboard up or down as {@code keyboardShown} says. Stack
-     * layout answers it from the place's own rest: its own rows (its dock and extra-keys row, at
-     * the height the geometry pass gives that row) and Search field, whichever half is
-     * committed. Read off the half on screen, the Terminal's rest from Home came out an extra-keys
-     * row short, and its landing resized the grid a second time.
+     * layout answers it from the place's own rest: its own rows and Search field, whichever half
+     * is committed. Read off the half on screen, the Terminal's rest from Home came out a row
+     * short, and its landing resized the grid a second time.
      */
     public int travelRestReservationPx(@NonNull com.termux.app.page.PageKind place,
                                         boolean keyboardShown) {
@@ -1083,9 +1070,7 @@ public final class CrossingController {
         com.termux.app.dock.DockGeometry.Snapshot snapshot =
             mHost.dockSnapshot(mHost.arrangement().layout(), mHost.stackDressPage());
         com.termux.app.place.StackLayout.RestInput in =
-            new com.termux.app.place.StackLayout.RestInput(snapshot, side)
-                // No key row is drawn: its band is empty.
-                .ownRows(mHost.restRowsLayout(side, keyboardShown, snapshot.half(side).layout), 0);
+            new com.termux.app.place.StackLayout.RestInput(snapshot, side).ownRows();
         in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();

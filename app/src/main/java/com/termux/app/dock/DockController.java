@@ -296,10 +296,10 @@ public final class DockController {
 
     // ------------------------------------------------------------------ The host's dress page
     //
-    // While Home's card and the Terminal's extra-keys card stand apart, the glass host is Home's
+    // While Home's card and the Terminal's card stand apart, the glass host is Home's
     // card at every rest and across every crossing: its dress reads Home's rest, worked out from
     // the rest answer (RestCards.HostLook), and nothing the page in front says. Every reader of
-    // the host's dress asks here; the extra-keys card and the rest of the dock keep asking
+    // the host's dress asks here; the rest of the dock keeps asking
     // dockFloats and shownDockSurfaceSpec.
 
     /** What the host wears at Home's rest while the cards stand apart; null otherwise. */
@@ -332,18 +332,12 @@ public final class DockController {
         return mHost;
     }
 
-    /** The slab's glass, shape and shelf rules, which the extra-keys card is dressed by too. */
-    @NonNull
-    DockSurface surface() {
-        return mSurface;
-    }
-
     /**
-     * The slab the Terminal's extra-keys card wears: the Terminal's own design (none, where its
-     * layout shows no apps row), as the dock's capsule wears it at the Terminal's rest.
+     * The slab the Terminal's own card wears: the Terminal's own design (none, where its layout
+     * shows no apps row), as the dock's capsule wears it at the Terminal's rest.
      */
     @NonNull
-    DockSurfaceSpec keysCardSlabSpec() {
+    DockSurfaceSpec terminalCardSlabSpec() {
         return mDress.terminalSlabSpec();
     }
 
@@ -746,7 +740,7 @@ public final class DockController {
      * Whether a touch lands on one of the key surfaces the plank carries rather than on the dock.
      *
      * <p>While the in-app keyboard is up the plank target is the whole accessory surface, and that
-     * surface holds the keyboard and the extra-keys row alongside the dock. Feeding those touches
+     * surface holds the keyboard alongside the dock. Feeding those touches
      * to the springs tilted and slid the entire plane on every keystroke, so the dock swayed while
      * you typed. The physics belong to pushing the dock, not to pressing a key.</p>
      */
@@ -882,11 +876,10 @@ public final class DockController {
         // slab (the plank tilts it), the host otherwise.
         // Under Docked the Terminal's own host is that slab (#304).
         boolean onHost = mHost.stackRenderer().terminalHostStands();
-        boolean onCard = !onHost && mHost.stackRenderer().keysCardStands();
         View specular = mHost.findViewById(onHost ? R.id.terminal_dock_specular_fx
-            : onCard ? R.id.extra_keys_card_specular_fx : R.id.accessory_specular_fx);
+            : R.id.accessory_specular_fx);
         View glow = mHost.findViewById(onHost ? R.id.terminal_dock_edge_glow_fx
-            : onCard ? R.id.extra_keys_card_edge_glow_fx : R.id.accessory_edge_glow_fx);
+            : R.id.accessory_edge_glow_fx);
         if (mDockPlankController == null || mDockPlankSpecular != specular
             || mDockPlankGlow != glow) {
             if (mDockPlankController != null)
@@ -907,15 +900,14 @@ public final class DockController {
         int accent = mHost.resolveDockAccentColor();
         // Under Docked the Terminal's own host is that slab (#304).
         boolean onHost = mHost.stackRenderer().terminalHostStands();
-        boolean onCard = !onHost && mHost.stackRenderer().keysCardStands();
         View specular = mHost.findViewById(onHost ? R.id.terminal_dock_specular_fx
-            : onCard ? R.id.extra_keys_card_specular_fx : R.id.accessory_specular_fx);
+            : R.id.accessory_specular_fx);
         View glow = mHost.findViewById(onHost ? R.id.terminal_dock_edge_glow_fx
-            : onCard ? R.id.extra_keys_card_edge_glow_fx : R.id.accessory_edge_glow_fx);
+            : R.id.accessory_edge_glow_fx);
         View surfaceHost = mHost.findViewById(onHost ? R.id.terminal_dock_host
-            : onCard ? R.id.extra_keys_card : R.id.accessory_surface_host);
+            : R.id.accessory_surface_host);
         int surfaceHeightPx = surfaceHost != null ? surfaceHost.getHeight() : 0;
-        boolean capsuleDock = onCard ? dockFloats() : hostFloats();
+        boolean capsuleDock = hostFloats();
         dressPlankLayers(specular, glow, capsuleDock
             ? resolveDockCapsuleCornerRadiusPx(surfaceHeightPx) : 0f, accent, materialAlpha);
         // Both styles tilt now: the capsule free-floating with a press dip, the edge-to-edge bar
@@ -929,7 +921,7 @@ public final class DockController {
     /**
      * Dresses a slab's reactive layers: the specular that rides the touch point and the accent
      * rim glow, at {@code materialAlpha}, the glow cut to {@code radiusPx}. The host's layers and
-     * the extra-keys card's ({@link KeysCardDress}) are dressed here.
+     * the Terminal's own host's are dressed here.
      */
     void dressPlankLayers(@Nullable View specular, @Nullable View glow, float radiusPx, int accent,
                           float materialAlpha) {

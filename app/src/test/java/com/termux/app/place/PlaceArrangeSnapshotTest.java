@@ -52,7 +52,6 @@ public class PlaceArrangeSnapshotTest {
     private void moveEverything() {
         places.setStatusBarEdge(PORTRAIT, Edge.BOTTOM);
         places.setAppsRow(PORTRAIT, RowPlacement.HIDDEN);
-        places.setExtraKeys(PORTRAIT, RowPlacement.HIDDEN);
         places.setAzRowShown(PORTRAIT, false);
         places.setKeyboardForm(PORTRAIT, KeyboardForm.SPLIT);
         places.setDockHeightScale(PORTRAIT, 1.4f);
@@ -82,7 +81,7 @@ public class PlaceArrangeSnapshotTest {
         PlaceArrangeSnapshot entry = PlaceArrangeSnapshot.capture(places);
         String entrySignature = entry.signature();
 
-        places.setSlot(PORTRAIT, Element.EXTRA_KEYS, new Slot(false, Edge.BOTTOM, 0, true));
+        places.setSlot(PORTRAIT, Element.APPS, new Slot(false, Edge.BOTTOM, 0, true));
         assertNotEquals(entrySignature, PlaceArrangeSnapshot.capture(places).signature());
     }
 
@@ -100,13 +99,12 @@ public class PlaceArrangeSnapshotTest {
 
     /**
      * A bar on the top edge is put back on the top edge. The snapshot used to read the pinned apps
-     * and the extra keys through the old three-way row placement, which has no top row, so Undo
+     * through the old three-way row placement, which has no top row, so Undo
      * and Discard folded a top bar to the bottom and a move between the two was not unsaved.
      */
     @Test
     public void aTopEdgeBarComesBackToTheTopAndATopBottomMoveIsSomethingToLose() {
         places.setSlot(PORTRAIT, Element.APPS, Slot.on(Edge.TOP, Element.APPS));
-        places.setSlot(PORTRAIT, Element.EXTRA_KEYS, Slot.on(Edge.TOP, Element.EXTRA_KEYS));
         PlaceArrangeSnapshot entry = PlaceArrangeSnapshot.capture(places);
         String entrySignature = entry.signature();
 
@@ -118,10 +116,10 @@ public class PlaceArrangeSnapshotTest {
     /** A bar put away remembers the edge it left, so the tray can bring it back there. */
     @Test
     public void aHiddenBarRemembersItsEdge() {
-        places.setSlot(PORTRAIT, Element.EXTRA_KEYS, Slot.on(Edge.TOP, Element.EXTRA_KEYS));
-        places.setSlot(PORTRAIT, Element.EXTRA_KEYS,
-            places.slot(PORTRAIT, Element.EXTRA_KEYS).withHidden(true));
-        Slot away = places.slot(PORTRAIT, Element.EXTRA_KEYS);
+        places.setSlot(PORTRAIT, Element.AZ, Slot.on(Edge.TOP, Element.AZ));
+        places.setSlot(PORTRAIT, Element.AZ,
+            places.slot(PORTRAIT, Element.AZ).withHidden(true));
+        Slot away = places.slot(PORTRAIT, Element.AZ);
         assertTrue(away.hidden);
         assertEquals(Edge.TOP, away.edge);
 
@@ -194,7 +192,7 @@ public class PlaceArrangeSnapshotTest {
         assertNotEquals(entry.signature(), committed);
         assertEquals(committed, PlaceArrangeSnapshot.capture(places).signature());
         assertEquals(Edge.BOTTOM, places.statusBarEdge(PORTRAIT));
-        assertEquals(RowPlacement.HIDDEN, places.extraKeys(PORTRAIT));
+        assertEquals(RowPlacement.HIDDEN, places.appsRow(PORTRAIT));
         assertFalse(places.azRowShown(PORTRAIT));
     }
 

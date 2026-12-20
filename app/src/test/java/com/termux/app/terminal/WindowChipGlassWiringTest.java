@@ -319,7 +319,7 @@ public class WindowChipGlassWiringTest {
         @NonNull
         @Override
         public ChromeSpec buildChromeSpec() {
-            return new ChromeSpec(true, false, 0, true, true, false, true, 1f, 0);
+            return new ChromeSpec(true, false, 0, true, true, false, 1f, 0);
         }
 
         @Override public void applyChromeSpec(@NonNull ChromeSpec spec) {}

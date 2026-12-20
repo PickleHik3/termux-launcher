@@ -18,7 +18,7 @@ import java.util.Objects;
  * surface wears the half it belongs to on every frame it can be seen:
  *
  * <ul>
- *   <li><b>The stack</b> (the dock's rows, the A-Z index, the extra keys and the keyboard) is
+ *   <li><b>The stack</b> (the dock's rows, the A-Z index and the keyboard) is
  *       dressed for the committed half all the way across and for the arriving half from the
  *       landing; it is never laid out or dressed again on the way. Where the halves dress it apart
  *       in look its glass blends with the wall ({@link StackDress#structureEquals}), and where
@@ -38,7 +38,7 @@ public final class SeamDress {
 
     /** The surfaces that wear a half's dress, grouped by the half they belong to mid-slide. */
     public enum Surface {
-        /** The dock's rows, the index, the extra keys and the keyboard. */
+        /** The dock's rows, the index and the keyboard. */
         STACK,
         /** The status bar, the Terminal's alone. */
         STATUS,

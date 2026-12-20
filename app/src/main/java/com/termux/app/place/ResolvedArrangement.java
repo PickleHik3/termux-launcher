@@ -45,10 +45,6 @@ public final class ResolvedArrangement {
     private final boolean mAzTabShown;
     @NonNull private final Edge mAzBarEdge;
     private final boolean mAzRowOnDock;
-    private final boolean mExtraKeysShown;
-    @NonNull private final Edge mExtraKeysEdge;
-    private final boolean mExtraKeysRowShown;
-    private final boolean mExtraKeysColumnShown;
     private final boolean mDockShown;
 
     private ResolvedArrangement(@NonNull PlaceLayout layout, @NonNull LayoutStyle style,
@@ -72,10 +68,6 @@ public final class ResolvedArrangement {
         mAzTabShown = PlaceChromePolicy.azTabShown(layout);
         mAzBarEdge = PlaceChromePolicy.azBarEdge(layout);
         mAzRowOnDock = PlaceChromePolicy.azRowOnDock(layout);
-        mExtraKeysShown = PlaceChromePolicy.extraKeysShown(layout);
-        mExtraKeysEdge = PlaceChromePolicy.extraKeysEdge(layout);
-        mExtraKeysRowShown = PlaceChromePolicy.extraKeysRowShown(layout);
-        mExtraKeysColumnShown = PlaceChromePolicy.extraKeysColumnShown(layout);
         mDockShown = PlaceChromePolicy.dockShown(layout);
     }
 
@@ -180,25 +172,24 @@ public final class ResolvedArrangement {
 
     /**
      * This arrangement as it is drawn with the Trmx control bar standing in for v1's bars (#424,
-     * ADR 0038): the status bar, the pinned apps and the alphabets hidden, the extra keys hidden
-     * unless {@code extraKeys} (Trmx's own switch). Only what is drawn: the store, and every layout
+     * ADR 0038): the status bar, the pinned apps and the alphabets hidden. Only what is drawn: the store, and every layout
      * editor that reads and writes it, never sees it, so v1's stored layouts stay as they were.
      */
     @NonNull
-    public ResolvedArrangement underControlBar(boolean extraKeys) {
+    public ResolvedArrangement underControlBar() {
         // Home's A–Z stands as the Home card set it (an edge, or put away): bare letters, which
         // the Workspaces and every other page never show.
-        return standing(underControlBar(mLayout, extraKeys, mPage.isHome()));
+        return standing(underControlBar(mLayout, mPage.isHome()));
     }
 
     /**
-     * {@link #underControlBar(boolean)} with Home's A–Z standing where Trmx's own setting puts it
+     * {@link #underControlBar()} with Home's A–Z standing where Trmx's own setting puts it
      * ({@code home.az_edge}): along {@code homeAz}, or put away when it is null. v1's stored
      * alphabets are not read; every other page's are hidden as always.
      */
     @NonNull
-    public ResolvedArrangement underControlBar(boolean extraKeys, @Nullable Edge homeAz) {
-        PlaceLayout layout = underControlBar(mLayout, extraKeys, false);
+    public ResolvedArrangement underControlBar(@Nullable Edge homeAz) {
+        PlaceLayout layout = underControlBar(mLayout, false);
         if (mPage.isHome() && homeAz != null) {
             Slot az = layout.slot(Element.AZ);
             layout = layout.withSlot(Element.AZ, az.withEdge(homeAz).withHidden(false));
@@ -206,19 +197,17 @@ public final class ResolvedArrangement {
         return standing(layout);
     }
 
-    /** {@code layout} with the control bar standing in for v1's bars ({@link #underControlBar(boolean)}). */
+    /** {@code layout} with the control bar standing in for v1's bars ({@link #underControlBar()}). */
     @NonNull
-    public static PlaceLayout underControlBar(@NonNull PlaceLayout layout, boolean extraKeys) {
-        return underControlBar(layout, extraKeys, false);
+    public static PlaceLayout underControlBar(@NonNull PlaceLayout layout) {
+        return underControlBar(layout, false);
     }
 
-    /** As {@link #underControlBar(PlaceLayout, boolean)}; {@code keepAz} leaves the alphabets as stored (Home's). */
+    /** As {@link #underControlBar(PlaceLayout)}; {@code keepAz} leaves the alphabets as stored (Home's). */
     @NonNull
-    public static PlaceLayout underControlBar(@NonNull PlaceLayout layout, boolean extraKeys,
-                                              boolean keepAz) {
+    public static PlaceLayout underControlBar(@NonNull PlaceLayout layout, boolean keepAz) {
         for (Element element : Element.values()) {
-            boolean hide = (element != Element.EXTRA_KEYS || !extraKeys)
-                && !(keepAz && element == Element.AZ);
+            boolean hide = !(keepAz && element == Element.AZ);
             Slot slot = layout.slot(element);
             if (hide && !slot.hidden) layout = layout.withSlot(element, slot.withHidden(true));
         }
@@ -315,23 +304,6 @@ public final class ResolvedArrangement {
 
     public boolean azRowOnDock() {
         return mAzRowOnDock;
-    }
-
-    public boolean extraKeysShown() {
-        return mExtraKeysShown;
-    }
-
-    @NonNull
-    public Edge extraKeysEdge() {
-        return mExtraKeysEdge;
-    }
-
-    public boolean extraKeysRowShown() {
-        return mExtraKeysRowShown;
-    }
-
-    public boolean extraKeysColumnShown() {
-        return mExtraKeysColumnShown;
     }
 
     public boolean dockShown() {

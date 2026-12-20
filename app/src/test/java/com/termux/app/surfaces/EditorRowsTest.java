@@ -84,18 +84,12 @@ public class EditorRowsTest {
 
     @Test
     public void theSmallBarCardsHoldTheDocksGlassAndTheirOwnKnobs() {
-        // #344/#347: tapping A-Z or Extra keys opens a small card named for that bar.
+        // #344/#347: tapping A-Z opens a small card named for that bar.
         java.util.List<Row> az = new java.util.ArrayList<>();
         for (EditorRows.Spec spec : com.termux.app.surfaces.cards.DockCard.azRows())
             az.add(spec.row);
         assertEquals(Arrays.asList(Row.OPACITY, Row.FROST, Row.AZ_GLASS, Row.AZ_SHOW), az);
-        java.util.List<Row> keys = new java.util.ArrayList<>();
-        for (EditorRows.Spec spec : com.termux.app.surfaces.cards.DockCard.extraKeysRows())
-            keys.add(spec.row);
-        assertEquals(Arrays.asList(Row.OPACITY, Row.FROST, Row.EXTRA_KEYS_EDITOR), keys);
         assertEquals(EditorRows.Form.PAIR, com.termux.app.surfaces.cards.DockCard.azRows().get(0).form);
-        assertEquals(EditorRows.Form.LINKS,
-            com.termux.app.surfaces.cards.DockCard.extraKeysRows().get(2).form);
     }
 
     @Test

@@ -35,16 +35,13 @@ public class EdgeStackPolicyTest {
     private static final int CUTOUT_RIGHT = 17;
     private static final int RAIL_MARGIN = 30;              // DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP
     private static final int RAIL_THICKNESS = 174;          // railWidthPx - railEdgeInsetPx
-    private static final int KEYS_WIDTH = 141;              // extraKeysColumnKeysWidthPx()
     private static final int AZ_THICKNESS = 87;             // AzBarHostGeometry.thicknessPx
     private static final int STATUS_OUTER_MARGIN = 6;       // statusBarColumnOuterMarginPx()
     private static final int STATUS_COLUMN_BAR = 228;       // targetStatusBarHeightPx, vertical
     private static final int STATUS_ROW_BAR = 288;
     private static final int APPS_ROW_HEIGHT = 210;
     private static final int AZ_ROW_HEIGHT = 57;
-    private static final int KEYS_ROW_HEIGHT = 120;
 
-    private static final int EXTRA_KEYS_COLUMN = 2 * RAIL_MARGIN + KEYS_WIDTH;
     private static final int AZ_COLUMN = 2 * RAIL_MARGIN + AZ_THICKNESS;
     private static final int STATUS_COLUMN = STATUS_OUTER_MARGIN + STATUS_COLUMN_BAR;
 
@@ -54,13 +51,11 @@ public class EdgeStackPolicyTest {
             .status(STATUS_ROW_BAR, STATUS_COLUMN)
             .apps(APPS_ROW_HEIGHT, RAIL_THICKNESS)
             .az(AZ_ROW_HEIGHT, AZ_COLUMN)
-            .extraKeys(KEYS_ROW_HEIGHT, EXTRA_KEYS_COLUMN)
             .build();
     }
 
-    private static PlaceLayout layout(Edge status, RowPlacement apps, boolean azShown, Edge azEdge,
-                                      RowPlacement keys) {
-        return new PlaceLayout(status, apps, azShown, azEdge, keys, KeyboardMode.RESIZE,
+    private static PlaceLayout layout(Edge status, RowPlacement apps, boolean azShown, Edge azEdge) {
+        return new PlaceLayout(status, apps, azShown, azEdge, KeyboardMode.RESIZE,
             KeyboardForm.DOCKED, 4, 5);
     }
 
@@ -75,9 +70,6 @@ public class EdgeStackPolicyTest {
      * <ul>
      *   <li>{@code getDockLayout().railWidthPx} — DockLayoutPolicy.java:240-246, the side's cutout
      *       plus a fixed column.</li>
-     *   <li>{@code extraKeysColumnFootprintPx} — TermuxActivity.java:9519-9524 over
-     *       {@code ExtraKeysColumnGeometry.footprintPx}: the rail's width when the rail holds the
-     *       same side, else the cutout, plus two margins and the keys.</li>
      *   <li>{@code statusBarColumnFootprintPx} — TermuxActivity.java:3549-3554 over
      *       {@code StatusBarEdgeGeometry.contentInsetPx}: the cutout and the bar's own outer
      *       margin, and <em>not</em> anything else on that edge — a status column and a rail share
@@ -95,13 +87,6 @@ public class EdgeStackPolicyTest {
         int railWidthPx = railActive ? cutout + RAIL_THICKNESS : 0;
         int inset = railActive ? railWidthPx : cutout;
 
-        int keysFootprint = 0;
-        if (rowOf(layout, com.termux.app.place.Element.EXTRA_KEYS) == railSide) {
-            int edgeInset = railActive ? railWidthPx : cutout;
-            keysFootprint = edgeInset + 2 * RAIL_MARGIN + KEYS_WIDTH;
-        }
-        inset = Math.max(inset, keysFootprint);
-
         int statusFootprint = 0;
         if (layout.slot(Element.STATUS).edge == side) {
             statusFootprint = cutout + STATUS_OUTER_MARGIN + STATUS_COLUMN_BAR;
@@ -110,22 +95,20 @@ public class EdgeStackPolicyTest {
 
         boolean azOnSide = (!layout.slot(Element.AZ).hidden) && PlaceChromePolicy.azBarEdge(layout) == side;
         if (azOnSide) {
-            int azEdgeInset = Math.max(Math.max(cutout, railWidthPx),
-                Math.max(keysFootprint, statusFootprint));
+            int azEdgeInset = Math.max(Math.max(cutout, railWidthPx), statusFootprint);
             inset = Math.max(inset, azEdgeInset + 2 * RAIL_MARGIN + AZ_THICKNESS);
         }
         return inset;
     }
 
-    /** Every arrangement the old model could spell: the five stored enums, crossed. */
+    /** Every arrangement the old model could spell: the four stored enums, crossed. */
     private static List<PlaceLayout> everyOldArrangement() {
-        List<PlaceLayout> all = new ArrayList<>(512);
+        List<PlaceLayout> all = new ArrayList<>(128);
         for (Edge status : Edge.values())
             for (RowPlacement apps : RowPlacement.values())
                 for (boolean azShown : new boolean[] {true, false})
                     for (Edge azEdge : Edge.values())
-                        for (RowPlacement keys : RowPlacement.values())
-                            all.add(layout(status, apps, azShown, azEdge, keys));
+                        all.add(layout(status, apps, azShown, azEdge));
         return all;
     }
 
@@ -134,7 +117,7 @@ public class EdgeStackPolicyTest {
         Edge side = right ? Edge.RIGHT : Edge.LEFT;
         RowPlacement railSide = right ? RowPlacement.RIGHT : RowPlacement.LEFT;
         return layout.slot(Element.STATUS).edge == side
-            && (rowOf(layout, com.termux.app.place.Element.APPS) == railSide || rowOf(layout, com.termux.app.place.Element.EXTRA_KEYS) == railSide);
+            && rowOf(layout, com.termux.app.place.Element.APPS) == railSide;
     }
 
     // ------------------------------------------------------------------ equivalence
@@ -156,20 +139,17 @@ public class EdgeStackPolicyTest {
             assertEquals(layout.toString(), insets,
                 EdgeStackPolicy.contentInsets(layout, metrics));
         }
-        assertEquals("every arrangement, both sides, minus the shared-column ones", 912, compared);
+        assertEquals("every arrangement, both sides, minus the shared-column ones", 240, compared);
     }
 
     @Test
     public void theShippedDefaultsRenderExactlyAsTheyDidBefore() {
         // The arrangement a fresh install resolves to on every place (PlaceLayoutStore: status
-        // TOP, the alphabets index on the dock, the extra keys on the dock, the pinned apps along
-        // the bottom in portrait and on the rail in landscape). No default puts a status column on
+        // TOP, the alphabets index on the dock, the pinned apps along the bottom in portrait and on the rail in landscape). No default puts a status column on
         // a side, so none of them meets the one deliberate difference and every one has to land on
         // the shipped chain's answer to the pixel.
-        PlaceLayout portrait = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        PlaceLayout landscape = layout(Edge.TOP, RowPlacement.LEFT, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout portrait = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        PlaceLayout landscape = layout(Edge.TOP, RowPlacement.LEFT, true, Edge.BOTTOM);
         for (PlaceLayout shipped : Arrays.asList(portrait, landscape)) {
             EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(shipped, metrics());
             assertEquals(shipped + " left", legacyContentInsetPx(shipped, false), insets.left);
@@ -186,9 +166,9 @@ public class EdgeStackPolicyTest {
         assertEquals(CUTOUT_RIGHT, EdgeStackPolicy.contentInsets(landscape, metrics()).right);
 
         // And the bottom stack is the dock, in the order the dock has always drawn it.
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(portrait, Edge.BOTTOM));
-        assertEquals(KEYS_ROW_HEIGHT + AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, portraitInsets.bottom);
+        assertEquals(AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, portraitInsets.bottom);
         assertEquals(STATUS_ROW_BAR, portraitInsets.top);
     }
 
@@ -197,8 +177,7 @@ public class EdgeStackPolicyTest {
         // The one deliberate difference. Today the bar and the rail share one column, the bar
         // taking the top half of it, so the edge costs the wider of the two; stacked, it costs
         // both. Pinned here so the change cannot happen by accident.
-        PlaceLayout shared = layout(Edge.LEFT, RowPlacement.LEFT, false, Edge.BOTTOM,
-            RowPlacement.HIDDEN);
+        PlaceLayout shared = layout(Edge.LEFT, RowPlacement.LEFT, false, Edge.BOTTOM);
         int legacy = legacyContentInsetPx(shared, false);
         assertEquals(CUTOUT_LEFT + Math.max(RAIL_THICKNESS, STATUS_COLUMN), legacy);
         assertEquals(CUTOUT_LEFT + RAIL_THICKNESS + STATUS_COLUMN,
@@ -211,8 +190,8 @@ public class EdgeStackPolicyTest {
         // The alphabets bar always did stand past the status column, so those two never needed the
         // merge and come out identical.
         for (PlaceLayout layout : new PlaceLayout[] {
-            layout(Edge.RIGHT, RowPlacement.HIDDEN, false, Edge.BOTTOM, RowPlacement.HIDDEN),
-            layout(Edge.RIGHT, RowPlacement.HIDDEN, true, Edge.RIGHT, RowPlacement.HIDDEN)}) {
+            layout(Edge.RIGHT, RowPlacement.HIDDEN, false, Edge.BOTTOM),
+            layout(Edge.RIGHT, RowPlacement.HIDDEN, true, Edge.RIGHT)}) {
             assertEquals(layout.toString(), legacyContentInsetPx(layout, true),
                 EdgeStackPolicy.contentInsets(layout, metrics()).right);
         }
@@ -221,8 +200,7 @@ public class EdgeStackPolicyTest {
     @Test
     public void aHiddenElementCostsTheEdgeNothing() {
         EdgeStackPolicy.Metrics metrics = metrics();
-        PlaceLayout bare = layout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.BOTTOM,
-            RowPlacement.HIDDEN);
+        PlaceLayout bare = layout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.BOTTOM);
         EdgeStackPolicy.Insets insets = EdgeStackPolicy.contentInsets(bare, metrics);
         assertEquals(CUTOUT_LEFT, insets.left);
         assertEquals(CUTOUT_RIGHT, insets.right);
@@ -230,11 +208,10 @@ public class EdgeStackPolicyTest {
         assertEquals(0, insets.bottom);
 
         // The same arrangement with the two rows back on the bottom edge, so the bottom is the
-        // sum of the three bands and nothing else moved.
-        PlaceLayout full = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        // sum of the two bands and nothing else moved.
+        PlaceLayout full = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         EdgeStackPolicy.Insets stacked = EdgeStackPolicy.contentInsets(full, metrics);
-        assertEquals(KEYS_ROW_HEIGHT + AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, stacked.bottom);
+        assertEquals(AZ_ROW_HEIGHT + APPS_ROW_HEIGHT, stacked.bottom);
         assertEquals(CUTOUT_LEFT, stacked.left);
         assertEquals(STATUS_ROW_BAR, stacked.top);
     }
@@ -248,10 +225,8 @@ public class EdgeStackPolicyTest {
             .status(STATUS_ROW_BAR, STATUS_COLUMN)
             .apps(APPS_ROW_HEIGHT, 0)
             .az(AZ_ROW_HEIGHT, AZ_COLUMN)
-            .extraKeys(KEYS_ROW_HEIGHT, EXTRA_KEYS_COLUMN)
             .build();
-        PlaceLayout rail = layout(Edge.TOP, RowPlacement.LEFT, false, Edge.BOTTOM,
-            RowPlacement.HIDDEN);
+        PlaceLayout rail = layout(Edge.TOP, RowPlacement.LEFT, false, Edge.BOTTOM);
         assertEquals(CUTOUT_LEFT, EdgeStackPolicy.contentInsets(rail, empty).left);
     }
 
@@ -271,11 +246,7 @@ public class EdgeStackPolicyTest {
         if (layout.slot(Element.STATUS).edge == edge) claimed.add(Element.STATUS);
         if (azShown && azEdge == Edge.TOP && edge == Edge.TOP) claimed.add(Element.AZ);
         if (rowOf(layout, com.termux.app.place.Element.APPS).isOnSide() && edgeOf(rowOf(layout, com.termux.app.place.Element.APPS)) == edge) claimed.add(Element.APPS);
-        if (rowOf(layout, com.termux.app.place.Element.EXTRA_KEYS).isOnSide() && edgeOf(rowOf(layout, com.termux.app.place.Element.EXTRA_KEYS)) == edge)
-            claimed.add(Element.EXTRA_KEYS);
         if (azShown && azEdge.isOnSide() && azEdge == edge) claimed.add(Element.AZ);
-        if (rowOf(layout, com.termux.app.place.Element.EXTRA_KEYS) == RowPlacement.BOTTOM && edge == Edge.BOTTOM)
-            claimed.add(Element.EXTRA_KEYS);
         if (azShown && azEdge == Edge.BOTTOM && edge == Edge.BOTTOM) claimed.add(Element.AZ);
         if (rowOf(layout, com.termux.app.place.Element.APPS) == RowPlacement.BOTTOM && edge == Edge.BOTTOM)
             claimed.add(Element.APPS);
@@ -306,40 +277,37 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aBottomStatusBarIsTheInnermostBandOfTheBottomStack() {
-        PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS, Element.STATUS),
+        PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS, Element.STATUS),
             EdgeStackPolicy.stack(bottom, Edge.BOTTOM));
     }
 
     @Test
     public void theDefaultOrderIsTheStackTheLauncherAlreadyDraws() {
-        assertEquals(Arrays.asList(0, 1, 2, 3), Arrays.asList(
+        assertEquals(Arrays.asList(0, 1, 2), Arrays.asList(
             Element.STATUS.defaultOrder(Edge.TOP), Element.AZ.defaultOrder(Edge.TOP),
-            Element.APPS.defaultOrder(Edge.TOP), Element.EXTRA_KEYS.defaultOrder(Edge.TOP)));
-        assertEquals(Arrays.asList(0, 1, 2, 3), Arrays.asList(
-            Element.EXTRA_KEYS.defaultOrder(Edge.BOTTOM), Element.AZ.defaultOrder(Edge.BOTTOM),
-            Element.APPS.defaultOrder(Edge.BOTTOM), Element.STATUS.defaultOrder(Edge.BOTTOM)));
+            Element.APPS.defaultOrder(Edge.TOP)));
+        assertEquals(Arrays.asList(1, 2, 3), Arrays.asList(
+            Element.AZ.defaultOrder(Edge.BOTTOM), Element.APPS.defaultOrder(Edge.BOTTOM),
+            Element.STATUS.defaultOrder(Edge.BOTTOM)));
         for (Edge side : new Edge[] {Edge.LEFT, Edge.RIGHT}) {
-            assertEquals(side.toString(), Arrays.asList(0, 1, 2, 3), Arrays.asList(
+            assertEquals(side.toString(), Arrays.asList(0, 1, 3), Arrays.asList(
                 Element.STATUS.defaultOrder(side), Element.APPS.defaultOrder(side),
-                Element.EXTRA_KEYS.defaultOrder(side), Element.AZ.defaultOrder(side)));
+                Element.AZ.defaultOrder(side)));
         }
     }
 
     @Test
     public void aReorderedSlotMovesTheBandAndLeavesTheInsetAlone() {
-        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(stacked, Edge.BOTTOM));
 
         // A drop writes every band on the edge its new index, the way the editor will.
         PlaceLayout appsOutermost = stacked
             .withSlot(Element.APPS, Slot.on(Edge.BOTTOM, 0))
-            .withSlot(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, 1))
-            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, 2));
-        assertEquals(Arrays.asList(Element.APPS, Element.EXTRA_KEYS, Element.AZ),
+            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, 1));
+        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             EdgeStackPolicy.stack(appsOutermost, Edge.BOTTOM));
         assertEquals("a re-order costs the edge exactly what it did before",
             EdgeStackPolicy.contentInsets(stacked, metrics()),
@@ -350,12 +318,10 @@ public class EdgeStackPolicyTest {
     public void tiedOrdersFallBackToTheShippedStack() {
         // Every element keeps its own number, so two can hold the same one. The default stack
         // breaks the tie, which makes a stack deterministic whatever was stored.
-        PlaceLayout tied = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM)
+        PlaceLayout tied = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM)
             .withSlot(Element.APPS, Slot.on(Edge.BOTTOM, 0))
-            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, 0))
-            .withSlot(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, 0));
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, 0));
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(tied, Edge.BOTTOM));
     }
 
@@ -364,8 +330,7 @@ public class EdgeStackPolicyTest {
         // Its stored edge says LEFT and the pinned apps stand along the bottom: it does not ride
         // them, because riding is the two of them sharing an edge rather than a row that drags the
         // index about.
-        PlaceLayout apart = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.LEFT,
-            RowPlacement.HIDDEN);
+        PlaceLayout apart = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.LEFT);
         assertEquals(Edge.LEFT, apart.slot(Element.AZ).edge);
         assertEquals(Edge.LEFT, EdgeStackPolicy.edgeOf(apart, Element.AZ));
         assertFalse(PlaceChromePolicy.azRidesAppsRow(apart));
@@ -373,8 +338,7 @@ public class EdgeStackPolicyTest {
         assertEquals(Arrays.asList(Element.APPS), EdgeStackPolicy.stack(apart, Edge.BOTTOM));
 
         // Standing on the row's own edge it rides it, and is the band under it as it always was.
-        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.HIDDEN);
+        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertTrue(PlaceChromePolicy.azRidesAppsRow(riding));
         assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(riding, Edge.BOTTOM));
@@ -397,9 +361,8 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void portraitOffersTheSideColumnsToo() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        for (Element element : new Element[] {Element.STATUS, Element.APPS, Element.EXTRA_KEYS}) {
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        for (Element element : new Element[] {Element.STATUS, Element.APPS}) {
             assertEquals(element + " portrait",
                 Arrays.asList(Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT),
                 edgesOffered(EdgeStackPolicy.targets(layout, element, PlaceOrientation.PORTRAIT)));
@@ -413,8 +376,7 @@ public class EdgeStackPolicyTest {
     @Test
     public void everyElementMayBePutAway() {
         // The status bar was the one that could not, while the wall's pager rode its swipe.
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         for (Element element : Element.values())
             for (EdgeStackPolicy.Drop drop
                 : EdgeStackPolicy.targets(layout, element, PlaceOrientation.PORTRAIT))
@@ -423,8 +385,7 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aHiddenStatusBarIsOffItsEdgeAndCostsNothing() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         PlaceLayout away = EdgeStackPolicy.withAway(layout, Element.STATUS);
         assertTrue(away.slot(Element.STATUS).hidden);
         assertFalse(EdgeStackPolicy.isShown(away, Element.STATUS));
@@ -432,7 +393,7 @@ public class EdgeStackPolicyTest {
         assertEquals("the bottom is untouched", EdgeStackPolicy.stack(layout, Edge.BOTTOM),
             EdgeStackPolicy.stack(away, Edge.BOTTOM));
         EdgeStackPolicy.Metrics metrics = EdgeStackPolicy.Metrics.builder()
-            .status(40, 32).apps(60, 50).az(20, 18).extraKeys(44, 40).build();
+            .status(40, 32).apps(60, 50).az(20, 18).build();
         assertEquals("nothing is given up along the top", 0,
             EdgeStackPolicy.contentInsets(away, metrics).top);
         // It keeps the edge and the position it comes back to.
@@ -442,42 +403,38 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void anEdgeOffersOneMoreIndexThanItHasBands() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        // The bottom holds extra keys, A-Z and the apps row. Lifting the status bar off the top
-        // leaves three bands there, so there are four places to drop it into.
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        // The bottom holds A-Z and the apps row. Lifting the status bar off the top leaves two
+        // bands there, so there are three places to drop it into.
         List<EdgeStackPolicy.Drop> status =
             EdgeStackPolicy.targets(layout, Element.STATUS, PlaceOrientation.PORTRAIT);
-        assertEquals(4, indicesFor(status, Edge.BOTTOM));
+        assertEquals(3, indicesFor(status, Edge.BOTTOM));
         // Its own edge holds only itself, so lifting it leaves one place to put it back.
         assertEquals(1, indicesFor(status, Edge.TOP));
         assertEquals(1, indicesFor(status, Edge.LEFT));
 
-        // The extra keys lift out of the bottom, leaving two bands and three places.
-        List<EdgeStackPolicy.Drop> keys =
-            EdgeStackPolicy.targets(layout, Element.EXTRA_KEYS, PlaceOrientation.PORTRAIT);
-        assertEquals(3, indicesFor(keys, Edge.BOTTOM));
-        assertEquals(2, indicesFor(keys, Edge.TOP));
+        // The letters lift out of the bottom, leaving one band and two places.
+        List<EdgeStackPolicy.Drop> letters =
+            EdgeStackPolicy.targets(layout, Element.AZ, PlaceOrientation.PORTRAIT);
+        assertEquals(2, indicesFor(letters, Edge.BOTTOM));
+        assertEquals(2, indicesFor(letters, Edge.TOP));
     }
 
     @Test
     public void theAzBarRidingTheAppsRowCanStillBeDraggedOffIt() {
         // Riding is not a cage: the index is a band of its edge like any other, so every edge is
         // offered and the drag that takes it off the row is a drop on one of the others.
-        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(Arrays.asList(Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT),
             edgesOffered(EdgeStackPolicy.targets(riding, Element.AZ, PlaceOrientation.PORTRAIT)));
 
         // Away, it is offered every edge too — the row's among them, which is how it comes back.
-        PlaceLayout away = layout(Edge.TOP, RowPlacement.BOTTOM, false, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout away = layout(Edge.TOP, RowPlacement.BOTTOM, false, Edge.BOTTOM);
         assertEquals(Arrays.asList(Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT),
             edgesOffered(EdgeStackPolicy.targets(away, Element.AZ, PlaceOrientation.PORTRAIT)));
 
         // Standing alone it picks its own edge like anything else.
-        PlaceLayout alone = layout(Edge.TOP, RowPlacement.HIDDEN, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout alone = layout(Edge.TOP, RowPlacement.HIDDEN, true, Edge.BOTTOM);
         assertEquals(Arrays.asList(Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT),
             edgesOffered(EdgeStackPolicy.targets(alone, Element.AZ, PlaceOrientation.PORTRAIT)));
     }
@@ -486,18 +443,16 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aDropNumbersEveryBandOnTheEdgeItLandedOn() {
-        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(stacked, Edge.BOTTOM));
 
         PlaceLayout dropped = EdgeStackPolicy.withDrop(stacked, Element.APPS, Edge.BOTTOM, 0);
-        assertEquals(Arrays.asList(Element.APPS, Element.EXTRA_KEYS, Element.AZ),
+        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             EdgeStackPolicy.stack(dropped, Edge.BOTTOM));
         // Every band on the edge carries its new number, since a stack is read by comparing them.
         assertEquals(0, dropped.slot(Element.APPS).order);
-        assertEquals(1, dropped.slot(Element.EXTRA_KEYS).order);
-        assertEquals(2, dropped.slot(Element.AZ).order);
+        assertEquals(1, dropped.slot(Element.AZ).order);
         assertEquals("the edge costs exactly what it did before",
             EdgeStackPolicy.contentInsets(stacked, metrics()),
             EdgeStackPolicy.contentInsets(dropped, metrics()));
@@ -505,22 +460,19 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aDropOnAnotherEdgeLeavesTheEdgeItCameFromAlone() {
-        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         PlaceLayout moved = EdgeStackPolicy.withDrop(stacked, Element.APPS, Edge.LEFT, 0);
         assertEquals(Arrays.asList(Element.APPS), EdgeStackPolicy.stack(moved, Edge.LEFT));
-        assertEquals("what is left of the bottom keeps its order",
-            Arrays.asList(Element.EXTRA_KEYS, Element.AZ),
-            EdgeStackPolicy.stack(moved, Edge.BOTTOM));
+        assertEquals("what is left of the bottom stays",
+            Arrays.asList(Element.AZ), EdgeStackPolicy.stack(moved, Edge.BOTTOM));
         assertEquals(Arrays.asList(Element.STATUS), EdgeStackPolicy.stack(moved, Edge.TOP));
     }
 
     @Test
     public void anIndexPastTheEndOfAStackIsTheInnermostBand() {
-        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout stacked = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         PlaceLayout innermost = EdgeStackPolicy.withDrop(stacked, Element.STATUS, Edge.BOTTOM, 99);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS, Element.STATUS),
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS, Element.STATUS),
             EdgeStackPolicy.stack(innermost, Edge.BOTTOM));
         assertTrue("and the top it left is bare", EdgeStackPolicy.stack(innermost, Edge.TOP)
             .isEmpty());
@@ -528,26 +480,25 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aDropBringsAHiddenBarBackWithoutTouchingWhatWasAlreadyThere() {
-        PlaceLayout away = layout(Edge.TOP, RowPlacement.HIDDEN, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ),
+        PlaceLayout away = layout(Edge.TOP, RowPlacement.HIDDEN, true, Edge.BOTTOM)
+            .withSlot(Element.STATUS, Slot.on(Edge.BOTTOM, 0));
+        assertEquals(Arrays.asList(Element.STATUS, Element.AZ),
             EdgeStackPolicy.stack(away, Edge.BOTTOM));
 
         PlaceLayout back = EdgeStackPolicy.withDrop(away, Element.APPS, Edge.BOTTOM, 1);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.APPS, Element.AZ),
+        assertEquals(Arrays.asList(Element.STATUS, Element.APPS, Element.AZ),
             EdgeStackPolicy.stack(back, Edge.BOTTOM));
         assertFalse("a bar dropped on an edge is a bar on screen", back.slot(Element.APPS).hidden);
     }
 
     @Test
     public void aReOrderedEdgeReNumbersTheRidingIndexWithEverythingElseOnIt() {
-        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(riding, Edge.BOTTOM));
 
-        PlaceLayout dropped = EdgeStackPolicy.withDrop(riding, Element.EXTRA_KEYS, Edge.BOTTOM, 1);
-        assertEquals(Arrays.asList(Element.AZ, Element.EXTRA_KEYS, Element.APPS),
+        PlaceLayout dropped = EdgeStackPolicy.withDrop(riding, Element.AZ, Edge.BOTTOM, 1);
+        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             EdgeStackPolicy.stack(dropped, Edge.BOTTOM));
         assertEquals(Edge.BOTTOM, dropped.slot(Element.AZ).edge);
     }
@@ -559,8 +510,7 @@ public class EdgeStackPolicyTest {
      */
     @Test
     public void aRowDroppedOnAnotherEdgeLeavesTheIndexWhereItWas() {
-        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout riding = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertTrue(PlaceChromePolicy.azRidesAppsRow(riding));
 
         PlaceLayout rowOnTop = EdgeStackPolicy.withDrop(riding, Element.APPS, Edge.TOP, 1);
@@ -570,7 +520,7 @@ public class EdgeStackPolicyTest {
         assertTrue(PlaceChromePolicy.azIndexStandsAlone(rowOnTop));
         assertEquals(Arrays.asList(Element.STATUS, Element.APPS),
             EdgeStackPolicy.stack(rowOnTop, Edge.TOP));
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ),
+        assertEquals(Arrays.asList(Element.AZ),
             EdgeStackPolicy.stack(rowOnTop, Edge.BOTTOM));
 
         // Dropped onto the row's edge the index rides it again.
@@ -582,8 +532,7 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void putAwayKeepsTheEdgeABarComesBackTo() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertTrue(EdgeStackPolicy.withAway(layout, Element.APPS).slot(Element.APPS).hidden);
         assertTrue("the status bar goes away like any other bar now",
             EdgeStackPolicy.withAway(layout, Element.STATUS).slot(Element.STATUS).hidden);
@@ -605,10 +554,6 @@ public class EdgeStackPolicyTest {
             EdgeStackPolicy.thicknessPx(Element.APPS, Edge.LEFT, metrics));
         assertEquals(AZ_ROW_HEIGHT, EdgeStackPolicy.thicknessPx(Element.AZ, Edge.BOTTOM, metrics));
         assertEquals(AZ_COLUMN, EdgeStackPolicy.thicknessPx(Element.AZ, Edge.LEFT, metrics));
-        assertEquals(KEYS_ROW_HEIGHT,
-            EdgeStackPolicy.thicknessPx(Element.EXTRA_KEYS, Edge.BOTTOM, metrics));
-        assertEquals(EXTRA_KEYS_COLUMN,
-            EdgeStackPolicy.thicknessPx(Element.EXTRA_KEYS, Edge.RIGHT, metrics));
     }
 
     // ---------------------------------------------------------------- the seams
@@ -616,16 +561,16 @@ public class EdgeStackPolicyTest {
     @Test
     public void separators_sitBetweenAdjacentBandsAndNeverAtAnEnd() {
         List<Element> three = Arrays.asList(
-            Element.EXTRA_KEYS, Element.AZ, Element.APPS);
+            Element.STATUS, Element.AZ, Element.APPS);
         List<EdgeStackPolicy.Separator> seams = EdgeStackPolicy.separatorsFor(three);
         assertEquals(2, seams.size());
-        assertEquals(new EdgeStackPolicy.Separator(Element.EXTRA_KEYS, Element.AZ), seams.get(0));
+        assertEquals(new EdgeStackPolicy.Separator(Element.STATUS, Element.AZ), seams.get(0));
         assertEquals(new EdgeStackPolicy.Separator(Element.AZ, Element.APPS), seams.get(1));
 
         // One band, and the empty stack: a separator separates two things, and at a stack's outer
         // edge there is nothing on the other side of the line.
         assertTrue(EdgeStackPolicy.separatorsFor(
-            Arrays.asList(Element.EXTRA_KEYS)).isEmpty());
+            Arrays.asList(Element.AZ)).isEmpty());
         assertTrue(EdgeStackPolicy.separatorsFor(new ArrayList<Element>()).isEmpty());
 
         // The plank: the row and the index riding it, one seam between them.
@@ -635,17 +580,15 @@ public class EdgeStackPolicyTest {
 
     // ------------------------------------------------------------------ under the keyboard
 
-    /** The shipped layout with the extra keys standing under the keyboard. */
-    private static PlaceLayout keysUnderKeyboard() {
-        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
-        return shipped.withSlot(Element.EXTRA_KEYS, new Slot(false, Edge.BOTTOM, 0, true));
+    /** The shipped layout with the A-Z index standing under the keyboard. */
+    private static PlaceLayout lettersUnderKeyboard() {
+        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        return shipped.withSlot(Element.AZ, new Slot(false, Edge.BOTTOM, 0, true));
     }
 
     @Test
     public void theShippedLayoutHasNothingUnderTheKeyboard() {
-        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertTrue(EdgeStackPolicy.underKeyboard(shipped).isEmpty());
         assertEquals(EdgeStackPolicy.stack(shipped, Edge.BOTTOM),
             EdgeStackPolicy.overKeyboard(shipped));
@@ -654,24 +597,21 @@ public class EdgeStackPolicyTest {
     @Test
     public void bandsUnderTheKeyboardAreTheBottomStacksOutermost() {
         // Even numbered after the others, the band under the keyboard is nearer the screen's edge.
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM)
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM)
             .withSlot(Element.APPS, new Slot(false, Edge.BOTTOM, 5, true));
-        assertEquals(Arrays.asList(Element.APPS, Element.EXTRA_KEYS, Element.AZ),
+        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             EdgeStackPolicy.stack(layout, Edge.BOTTOM));
         assertEquals(Arrays.asList(Element.APPS), EdgeStackPolicy.underKeyboard(layout));
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ),
-            EdgeStackPolicy.overKeyboard(layout));
+        assertEquals(Arrays.asList(Element.AZ), EdgeStackPolicy.overKeyboard(layout));
         // The edge still costs the content every band on it: the keyboard's own room is apart.
         EdgeStackPolicy.Metrics metrics = metrics();
-        assertEquals(APPS_ROW_HEIGHT + AZ_ROW_HEIGHT + KEYS_ROW_HEIGHT,
+        assertEquals(APPS_ROW_HEIGHT + AZ_ROW_HEIGHT,
             EdgeStackPolicy.contentInsets(layout, metrics).bottom);
     }
 
     @Test
     public void theStatusBarNeverStandsUnderTheKeyboard() {
-        PlaceLayout layout = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM)
+        PlaceLayout layout = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM)
             .withSlot(Element.STATUS, new Slot(false, Edge.BOTTOM, 3, true));
         assertFalse(EdgeStackPolicy.standsUnderKeyboard(layout, Element.STATUS));
         assertFalse(EdgeStackPolicy.underKeyboard(layout).contains(Element.STATUS));
@@ -691,56 +631,56 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void theGapsOverAndUnderTheKeyboardAreCountedApart() {
-        PlaceLayout layout = keysUnderKeyboard();
-        // Lifting the status bar: two bands over the keyboard and one under it.
-        assertEquals(3, indicesFor(
+        PlaceLayout layout = lettersUnderKeyboard();
+        // Lifting the status bar: one band over the keyboard and one under it.
+        assertEquals(2, indicesFor(
             EdgeStackPolicy.targets(layout, Element.STATUS, PlaceOrientation.PORTRAIT),
             Edge.BOTTOM));
-        // Lifting the apps row: one band over, the keys under.
-        assertEquals(2, indicesFor(
+        // Lifting the apps row: nothing over, the letters under.
+        assertEquals(1, indicesFor(
             EdgeStackPolicy.targets(layout, Element.APPS, PlaceOrientation.PORTRAIT),
             Edge.BOTTOM));
         List<EdgeStackPolicy.Drop> under = EdgeStackPolicy.underKeyboardTargets(layout,
             Element.APPS);
-        assertEquals("outside the keys and between them and the keyboard", 2, under.size());
+        assertEquals("outside the letters and between them and the keyboard", 2, under.size());
         for (EdgeStackPolicy.Drop drop : under) {
             assertTrue(drop.underKeyboard);
             assertEquals(Edge.BOTTOM, drop.edge);
         }
-        // The keys lifted off their own side leave it bare: one gap.
-        assertEquals(1, EdgeStackPolicy.underKeyboardTargets(layout, Element.EXTRA_KEYS).size());
+        // The letters lifted off their own side leave it bare: one gap.
+        assertEquals(1, EdgeStackPolicy.underKeyboardTargets(layout, Element.AZ).size());
     }
 
     @Test
     public void theIndexIsOfferedTheGapsUnderTheKeyboard() {
-        assertFalse(EdgeStackPolicy.underKeyboardTargets(keysUnderKeyboard(), Element.AZ)
-            .isEmpty());
+        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
+        assertFalse(EdgeStackPolicy.underKeyboardTargets(shipped, Element.AZ).isEmpty());
     }
 
     @Test
     public void aDropUnderTheKeyboardNumbersOnlyThatSide() {
-        PlaceLayout layout = keysUnderKeyboard();
+        PlaceLayout layout = lettersUnderKeyboard();
         PlaceLayout dropped = EdgeStackPolicy.withDrop(layout, Element.APPS, Edge.BOTTOM, 0, true);
-        assertEquals(Arrays.asList(Element.APPS, Element.EXTRA_KEYS),
+        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             EdgeStackPolicy.underKeyboard(dropped));
-        assertEquals(Arrays.asList(Element.AZ), EdgeStackPolicy.overKeyboard(dropped));
+        assertTrue(EdgeStackPolicy.overKeyboard(dropped).isEmpty());
         assertEquals(new Slot(false, Edge.BOTTOM, 0, true), dropped.slot(Element.APPS));
-        assertEquals(new Slot(false, Edge.BOTTOM, 1, true), dropped.slot(Element.EXTRA_KEYS));
-        assertEquals("the side over it is left as it was", layout.slot(Element.AZ),
-            dropped.slot(Element.AZ));
+        assertEquals(new Slot(false, Edge.BOTTOM, 1, true), dropped.slot(Element.AZ));
+        assertEquals("the rest is left as it was", layout.slot(Element.STATUS),
+            dropped.slot(Element.STATUS));
     }
 
     @Test
     public void aDropOverTheKeyboardTakesABandBackFromUnderIt() {
-        PlaceLayout back = EdgeStackPolicy.withDrop(keysUnderKeyboard(), Element.EXTRA_KEYS,
+        PlaceLayout back = EdgeStackPolicy.withDrop(lettersUnderKeyboard(), Element.AZ,
             Edge.BOTTOM, 0);
         assertTrue(EdgeStackPolicy.underKeyboard(back).isEmpty());
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        assertEquals(Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(back, Edge.BOTTOM));
-        assertFalse(back.slot(Element.EXTRA_KEYS).underKeyboard);
+        assertFalse(back.slot(Element.AZ).underKeyboard);
 
         // The status bar asked to stand under it lands over it.
-        PlaceLayout status = EdgeStackPolicy.withDrop(keysUnderKeyboard(), Element.STATUS,
+        PlaceLayout status = EdgeStackPolicy.withDrop(lettersUnderKeyboard(), Element.STATUS,
             Edge.BOTTOM, 0, true);
         assertFalse(status.slot(Element.STATUS).underKeyboard);
         assertTrue(EdgeStackPolicy.overKeyboard(status).contains(Element.STATUS));
@@ -748,10 +688,10 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aBandTakenToAnotherEdgeLeavesTheUnderSide() {
-        PlaceLayout moved = EdgeStackPolicy.withDrop(keysUnderKeyboard(), Element.EXTRA_KEYS,
+        PlaceLayout moved = EdgeStackPolicy.withDrop(lettersUnderKeyboard(), Element.AZ,
             Edge.LEFT, 0);
         assertTrue(EdgeStackPolicy.underKeyboard(moved).isEmpty());
-        assertFalse(moved.slot(Element.EXTRA_KEYS).underKeyboard);
+        assertFalse(moved.slot(Element.AZ).underKeyboard);
     }
 
     /**
@@ -775,8 +715,7 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void anOverlayingBarOnTheTopHandsBackExactlyItsBand() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(STATUS_ROW_BAR, EdgeStackPolicy.topOverlapPx(layout, metrics(), true));
         // The content's top, with the canvas reaching up by the overlap, is where it is with no bar.
         int top = EdgeStackPolicy.contentInsets(layout, metrics()).top
@@ -787,25 +726,21 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void aBarThatDoesNotOverlayTakesItsBandAsAlways() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(0, EdgeStackPolicy.topOverlapPx(layout, metrics(), false));
     }
 
     @Test
     public void nothingOverlaysTheTopWhileTheBarStandsElsewhereOrIsHidden() {
-        PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(0, EdgeStackPolicy.topOverlapPx(bottom, metrics(), true));
-        PlaceLayout hidden = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM).withSlot(Element.STATUS, Slot.hiddenFrom(Edge.TOP, 0));
+        PlaceLayout hidden = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM).withSlot(Element.STATUS, Slot.hiddenFrom(Edge.TOP, 0));
         assertEquals(0, EdgeStackPolicy.topOverlapPx(hidden, metrics(), true));
     }
 
     @Test
     public void otherTopBandsKeepTheirRoomBesideAnOverlayingBar() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.TOP,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.TOP);
         assertEquals(STATUS_ROW_BAR + AZ_ROW_HEIGHT,
             EdgeStackPolicy.stackThicknessPx(layout, Edge.TOP, metrics()));
         assertEquals(STATUS_ROW_BAR, EdgeStackPolicy.topOverlapPx(layout, metrics(), true));
@@ -821,8 +756,7 @@ public class EdgeStackPolicyTest {
      */
     @Test
     public void aSideRailOnHomeEndsAboveTheDockByTheFrameGap() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.RIGHT,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.RIGHT);
         int dockTop = 1623, dockBottom = 1748, canvasBottom = 1760, frameInset = 16;
         int reach = (dockBottom - dockTop) + (canvasBottom - dockBottom);
         int inset = EdgeStackPolicy.sideStackBottomInsetPx(layout, Edge.RIGHT, true, reach);
@@ -834,8 +768,7 @@ public class EdgeStackPolicyTest {
 
     @Test
     public void onlyASideThatHoldsSomethingAndOnlyWhileTheDockOverlays() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.RIGHT,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.RIGHT);
         // The Terminal: the dock takes its own row, so the canvas never reaches under it.
         assertEquals(0, EdgeStackPolicy.sideStackBottomInsetPx(layout, Edge.RIGHT, false, 137));
         // The other side stands empty.
@@ -851,8 +784,7 @@ public class EdgeStackPolicyTest {
      */
     @Test
     public void aPhoneInPortraitKeepsItsRowAndTheSidesHoldNothing() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM);
+        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(0, EdgeStackPolicy.sideStackBottomInsetPx(layout, Edge.LEFT, true, 400));
         assertEquals(0, EdgeStackPolicy.sideStackBottomInsetPx(layout, Edge.RIGHT, true, 400));
     }
@@ -866,11 +798,11 @@ public class EdgeStackPolicyTest {
     @Test
     public void homeWearsNoStatusBarSoTheGridStartsAtThePagesTop() {
         PlaceLayout home = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-            true, Edge.BOTTOM, RowPlacement.HIDDEN,
+            true, Edge.BOTTOM,
             KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5)
             .withSlot(Element.STATUS, Slot.hiddenFrom(Edge.TOP, 0));
         EdgeStackPolicy.Metrics metrics = EdgeStackPolicy.Metrics.builder()
-            .status(120, 200).apps(150, 90).az(40, 60).extraKeys(80, 100).build();
+            .status(120, 200).apps(150, 90).az(40, 60).build();
         boolean overlays = true;
         assertEquals(0, EdgeStackPolicy.contentInsets(home, metrics).top
             - EdgeStackPolicy.topOverlapPx(home, metrics, overlays));

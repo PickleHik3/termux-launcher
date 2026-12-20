@@ -142,7 +142,7 @@ public final class Switcher {
         int[] hl = new int[2];
         int[] at = new int[2];
         layer.getLocationInWindow(hl);
-        for (int id : new int[] {R.id.inapp_keyboard_container, R.id.terminal_toolbar_host}) {
+        for (int id : new int[] {R.id.inapp_keyboard_container}) {
             View keys = root.findViewById(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationInWindow(at);

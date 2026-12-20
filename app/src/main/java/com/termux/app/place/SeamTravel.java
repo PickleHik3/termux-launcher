@@ -37,7 +37,7 @@ public final class SeamTravel {
     private SeamTravel() {}
 
     /** The rows that make the dock. */
-    private static final Element[] DOCK_ROWS = {Element.APPS, Element.AZ, Element.EXTRA_KEYS};
+    private static final Element[] DOCK_ROWS = {Element.APPS, Element.AZ};
 
     /** How the dock's rows cross from the half the chrome is committed to into the other. */
     public enum DockPlan {

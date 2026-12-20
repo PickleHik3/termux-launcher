@@ -49,8 +49,8 @@ final class DockSurface {
      * The dock's one answer to "am I placed as the Floating card?" (DockPlacement): the Floating
      * Style. Every read of the dock's own placement and dressing asks this — its margin under
      * the stack, its sides, its outline, the strip under the pill, its shelf, veil, edge glow,
-     * hinge and launch wave — while the panes, the status bar, the keyboard and the extra keys
-     * keep asking the Style itself.
+     * hinge and launch wave — while the panes, the status bar and the keyboard keep asking the
+     * Style itself.
      */
     boolean dockFloats() {
         return dockFloatsIn(mHost.floatingStyle());
@@ -183,7 +183,7 @@ final class DockSurface {
      * The capsule's containing stroke: barely there, and where the program runs ({@code
      * programDrawsEdge}) its gathered light is the edge and the capsule keeps only the outline it
      * clips to, or the two would read as a double line ("inside rim") over the glass. The host's
-     * capsule and the Terminal's extra-keys card ({@link KeysCardDress}) wear this one.
+     * capsule wears this one.
      */
     @Nullable
     Drawable capsuleOutline(float capsuleRadiusPx, boolean programDrawsEdge) {

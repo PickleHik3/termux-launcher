@@ -7660,7 +7660,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float status = chromeThicknessPx(Element.STATUS, layout);
         float apps = chromeThicknessPx(Element.APPS, layout);
         float az = chromeThicknessPx(Element.AZ, layout);
-        float keys = chromeThicknessPx(Element.EXTRA_KEYS, layout);
         View keyboardHost = hotView(R.id.inapp_keyboard_view_host);
         // Before its first layout the host has no height yet: the last measure stands in, so the
         // piece is not a zero-height one whose radius clamps to nothing.
@@ -7671,7 +7670,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             arrangementOf(chromeWearsHomeShape(surface) ? com.termux.app.wall.PageRef.HOME
                 : com.termux.app.wall.PageRef.TERMINAL).layoutStyle(), width, height,
             com.termux.app.place.ChromeShapeModel.Thickness.of(status, status, apps, apps, az, az,
-                keys, keys, keyboard),
+                keyboard),
             layoutCornersPx(surface), layoutMarginPx(surface), screenRadiusPx(),
             metrics.density, Math.max(1, visiblePaneCount()),
             width >= height ? com.termux.app.place.ChromeShapeModel.SplitAxis.SIDE_BY_SIDE
@@ -7785,7 +7784,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int keyboardHeight = keyboardShown ? mKeyboardGeometry.measureHeightPx() : 0;
         if (mPreferences == null) {
             return new ChromeSpec(false, keyboardShown, keyboardHeight,
-                false, false, false, false, 1.0f, 0);
+                false, false, false, 1.0f, 0);
         }
         // Mirror the metrics-side collapse: zero-height dock rows still paint at full size through
         // the stack's clipChildren=false chain, so the render state must hide them outright. A row
@@ -7797,7 +7796,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The dock's own row. A place that stands the bar on another edge gives the dock nothing:
         // the row goes, and with it the whole stack when it was the only thing on it.
         boolean azRowEnabled = arranged.azRowOnDock();
-        boolean extraKeysRowEnabled = arranged.extraKeysRowShown();
         boolean dockShown = arranged.dockShown();
         int blurRadiusDp = getEffectiveExtraKeysBlurRadius();
         float barAlpha = dockOpacityPercent() / 100f;
@@ -7808,7 +7806,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ChromePolicy.dockBlurEnabled(blurRadiusDp),
             appsRowEnabled,
             azRowEnabled,
-            extraKeysRowEnabled,
             barAlpha,
             blurRadiusDp
         );
@@ -8943,7 +8940,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ChromeSpec state = buildChromeSpec();
             frosts = dressInAppKeyboardHost(new ChromeSpec(state.toolbarShown, true,
                 mKeyboardGeometry.measureHeightPx(), state.blurEnabled, state.appsRowEnabled,
-                state.azRowEnabled, state.extraKeysRowEnabled, state.barAlpha,
+                state.azRowEnabled, state.barAlpha,
                 state.blurRadiusDp));
         } finally {
             mLookIdOverride = com.termux.app.place.TopBandFadePlan.NONE;
@@ -10860,8 +10857,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.GlassAnchor.Origin stackCardAnchor(@NonNull View backdrop) {
         int id = backdrop.getId();
         com.termux.app.place.RestCards.StackView own =
-            com.termux.app.dock.KeysCardDress.stackViewOf(id);
-        if (own == null) own = com.termux.app.dock.TerminalHostDress.stackViewOf(id);
+            com.termux.app.dock.TerminalHostDress.stackViewOf(id);
         final com.termux.app.place.RestCards.StackView card =
             own != null ? own : com.termux.app.place.RestCards.StackView.HOST;
         return com.termux.app.chrome.GlassAnchor.layout(backdrop,
@@ -10871,7 +10867,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Points a capsule's {@code backdrop} at its live picture, or at the stored frame when it has
-     * none; the dock's, the extra-keys card's and the Terminal's host's backdrops are installed
+     * none; the dock's and the Terminal's host's backdrops are installed
      * here.
      */
     private void installBackdropPicture(@NonNull ImageView backdrop,
@@ -11093,7 +11089,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyInAppKeyboardSurfaceState(state);
             Trace.endSection();
             configureAccessoryTopEdgeFx(false, state.barAlpha);
-            mKeysCardDress.release();
             mTerminalHostDress.release();
             mFootDress.release();
             azEngine().resetAzOverflowAffordanceState();
@@ -11138,7 +11133,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // redraws the whole window, terminal text included, on the UI thread.
         Trace.beginSection("Chrome.renderEffectBackdrop");
         updateAccessoryRenderEffectBackdrop(state);
-        mKeysCardDress.update(state);
         mTerminalHostDress.update(state);
         // After both hosts: the foot wears the frost of the one that stands.
         mFootDress.update(state);
@@ -11959,8 +11953,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
         com.termux.app.dock.SideRowViews.id(Element.AZ, com.termux.app.dock.SideRowViews.Part.ROW),
         com.termux.app.dock.SideRowViews.id(Element.AZ,
-            com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
-        com.termux.app.dock.SideRowViews.id(Element.EXTRA_KEYS,
             com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST)};
     private final com.termux.app.dock.RowsLandingGuard mRowsGuard =
         new com.termux.app.dock.RowsLandingGuard(new com.termux.app.dock.RowsLandingGuard.Rows() {
@@ -12018,8 +12010,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @NonNull @Override public android.util.DisplayMetrics displayMetrics() { return getResources().getDisplayMetrics(); }
             @Override public int measuredBandPx(@NonNull Element element, @NonNull PlaceLayout layout) {
-                // No key row is drawn: its band is empty.
-                if (element == Element.EXTRA_KEYS) return 0;
                 // The A-Z bar off the dock: the one measure the shape model reads.
                 return element == Element.AZ
                     && com.termux.app.place.PlaceChromePolicy.azRowShown(layout)
@@ -12079,7 +12069,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * ground's tag, the rest rect its parked frost is measured under, its foot. Its glass joins the
      * service by its backdrop ({@link #attachLivePicture}).
      */
-    private class CardSource implements com.termux.app.dock.KeysCardDress.Source {
+    private class CardSource implements com.termux.app.dock.CardGlassSource {
         @NonNull private final String mGroundTag;
         @NonNull private final CardRestRect mRestRect;
         @NonNull private final CardFoot mFoot;
@@ -12148,20 +12138,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The Terminal's extra-keys card wearing the dock capsule's glass (ADR 0032, #302). */
-    private final com.termux.app.dock.KeysCardDress.Source mKeysCardSource = new CardSource(
-        "keys-card", () -> mSideCards.keysCardRestRect(),
-        // The Terminal's card stands in from the screen's edge, so it owns no foot: apart, the
-        // page in front (Home's dock owns one) does not say whether it has one.
-        () -> mSideCards.apart() ? 0 : TermuxActivity.this.mDockFootPx);
-
-    private final com.termux.app.dock.KeysCardDress mKeysCardDress =
-        new com.termux.app.dock.KeysCardDress(mDock, mKeysCardSource);
-
 
     /**
      * The Terminal's Docked card on a host of its own while the cards stand apart (ADR 0032,
-     * #304): the keys card's source, with its own glass entry, its own rest rect for the frost,
+     * #304): the card source, with its own glass entry, its own rest rect for the frost,
      * the foot it wears and the stack's stand-down on a frame.
      */
     private final com.termux.app.dock.TerminalHostDress mTerminalHostDress =
@@ -15172,12 +15152,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The plan's begin first: it works out the arriving keyboard's even-out the keyboard's
         // arriving card is then built on.
         beginDockGroundBlend(here, there);
-        // The Terminal's extra-keys card is dressed as it first shows (its glass entry registers
-        // here, once), not at the landing.
+        // The Terminal's card is dressed as it first shows (its glass entry registers here,
+        // once), not at the landing.
         if (there.kind == com.termux.app.page.PageKind.TERMINAL && mSideCards.apart()) {
-            ChromeSpec spec = buildChromeSpec();
-            mKeysCardDress.onCrossingBegin(spec);
-            mTerminalHostDress.onCrossingBegin(spec);
+            mTerminalHostDress.onCrossingBegin(buildChromeSpec());
         }
         // After the arriving host is dressed: the shared foot's frost blends between the two.
         mFootDress.onCrossingBegin(here.isHome(), there.isHome());
@@ -19048,7 +19026,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Nothing is arranged before there is a store to arrange it from. */
     private static final PlaceLayout NO_PREFERENCES_PLACE_LAYOUT = new PlaceLayout(
         PlaceLayout.Edge.TOP, PlaceLayout.RowPlacement.HIDDEN, false, PlaceLayout.Edge.BOTTOM,
-        PlaceLayout.RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.OVERLAY,
+        PlaceLayout.KeyboardMode.OVERLAY,
         PlaceLayout.KeyboardForm.DOCKED,
         TermuxPreferenceConstants.TERMUX_APP.DEFAULT_APP_LAUNCHER_WIDGET_GRID_COLUMNS,
         TermuxPreferenceConstants.TERMUX_APP.DEFAULT_APP_LAUNCHER_WIDGET_GRID_ROWS);
@@ -19282,8 +19260,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return arrangement;
         // Home's A–Z is the Dock layout's, never the old stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
-        // The old extra-keys strip never shows here: its keys are Dock buttons now.
-        return arrangement.underControlBar(false, homeAzJoinsBar() ? null : azEdge(azPlace()));
+        return arrangement.underControlBar(homeAzJoinsBar() ? null : azEdge(azPlace()));
     }
 
     /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
@@ -20085,8 +20062,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Whether the pinned-apps row shares its container with another band: the dock's other rows
-     * along the bottom — a status bar ordered onto the same plank counts as one of them, the extra
-     * keys do not ({@link DockLayoutPolicy#appsRowAloneOnDock}) — or the index riding its plank
+     * along the bottom — a status bar ordered onto the same plank counts as one of them
+     * ({@link DockLayoutPolicy#appsRowAloneOnDock}) — or the index riding its plank
      * off the dock. A rail shares one with nothing.
      * It is what decides the air around the row's icons and its ticks.
      */
@@ -20780,7 +20757,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Sizes the extra-keys row, the dock and the accessory stack, and answers whether any of that
+     * Sizes the dock and the accessory stack, and answers whether any of that
      * actually moved — which is what decides whether the chrome has to be applied again and its
      * crops re-cut. A pass that lands the stack exactly where it already was leaves every crop
      * valid, and used to book a full render pass regardless.
@@ -20810,8 +20787,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return false;
         // Nested sections split the pass's cost in a trace (Place.toolbar, Accessory.geometry.*).
         Trace.beginSection("Toolbar.spec");
-        // No key row is drawn: its band is empty wherever a place still stands it.
-        int measuredToolbarHeightPx = 0;
         ChromeSpec state = buildChromeSpec();
         Trace.endSection();
         // The Linux display is floated over rather than squeezed: the keyboard's height is given
@@ -20845,13 +20820,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Toolbar.imeOwner");
         applyPlaceSystemImeOwner();
         Trace.endSection();
-        int toolbarHeightPx = state.extraKeysRowEnabled ? measuredToolbarHeightPx : 0;
         Trace.beginSection("Toolbar.stack");
-        // The row the other side's lane stands is laid out at its height too, front or not.
-        com.termux.app.dock.DockRows.Union rowsUnion = dockRowsUnion();
-        boolean toolbarHeightChanged = mDockRows.setExtraKeysHeight(
-            state.extraKeysRowEnabled || (rowsUnion != null && rowsUnion.extraKeys)
-                ? measuredToolbarHeightPx : 0);
 
         // The whole bottom stack from one snapshot (Stack layout): the squeeze is worked out there
         // and flows into Dock geometry's snapshot, so this pass applies one dock.
@@ -20859,8 +20828,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mDock.dockSnapshot(arrangement().layout(), stackDressPage()));
         stackIn.toolbarShown = state.toolbarShown;
         stackIn.keyboardShown = state.keyboardShown;
-        stackIn.extraKeysRowEnabled = state.extraKeysRowEnabled;
-        stackIn.toolbarHeightPx = toolbarHeightPx;
         // The keys' height: the keyboard's foot is its own, and every room reads the keys.
         stackIn.keyboardHeightPx = inAppKeyboardKeysPx(state.keyboardHeight);
         stackIn.statusBandPx = mStatusBar.bottomStatusBandPx();
@@ -20920,7 +20887,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             0, mBottomKeptPx, dockFoot, stack.bottomMarginPx, stack.flushBottomInsetPx,
             inAppKeyboardFootApplies(isInAppKeyboardCapsule()));
         mDockFootPx = bottomInsets.dockFootPx;
-        // Home's card and the Terminal's extra-keys card, from one answer at rest (a live crossing
+        // Home's card and the Terminal's card, from one answer at rest (a live crossing
         // lays neither out), before the container's padding: while they stand apart the container
         // pads nothing and the renderer draws the Terminal's side its lift higher (SideCards).
         boolean sideCardsMoved = !mCrossing.crossing() && mSideCards.update(stackIn);
@@ -20942,10 +20909,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The band stands at the union of both sides' rests: as much taller as the other side's
         // rows reach over the front's, the slab starting that far below the container's top.
         int passRowsPx = state.toolbarShown
-            ? stack.dock.combinedHeight(toolbarHeightPx, state.extraKeysRowEnabled) : 0;
+            ? stack.dock.combinedHeight() : 0;
         // And at the Terminal's rest flush padding, which its gate stands only while it is on
         // screen: the container is as tall either side of the landing.
-        int laneSlackPx = laneSlackPx(stackIn.dock, measuredToolbarHeightPx, passRowsPx)
+        int laneSlackPx = laneSlackPx(stackIn.dock, passRowsPx)
             + com.termux.app.place.StackLanes.flushSlackPx(mTerminalRestFlushPaddingPx,
                 stack.flushPaddingPx);
         boolean laneSlackChanged = laneSlackPx != mLaneSlackPx;
@@ -21057,7 +21024,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The post-layout render pass re-cuts the crops for geometry this pass moved. Nothing
         // moved, nothing to re-cut: a page slide fires this pass on every band resize, and asking
         // unconditionally is half of what made one page change cost 17 full applies.
-        boolean moved = toolbarHeightChanged || dockMoved || flushInsetChanged || overlapChanged
+        boolean moved = dockMoved || flushInsetChanged || overlapChanged
             || accessoryHeightChanged || accessoryMarginChanged || contentReservationChanged
             || keyboardShownChanged;
         if (moved) mChrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
@@ -21344,8 +21311,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ResolvedArrangement terminalRest = arrangementOf(com.termux.app.wall.PageRef.TERMINAL);
         return new com.termux.app.dock.DockRows.Union(
             laneRowShown(Element.APPS, home, terminal, homeRest, terminalRest),
-            laneRowShown(Element.AZ, home, terminal, homeRest, terminalRest),
-            laneRowShown(Element.EXTRA_KEYS, home, terminal, homeRest, terminalRest));
+            laneRowShown(Element.AZ, home, terminal, homeRest, terminalRest));
     }
 
     /** Whether {@code element} is a lane row whose own side's rest shows it. */
@@ -21357,7 +21323,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (side == null) return false;
         ResolvedArrangement rest = side == com.termux.app.page.Side.HOME ? homeRest : terminalRest;
         return rest.dockShown() && (element == Element.APPS ? rest.appsRowShown()
-            : element == Element.AZ ? rest.azRowOnDock() : rest.extraKeysRowShown());
+            : rest.azRowOnDock());
     }
 
     /**
@@ -21374,7 +21340,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayout front = committedArrangement().layout();
         if (other == null || !com.termux.app.place.StackLanes.hasLanes(front, other, frontSide)) {
             mDockRows.setOtherLayout(null);
-            mDockRows.setLanes(frontSide, null, null, null);
+            mDockRows.setLanes(frontSide, null, null);
             return;
         }
         com.termux.app.wall.PageRef otherPage = frontHome
@@ -21385,8 +21351,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayout terminal = frontHome ? other : front;
         mDockRows.setLanes(frontSide,
             com.termux.app.place.StackLanes.laneSide(Element.APPS, home, terminal),
-            com.termux.app.place.StackLanes.laneSide(Element.AZ, home, terminal),
-            com.termux.app.place.StackLanes.laneSide(Element.EXTRA_KEYS, home, terminal));
+            com.termux.app.place.StackLanes.laneSide(Element.AZ, home, terminal));
     }
 
     /**
@@ -21398,7 +21363,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * with the crossing ({@link com.termux.app.place.StackLanes#unionSlackPx}).
      */
     private int laneSlackPx(@NonNull com.termux.app.dock.DockGeometry.Snapshot snapshot,
-                            int measuredToolbarPx, int passRowsPx) {
+                            int passRowsPx) {
         boolean frontHome = mLastWallPage == com.termux.app.page.PageKind.HOME;
         PlaceLayout other = frontHome ? terminalPlaceLayout() : homePlaceLayout();
         PlaceLayout front = committedArrangement().layout();
@@ -21412,10 +21377,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? com.termux.app.wall.PageRef.TERMINAL : com.termux.app.wall.PageRef.HOME;
         int frontRows = com.termux.app.place.StackLayout.restRowsPx(
             new com.termux.app.place.StackLayout.RestInput(snapshot, frontPage)
-                .ownRows(measuredToolbarPx));
+                .ownRows());
         int otherRows = com.termux.app.place.StackLayout.restRowsPx(
             new com.termux.app.place.StackLayout.RestInput(snapshot, otherPage)
-                .ownRows(measuredToolbarPx));
+                .ownRows());
         return mCrossing.crossing()
             ? com.termux.app.place.StackLanes.unionSlackPx(frontRows, otherRows, passRowsPx)
             : com.termux.app.place.StackLanes.slackPx(frontRows, otherRows);
@@ -25007,10 +24972,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public boolean isOnTypingKeyboard(float rawX, float rawY) {
-            // The keys, and the extra-keys row beside them: both type into the edit.
             return isPointOnInAppKeyboard(rawX, rawY)
-                || viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), rawX, rawY)
-                || viewContainsScreenPoint(findViewById(R.id.terminal_toolbar_host), rawX, rawY);
+                || viewContainsScreenPoint(findViewById(R.id.inapp_keyboard_container), rawX, rawY);
         }
     }
 
@@ -27680,11 +27643,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public ResolvedArrangement committedArrangement() { return TermuxActivity.this.committedArrangement(); }
         @Override public ResolvedArrangement arrangementOf(@NonNull com.termux.app.wall.PageRef page) { return TermuxActivity.this.arrangementOf(page); }
         @Override public ResolvedArrangement arrangementOf(@NonNull com.termux.app.page.PageKind page) { return TermuxActivity.this.arrangementOf(page); }
-        @NonNull @Override public PlaceLayout restRowsLayout(@NonNull com.termux.app.wall.PageRef side, boolean keyboardShown, @NonNull PlaceLayout halfLayout) {
-            // A maximised window's rest with the keyboard the other way: its extra keys follow that keyboard.
-            if (side.isHome() || !mMaximise.isMaximised() || mCrossing.heldArrangement(side) != null) return halfLayout;
-            return mMaximise.layoutAt(storeArrangementOf(side), keyboardShown);
-        }
         @Override public int arrangementRevision() { return TermuxActivity.this.arrangementRevision(); }
         @Override public com.termux.app.wall.PageRef arrangedPageOf(@NonNull com.termux.app.page.PageKind page) { return TermuxActivity.arrangedPageOf(page); }
         @Override public com.termux.app.wall.PageRef endpointPageOf(@NonNull com.termux.app.page.PageKind page) { return TermuxActivity.this.endpointPageOf(page); }
@@ -31867,7 +31825,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     @Override public boolean wallpaperBlurs() { return wallpaperSampleable(); }
                     @Override public int glassBaseColor() { return resolveAccessoryGlassBaseColor(); }
-                    // The Fancier Glass look the extra-keys card under it wears, so the pop-up is
+                    // The Fancier Glass look the dock's cards wear, so the pop-up is
                     // the same material with the cards' lit edge; null (plain frost) when it is off.
                     @Override public com.termux.app.chrome.GlassRefraction.Look refraction() {
                         return mFancierGlassLook;
@@ -31932,28 +31890,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return raisedGlassStyle();
                 }
 
-                @Override public boolean keysCardOnScreen(@NonNull android.graphics.Rect out) {
-                    View card = findViewById(R.id.extra_keys_card);
-                    if (card == null || !card.isShown() || card.getWidth() <= 0) return false;
-                    int[] at = new int[2];
-                    card.getLocationOnScreen(at);
-                    out.set(at[0], at[1], at[0] + card.getWidth(), at[1] + card.getHeight());
-                    return true;
-                }
-
-                // The gap the stack keeps between the extra-keys card and the keyboard's card:
-                // Floating's air, Docked's none (ChromePolicy, UnderKeyboardBand).
-                @Override public int stackRowGapPx() {
-                    return com.termux.app.chrome.ChromePolicy.keyboardHostTopMarginPx(
-                        isRoundedStyle(com.termux.app.place.SeamDress.Surface.STACK), false,
-                        getResources().getDisplayMetrics().density);
-                }
-
-                // The card's own rule (KeysCardDress dresses it with exactly this call, whatever
-                // the style): the resolved Corners, "follow the style" included, capped at half.
-                @Override public float keysCardRadiusPx(int heightPx) {
-                    return mDock.resolveDockCapsuleCornerRadiusPx(heightPx);
-                }
             }, (FrameLayout) findViewById(R.id.page_switch_layer));
         // The dock's capsules dim while the bar slides (the dock strip's slice listens here).
         mPageBar.setSlidingListener(sliding -> mPageTicks.setDimmed(sliding));

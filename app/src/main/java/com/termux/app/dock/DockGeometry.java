@@ -526,7 +526,7 @@ public final class DockGeometry {
 
     /**
      * Whether the pinned-apps row shares its container with nothing: on the dock no band beside it
-     * but the extra keys ({@link DockLayoutPolicy#appsRowAloneOnDock}); off the dock, no index
+     * ({@link DockLayoutPolicy#appsRowAloneOnDock}); off the dock, no index
      * riding its plank; a rail always. It decides the air around the row's icons and its ticks.
      */
     public static boolean appsRowAlone(@NonNull PlaceLayout layout) {

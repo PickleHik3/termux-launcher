@@ -22,8 +22,8 @@ import com.termux.app.chrome.SharedFrameDrawable;
 import com.termux.app.chrome.SurfaceDirtyLedger;
 
 /**
- * The backdrop half both cards that wear the dock slab's glass share ({@link KeysCardDress},
- * {@link TerminalHostDress}): the Live picture, the program's effect, the ledger record, the
+ * The backdrop half the cards that wear the dock slab's glass share ({@link TerminalHostDress},
+ * {@link FootDress}): the Live picture, the program's effect, the ledger record, the
  * ground overlay and the layout watch. What differs per card is parameterised: the ledger key,
  * the backdrop's id, whether the slab's shelf is under it, and through {@link Owner} the glass
  * radius, the seams, the shape and the shelf. Docked and Floating stay distinct through those
@@ -53,7 +53,7 @@ final class GlassBackdropDress {
 
     @NonNull private final DockController mDock;
     @NonNull private final DockController.Host mHost;
-    @NonNull private final KeysCardDress.Source mSource;
+    @NonNull private final CardGlassSource mSource;
     @NonNull private final Owner mOwner;
     @NonNull private final SurfaceDirtyLedger.Backdrop mKey;
     /** The card's own effect and its remembered params (the host's are the dock's). */
@@ -71,7 +71,7 @@ final class GlassBackdropDress {
     @NonNull private final float[] mCap = new float[4];
     @NonNull private final Rect mFrameRect = new Rect();
 
-    GlassBackdropDress(@NonNull DockController dock, @NonNull KeysCardDress.Source source,
+    GlassBackdropDress(@NonNull DockController dock, @NonNull CardGlassSource source,
                        @NonNull Owner owner, @NonNull SurfaceDirtyLedger.Backdrop key,
                        int backdropId, boolean slabShelf) {
         mDock = dock;
@@ -93,7 +93,7 @@ final class GlassBackdropDress {
                 return mCover;
             }
             @Override public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
-                DockSurface.applySlabGlass(program, mDock.keysCardSlabSpec(), slabShelf);
+                DockSurface.applySlabGlass(program, mDock.terminalCardSlabSpec(), slabShelf);
             }
             @Override public boolean keyLensActive() {
                 return false;

@@ -62,17 +62,17 @@ public class BarDropDraftTest {
             PlaceOrientation.PORTRAIT);
         LayoutStore documents = places.layouts();
         PlaceLayout before = plan.arrangedLayout();
-        assertNotEquals(Edge.TOP, before.slot(Element.EXTRA_KEYS).edge);
+        assertNotEquals(Edge.TOP, before.slot(Element.AZ).edge);
 
-        PlaceLayout next = BarDrop.layoutAfter(before, Bar.EXTRA_KEYS, top(0));
+        PlaceLayout next = BarDrop.layoutAfter(before, Bar.AZ_INDEX, top(0));
         assertEquals(LayoutEditorPlan.Drop.LIVE, plan.writeSlots(next));
 
-        assertEquals(Edge.TOP, plan.arrangedLayout().slot(Element.EXTRA_KEYS).edge);
+        assertEquals(Edge.TOP, plan.arrangedLayout().slot(Element.AZ).edge);
         assertTrue(documents.isDraftDirty());
 
         documents.resetDraft();
-        assertEquals(before.slot(Element.EXTRA_KEYS).edge,
-            plan.arrangedLayout().slot(Element.EXTRA_KEYS).edge);
+        assertEquals(before.slot(Element.AZ).edge,
+            plan.arrangedLayout().slot(Element.AZ).edge);
         assertFalse(documents.isDraftDirty());
     }
 
@@ -81,7 +81,7 @@ public class BarDropDraftTest {
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL,
             PlaceOrientation.PORTRAIT);
         Landing refused = new Landing(false, Zone.EDGE, Edge.TOP, 0, false, null, null);
-        assertEquals(null, BarDrop.layoutAfter(plan.arrangedLayout(), Bar.EXTRA_KEYS, refused));
+        assertEquals(null, BarDrop.layoutAfter(plan.arrangedLayout(), Bar.AZ_INDEX, refused));
         assertFalse(places.layouts().isDraftDirty());
     }
 }

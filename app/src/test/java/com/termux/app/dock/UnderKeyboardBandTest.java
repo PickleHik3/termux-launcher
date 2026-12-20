@@ -105,7 +105,7 @@ public class UnderKeyboardBandTest {
 
     /** A 411 dp phone's Home as shipped: the apps row with the A–Z row under it, over the keyboard. */
     private static final PlaceLayout PHONE_HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        true, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        true, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     /**
@@ -113,7 +113,7 @@ public class UnderKeyboardBandTest {
      * as the reported device's view tree stands it.
      */
     private static final PlaceLayout TABLET_LANDSCAPE_HOME = new PlaceLayout(Edge.TOP,
-        RowPlacement.BOTTOM, false, Edge.BOTTOM, RowPlacement.HIDDEN,
+        RowPlacement.BOTTOM, false, Edge.BOTTOM,
         PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5)
         .withSlot(Element.APPS, new Slot(false, Edge.BOTTOM,
             PHONE_HOME.slot(Element.APPS).order, true));

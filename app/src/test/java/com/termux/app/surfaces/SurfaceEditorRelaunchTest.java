@@ -331,7 +331,6 @@ public class SurfaceEditorRelaunchTest {
         slots.put(Element.STATUS, Slot.on(PlaceLayout.Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, new Slot(false, PlaceLayout.Edge.BOTTOM, 0));
         slots.put(Element.AZ, Slot.hiddenFrom(PlaceLayout.Edge.BOTTOM, 1));
-        slots.put(Element.EXTRA_KEYS, Slot.hiddenFrom(PlaceLayout.Edge.BOTTOM, 2));
         return new PlaceLayout(slots, PlaceLayout.KeyboardMode.RESIZE,
             PlaceLayout.KeyboardForm.DOCKED, 4, 4);
     }

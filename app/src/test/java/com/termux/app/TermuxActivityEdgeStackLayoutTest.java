@@ -152,7 +152,7 @@ public class TermuxActivityEdgeStackLayoutTest {
         TermuxActivity activity = inflate();
         activity.applyEdgeStacks(layoutWith(Element.APPS, Edge.BOTTOM));
         EdgeStackView rows = activity.findViewById(R.id.accessory_row_stack);
-        assertEquals(3, rows.getChildCount());
+        assertEquals(2, rows.getChildCount());
         assertSame(activity.findViewById(R.id.apps_bar_row_host), rows.getChildAt(0));
     }
 
@@ -283,7 +283,7 @@ public class TermuxActivityEdgeStackLayoutTest {
             ((ViewGroup) activity.findViewById(R.id.place_off_dock_plank_bars)).getChildCount());
         EdgeStackView top = activity.findViewById(R.id.place_edge_stack_top);
         assertSame(activity.findViewById(R.id.terminal_window_bar_host), top.getChildAt(0));
-        assertEquals("and the dock keeps its own three rows", 3,
+        assertEquals("and the dock keeps its own two rows", 2,
             ((EdgeStackView) activity.findViewById(R.id.accessory_row_stack)).getChildCount());
     }
 

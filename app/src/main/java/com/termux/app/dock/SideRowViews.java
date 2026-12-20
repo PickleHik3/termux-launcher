@@ -11,7 +11,7 @@ import com.termux.app.place.Element;
  * Where each side's rows are drawn (ADR 0030 section 2): the one place readers find a row by id,
  * through the side that owns it. A row has its view, the host it stands in along the bottom (in the
  * stack's row stack), and the portable host it is lent to on any other edge. 0 where the side has
- * no such view. The extra-keys bar is the Terminal's alone: the toolbar pager. The apps row is Home's; a Terminal page that shows it shares Home's view, and
+ * no such view. The apps row is Home's; a Terminal page that shows it shares Home's view, and
  * the stack keeps it put on such a crossing ({@code SideRows}).
  */
 public final class SideRowViews {
@@ -38,20 +38,11 @@ public final class SideRowViews {
             case AZ:
                 return part == Part.ROW ? R.id.apps_bar_az_row
                     : part == Part.BOTTOM_HOST ? R.id.apps_bar_az_host : R.id.place_az_bar_host;
-            case EXTRA_KEYS:
-                // Only the host is left: no key row stands in it, here or on another edge.
-                return part == Part.BOTTOM_HOST ? R.id.terminal_toolbar_host : 0;
             case WINDOW_CHIPS:
                 return part == Part.ROW ? R.id.terminal_window_bar : 0;
             default:
                 return 0;
         }
-    }
-
-    /** The side whose view the stack's {@code element} is: the Terminal's extra keys, Home's others. */
-    @NonNull
-    public static Side sideOf(@NonNull Element element) {
-        return element == Element.EXTRA_KEYS ? Side.TERMINAL : Side.HOME;
     }
 
     /** The row a stack's {@code element} is; null for the status bar, which no side owns. */
@@ -60,14 +51,13 @@ public final class SideRowViews {
         switch (element) {
             case APPS: return Side.Row.APPS;
             case AZ: return Side.Row.AZ;
-            case EXTRA_KEYS: return Side.Row.EXTRA_KEYS;
             default: return null;
         }
     }
 
-    /** The id of the stack's {@code element} as {@code part}, through its side; 0 for the status bar. */
+    /** The id of the stack's {@code element} as {@code part}, through Home, whose rows the stack's are; 0 for the status bar. */
     public static int id(@NonNull Element element, @NonNull Part part) {
         Side.Row row = rowOf(element);
-        return row == null ? 0 : id(sideOf(element), row, part);
+        return row == null ? 0 : id(Side.HOME, row, part);
     }
 }

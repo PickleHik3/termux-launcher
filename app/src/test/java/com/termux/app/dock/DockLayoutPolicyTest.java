@@ -33,7 +33,6 @@ public class DockLayoutPolicyTest {
     private static final int BASE_TOOLBAR_PX = 103; // round(37.5dp * 2.75)
     private static final int INSET_DP = 10;         // the shipped default
     private static final int CORNER_DP = -1;        // follow-the-style radius
-    private static final int TOOLBAR_PX = 103;      // one extra-keys row, for combinedHeight
 
     /** {preset, capsule, appsRowOnEdge, cutoutPx} × expected numbers. */
     @Parameterized.Parameters(name = "{0} preset={1} capsule={2} appsRowOnEdge={3} cutout={4}")
@@ -55,24 +54,24 @@ public class DockLayoutPolicyTest {
         // — the pair of them — is `icon + 50`, 9px shorter than the `icon + 34` plus a 25px band
         // it used to be. A rail carries no strip across its row axis, so its columns keep 17.
         Object[][] rows = {
-            {1.72f, false, false, 100, 75, 52, 25, 0, 67, 25, 25, 280, 88, 1.3068f, 75},
-            {1.72f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 172, 88, 1.3068f, 75},
-            {1.72f, true, false, 108, 83, 52, 25, 28, 67, 25, 25, 288, 83, 1.7252f, 83},
-            {1.72f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 172, 83, 1.7252f, 83},
-            {1.95f, false, false, 116, 91, 52, 25, 0, 67, 25, 25, 296, 88, 1.487604f, 91},
-            {1.95f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 172, 88, 1.487604f, 91},
-            {1.95f, true, false, 121, 96, 52, 25, 28, 67, 25, 25, 301, 83, 1.9633334f, 96},
-            {1.95f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 172, 83, 1.9633334f, 96},
-            {2.18f, false, false, 135, 110, 52, 25, 0, 67, 25, 25, 315, 88, 1.68f, 110},
-            {2.18f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 172, 88, 1.68f, 110},
-            {2.18f, true, false, 133, 108, 52, 25, 28, 67, 25, 25, 313, 83, 2.21312f, 108},
-            {2.18f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 172, 83, 2.21312f, 108},
+            {1.72f, false, false, 100, 75, 52, 25, 0, 67, 25, 25, 177, 88, 1.3068f, 75},
+            {1.72f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.3068f, 75},
+            {1.72f, true, false, 108, 83, 52, 25, 28, 67, 25, 25, 185, 83, 1.7252f, 83},
+            {1.72f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 1.7252f, 83},
+            {1.95f, false, false, 116, 91, 52, 25, 0, 67, 25, 25, 193, 88, 1.487604f, 91},
+            {1.95f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.487604f, 91},
+            {1.95f, true, false, 121, 96, 52, 25, 28, 67, 25, 25, 198, 83, 1.9633334f, 96},
+            {1.95f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 1.9633334f, 96},
+            {2.18f, false, false, 135, 110, 52, 25, 0, 67, 25, 25, 212, 88, 1.68f, 110},
+            {2.18f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.68f, 110},
+            {2.18f, true, false, 133, 108, 52, 25, 28, 67, 25, 25, 210, 83, 2.21312f, 108},
+            {2.18f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 2.21312f, 108},
             // Docked at 2.45 was past its old cap (2.36), where the curve stood still at 128px;
             // with the larger top it is inside the stretch and draws the extended curve's icon.
-            {2.45f, false, false, 164, 139, 52, 25, 0, 67, 25, 25, 344, 88, 1.9960802f, 139},
-            {2.45f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 172, 88, 1.9960802f, 139},
-            {2.45f, true, false, 147, 122, 52, 25, 28, 67, 25, 25, 327, 83, 2.508f, 122},
-            {2.45f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 172, 83, 2.508f, 122},
+            {2.45f, false, false, 164, 139, 52, 25, 0, 67, 25, 25, 241, 88, 1.9960802f, 139},
+            {2.45f, false, true, 0, 0, 69, 0, 0, 67, 17, 17, 69, 88, 1.9960802f, 139},
+            {2.45f, true, false, 147, 122, 52, 25, 28, 67, 25, 25, 224, 83, 2.508f, 122},
+            {2.45f, true, true, 0, 0, 69, 0, 28, 67, 17, 17, 69, 83, 2.508f, 122},
         };
         List<Object[]> cases = new ArrayList<>();
         for (int cutoutPx : new int[]{0, 44}) {
@@ -127,7 +126,7 @@ public class DockLayoutPolicyTest {
             .configuredCornerRadiusDp(CORNER_DP)
             .appsRowEnabledPref(true)
             .azRowEnabledPref(true)
-            // The shipped bottom order: the apps row over the letters, the extra keys under them.
+            // The shipped bottom order: the apps row over the letters.
             .rowOverAz(!appsRowOnEdge)
             .baseToolbarHeightPx(BASE_TOOLBAR_PX)
             .additionalAppsBarHeightPx(0)
@@ -143,7 +142,7 @@ public class DockLayoutPolicyTest {
         assertEquals("indicatorBandHeightPx", expectedBandPx, l.indicatorBandHeightPx);
         // The inter-row gap has always been the indicator band itself.
         assertEquals("interRowGapPx", expectedBandPx, l.interRowGapPx);
-        assertEquals("combinedHeight", expectedCombinedPx, l.combinedHeight(TOOLBAR_PX, true));
+        assertEquals("combinedHeight", expectedCombinedPx, l.combinedHeight());
         // A rail collapses the pinned-apps row: it is the launcher surface instead. The letters
         // keep their slot — they are their own index, and show their matches on a floating strip.
         assertEquals(!appsRowOnEdge, l.appsRowEnabled);

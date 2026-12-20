@@ -77,14 +77,14 @@ public class KeyboardColumnParityTest {
                     assertParity(f.withDesign(design), floating);
     }
 
-    /** Pong Docked: the keys stand on the Terminal's apps band, 151 px over Home's old column. */
+    /** Pong Docked: the keys stand on the Terminal's apps band, 182 px over the screen's bottom. */
     @Test public void pongDockedKeysStandOnTheTerminalsApps() {
         RestCards home = rest(LayoutFixtures.PONG.withDesign(DockStyle.GLASS_TRAY), PageRef.HOME,
             false);
-        assertEquals(new Box(0f, 1591f, 1080f, 2412f), home.laidOut(StackView.KEYBOARD_COLUMN));
-        assertEquals(new Box(0f, 1591f, 1080f, 2261f), home.card(CardId.KEYBOARD).box);
+        assertEquals(new Box(0f, 1560f, 1080f, 2412f), home.laidOut(StackView.KEYBOARD_COLUMN));
+        assertEquals(new Box(0f, 1560f, 1080f, 2230f), home.card(CardId.KEYBOARD).box);
         assertNotNull(home.card(CardId.UNDER));
-        assertEquals(new Box(0f, 2261f, 1080f, 2412f), home.card(CardId.UNDER).box);
+        assertEquals(new Box(0f, 2230f, 1080f, 2412f), home.card(CardId.UNDER).box);
         // Home's held dock card stays under the cover the column draws.
         assertTrue(home.covered().contains(home.card(CardId.DOCK)));
     }

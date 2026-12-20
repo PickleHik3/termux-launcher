@@ -193,11 +193,10 @@ public class AppearanceResetTest {
             .putString("layout.home.portrait.status_bar", "bottom")
             .commit();
 
-        // The layouts file: Home's keys on, a taller dock, another design, a widget grid.
+        // The layouts file: a taller dock, another design, a widget grid.
         LayoutStore documents = LayoutStore.shared(app);
         documents.replaceAll(documents.current()
             .withKind(LayoutKind.HOME, documents.current().kind(LayoutKind.HOME)
-                .with(PlaceOrientation.PORTRAIT, LayoutsJson.dressField(com.termux.app.place.Element.EXTRA_KEYS), true)
                 .withWide(LayoutsJson.DOCK_DESIGN, "lens_beads")
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_COLUMNS, 5)
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_ROWS, 7))
@@ -256,9 +255,6 @@ public class AppearanceResetTest {
         }
         assertEquals("the sizes, dock height among them", fresh.layouts.sizes(), layouts.sizes());
         assertNotEquals(before, layouts);
-        assertFalse("Home's keys are off again", Boolean.TRUE.equals(layouts.kind(LayoutKind.HOME)
-            .orientation(PlaceOrientation.PORTRAIT)
-            .get(LayoutsJson.dressField(com.termux.app.place.Element.EXTRA_KEYS))));
 
         // The font: no family; the metered-download answer stays.
         Map<String, ?> fonts = app.getSharedPreferences(com.termux.app.fonts.FontSettings.PREFS_NAME,
