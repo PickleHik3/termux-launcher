@@ -1409,7 +1409,7 @@ public final class WallpaperLiveHost {
         setBusy(true);
         IO.execute(() -> {
             String photoName = null;
-            java.io.File home = WallpaperSlots.read(app).home.photoFile;
+            java.io.File home = WallpaperSlots.homePhoto(app);
             if (home != null && home.isFile()) {
                 try {
                     photoName = ShaderStore.importTexture(app, id, Uri.fromFile(home), "home-" + home.getName(),

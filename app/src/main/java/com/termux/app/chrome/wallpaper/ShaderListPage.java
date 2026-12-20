@@ -264,7 +264,7 @@ public final class ShaderListPage {
             File home = null;
             for (ShaderExamples.Example e : ShaderExamples.load(app)) {
                 // A scene drawn over the photo shows the Home photo it would take.
-                if (e.overPhoto() && home == null) home = WallpaperSlots.read(app).home.photoFile;
+                if (e.overPhoto() && home == null) home = WallpaperSlots.homePhoto(app);
                 examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source,
                     e.overPhoto() ? home : null, null));
             }
