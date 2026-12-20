@@ -3549,6 +3549,63 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return 0;
     }
 
+    /**
+     * The App deck's band on screen, for the A-Z scrub that fills it with a letter's apps; false
+     * with no deck shown.
+     */
+    boolean deckBoundsOnScreen(@NonNull RectF out) {
+        if (!mDeckShown || mDeck.deckRight <= mDeck.plateLeft || mDeck.deckBottom <= mDeck.deckTop) {
+            return false;
+        }
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        float top = at[1] + contentTopPx();
+        out.set(at[0] + mDeck.plateLeft, top + mDeck.deckTop, at[0] + mDeck.deckRight, top + mDeck.deckBottom);
+        return true;
+    }
+
+    /**
+     * The deck's app nearest a screen point inside its band (the band reaching
+     * {@link #DECK_SLOT_SLACK_DP} past its rim, for a thumb arriving from the letters), its icon as
+     * drawn in {@code iconOut} on screen; -1 for none.
+     */
+    int deckSlotAt(float screenX, float screenY, @NonNull RectF iconOut) {
+        RectF band = new RectF();
+        if (!deckBoundsOnScreen(band) || mPinnedCells.isEmpty()) return -1;
+        float slack = dp(DECK_SLOT_SLACK_DP);
+        if (screenX < band.left || screenX > band.right
+            || screenY < band.top - slack || screenY > band.bottom + slack) {
+            return -1;
+        }
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        float x = screenX - at[0];
+        float y = screenY - at[1] - contentTopPx();
+        int best = -1;
+        float bestDistance = Float.MAX_VALUE;
+        for (int i = 0; i < mPinnedCells.size(); i++) {
+            RectF cell = mPinnedCells.get(i);
+            float dx = x - cell.centerX();
+            float dy = y - cell.centerY();
+            float distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+        if (best < 0 || mPinnedFirst + best >= mPinned.size()) return -1;
+        RectF cell = mPinnedCells.get(best);
+        float half = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density)) / 2f;
+        float cx = at[0] + cell.centerX();
+        float cy = at[1] + contentTopPx() + cell.centerY();
+        iconOut.set(cx - half, cy - half, cx + half, cy + half);
+        return mPinnedFirst + best;
+    }
+
+    /** How far past the deck's rim a finger still holds an app, in dp: the floating strip's slack. */
+    private static final float DECK_SLOT_SLACK_DP =
+        com.termux.app.launcher.az.AzFloatingStripPolicy.SLOT_VERTICAL_SLACK_DP;
+
     /** Whether the terminal's app search matches stand in the pins' place, for tests. */
     boolean searchShown() {
         return mSearchShown;

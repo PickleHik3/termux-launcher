@@ -25,6 +25,7 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
+import com.termux.app.launcher.model.LauncherAppEntry;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -2425,6 +2426,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The front changed under the typed search: it ends, the tools return with the new rows.
         if (mView.searchShown()) {
             mView.setSearchResults(null, -1);
+            mAzMatches = null;
             if (mSearchEnded != null) mSearchEnded.run();
         }
         final ControlBarRows shown = rows;
@@ -2471,8 +2473,78 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onSearchResult(int index) {
+        // The A-Z scrub's apps stand in the pins' place: a tap opens the one tapped.
+        if (mAzMatches != null) {
+            List<LauncherAppEntry> shown = mAzMatches;
+            LauncherAppEntry tapped = index >= 0 && index < shown.size() ? shown.get(index) : null;
+            if (tapped == null) return;
+            endAzMatches();
+            if (mAzMatchTap != null) mAzMatchTap.accept(tapped);
+            return;
+        }
         if (mSearchResultTap != null) mSearchResultTap.accept(index);
     }
+
+    /** The A-Z scrub's apps standing in the pins' place, in slot order; null while they are not. */
+    @Nullable private List<LauncherAppEntry> mAzMatches;
+    /** Opens an app tapped among {@link #mAzMatches}; set by the activity. */
+    @Nullable private java.util.function.Consumer<LauncherAppEntry> mAzMatchTap;
+
+    /**
+     * The Dock's Pinned apps row lent to the A-Z scrub when the letters ride it: the Dock in front
+     * shows both the A-Z and the App deck. Null when the letters stand alone (on a side of Home, or
+     * a Dock without Pinned apps), which fan their own strip.
+     *
+     * @param icons the art each app's tile wears in the deck
+     * @param tap   opens an app tapped while the letter's apps stand in the row
+     */
+    @Nullable
+    public com.termux.app.launcher.az.AzPinnedRow azPinnedRow(
+            @NonNull java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> icons,
+            @NonNull java.util.function.Consumer<LauncherAppEntry> tap) {
+        if (!mView.deckShown() || !mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ)) return null;
+        mAzTiles = icons;
+        mAzMatchTap = tap;
+        return mAzPinnedRow;
+    }
+
+    /** The art each of the A-Z scrub's apps wears in the deck; set with {@link #azPinnedRow}. */
+    @Nullable private java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> mAzTiles;
+
+    /** Puts the pins back if the A-Z scrub's apps stand in their place; matches of the terminal's search stay. */
+    private void endAzMatches() {
+        if (mAzMatches == null) return;
+        mAzMatches = null;
+        mView.setSearchResults(null, -1);
+    }
+
+    /** One for the bar, so a second scrub over the first one's apps replaces them without the pins between. */
+    @NonNull private final com.termux.app.launcher.az.AzPinnedRow mAzPinnedRow =
+        new com.termux.app.launcher.az.AzPinnedRow() {
+            @Override public boolean boundsOnScreen(@NonNull android.graphics.RectF out) {
+                return mView.deckBoundsOnScreen(out);
+            }
+
+            @Override public int capacity() {
+                return mView.searchCapacity();
+            }
+
+            @Override public void show(@NonNull List<LauncherAppEntry> apps) {
+                java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> icons = mAzTiles;
+                if (apps.isEmpty() || icons == null) {
+                    endAzMatches();
+                    return;
+                }
+                List<ControlBarView.PinnedApp> tiles = new ArrayList<>(apps.size());
+                for (LauncherAppEntry entry : apps) tiles.add(icons.apply(entry));
+                int shown = mView.setSearchResults(tiles, -1);
+                mAzMatches = shown > 0 ? new ArrayList<>(apps.subList(0, Math.min(shown, apps.size()))) : null;
+            }
+
+            @Override public int slotAt(float screenX, float screenY, @NonNull android.graphics.RectF iconOut) {
+                return mAzMatches == null ? -1 : mView.deckSlotAt(screenX, screenY, iconOut);
+            }
+        };
 
     /** Whether the bar in front has an apps area to show the terminal's app search matches in. */
     public boolean canShowSearchResults() {
@@ -2489,6 +2561,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * the pins back where the user was. Returns how many matches are drawn.
      */
     public int showSearchResults(@Nullable List<ControlBarView.PinnedApp> results, int focus) {
+        // The terminal's search takes the apps area: the A-Z scrub's apps, if standing, give way.
+        mAzMatches = null;
         if (results == null || results.isEmpty()) {
             mView.setSearchResults(null, -1);
             return 0;

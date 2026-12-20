@@ -13915,6 +13915,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean launchesHeld() {
             return mEditMode.isOpen();
         }
+
+        @Nullable @Override public com.termux.app.launcher.az.AzPinnedRow pinnedRow() {
+            // The letters ride the Pinned apps row only as the Dock's own row; a side column or the
+            // pull tab stands alone.
+            if (mControlBar == null || !azJoinedRowServes()) return null;
+            return mControlBar.azPinnedRow(TermuxActivity.this::azDeckTile, entry -> {
+                if (mSuggestionBarView != null && !mEditMode.isOpen()) mSuggestionBarView.launchAzStripEntry(entry);
+            });
+        }
+    }
+
+    /** An app as a tile of the Dock's App deck: the catalogue's art, its name and package. */
+    @NonNull
+    private com.termux.app.controlbar.ControlBarView.PinnedApp azDeckTile(
+            @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+        com.termux.app.launcher.data.LauncherAppDataProvider provider =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
+        return new com.termux.app.controlbar.ControlBarView.PinnedApp(provider.icons().artwork(entry),
+            entry.label != null ? entry.label : "", entry.appRef.packageName, entry);
     }
 
     private boolean isLauncherHomeIntent(@Nullable Intent intent) {
