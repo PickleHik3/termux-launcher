@@ -148,10 +148,10 @@ public class TrmxUpgradeTest {
         assertFalse("the user's file is the layout",
             com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.ignoresMainFile(app));
 
-        // Once only: a choice made since stays, file or not.
-        store.edit().putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY, "dvorak").commit();
+        // Once only: a user who went back to no choice since is not moved to Custom again.
+        store.edit().remove(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY).commit();
         TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
-        assertEquals("dvorak", com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.choice(app));
+        assertFalse(store.contains(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY));
 
         // A layout the user had already chosen is theirs too.
         setUp();
