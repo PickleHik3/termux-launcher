@@ -36,7 +36,7 @@ public class ShaderExamplesTest {
     @Test
     public void theFourScenesInTheirOrderWithWhatEachSaysOfItself() throws Exception {
         List<String> order = ShaderExamples.parseOrder(read("index.json"));
-        assertEquals(Arrays.asList("sea-lanterns", "glass-ring", "starfield", "storm-district"), order);
+        assertEquals(Arrays.asList("sea-lanterns", "slow-burn", "starfield", "storm-district"), order);
         for (String slug : order) {
             ShaderExamples.Example e = scene(slug);
             assertNotNull(slug + " reads", e);
@@ -44,12 +44,8 @@ public class ShaderExamplesTest {
             assertEquals(slug, "starfield".equals(slug) ? 0 : 30, e.rateHz);
             assertFalse(slug + " rests between wakes", e.meta().keepMoving);
             assertFalse(slug + " has a tagline", e.scene.tagline.isEmpty());
-            assertEquals(slug + " is drawn over the photo", "glass-ring".equals(slug), e.overPhoto());
+            assertFalse(slug + " draws its own world", e.overPhoto());
         }
-        ScenePackage.Scene ring = scene("glass-ring").scene;
-        assertEquals("MIT", ring.licence);
-        assertTrue(ring.credit.contains("Mejdi Hafiene"));
-        assertTrue(read("glass-ring/" + ScenePackage.IMAGE).contains("Copyright (c) 2025 Mejdi Hafiene"));
     }
 
     @Test
@@ -63,6 +59,7 @@ public class ShaderExamplesTest {
         }
         assertEquals(2, ShaderParams.parse(read("sea-lanterns/" + ScenePackage.IMAGE)).size());
         assertEquals(2, ShaderParams.parse(read("storm-district/" + ScenePackage.IMAGE)).size());
+        assertEquals(2, ShaderParams.parse(read("slow-burn/" + ScenePackage.IMAGE)).size());
     }
 
     @Test
