@@ -372,6 +372,43 @@ public class PhotoShaderPickerLayoutTest {
     }
 
     @Test
+    public void knobRowsShowOnlyWhatTheShaderReadsWithTheSavedValues() {
+        ShaderEditorPage page = editor();
+        View speed = page.root().findViewById(R.id.shader_knob_speed);
+        View intensity = page.root().findViewById(R.id.shader_knob_intensity);
+        View colors = page.root().findViewById(R.id.shader_knob_colors);
+        View own = page.root().findViewById(R.id.shader_knob_param0);
+        View second = page.root().findViewById(R.id.shader_knob_param1);
+        com.termux.app.chrome.scene.ShaderKnobs knobs = com.termux.app.chrome.scene.ShaderKnobs.DEFAULT
+            .withSpeed(1.5f).withParam("uStorm", 1.2f);
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Storm", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, false, knobs), "uniform float uStorm; // @param \"Lightning\" 0 1.5 0.75\n"
+            + "void mainImage(out vec4 c, in vec2 p) { c = vec4(uStorm * tlIntensity * sin(iTime)); }",
+            false, false, null, true);
+        assertEquals(View.VISIBLE, speed.getVisibility());
+        assertEquals("1.5×", ((TextView) speed.findViewById(R.id.seekbar_value)).getText().toString());
+        assertEquals(View.VISIBLE, intensity.getVisibility());
+        assertEquals("the text names no colour", View.GONE, colors.getVisibility());
+        assertEquals(View.VISIBLE, own.getVisibility());
+        assertEquals("Lightning", ((TextView) own.findViewById(android.R.id.title)).getText().toString());
+        assertEquals("1.2", ((TextView) own.findViewById(R.id.seekbar_value)).getText().toString());
+        assertEquals(View.GONE, second.getVisibility());
+
+        page.root().findViewById(R.id.shader_knob_rate).findViewById(R.id.segmented_pill_default).performClick();
+        assertEquals("the clock does not move at Still", View.GONE, speed.getVisibility());
+
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Plain", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, false), "void mainImage(out vec4 c, in vec2 p) { c = vec4(tlColor0, 1.0); }",
+            false, false, null, true);
+        assertEquals("no clock read", View.GONE, speed.getVisibility());
+        assertEquals(View.GONE, intensity.getVisibility());
+        assertEquals(View.VISIBLE, colors.getVisibility());
+        assertEquals(mThemed.getString(R.string.shader_colors_look),
+            ((TextView) colors.findViewById(R.id.shader_colors_summary)).getText().toString());
+        assertEquals(View.GONE, own.getVisibility());
+    }
+
+    @Test
     public void sendToAiShowsOnlyInThePhotoFlowOnceAPhotoIsChosen() {
         ShaderEditorPage page = editor();
         View send = page.root().findViewById(R.id.shader_photo_flow_copy);

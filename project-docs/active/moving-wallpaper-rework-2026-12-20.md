@@ -206,12 +206,12 @@ It appears in the mockup of §6.
   sha256}]}`.
 - The pages: the candidates page's design, one card per scene with its clip, the launcher-over-it
   toggle, credit, licence and Get.
-- Curated: a scene lands by pull request, after the developer reviews it.
+- Curated: a scene lands by pull request, from the developer or anyone else (decided 2026-12-20), after the developer reviews it. The repository's CI checks a submission the way the app's import does, and renders it.
 - **Licences.** Hosted scenes are not linked into the GPL app, so they need not be GPL-compatible,
   but each carries its licence and credit, and anything non-commercial or share-alike is published
   only on terms it allows. Bundled scenes keep §5's rule.
 
-### 6. The shader's page (proposed; mockup before build)
+### 6. The shader's page
 
 On `ShaderEditorPage`, above the code box, rows appear only when they apply:
 - Speed (slider);
@@ -224,8 +224,8 @@ The shader list gets the gallery row (§5b), and the editor gets Export (§5c).
 
 Copy for the switch: **Keep moving**, "Plays all the time, not only when you wake it. Uses more
 battery." Nothing existing is removed or renamed. The page is a settings-like page
-(`settings-pages-fragile`), so the change is these rows only, shown to the developer as a mockup
-first.
+(`settings-pages-fragile`), so the change is these rows only. Colours shows three swatches; a tap
+opens that colour's field, and its Follow the Look button gives all three back to the Look.
 
 ### 7. Removals
 
@@ -248,7 +248,7 @@ Each wave is merged alone after review.
    - `keepMoving` in meta, and the switch on the shader's page.
    - This is the battery change.
 2. **Knobs.** `tlIntensity`, `ShaderParams`, the meta fields, colour override, Speed in
-   `ShaderInputs`, and the rows of §6, after the mockup.
+   `ShaderInputs`, and the rows of §6 (built without a mockup, on the developer's say, 2026-12-20).
 3. **The bundled set.** The developer's pick of three to five from the candidates page, moved into
    the package layout and polished to their notes; `ScenePackage` and `ShaderExamples` on that
    layout; retire what lost.
@@ -285,5 +285,5 @@ Each wave is merged alone after review.
    off); pre-release users get a Notes line.
 2. **The gallery's first scenes.** A second round of candidates, briefed on natural motion after the
    first round's motion was judged unnatural (2026-12-20).
-3. **Outside scenes.** Should the gallery accept scenes from users by pull request, or only the
-   developer's own picks?
+3. ~~Outside scenes~~: decided 2026-12-20, the gallery accepts scenes from others by pull request,
+   reviewed by the developer before they land (§5d).

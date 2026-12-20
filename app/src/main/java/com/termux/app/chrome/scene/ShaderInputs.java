@@ -49,6 +49,10 @@ public final class ShaderInputs {
     public float touchAge = SceneTouch.AGE_BEFORE_TOUCH;
     /** tlColor0..2: accent, surface, on-surface, three floats each. */
     @NonNull public final float[] colors = new float[9];
+    /** {@code tlIntensity}, 0..1. */
+    public float intensity = ShaderKnobs.INTENSITY_DEFAULT;
+    /** The own knobs' values, in {@link ShaderParams#parse} order. */
+    @NonNull public final float[] params = new float[ShaderParams.MAX];
     /** iChannelResolution: (w, h, 1) per channel, zero for an empty one. */
     @NonNull public final float[] channelResolution = new float[ShaderPrelude.CHANNELS * 3];
     /** The video passthrough's texture transform (a SurfaceTexture's matrix), column-major; identity until a frame. */
@@ -58,20 +62,38 @@ public final class ShaderInputs {
     @NonNull private final Calendar mCalendar = Calendar.getInstance();
     private long mDateAtMs = NONE;
 
+    /**
+     * The knobs as the shader sees them, after the Look has set the colours: Intensity, the own
+     * knobs' values (each held to its range, its declared default when unset) and, when the user
+     * picked their own, the three colours. The live layer and the still both call this, so the
+     * phone's wallpaper shows the scene as the launcher does.
+     */
+    public void applyKnobs(@NonNull ShaderKnobs knobs, @NonNull java.util.List<ShaderParams.Param> declared) {
+        intensity = knobs.intensity;
+        for (int i = 0; i < params.length; i++) {
+            ShaderParams.Param p = i < declared.size() ? declared.get(i) : null;
+            params[i] = p == null ? 0f : p.clamp(knobs.param(p.name, p.def));
+        }
+        if (!knobs.followsLook()) {
+            for (int c = 0; c < 3; c++) setColor(c, knobs.color(c));
+        }
+    }
+
     /** Steps the clock to {@code nowMs} at full rate; returns the step in seconds. */
     public float advance(long nowMs) {
         return advance(nowMs, 1f);
     }
 
     /**
-     * Steps the clock to {@code nowMs}, adding {@code rate} (0..1) of the wall step: the wake's ease
-     * ({@link SceneWake#clockRate}) slows {@code iTime} to a stop instead of cutting it. Returns
+     * Steps the clock to {@code nowMs}, adding {@code rate} of the wall step (0 up to
+     * {@link ShaderKnobs#SPEED_MAX}): the wake's ease ({@link SceneWake#clockRate}) slows {@code iTime}
+     * to a stop instead of cutting it, and the scene's Speed scales it. Returns
      * the step added, in seconds; {@link #frameRate} follows the wall step, as frames are drawn.
      */
     public float advance(long nowMs, float rate) {
         long step = step(mLastMs, nowMs);
         mLastMs = nowMs;
-        float r = Math.max(0f, Math.min(1f, rate));
+        float r = Math.max(0f, Math.min(ShaderKnobs.SPEED_MAX, rate));
         timeSec += step * (double) r / 1000.0;
         deltaSec = step * r / 1000f;
         if (step > 0L) {

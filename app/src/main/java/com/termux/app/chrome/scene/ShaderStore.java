@@ -79,6 +79,8 @@ public final class ShaderStore {
          * Absent reads as off, so shaders saved before it rest too.
          */
         public final boolean keepMoving;
+        /** Speed, Intensity, Colours and the own knobs' values (spec §4). */
+        @NonNull public final ShaderKnobs knobs;
 
         public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
                     @Nullable String texture, @Nullable String depth) {
@@ -87,7 +89,14 @@ public final class ShaderStore {
 
         public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
                     @Nullable String texture, @Nullable String depth, boolean keepMoving) {
+            this(name, quality, rateHz, texture, depth, keepMoving, ShaderKnobs.DEFAULT);
+        }
+
+        public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
+                    @Nullable String texture, @Nullable String depth, boolean keepMoving,
+                    @NonNull ShaderKnobs knobs) {
             this.keepMoving = keepMoving;
+            this.knobs = knobs;
             this.name = name;
             this.quality = quality;
             this.rateHz = shaderRateHz(rateHz);
@@ -109,7 +118,7 @@ public final class ShaderStore {
                     ShaderSafety.Quality.parse(o.optString("quality", "half")),
                     o.optInt("rate", 30), o.has("texture") ? o.optString("texture", null) : null,
                     o.has("depth") ? o.optString("depth", null) : null,
-                    o.optBoolean("keepMoving", false));
+                    o.optBoolean("keepMoving", false), ShaderKnobs.read(o));
             } catch (JSONException e) {
                 return defaults(fallbackName);
             }
@@ -125,6 +134,7 @@ public final class ShaderStore {
                 if (texture != null) o.put("texture", texture);
                 if (depth != null) o.put("depth", depth);
                 if (keepMoving) o.put("keepMoving", true);
+                knobs.write(o);
                 return o.toString(2);
             } catch (JSONException e) {
                 throw new IllegalStateException(e);

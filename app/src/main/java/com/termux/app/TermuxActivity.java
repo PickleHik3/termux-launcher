@@ -25925,6 +25925,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, null, null, r.error);
                     }
                 });
+                // The editor's Colours field asks for the system keyboard as the cards' fields do.
+                final SurfaceEditorHost ime = new SurfaceEditorHost();
+                liveHost.setImeHooks(ime::onSystemImeRequested, ime::onSystemImeReleased);
                 // In the card: the live screen is the preview, so a pick is tried at once and each
                 // video or shader preview is one Undo step.
                 if (bare) {

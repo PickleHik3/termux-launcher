@@ -257,6 +257,11 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         "debug.tl.scene_video_surface", "fit", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
     /** The scene thread has a frame callback pending or is mid-frame: it will see new work by itself. */
     private volatile boolean mAwake;
+    /** Speed, Intensity, Colours and own knob values (spec §4); a change draws one frame. */
+    @NonNull private volatile ShaderKnobs mKnobs = ShaderKnobs.DEFAULT;
+    private volatile int mKnobsGen;
+    /** The built shader's own knobs, in order; scene thread. */
+    @NonNull private java.util.List<ShaderParams.Param> mParams = java.util.Collections.emptyList();
     /** Written by the scene thread after each step of the clock; read when the layer goes. */
     private volatile double mClockSec;
     private volatile double mStartClockSec;
@@ -430,6 +435,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             return;
         }
         mWallPanGen++;
+        kick();
+    }
+
+    /** The scene's knobs; a change is drawn at once, resting or not. */
+    public void setKnobs(@NonNull ShaderKnobs knobs) {
+        if (knobs.equals(mKnobs)) return;
+        mKnobs = knobs;
+        mKnobsGen++;
         kick();
     }
 
@@ -640,6 +653,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         @Nullable private ShaderSafety.Quality mDrawQuality;
         @Nullable private ShaderSafety.Quality mSeenQuality;
         private int mSeenLookGen = -1;
+        private int mSeenKnobsGen = -1;
         private int mSeenPanGen = -1;
         private long mSourceMtime = Long.MIN_VALUE;
         /** Uptime of the last battery read; NONE until the first frame reads it. */
@@ -734,6 +748,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSeenLookGen = mLookGen;
                 mSurfaceBlank = true;
             }
+            if (mKnobsGen != mSeenKnobsGen) {
+                mSeenKnobsGen = mKnobsGen;
+                mSurfaceBlank = true;
+            }
             long wakeAt = mWakeAtMs;
             if (wakeAt != mSeenWakeAtMs) {
                 mSeenWakeAtMs = wakeAt;
@@ -771,7 +789,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSurfaceBlank = false;
                 mLastDrawNs = frameTimeNanos;
                 if (period != Long.MAX_VALUE) {
-                    mIn.advance(nowMs, video != null ? 1f : mWake.clockRate(nowMs));
+                    mIn.advance(nowMs, video != null ? 1f : mWake.clockRate(nowMs) * mKnobs.speed);
                     mClockSec = mIn.timeSec;
                 } else {
                     mIn.deltaSec = 0f;
@@ -805,7 +823,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 goIdle();
                 // A wake or Keep moving set during this frame found the flag still up and posted
                 // nothing: they are looked at again like a touch record.
-                if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()) start();
+                if (!mRing.isEmpty() || mWakeAtMs != mSeenWakeAtMs || mKeepMoving != mWake.keepMoving()
+                    || mKnobsGen != mSeenKnobsGen) {
+                    start();
+                }
             }
         }
 
@@ -926,6 +947,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             mIn.setColor(0, mAccent);
             mIn.setColor(1, mSurface);
             mIn.setColor(2, mOnSurface);
+            mIn.applyKnobs(mKnobs, mParams);
         }
 
         /** The heavy-frame rule and the pending marker, after a frame the shader drew. */
@@ -1165,6 +1187,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             gl.egl.makeCurrentOffscreen();
             try {
                 gl.setShader(GlShader.build(text));
+                mParams = ShaderParams.parse(text);
                 mHeavy.reset();
                 mWantsPan = gl.shader().has(ShaderPrelude.TL_VIEW_OFFSET);
                 Log.i(TAG, "shader built (" + gl.shader().built.flavour + ") from " + mSpec.source.getName());

@@ -68,9 +68,16 @@ public final class ShaderListPage {
         @Nullable final String source;
         @Nullable final File texture;
         @Nullable final File depth;
+        @NonNull final com.termux.app.chrome.scene.ShaderKnobs knobs;
 
         Loaded(@NonNull ShaderStore.Entry entry, @Nullable String source, @Nullable File texture,
                @Nullable File depth) {
+            this(entry, source, texture, depth, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
+        }
+
+        Loaded(@NonNull ShaderStore.Entry entry, @Nullable String source, @Nullable File texture,
+               @Nullable File depth, @NonNull com.termux.app.chrome.scene.ShaderKnobs knobs) {
+            this.knobs = knobs;
             this.entry = entry;
             this.source = source;
             this.texture = texture;
@@ -251,7 +258,7 @@ public final class ShaderListPage {
                 String source = ShaderStore.readText(ShaderStore.sourceFile(app, e.id));
                 ShaderStore.Meta meta = ShaderStore.readMeta(app, e.id);
                 loaded.add(new Loaded(e, source, ShaderStore.textureFile(app, e.id, meta),
-                    ShaderStore.depthFile(app, e.id, meta)));
+                    ShaderStore.depthFile(app, e.id, meta), meta.knobs));
             }
             final List<Loaded> examples = new ArrayList<>();
             for (ShaderExamples.Example e : ShaderExamples.load(app)) {
@@ -298,7 +305,7 @@ public final class ShaderListPage {
             final String id = l.entry.id;
             View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
             ((LiveAspectFrame) tile.findViewById(R.id.live_scene_frame)).setRatio(mRatio);
-            ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth);
+            ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth, l.knobs);
             TextView name = tile.findViewById(R.id.live_scene_name);
             name.setText(l.entry.name);
             boolean inUse = !example && LiveSceneLogic.inUse(stored, id);

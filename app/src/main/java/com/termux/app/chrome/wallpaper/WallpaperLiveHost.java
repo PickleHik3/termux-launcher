@@ -196,6 +196,8 @@ public final class WallpaperLiveHost {
     private int mPrepToken;
 
     private final Context mContext;
+    @Nullable private Runnable mImeRequested;
+    @Nullable private Runnable mImeReleased;
     private final WallpaperPickerPage mPicker;
     private final Listener mListener;
     private final boolean mSupported;
@@ -307,6 +309,16 @@ public final class WallpaperLiveHost {
             mEditor = new ShaderEditorPage(context, mHomeApp, new ShaderEditorPage.Actions() {
                 @Override public void onApply(@NonNull ShaderEditorPage.Draft draft) {
                     applyShader(draft, null);
+                }
+
+                @Override public void onSystemImeRequested() {
+                    Runnable r = mImeRequested;
+                    if (r != null) r.run();
+                }
+
+                @Override public void onSystemImeReleased() {
+                    Runnable r = mImeReleased;
+                    if (r != null) r.run();
                 }
 
                 @Override public void onBackToPhoto() {
@@ -1269,7 +1281,7 @@ public final class WallpaperLiveHost {
         // Only a shader never saved: a saved one's settings change on Apply alone.
         if (!draft.isNew || mEditorSaved) return;
         final ShaderStore.Meta meta = new ShaderStore.Meta(draft.name, draft.quality, draft.rateHz, draft.texture,
-            draft.depth, draft.keepMoving);
+            draft.depth, draft.keepMoving, draft.knobs);
         IO.execute(() -> {
             try {
                 ShaderStore.writeMeta(app, draft.id, meta);
@@ -1373,7 +1385,7 @@ public final class WallpaperLiveHost {
             return;
         }
         applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality, meta.rateHz, meta.texture,
-            meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving), id);
+            meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving, meta.knobs), id);
     }
 
     /** A tap on an example's tile: applies a copy of it, as Apply does from its editor. */
@@ -1383,7 +1395,7 @@ public final class WallpaperLiveHost {
         if (example == null || example.source == null) return;
         ShaderStore.Meta meta = example.meta();
         applyShader(new ShaderEditorPage.Draft(ShaderStore.newId(), meta.name, example.source, meta.quality,
-            meta.rateHz, null, null, null, null, true, true, meta.keepMoving), slug);
+            meta.rateHz, null, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
     }
 
     /**
@@ -1441,7 +1453,7 @@ public final class WallpaperLiveHost {
         try {
             ShaderStore.writeSource(app, d.id, d.source);
             ShaderStore.writeMeta(app, d.id, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
-                d.depth, d.keepMoving));
+                d.depth, d.keepMoving, d.knobs));
             if (d.savedTexture != null && !d.savedTexture.equals(d.texture)) {
                 ShaderStore.removeTexture(app, d.id, d.savedTexture);
             }
@@ -1503,6 +1515,12 @@ public final class WallpaperLiveHost {
     /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
     public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
         mSteps = recorder;
+    }
+
+    /** The activity's system-keyboard hooks, for a field in one of the editor's dialogs. */
+    public void setImeHooks(@Nullable Runnable requested, @Nullable Runnable released) {
+        mImeRequested = requested;
+        mImeReleased = released;
     }
 
     /**
