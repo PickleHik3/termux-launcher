@@ -946,6 +946,24 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
     }
 
+    /** A reload lets go of the pictures, not the widget: only the photo leaving lets the widget go. */
+    @Test
+    public void aReloadKeepsTheWidgetHostedAndLeavingLetsItGo() throws IOException {
+        int[] released = {0};
+        BehindLayer stage = new BehindLayer(new android.widget.FrameLayout(app), new BehindLayer.Widgets() {
+            @Override public android.view.View viewFor(@NonNull BehindWidget widget, int widthPx, int heightPx) {
+                return new android.view.View(app);
+            }
+
+            @Override public void released(@NonNull BehindWidget widget) { released[0]++; }
+        });
+        LayeredPhotoWallpaper module = behindModule(new FakeGlass(), madeLoader(), new long[] {600_000L}, stage);
+        module.release();
+        assertEquals("a reload keeps the widget hosted", 0, released[0]);
+        module.leave();
+        assertEquals("the photo leaving lets it go", 1, released[0]);
+    }
+
     @Test
     public void theWidgetSitsInTheHomeViewThePlacementNames() {
         LayeredPhotoPictures.Placement placement = new LayeredPhotoPictures.Placement(1620, 2412, PHOTO_W,

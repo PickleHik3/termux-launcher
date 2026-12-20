@@ -705,7 +705,7 @@ public final class LayeredPhotoWallpaper {
         if (id.isEmpty() || !managedOnScreen || placement == null || placement.frameWidth <= 0
             || placement.frameHeight <= 0 || placement.pictureWidth <= 0
             || placement.pictureHeight <= 0) {
-            release();
+            leave();
             return;
         }
         int revision = sRevision;
@@ -718,7 +718,7 @@ public final class LayeredPhotoWallpaper {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
         } catch (IllegalArgumentException e) {
             if (preview == null) forget(prefs);
-            release();
+            leave();
             return;
         }
         release();
@@ -842,8 +842,6 @@ public final class LayeredPhotoWallpaper {
         boolean hadBehind = mBehind != null;
         mBehind = null;
         mPreviewScene = null;
-        // The widget leaves the stage with the wallpaper: nothing stays hosted for it.
-        if (mStageClient != null) mStageClient.hide();
         mComposeBehind = null;
         mComposePicture = null;
         mBehindStamp = 0;
@@ -863,6 +861,16 @@ public final class LayeredPhotoWallpaper {
         }
         mListener.onPicturesChanged();
         held.recycle();
+    }
+
+    /**
+     * The photo is no longer the wallpaper on screen: {@link #release}, and the widget behind it
+     * leaves the stage. A reload only releases; the widget stays hosted for the photo coming back.
+     */
+    @MainThread
+    public void leave() {
+        release();
+        if (mStageClient != null) mStageClient.hide();
     }
 
     /** {@link #release}, and the worker stops: the owner is going away. */

@@ -5892,7 +5892,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mBackdropSelfDrawn = mode == WallpaperBackdropPolicy.Mode.SELF_DRAWN;
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
-            if (mLayeredPhoto != null) mLayeredPhoto.release();
+            if (mLayeredPhoto != null) mLayeredPhoto.leave();
             com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
             if (carry != null) carry.leaveSelfDrawn(isDestroyed());
             backdrop.hide();
