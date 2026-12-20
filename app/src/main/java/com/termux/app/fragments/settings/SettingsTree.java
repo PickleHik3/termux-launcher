@@ -390,8 +390,7 @@ public final class SettingsTree {
                 return null;
             case "HomePreferencesFragment":
                 // Start in stands beside Use as now, which Terminal only cannot take away.
-                return key.equals("app_launcher_home_page_transition")
-                    || key.equals("app_launcher_start_in")
+                return key.equals("app_launcher_start_in")
                     ? "GeneralPreferencesFragment" : null;
             case "TermuxStylePreferencesFragment":
                 if (key.equals("terminal_fonts")) return "TerminalTextPreferencesFragment";
