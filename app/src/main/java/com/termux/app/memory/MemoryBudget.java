@@ -48,7 +48,8 @@ public final class MemoryBudget {
 
     @Nullable private static MemoryBudget sInstance;
 
-    @NonNull private final Context mContext;
+    /** Null only for the stand-in an unattached context gets, which reads nothing. */
+    @Nullable private final Context mContext;
     @NonNull private final MemoryTier mTier;
     /** The tier the phone's RAM alone gives, before any step-down. */
     @NonNull private final MemoryTier mTierByRam;
@@ -56,8 +57,15 @@ public final class MemoryBudget {
     @NonNull private MemoryStep mStep = MemoryStep.NONE;
     private long mLastCheckMs = Long.MIN_VALUE / 2;
 
-    private MemoryBudget(@NonNull Context context) {
-        mContext = context.getApplicationContext();
+    /** A budget with nothing to read yet: the tier unknown RAM gives, the budgets as written. */
+    private MemoryBudget() {
+        mContext = null;
+        mTier = MemoryTier.of(0L, false, false);
+        mTierByRam = mTier;
+    }
+
+    private MemoryBudget(@NonNull Context app) {
+        mContext = app;
         long killMs = countedKillMs(mContext);
         boolean steppedDown = LowMemoryKills.steppedDown(killMs, System.currentTimeMillis());
         long totalMem = 0L;
@@ -79,11 +87,29 @@ public final class MemoryBudget {
             + killMs + ")" : ""));
     }
 
-    /** The process's one budget; made on first use, which reads Android's exit records once. */
+    /**
+     * The process's one budget; made on first use, which reads Android's exit records once. A
+     * context not attached yet (an activity's field, read before onCreate) cannot make it: it gets
+     * a stand-in at the budgets as written, and the first attached caller makes the real one. The
+     * app makes it at start, so in the app a field reads the real one.
+     */
     @NonNull
     public static synchronized MemoryBudget of(@NonNull Context context) {
-        if (sInstance == null) sInstance = new MemoryBudget(context);
+        if (sInstance != null) return sInstance;
+        Context app = applicationOf(context);
+        if (app == null) return new MemoryBudget();
+        sInstance = new MemoryBudget(app);
         return sInstance;
+    }
+
+    @Nullable
+    private static Context applicationOf(@NonNull Context context) {
+        try {
+            return context.getApplicationContext();
+        } catch (RuntimeException notAttached) {
+            // A ContextWrapper with no base yet.
+            return null;
+        }
     }
 
     @NonNull
@@ -129,7 +155,7 @@ public final class MemoryBudget {
      */
     @MainThread
     public void check(@NonNull String why, boolean force) {
-        if (Build.VERSION.SDK_INT < SELF_JUDGED_SDK) return;
+        if (Build.VERSION.SDK_INT < SELF_JUDGED_SDK || mContext == null) return;
         long now = SystemClock.uptimeMillis();
         if (!force && now - mLastCheckMs < MIN_CHECK_GAP_MS) return;
         mLastCheckMs = now;
