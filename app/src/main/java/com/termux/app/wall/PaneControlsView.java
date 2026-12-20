@@ -544,7 +544,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
 
     /** True while the tab's blur is drawn through the refraction program rather than plain. */
     public boolean refracts() {
-        return mPrograms.program() != null;
+        return mPrograms.drawn();
     }
 
     /**
@@ -916,29 +916,27 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     private void drawMaterial(@NonNull Canvas canvas, int surface, float radiusPx) {
         int save = canvas.save();
         canvas.clipPath(mPath);
-        GlassRefraction.Program program = mPrograms.program();
+        boolean drawn = mPrograms.drawn();
         // A software canvas refuses a RuntimeShader outright: a RealtimeBlurView drawing the
         // window into its bitmap is one. That pass only feeds another view's blur, so the tab
         // gives it the scrim alone rather than a draw that throws. A frame held in GPU memory
         // (HardwareFrame) is refused the same way.
         boolean frosted = mFrostFrame != null && !mFrostFrame.isRecycled() && mFrostShader != null
             && (canvas.isHardwareAccelerated()
-                || (program == null && mFrostFrame.getConfig() != Bitmap.Config.HARDWARE));
+                || (!drawn && mFrostFrame.getConfig() != Bitmap.Config.HARDWARE));
         if (frosted) {
             aimFrost(mFrostFrame);
-            if (program != null) {
+            if (drawn) {
                 // The same aim, as uniforms; the rim runs along the tab's own free edge and its
                 // one corner, and past the two edges that are the frame's.
-                float[] aim = mAim.scaleOffset;
-                program.setAim(aim[0], aim[1], aim[2], aim[3]);
-                program.setFrameSize(mFrostFrame.getWidth(), mFrostFrame.getHeight());
-                program.setLocal(mAim.local);
+                mPrograms.aim(mAim.scaleOffset, mFrostFrame.getWidth(), mFrostFrame.getHeight(),
+                    mAim.local);
                 GlassRefraction.Look look = mLook;
-                float reach = look == null ? 0f
-                    : GlassRefraction.seamReachPx(look, program.density(), radiusPx);
+                float reach = look == null ? 0f : GlassRefraction.seamReachPx(look,
+                    mPrograms.density(getResources().getDisplayMetrics().density), radiusPx);
                 GlassRefraction.rimRect(mRim, mTab.left, mTab.top, mTab.right, mTab.bottom, reach,
                     CornerTabGeometry.refractionSeams(corner()));
-                program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], radiusPx);
+                mPrograms.rect(mRim[0], mRim[1], mRim[2], mRim[3], radiusPx);
             } else {
                 mAim.shaderMatrix(mFrostMatrix);
                 mFrostShader.setLocalMatrix(mFrostMatrix);

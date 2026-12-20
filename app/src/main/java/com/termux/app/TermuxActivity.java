@@ -4846,10 +4846,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // the wallpaper: a bend at its rim pulls the blurred wallpaper inward where the
                 // frame glass a pixel outside shows it unbent, which read as colour smeared along
                 // the inner border. The rim's light stays; only the pull goes.
-                if (mFancierGlassLook != null && frameStandsDown())
-                    return new com.termux.app.chrome.GlassRefraction.Look(0,
-                        mFancierGlassLook.edgeWidthDp, mFancierGlassLook.edgeLightPercent)
-                        .withColour(mFancierGlassLook.vibrancyPercent, mFancierGlassLook.frameTint);
+                if (mFancierGlassLook != null && frameStandsDown()) return mFancierGlassLook.unbent();
                 // Depth and Edge are Global's alone (ADR 0031 §2): the terminal holds none.
                 return mFancierGlassLook;
             }
@@ -6578,9 +6575,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public float dockCover() {
                 return mDockGlassCover;
             }
-            @Override public void applyDockSurfaceGlass(
-                @NonNull com.termux.app.chrome.GlassRefraction.Program program) {
-                mDock.applyDockSurfaceGlass(program);
+            @Override public void slabSurface(@NonNull float[] out) {
+                mDock.slabSurface(out);
             }
             @Override public boolean keyLensActive() {
                 return mKeyLensActive;
@@ -27419,11 +27415,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mChrome;
         }
 
-        @Override
-        public void rebuildBackdropGlassEffectForLens() {
-            TermuxActivity.this.rebuildBackdropGlassEffectForLens();
-        }
-
         @Nullable
         @Override
         public SuggestionBarView dockRow() {
@@ -27512,10 +27503,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mGlassEffects.paramsValid();
         }
 
-        @Nullable
         @Override
-        public com.termux.app.chrome.GlassRefraction.Program dockGlassProgram() {
-            return mGlassEffects.dockProgram();
+        public boolean dockGlassRefracts() {
+            return mGlassEffects.refracts();
+        }
+
+        @Override
+        public void lightDockGlass(float x, float y, float intensity) {
+            mGlassEffects.touch(x, y, intensity);
+        }
+
+        @Override
+        public void unlightDockGlass() {
+            mGlassEffects.clearTouch();
         }
 
         @Override

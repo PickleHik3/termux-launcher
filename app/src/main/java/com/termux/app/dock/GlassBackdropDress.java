@@ -92,8 +92,8 @@ final class GlassBackdropDress {
             @Override public float dockCover() {
                 return mCover;
             }
-            @Override public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
-                DockSurface.applySlabGlass(program, mDock.keysCardSlabSpec(), slabShelf);
+            @Override public void slabSurface(@NonNull float[] out) {
+                DockSurface.slabSurface(mDock.keysCardSlabSpec(), slabShelf, out);
             }
             @Override public boolean keyLensActive() {
                 return false;

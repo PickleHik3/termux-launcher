@@ -231,24 +231,22 @@ final class DockSurface {
     }
 
     /**
-     * The dock's own glass on its program ({@link com.termux.app.dock.DockSurfaceSpec}): the soft
-     * rim band, the lower shelf where the slab floats (Docked, its lower edge is a seam at the
-     * screen's edge and has no shelf). The plain dock writes all of it off, which is the program
-     * as it always was.
+     * The dock's own glass ({@link com.termux.app.dock.DockSurfaceSpec}): the soft rim band, the
+     * lower shelf where the slab floats (Docked, its lower edge is a seam at the screen's edge and
+     * has no shelf). The plain dock gives none of it, which is the glass as it always was.
      */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    void applyDockSurfaceGlass(@NonNull com.termux.app.chrome.GlassRefraction.Program program) {
-        applySlabGlass(program, dockSlabSpec(), mDock.hostFloats());
+    void slabSurface(@NonNull float[] out) {
+        slabSurface(dockSlabSpec(), mDock.hostFloats(), out);
     }
 
     /**
-     * A slab on its program: the soft rim band, the shelf only where the slab floats
-     * ({@code floats}).
+     * A slab's own glass, as {@code GlassEffects.Host#slabSurface} takes it: the soft rim band,
+     * the shelf only where the slab floats ({@code floats}).
      */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    static void applySlabGlass(@NonNull com.termux.app.chrome.GlassRefraction.Program program,
-                               @NonNull com.termux.app.dock.DockSurfaceSpec spec, boolean floats) {
-        program.setDockSurface(spec.softRimDp, floats ? spec.shelf : 0f);
+    static void slabSurface(@NonNull com.termux.app.dock.DockSurfaceSpec spec, boolean floats,
+                            @NonNull float[] out) {
+        out[0] = spec.softRimDp;
+        out[1] = floats ? spec.shelf : 0f;
     }
 
     /**

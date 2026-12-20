@@ -355,9 +355,7 @@ public final class SharedFrameDrawable extends Drawable
      */
     private void syncRefraction() {
         mSource.storedBound();
-        GlassRefraction.Program program =
-            mPrograms.dress(mLook, mLookDensity, mShader, mPreviousShader);
-        if (program == null) return;
+        if (!mPrograms.dress(mLook, mLookDensity, mShader, mPreviousShader)) return;
         syncClarity();
         syncTouch();
         syncRimRect();

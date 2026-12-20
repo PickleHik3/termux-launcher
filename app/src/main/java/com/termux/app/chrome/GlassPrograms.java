@@ -2,7 +2,9 @@ package com.termux.app.chrome;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Shader;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,10 +45,9 @@ public final class GlassPrograms {
      *
      * @param look    the glass to draw, or null for the plain picture
      * @param density the screen's, which converts the look's dp
-     * @return the program the picture is drawn through, or null when it is drawn plain
+     * @return whether the picture is drawn through a program, false when it is drawn plain
      */
-    @Nullable
-    public GlassRefraction.Program dress(@Nullable GlassRefraction.Look look, float density,
+    public boolean dress(@Nullable GlassRefraction.Look look, float density,
                                          @Nullable BitmapShader shader,
                                          @Nullable BitmapShader previousShader) {
         if (look == null || shader == null || !GlassRefraction.available()) {
@@ -54,7 +55,7 @@ public final class GlassPrograms {
             mPrevious = null;
             mSpare = null;
             mPaint.setShader(shader);
-            return null;
+            return false;
         }
         GlassRefraction.Program program = mProgram;
         if (program == null || program.density() != density) {
@@ -65,14 +66,14 @@ public final class GlassPrograms {
             // The driver refused the program: the plain picture is the look this phone gets.
             mPrevious = null;
             mPaint.setShader(shader);
-            return null;
+            return false;
         }
         program.setLook(look);
         program.setInput(shader);
         program.applyTo(mPaint);
         if (previousShader == null || mPreviousPaint == null) {
             endCrossfade();
-            return program;
+            return true;
         }
         GlassRefraction.Program previous = mPrevious;
         if (previous == null || previous.density() != density) {
@@ -87,7 +88,7 @@ public final class GlassPrograms {
             previous.setInput(previousShader);
             previous.applyTo(mPreviousPaint);
         }
-        return program;
+        return true;
     }
 
     /** The crossfade is over: its program is kept as the spare for the next one. */
@@ -113,15 +114,79 @@ public final class GlassPrograms {
             clear.getHeight() / (float) Math.max(1, frame.getHeight()));
     }
 
+    /** Whether the picture is drawn through a program now, not plain. */
+    public boolean drawn() {
+        return mProgram != null;
+    }
+
+    /** Whether a crossfaded-from picture is drawn through a program of its own now. */
+    public boolean crossfading() {
+        return mPrevious != null;
+    }
+
+    /** The density the programs were made at; the screen's while none is. */
+    public float density(float screenDensity) {
+        return mProgram != null ? mProgram.density() : screenDensity;
+    }
+
+    /**
+     * The picture's shader was made anew (a live scene rebinding its frame): the program takes
+     * it. False while the picture is drawn plain, so the caller puts it on its paint itself.
+     */
+    public boolean rebind(@NonNull Shader input) {
+        if (mProgram == null) return false;
+        mProgram.setInput(input);
+        return true;
+    }
+
+    // ----- the slab: what the surface says about where and how it stands, on both programs.
+
+    /** The slab's pose: a turn or a scale changes the glass as it would change a real slab. */
+    public void pose(@NonNull GlassPose pose) {
+        if (mProgram != null) mProgram.setPose(pose);
+        if (mPrevious != null) mPrevious.setPose(pose);
+    }
+
+    /**
+     * Where the frame is aimed: {@code scaleOffset} (scale x, y, offset x, y) from the slab's
+     * pixels to the frame's, the frame's pixel size, and the rest of the page's transform
+     * ({@code local}).
+     */
+    public void aim(@NonNull float[] scaleOffset, float frameWidth, float frameHeight,
+                    @Nullable Matrix local) {
+        aim(mProgram, scaleOffset, frameWidth, frameHeight, local);
+        aim(mPrevious, scaleOffset, frameWidth, frameHeight, local);
+    }
+
+    private static void aim(@Nullable GlassRefraction.Program program, @NonNull float[] scaleOffset,
+                            float frameWidth, float frameHeight, @Nullable Matrix local) {
+        if (program == null) return;
+        program.setAim(scaleOffset[0], scaleOffset[1], scaleOffset[2], scaleOffset[3]);
+        program.setFrameSize(frameWidth, frameHeight);
+        program.setLocal(local);
+    }
+
+    /** The rounded rect the rim runs along, in the slab's pixels. */
+    public void rect(float left, float top, float right, float bottom, float cornerRadiusPx) {
+        if (mProgram != null) mProgram.setRect(left, top, right, bottom, cornerRadiusPx);
+        if (mPrevious != null) mPrevious.setRect(left, top, right, bottom, cornerRadiusPx);
+    }
+
+    /** The star-free ring and its smoothing, px, around the frame's corners. */
+    public void starless(float ringPx, float smoothPx) {
+        if (mProgram != null) mProgram.setStarless(ringPx, smoothPx);
+        if (mPrevious != null) mPrevious.setStarless(ringPx, smoothPx);
+    }
+
     /** The program the picture is drawn through, or null when it is drawn plain. */
     @Nullable
-    public GlassRefraction.Program program() {
+    GlassRefraction.Program program() {
         return mProgram;
     }
 
     /** The program the crossfaded-from picture is drawn through, or null when there is none. */
     @Nullable
-    public GlassRefraction.Program previous() {
+    GlassRefraction.Program previous() {
         return mPrevious;
     }
 }

@@ -16,7 +16,7 @@ import com.termux.shared.logger.Logger;
  * A pane slab drawn plain (no refraction program) under the Starfield's one sky: its wallpaper
  * frame through {@link StarfieldSky#starlight}, so the wallpaper's blurred stars are taken off the
  * frame alone and the slab's rim, tint, veil and grain, drawn after, keep all of theirs. The
- * refraction program does the same in its own pass ({@code GlassRefraction.Program#setStarless}).
+ * refraction program does the same in its own pass ({@code GlassPrograms#starless}).
  * One program per slab, built on first use; a shader that fails to build is not tried again and
  * the slab draws its frame as it is.
  */
