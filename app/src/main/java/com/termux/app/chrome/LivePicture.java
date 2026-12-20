@@ -936,8 +936,11 @@ public final class LivePicture implements GlassPicture {
         RenderNode ground = groundNode();
         Bitmap previous = mGroundPrevious;
         boolean fading = previous != null && !previous.isRecycled() && !mGroundFade.isFinished();
-        if (!fading && frame == mGroundFrame && mGroundGen == -1 && rectInRoot.equals(mGroundRect)
-            && mGroundFilter == mFilter && tint == mGroundTint && ground.hasDisplayList()) return;
+        // A fade that has landed is recorded once more with the frame alone, letting the one it
+        // eased from go (the recording holds it too).
+        if (!fading && previous == null && frame == mGroundFrame && mGroundGen == -1
+            && rectInRoot.equals(mGroundRect) && mGroundFilter == mFilter && tint == mGroundTint
+            && ground.hasDisplayList()) return;
         if (frame != mGroundFrame) {
             Bitmap from = mGroundFrame;
             if (crossfade && from != null && !from.isRecycled() && mGroundGen == -1
@@ -976,6 +979,12 @@ public final class LivePicture implements GlassPicture {
         }
         // The next frame records the fade further on; none once it has landed.
         if (fading) mSurface.postInvalidateOnAnimation();
+    }
+
+    /** The stored frame the ground was last recorded with; null for none or the scene's. */
+    @Nullable
+    Bitmap storedGroundFrame() {
+        return mGroundGen == -1 ? mGroundFrame : null;
     }
 
     /** The frame the ground eases from while {@link #mGroundFade} runs; null otherwise. */
