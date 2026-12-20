@@ -85,8 +85,10 @@ final class DeviceControlRoutes {
                 return "POST".equals(method);
             case "/v1/battery":
             case "/v1/motion-log":
+            case "/v1/motion-log/places":
                 return "GET".equals(method);
             case "/v1/motion-log/clear":
+            case "/v1/motion-log/go":
                 return "POST".equals(method);
             case "/v1/volume":
             case "/v1/wallpaper":
@@ -122,6 +124,9 @@ final class DeviceControlRoutes {
             case "/v1/motion-log/clear":
                 MotionLog.clear();
                 return ok();
+            case "/v1/motion-log/places":
+            case "/v1/motion-log/go":
+                return motionPlaces(path.endsWith("/go") ? arguments.optString("place", "") : null);
             case "/v1/look":
                 return look(context, arguments);
             case "/v1/layout":
@@ -269,6 +274,41 @@ final class DeviceControlRoutes {
     }
 
     // ---------------------------------------------------------------------------------- motion log
+
+    /**
+     * {@code launcherctl motion-log places} ({@code go} null) and {@code go PLACE}: the stack read
+     * or moved on the main thread, for the crossing harness. 503 with no launcher on screen.
+     */
+    @NonNull
+    static JSONObject motionPlaces(@Nullable String go) throws JSONException {
+        MotionLog.Places places = MotionLog.places();
+        if (places == null) return error(503, "unavailable", "The launcher is not running");
+        java.util.concurrent.atomic.AtomicReference<Object> result =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                result.set(go == null ? places.describe() : places.go(go));
+            } catch (Throwable t) {
+                result.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            if (!latch.await(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                return error(504, "timeout", "The main thread did not answer");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return error(503, "interrupted", "Interrupted");
+        }
+        Object answer = result.get();
+        if (answer instanceof Throwable) return error(500, "failed", String.valueOf(answer));
+        if (answer instanceof JSONObject) return ok().put("places", answer);
+        return Boolean.TRUE.equals(answer) ? ok().put("place", go)
+            : error(404, "no_place", "No such place: " + go);
+    }
 
     /** {@code {"ok":true,"enabled":bool,"count":N,"lines":[...]}}, oldest line first. */
     @NonNull

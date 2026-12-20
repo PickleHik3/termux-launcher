@@ -971,6 +971,10 @@ public final class WallpaperBlurCache implements CompositionSink {
         mGlideFrom[slot] = from;
         mGlideTo[slot] = bestKey;
         mGlideFrame[slot] = best;
+        if (MotionLog.enabled) {
+            MotionLog.log("glass-cache", "glide r=" + blurRadiusDp + " from=" + Long.toHexString(from)
+                + " to=" + Long.toHexString(bestKey) + " f=" + MotionLog.tag(best));
+        }
         return slot;
     }
 
@@ -1003,6 +1007,10 @@ public final class WallpaperBlurCache implements CompositionSink {
     private static final float GLIDE_ON_LINE_PX = 2f;
 
     private void dropGlide(int slot) {
+        if (MotionLog.enabled) {
+            MotionLog.log("glass-cache", "glide-end r=" + mGlideRadius[slot] + " f="
+                + MotionLog.tag(mGlideFrame[slot]) + " at=" + mGlideAt[slot]);
+        }
         int last = --mGlideCount;
         mGlideRadius[slot] = mGlideRadius[last];
         mGlideFrom[slot] = mGlideFrom[last];
@@ -1134,6 +1142,10 @@ public final class WallpaperBlurCache implements CompositionSink {
                 && composedKey(blurRadiusDp) != mWantKey) {
             Bitmap kept = byKey.get(mWantKey);
             if (kept != null) {
+                if (MotionLog.enabled) {
+                    MotionLog.log("glass-cache", "kept r=" + blurRadiusDp + " key="
+                        + Long.toHexString(mWantKey) + " f=" + MotionLog.tag(kept));
+                }
                 held = kept;
                 mComposedKeys.put(blurRadiusDp, mWantKey);
                 mCrossfadedRadii.add(blurRadiusDp);
@@ -1152,6 +1164,9 @@ public final class WallpaperBlurCache implements CompositionSink {
             }
             // Eased back to the photo, as a re-cut is eased in.
             mCrossfadedRadii.add(blurRadiusDp);
+        }
+        if (MotionLog.enabled && (answer & LayeredGlassFrame.DROP_COMPOSED) != 0) {
+            MotionLog.log("glass-cache", "photo r=" + blurRadiusDp + " f=" + MotionLog.tag(flat));
         }
         if ((answer & LayeredGlassFrame.RECUT) != 0) startRecut(blurRadiusDp, wallpaperFrame);
         return (answer & LayeredGlassFrame.SERVE_COMPOSED) != 0 ? held : flat;
@@ -1309,6 +1324,7 @@ public final class WallpaperBlurCache implements CompositionSink {
     public void holdComposition() {
         if (mCompositionHeld) return;
         mCompositionHeld = true;
+        if (MotionLog.enabled) MotionLog.log("glass-cache", "hold want=" + Long.toHexString(mWantKey));
         supersedeRecuts();
     }
 
@@ -1326,6 +1342,10 @@ public final class WallpaperBlurCache implements CompositionSink {
         boolean wasHeld = mCompositionHeld;
         mCompositionHeld = false;
         if (changed) supersedeRecuts();
+        if (MotionLog.enabled) {
+            MotionLog.log("glass-cache", "want key=" + Long.toHexString(key) + " changed=" + changed
+                + " wasHeld=" + wasHeld);
+        }
         mWantKey = key;
         mComposer = composer;
         if (!changed && !wasHeld) return;
@@ -1374,6 +1394,9 @@ public final class WallpaperBlurCache implements CompositionSink {
         final java.util.concurrent.atomic.AtomicInteger current = mComposedGeneration;
         capture.users++;
         mComposedPending.add(blurRadiusDp);
+        if (MotionLog.enabled) {
+            MotionLog.log("glass-cache", "recut r=" + blurRadiusDp + " key=" + Long.toHexString(key));
+        }
         if (mWorker == null || mMainThread == null) {
             Bitmap blurred = composeAndBake(capture, composer, key, blurRadiusDp, vibrancy,
                 frameTint, current, composedGeneration);
@@ -1408,6 +1431,10 @@ public final class WallpaperBlurCache implements CompositionSink {
             && generation == mGeneration && key == mWantKey;
         if (current) mComposedPending.remove(blurRadiusDp);
         if (current && blurred == null) mRecutFailed = true;
+        if (MotionLog.enabled) {
+            MotionLog.log("glass-cache", "landed r=" + blurRadiusDp + " key=" + Long.toHexString(key)
+                + " f=" + MotionLog.tag(blurred) + " filed=" + (blurred != null && current));
+        }
         if (blurred == null || !current) {
             // Never handed out: recycled, unless it is the capture itself, which settles below.
             if (blurred != null && blurred != capture.bitmap()) blurred.recycle();
@@ -1748,6 +1775,10 @@ public final class WallpaperBlurCache implements CompositionSink {
                        long managedLastModified, long managedLength) {
         if (blurredBitmap == capture.bitmap()) capture.handedOut = true;
         mByRadius.put(blurRadiusDp, blurredBitmap);
+        if (MotionLog.enabled) {
+            MotionLog.log("glass-cache", "frame r=" + blurRadiusDp + " f=" + MotionLog.tag(blurredBitmap)
+                + " " + blurredBitmap.getWidth() + "x" + blurredBitmap.getHeight());
+        }
         evictForBudget(blurRadiusDp, false);
         // A level stored while nobody is choosing is a settled change: what it replaced may go.
         if (!choosing() && mOnSettled != null) mOnSettled.run();

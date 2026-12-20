@@ -2122,6 +2122,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 LiveSceneFrame.noteBlurRadius(Math.round(picture.radiusPx()
                     / surface.getResources().getDisplayMetrics().density));
                 picture.followScene();
+                if (MotionLog.enabled) picture.traceGround("scene", null, null, 0f, false);
             } else {
                 android.graphics.Bitmap frame = mGroundSource == null ? null
                     : mGroundSource.storedFrame(picture.radiusPx(), mFrameRect);
@@ -2138,6 +2139,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     && ((frame != picture.storedGroundFrame()
                         && mGroundSource.crossfade(picture.radiusPx()))
                         || (glideLost && mGroundSource.eases()));
+                if (MotionLog.enabled) {
+                    picture.traceGround(groundReady ? "stored" : "stored-none", frame, mGroundGlide,
+                        mGroundGlideWeight, mGroundCrossfade);
+                }
             }
             // A ground strip lies under the pages. One colour over the whole window (Home's tint)
             // goes into the ground layer, so the pages may stay frozen above it; seams that travel,

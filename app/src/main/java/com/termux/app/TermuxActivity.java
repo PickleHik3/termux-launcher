@@ -12857,6 +12857,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        if (com.termux.app.chrome.MotionLog.places() instanceof MotionPlaces
+            && ((MotionPlaces) com.termux.app.chrome.MotionLog.places()).owner() == this) {
+            com.termux.app.chrome.MotionLog.setPlaces(null);
+        }
         // A window made after this one may already have taken the steps.
         com.termux.app.memory.MemoryBudget.of(this).dropSteps(mMemorySteps);
         com.termux.app.x11.GraphicsBenchmarkOnHome.detach();
@@ -36143,6 +36147,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), trmxStartIn());
         mTilingDesktop.setMarkSource(new TrmxMarks());
+        com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mShellWatch = newShellWatch();
         if (mIsVisible) mShellWatch.start();
         // The wallpaper drifts down with the stack (WallCanvas#stackPanPx).
@@ -41012,4 +41017,63 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyTarget.sync(settledWallPage(),
             mPaneController != null && mPaneController.focusedHomeFloat() != null, mExtraKeyModifiers);
     }
+
+    /**
+     * The stack as the test harness reads and moves it ({@code launcherctl motion-log places} and
+     * {@code go}): debugging only, main thread.
+     */
+    private final class MotionPlaces implements com.termux.app.chrome.MotionLog.Places {
+        @NonNull TermuxActivity owner() {
+            return TermuxActivity.this;
+        }
+
+        @NonNull @Override
+        public org.json.JSONObject describe() throws org.json.JSONException {
+            org.json.JSONObject out = new org.json.JSONObject();
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            out.put("homePages", mWidgetPaneController == null ? 1
+                : mWidgetPaneController.homePageCount());
+            if (desktop == null) return out.put("front", "none");
+            out.put("front", desktop.front().toString());
+            out.put("display", desktop.displayPlaceNumber());
+            org.json.JSONArray workspaces = new org.json.JSONArray();
+            for (int number = 1; number <= desktop.workspaceCount(); number++) {
+                org.json.JSONArray panes = new org.json.JSONArray();
+                for (com.termux.app.tiling.TilingPane pane : desktop.workspacePanes(number)) {
+                    panes.put(new org.json.JSONObject().put("id", pane.id())
+                        .put("kind", pane.kind().name().toLowerCase(java.util.Locale.ROOT))
+                        .put("app", pane.appId() == null ? "" : pane.appId())
+                        .put("name", pane.name() == null ? "" : pane.name()));
+                }
+                workspaces.put(new org.json.JSONObject().put("number", number).put("panes", panes));
+            }
+            return out.put("workspaces", workspaces);
+        }
+
+        @Override
+        public boolean go(@NonNull String place) {
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            if (desktop == null) return false;
+            String[] parts = place.trim().toLowerCase(java.util.Locale.ROOT).split(":", 2);
+            int number;
+            try {
+                number = parts.length == 2 ? Integer.parseInt(parts[1]) : -1;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            if (number < 1) return false;
+            if ("home".equals(parts[0])) {
+                if (!desktop.goTo(com.termux.app.tiling.Place.home(number - 1))) return false;
+                // Home already in front keeps the page it shows: turn to the one asked for, at once.
+                com.termux.app.wall.PaneWallController wall = mPaneWallController;
+                if (wall != null) wall.goToHomePageAt(number - 1, false);
+                return true;
+            }
+            if ("workspace".equals(parts[0])) {
+                return desktop.goTo(com.termux.app.tiling.Place.workspace(number));
+            }
+            return false;
+        }
+    }
+
 }
