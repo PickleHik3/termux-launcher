@@ -6,7 +6,7 @@ float cellHash(vec2 cell) {
     a+=dot(a,a.yzx+19.19);
     return fract(a.x*a.y+a.z);
 }
-float noise2(vec2 p) {
+float seaNoise(vec2 p) {
     vec2 i=floor(p), f=fract(p);
     f=f*f*(3.-2.*f);
     return mix(mix(cellHash(i),cellHash(i+vec2(1,0)),f.x),
@@ -75,7 +75,7 @@ void mainImage(out vec4 fragColor,in vec2 fragCoord){
     float px=1./iResolution.x;
     vec3 c=mix(vec3(.009,.023,.1),vec3(.013,.236,.354),smoothstep(-1.,1.43,p.y));
     float ray=(p.x+.5)/max(.12,1.92-p.y);
-    c+=vec3(.04,.16,.18)*noise2(vec2(ray*21.,.36*t))*(.7+.5*p.y);
+    c+=vec3(.04,.16,.18)*seaNoise(vec2(ray*21.,.36*t))*(.7+.5*p.y);
     vec3 life=vec3(0.);
     // A window into the sea: each slot holds one jelly at a depth. It rises
     // through the frame, leaves the top, and the slot returns from below as a
