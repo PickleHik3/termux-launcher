@@ -258,6 +258,15 @@ public interface TrmxLookStore {
 
     void setGrainStop(int stop);
 
+    /**
+     * The grain a glass at {@code blurDp} wears, in percent: the set Grain stop's, else
+     * {@code blurDp}'s own stop's.
+     */
+    default int grainPercent(int blurDp) {
+        return TrmxBlurStops.grainPercent(blurDp,
+            grainSet() ? grainStop() : TrmxBlurStops.GRAIN_FOLLOWS_BLUR);
+    }
+
     /** Grain follows Blur again. */
     void clearGrain();
 

@@ -454,7 +454,7 @@ public class TrmxGlassWearTest {
     /** ADR 0033: the bar's Live picture through the program wears one rim, the shader's. */
     @Test
     public void aRefractedPictureLeavesTheRimToTheProgram() {
-        GlassStack.Spec spec = SheetGlass.trmxSpec(24f, null, 12, 60, true);
+        GlassStack.Spec spec = SheetGlass.trmxSpec(24f, null, 12, 60, 3, true);
         GlassStack.Spec drawn = TrmxGlassWear.liveMaterialSpec(spec, true);
         assertFalse("the shader draws the rim: the material draws none", drawn.rim);
         GlassStack.Spec plain = TrmxGlassWear.liveMaterialSpec(spec, false);

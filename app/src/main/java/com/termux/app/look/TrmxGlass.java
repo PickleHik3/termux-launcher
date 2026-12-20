@@ -163,6 +163,8 @@ public final class TrmxGlass {
         public final int blurDp;
         /** The grain, percent: the Grain stop's, else the stop of the Blur worn. */
         public final int grainPercent;
+        /** The Grain stop set, or {@link TrmxBlurStops#GRAIN_FOLLOWS_BLUR}. */
+        public final int grainStop;
         /** The Tint colour's hue name ({@link TrmxLookStore#TINTS}), or null for Auto. */
         @Nullable public final String tintHue;
         /** How much of the accent the glass mixes in, percent. */
@@ -172,16 +174,25 @@ public final class TrmxGlass {
         /** The material's own rim: always on under Trmx. */
         public final boolean rim;
 
-        Worn(@NonNull Wearer wearer, int opacityPercent, int blurDp, int grainPercent,
+        Worn(@NonNull Wearer wearer, int opacityPercent, int blurDp, int grainStop,
              @Nullable String tintHue, int tintAmountPercent, int cornersDp, boolean rim) {
             this.wearer = wearer;
             this.opacityPercent = opacityPercent;
             this.blurDp = blurDp;
-            this.grainPercent = grainPercent;
+            this.grainStop = grainStop;
+            this.grainPercent = TrmxBlurStops.grainPercent(blurDp, grainStop);
             this.tintHue = tintHue;
             this.tintAmountPercent = tintAmountPercent;
             this.cornersDp = cornersDp;
             this.rim = rim;
+        }
+
+        /**
+         * The grain this glass wears where it is drawn at {@code blurDp} rather than its own Blur
+         * (a frame lifted to a floor): the Grain stop's, else that Blur's stop's.
+         */
+        public int grainAt(int blurDp) {
+            return TrmxBlurStops.grainPercent(blurDp, grainStop);
         }
 
         /**
@@ -283,7 +294,8 @@ public final class TrmxGlass {
         int blur = blurDp(wearer, look, opacity);
         String tint = look.tint();
         String hue = TrmxLookStore.tintAmountPercent(tint) == 0 ? null : tint;
-        return new Worn(wearer, opacity, blur, TrmxBlurStops.grainPercent(blur), hue,
+        return new Worn(wearer, opacity, blur,
+            look.grainSet() ? look.grainStop() : TrmxBlurStops.GRAIN_FOLLOWS_BLUR, hue,
             look.tintAmountPercent(), look.cornerRadiusDp(), true);
     }
 
@@ -305,8 +317,7 @@ public final class TrmxGlass {
         int blur = lifted == w.blurDp ? w.blurDp : TrmxBlurStops.snap(lifted);
         int opacity = lift(w.opacityPercent, SHEETS_OPACITY_FLOOR_PERCENT, floorShare);
         if (blur == w.blurDp && opacity == w.opacityPercent) return w;
-        int grain = blur == w.blurDp ? w.grainPercent : TrmxBlurStops.grainPercent(blur);
-        return new Worn(wearer, opacity, blur, grain, w.tintHue, w.tintAmountPercent, w.cornersDp,
+        return new Worn(wearer, opacity, blur, w.grainStop, w.tintHue, w.tintAmountPercent, w.cornersDp,
             w.rim);
     }
 }

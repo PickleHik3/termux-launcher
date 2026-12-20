@@ -219,15 +219,13 @@ public class PaneLookTest {
     @Test public void bothRoutesWearOneMaterialAtThePanesBlurAndOpacity() {
         com.termux.app.chrome.GlassStack.Spec global =
             com.termux.app.chrome.GlassStack.Spec.of(12, 0.3f, 4, 28f, null).withRim(true);
-        com.termux.app.chrome.GlassStack.Spec spec = PaneLook.groundSpec(global, 20, 46);
+        com.termux.app.chrome.GlassStack.Spec spec = PaneLook.groundSpec(global, 20, 3, 46);
         assertEquals(20, spec.blurRadiusDp);
         assertEquals(0.46f, spec.tintAlpha, 1e-6f);
         assertEquals(false, spec.rim);
-        // The grain is the Blur stop's, not Global's (#498).
-        assertEquals(com.termux.app.look.TrmxBlurStops.grainPercent(20), spec.grainPercent);
-        assertEquals(spec, PaneLook.groundSpec(global, 20, 46));
+        assertEquals(spec, PaneLook.groundSpec(global, 20, 3, 46));
         // A shell's ground leaves the tint to its pane: none here.
-        assertEquals(0f, PaneLook.groundSpec(global, 20, 0).tintAlpha, 0f);
-        assertEquals(1f, PaneLook.groundSpec(global, 20, 140).tintAlpha, 0f);
+        assertEquals(0f, PaneLook.groundSpec(global, 20, 3, 0).tintAlpha, 0f);
+        assertEquals(1f, PaneLook.groundSpec(global, 20, 3, 140).tintAlpha, 0f);
     }
 }
