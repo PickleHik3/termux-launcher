@@ -1952,6 +1952,31 @@ public final class GlassRefraction {
         }
 
         /**
+         * Compiles a program drawn as an effect over a view's own pixels ({@link #effect}): those
+         * pixels are the backdrop it bends, so they take the glass's colour as a stored frame
+         * does, and its aim is identity. Null where the driver refuses it.
+         */
+        @Nullable
+        public static Program overContent(float density) {
+            Program program = create(density);
+            if (program == null) return null;
+            program.setBackdropContent(true);
+            program.setAim(1f, 1f, 0f, 0f);
+            return program;
+        }
+
+        /**
+         * This program as a view's effect, bending the view's own pixels. Made afresh on each
+         * call: an effect copies the uniforms as they stand. Null for a recording program.
+         */
+        @Nullable
+        public android.graphics.RenderEffect effect() {
+            RuntimeShader shader = mShader;
+            return shader == null
+                ? null : android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content");
+        }
+
+        /**
          * A program that compiles nothing and writes every uniform to {@code uniforms}: what the
          * shader would be given, read on the JVM, where there is no {@code RuntimeShader}.
          */
@@ -1959,12 +1984,6 @@ public final class GlassRefraction {
         @NonNull
         static Program recording(float density, @NonNull GlassUniforms uniforms) {
             return new Program(density, null, uniforms);
-        }
-
-        /** The shader, for {@code RenderEffect.createRuntimeShaderEffect(shader, "content")}. */
-        @NonNull
-        public RuntimeShader shader() {
-            return java.util.Objects.requireNonNull(mShader, "a recording program draws nothing");
         }
 
         /**

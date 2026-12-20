@@ -598,20 +598,15 @@ public final class TrmxGlassWear {
 
     /** A refraction program for a Live picture, or null where none can run (below Android 13). */
     @Nullable
-    private static GlassRefraction.Program refraction(float density) {
+    static GlassRefraction.Program refraction(float density) {
         if (!GlassRefraction.available() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return null;
         }
         try {
             // At the pass's scale: the look's dp become the smaller node's px.
-            GlassRefraction.Program program = GlassRefraction.Program.create(
-                density / REFRACTION_SCALE);
-            if (program == null) return null;
-            // The picture is the backdrop alone: it takes the glass's colour, as the dock's does.
-            program.setBackdropContent(true);
-            // The node's own pixels are the content: the aim is identity.
-            program.setAim(1f, 1f, 0f, 0f);
-            return program;
+            // The node's own pixels are the content: the picture, which takes the glass's colour
+            // as the dock's does.
+            return GlassRefraction.Program.overContent(density / REFRACTION_SCALE);
         } catch (Throwable t) {
             return null;
         }
@@ -692,8 +687,7 @@ public final class TrmxGlassWear {
             mProgram.setLook(mLook);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
-            mNode.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(
-                mProgram.shader(), "content"));
+            mNode.setRenderEffect(mProgram.effect());
         }
 
         @Override
