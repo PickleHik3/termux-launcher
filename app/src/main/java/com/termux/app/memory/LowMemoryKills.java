@@ -19,7 +19,7 @@ public final class LowMemoryKills {
 
     /**
      * The longest a span the runtime never closed is taken to last when no runtime exit is on
-     * record (Android keeps only a short history): an idle model is unloaded well within it.
+     * record (Android keeps only a short history) and the runtime is not running now.
      */
     static final long OPEN_SPAN_MAX_MS = 12L * 60L * 60L * 1000L;
 
@@ -60,11 +60,23 @@ public final class LowMemoryKills {
     public static long newestCounted(@NonNull List<Exit> exits, @NonNull String mainProcess,
                                      @NonNull String runtimeProcess,
                                      @NonNull List<Resident> residents, long knownMs) {
+        return newestCounted(exits, mainProcess, runtimeProcess, residents, knownMs, false);
+    }
+
+    /**
+     * {@link #newestCounted(List, String, String, List, long)}, knowing whether the runtime process
+     * is {@code runtimeRunning} now: then a span it never closed is still open, however old (a
+     * model kept loaded with idle unload off writes nothing more).
+     */
+    public static long newestCounted(@NonNull List<Exit> exits, @NonNull String mainProcess,
+                                     @NonNull String runtimeProcess,
+                                     @NonNull List<Resident> residents, long knownMs,
+                                     boolean runtimeRunning) {
         long newest = Math.max(0L, knownMs);
         for (Exit exit : exits) {
             if (exit.reason != REASON_LOW_MEMORY || !mainProcess.equals(exit.processName)) continue;
             if (exit.timestampMs <= newest) continue;
-            if (modelResidentAt(exit.timestampMs, exits, runtimeProcess, residents)) continue;
+            if (modelResidentAt(exit.timestampMs, exits, runtimeProcess, residents, runtimeRunning)) continue;
             newest = exit.timestampMs;
         }
         return newest;
@@ -77,12 +89,17 @@ public final class LowMemoryKills {
 
     private static boolean modelResidentAt(long atMs, @NonNull List<Exit> exits,
                                            @NonNull String runtimeProcess,
-                                           @NonNull List<Resident> residents) {
+                                           @NonNull List<Resident> residents,
+                                           boolean runtimeRunning) {
         for (Resident resident : residents) {
             if (resident.sinceMs > atMs) continue;
             long until = resident.untilMs >= 0L ? resident.untilMs
                 : runtimeExitAfter(resident.sinceMs, exits, runtimeProcess);
-            if (until < 0L) until = resident.sinceMs + OPEN_SPAN_MAX_MS;
+            if (until < 0L) {
+                // Never closed, and no exit since: open while the runtime still runs.
+                if (runtimeRunning) return true;
+                until = resident.sinceMs + OPEN_SPAN_MAX_MS;
+            }
             if (until >= atMs) return true;
         }
         return false;

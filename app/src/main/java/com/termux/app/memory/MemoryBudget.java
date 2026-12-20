@@ -169,13 +169,30 @@ public final class MemoryBudget {
         for (long[] span : TaiResidentLog.read(context)) {
             residents.add(new LowMemoryKills.Resident(span[0], span[1]));
         }
-        long newest = LowMemoryKills.newestCounted(exits(context), main, main + ":tai_runtime",
-            residents, known);
+        String runtime = main + ":tai_runtime";
+        long newest = LowMemoryKills.newestCounted(exits(context), main, runtime, residents, known,
+            isRunning(context, runtime));
         if (newest != known) {
             prefs.edit().putLong(KEY_COUNTED_KILL_MS, newest).apply();
             Logger.logInfo(LOG_TAG, "low-memory kill of the launcher at " + newest + " counted");
         }
         return newest;
+    }
+
+    /** Whether this app's process {@code processName} is running now; false when it cannot be told. */
+    private static boolean isRunning(@NonNull Context context, @NonNull String processName) {
+        ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am == null) return false;
+        try {
+            List<ActivityManager.RunningAppProcessInfo> running = am.getRunningAppProcesses();
+            if (running == null) return false;
+            for (ActivityManager.RunningAppProcessInfo info : running) {
+                if (processName.equals(info.processName)) return true;
+            }
+        } catch (RuntimeException ignored) {
+            // Unknown: the span's own end decides.
+        }
+        return false;
     }
 
     @NonNull

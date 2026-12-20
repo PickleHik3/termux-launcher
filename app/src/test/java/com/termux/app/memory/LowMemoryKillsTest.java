@@ -55,6 +55,9 @@ public class LowMemoryKillsTest {
         long late = 100 + LowMemoryKills.OPEN_SPAN_MAX_MS + 1;
         assertEquals("but not forever: Android forgets old exits",
             late, counted(Collections.singletonList(exit(MAIN, LOW_MEMORY, late)), open));
+        assertEquals("unless the runtime still runs, holding a model kept loaded",
+            0, LowMemoryKills.newestCounted(Collections.singletonList(exit(MAIN, LOW_MEMORY, late)),
+                MAIN, RUNTIME, open, 0L, true));
     }
 
     @Test
