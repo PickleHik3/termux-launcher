@@ -99,7 +99,16 @@ final class WallpaperGpuBlur {
                 if (software == null) throw new GpuBlurException("could not copy the frame to software");
                 return software;
             }
-            Bitmap sample = sampleOf(renderer, frame);
+            Bitmap sample;
+            try {
+                sample = sampleOf(renderer, frame);
+            } catch (GpuBlurException | RuntimeException noSample) {
+                // The frame itself came off the GPU: hand it out in software, as a frame whose
+                // twin could not be made, and keep the GPU route for the next bake.
+                Bitmap software = frame.copy(Bitmap.Config.ARGB_8888, true);
+                if (software == null) throw new GpuBlurException("could not copy the frame to software");
+                return software;
+            }
             if (sample == null) return null;
             HardwareFrame.register(frame, sample);
             handedOut = true;
