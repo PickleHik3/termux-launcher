@@ -23892,7 +23892,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 // A photo, a video or a shader's picture is out at a pick or framing step: edit
                 // mode and its picker wait for the answer.
-                if (com.termux.app.editmode.EditModeCarry.staysThroughStop(reason, mEditSettingsTrip)) return;
+                // So does a widget's consent, setup or settings screen opened behind the subject.
+                boolean screenOut = mEditSettingsTrip
+                    || (mDepthWidgets != null && mDepthWidgets.apps().awaitingScreen());
+                if (com.termux.app.editmode.EditModeCarry.staysThroughStop(reason, screenOut)) return;
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
                     && com.termux.app.chrome.wallpaper.WallpaperCard.staysThroughStop(
                         mWallpaperCard != null && mWallpaperCard.page() != null,

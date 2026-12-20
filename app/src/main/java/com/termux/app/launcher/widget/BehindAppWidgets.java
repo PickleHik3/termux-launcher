@@ -135,7 +135,10 @@ public final class BehindAppWidgets {
     /** True for this host's request codes; then the result is taken here. */
     @MainThread
     public boolean handleActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        if (requestCode == REQUEST_RECONFIGURE) return true;
+        if (requestCode == REQUEST_RECONFIGURE) {
+            mReconfiguring = false;
+            return true;
+        }
         if (requestCode != REQUEST_BIND && requestCode != REQUEST_CONFIGURE) return false;
         if (mPendingDone == null) return true;
         int returned = data == null ? -1 : data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
@@ -201,6 +204,17 @@ public final class BehindAppWidgets {
         mPendingDone = null;
     }
 
+    /** True while the app's settings screen, opened from here, is out. */
+    private boolean mReconfiguring;
+
+    /**
+     * True while a system or app screen this host opened is out (the bind's consent, the widget's
+     * setup or its settings): edit mode waits through the launcher's stop for its answer.
+     */
+    public boolean awaitingScreen() {
+        return mPendingDone != null || mReconfiguring;
+    }
+
     /** Whether {@code appWidgetId}'s provider offers its settings again once placed. */
     public boolean canReconfigure(int appWidgetId) {
         AppWidgetProviderInfo info = infoOf(appWidgetId);
@@ -214,8 +228,10 @@ public final class BehindAppWidgets {
     public void reconfigure(int appWidgetId) {
         if (!canReconfigure(appWidgetId)) return;
         try {
+            mReconfiguring = true;
             mHost.startAppWidgetConfigureActivityForResult(mActivity, appWidgetId, 0, REQUEST_RECONFIGURE, null);
         } catch (RuntimeException failed) {
+            mReconfiguring = false;
             Logger.logStackTraceWithMessage(LOG_TAG, "Opening the widget's settings failed", failed);
         }
     }
