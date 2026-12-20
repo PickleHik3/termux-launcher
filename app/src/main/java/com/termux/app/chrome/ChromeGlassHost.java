@@ -167,7 +167,7 @@ public final class ChromeGlassHost {
         boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
         int fillPercent = worn.fillWithoutLivePercent(covers, frame != null || sceneOnly);
         GlassStack.Spec spec = TrmxGlassSpecs.surface(radiusPx, mSurfaces.fancierGlassLook(),
-            blurDp, fillPercent, worn.tintAmountPercent, worn.rim);
+            blurDp, fillPercent, worn.grainAt(blurDp), worn.tintAmountPercent, worn.rim);
         // The Docked Dock stands flush on the bottom edge across the screen: only its top edge, the
         // sheet's, is rimmed, so the card reads as one sheet with the keyboard under it.
         if (bar && mSurfaces.controlBarFlushOnBottom()) {

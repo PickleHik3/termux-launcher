@@ -52,14 +52,16 @@ public final class SheetGlass {
     /**
      * Trmx's glass spec for a surface (the activity's {@code trmxGlass}): the material at the
      * surface's {@code blurDp} and {@code opacityPercent} (a sheet's already floored,
-     * {@link com.termux.app.look.Wearer#SHEET}), the material rim the Trmx look says ({@code TrmxGlass.Worn.rim}), cut to its own outline. The grain is the
-     * Blur stop's ({@link com.termux.app.look.TrmxBlurStops}): it moves with Blur.
+     * {@link com.termux.app.look.Wearer#SHEET}), the material rim the Trmx look says ({@code TrmxGlass.Worn.rim}), cut to its own outline, and
+     * {@code grainPercent} of grain ({@code TrmxGlass.Worn#grainAt}: the Grain stop's, else it
+     * moves with Blur).
      */
     @NonNull
     public static GlassStack.Spec trmxSpec(float radiusPx, @Nullable GlassRefraction.Look fancier,
-                                           int blurDp, int opacityPercent, boolean rim) {
+                                           int blurDp, int opacityPercent, int grainPercent,
+                                           boolean rim) {
         return GlassStack.Spec.of(blurDp, opacityPercent / 100f, 0, radiusPx, fancier)
-            .withGrain(com.termux.app.look.TrmxBlurStops.grainPercent(blurDp))
+            .withGrain(grainPercent)
             .withRim(rim).withOwnOutline(true);
     }
 

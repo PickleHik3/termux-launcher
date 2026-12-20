@@ -35993,8 +35993,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent,
                                                                 boolean bent) {
+        com.termux.app.look.TrmxGlass.Worn windows = trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(radiusPx, mFancierGlassLook, bent, blurDp,
-            tintPercent, trmxLooks().wear(com.termux.app.look.Wearer.TILED_WINDOW).tintAmountPercent);
+            windows.grainAt(Math.max(0, blurDp)), tintPercent, windows.tintAmountPercent);
     }
 
     /** The glass factory a pane wears on either route: the chrome's in Trmx's Tint colour. */
