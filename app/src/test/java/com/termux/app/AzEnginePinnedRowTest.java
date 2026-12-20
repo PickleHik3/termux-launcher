@@ -72,6 +72,8 @@ public class AzEnginePinnedRowTest {
     private LauncherAzGestureFxView labelOverlay;
     private FakeRow row;
     private AzEngine engine;
+    /** Where a finger on the letters lands, down the screen. */
+    private float lettersY = HEIGHT - LETTERS_HEIGHT / 2f;
 
     @Before
     public void setUp() {
@@ -144,10 +146,24 @@ public class AzEnginePinnedRowTest {
         assertTrue("the pins never came back", row.shown.isEmpty());
     }
 
+    @Test
+    public void aRowThatGaveItsPinsBackIsFilledAgainByTheSameLetter() {
+        down(LETTER);
+        touch(MotionEvent.ACTION_UP, letterX(LETTER), HEIGHT - LETTERS_HEIGHT / 2f);
+        // A tap on one of the kept apps: the row puts its pins back by itself.
+        row.shown.clear();
+        // Back a second later, past a double tap's window.
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
+
+        down(LETTER);
+
+        assertEquals("the same letter left the row on its pins", APPS_PER_LETTER, row.shown.size());
+    }
+
     // ------------------------------------------------------------------------------ fixture
 
     private void down(char letter) {
-        touch(MotionEvent.ACTION_DOWN, letterX(letter), HEIGHT - LETTERS_HEIGHT / 2f);
+        touch(MotionEvent.ACTION_DOWN, letterX(letter), lettersY);
     }
 
     private float letterX(char letter) {
@@ -177,9 +193,10 @@ public class AzEnginePinnedRowTest {
     /** A row of {@link #capacity()} even slots across {@link #ROW}. */
     private static final class FakeRow implements AzPinnedRow {
         final List<LauncherAppEntry> shown = new ArrayList<>();
+        final RectF rect = new RectF(ROW);
 
         @Override public boolean boundsOnScreen(@NonNull RectF out) {
-            out.set(ROW);
+            out.set(rect);
             return true;
         }
 
@@ -192,17 +209,21 @@ public class AzEnginePinnedRowTest {
             shown.addAll(apps);
         }
 
+        @Override public boolean holdsApps() {
+            return !shown.isEmpty();
+        }
+
         @Override public int slotAt(float x, float y, @NonNull RectF iconOut) {
-            if (!ROW.contains(x, y)) return -1;
-            int slot = (int) ((x - ROW.left) / (ROW.width() / capacity()));
+            if (!rect.contains(x, y)) return -1;
+            int slot = (int) ((x - rect.left) / (rect.width() / capacity()));
             if (slot >= shown.size()) return -1;
             iconOut.set(slotRect(slot));
             return slot;
         }
 
         RectF slotRect(int slot) {
-            float w = ROW.width() / capacity();
-            return new RectF(ROW.left + slot * w, ROW.top, ROW.left + (slot + 1) * w, ROW.bottom);
+            float w = rect.width() / capacity();
+            return new RectF(rect.left + slot * w, rect.top, rect.left + (slot + 1) * w, rect.bottom);
         }
     }
 

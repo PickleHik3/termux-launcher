@@ -13932,7 +13932,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         com.termux.app.launcher.data.LauncherAppDataProvider provider =
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
-        return new com.termux.app.controlbar.ControlBarView.PinnedApp(provider.icons().artwork(entry),
+        // A copy: the deck sets bounds on its tiles' icons, so it never shares the store's.
+        android.graphics.drawable.Drawable art = provider.icons().artwork(entry);
+        android.graphics.drawable.Drawable.ConstantState state = art == null ? null : art.getConstantState();
+        return new com.termux.app.controlbar.ControlBarView.PinnedApp(
+            state != null ? state.newDrawable(getResources()) : art,
             entry.label != null ? entry.label : "", entry.appRef.packageName, entry);
     }
 

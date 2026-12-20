@@ -2544,6 +2544,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public int slotAt(float screenX, float screenY, @NonNull android.graphics.RectF iconOut) {
                 return mAzMatches == null ? -1 : mView.deckSlotAt(screenX, screenY, iconOut);
             }
+
+            @Override public boolean holdsApps() {
+                return mAzMatches != null;
+            }
         };
 
     /** Whether the bar in front has an apps area to show the terminal's app search matches in. */

@@ -125,6 +125,11 @@ public final class AzEngine {
     private char mAzPinnedSyncedLetter = '\0';
     private int mAzPinnedSyncedPage = -1;
     private final Runnable mAzPinnedRowKeepEnd = this::clearAzPinnedRow;
+    /**
+     * Whether the Pinned apps row stands past the letters, towards the edge they are on (the A-Z
+     * row ordered above the apps): the finger then slides that way to reach it.
+     */
+    private boolean mAzPinnedRowOutward;
     /** The fan's state: the letter held, its ranked matches, the page showing, the focus. */
     @Nullable private com.termux.app.launcher.az.AzStripMatches mAzMatches;
     /** What a letter's scrub reports to; the activity wires it to the row it uses. */
@@ -324,7 +329,26 @@ public final class AzEngine {
         AzPinnedRow row = mHost.pinnedRow();
         mAzPinnedRow = row != null && row.boundsOnScreen(mAzPinnedRowRawBounds) ? row : null;
         if (mAzPinnedRow == null) mAzPinnedRowRawBounds.setEmpty();
+        mAzPinnedRowOutward = false;
+        if (mAzPinnedRow != null) {
+            populateAzRowRawBounds();
+            if (!mAzRowRawBounds.isEmpty()) {
+                AzBarFrame frame = azBarFrame();
+                AzScrubGesture.Bounds track = frame.toCanonical(toAzBounds(mAzPinnedRowRawBounds));
+                AzScrubGesture.Bounds letters = frame.toCanonical(toAzBounds(mAzRowRawBounds));
+                // The canonical frame has the bar along the bottom: a track lower than the letters
+                // is past them, towards the edge.
+                mAzPinnedRowOutward = track.top + track.bottom > letters.top + letters.bottom;
+            }
+        }
+        if (row() != null) row().setPreviewTrackOutward(mAzPinnedRowOutward);
         if (mAzPinnedRowShowing != null && mAzPinnedRowShowing != mAzPinnedRow) clearAzPinnedRow();
+        // A row that gave its pins back by itself holds nothing of the last scrub's any more.
+        if (mAzPinnedRowShowing != null && !mAzPinnedRowShowing.holdsApps()) {
+            mAzPinnedRowShowing = null;
+            mAzPinnedSyncedLetter = '\0';
+            mAzPinnedSyncedPage = -1;
+        }
     }
 
     /**
@@ -340,7 +364,8 @@ public final class AzEngine {
         char normalized = Character.toUpperCase(letter);
         int page = azMatches().pageIndex();
         // A touch sample per frame mostly lands on the letter the last one did: no hand-over then.
-        if (mAzPinnedRowShowing == row && normalized == mAzPinnedSyncedLetter
+        // The row may have given its pins back on its own since; then it is filled again.
+        if (mAzPinnedRowShowing == row && row.holdsApps() && normalized == mAzPinnedSyncedLetter
             && page == mAzPinnedSyncedPage) {
             return;
         }
@@ -373,7 +398,8 @@ public final class AzEngine {
         AzPinnedRow row = mAzPinnedRow;
         List<com.termux.app.launcher.model.LauncherAppEntry> visible = azMatches().visible();
         RectF icon = new RectF();
-        int slot = row == null || mAzPinnedRowShowing != row ? -1 : row.slotAt(screenX, screenY, icon);
+        int slot = row == null || mAzPinnedRowShowing != row || !row.holdsApps()
+            ? -1 : row.slotAt(screenX, screenY, icon);
         com.termux.app.launcher.model.LauncherAppEntry entry =
             slot >= 0 && slot < visible.size() ? visible.get(slot) : null;
         boolean paged = azMatches().pageCount() > 1;
@@ -559,8 +585,9 @@ public final class AzEngine {
                 mAzPinnedRow != null ? mAzPinnedRowRawBounds : mAzStripRawBounds)),
             AzScrubGesture.Bounds.EMPTY,
             mActivity.getResources().getDisplayMetrics().density,
-            // The strip grows away from the bar, and the row the letters ride stands over them.
-            AzScrubGesture.FAN_SIGN);
+            // The strip grows away from the bar; the row the letters ride is on whichever side the
+            // layout put it.
+            mAzPinnedRow != null && mAzPinnedRowOutward ? -AzScrubGesture.FAN_SIGN : AzScrubGesture.FAN_SIGN);
     }
     /**
      * The room the floating strip is allowed to take, in screen coordinates like the bar it is
@@ -704,8 +731,8 @@ public final class AzEngine {
      * above an apps row which is not there.
      */
     private void applyAzFxRowBounds() {
-        // The strip always floats away from the bar.
-        boolean outward = false;
+        // The strip always floats away from the bar; the Pinned apps row may stand past the letters.
+        boolean outward = mAzPinnedRow != null && mAzPinnedRowOutward;
         if (underlay() != null) {
             underlay().setRowBounds(mAppsRowRawBounds);
             underlay().setPreviewTrackOutward(outward);
@@ -912,7 +939,9 @@ public final class AzEngine {
         if (clearPreview) clearAzPinnedRow();
         mAzPinnedRow = null;
         mAzPinnedRowRawBounds.setEmpty();
+        mAzPinnedRowOutward = false;
         if (row() != null) {
+            row().setPreviewTrackOutward(false);
             row().setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
             row().setLockedInlineLetter(null);
             // The row owns the letter tick again; nothing is holding it now.

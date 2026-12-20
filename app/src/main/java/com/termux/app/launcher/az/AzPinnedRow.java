@@ -31,6 +31,12 @@ public interface AzPinnedRow {
     void show(@NonNull List<LauncherAppEntry> apps);
 
     /**
+     * Whether the apps {@link #show} last put up still stand: the row can give its pins back on its
+     * own (a tap on one of them, another place in front, the terminal's app search taking it).
+     */
+    boolean holdsApps();
+
+    /**
      * The slot of the shown apps under the screen point, its icon's rectangle on screen in
      * {@code iconOut}; -1 when the point is on none.
      */
