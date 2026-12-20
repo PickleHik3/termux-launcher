@@ -904,7 +904,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         // Every widget wears the Look's corner, glass or not.
         if (source != null) takeCorner(source);
         com.termux.app.chrome.WidgetInkSource ink = inkSource(source);
-        boolean onWallpaper = com.termux.app.terminal.PaneGlass.isActive(source);
+        // Behind a depth photo's subject the widget stands on the photo itself, with no page to say so.
+        boolean onWallpaper = behindSubject || com.termux.app.terminal.PaneGlass.isActive(source);
         boolean bare = false;
         if (asksBare()) {
             BuiltinWidgetGlass.SystemAsks asks = BuiltinWidgetGlass.SystemAsks.current(getContext());
