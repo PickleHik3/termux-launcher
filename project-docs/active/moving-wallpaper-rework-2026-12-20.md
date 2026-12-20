@@ -109,6 +109,12 @@ off.
 
 ### 5. Bundled scenes
 
+**The bundled three** (developer, 2026-12-20): **Sea Lanterns** in its window form (jellies rise
+through the frame and leave it), **Glass Ring** (over the user's photo; adapted from the AGSL
+Shader Playground, MIT, so it gets a `THIRD_PARTY_NOTICES.md` entry), and today's **Starfield**.
+None of the three changes with the light Look: the deep sea, space and a photo have no daytime.
+Every other scene goes to the gallery.
+
 - **Layout.** `assets/shaders/scenes/<slug>/image.glsl` + `scene.json`:
   `{"name", "tagline", "keepMovingDefault", "quality", "rate"}`. A top-level `index.json` gives the
   order.
@@ -154,7 +160,11 @@ One format serves the bundled set, the gallery, import and export.
   host built into the app, only while the page is open, and shows posters through a bounded cache.
   Offline, the row says so in one line. Tapping a poster opens the import preview.
 - **A Get link on the gallery site.** It opens the launcher's import preview for that scene; without
-  the launcher it downloads the `.tlscene`. How the link reaches the app is open question 4.
+  the launcher it downloads the `.tlscene`. It is a verified `https` link (Android App Links) under
+  `https://picklehik3.github.io/scenes/`: the site's root carries `/.well-known/assetlinks.json`
+  listing every edition's package with its release signing certificate. Debug and staging builds
+  sign with other keys, so on them the link falls back to the download; the `.tlscene` file path
+  still works there.
 - **A `.tlscene` file** opened or shared into the app. `FileViewReceiverActivity` and
   `FileShareReceiverActivity` already receive files for Termux; a `.tlscene` goes to the import
   preview instead.
@@ -169,7 +179,8 @@ It appears in the mockup of §6.
 
 ### 5d. The gallery site
 
-- Its own repository, published with GitHub Pages: one folder per scene (`scenes/<slug>/image.glsl`
+- The developer's user site, `PickleHik3/PickleHik3.github.io` (to be created; it has to be the
+  user site so `/.well-known/` sits at the domain root), with the gallery under `/scenes/`: one folder per scene (`scenes/<slug>/image.glsl`
   + `scene.json`).
 - CI renders each scene's clip and poster with the same headless renderer used for the candidates
   page (no GPU needed), packs each `.tlscene`, and writes `index.json`:
@@ -255,14 +266,9 @@ Each wave is merged alone after review.
 1. **Existing installs.** Today every saved shader moves while visible. After the update, should
    saved shaders rest too (Keep moving off), or keep moving until the user turns the switch off?
    My recommendation: rest. The battery win is the point, and pre-release users get a Notes line.
-2. **The candidates page.** Which three to five ship in the app, which go to the gallery, and what
-   to polish in each.
+2. **The gallery's first scenes.** A second round of candidates, briefed on natural motion after the
+   first round's motion was judged unnatural (2026-12-20).
 3. **"The wallpaper itself" on Workspaces.** On Home it is empty space. On a Workspace the
    wallpaper shows only around windows and panes. Does a touch there count?
-4. **The Get link.** Two ways for a link on the site to open the launcher:
-   - a `terl://` link with a download fallback, which works with any host; or
-   - a verified `https` link, which needs a small verification file at the root of the site's
-     domain (a custom domain, or the `PickleHik3.github.io` site) listing every edition's package.
-   Which domain will the gallery live on?
-5. **Outside scenes.** Should the gallery accept scenes from users by pull request, or only the
+4. **Outside scenes.** Should the gallery accept scenes from users by pull request, or only the
    developer's own picks?
