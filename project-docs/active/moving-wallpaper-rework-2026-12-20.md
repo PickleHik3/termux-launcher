@@ -179,8 +179,9 @@ It appears in the mockup of §6.
 
 ### 5d. The gallery site
 
-- The developer's user site, `PickleHik3/PickleHik3.github.io` (to be created; it has to be the
-  user site so `/.well-known/` sits at the domain root), with the gallery under `/scenes/`: one folder per scene (`scenes/<slug>/image.glsl`
+- The developer's user site, `PickleHik3/PickleHik3.github.io` (created 2026-12-20 with a
+  placeholder `/scenes/` page, an empty `scenes/index.json` and `.nojekyll`; it is the user site so
+  `/.well-known/` sits at the domain root), with the gallery under `/scenes/`: one folder per scene (`scenes/<slug>/image.glsl`
   + `scene.json`).
 - CI renders each scene's clip and poster with the same headless renderer used for the candidates
   page (no GPU needed), packs each `.tlscene`, and writes `index.json`:
