@@ -3883,6 +3883,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         updateTerminalGlassFrost();
     }
 
+    /**
+     * {@link #applyTerminalSurfaceAppearance}'s border step ran {@link #updateTerminalGlassFrost};
+     * while it holds, the bar strip's top-pane frost sync, a few steps later in the same pass and
+     * against nothing changed in between (the gutter glass the frost lays itself, the strip's
+     * colour), does not run it a second time: it cost every Dock step between windows 4 to 9 ms
+     * (pong 2026-12-20).
+     */
+    private boolean mSurfacePassFrosted;
+    private boolean mFrostCoveredByPass;
+
     private void applyTerminalSurfaceAppearance() {
         if (mPreferences == null) {
             return;
@@ -3936,6 +3946,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Trace.beginSection("Surface.groundStrip");
             refreshGroundStrip();
             Trace.endSection();
+            mSurfacePassFrosted = false;
             Trace.beginSection("Surface.border");
             applyTerminalBorderAppearance();
             Trace.endSection();
@@ -3958,7 +3969,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyTerminalStatusBarSurfaceColor(showSurface, terminalSurfaceColor);
             Trace.endSection();
             Trace.beginSection("Surface.barInsets");
-            applyTerminalWindowBarBackdropInsets();
+            mFrostCoveredByPass = mSurfacePassFrosted;
+            try {
+                applyTerminalWindowBarBackdropInsets();
+            } finally {
+                mFrostCoveredByPass = false;
+            }
             Trace.endSection();
             Trace.beginSection("Surface.keyboard");
             redressKeyboardForStyle();
@@ -5196,6 +5212,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * rather than in a per-surface bitmap.
      */
     private void updateTerminalGlassFrost() {
+        if (mFrostCoveredByPass) return;
+        mSurfacePassFrosted = true;
         // Whether the slabs refract is decided before the style is read: a knob the editor just
         // turned, or the switch flipped in Settings, has to land on this very pass.
         Trace.beginSection("Frost.terminal.backdrop");
@@ -5216,20 +5234,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyFrameGutterGlass(gutterBody, frameGlassShows(isTerminalPaneGlassActive()));
         Trace.endSection();
         // The open drawer's section switch wears the card's own glass and frame.
+        Trace.beginSection("Frost.terminal.drawer");
         if (mSheets.appDrawerControllerIfBuilt() != null)
             mSheets.appDrawerControllerIfBuilt().onGlassChanged();
+        Trace.endSection();
         // The key's page bar, opened while its raised blur was baking, wears the frame that landed.
         if (mPageBar != null) mPageBar.onGlassFramesMoved();
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
+        Trace.beginSection("Frost.terminal.storedWear");
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().refreshStored();
+        Trace.endSection();
         // So does the bare window's glass the screen around it wears.
+        Trace.beginSection("Frost.terminal.bareGlass");
         if (mGroundStrip != null && mGroundStrip.getVisibility() == View.VISIBLE && mBareFade == null)
             dressBareGlass(mGroundStrip);
+        Trace.endSection();
         // The wallpaper under the bar may read anew (a new picture, its frame landed): its ink too.
+        Trace.beginSection("Frost.terminal.reink");
         if (mControlBar != null) {
             mControlBar.reink();
             syncAzJoinedRowInk();
         }
+        Trace.endSection();
         if (mPaneController == null) return;
         com.termux.app.terminal.PaneSurfaceStyle style = paneSurfaceStyle();
         // This runs behind every chrome apply, several times a page change, and the style is a
