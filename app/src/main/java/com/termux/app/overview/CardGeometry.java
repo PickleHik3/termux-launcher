@@ -203,6 +203,15 @@ public final class CardGeometry {
      * zero when either has no size.
      */
     static void pictureSource(int pictureW, int pictureH, float cardW, float cardH, @NonNull int[] out) {
+        pictureSource(pictureW, pictureH, cardW, cardH, false, out);
+    }
+
+    /**
+     * As {@link #pictureSource(int, int, float, float, int[])}, kept to the picture's top when
+     * {@code fromTop}: a terminal's text starts on its top line, so a new one's middle is empty.
+     */
+    static void pictureSource(int pictureW, int pictureH, float cardW, float cardH, boolean fromTop,
+                              @NonNull int[] out) {
         if (pictureW <= 0 || pictureH <= 0 || cardW <= 0f || cardH <= 0f) {
             out[0] = out[1] = out[2] = out[3] = 0;
             return;
@@ -214,7 +223,7 @@ public final class CardGeometry {
         if (picture > card) w = Math.max(1, Math.round(pictureH * card));
         else h = Math.max(1, Math.round(pictureW / card));
         out[0] = (pictureW - w) / 2;
-        out[1] = (pictureH - h) / 2;
+        out[1] = fromTop ? 0 : (pictureH - h) / 2;
         out[2] = out[0] + w;
         out[3] = out[1] + h;
     }
