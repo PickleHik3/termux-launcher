@@ -2,7 +2,7 @@
 <!-- asked: how do i change my wallpaper | i cant find where to pick a new background | change wallpaper -->
 
 This page covers choosing a wallpaper, framing it, parallax, video and shader wallpapers, and Depth
-effects (a clock behind the subject of a photo). The wallpaper is changed on edit mode's
+effects (a widget behind the subject of a photo). The wallpaper is changed on edit mode's
 **Wallpaper** card: hold an empty spot on Home and tap **Wallpaper**, or select Wallpaper in
 [edit mode](Edit_Mode.md).
 
@@ -46,9 +46,9 @@ side the picture does not reach past does not move that way. Only a wallpaper se
 launcher moves.
 
 ## Depth effects
-<!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock -->
+<!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock | put a widget behind the subject -->
 
-**Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a clock
+**Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a widget
 between them, and the subject in front. It works on any photo you set through the launcher.
 
 Everything is on the Depth effects card:
@@ -57,18 +57,21 @@ Everything is on the Depth effects card:
   so floating specks and sparks stay behind. Open this to change it: what stands behind dims, and
   a tap on the picture puts a thing in front or takes it out. **Undo** takes back one tap,
   **Start over** goes back to the main subject, and **Done** (or Back) closes it.
-- **Clock** puts the clock between the background and the subject; its switch turns it on or off,
-  and tapping the row opens its look: the face (eight to choose from), the colour and the date
-  under the time.
-- **The clock itself**: drag it anywhere on the picture (it lands on the middle when you let go
+- **Behind the subject** puts one widget between the background and the subject: one of the
+  launcher's own, such as the Clock, or one from another app. With none there, it opens the list
+  of widgets to pick one. With one there, it opens the widget's card: **Widget settings**,
+  **Replace** and **Remove**. A widget from another app may show that app's own setup first.
+- **The widget itself**: drag it anywhere on the picture (it lands on the middle when you let go
   near it). Pull the bracket at its corner, or pinch it with two fingers, to make it bigger or
-  smaller. It is part of the wallpaper, not a widget, and takes no touches outside edit mode.
-- **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the clock
+  smaller. Behind the subject it is part of the wallpaper: it shows what the widget shows (the
+  launcher's own without their glass card) and takes no touches outside edit mode.
+- **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the widget
   less and the background least, all the same way. **Strength** sets how far. Off by default.
 - **Lock screen** puts the layered picture on the lock screen too.
 
-The clock, Tilt and Lock screen stay as you set them when you make Depth effects for another
-photo. Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the
+The widget, Tilt and Lock screen stay as you set them when you make Depth effects for another
+photo. A clock set up behind the subject before this choice of widgets is now the Clock widget,
+with the same face, date line, size and place. Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the
 layers you made, with your taps, without making them again.
 
 ## Moving photos

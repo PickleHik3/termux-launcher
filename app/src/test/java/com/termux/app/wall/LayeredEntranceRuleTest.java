@@ -84,8 +84,8 @@ public class LayeredEntranceRuleTest {
     public void theEntranceStartsPartedAndDroppedWithTheClockHidden() {
         float[] start = new float[LayeredPhotoLayers.OUT_SIZE];
         LayeredPhotoLayers.answerInto(0f, PageKind.HOME, 0f, 0f, 0f, true, 1080, 2400, start);
-        assertEquals(0f, start[LayeredPhotoLayers.OUT_CLOCK_ALPHA], 0f);
-        assertTrue(start[LayeredPhotoLayers.OUT_CLOCK_Y] != 0f);
+        assertEquals(0f, start[LayeredPhotoLayers.OUT_BEHIND_ALPHA], 0f);
+        assertTrue(start[LayeredPhotoLayers.OUT_BEHIND_Y] != 0f);
         assertTrue(start[LayeredPhotoLayers.OUT_SUBJECT_X] != start[LayeredPhotoLayers.OUT_BACKGROUND_X]);
     }
 }

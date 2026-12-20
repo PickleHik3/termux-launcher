@@ -262,7 +262,7 @@ public final class BuiltinWidgetStyle {
     }
 
     /**
-     * {@code src} standing on a photo (the Layered photo's wallpaper clock): every ink role is
+     * {@code src} standing on a photo (the Dock's clock over the wallpaper): every ink role is
      * {@code ink} and every surface role {@code ground}, dark when the ink is the light side.
      */
     private BuiltinWidgetStyle(@NonNull BuiltinWidgetStyle src, @ColorInt int ink,

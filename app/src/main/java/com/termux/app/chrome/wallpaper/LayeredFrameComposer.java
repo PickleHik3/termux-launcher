@@ -6,9 +6,12 @@ import android.graphics.Canvas;
 import android.graphics.ComposeShader;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Picture;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
+
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,25 +22,22 @@ import com.termux.app.wall.LayeredGlassFrame;
 /**
  * Draws a Layered photo's layers, parted as a {@link LayeredGlassFrame} key says, onto a capture
  * of the photo: the picture glass's shared frame is re-cut from on a page where they part (ticket
- * 473), and, while the wallpaper clock is on, on every page once a minute (ticket 471). The same
- * draws the wallpaper's own view makes ({@code WallpaperBackdropView#drawLayers}), made once, off
- * the main thread: the background (the photo with the patch over the subject's place) at its
- * offset, the wallpaper clock at the background's, then the subject (the photo through the mask)
- * at its own. With no subject (an empty mask) the clock is drawn on top.
+ * 473), and, while a widget stands behind the subject, on every page at most once a minute (ADR
+ * 0064). The same draws the wallpaper's own view makes ({@code WallpaperBackdropView#drawLayers}),
+ * made once, off the main thread: the background (the photo with the patch over the subject's
+ * place) at its offset, the widget's picture at the background's, then the subject (the photo
+ * through the mask) at its own. With no subject (an empty mask) the widget is drawn on top.
  */
 public final class LayeredFrameComposer {
 
     private LayeredFrameComposer() {}
 
-    /**
-     * {@link #compose(Bitmap, Rect, LayeredPhotoPictures, WallpaperClockArt, long)} without a
-     * clock.
-     */
+    /** {@link #compose(Bitmap, Rect, LayeredPhotoPictures, Picture, RectF, long)} with nothing behind. */
     @WorkerThread
     @Nullable
     public static Bitmap compose(@NonNull Bitmap frame, @NonNull Rect frameRect,
                                  @NonNull LayeredPhotoPictures pictures, long key) {
-        return compose(frame, frameRect, pictures, null, key);
+        return compose(frame, frameRect, pictures, null, null, key);
     }
 
     /**
@@ -47,16 +47,20 @@ public final class LayeredFrameComposer {
      * read, and glass keeps the frame it has.
      *
      * @param pictures the subject's pictures, or null when the mask is empty
-     * @param clock    the wallpaper clock, configured, timed and boxed in {@code frame}'s pixels;
-     *                 null without one
+     * @param behind    the widget behind the subject's picture, or null with nothing there; one
+     *                  that only a hardware canvas can draw is left out
+     * @param behindBox where it stands, in {@code frame}'s pixels
      */
     @WorkerThread
     @Nullable
     public static Bitmap compose(@NonNull Bitmap frame, @NonNull Rect frameRect,
                                  @Nullable LayeredPhotoPictures pictures,
-                                 @Nullable WallpaperClockArt clock, long key) {
+                                 @Nullable Picture behind, @Nullable RectF behindBox, long key) {
         if (key == LayeredGlassFrame.FLAT || !frame.isMutable()) return null;
-        if (pictures == null && clock == null) return null;
+        if (behind != null && (behindBox == null || behindBox.isEmpty() || !BehindLayer.softwareDrawable(behind))) {
+            behind = null;
+        }
+        if (pictures == null && behind == null) return null;
         int width = frame.getWidth();
         int height = frame.getHeight();
         Rect bounds = null;
@@ -109,8 +113,8 @@ public final class LayeredFrameComposer {
             int save = canvas.save();
             canvas.translate(-backgroundX, backgroundY);
             if (pictures != null) canvas.drawBitmap(patch, null, pictures.subjectBounds, paint);
-            // The clock rides with the background: the layer policy's clock offset at rest.
-            if (clock != null) clock.draw(canvas);
+            // The widget rides with the background: the layer policy's offset for it at rest.
+            if (behind != null) drawBehind(canvas, behind, behindBox);
             canvas.restoreToCount(save);
 
             if (pictures != null) {
@@ -137,6 +141,14 @@ public final class LayeredFrameComposer {
             }
             if (subject != null) subject.recycle();
             if (!done && out != null && out != frame) out.recycle();
+        }
+    }
+
+    private static void drawBehind(@NonNull Canvas canvas, @NonNull Picture behind, @NonNull RectF box) {
+        try {
+            canvas.drawPicture(behind, box);
+        } catch (RuntimeException failed) {
+            // A picture this canvas cannot draw: the frame goes without the widget.
         }
     }
 

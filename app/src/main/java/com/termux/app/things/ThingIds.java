@@ -15,7 +15,8 @@ public final class ThingIds {
 
     public static final String WALLPAPER = "wallpaper";
     public static final String DEPTH = "depth";
-    public static final String CLOCK = "clock";
+    /** The widget behind a Layered photo's subject (ADR 0064). */
+    public static final String BEHIND = "behind";
     public static final String HOME = "home";
     public static final String WORKSPACE = "workspace";
     public static final String GLOBAL = "global";

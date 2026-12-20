@@ -19,8 +19,8 @@ import java.time.ZonedDateTime;
  * Draws one clock face into a box of any size on any canvas: the station dial
  * ({@link StationDial}), the Libron numerals, the Flip's glass tiles ({@link ClockTiles}), or one
  * of the bar's other five through the shared {@link ClockFaceRenderer}. It is the one drawing seam
- * of the Clock widget's faces: {@link ClockFaceView} hosts it on a Home page, and the Layered
- * photo's wallpaper clock draws through it too, so the two cannot drift. Not a view: it needs no
+ * of the Clock widget's faces: {@link ClockFaceView} hosts it on a Home page, and the Dock's clock
+ * draws through it too, so the two cannot drift. Not a view: it needs no
  * window, only a context for its fonts and sizes.
  *
  * <p>It only draws: its host hands it the time (on the minute, or on the second while Seconds is
@@ -116,7 +116,7 @@ public final class ClockFaceDrawer {
 
     /**
      * What the face is and how it reads; {@code oneByOne} sets the 1×1's dial and centring (the
-     * wallpaper clock is centred the same way). {@code lazy} changes every digit in place.
+     * Dock's clock is centred the same way). {@code lazy} changes every digit in place.
      */
     public void configure(@NonNull ClockFace face, boolean medium, boolean seconds, boolean is24,
                           boolean oneByOne, boolean lazy, @NonNull ZonedDateTime now) {
@@ -161,7 +161,7 @@ public final class ClockFaceDrawer {
 
     /**
      * How far a bar face may grow to fill its box, as a scale of the bar's; set before
-     * {@link #configure}. A wallpaper clock's box is far larger than any card
+     * {@link #configure}. A clock behind a depth photo's subject is far larger than any card
      * ({@link ClockFaceRenderer#WALLPAPER_FIT_MAX_SCALE}).
      */
     public void setFitCeiling(float ceiling) { this.fitCeiling = ceiling; }

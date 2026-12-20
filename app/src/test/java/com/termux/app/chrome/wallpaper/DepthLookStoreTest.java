@@ -2,6 +2,7 @@ package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -67,10 +68,12 @@ public class DepthLookStoreTest {
 
         DepthLook look = DepthLookStore.seeded(mRoot, mPrefs);
 
-        assertEquals("slab", look.clock.face);
-        assertEquals(0.5f, look.clock.size, 1e-6f);
-        assertEquals(0.6f, look.clock.height, 1e-6f);
-        assertTrue(look.clock.date);
+        // The photo's clock moves to the Clock widget, as wide and where it stood, with its date line.
+        assertEquals("clock", look.behind.builtinKind);
+        assertEquals("slab", look.behind.settings.get("face"));
+        assertEquals("on", look.behind.settings.get("show_date"));
+        assertEquals(0.65f, look.behind.width, 1e-6f);
+        assertEquals(0.6f, look.behind.height, 1e-6f);
         assertTrue(look.tilt);
         assertEquals(0.7f, look.strength, 1e-6f);
         assertFalse(look.lock);
@@ -85,16 +88,40 @@ public class DepthLookStoreTest {
 
         DepthLook look = DepthLookStore.seeded(mRoot, mPrefs);
 
-        assertFalse("no clock then: off", look.clock.on);
+        assertNull("no clock then: nothing behind", look.behind);
         assertTrue("no lock key then: on", look.lock);
         assertEquals(DepthLook.DEFAULT_STRENGTH, look.strength, 1e-6f);
+    }
+
+    @Test
+    public void aLookStoredWithTheWallpaperClockStandsTheClockWidgetInItsPlace() {
+        mPrefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_DEPTH_LOOK, "{\"tilt\":true,\"strength\":0.5,"
+            + "\"lock\":false,\"clock\":{\"on\":true,\"face\":\"lcd\",\"size\":1,\"across\":0.3,"
+            + "\"height\":0.7,\"colour\":-1,\"date\":false}}").commit();
+
+        DepthLook look = DepthLookStore.read(mPrefs);
+
+        assertEquals("clock", look.behind.builtinKind);
+        assertEquals("lcd", look.behind.settings.get("face"));
+        assertEquals("off", look.behind.settings.get("show_date"));
+        assertEquals(0.3f, look.behind.across, 1e-6f);
+        assertEquals(0.7f, look.behind.height, 1e-6f);
+        assertEquals("as wide as the clock stood", 0.95f, look.behind.width, 1e-6f);
+        assertTrue(look.tilt);
+
+        mPrefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_DEPTH_LOOK,
+            "{\"tilt\":false,\"clock\":{\"on\":false,\"face\":\"lcd\"}}").commit();
+        assertNull("a clock switched off stands nothing", DepthLookStore.read(mPrefs).behind);
+
+        assertTrue(DepthLookStore.write(mPrefs, look.withBehind(null)));
+        assertNull("nothing behind stays nothing, never the first Clock", DepthLookStore.read(mPrefs).behind);
     }
 
     @Test
     public void nothingMadeSeedsTheFirstLookAndAStoredLookIsNeverSeededOver() throws IOException {
         assertEquals(DepthLook.FIRST, DepthLookStore.seeded(mRoot, mPrefs));
 
-        DepthLook mine = DepthLook.FIRST.withClock(WallpaperClock.FIRST.withFace("slab")).withTilt(true);
+        DepthLook mine = DepthLook.FIRST.withBehind(null).withTilt(true);
         assertTrue(DepthLookStore.write(mPrefs, mine));
         made("lact", oldChoices(1L, ",\"clock\":{\"on\":true,\"face\":\"lcd\"}"), 1_000L);
         mPrefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "lact").commit();

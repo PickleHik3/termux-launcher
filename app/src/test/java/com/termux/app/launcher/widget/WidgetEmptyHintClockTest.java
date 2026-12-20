@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config;
 import static org.junit.Assert.assertEquals;
 
 /**
- * A Home showing the wallpaper clock is not empty: with every widget removed and the clock kept,
+ * A Home with a widget behind the subject is not empty: with every widget removed and the clock kept,
  * the empty page's text was drawn under the clock (Discord #general, 2026-12-16). The only text
  * left on an empty page is the notice that the device has no widgets.
  */
@@ -24,7 +24,7 @@ import static org.junit.Assert.assertEquals;
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class WidgetEmptyHintClockTest {
 
-    @Test public void theWallpaperClockOnHomeHidesTheHint() {
+    @Test public void aWidgetBehindTheSubjectHidesTheHint() {
         WidgetPaneView pane = emptyPane();
         pane.setEmptyHintCover(cover(true));
         layout(pane);
@@ -42,7 +42,7 @@ public class WidgetEmptyHintClockTest {
         WidgetPaneView pane = emptyPane();
         boolean[] clock = {true};
         pane.setEmptyHintCover(new Cover() {
-            @Override public boolean wallpaperClockUp() { return clock[0]; }
+            @Override public boolean behindWidgetUp() { return clock[0]; }
         });
         layout(pane);
         View hint = pane.findViewById(R.id.widget_empty_message);
@@ -64,11 +64,11 @@ public class WidgetEmptyHintClockTest {
 
     private static WidgetPaneView.HintCover cover(boolean clockUp) {
         return new Cover() {
-            @Override public boolean wallpaperClockUp() { return clockUp; }
+            @Override public boolean behindWidgetUp() { return clockUp; }
         };
     }
 
-    /** Nothing over Home but, when asked, the wallpaper clock. */
+    /** Nothing over Home but, when asked, a widget behind the subject. */
     private abstract static class Cover implements WidgetPaneView.HintCover {
         @Override public boolean drawerUp() { return false; }
         @Override public boolean paletteUp() { return false; }

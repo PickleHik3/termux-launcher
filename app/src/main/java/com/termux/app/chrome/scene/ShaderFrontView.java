@@ -9,7 +9,8 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
-import android.text.format.DateFormat;
+import android.graphics.RectF;
+import android.graphics.Picture;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -21,9 +22,9 @@ import com.termux.app.chrome.wallpaper.DepthLookStore;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictureStore;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
 import com.termux.app.chrome.wallpaper.SubjectEdges;
-import com.termux.app.chrome.wallpaper.WallpaperClockArt;
-import com.termux.app.chrome.wallpaper.WallpaperClockScene;
-import com.termux.app.wall.WallpaperClockPolicy;
+import com.termux.app.chrome.wallpaper.BehindLayer;
+import com.termux.app.chrome.wallpaper.BehindScene;
+import com.termux.app.wall.BehindBox;
 
 import java.io.File;
 import java.util.concurrent.ExecutorService;
@@ -31,15 +32,15 @@ import java.util.concurrent.Executors;
 
 /**
  * What the launcher draws over a shader whose photo came from a Layered photo (ticket 476): the
- * wallpaper clock, then the subject (the photo through its mask) in front of it, so the clock sits
- * behind the subject as in the Layered photo. It is a plain view directly above the shader's
- * surface, so nothing is read back from the GL output and nothing is drawn offscreen per frame:
- * the front is one bitmap made once on a worker, and the view redraws only on the clock's minute,
- * which ticks only while the window is visible.
+ * widget behind the subject (ADR 0064), then the subject (the photo through its mask) in front of
+ * it, as in the Layered photo. It is a plain view directly above the shader's surface, so nothing
+ * is read back from the GL output and nothing is drawn offscreen per frame: the front is one bitmap
+ * made once on a worker, and the view redraws only when the widget's picture changes, which it
+ * does at most once a second and only while the window is visible ({@link BehindLayer}).
  *
  * <p>The front is the photo at the home view ({@code tlPhotoHome}'s rectangle), so it registers
  * with a shader that draws the photo there and not with one that moves or distorts it. A photo
- * with no subject (or one that cannot be drawn) gets the clock alone, on top.</p>
+ * with no subject (or one that cannot be drawn) gets the widget alone, on top.</p>
  */
 final class ShaderFrontView extends View {
 
@@ -54,15 +55,16 @@ final class ShaderFrontView extends View {
     @Nullable private final float[] mPhotoHome;
     @NonNull private final java.util.function.BooleanSupplier mFollowsPan;
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    @NonNull private final float[] mBoxes = new float[WallpaperClockPolicy.OUT_SIZE];
-    @NonNull private final Runnable mMinute = this::onMinute;
+    @NonNull private final float[] mBox = new float[BehindBox.BOX_SIZE];
+    @NonNull private final RectF mBehindBox = new RectF();
+    /** Asks the launcher's stage for the widget; null without one (nothing behind is drawn). */
+    @Nullable private final BehindLayer mStage;
+    @Nullable private final BehindLayer.Client mClient;
+    @NonNull private final BehindLayer.Listener mPictureListener = this::invalidate;
 
     @Nullable private Bitmap mFront;
     @NonNull private final Rect mFrontRect = new Rect();
-    @Nullable private WallpaperClockScene mClock;
-    @Nullable private WallpaperClockArt mArt;
-    private boolean mIs24 = true;
-    private boolean mTickPosted;
+    @Nullable private BehindScene mBehind;
     private float mPanPx;
     private float mPanDownPx;
     /** The size the pictures were asked for; a different size asks again. */
@@ -71,8 +73,10 @@ final class ShaderFrontView extends View {
     private boolean mDestroyed;
 
     ShaderFrontView(@NonNull Context context, @NonNull String layeredId, @Nullable float[] photoHome,
-                    @NonNull java.util.function.BooleanSupplier followsPan) {
+                    @NonNull java.util.function.BooleanSupplier followsPan, @Nullable BehindLayer stage) {
         super(context);
+        mStage = stage;
+        mClient = stage == null ? null : stage.client();
         mId = layeredId;
         mDir = LayeredStore.dir(context, layeredId);
         mPhotoHome = photoHome == null ? null : photoHome.clone();
@@ -97,18 +101,20 @@ final class ShaderFrontView extends View {
     }
 
     private boolean hasContent() {
-        return mFront != null || mClock != null;
+        return mFront != null || mBehind != null;
     }
 
-    /** Lets go of the picture and the tick for good. */
+    /** Lets go of the picture and the widget for good. */
     void destroy() {
         mDestroyed = true;
         mGeneration++;
-        removeCallbacks(mMinute);
-        mTickPosted = false;
+        if (mStage != null) {
+            mStage.removeListener(mPictureListener);
+            if (mClient != null) mStage.drop(mClient);
+        }
         Bitmap front = mFront;
         mFront = null;
-        mClock = null;
+        mBehind = null;
         if (front != null) front.recycle();
     }
 
@@ -137,82 +143,47 @@ final class ShaderFrontView extends View {
         mFront = made.front;
         if (made.front != null) mFrontRect.set(made.frontRect);
         if (old != null) old.recycle();
-        mClock = made.clock;
-        if (made.clock != null) {
-            if (mArt == null) mArt = new WallpaperClockArt(getContext());
-            mIs24 = DateFormat.is24HourFormat(getContext());
-            mArt.configure(made.clock.clock, made.clock.ink, made.clock.ground, mIs24);
-            made.clock.boxesInto(0f, 0f, (float) w / made.clock.frameWidth,
-                (float) h / made.clock.frameHeight, mBoxes);
-            mArt.setBoxes(mBoxes);
-            mArt.setTime(System.currentTimeMillis());
+        mBehind = made.behind;
+        mBehindBox.setEmpty();
+        if (made.behind != null && made.behind.frameWidth > 0 && made.behind.frameHeight > 0) {
+            made.behind.boxInto(0f, 0f, (float) w / made.behind.frameWidth,
+                (float) h / made.behind.frameHeight, mBox);
+            mBehindBox.set(mBox[BehindBox.LEFT], mBox[BehindBox.TOP], mBox[BehindBox.RIGHT], mBox[BehindBox.BOTTOM]);
         }
-        syncTick();
+        if (mClient != null) {
+            if (made.behind == null || mBehindBox.isEmpty()) {
+                mClient.hide();
+            } else {
+                mClient.show(made.behind.widget, Math.round(mBehindBox.width()), Math.round(mBehindBox.height()));
+            }
+        }
         invalidate();
-    }
-
-    // ---- The clock's minute ----
-
-    @Override
-    protected void onWindowVisibilityChanged(int visibility) {
-        super.onWindowVisibilityChanged(visibility);
-        if (visibility == VISIBLE) onMinute();
-        else syncTick();
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        syncTick();
+        if (mStage != null && !mDestroyed) mStage.addListener(mPictureListener);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        removeCallbacks(mMinute);
-        mTickPosted = false;
+        if (mStage != null) mStage.removeListener(mPictureListener);
     }
 
-    /** True while the minute tick should run: a clock to move, and the window in front. */
-    private boolean wantsTick() {
-        return mClock != null && mArt != null && !mDestroyed && isAttachedToWindow()
-            && getWindowVisibility() == VISIBLE;
-    }
-
-    private void syncTick() {
-        boolean want = wantsTick();
-        if (want == mTickPosted) return;
-        mTickPosted = want;
-        if (want) {
-            postDelayed(mMinute, WallpaperClockPolicy.msToNextMinute(System.currentTimeMillis()));
-        } else {
-            removeCallbacks(mMinute);
-        }
-    }
-
-    private void onMinute() {
-        removeCallbacks(mMinute);
-        mTickPosted = false;
-        WallpaperClockArt art = mArt;
-        if (art == null || !wantsTick()) return;
-        boolean is24 = DateFormat.is24HourFormat(getContext());
-        WallpaperClockScene clock = mClock;
-        boolean changed = clock != null && art.configure(clock.clock, clock.ink, clock.ground, is24);
-        changed |= art.setTime(System.currentTimeMillis());
-        mIs24 = is24;
-        if (changed) invalidate();
-        syncTick();
-    }
-
-    // ---- Drawing: the clock, then the subject in front of it ----
+    // ---- Drawing: the widget, then the subject in front of it ----
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         boolean pans = (mPanPx != 0f || mPanDownPx != 0f) && mFollowsPan.getAsBoolean();
         int save = canvas.save();
         if (pans) canvas.translate(-mPanPx, -mPanDownPx);
-        WallpaperClockArt art = mArt;
-        if (mClock != null && art != null) art.draw(canvas);
+        Picture picture = mClient == null || mBehind == null ? null : mClient.picture();
+        if (picture != null && !mBehindBox.isEmpty()
+            && com.termux.app.chrome.wallpaper.BehindLayer.drawsOn(canvas, picture)) {
+            canvas.drawPicture(picture, mBehindBox);
+        }
         Bitmap front = mFront;
         if (front != null && !front.isRecycled()) {
             canvas.drawBitmap(front, mFrontRect.left, mFrontRect.top, mPaint);
@@ -222,15 +193,15 @@ final class ShaderFrontView extends View {
 
     // ---- Making the pictures, on the worker ----
 
-    /** What the worker made: the front and where it goes, and the clock. Either may be null. */
+    /** What the worker made: the front and where it goes, and where the widget behind stands. Either may be null. */
     private static final class Made {
         @Nullable Bitmap front;
         @NonNull final Rect frontRect = new Rect();
-        @Nullable WallpaperClockScene clock;
+        @Nullable BehindScene behind;
     }
 
     /**
-     * The front (the photo through the mask, over the subject's bounds only) and the clock of the
+     * The front (the photo through the mask, over the subject's bounds only) and the widget behind of the
      * Layered photo in {@code dir}, for a {@code w x h} screen showing {@code photoHome}.
      */
     @WorkerThread
@@ -249,11 +220,12 @@ final class ShaderFrontView extends View {
         ShaderFrontPlan.homeInPhotoInto(photoHome, pw, ph, w, h, part);
         LayeredPhotoPictures.Placement placement = new LayeredPhotoPictures.Placement(w, h, pw, ph, pw,
             ph, null, part);
-        made.clock = WallpaperClockScene.load(dir, placement, DepthLookStore.seeded(context).clock);
+        com.termux.app.chrome.wallpaper.BehindWidget widget = DepthLookStore.seeded(context).behind;
+        made.behind = widget == null ? null : BehindScene.of(widget, placement);
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
-        // No clock: nothing is drawn over the shader, so a shader that moves its photo is left alone.
-        // A mask that covers too little to be a front: the clock is drawn on top.
-        if (made.clock == null || choices == null || choices.empty) return made;
+        // Nothing behind: nothing is drawn over the shader, so a shader that moves its photo is left
+        // alone. A mask that covers too little to be a front: the widget is drawn on top.
+        if (made.behind == null || choices == null || choices.empty) return made;
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load(id, dir, placement,
             LayeredPhotoPictureStore.BUDGET_BYTES);
         LayeredPhotoPictures pictures = load.pictures;

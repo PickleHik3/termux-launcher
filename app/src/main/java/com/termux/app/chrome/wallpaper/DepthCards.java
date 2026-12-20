@@ -2,14 +2,12 @@ package com.termux.app.chrome.wallpaper;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -23,16 +21,16 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
 import com.termux.ai.LayeredStore;
-import com.termux.app.launcher.widget.builtin.ClockFace;
 import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
 
 /**
- * The cards of Depth effects ({@link Depth}: Choose front, Clock, Tilt and its strength, Set lock
- * screen) and of the wallpaper clock ({@link Clock}: Face, Colour, Date under the time; its size
- * and place are set on the clock itself, by its corner or a pinch). Every control of Depth effects
- * stands on its card: none opens a page of its own but the clock's look. Each control is one change
+ * The cards of Depth effects ({@link Depth}: Choose front, Behind the subject, Tilt and its
+ * strength, Set lock screen) and of the widget behind the subject ({@link Behind}: its settings,
+ * Replace, Remove; its size and place are set on the widget itself, by its corner or a pinch).
+ * Every control of Depth effects stands on its card: none opens a page of its own but a widget's
+ * settings. Each control is one change
  * of {@link DepthEffects}' draft; a slider previews while it moves and is one step when it is let
  * go. Edit mode dresses the card; it only fills itself.
  */
@@ -42,10 +40,6 @@ final class DepthCards {
 
     /** The sliders' resolution. */
     static final int SLIDER_MAX = 1000;
-
-    /** The clock's own colours after "from the photo": white, near black, yellow, pink, blue, green. */
-    static final int[] CLOCK_COLOURS = {0xFFFFFFFF, 0xFF111111, 0xFFFFE082, 0xFFF8BBD0, 0xFFB3E5FC,
-        0xFFC5E1A5};
 
     /** Depth effects' card. */
     static final class Depth implements ThingCard {
@@ -66,7 +60,8 @@ final class DepthCards {
         @Nullable private Button mStageButton;
         @Nullable private LinearLayout mControls;
         @Nullable private TextView mHint;
-        @Nullable private CompoundButton mClock;
+        /** What stands behind the subject, named in its row. */
+        @Nullable private TextView mBehind;
         @Nullable private CompoundButton mTilt;
         @Nullable private View mStrengthRow;
         @Nullable private SeekBar mStrength;
@@ -97,14 +92,14 @@ final class DepthCards {
             mFrontDoor.setOnClickListener(v -> mOwner.chooseFront());
             controls.addView(frontNote(context), matchWrap());
             controls.addView(chooseFront(context), matchWrap());
-            // "Clock ›" opens the clock's look; its switch turns the clock on or off.
-            mClock = mOwner.rows().doorWithSwitch(context, controls, R.string.layered_photo_clock,
-                v -> mOwner.openClock());
-            mClock.setOnCheckedChangeListener((b, on) -> {
-                DepthDraft.Values now = mOwner.values();
-                if (mSetting || now == null) return;
-                mOwner.change(now.withClock(now.look.clock.withOn(on)));
-            });
+            // "Behind the subject  <its name> ›": the widget's card, or the Add sheet's widgets with none.
+            LinearLayout behind = (LinearLayout) mOwner.rows().door(context, controls, R.string.depth_effects_behind);
+            behind.setOnClickListener(v -> mOwner.openBehind());
+            mBehind = mOwner.rows().note(context);
+            mBehind.setMaxLines(1);
+            mBehind.setEllipsize(TextUtils.TruncateAt.END);
+            mBehind.setPaddingRelative(dp(context, 8), 0, dp(context, 4), 0);
+            behind.addView(mBehind, behind.getChildCount() - 1, wrap());
             mTilt = mOwner.rows().switchRow(context, controls, R.string.layered_photo_tilt);
             mTilt.setOnCheckedChangeListener((b, on) -> {
                 DepthDraft.Values now = mOwner.values();
@@ -296,7 +291,7 @@ final class DepthCards {
             mStageButton = null;
             mControls = null;
             mHint = null;
-            mClock = null;
+            mBehind = null;
             mTilt = null;
             mStrengthRow = null;
             mStrength = null;
@@ -320,7 +315,10 @@ final class DepthCards {
             setText(mHint, hint);
             enable(mUndo, !now.taps.isEmpty());
             enable(mStartOver, mOwner.canStartOver());
-            check(mClock, now.look.clock.on);
+            if (mBehind != null) {
+                String name = mOwner.behindLabel();
+                if (!name.contentEquals(mBehind.getText())) mBehind.setText(name);
+            }
             check(mTilt, now.look.tilt);
             if (mStrength != null && !mStrength.isPressed()) {
                 int progress = Math.round(shareOf(now.look.strength) * SLIDER_MAX);
@@ -370,18 +368,13 @@ final class DepthCards {
         return Math.max(0f, Math.min(1f, (s - STRENGTH_MIN) / (1f - STRENGTH_MIN)));
     }
 
-    /** The "from the photo" swatch's colours: a sky blue, a deep blue, a warm gold, round to the first. */
-    private static final int[] PHOTO_SWEEP = {0xFFE7F4FF, 0xFF1D63B8, 0xFFE9B25A, 0xFFE7F4FF};
+    /** The card of the widget behind the subject. */
+    static final class Behind implements ThingCard {
+        @NonNull private final BehindEdit mOwner;
+        @Nullable private TextView mTitle;
+        @Nullable private View mSettings;
 
-    /** The wallpaper clock's card. */
-    static final class Clock implements ThingCard {
-        @NonNull private final DepthEffects mOwner;
-        @Nullable private LinearLayout mFaces;
-        @Nullable private LinearLayout mColours;
-        @Nullable private CompoundButton mDate;
-        private boolean mSetting;
-
-        Clock(@NonNull DepthEffects owner) {
+        Behind(@NonNull BehindEdit owner) {
             mOwner = owner;
         }
 
@@ -389,70 +382,28 @@ final class DepthCards {
         @Override
         public View build(@NonNull Context context, @NonNull Thing thing) {
             LinearLayout root = column(context);
-            // ‹ goes up to the Depth card the clock belongs to, as Back does.
-            root.addView(head(context, R.string.wallpaper_clock, mOwner::upFromClock), matchWrap());
+            // ‹ goes up to the Depth card the widget belongs to, as Back does; the title is its name.
+            LinearLayout head = head(context, R.string.depth_effects_behind, mOwner::up);
+            mTitle = (TextView) head.getChildAt(head.getChildCount() - 1);
+            root.addView(head, matchWrap());
 
-            // Edit mode's rows, each its own capsule: Face, Colour, Date under the time. The size
-            // and the place are the clock's own: its corner and a pinch, on the picture.
+            // Edit mode's rows: the widget's settings, Replace, Remove. The size and the place are
+            // the widget's own: its corner and a pinch, on the picture.
+            CardRows kit = mOwner.rows();
             LinearLayout rows = new LinearLayout(context);
             rows.setOrientation(LinearLayout.VERTICAL);
-            mFaces = new LinearLayout(context);
-            mFaces.setOrientation(LinearLayout.HORIZONTAL);
-            for (ClockFace face : WallpaperClockArt.CARD_FACES) {
-                TextView chip = mOwner.rows().chip(context, mFaces, context.getString(face.label), v -> changeClock(c ->
-                    c.withFace((String) v.getTag())));
-                chip.setTag(face.key);
-            }
-            // Eight faces never fit beside the label: they fold into a menu showing the face worn.
-            mOwner.rows().choiceRow(context, rows, R.string.wallpaper_clock_face, scroll(context, mFaces));
-
-            // Colour: its label over its swatches, one row.
-            LinearLayout colourRow = new LinearLayout(context);
-            colourRow.setOrientation(LinearLayout.VERTICAL);
-            mOwner.rows().single(colourRow);
-            TextView colourLabel = mOwner.rows().label(context, context.getString(R.string.wallpaper_clock_colour));
-            colourLabel.setPadding(0, dp(context, 8), 0, dp(context, 8));
-            colourRow.addView(colourLabel, matchWrap());
-            mColours = new LinearLayout(context);
-            mColours.setOrientation(LinearLayout.HORIZONTAL);
-            mColours.setGravity(Gravity.CENTER_VERTICAL);
-            int swatch = dp(context, 28);
-            int gap = dp(context, 8);
-            // From the photo (0), then the clock's own colours: seven swatches.
-            int[] colours = new int[CLOCK_COLOURS.length + 1];
-            System.arraycopy(CLOCK_COLOURS, 0, colours, 1, CLOCK_COLOURS.length);
-            for (int colour : colours) {
-                View chip = new View(context);
-                chip.setTag(colour);
-                chip.setContentDescription(context.getString(colour == 0
-                    ? R.string.layered_photo_clock_colour_photo : R.string.wallpaper_clock_colour));
-                chip.setOnClickListener(v -> changeClock(c -> c.withColour((Integer) v.getTag())));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(swatch, swatch);
-                lp.setMarginEnd(gap);
-                mColours.addView(chip, lp);
-            }
-            HorizontalScrollView colourScroll = scroll(context, mColours);
-            colourScroll.setPadding(0, 0, 0, dp(context, 8));
-            colourRow.addView(colourScroll, matchWrap());
-            rows.addView(colourRow);
-
-            mDate = mOwner.rows().switchRow(context, rows, R.string.layered_photo_clock_date);
-            mDate.setOnCheckedChangeListener((b, on) -> {
-                if (!mSetting) changeClock(c -> c.withDate(on));
-            });
-            mOwner.rows().dress(rows);
+            mSettings = kit.door(context, rows, R.string.depth_effects_behind_settings);
+            mSettings.setOnClickListener(v -> mOwner.openSettings(v.getContext()));
+            kit.door(context, rows, R.string.depth_effects_behind_replace).setOnClickListener(v -> mOwner.replace());
+            LinearLayout actions = new LinearLayout(context);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            actions.setGravity(Gravity.END);
+            actions.addView(textButton(context, R.string.depth_effects_behind_remove, mOwner::remove), wrap());
+            kit.dress(rows);
             root.addView(rows);
+            root.addView(actions, matchWrap());
             refresh();
             return root;
-        }
-
-        private interface Edit {
-            @NonNull WallpaperClock apply(@NonNull WallpaperClock clock);
-        }
-
-        private void changeClock(@NonNull Edit edit) {
-            DepthDraft.Values now = mOwner.values();
-            if (now != null) mOwner.change(now.withClock(edit.apply(now.look.clock)));
         }
 
         @Override
@@ -462,53 +413,16 @@ final class DepthCards {
 
         @Override
         public void released() {
-            mFaces = null;
-            mColours = null;
-            mDate = null;
+            mTitle = null;
+            mSettings = null;
         }
 
         @Override
         public void refresh() {
-            DepthDraft.Values now = mOwner.values();
-            if (now == null || mFaces == null || mColours == null) return;
-            mSetting = true;
-            Context context = mFaces.getContext();
-            WallpaperClock c = now.look.clock;
-            String face = WallpaperClockArt.faceOf(c.face).key;
-            int ink = EditSurfaceLook.ink(context);
-            int accent = EditSurfaceLook.accent(context);
-            for (int i = 0; i < mFaces.getChildCount(); i++) {
-                TextView chip = (TextView) mFaces.getChildAt(i);
-                mOwner.rows().showChip(chip, face.equals(chip.getTag()));
-            }
-            for (int i = 0; i < mColours.getChildCount(); i++) {
-                View chip = mColours.getChildAt(i);
-                int colour = (Integer) chip.getTag();
-                boolean lit = colour == c.colour;
-                if (chip.getBackground() == null || chip.isSelected() != lit) {
-                    chip.setSelected(lit);
-                    chip.setBackground(swatch(context, colour, lit, ink, accent));
-                }
-            }
-            check(mDate, c.date);
-            mSetting = false;
-        }
-
-        @NonNull
-        private static GradientDrawable swatch(@NonNull Context context, int colour, boolean lit, int ink,
-                                               int accent) {
-            GradientDrawable d = new GradientDrawable();
-            d.setShape(GradientDrawable.OVAL);
-            if (colour == 0) {
-                // From the photo: the board's sweep of the colours a photo gives, a dot like the rest.
-                d.setGradientType(GradientDrawable.SWEEP_GRADIENT);
-                d.setColors(PHOTO_SWEEP);
-            } else {
-                d.setColor(colour);
-            }
-            d.setStroke(dp(context, EditSurfaceLook.ringStrokeDp(lit)), lit ? accent
-                : EditSurfaceLook.withAlpha(ink, EditSurfaceLook.RING_REST_STROKE_ALPHA));
-            return d;
+            if (mTitle == null) return;
+            String name = mOwner.label(mOwner.widget());
+            if (!name.contentEquals(mTitle.getText())) mTitle.setText(name);
+            setShown(mSettings, mOwner.hasSettings());
         }
     }
 
@@ -603,14 +517,6 @@ final class DepthCards {
         head.addView(title(context, title),
             new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         return head;
-    }
-
-    @NonNull
-    private static HorizontalScrollView scroll(@NonNull Context context, @NonNull View row) {
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.addView(row);
-        return scroll;
     }
 
     private static void setText(@Nullable TextView view, int text) {

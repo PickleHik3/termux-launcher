@@ -1757,7 +1757,7 @@ public final class WallpaperLiveHost {
     /**
      * A Layered photo was chosen as the shader's photo: its photo and depth map are copied in as a
      * gallery pick copies them, and a link to it is written so the shader also gets its subject
-     * mask and the wallpaper clock behind it ({@link ShaderLayeredLink}). No model runs.
+     * mask and the widget behind it ({@link ShaderLayeredLink}). No model runs.
      */
     private void importLayered(@NonNull String id, @NonNull String layeredId) {
         if (mReleased || mEditor == null) return;

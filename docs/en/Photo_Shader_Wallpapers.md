@@ -111,13 +111,13 @@ Pick one and the shader gets its photo and its depth image, and a third input:
 
 A shader that does not read `iChannel2` draws as it always did.
 
-If the Layered photo has a wallpaper clock, the launcher draws it over the shader's output, and then
-the subject in front of it, so the clock sits behind the subject. The subject is the photo at the
+If the Layered photo has a widget behind the subject, the launcher draws it over the shader's
+output, and then the subject in front of it, so the widget sits behind the subject. The subject is the photo at the
 home view (`tlPhotoHome`) cut out by the mask. It lines up with a shader that draws the photo there,
 as the example above does with no pan. A shader that moves, warps or recolours the photo does not
 line up with it: the subject then shows over the shader as a flat copy of the photo. To avoid that,
-switch the clock off on the Depth effects card in edit mode. The subject is left out too, and the
-shader draws alone. A photo with no subject shows the clock on top.
+remove the widget on the Depth effects card in edit mode. The subject is left out too, and the
+shader draws alone. A photo with no subject shows the widget on top.
 
 ## Without depth
 <!-- asked: how do I remove the depth image from my wallpaper | I want the shader to work without depth | remove depth image -->

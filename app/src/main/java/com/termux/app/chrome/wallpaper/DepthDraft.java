@@ -14,12 +14,12 @@ import java.util.List;
 
 /**
  * Depth effects as edit mode changes them: the switch, the front of the photo (how much stands in
- * front, the taps that choose it) and Depth effects' look ({@link DepthLook}: the wallpaper clock,
- * Tilt and its strength, Lock screen), which is the launcher's and carries to the next photo.
+ * front, the taps that choose it) and Depth effects' look ({@link DepthLook}: the widget behind the
+ * subject, Tilt and its strength, Lock screen), which is the launcher's and carries to the next photo.
  * Nothing is written while edit mode is open; each change previews and is one Undo step
  * ({@link WallpaperSteps}), and Done writes what {@link #now} holds. Pure; main thread.
  *
- * <p>A drag (the clock's place, Tilt's strength) previews as it moves ({@link #preview}) and becomes one
+ * <p>A drag (the widget's place and size, Tilt's strength) previews as it moves ({@link #preview}) and becomes one
  * step when the finger lifts ({@link #settle}).</p>
  */
 public final class DepthDraft {
@@ -90,8 +90,9 @@ public final class DepthDraft {
             return new Values(on, id, photo, level, taps, value);
         }
 
-        @NonNull public Values withClock(@NonNull WallpaperClock value) {
-            return withLook(look.withClock(value));
+        /** These values with {@code value} behind the subject, or nothing with null. */
+        @NonNull public Values withBehind(@Nullable BehindWidget value) {
+            return withLook(look.withBehind(value));
         }
 
         @NonNull public Values withTilt(boolean value) {

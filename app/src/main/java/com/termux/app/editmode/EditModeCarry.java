@@ -26,7 +26,8 @@ public final class EditModeCarry {
 
     /**
      * Whether a close for {@code reason} leaves edit mode open: the pane stops because edit mode
-     * itself opened a Settings page ({@code settingsTrip}), and Back from it returns to the card.
+     * itself opened a screen that answers back ({@code settingsTrip}: a Settings page, a widget's
+     * setup), and Back from it returns to the card.
      */
     public static boolean staysThroughStop(@NonNull OverlayRegistry.CloseReason reason, boolean settingsTrip) {
         return settingsTrip && reason == OverlayRegistry.CloseReason.STOP;

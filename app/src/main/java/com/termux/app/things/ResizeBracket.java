@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 
 /**
  * Where a resize bracket stands on a selected thing's ring, and the box a press must land in to
- * pull it: Arrange's on the Dock's selected item, and the wallpaper clock's in Depth effects, one
+ * pull it: Arrange's on the Dock's selected item, and the widget behind the subject's in Depth effects, one
  * look for one gesture. The drawer draws the bracket from {@link #vertex} and the thing tests a
  * press with {@link #hits}, so what is seen is what is pressed.
  */

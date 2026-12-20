@@ -168,7 +168,7 @@ public class BuiltinWidgetConfigSheetTest {
             .withSummary("Add additional clocks to your widget"));
         BottomSheetDialog dialog = new BottomSheetDialog(activity);
         View view = BuiltinWidgetConfigSheet.build(dialog.getContext(), "Clock widget settings",
-            fields, new Bundle(), config -> true, BuiltinWidgetKind.CLOCK, dialog);
+            fields, new Bundle(), config -> true, BuiltinWidgetKind.CLOCK, true, dialog);
         float density = activity.getResources().getDisplayMetrics().density;
         int width = Math.round(411 * density);
         int height = Math.round(914 * density);

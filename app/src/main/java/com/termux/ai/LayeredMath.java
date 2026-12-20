@@ -40,7 +40,7 @@ final class LayeredMath {
     /**
      * A subject model's mask is undecided when hardening would leave more than this share of the
      * picture partly transparent ({@link #undecidedShare}): the model found no subject it is sure
-     * of, and its hardened mask is a patchwork the wallpaper clock shows through. Measured on pong,
+     * of, and its hardened mask is a patchwork the widget behind shows through. Measured on pong,
      * 2026-12-11, over 13 masks: the model's good ones leave at most 0.052, its bad ones 0.109 or more.
      */
     static final float UNDECIDED_FRACTION = 0.08f;

@@ -152,7 +152,7 @@ _Avoid_: shelf, palette, add menu, quick add
 
 **Thing** (edit mode, ADR 0052):
 Anything on the screen that edit mode can select: the wallpaper, a widget, the
-**Dock**, a Dock row, a Dock button, the keyboard, a page, the **wallpaper clock**. A thing has a
+**Dock**, a Dock row, a Dock button, the keyboard, a page, the **widget behind the subject**. A thing has a
 parent (a Dock button's is the Dock), and a tap goes to the smallest thing under the finger. In
 code a `Thing` with an id from `ThingIds`, served by a `ThingProvider`.
 _Avoid_: element, surface (a thing's glass, not the thing), item (the Dock's cell)

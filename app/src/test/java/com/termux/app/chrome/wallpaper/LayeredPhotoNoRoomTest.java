@@ -30,7 +30,7 @@ import java.io.IOException;
 
 /**
  * A Layered photo framed with no room around its home view (the photo is the screen's own shape):
- * the numbers seen on pong (1080 x 2412). It still loads its layers and its clock; the layers
+ * the numbers seen on pong (1080 x 2412). It still loads its layers; the layers
  * simply do not part.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -110,15 +110,13 @@ public class LayeredPhotoNoRoomTest {
     }
 
     @Test
-    public void aMadeLayeredPhotoWithNoRoomLoadsItsLayersAndItsClock() throws IOException {
+    public void aMadeLayeredPhotoWithNoRoomLoadsItsLayers() throws IOException {
         File dir = madeFolder();
         LayeredPhotoPictures.Placement placement =
             placementOnPong(new int[] {0, 0, PHOTO_W, PHOTO_H});
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lnoroom", dir, placement,
             LayeredPhotoPictureStore.BUDGET_BYTES);
         assertEquals(LayeredPhotoPictures.Status.MADE, load.status);
-        assertNotNull(WallpaperClockScene.load(dir, placement,
-            new WallpaperClock(true, "slab", 0.832f, 0.277f, WallpaperClock.DEFAULT_ACROSS, -8062, false)));
         load.pictures.recycle();
     }
 }

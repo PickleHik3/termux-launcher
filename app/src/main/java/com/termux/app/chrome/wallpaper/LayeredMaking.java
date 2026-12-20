@@ -20,13 +20,13 @@ public final class LayeredMaking {
 
     /** Where the make stands. */
     public enum Kind {
-        /** No photo yet: the photo picker and the framing step are up. */
+        /** No photo of the launcher's yet: nothing to make Depth effects from. */
         PICKING,
         /** The models are not on the phone: the size is stated and nothing is fetched yet. */
         ASK_DOWNLOAD,
         DOWNLOADING,
         MAKING,
-        /** Made: the front is highlighted and Apply sets it. */
+        /** Made: the photo's layers are saved, and the draft previews them. */
         READY,
         FAILED,
         CANCELLED
@@ -42,24 +42,19 @@ public final class LayeredMaking {
         final int stepPercent;
         final int percent;
         @NonNull final String code;
-        @NonNull final String front;
-        final boolean empty;
 
         public Make(@NonNull LayeredMaker.Phase phase, @NonNull String step, int stepPercent, int percent,
-                    @NonNull String code, @NonNull String front, boolean empty) {
+                    @NonNull String code) {
             this.phase = phase;
             this.step = step;
             this.stepPercent = stepPercent;
             this.percent = percent;
             this.code = code;
-            this.front = front;
-            this.empty = empty;
         }
 
         @NonNull
         public static Make of(@NonNull LayeredMaker.State state) {
-            return new Make(state.phase, state.step, state.stepPercent, state.percent, state.code, state.front,
-                state.empty);
+            return new Make(state.phase, state.step, state.stepPercent, state.percent, state.code);
         }
     }
 
