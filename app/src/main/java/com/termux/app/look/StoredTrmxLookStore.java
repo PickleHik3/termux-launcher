@@ -432,6 +432,11 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         if (listeners.isEmpty()) store.removeListener(storeListener);
     }
 
+    @Override
+    public void floorMoved() {
+        notifyChanged();
+    }
+
     private void notifyChanged() {
         for (Listener listener : listeners) listener.onLookChanged();
     }

@@ -263,5 +263,11 @@ public interface TrmxLookStore {
 
     void addListener(@NonNull Listener listener);
 
+    /**
+     * Tells the listeners the look moved without a write (#518): Android's High contrast text,
+     * a floor under {@link #floorShare}, turned on or off. Glass is dressed again, as for a switch.
+     */
+    default void floorMoved() {}
+
     void removeListener(@NonNull Listener listener);
 }

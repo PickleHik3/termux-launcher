@@ -3341,6 +3341,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
             reloadActivityStyling(false);
+            // The glass, the panes' lift and edit mode's Reading line hear it as a look change.
+            if (mPreferences != null) trmxLooks().floorMoved();
         }
         // The frost under a keyboard over the display was let go at pause; a pass makes it again.
         if (isInAppKeyboardShown() && inAppKeyboardSeesThroughToDisplay())
