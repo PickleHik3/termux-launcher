@@ -22,7 +22,7 @@ import com.termux.app.terminal.inappkeyboard.TypingPage;
 
 /**
  * The Assistant page (ADR 0022): one glass pane holding the chat and, over it, the Chats list. The
- * pane is dressed exactly as a Home widget card ({@link com.termux.app.chrome.HomeCardDress}; ADR
+ * pane is dressed exactly as a Home widget card ({@link com.termux.app.chrome.HomeCardSkin}; ADR
  * 0025 amended 2026-12-06): the Look's glass, tint, rim and veil with the widget card's lift, and
  * where a card wears its solid card, the widget card. Everything inside is opaque and takes its
  * colour roles from the theme. The wall owns this view; it builds it through
@@ -150,7 +150,7 @@ public class AssistantPageView extends PaneContentFrame
 
     /**
      * Dress the page from the wall's surface style: the pane wears the look a Home widget card
-     * reads from it ({@link com.termux.app.chrome.HomeCardDress#look}), not the terminal's. Run
+     * reads from it ({@link com.termux.app.chrome.HomeCardSkin#look}), not the terminal's. Run
      * again on every style change; it also reads the colour roles again, so a scheme change
      * reaches the chat.
      */
@@ -158,7 +158,7 @@ public class AssistantPageView extends PaneContentFrame
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         this.style = style;
         shownDressed = isShown();
-        com.termux.app.chrome.LookGlassStyle look = com.termux.app.chrome.HomeCardDress.look(style);
+        com.termux.app.chrome.LookGlassStyle look = com.termux.app.chrome.HomeCardSkin.look(style);
         com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks asks =
             com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks.current(getContext());
         // Held and declared only while the page is shown: the wall keeps off-screen pages attached.
@@ -166,7 +166,7 @@ public class AssistantPageView extends PaneContentFrame
             isShown(), asks) ? look : null);
         float density = getResources().getDisplayMetrics().density;
         float radiusPx = look == null ? 24f * density : PaneGlass.radiusPx(look, density);
-        boolean slab = look != null && com.termux.app.chrome.HomeCardDress.glassWorn(look,
+        boolean slab = look != null && com.termux.app.chrome.HomeCardSkin.glassWorn(look,
             look.widgetFrameReady(), asks) && PaneGlass.apply(look, this, glass, radiusPx);
         if (!slab) PaneGlass.apply(null, this, glass, radiusPx);
         slabWorn = slab;
@@ -225,7 +225,7 @@ public class AssistantPageView extends PaneContentFrame
 
     /**
      * Dresses the card as a Home widget's is where it is laid out
-     * ({@link com.termux.app.chrome.HomeCardDress#solve}): on glass, the card's lift and the veil
+     * ({@link com.termux.app.chrome.HomeCardSkin#solve}): on glass, the card's lift and the veil
      * that holds its weakest text to the body target over the wallpaper under it (ADR 0014), and
      * the slab's even-out; on the solid card, the widget card with its rim where it would vanish.
      * Memoised by the band on the rect; asked on a dress pass and when the pane moves, never per
@@ -233,7 +233,7 @@ public class AssistantPageView extends PaneContentFrame
      */
     private void measureInk(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab,
                             boolean dark, float radiusPx, @NonNull AssistantUi.Palette dressed) {
-        int card = com.termux.app.chrome.HomeCardDress.card(getContext(), dark);
+        int card = com.termux.app.chrome.HomeCardSkin.card(getContext(), dark);
         // On the solid card the bubbles must read apart from it; the dress below rebinds on change.
         AssistantInk.apart(dressed, card);
         skin.solve(this, look, glass, slab, card,

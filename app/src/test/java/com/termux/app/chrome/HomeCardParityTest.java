@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config;
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
-public class HomeCardDressTest {
+public class HomeCardParityTest {
 
     private Context context;
     private LookGlassStyle look;
@@ -77,12 +77,12 @@ public class HomeCardDressTest {
     @Test
     public void aHomeCardAndTheAiPaneReadTheLooksGlassNotTheTerminals() {
         PaneSurfaceStyle wall = terminalStyle(look);
-        assertSame(look, HomeCardDress.look(wall));
-        assertNotSame(wall, HomeCardDress.look(wall));
+        assertSame(look, HomeCardSkin.look(wall));
+        assertNotSame(wall, HomeCardSkin.look(wall));
         WidgetPaneFrame home = new WidgetPaneFrame(context);
         home.applyStyle(wall);
         assertSame(look, home.widgetGlassStyle());
-        assertEquals(null, HomeCardDress.look(null));
+        assertEquals(null, HomeCardSkin.look(null));
     }
 
     @Test
@@ -91,48 +91,20 @@ public class HomeCardDressTest {
         BuiltinWidgetGlass.SystemAsks saver = new BuiltinWidgetGlass.SystemAsks(true, false, false);
         PaneSurfaceStyle on = terminalStyle(null);
         assertEquals(BuiltinWidgetGlass.glassWorn(true, false, true, true, false, false, false),
-            HomeCardDress.glassWorn(on, true, none));
-        assertEquals(false, HomeCardDress.glassWorn(on, false, none));
-        assertEquals(false, HomeCardDress.glassWorn(on, true, saver));
-        assertEquals(false, HomeCardDress.glassWorn(null, true, none));
-        assertEquals(false, HomeCardDress.holdsFrame(saver));
-        assertTrue(HomeCardDress.holdsFrame(none));
+            HomeCardSkin.glassWorn(on, true, none));
+        assertEquals(false, HomeCardSkin.glassWorn(on, false, none));
+        assertEquals(false, HomeCardSkin.glassWorn(on, true, saver));
+        assertEquals(false, HomeCardSkin.glassWorn(null, true, none));
+        assertEquals(false, HomeCardSkin.frameWanted(true, true, saver));
+        assertTrue(HomeCardSkin.frameWanted(true, true, none));
     }
 
     @Test
     public void theSolidCardIsTheWidgetCardOnEitherSide() {
         BuiltinWidgetStyle widget = BuiltinWidgetStyle.resolve(context,
             BuiltinWidgetStyle.Numerals.SANS, false, null);
-        assertEquals(widget.card, HomeCardDress.card(context, false));
-        assertEquals(widget.onInk(true).card, HomeCardDress.card(context, true));
-    }
-
-    @Test
-    public void theCardOnGlassLaysTheWidgetsLiftAndVeil() {
-        WidgetInkSource ink = new WidgetInkSource() {
-            @NonNull @Override public ChromeInk.Polarity widgetPolarity() {
-                return ChromeInk.Polarity.PALE_INK;
-            }
-            @Override public boolean widgetFrameReady() { return true; }
-            @NonNull @Override public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body,
-                                                                   int veilColor, int textInk,
-                                                                   int graphicInk) {
-                return OnGlass.resolveWidget(0xFFFFFFFF, body, textInk,
-                    OnGlass.TARGET_BODY_TEXT, graphicInk, OnGlass.TARGET_LARGE_TEXT, veilColor);
-            }
-            @Override public int widgetWallpaper(@NonNull Rect rootRect) { return 0xFFFFFFFF; }
-        };
-        Rect rect = new Rect(0, 0, 100, 100);
-        int tint = 0x40202020;
-        BuiltinWidgetStyle widget = BuiltinWidgetStyle.resolve(context,
-            BuiltinWidgetStyle.Numerals.SANS, true, null).onInk(true);
-        WidgetBody.Answer card = new WidgetBody.Answer();
-        WidgetBody.solve(ink, rect, true, widget.card, tint, widget.onSurfaceVariant,
-            widget.primary, card);
-        WidgetBody.Answer pane = new WidgetBody.Answer();
-        HomeCardDress.solve(context, ink, rect, true, true, tint, pane);
-        assertEquals(card.fill, pane.fill);
-        assertEquals(card.body, pane.body);
+        assertEquals(widget.card, HomeCardSkin.card(context, false));
+        assertEquals(widget.onInk(true).card, HomeCardSkin.card(context, true));
     }
 
     @Test
@@ -148,6 +120,6 @@ public class HomeCardDressTest {
         assertNotNull(ground.getColor());
         // The side follows the chrome's ink polarity, as a widget card's does.
         boolean pale = look.widgetPolarity() == ChromeInk.Polarity.PALE_INK;
-        assertEquals(HomeCardDress.card(themed, pale), ground.getColor().getDefaultColor());
+        assertEquals(HomeCardSkin.card(themed, pale), ground.getColor().getDefaultColor());
     }
 }

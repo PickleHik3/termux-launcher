@@ -127,7 +127,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     /**
-     * Whether the AI page's pane wears this glass ({@link HomeCardDress}): a wearer beside Home's
+     * Whether the AI page's pane wears this glass ({@link HomeCardSkin}): a wearer beside Home's
      * widgets, so neither puts the other's frame down.
      */
     public void setPaneWorn(boolean worn) {

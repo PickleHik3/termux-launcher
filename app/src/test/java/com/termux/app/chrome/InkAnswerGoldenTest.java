@@ -7,6 +7,7 @@ import android.os.Build;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 import com.termux.app.wall.pageswitch.PageBarGlass;
 
 import org.junit.Test;
@@ -66,8 +67,10 @@ public class InkAnswerGoldenTest {
                     for (boolean glassWorn : new boolean[] {false, true}) {
                         int tint = OnGlass.withAlpha(base, 77);
                         WidgetBody.Answer card = new WidgetBody.Answer();
-                        HomeCardDress.solve(context, source(ink(dim, base, wallpaper)), new Rect(RECT),
-                            glassWorn, dark, tint, card);
+                        WidgetBody.solve(source(ink(dim, base, wallpaper)), new Rect(RECT),
+                            glassWorn, HomeCardSkin.card(context, dark), tint,
+                            BuiltinWidgetStyle.textInkOn(context, dark),
+                            BuiltinWidgetStyle.primaryOn(context, dark), card);
                         out.append("home card ").append(dark ? "dark" : "day")
                             .append(glassWorn ? " glass " : " solid ").append(body(card))
                             .append('\n');
