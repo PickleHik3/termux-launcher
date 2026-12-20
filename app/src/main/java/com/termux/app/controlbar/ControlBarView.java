@@ -1420,8 +1420,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * The Pinned apps item's Icon size, as a share of the deck's own icon, and its Spacing in dp
-     * ({@link AppDeckLayout#GAP_AUTO}: the even spread). Places again when either moved.
+     * The Pinned apps item's Icon size, as a share of the deck's own icon, and its Spacing in dp at
+     * the one-line size, growing with the band ({@link AppDeckLayout#GAP_AUTO}: the even spread).
+     * Places again when either moved.
      */
     void setAppIconLook(float iconScale, int gapDp) {
         if (iconScale == mDeck.iconScale && gapDp == mDeck.gapDp) return;
