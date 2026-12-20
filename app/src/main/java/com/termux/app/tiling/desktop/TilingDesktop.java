@@ -4139,6 +4139,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingDesktopView.BareLine bareLine = bareLine();
         long frontLined = TilingStack.NO_PANE;
         long frontWindow = TilingStack.NO_PANE;
+        android.os.Trace.beginSection("Render.pages");
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
@@ -4271,20 +4272,29 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 }
             }
         }
+        android.os.Trace.endSection();
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
+        android.os.Trace.beginSection("Render.titleLine");
         tellTitleLine(current, frontLined);
+        android.os.Trace.endSection();
         mBareFront = frontLined;
         mBareFrontPage = current;
         mWindowFront = frontWindow;
         tellTitleLineShare();
+        android.os.Trace.beginSection("Render.bareGround");
         tellBareGround();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.splitSlides");
         mView.startSplitSlides();
+        android.os.Trace.endSection();
         mWindows.clear();
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
         mWindows.putAll(states);
+        android.os.Trace.beginSection("Render.keepPages");
         mView.keepPages(liveLevels);
+        android.os.Trace.endSection();
         // A frame is the one on the pane's own page: a Workspace moved to another number leaves
         // its old frame on the page it came from until that page has rendered too.
         for (Map.Entry<Integer, Set<Long>> entry : liveOn.entrySet()) {
@@ -4296,17 +4306,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         mNavRenderedCentre = liveCentre;
         mNavRenderedScroll = mView.panScroll(liveCentre);
+        android.os.Trace.beginSection("Render.floats");
         renderFloats(liveLevels, liveFrames);
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.residency");
         applyResidency();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.screenedAway");
         tellScreenedAway();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.bindPanes");
         bindPanes(liveFrames);
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.insets");
         for (TilingDesktopView.PaneFrame frame : liveFrames.values()) frame.syncTerminalInset();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.sizeSoon");
         sizeShownTerminalsSoon(liveFrames.keySet());
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.focus");
         applyFocus();
+        android.os.Trace.endSection();
         MarkSource markSource = mMarkSource;
+        android.os.Trace.beginSection("Render.marks");
         if (markSource != null) markSource.marksMayHaveChanged();
+        android.os.Trace.endSection();
         FrontListener listener = mFrontListener;
+        android.os.Trace.beginSection("Render.frontChanged");
         if (listener != null) listener.onFrontChanged();
+        android.os.Trace.endSection();
     }
 
     /** The live shell panes the next {@link #mSizeShownTerminals} pass looks at. */

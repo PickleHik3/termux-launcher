@@ -51,7 +51,9 @@ if [ "${RESCAN:-0}" != 1 ]; then
     adbs "svc power stayon true"
 
     ctl places > "$OUT/places.json" || { echo "launcherctl motion-log places failed" >&2; exit 1; }
-    python3 "$HERE/crossings/plan.py" "$OUT/places.json" | grep -E "$ONLY" > "$OUT/plan.tsv"
+    # PLAN_FILE: a hand-written plan (same tab-separated rows) in place of the one made from the places.
+    if [ -n "${PLAN_FILE:-}" ]; then grep -E "$ONLY" "$PLAN_FILE" > "$OUT/plan.tsv"
+    else python3 "$HERE/crossings/plan.py" "$OUT/places.json" | grep -E "$ONLY" > "$OUT/plan.tsv"; fi
     adbs "dumpsys package $PKG | grep -m1 versionName" > "$OUT/build.txt"
     echo "$TAG" > "$OUT/tag.txt"
     echo "$(wc -l < "$OUT/plan.tsv") crossings; places in $OUT/places.json"
