@@ -370,6 +370,10 @@ final class AssistantSettingsTurn {
         } else {
             next = d.kind == SettingDeclaration.Kind.INTEGER ? wholeNumber(value) : value;
             if (next == null || registry.check(d.id, next) != null) return null;
+            // A retired name ("stack") is stored as what it now means ("slide"): preview that,
+            // so an asked-for change that changes nothing is not offered as one.
+            String stored = registry.canonical(d.id, next);
+            if (stored != null) next = stored;
         }
         String old = registry.get(d.id);
         if (old == null || old.equals(next)) return null;

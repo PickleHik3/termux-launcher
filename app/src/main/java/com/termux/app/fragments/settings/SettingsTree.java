@@ -250,7 +250,7 @@ public final class SettingsTree {
         ALIASES.put(PAGES + "GuiAppsSetupPreferencesFragment", PAGES + "GuiAppsSetupGuideFragment");
         ALIASES.put(PAGES + "TerminalStatusPreferencesFragment", terminal);
         // The two Debugging pages folded into Diagnostics.
-        // Page transition moved into the Appearance editor's Home card; General's row links to it.
+        // The old Page transition page; pages always slide now (#513), so it lands on General.
         ALIASES.put(PAGES + "HomePageTransitionFragment", general);
         ALIASES.put(PAGES + "DebuggingPreferencesFragment", PAGES + "AdvancedDiagnosticsPreferencesFragment");
         ALIASES.put(SETTINGS + "termux_api.DebuggingPreferencesFragment",
