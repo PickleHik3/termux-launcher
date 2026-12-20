@@ -99,11 +99,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         /**
-         * The Pinned apps item's rows that edit mode keeps (Apps per page, Frequent apps), or null.
-         * One view, moved into each rebuild of the item's form.
+         * The Apps item's rows that edit mode keeps (Apps per page, Icon size, Rows of apps,
+         * Frequent apps), for an item {@code lines} tall, or null. One view, moved into each rebuild
+         * of the item's form; Rows of apps is greyed out under two lines, where it changes nothing.
          */
         @Nullable
-        default android.view.View appsRows() {
+        default android.view.View appsRows(int lines) {
             return null;
         }
 

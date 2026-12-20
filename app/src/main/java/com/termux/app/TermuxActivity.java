@@ -16333,8 +16333,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Nullable @Override public View appearanceRows() {
                         return mEditMode.dockAppearanceRows();
                     }
-                    @Nullable @Override public View appsRows() {
-                        return mEditMode.dockAppsRows();
+                    @Nullable @Override public View appsRows(int lines) {
+                        return mEditMode.dockAppsRows(lines);
                     }
                     @Override public int dockTab() {
                         return mEditMode.dockTab();
