@@ -1,17 +1,28 @@
 package com.termux.app.fragments.settings.termux;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import androidx.activity.OnBackPressedCallback;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.PreferenceViewHolder;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
@@ -19,6 +30,7 @@ import com.termux.app.fragments.settings.AppIconPreference;
 import com.termux.app.fragments.settings.SettingsRowIcons;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
+import com.termux.app.fragments.settings.SettingsSearchPreference;
 import com.termux.app.x11.LinuxAppCatalog;
 import com.termux.app.x11.LinuxAppIcons;
 import com.termux.app.x11.X11AppSettingsResolver;
@@ -27,7 +39,11 @@ import com.termux.app.x11.X11AppSettingsStore;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -42,11 +58,15 @@ import java.util.concurrent.Executors;
  * <p>Built at runtime because the rows are the install's, like the page it replaces. The
  * catalogue and the icons are read off the main thread; coming back to the page only re-reads
  * the store, never rescans.
+ *
+ * <p>A search field over the list narrows it by name. Holding an app selects it; taps then add or
+ * take away apps, and a bar at the bottom hides the selected apps from the app drawer or shows
+ * them again. Back, the bar's close button or an action ends the selection.
  */
 @Keep
 public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment {
 
-    private static final String KEY_PREFIX = SettingsRowIcons.LINUX_APP_KEY_PREFIX;
+    static final String KEY_PREFIX = SettingsRowIcons.LINUX_APP_KEY_PREFIX;
     /** The app still to open, kept across a recreate. */
     private static final String STATE_OPEN = "x11_apps_open";
 
@@ -62,6 +82,30 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
     @Nullable private String openOnBind;
     /** The apps the list shows, once read; null until then. */
     @Nullable private List<LinuxAppCatalog.LinuxApp> listed;
+
+    static final String KEY_SEARCH = "x11_apps_search";
+    static final String KEY_NO_MATCH = "x11_apps_no_match";
+
+    /** Where the list comes from; a test puts its own apps here. */
+    @VisibleForTesting
+    static Supplier<List<LinuxAppCatalog.LinuxApp>> sCatalog =
+        () -> LinuxAppCatalog.scan(LinuxAppCatalog.roots());
+
+    /** What the search field holds; kept across a re-read of the list. */
+    @NonNull private String query = "";
+    /** The selected apps' ids, in the order they were picked; empty when not selecting. */
+    @NonNull private final Set<String> selected = new LinkedHashSet<>();
+    @Nullable private View selectionBar;
+    @Nullable private TextView selectionCount;
+    @Nullable private View hideButton;
+    @Nullable private View showButton;
+    /** Back ends the selection before it leaves the page. */
+    private final OnBackPressedCallback endSelectionOnBack = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            endSelection();
+        }
+    };
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -81,6 +125,60 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         screen.addPreference(loading);
         SettingsLayoutUtils.applyScreenLayout(this);
         loadAsync(context.getApplicationContext());
+    }
+
+    /** The list, with the selection bar over its bottom edge (hidden until an app is held). */
+    @NonNull
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             Bundle savedInstanceState) {
+        View list = super.onCreateView(inflater, container, savedInstanceState);
+        FrameLayout frame = new FrameLayout(inflater.getContext());
+        frame.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        frame.addView(list, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT));
+        View bar = inflater.inflate(R.layout.settings_linux_apps_selection_bar, frame, false);
+        // The layout's own parameters, so its margins hold; only the gravity is added.
+        FrameLayout.LayoutParams barParams = (FrameLayout.LayoutParams) bar.getLayoutParams();
+        barParams.gravity = Gravity.BOTTOM;
+        frame.addView(bar, barParams);
+        bar.setVisibility(View.GONE);
+        selectionBar = bar;
+        selectionCount = bar.findViewById(R.id.linux_apps_selection_count);
+        hideButton = bar.findViewById(R.id.linux_apps_selection_hide);
+        showButton = bar.findViewById(R.id.linux_apps_selection_show);
+        bar.findViewById(R.id.linux_apps_selection_close).setOnClickListener(v -> endSelection());
+        hideButton.setOnClickListener(v -> setSelectedHidden(true));
+        showButton.setOnClickListener(v -> setSelectedHidden(false));
+        return frame;
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+            endSelectionOnBack);
+        showSelection();
+    }
+
+    @Override
+    public void onDestroyView() {
+        selectionBar = null;
+        selectionCount = null;
+        hideButton = null;
+        showButton = null;
+        super.onDestroyView();
+    }
+
+    @Override
+    public boolean onPreferenceTreeClick(@NonNull Preference preference) {
+        String id = appIdOf(preference);
+        if (id != null && !selected.isEmpty()) {
+            toggle(id);
+            return true;
+        }
+        return super.onPreferenceTreeClick(preference);
     }
 
     @Override
@@ -107,7 +205,7 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         loadExecutor.execute(() -> {
             List<LinuxAppCatalog.LinuxApp> apps;
             try {
-                apps = new ArrayList<>(LinuxAppCatalog.scan(LinuxAppCatalog.roots()));
+                apps = new ArrayList<>(sCatalog.get());
             } catch (RuntimeException e) {
                 apps = new ArrayList<>();
             }
@@ -138,6 +236,14 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         screen.removeAll();
         bound = true;
         Context context = screen.getContext();
+        if (!apps.isEmpty()) {
+            SettingsSearchPreference search = new SettingsSearchPreference(context, null);
+            search.setKey(KEY_SEARCH);
+            search.setHint(context.getString(R.string.settings_x11_apps_search_hint));
+            search.setQuery(query);
+            search.setOnQueryChangedListener(this::onQueryChanged);
+            screen.addPreference(search);
+        }
         if (apps.isEmpty()) {
             Preference empty = new Preference(context);
             empty.setKey("x11_apps_empty");
@@ -148,7 +254,7 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         for (int i = 0; i < apps.size(); i++) {
             LinuxAppCatalog.LinuxApp app = apps.get(i);
             // An app's own icon keeps its colours; without one the row wears the settings glyph.
-            Preference row = icons.get(i) != null ? new AppIconPreference(context) : new Preference(context);
+            Preference row = icons.get(i) != null ? new AppRow(context, this) : new GlyphAppRow(context, this);
             row.setKey(KEY_PREFIX + app.id);
             row.setTitle(app.name);
             if (icons.get(i) != null) row.setIcon(icons.get(i));
@@ -162,9 +268,228 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
             row.setSummary(tag(context, kept, app.id));
             screen.addPreference(row);
         }
+        Preference noMatch = new Preference(context);
+        noMatch.setKey(KEY_NO_MATCH);
+        noMatch.setTitle(R.string.settings_x11_apps_no_match);
+        noMatch.setSelectable(false);
+        screen.addPreference(noMatch);
         SettingsLayoutUtils.applyScreenLayout(this);
         listed = apps;
+        // An app that went with the re-read leaves the selection.
+        Set<String> ids = new LinkedHashSet<>();
+        for (LinuxAppCatalog.LinuxApp app : apps) ids.add(app.id);
+        selected.retainAll(ids);
+        applyQuery();
+        showSelection();
         openWanted();
+    }
+
+    /** The apps whose list was handed in, as the background read would hand them. */
+    @VisibleForTesting
+    boolean isBound() {
+        return bound;
+    }
+
+    private void onQueryChanged(@NonNull String typed) {
+        query = typed;
+        applyQuery();
+    }
+
+    /** Shows the apps whose name has every word of the query; the no-match line when none does. */
+    private void applyQuery() {
+        PreferenceScreen screen = getPreferenceScreen();
+        if (screen == null) return;
+        boolean any = false;
+        for (int i = 0; i < screen.getPreferenceCount(); i++) {
+            Preference row = screen.getPreference(i);
+            if (appIdOf(row) == null) continue;
+            boolean shown = matches(row.getTitle(), query);
+            if (row.isVisible() != shown) row.setVisible(shown);
+            any |= shown;
+        }
+        Preference noMatch = screen.findPreference(KEY_NO_MATCH);
+        if (noMatch != null) {
+            boolean shown = !any && !query.trim().isEmpty();
+            if (noMatch.isVisible() != shown) noMatch.setVisible(shown);
+        }
+    }
+
+    /** Whether {@code name} holds every word of {@code query}, any case; an empty query matches all. */
+    @VisibleForTesting
+    static boolean matches(@Nullable CharSequence name, @NonNull String query) {
+        String haystack = name == null ? "" : name.toString().toLowerCase(Locale.ROOT);
+        for (String word : query.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
+            if (!word.isEmpty() && !haystack.contains(word)) return false;
+        }
+        return true;
+    }
+
+    @Nullable
+    private static String appIdOf(@NonNull Preference row) {
+        String key = row.getKey();
+        return key != null && key.startsWith(KEY_PREFIX) ? key.substring(KEY_PREFIX.length()) : null;
+    }
+
+    /** A hold on an app: starts selecting with it, or adds or takes it away while selecting. */
+    @VisibleForTesting
+    void onAppHeld(@NonNull String appId) {
+        toggle(appId);
+    }
+
+    private void toggle(@NonNull String appId) {
+        if (!selected.remove(appId)) selected.add(appId);
+        showSelection();
+    }
+
+    private void endSelection() {
+        if (selected.isEmpty()) return;
+        selected.clear();
+        showSelection();
+    }
+
+    /** Hides the selected apps from the app drawer, or shows them again, and ends the selection. */
+    @VisibleForTesting
+    void setSelectedHidden(boolean hidden) {
+        X11AppSettingsStore kept = store;
+        if (kept == null || selected.isEmpty()) return;
+        for (String id : selected) kept.setHiddenInDrawer(id, hidden);
+        selected.clear();
+        refreshTags();
+        showSelection();
+    }
+
+    /** Which drawer actions the selection offers: Hide while any is shown, Show while any is hidden. */
+    @VisibleForTesting
+    boolean[] drawerActions() {
+        X11AppSettingsStore kept = store;
+        int hidden = 0;
+        if (kept != null) for (String id : selected) if (kept.hiddenInDrawer(id)) hidden++;
+        return new boolean[] {!selected.isEmpty() && hidden < selected.size(), hidden > 0};
+    }
+
+    /** Marks the selected rows and shows or hides the bar to match. */
+    private void showSelection() {
+        PreferenceScreen screen = getPreferenceScreen();
+        if (screen != null) {
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                Preference row = screen.getPreference(i);
+                String id = appIdOf(row);
+                if (row instanceof Selectable) ((Selectable) row).setSelected(id != null && selected.contains(id));
+            }
+        }
+        boolean selecting = !selected.isEmpty();
+        endSelectionOnBack.setEnabled(selecting);
+        View bar = selectionBar;
+        if (bar == null) return;
+        bar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        if (selectionCount != null) {
+            selectionCount.setText(getResources().getQuantityString(R.plurals.settings_x11_apps_selected,
+                selected.size(), selected.size()));
+        }
+        boolean[] actions = drawerActions();
+        if (hideButton != null) hideButton.setVisibility(actions[0] ? View.VISIBLE : View.GONE);
+        if (showButton != null) showButton.setVisibility(actions[1] ? View.VISIBLE : View.GONE);
+        // The last rows scroll clear of the bar while it shows.
+        RecyclerView list = getListView();
+        if (list != null) {
+            bar.post(() -> {
+                int base = Math.round(24f * list.getResources().getDisplayMetrics().density);
+                int extra = bar.getVisibility() == View.VISIBLE ? bar.getHeight() : 0;
+                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), base + extra);
+            });
+        }
+    }
+
+    /** A row that shows whether it is selected. */
+    interface Selectable {
+        void setSelected(boolean selected);
+    }
+
+    /**
+     * Binds a row's selection: a hold starts or changes it, and a selected row wears a check in
+     * place of its icon. {@code restTint} is the icon's tint when not selected (null keeps an
+     * app's own colours).
+     */
+    static void bindSelection(@NonNull PreferenceViewHolder holder, @NonNull Preference row,
+                              @NonNull X11AppsPreferencesFragment page, boolean selected,
+                              @Nullable ColorStateList restTint) {
+        holder.itemView.setOnLongClickListener(v -> {
+            String id = appIdOf(row);
+            if (id == null) return false;
+            page.onAppHeld(id);
+            return true;
+        });
+        holder.itemView.setActivated(selected);
+        View icon = holder.findViewById(android.R.id.icon);
+        if (!(icon instanceof ImageView)) return;
+        ImageView image = (ImageView) icon;
+        if (selected) {
+            image.setImageResource(R.drawable.ic_symbol_check_circle);
+            image.setImageTintList(ColorStateList.valueOf(com.google.android.material.color.MaterialColors
+                .getColor(image, androidx.appcompat.R.attr.colorPrimary)));
+        } else {
+            image.setImageTintList(restTint);
+        }
+    }
+
+    /** An app row with the app's own icon, kept in its own colours. */
+    static final class AppRow extends AppIconPreference implements Selectable {
+        @NonNull private final X11AppsPreferencesFragment page;
+        private boolean selected;
+
+        AppRow(@NonNull Context context, @NonNull X11AppsPreferencesFragment page) {
+            super(context);
+            this.page = page;
+        }
+
+        @Override
+        public void setSelected(boolean selected) {
+            if (this.selected == selected) return;
+            this.selected = selected;
+            notifyChanged();
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
+            super.onBindViewHolder(holder);
+            bindSelection(holder, this, page, selected, null);
+        }
+    }
+
+    /** An app row with no icon of its own: it wears the settings glyph, tinted as glyphs are. */
+    static final class GlyphAppRow extends Preference implements Selectable {
+        @NonNull private final X11AppsPreferencesFragment page;
+        private boolean selected;
+
+        GlyphAppRow(@NonNull Context context, @NonNull X11AppsPreferencesFragment page) {
+            super(context);
+            this.page = page;
+        }
+
+        @Override
+        public void setSelected(boolean selected) {
+            if (this.selected == selected) return;
+            this.selected = selected;
+            notifyChanged();
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
+            super.onBindViewHolder(holder);
+            View icon = holder.findViewById(android.R.id.icon);
+            ColorStateList rest = null;
+            if (icon instanceof ImageView) {
+                // The layout's own glyph tint, read once per view before a check can replace it.
+                Object kept = icon.getTag(R.id.linux_apps_selection_bar);
+                if (kept == null) {
+                    rest = ((ImageView) icon).getImageTintList();
+                    icon.setTag(R.id.linux_apps_selection_bar, rest == null ? Boolean.FALSE : rest);
+                } else if (kept instanceof ColorStateList) {
+                    rest = (ColorStateList) kept;
+                }
+            }
+            bindSelection(holder, this, page, selected, rest);
+        }
     }
 
     /**

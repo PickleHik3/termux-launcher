@@ -673,6 +673,15 @@
     <string name="settings_x11_apps_summary">Choose graphics, touch and scale for each app.</string>
     <string name="settings_x11_apps_loading">Loading your Linux apps…</string>
     <string name="settings_x11_apps_empty">No Linux apps installed yet.</string>
+    <string name="settings_x11_apps_search_hint">Search apps</string>
+    <string name="settings_x11_apps_no_match">No app matches.</string>
+    <string name="settings_x11_apps_selection_end">Done selecting</string>
+    <string name="settings_x11_apps_selection_hide">Hide from drawer</string>
+    <string name="settings_x11_apps_selection_show">Show in drawer</string>
+    <plurals name="settings_x11_apps_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
     <!-- A Per-app settings row names what differs for the app, joined by " · ". -->
     <string name="settings_x11_apps_tag_opens_in">Opens in %1$s</string>
     <string name="settings_x11_apps_tag_hidden">Hidden from app drawer</string>
