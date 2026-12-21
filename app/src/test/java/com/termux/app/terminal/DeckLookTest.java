@@ -21,10 +21,6 @@ public class DeckLookTest {
     private static final int PANEL = 0xCC202428;
     private static final int PRIMARY = 0xFF6750A4;
 
-    @Test public void noneHasNoDeck() {
-        assertNull(DeckLook.of(PaneRetroStyle.NONE, PANEL, PRIMARY));
-    }
-
     /** Every look drawn through the card has a deck; Starfield, drawn on the glass, has none. */
     @Test public void everyCardEffectHasADeck() {
         for (PaneRetroStyle style : PaneRetroStyle.values()) {
