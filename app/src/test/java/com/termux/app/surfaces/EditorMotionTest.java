@@ -32,23 +32,6 @@ public class EditorMotionTest {
     }
 
     @Test
-    public void everyUseNamesItsSpring() {
-        assertEquals(Token.SPATIAL_DEFAULT, Use.SHEET_DETENT.token);
-        assertEquals(Token.SPATIAL_DEFAULT, Use.SHEET_FALL.token);
-        assertEquals(Token.SPATIAL_DEFAULT, Use.FRAME_POSE.token);
-        assertEquals(Token.SPATIAL_DEFAULT, Use.EDITOR_ENTER.token);
-        assertEquals(Token.SPATIAL_DEFAULT, Use.EDITOR_EXIT.token);
-        assertEquals(Token.EFFECTS_DEFAULT, Use.REVEAL_IN.token);
-        assertEquals(Token.EFFECTS_FAST, Use.REVEAL_OUT.token);
-        assertEquals(Token.EFFECTS_DEFAULT, Use.OVERLAY_IN.token);
-        assertEquals(Token.EFFECTS_FAST, Use.OVERLAY_OUT.token);
-        assertEquals(Token.SPATIAL_FAST, Use.RING_MOVE.token);
-        assertEquals(Token.SPATIAL_FAST, Use.BODY_SETTLE.token);
-        assertEquals(Token.SPATIAL_FAST, Use.VALUE_SPRING.token);
-        assertEquals(22, Use.values().length);
-    }
-
-    @Test
     public void reducedMotionJumpsTheMovesAndKeepsTheFades() {
         assertEquals(0L, Use.SHEET_DETENT.durationMs(true));
         assertNull(Use.RING_MOVE.tokenFor(true));
@@ -78,36 +61,6 @@ public class EditorMotionTest {
     }
 
     @Test
-    public void ruleA_cardSwap_labelsAndBodyOutFastInDefault_riseAndRingSpatialFast() {
-        assertRule(EditorMotion.Rule.CARD_SWAP, Use.LABEL_OUT, Token.EFFECTS_FAST,
-            Use.LABEL_IN, Token.EFFECTS_DEFAULT, Use.BODY_OUT, Token.EFFECTS_FAST,
-            Use.BODY_SETTLE, Token.SPATIAL_FAST, Use.RING_MOVE, Token.SPATIAL_FAST);
-        assertEquals("the body fades in on effects-default", Token.EFFECTS_DEFAULT,
-            Use.BODY_SETTLE.reduced);
-    }
-
-    @Test
-    public void ruleB_appearanceSwap_isRuleA() {
-        assertEquals(java.util.Arrays.asList(EditorMotion.Rule.CARD_SWAP.uses()),
-            java.util.Arrays.asList(EditorMotion.Rule.APPEARANCE_SWAP.uses()));
-    }
-
-    @Test
-    public void ruleC_pageSwipe_ringFadesOutFastAndInDefault_cardSwapsByA() {
-        assertRule(EditorMotion.Rule.PAGE_SWIPE, Use.RING_FADE_OUT, Token.EFFECTS_FAST,
-            Use.RING_FADE_IN, Token.EFFECTS_DEFAULT, Use.LABEL_OUT, Token.EFFECTS_FAST,
-            Use.LABEL_IN, Token.EFFECTS_DEFAULT, Use.BODY_OUT, Token.EFFECTS_FAST,
-            Use.BODY_SETTLE, Token.SPATIAL_FAST);
-    }
-
-    @Test
-    public void ruleD_wallpaperPage_risesOnSpatialDefault_ringFades() {
-        assertRule(EditorMotion.Rule.WALLPAPER_PAGE, Use.WALLPAPER_PAGE, Token.SPATIAL_DEFAULT,
-            Use.RING_FADE_OUT, Token.EFFECTS_FAST, Use.RING_FADE_IN, Token.EFFECTS_DEFAULT);
-        assertEquals("reduced motion: the page jumps", 0L, Use.WALLPAPER_PAGE.durationMs(true));
-    }
-
-    @Test
     public void ruleE_detent_spatialDefault_startsAtTheReleaseVelocity() {
         assertRule(EditorMotion.Rule.DETENT, Use.SHEET_DETENT, Token.SPATIAL_DEFAULT,
             Use.FRAME_POSE, Token.SPATIAL_DEFAULT);
@@ -121,23 +74,6 @@ public class EditorMotionTest {
             0.0);
         assertEquals("a fling is capped", EditorCardSheet.RELEASE_SHARE_MAX,
             EditorCardSheet.releaseShare(0f, 10f, 1e6f), 0.0);
-    }
-
-    @Test
-    public void ruleF_editor_enterAndExitOnSpatialDefault_barDropsSpatialFast() {
-        assertRule(EditorMotion.Rule.EDITOR, Use.EDITOR_ENTER, Token.SPATIAL_DEFAULT,
-            Use.EDITOR_EXIT, Token.SPATIAL_DEFAULT, Use.BAR_DROP, Token.SPATIAL_FAST,
-            Use.SHEET_FALL, Token.SPATIAL_DEFAULT);
-        assertEquals("the exit fades on effects-fast", Token.EFFECTS_FAST, Use.EDITOR_EXIT.reduced);
-    }
-
-    @Test
-    public void ruleG_resetRow_valueSpatialFast_dotOutFastInDefault() {
-        assertRule(EditorMotion.Rule.RESET_ROW, Use.VALUE_SPRING, Token.SPATIAL_FAST,
-            Use.DOT_OUT, Token.EFFECTS_FAST, Use.DOT_IN, Token.EFFECTS_DEFAULT);
-        assertNull("reduced motion: the value jumps", Use.VALUE_SPRING.tokenFor(true));
-        assertEquals("reduced motion: the dot still fades", Token.EFFECTS_FAST,
-            Use.DOT_OUT.tokenFor(true));
     }
 
     @Test

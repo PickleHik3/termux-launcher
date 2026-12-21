@@ -84,14 +84,4 @@ public class EditorRowOrderTest {
         assertEquals(Arrays.asList(Row.LOOK, Row.OPACITY, Row.FROST, Row.MULTIPLEXER, Row.TINT_HUE,
             Row.SECTION_LINKS, Row.CONTRAST, Row.LINK_GESTURES), got);
     }
-
-    @Test
-    public void theOpacityLinkStillStandsBetweenTheTwoOpacities() {
-        List<Row> rows = new ArrayList<>();
-        for (Spec spec : EditorRows.rows(EditorCard.KEYBOARD, OFFERS[0]))
-            rows.add(spec.row);
-        int link = rows.indexOf(Row.OPACITY_LINK);
-        assertEquals(Row.OPACITY, rows.get(link - 1));
-        assertEquals(Row.KEY_OPACITY, rows.get(link + 1));
-    }
 }

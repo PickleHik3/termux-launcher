@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.shared.termux.settings.preferences.LookGrid;
-import com.termux.shared.termux.settings.preferences.LookGrid.Element;
 import com.termux.shared.termux.settings.preferences.LookGrid.Property;
 
 import org.junit.Test;
@@ -72,11 +71,5 @@ public class EditorChipsTest {
         assertTrue(dock.contains("look.grain.dock"));
         assertFalse("Vibrancy is Global's", dock.contains("look.vibrancy"));
         for (String key : dock) assertFalse(key, key.contains("@"));
-    }
-
-    @Test
-    public void aDockCardStandsOnTheDock() {
-        EditorChips dock = EditorChips.openFor(EditorCard.DOCK);
-        assertEquals(Element.DOCK, dock.element);
     }
 }

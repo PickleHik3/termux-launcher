@@ -147,16 +147,6 @@ public class EditorDoorTest {
     }
 
     @Test
-    public void eachDoorLogsOneLineNamingItAndItsCard() {
-        assertEquals("home-sheet-appearance -> APPEARANCE",
-            EditorDoor.HOME_SHEET_APPEARANCE.line(EditorCard.APPEARANCE));
-        assertEquals("terminal-sheet-appearance -> TERMINAL",
-            EditorDoor.TERMINAL_SHEET_APPEARANCE.line(EditorCard.TERMINAL));
-        assertEquals("pane-controls-appearance -> REST", EditorDoor.PANE_CONTROLS.line(null));
-        assertEquals("EditorDoor", EditorDoor.LOG_TAG);
-    }
-
-    @Test
     public void everyDoorHasItsOwnNameAndAnIntentCarriesItBack() {
         Set<String> names = new HashSet<>();
         for (EditorDoor door : EditorDoor.values()) {

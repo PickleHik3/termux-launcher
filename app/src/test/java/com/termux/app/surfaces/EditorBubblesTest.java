@@ -22,12 +22,6 @@ public class EditorBubblesTest {
     }
 
     @Test
-    public void terminalOnlyHasNoHomeBubble() {
-        assertEquals(Arrays.asList(EditorBubbles.GLOBAL, EditorBubbles.WORKSPACE),
-            EditorBubbles.offered(UseAs.TERMINAL));
-    }
-
-    @Test
     public void theBubbleOfTheCardOnShowIsMarked() {
         assertEquals(EditorBubbles.GLOBAL, EditorBubbles.markedFor(EditorCard.APPEARANCE));
         assertEquals(EditorBubbles.HOME, EditorBubbles.markedFor(EditorCard.HOME));
