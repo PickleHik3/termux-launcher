@@ -243,6 +243,11 @@ public final class GlassRegistry {
         return mLiveOn;
     }
 
+    /** Whether the ground beneath the glass stands still ({@link #setGroundStill}). */
+    public boolean groundStill() {
+        return mGroundStill;
+    }
+
     /**
      * Whether the ground beneath the glass stands still (no scene or video plays on it): only then
      * can a surface that follows what is beneath it take the parity route. A policy event.
@@ -449,6 +454,17 @@ public final class GlassRegistry {
     @NonNull
     public Routing routingAt(int index) {
         return routing(mSlots.get(index));
+    }
+
+    /** Whether the slot at {@code index} was last seen with only a still ground beneath it. */
+    public boolean clearBeneathAt(int index) {
+        return mSlots.get(index).clearBeneath;
+    }
+
+    /** Whether any surface is on the stored frame for want of anything beneath it. */
+    public boolean anyClearBeneath() {
+        for (int i = 0; i < mSlots.size(); i++) if (mSlots.get(i).clearBeneath) return true;
+        return false;
     }
 
     // ---- Grants ------------------------------------------------------------------------------

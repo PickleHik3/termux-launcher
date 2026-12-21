@@ -587,6 +587,23 @@ public class FramePipelineTest {
     }
 
     @Test
+    public void aFrameAnArmedStepDrawsKeepsASteppedHoldTicking() {
+        View root = attachedRoot();
+        frames.attach(root);
+        drawFirstFrame(root);
+        frames.bind(FrameStep.GLASS_COMMIT, () -> { });
+        frames.arm(FrameStep.GLASS_COMMIT, true);
+        Hold hold = Hold.take("x11-swap", 300L, Hold.NO_FRAME_LIMIT, () -> now);
+        frames.stepHold(hold, () -> true);
+        nextFrame();
+        assertTrue(frames.isFrameBooked());
+        // Something else draws (a terminal's output): the armed step runs in its pre-draw hook.
+        assertTrue(draws(root));
+        assertTrue("the hold's next tick is still booked, not left to its backstop",
+            frames.isFrameBooked());
+    }
+
+    @Test
     public void aSteppedHoldEndsByItsTimeBackstopOnAFrame() {
         View root = attachedRoot();
         frames.attach(root);
