@@ -94,8 +94,14 @@ public final class LayoutStore {
         mCurrent = load();
     }
 
-    private static final java.util.WeakHashMap<SharedPreferences, LayoutStore> SHARED =
-        new java.util.WeakHashMap<>();
+    /**
+     * The one store and the file it reads. One slot, not a map keyed weakly on the file: the store
+     * holds its file, so such a key was never let go, and with it the activities still listening
+     * (a test process builds many). The app has one file, so this is the same store.
+     */
+    private static final Object SHARED_LOCK = new Object();
+    @Nullable private static SharedPreferences sSharedFile;
+    @Nullable private static LayoutStore sShared;
 
     /**
      * The app's one store over the {@code layouts} file, shared by every reader in the process so
@@ -104,13 +110,12 @@ public final class LayoutStore {
     @NonNull
     public static LayoutStore shared(@NonNull Context context) {
         SharedPreferences file = prefs(context);
-        synchronized (SHARED) {
-            LayoutStore store = SHARED.get(file);
-            if (store == null) {
-                store = new LayoutStore(new PrefsStorage(file), true);
-                SHARED.put(file, store);
+        synchronized (SHARED_LOCK) {
+            if (sShared == null || sSharedFile != file) {
+                sShared = new LayoutStore(new PrefsStorage(file), true);
+                sSharedFile = file;
             }
-            return store;
+            return sShared;
         }
     }
 
@@ -344,8 +349,9 @@ public final class LayoutStore {
      */
     public static void discardSharedDraft(@NonNull Context context) {
         LayoutStore store;
-        synchronized (SHARED) {
-            store = SHARED.get(prefs(context));
+        SharedPreferences file = prefs(context);
+        synchronized (SHARED_LOCK) {
+            store = sSharedFile == file ? sShared : null;
         }
         if (store != null) store.discardDraft();
     }
