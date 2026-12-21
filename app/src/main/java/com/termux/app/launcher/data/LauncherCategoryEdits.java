@@ -86,6 +86,51 @@ public final class LauncherCategoryEdits {
         return were;
     }
 
+    /**
+     * Takes an accepted suggestion: the new list, a merged category's drags and file lines moved to
+     * the one it joined, a split category's dropped (its apps are sorted again), and the tile order
+     * without the categories that went. Blocking: the file.
+     */
+    @WorkerThread
+    public void apply(@NonNull LauncherCategorySuggestions.Applied applied) throws IOException {
+        AppDrawerCategoryList before = list.current();
+        list.write(applied.list);
+        File file = LauncherCategoryFile.defaultFile();
+        for (Map.Entry<String, String> merged : applied.mergedInto.entrySet()) {
+            overrides.moveCategory(merged.getKey(), merged.getValue());
+            mergeSection(file, merged.getKey(), merged.getValue(), before);
+        }
+        for (String slug : applied.split) {
+            overrides.clearCategory(slug);
+            dropSection(file, slug, before);
+        }
+        List<String> stored = order.read();
+        if (!stored.isEmpty() && stored.retainAll(applied.list.slugs())) order.write(stored);
+        LauncherAppDataProvider.getInstance(context).invalidate();
+    }
+
+    /** Moves the lines of every section naming {@code from} into the section for {@code to}. */
+    static void mergeSection(@NonNull File file, @NonNull String from, @NonNull String to,
+                             @NonNull AppDrawerCategoryList list) throws IOException {
+        if (!file.isFile()) return;
+        LauncherCategoryFile existing = LauncherCategoryFile.parse(file);
+        LinkedHashMap<String, List<String>> sections = new LinkedHashMap<>();
+        List<String> moving = new ArrayList<>();
+        for (Map.Entry<String, List<String>> section : existing.sections().entrySet()) {
+            AppDrawerCategory named = list.resolveName(section.getKey());
+            if (named != null && from.equals(named.slug)) moving.addAll(section.getValue());
+            else sections.put(section.getKey(), new ArrayList<>(section.getValue()));
+        }
+        if (moving.isEmpty()) return;
+        List<String> target = sections.get(to);
+        if (target == null) {
+            target = new ArrayList<>();
+            sections.put(to, target);
+        }
+        target.addAll(moving);
+        LauncherCategoryFile.of(sections).write(file);
+    }
+
     /** Removes every section that names {@code slug} in {@code list}, by any name, from the file. */
     static void dropSection(@NonNull File file, @NonNull String slug, @NonNull AppDrawerCategoryList list)
             throws IOException {

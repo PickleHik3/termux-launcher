@@ -71,6 +71,8 @@ public final class LauncherCategorySortService extends Service {
     public static final String EXTRA_RESORT = "resort";
     /** The slug of the deleted category the {@link #EXTRA_RESORT} apps were in. */
     public static final String EXTRA_DELETED = "deleted";
+    /** Sort every app not placed by hand again: the phone's categories changed. */
+    public static final String EXTRA_RESORT_ALL = "resort_all";
     /** The local model id, or {@code remote/<id>} for the remote provider: app sorting's plan. */
     public static final String EXTRA_MODEL_ID = "model_id";
     /**
@@ -211,10 +213,11 @@ public final class LauncherCategorySortService extends Service {
         String fill = propose ? intent.getStringExtra(EXTRA_FILL) : null;
         String[] resort = propose ? intent.getStringArrayExtra(EXTRA_RESORT) : null;
         String deleted = propose ? intent.getStringExtra(EXTRA_DELETED) : null;
+        boolean resortAll = propose && intent.getBooleanExtra(EXTRA_RESORT_ALL, false);
         mProposing = propose;
         executor.execute(() -> {
             try {
-                if (propose) runPropose(modelId, userAsked, accelerator, fill, resort, deleted);
+                if (propose) runPropose(modelId, userAsked, accelerator, fill, resort, deleted, resortAll);
                 else runSort(modelId, userAsked, accelerator);
             } catch (Throwable t) {
                 String error = t.getMessage() == null ? t.toString() : t.getMessage();
@@ -320,7 +323,7 @@ public final class LauncherCategorySortService extends Service {
      */
     private void runPropose(@Nullable String modelId, boolean userAsked, @Nullable String accelerator,
                             @Nullable String fillSlug, @Nullable String[] resort,
-                            @Nullable String deletedSlug) {
+                            @Nullable String deletedSlug, boolean resortAll) {
         LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(this);
         List<LauncherAppEntry> catalogue = provider.getAllAppsBlocking();
         LinkedHashMap<String, String> labelByPackage = LauncherCategoryCatalogue.labelByPackage(catalogue);
@@ -334,6 +337,11 @@ public final class LauncherCategorySortService extends Service {
             for (Map.Entry<String, String> app : labelByPackage.entrySet()) {
                 if (dragged.contains(app.getKey().toLowerCase(Locale.US))) continue;
                 if (fill.slug.equals(now.get(app.getKey()))) continue;
+                apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), app.getValue()));
+            }
+        } else if (resortAll) {
+            for (Map.Entry<String, String> app : labelByPackage.entrySet()) {
+                if (dragged.contains(app.getKey().toLowerCase(Locale.US))) continue;
                 apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), app.getValue()));
             }
         } else if (resort != null) {
@@ -403,7 +411,8 @@ public final class LauncherCategorySortService extends Service {
             restoreRuntime(manager, modelId, residentBefore);
         }
         LauncherCategoryMoves.Review review = new LauncherCategoryMoves.Review(
-            fill != null ? LauncherCategoryMoves.Reason.FILL : LauncherCategoryMoves.Reason.RESORT,
+            fill != null ? LauncherCategoryMoves.Reason.FILL
+                : resortAll ? LauncherCategoryMoves.Reason.LIST : LauncherCategoryMoves.Reason.RESORT,
             fill != null ? fill.slug : deletedSlug, moves);
         new LauncherCategoryReviewStore(this).offer(review);
         String done = moves.isEmpty()

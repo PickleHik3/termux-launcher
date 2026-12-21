@@ -80,6 +80,18 @@ public final class LauncherCategoryOverrideStore {
         return cleared;
     }
 
+    /** Every hand placement into {@code from} now names {@code to}: the category joined another. */
+    public synchronized void moveCategory(@NonNull String from, @NonNull String to) {
+        ensureLoaded();
+        boolean moved = false;
+        for (Map.Entry<String, String> entry : slugByPackage.entrySet()) {
+            if (!from.equals(entry.getValue())) continue;
+            entry.setValue(to);
+            moved = true;
+        }
+        if (moved) persist();
+    }
+
     private void ensureLoaded() {
         if (loaded) return;
         loaded = true;
