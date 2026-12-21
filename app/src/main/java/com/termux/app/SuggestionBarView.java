@@ -3558,16 +3558,6 @@ public final class SuggestionBarView extends GridLayout
     }
 
     /**
-     * The dock row's bounds in screen coordinates — the rectangle the drawer's pull-down starts
-     * from, and the one the plane's seed rect has to agree with.
-     */
-    public void getAppsRowScreenRect(@NonNull Rect out) {
-        int[] location = new int[2];
-        getLocationOnScreen(location);
-        out.set(location[0], location[1], location[0] + getWidth(), location[1] + getHeight());
-    }
-
-    /**
      * The eight vetoes, read once at {@code ACTION_DOWN}. Four are the row's own state and four come
      * from the host through {@link AppDrawerGestureListener}; with no listener wired the drawer can
      * never claim, which is what keeps every test and every non-launcher host on the old behaviour.
