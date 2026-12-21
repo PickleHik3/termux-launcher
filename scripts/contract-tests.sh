@@ -2,7 +2,7 @@
 # The contract tests: the source scans, generated docs and registry invariants that a change in any
 # package can break (an import cycle, a new overlay, a declaration without phrases or an upgrade
 # fate, a stale settings corpus). Run them before every handoff and every merge; a scoped test run
-# alone misses them.
+# alone misses them. scripts/check-translations.py runs with them.
 #
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
@@ -94,5 +94,6 @@ if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad)
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
 grep -m3 -E 'error:|What went wrong' "$LOG" || true
+python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
 echo "contract tests exit=$code (log $LOG)"
 exit $code
