@@ -3294,12 +3294,6 @@ public final class EditModeController {
         selectThing(id, false, false);
     }
 
-    /** The host's tap on the Dock, for a test. */
-    @androidx.annotation.VisibleForTesting
-    void tapDock() {
-        tapThing(ThingIds.DOCK);
-    }
-
     /**
      * What the Add sheet opens for: the selected thing, else the thing of the card that is up. A
      * selected thing no provider lists now (a Dock row or item the Dock has since redrawn) still

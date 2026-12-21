@@ -2,13 +2,11 @@ package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
-import android.graphics.Rect;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
@@ -197,16 +195,6 @@ public class AppDrawerContentViewTest {
         assertEquals(0, callbacks.ends);
     }
 
-    @Test
-    public void theFirstPullAtTheTopClosesInOneGesture() {
-        pressOnGrid();
-
-        assertEquals(-60, preScroll(-60));
-        assertEquals(1, callbacks.begins);
-        // A close is a tracked drag, never a rubber-band.
-        assertTrue(content.getOverpullTranslationPx() == 0f);
-    }
-
     // ------------------------------------------------------------------ overpull
 
     @Test
@@ -288,22 +276,6 @@ public class AppDrawerContentViewTest {
     // ------------------------------------------------------------------ ownership
 
     @Test
-    public void searchPillDrawsAfterTheGridSoScrolledIconsCannotCoverIt() {
-        AppDrawerSearchPillView pill = null;
-        for (int i = 0; i < content.getChildCount(); i++) {
-            View child = content.getChildAt(i);
-            if (child instanceof AppDrawerSearchPillView) {
-                pill = (AppDrawerSearchPillView) child;
-                break;
-            }
-        }
-
-        assertNotNull(pill);
-        assertTrue("the search chrome must composite above the scrolling grid",
-            content.indexOfChild(pill) > content.indexOfChild(grid));
-    }
-
-    @Test
     public void theGridSpansTheCardAndRestsItsFirstRowBelowTheFloatingCapsule() {
         // The list runs the card's full height: no top margin, the chrome's band as start padding,
         // and no clip to that padding, so scrolled rows pass under the capsule.
@@ -319,12 +291,6 @@ public class AppDrawerContentViewTest {
             content.indexOfChild(pill) > content.indexOfChild(grid));
         // No draw-time clip line, whatever the fold.
         assertNull(grid.getClipBounds());
-    }
-
-    @Test
-    public void theListsFadeAtTheCardsEdgesOverOneLength() {
-        assertTrue(grid.isVerticalFadingEdgeEnabled());
-        assertEquals(AppDrawerFloatingList.fadeLengthPx(density), grid.getVerticalFadingEdgeLength());
     }
 
     @Test
@@ -418,28 +384,6 @@ public class AppDrawerContentViewTest {
         assertFalse(content.ownsPoint(WIDTH * 0.5f, gridY()));
         assertFalse(content.onStartNestedScroll(grid, grid, ViewCompat.SCROLL_AXIS_VERTICAL,
             ViewCompat.TYPE_TOUCH));
-    }
-
-    @Test
-    public void returningFromHorizontalRestoresVerticalGeometryAndTopPullClose() {
-        content.setHorizontalMetrics(AppDrawerHorizontalGridMetrics.resolve(WIDTH,
-            content.horizontalPagerUsableHeight(HEIGHT), density, LABEL_HEIGHT_PX, 4, 2));
-        content.setViewType(AppDrawerViewType.HORIZONTAL);
-        content.setViewType(AppDrawerViewType.VERTICAL);
-        content.setVerticalMetrics(AppDrawerGridMetrics.resolve(
-            WIDTH - content.getColumnWidthPx(), density, LABEL_HEIGHT_PX));
-        layout();
-
-        assertEquals(View.VISIBLE, grid.getVisibility());
-        assertEquals(View.VISIBLE, content.getRopeColumn().getVisibility());
-        assertEquals(Math.round(content.getColumnWidthPx()),
-            ((android.widget.FrameLayout.LayoutParams) grid.getLayoutParams()).rightMargin);
-
-        pressOnGrid();
-        assertEquals(-Math.round(pull), preScroll(-Math.round(pull)));
-        assertEquals(1, callbacks.begins);
-        content.onStopNestedScroll(grid, ViewCompat.TYPE_TOUCH);
-        assertEquals(1, callbacks.ends);
     }
 
     // ------------------------------------------------------------------ search

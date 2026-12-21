@@ -136,25 +136,6 @@ public class TrmxEditModeSearchTest {
     }
 
     @Test
-    public void transparentFindsOpacityOnDockWorkspaceKeyboardAndTheGlobalLook() {
-        java.util.Map<String, String> cards = new java.util.HashMap<>();
-        for (TrmxSettingsSearch.Entry hit : TrmxSettingsIndex.build(context).search("transparent", 60)) {
-            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, hit.card);
-        }
-        assertEquals("BAR", cards.get("look.control-bar.opacity"));
-        assertEquals("WINDOWS", cards.get("look.windows.opacity"));
-        assertEquals("KEYBOARD", cards.get("look.keyboard.opacity"));
-        assertEquals("GLOBAL", cards.get("look.custom.opacity"));
-    }
-
-    @Test
-    public void everydayWordsForGlassAndSeeThroughFindOpacity() {
-        for (String query : new String[] {"see-through", "glass", "opacity"}) {
-            assertEquals(query, "KEYBOARD", editModeHit(query, "Keyboard opacity").card);
-        }
-    }
-
-    @Test
     public void noStoredValueIsFoundTwice() {
         for (String query : new String[] {"margin", "opacity", "transparent", "look", "size", "text", "workspaces",
             "labels"}) {

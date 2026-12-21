@@ -1240,14 +1240,6 @@ public final class DockLayoutPolicy {
         return SIZE_PRESETS[Math.max(0, Math.min(SIZE_PRESETS.length - 1, index))];
     }
 
-    public static float minSizePreset() {
-        return SIZE_PRESETS[0];
-    }
-
-    public static float maxSizePreset() {
-        return SIZE_PRESETS[SIZE_PRESETS.length - 1];
-    }
-
     /** The preset slider index whose scale is closest to the stored one; ties take the lower. */
     public static int nearestSizePresetIndex(float scale) {
         int best = 0;

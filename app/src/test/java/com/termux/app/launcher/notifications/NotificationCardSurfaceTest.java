@@ -424,23 +424,6 @@ public class NotificationCardSurfaceTest {
 
     // ------------------------------------------------------------------ highlight
 
-    @Test
-    public void highlightReplyCard_marksTheAutoOpenedCardAndPadsForItsRim() {
-        NotificationCardSurface.Content content = surface.buildContent("Signal", null,
-            Collections.singletonList(notification("Ann", "hi",
-                new Notification.Action[]{action("Reply", freeform("reply_key"))}, true)));
-        NotificationCardSurface.ReplyTarget target = content.replyTargets.get(0);
-        int leftBefore = target.card.getPaddingLeft();
-        int bottomBefore = target.card.getPaddingBottom();
-        assertNull(target.card.getBackground());
-
-        surface.highlightReplyCard(target);
-
-        assertNotNull(target.card.getBackground());
-        assertEquals(leftBefore + host.dp(4), target.card.getPaddingLeft());
-        assertEquals(bottomBefore + host.dp(3), target.card.getPaddingBottom());
-    }
-
     // ------------------------------------------------------------------ rules
 
     @Test

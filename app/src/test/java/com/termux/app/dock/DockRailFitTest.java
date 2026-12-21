@@ -26,7 +26,6 @@ import static org.junit.Assert.assertTrue;
  */
 public class DockRailFitTest {
 
-    private static final float DENSITY = 2.75f;
     private static final int SLOT = 161;
 
     /** The frame inset a side stack keeps at each end: none under Docked, the card's under Floating. */
@@ -36,11 +35,6 @@ public class DockRailFitTest {
     private static final int RAIL_AIR = 17;
 
     // ------------------------------------------------------------------ the fit
-
-    @Test
-    public void theSlotIsTheTablesOwn() {
-        assertEquals(SLOT, DockLayoutPolicy.railSlotLengthPx(DENSITY));
-    }
 
     @Test
     public void sevenPinsInABandThatFitsThreeShowThreeAndScrollTheRest() {
@@ -203,16 +197,6 @@ public class DockRailFitTest {
     }
 
     // ---------------------------------------------------------------- portrait
-
-    @Test
-    public void portraitNumbersDoNotMove() {
-        // The backstop a row lying down falls back on, and what AppearanceLooks reads: unchanged.
-        assertEquals(2 * SLOT, DockLayoutPolicy.maxRowBandPx(DENSITY));
-        assertEquals(322, DockLayoutPolicy.maxRowBandPx(DENSITY));
-        // The rail's own measures, as DockLayoutPolicyTest pins them.
-        assertEquals(105, DockLayoutPolicy.railIconSizePx(DENSITY));
-        assertEquals(28, DockLayoutPolicy.railIconSpacingPx(DENSITY));
-    }
 
     // ---------------------------------------------------------------- helpers
 

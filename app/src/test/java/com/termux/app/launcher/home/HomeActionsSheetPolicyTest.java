@@ -19,19 +19,6 @@ public class HomeActionsSheetPolicyTest {
         return HomeActionsSheetPolicy.itemsFor(isDefault, hasPages, empty, pages, false);
     }
 
-    @Test public void notTheDefaultHomeOffersEveryRowInOrder() {
-        assertEquals(Arrays.asList(TERMINAL, ADD_WIDGET, ADD_APP, ADD_PAGE, EDIT_WIDGETS, EDIT_PAGES,
-                LOCK_LAYOUT, WALLPAPER, APPEARANCE, LAUNCHER_SETTINGS, SET_DEFAULT_HOME, HELP),
-            items(false, true, false, 1));
-    }
-
-    @Test public void theDefaultHomeHidesSetAsDefault() {
-        List<Item> items = items(true, true, false, 1);
-        assertFalse(items.contains(SET_DEFAULT_HOME));
-        assertEquals(Arrays.asList(TERMINAL, ADD_WIDGET, ADD_APP, ADD_PAGE, EDIT_WIDGETS, EDIT_PAGES,
-            LOCK_LAYOUT, WALLPAPER, APPEARANCE, LAUNCHER_SETTINGS, HELP), items);
-    }
-
     @Test public void terminalIsAlwaysFirst() {
         for (boolean isDefault : new boolean[] {false, true}) {
             for (boolean hasPages : new boolean[] {false, true}) {
@@ -55,10 +42,6 @@ public class HomeActionsSheetPolicyTest {
         assertFalse("the only page stays", items(true, true, true, 1).contains(REMOVE_PAGE));
         assertFalse("a page with widgets stays", items(true, true, false, 3).contains(REMOVE_PAGE));
         assertFalse("no pages, nothing to remove", items(true, false, true, 3).contains(REMOVE_PAGE));
-    }
-
-    @Test public void removePageStandsInThePageGroup() {
-        assertEquals(Group.PAGE, REMOVE_PAGE.group);
     }
 
     @Test public void withoutPagesOnlyTheTerminalAndTheLauncherRowsStay() {

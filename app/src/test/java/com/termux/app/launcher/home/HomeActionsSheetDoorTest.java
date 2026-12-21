@@ -71,37 +71,12 @@ public class HomeActionsSheetDoorTest {
     }
 
     @Test
-    public void theWallpaperDoorOpensOnceTheSheetHasSettledHidden() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
-        assertNotNull(row);
-        row.performClick();
-        assertFalse("the sheet is on its way down", sheet.isOpen());
-        assertTrue("nothing opens over the closing card: " + told, told.isEmpty());
-
-        idle(2000);
-        assertEquals(View.GONE, sheet.getVisibility());
-        assertEquals(Arrays.asList(HomeActionsSheetPolicy.Item.WALLPAPER), told);
-    }
-
-    @Test
     public void aRowThatOpensNoEditorRunsAtOnce() {
         HomeActionsSheet sheet = openSheet();
         View row = sheet.rowFor(HomeActionsSheetPolicy.Item.ADD_WIDGET);
         assertNotNull(row);
         row.performClick();
         assertEquals(Arrays.asList(HomeActionsSheetPolicy.Item.ADD_WIDGET), told);
-    }
-
-    @Test
-    public void aSheetPutAwayWithoutItsSlideDropsTheWaitingDoor() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.APPEARANCE);
-        assertNotNull(row);
-        row.performClick();
-        sheet.closeImmediately();
-        idle(2000);
-        assertTrue(told.toString(), told.isEmpty());
     }
 
     @Test
@@ -165,5 +140,30 @@ public class HomeActionsSheetDoorTest {
 
     private static void idle(long ms) {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+    }
+
+    @Test
+    public void theWallpaperDoorOpensOnceTheSheetHasSettledHidden() {
+        HomeActionsSheet sheet = openSheet();
+        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
+        assertNotNull(row);
+        row.performClick();
+        assertFalse("the sheet is on its way down", sheet.isOpen());
+        assertTrue("nothing opens over the closing card: " + told, told.isEmpty());
+
+        idle(2000);
+        assertEquals(View.GONE, sheet.getVisibility());
+        assertEquals(Arrays.asList(HomeActionsSheetPolicy.Item.WALLPAPER), told);
+    }
+
+    @Test
+    public void aSheetPutAwayWithoutItsSlideDropsTheWaitingDoor() {
+        HomeActionsSheet sheet = openSheet();
+        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.APPEARANCE);
+        assertNotNull(row);
+        row.performClick();
+        sheet.closeImmediately();
+        idle(2000);
+        assertTrue(told.toString(), told.isEmpty());
     }
 }

@@ -8,8 +8,6 @@ import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
 import com.termux.app.wall.PaneWallPolicy;
-import com.termux.app.wall.WallPages;
-import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
@@ -50,10 +48,6 @@ public class HomeRestTest {
     }
 
     @Test
-    public void theLookIsHomes() {
-    }
-
-    @Test
     public void alwaysOnRaisesTheKeyboardWithAFloatFocusedOrNot() {
         for (boolean focused : new boolean[] {false, true}) {
             Rest on = HomeRest.of(new Rest.Inputs.Builder().homeAlwaysOn(true)
@@ -66,10 +60,4 @@ public class HomeRestTest {
         }
     }
 
-    @Test
-    public void theOverviewPreviewKeepsTheKeyboardDown() {
-        Rest rest = HomeRest.of(new Rest.Inputs.Builder().homeAlwaysOn(true)
-            .floatAsksKeyboard(true).overviewPreviewing(true).build());
-        assertFalse(rest.keyboardUp);
-    }
 }

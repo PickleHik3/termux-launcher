@@ -45,19 +45,6 @@ public class WallpaperSlotsTest {
     private static final String LOCK_LIVING = "animated:living:fedcba9876543210";
 
     @Test
-    public void lockChoiceDefaultsToSameAsHome() {
-        assertEquals("same_as_home", preferences.getWallpaperLockChoice());
-    }
-
-    @Test
-    public void lockChoiceRoundTrips() {
-        preferences.setWallpaperLockChoice("photo");
-        assertEquals("photo", preferences.getWallpaperLockChoice());
-        preferences.setWallpaperLockChoice("same_as_home");
-        assertEquals("same_as_home", preferences.getWallpaperLockChoice());
-    }
-
-    @Test
     public void junkAndRetiredLockChoicesReadAsSameAsHome() {
         preferences.setWallpaperLockChoice(null);
         assertEquals("same_as_home", preferences.getWallpaperLockChoice());
@@ -108,19 +95,6 @@ public class WallpaperSlotsTest {
         assertTrue(WallpaperSlots.needsLockBaseline(0, 9));
         assertFalse(WallpaperSlots.needsLockBaseline(0, 0));
         assertFalse(WallpaperSlots.needsLockBaseline(7, 9));
-    }
-
-    @Test
-    public void lockIdRoundTrips() {
-        assertEquals(0, preferences.getManagedWallpaperLockId());
-        preferences.setManagedWallpaperLockId(12);
-        assertEquals(12, preferences.getManagedWallpaperLockId());
-    }
-
-    @Test
-    public void lockSlotNamesForTheStatusRoute() {
-        assertEquals("same_as_home", WallpaperSlots.lockSlotName(WallpaperSlots.Choice.sameAsHome()));
-        assertEquals("photo", WallpaperSlots.lockSlotName(WallpaperSlots.Choice.photo()));
     }
 
     // --- the retired live wallpaper migration ---

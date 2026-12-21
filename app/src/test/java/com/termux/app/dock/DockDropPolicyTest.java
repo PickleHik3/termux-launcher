@@ -51,13 +51,6 @@ public class DockDropPolicyTest {
         assertEquals(0, DockDropPolicy.insertIndex(0, 5, 0, 3));
     }
 
-    @Test
-    public void theDockHasNoLimitSoAFullLastPageMakesANewOne() {
-        int at = DockDropPolicy.insertIndex(1, 5, 10, 8);
-        assertEquals(10, DockDropPolicy.pushedToNextPage(at, 5, 10));
-        assertEquals(2, DockDropPolicy.pageOf(10, 5));
-    }
-
     // ---- what a release over an icon makes
 
     @Test

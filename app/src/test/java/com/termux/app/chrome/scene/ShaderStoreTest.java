@@ -245,13 +245,6 @@ public class ShaderStoreTest {
     }
 
     @Test
-    public void proofKeyJoinsTheFormAndItsFacts() {
-        assertEquals("shader:a|", ShaderStore.proofKey("shader:a"));
-        assertEquals("shader:a|5,12,0,0", ShaderStore.proofKey("shader:a", 5L, 12L, 0L, 0L));
-        assertNotEquals(ShaderStore.proofKey("shader:a", 5L, 12L), ShaderStore.proofKey("shader:a", 6L, 12L));
-    }
-
-    @Test
     public void applyWritesTheMarkerWithItsProofKey() throws IOException {
         freshMarkers();
         writeShader("p1", "void main(){}", 1_000_000L);

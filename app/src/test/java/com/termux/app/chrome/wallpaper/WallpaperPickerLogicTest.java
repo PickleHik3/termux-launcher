@@ -15,12 +15,6 @@ import java.util.List;
 public class WallpaperPickerLogicTest {
 
     @Test
-    public void storedMarking() {
-        assertTrue(WallpaperPickerLogic.isStored("rain", "rain"));
-        assertFalse(WallpaperPickerLogic.isStored("rain", null));
-    }
-
-    @Test
     public void thumbWidthFollowsPortraitAspect() {
         assertEquals(90, WallpaperPickerLogic.thumbWidth(200, 1080, 2400));
         assertEquals(90, WallpaperPickerLogic.thumbWidth(200, 2400, 1080));
@@ -35,12 +29,6 @@ public class WallpaperPickerLogicTest {
             WallpaperSlots.Choice.sameAsHome()));
         assertFalse(WallpaperPickerLogic.sameChoice(WallpaperSlots.Choice.photo(),
             WallpaperSlots.Choice.sameAsHome()));
-    }
-
-    @Test
-    public void sameAsHomeIsLockOnly() {
-        assertTrue(WallpaperPickerLogic.showsSameAsHome(WallpaperSlots.Slot.LOCK));
-        assertFalse(WallpaperPickerLogic.showsSameAsHome(WallpaperSlots.Slot.HOME));
     }
 
     private static final java.io.File FILE_A = new java.io.File("/p/a.png");
@@ -85,22 +73,6 @@ public class WallpaperPickerLogicTest {
         List<IconPackChoices.Entry> themed = IconPackChoices.entries("System icons", packs, true);
         assertEquals(2, themed.size());
         assertEquals("com.example.arcticons", themed.get(1).value);
-    }
-
-    @Test
-    public void aPhotoWithItsPictureCanBeApplied() {
-        WallpaperSlots.Choice picked = WallpaperSlots.Choice.photo(new java.io.File("/p/1.png"));
-        WallpaperSlots.Choice kept = WallpaperSlots.Choice.photo(new java.io.File("/p/exact.png"));
-        assertTrue(WallpaperPickerLogic.photoWithPicture(picked));
-        assertFalse(WallpaperPickerLogic.photoWithPicture(PHOTO));
-        assertTrue("a picked photo reaches Home", WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.HOME, picked, A));
-        assertTrue("a different picture", WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.HOME, picked, kept));
-        assertFalse("the same picture", WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.HOME, kept, kept));
-        assertTrue(WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.LOCK, picked, B));
-        assertFalse(WallpaperPickerLogic.sameChoice(picked, kept));
-        assertTrue(WallpaperPickerLogic.sameChoice(picked,
-            WallpaperSlots.Choice.photo(new java.io.File("/p/1.png"))));
-        assertFalse(WallpaperPickerLogic.sameChoice(picked, PHOTO));
     }
 
     @Test

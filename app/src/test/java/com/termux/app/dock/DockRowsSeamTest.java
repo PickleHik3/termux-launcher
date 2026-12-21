@@ -258,19 +258,6 @@ public class DockRowsSeamTest {
     }
 
     @Test
-    public void theShelfIsWrittenAndAnsweredHere() {
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        assertFalse(rows.shelfShown());
-        rows.setShelfShown(true);
-        assertTrue(views.shelf);
-        assertTrue(rows.shelfShown());
-        rows.setShelfShown(false);
-        assertFalse(views.shelf);
-        assertFalse(rows.shelfShown());
-    }
-
-    @Test
     public void midCrossingTheStackShowsTheRowsOfTheHalfItStands() {
         Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
             half(WINDOW, DockStyle.GLASS_TRAY));

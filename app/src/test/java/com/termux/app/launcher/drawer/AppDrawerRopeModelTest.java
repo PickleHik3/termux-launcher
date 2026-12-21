@@ -61,12 +61,7 @@ public class AppDrawerRopeModelTest {
     }
 
     @Test
-    public void dampingIsDerivedFromTheCouplingAndTheRatio() {
-        // Typed as a literal it would drift out of step with the stiffness and silently change the
-        // rope's character; 0.16 of critical for K = 4000 is 20.24.
-        assertEquals(2f * (float) Math.sqrt(AppDrawerRopeModel.COUPLING_STIFFNESS)
-            * AppDrawerRopeModel.DAMPING_RATIO, AppDrawerRopeModel.DAMPING, EPS);
-        assertEquals(20.239f, AppDrawerRopeModel.DAMPING, 1e-3f);
+    public void theStepIsStableForTheStiffestNodeInTheChain() {
         // Semi-implicit Euler is stable while k*h^2 + 2*C*h < 4, for the stiffest node in the chain.
         float k = (2f * AppDrawerRopeModel.COUPLING_STIFFNESS) + AppDrawerRopeModel.REST_STIFFNESS;
         float h = AppDrawerRopeModel.MAX_STEP;

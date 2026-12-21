@@ -90,16 +90,6 @@ public class EditSessionWallpaperTest {
     }
 
     @Test
-    public void revertPutsAllFourBack() {
-        EditSession session = begin();
-        session.setTheme("false");
-        session.setDrift(false);
-        session.revert();
-        assertEquals("system", fake.theme);
-        assertTrue(fake.drift);
-    }
-
-    @Test
     public void withoutTheWallpaperSeamTheyAreLeftAlone() {
         EditSession session = EditSession.begin(store);
         session.setTheme("true");

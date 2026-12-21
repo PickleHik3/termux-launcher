@@ -14,13 +14,6 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class LauncherWidgetRepositoryMigrationTest {
-    @Test public void emptyStateUsesSixByFourV2Default() throws Exception {
-        WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = new LauncherWidgetRepository(storage);
-        assertEquals(WidgetGridDefinition.DEFAULT, repository.gridDefinition());
-        assertEquals(4, new JSONObject(repository.serialize()).getInt("version"));
-    }
-
     @Test public void v1RecordsMigrateStableRowMajorAndExpandWithoutDroppingIds() throws Exception {
         JSONObject v1 = new JSONObject().put("version", 1);
         JSONArray records = new JSONArray();

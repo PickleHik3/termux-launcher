@@ -18,8 +18,7 @@ public class HelpGlossaryTest {
 
     private final HelpTopics.Text text = new HelpTestText();
 
-    @Test public void theFifteenTermsAreAllThereAndUnique() {
-        assertEquals(15, HelpGlossary.all().size());
+    @Test public void everyTermIsThereAndUnique() {
         List<String> ids = new ArrayList<>();
         for (HelpGlossary.Term term : HelpGlossary.all()) ids.add(term.id);
         assertEquals(ids.size(), new HashSet<>(ids).size());

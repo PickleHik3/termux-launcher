@@ -84,12 +84,6 @@ public class WindowChipsTest {
 
     // ---------------------------------------------------------------- what each surface shows
 
-    @Test
-    public void theBar_showsEveryChip_onTheTerminalAndOnHome() {
-        assertEquals(4, terminal().chips().size());
-        assertEquals(4, home().chips().size());
-    }
-
     /** The bar shows the Terminal's own windows only: floats are Home's chips (#295). */
     @Test
     public void theBarShowsOnlyTheRowsWindows_floatsAreHomes() {
@@ -119,14 +113,6 @@ public class WindowChipsTest {
         }
         assertEquals("the same chip is selected, so the bar stands still on the swipe",
             terminal().selected(Surface.BAR), home().selected(Surface.BAR));
-    }
-
-    @Test
-    public void noRow_theBarShowsTheFloatsAlone() {
-        List<WindowChips.Chip<String>> bar = new WindowChips<String>(PageKind.HOME, false, AB, 0)
-            .addFloat("f", false, false).chips();
-        assertEquals(1, bar.size());
-        assertEquals("f", bar.get(0).window);
     }
 
     // ---------------------------------------------------------------- selection

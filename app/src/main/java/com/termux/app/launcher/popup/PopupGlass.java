@@ -164,7 +164,7 @@ public final class PopupGlass {
 
     /**
      * @param anchor   a view in the launcher's window, through which the slab finds the recorder
-     * @param asksLive whether the slab asks for a Live picture at all ({@link PopupGlassPolicy#asksLive});
+     * @param asksLive whether the slab asks for a Live picture at all ({@link PopupGlassPolicy#kind});
      *                 false makes it the solid card from the start
      */
     public PopupGlass(@NonNull Context context, @NonNull View anchor, @NonNull Look look,

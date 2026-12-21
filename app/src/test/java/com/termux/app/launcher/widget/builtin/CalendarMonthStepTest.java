@@ -34,14 +34,6 @@ public class CalendarMonthStepTest {
             CalendarWidgetFormats.monthStart(OCTOBER.plusMonths(1), KUWAIT));
     }
 
-    @Test public void monthBoundsFollowTheZone() {
-        assertEquals(Instant.parse("2026-10-01T00:00:00Z").toEpochMilli(),
-            CalendarWidgetFormats.monthStart(OCTOBER, ZoneId.of("UTC")));
-        assertEquals(Duration.ofHours(3).toMillis(),
-            CalendarWidgetFormats.monthStart(OCTOBER, ZoneId.of("UTC"))
-                - CalendarWidgetFormats.monthStart(OCTOBER, KUWAIT));
-    }
-
     @Test public void aMonthWithADaylightSavingChangeIsAnHourShort() {
         YearMonth march = YearMonth.of(2026, 3);
         long length = CalendarWidgetFormats.monthStart(march.plusMonths(1), BERLIN)

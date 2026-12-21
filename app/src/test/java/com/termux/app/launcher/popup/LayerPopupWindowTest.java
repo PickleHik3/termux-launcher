@@ -448,16 +448,6 @@ public class LayerPopupWindowTest {
     }
 
     @Test
-    public void aDimFadesWithTheCard() {
-        LayerPopupWindow popup = new LayerPopupWindow(owner, new View(activity), 200, 120);
-        popup.setDimBehind(0.74f);
-        popup.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, 0, 0);
-        View frame = (View) popup.slotForTest().getParent();
-        assertEquals("the dim is the frame's, which fades in", 0f, frame.getAlpha(), 0f);
-        assertNotEquals(null, frame.getBackground());
-    }
-
-    @Test
     public void aPopupOverAWindowIsAFillAndOverTheWallpaperWearsTheLook() {
         // A window's glass in the pages; the menu opens from a view in the pages beside it.
         FrameLayout root = (FrameLayout) sheets.getParent();

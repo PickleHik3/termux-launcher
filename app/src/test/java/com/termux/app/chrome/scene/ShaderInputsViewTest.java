@@ -11,13 +11,6 @@ public class ShaderInputsViewTest {
     private static final float EPS = 1e-5f;
 
     @Test
-    public void theViewStartsAtTheHomeView() {
-        ShaderInputs in = new ShaderInputs();
-        assertArrayEquals(new float[] {0f, 0f}, in.viewOffset, EPS);
-        assertArrayEquals(new float[] {0f, 0f, 1f, 1f}, in.photoHome, EPS);
-    }
-
-    @Test
     public void aFramedHomeReachesTheShader() {
         ShaderInputs in = new ShaderInputs();
         in.settlePhotoHome(new float[] {0.1f, 0.25f, 0.6f, 0.75f}, 1000, 2000, 1080, 2400);

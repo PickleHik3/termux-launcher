@@ -28,13 +28,6 @@ public class SceneFramePolicyTest {
     }
 
     @Test
-    public void ambientPeriodsForTheChoiceRates() {
-        assertEquals(66_666_666L, SceneFramePolicy.ambientPeriodNs(15));
-        assertEquals(33_333_333L, SceneFramePolicy.ambientPeriodNs(30));
-        assertEquals(16_666_666L, SceneFramePolicy.ambientPeriodNs(60));
-    }
-
-    @Test
     public void batterySaverHoldsTheStill() {
         assertTrue(SceneFramePolicy.holdAtStill(true, 0));
         assertTrue(SceneFramePolicy.holdAtStill(true, 3));

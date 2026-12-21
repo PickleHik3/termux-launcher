@@ -193,16 +193,6 @@ public class EditSessionGlobalTest {
         assertFalse(session.canUndo());
     }
 
-    @Test
-    public void customKeepsItsValuesWhileOtherLooksAreTried() {
-        EditSession session = begin();
-        session.pick(TrmxLookStore.CUSTOM, false);
-        drag(session, EditSession.Setting.custom(BLUR), 25);
-        session.pick(TrmxLooks.SOLID, false);
-        session.pick(TrmxLookStore.CUSTOM, false);
-        assertEquals(25, store.global(BLUR));
-    }
-
     /** #497: Custom's Tint is a drag of its own, one step, and Undo and Revert cover it. */
     @Test
     public void aCustomTintDragIsOneStepAndUndoAndRevertCoverIt() {

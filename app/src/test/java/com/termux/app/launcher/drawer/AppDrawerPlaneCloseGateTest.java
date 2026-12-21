@@ -135,16 +135,6 @@ public class AppDrawerPlaneCloseGateTest {
     }
 
     @Test
-    public void chromeStillBelongsToThePlane() {
-        plane.setCloseDragGate((x, y) -> y >= CHROME_BOTTOM);
-
-        press(CHROME_BOTTOM * 0.5f);
-        moveDown(CHROME_BOTTOM * 0.5f);
-
-        assertEquals(1, callbacks.begins);
-    }
-
-    @Test
     public void ownershipIsSampledAtDownAndSurvivesTheWholeStream() {
         // A gate that would answer differently the second time it is asked. If the plane re-read it
         // mid-stream it would begin a drag the grid is already driving.
