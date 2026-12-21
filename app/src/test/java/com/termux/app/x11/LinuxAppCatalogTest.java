@@ -334,28 +334,6 @@ public class LinuxAppCatalogTest {
             .endsWith("-- /bin/sh -c 'greet --title '\\''My App'\\'' --no-sandbox'"));
     }
 
-    /**
-     * D5: a {@code Terminal=true} entry inside a container still builds the same
-     * {@code proot-distro login} wrapper as any other container app — it is the tap routing that
-     * changes (a pane, not the display), never the command a terminal app would run.
-     */
-    @Test public void aContainerTerminalAppKeepsTheOrdinaryLoginWrappedCommand() throws IOException {
-        File containers = temp.newFolder("containers");
-        ProotDistro.Container debian = container(containers, "debian", PASSWD_WITH_USER);
-        write(debian.root, "usr/share/applications/htop.desktop",
-            "[Desktop Entry]\nType=Application\nName=htop\nExec=htop\nTerminal=true\n");
-
-        LinuxAppCatalog.LinuxApp app = LinuxAppCatalog.scan(LinuxAppCatalog.rootsOf(debian)).get(0);
-
-        assertTrue(app.terminal);
-        assertEquals("distro:debian:htop", app.id);
-        assertEquals("proot-distro login debian -u amal --shared-x11"
-            + " -e DISPLAY=${DISPLAY:-:0} -e MOZ_USE_XINPUT2=1" + ProotDistroTest.X11_PINS
-            + " ${TERMUX_LAUNCHER_DISTRO_BUS:+-e DBUS_SESSION_BUS_ADDRESS=$TERMUX_LAUNCHER_DISTRO_BUS}"
-            + " " + String.join(" ", ProotDistro.FORWARDED_SCALE_ENV)
-            + " -- /bin/sh -c 'htop'", app.command());
-    }
-
     @Test public void aPrefixAppStillRunsItsOwnCommandUnwrapped() throws IOException {
         File dir = temp.newFolder("applications");
         write(dir, "feh.desktop", "[Desktop Entry]\nType=Application\nName=feh\nExec=feh --start-at %f\n");

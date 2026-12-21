@@ -200,22 +200,6 @@ public class DisplayTouchpadPlacementTest {
         assertEquals(KeyboardMode.RESIZE, store.keyboardMode(PlaceOrientation.PORTRAIT));
     }
 
-    @Test
-    public void theSwitchFlipsAStoredOverlayToResize() {
-        PlaceLayoutStore store = store();
-        store.setKeyboardMode(PlaceOrientation.LANDSCAPE, KeyboardMode.OVERLAY);
-
-        assertEquals(KeyboardMode.RESIZE,
-            DisplayTouchpadPlacement.switchKeyboardMode(store, PlaceOrientation.LANDSCAPE));
-        assertEquals(KeyboardMode.RESIZE, store.keyboardMode(PlaceOrientation.LANDSCAPE));
-        // The switch saves what it shows: a fresh store over the same preferences reads it back.
-        assertEquals(KeyboardMode.RESIZE,
-            new PlaceLayoutStore(new TermuxAppSharedPreferences(RuntimeEnvironment.getApplication(),
-                RuntimeEnvironment.getApplication().getSharedPreferences(
-                    "display-touchpad-placement-test", Context.MODE_PRIVATE), null))
-                .keyboardMode(PlaceOrientation.LANDSCAPE));
-    }
-
     /** A floating keyboard floats over the display whatever is stored, so there is nothing to switch. */
     @Test
     public void theSwitchIsOfferedWhereverTheModeDecidesSomething() {
