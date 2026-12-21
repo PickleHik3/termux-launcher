@@ -41,7 +41,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |
 | Dim other windows | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows you are not typing in are darkened, in percent. |
-| Fold panes into tabs | `windows.keyboard` | false, true | false | The other panes wait as tabs above the Dock. |
+| Fold panes into tabs | `windows.keyboard` | false, true | false | Shows one pane at a time, full size, with the others as pills above the Dock. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
 | Terminal font size | `terminal.font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large the terminal's text is, in pixels. |
 | Compact font size | `terminal.compact_font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large text is in Compact windows; until you set one it follows the terminal's. |
