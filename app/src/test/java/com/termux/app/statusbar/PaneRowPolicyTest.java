@@ -52,6 +52,7 @@ public class PaneRowPolicyTest {
         assertEquals(0, PaneRowPolicy.paneTopInsetPx(true, false, row));
         assertEquals(0, PaneRowPolicy.paneTopInsetPx(false, true, row));
     }
+
     @Test
     public void theRowNeverOverlapsTheFirstRowOfText() {
         int row = PaneRowPolicy.rowHeightPx(DENSITY);
