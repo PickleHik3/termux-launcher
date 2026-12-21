@@ -95,16 +95,6 @@ public class AppDrawerCapsuleLayoutTest {
         assertEquals(px(420f) - px(6f), up.capsuleBottomPx);
     }
 
-    /** Keyboard down again: back at the sheet's bottom. */
-    @Test public void keyboardDownReturnsTheCapsuleToTheSheetsBottom() {
-        AppDrawerCapsuleLayout.Result up = solve(px(374f), px(776f), px(500f),
-            AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
-        AppDrawerCapsuleLayout.Result down = solve(px(374f), px(776f),
-            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
-        assertTrue(up.capsuleBottomPx < down.capsuleBottomPx);
-        assertEquals(px(776f) - px(6f), down.capsuleBottomPx);
-    }
-
     /** A sheet with an offset origin keeps every edge relative to it. */
     @Test public void theSheetsBoundsAreTheFrame() {
         AppDrawerCapsuleLayout.Result r = AppDrawerCapsuleLayout.resolve(

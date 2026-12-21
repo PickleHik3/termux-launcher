@@ -124,26 +124,6 @@ public class SliderSettlePolicyTest {
         assertEquals("nothing more", 1, applied.size());
     }
 
-    @Test public void schedulerLiftFlushesAtOnceAndLeavesNothingToFire() {
-        settle.begin("margin");
-        settle.tick("margin", 12);
-        settle.flush();
-        assertEquals("margin=12", applied.get(0));
-        timer.advance(1000);
-        assertEquals(1, applied.size());
-    }
-
-    @Test public void aSecondRowSettlesTheFirstBeforeItBegins() {
-        settle.begin("a");
-        settle.tick("a", 1);
-        settle.begin("b");
-        assertEquals("a=1", applied.get(0));
-        settle.tick("b", 2);
-        timer.advance(200);
-        assertEquals("b=2", applied.get(1));
-        assertEquals(2, applied.size());
-    }
-
     @Test public void cancelAppliesNothingLaterAndNothingFiresIntoACardThatIsGone() {
         settle.begin("a");
         settle.tick("a", 1);

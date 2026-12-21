@@ -9,9 +9,6 @@
     <string name="permission_run_command_description">выконваць адвольныя каманды ў асяроддзі &TERMUX_APP_NAME; з доступам да файлаў</string>
     <string name="shared_user_label">карыстальнік &TERMUX_APP_NAME;</string>
     <string name="bootstrap_installer_body">Усталёўка пакетаў заладоўкі…</string>
-    <string name="bootstrap_error_title">Не магчыма усталяваць пакеты заладоўкі</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; не магчыма ўсталяваць пакеты заладоўкі.</string>
     <string name="bootstrap_error_try_again">Паспрабаваць ізноў</string>
-    <string name="bootstrap_error_abort">Адмяніць</string>
     <string name="permission_run_command_label">Выконваць каманды у асяроддзі &TERMUX_APP_NAME;</string>
 </resources>

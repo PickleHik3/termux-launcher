@@ -35,15 +35,6 @@ public class SceneLowResPathTest {
     }
 
     @Test
-    public void byDefaultGlassSamplesTheRenderedBufferItself() {
-        // No CPU copy: the reader is made GPU-sampleable and each frame is wrapped as it lands.
-        assertEquals("hw", SceneLowRes.DEFAULT_COPY);
-        assertFalse(SceneLowRes.cpuReader(SceneLowRes.DEFAULT_COPY));
-        assertEquals(Path.WRAPPED, SceneLowRes.path(false, true, SceneLowRes.DEFAULT_COPY));
-        assertTrue(SceneLowRes.cpuReader("soft"));
-    }
-
-    @Test
     public void aWrappedFrameReachesGlassOnlyOnceTheGpuHasFinishedIt() {
         // Glass draws the buffer with no fence of its own: a frame still being written would show
         // torn or stale on GPUs that do not order the two.

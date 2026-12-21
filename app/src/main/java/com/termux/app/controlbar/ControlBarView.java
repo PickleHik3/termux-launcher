@@ -7092,12 +7092,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mRunPages;
     }
 
-    /** The run's next-apps cell, empty when every pin fits, for tests. */
-    @NonNull
-    RectF runMoreCell() {
-        return new RectF(mRunMore);
-    }
-
     /** The app page in front, for tests. */
     int appPage() {
         return mAppPage;

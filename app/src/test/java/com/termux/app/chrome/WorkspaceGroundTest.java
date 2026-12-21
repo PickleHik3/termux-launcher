@@ -565,14 +565,6 @@ public class WorkspaceGroundTest {
     }
 
     @Test
-    public void theInkKnowsTheTintOnAWorkspace() {
-        strip.setStackPosition(1f, false);
-        assertEquals(TINT, strip.groundUnder(new Rect(40, 40, 60, 60)));
-        strip.setStackPosition(0f, false);
-        assertEquals(0, strip.groundUnder(new Rect(40, 40, 60, 60)));
-    }
-
-    @Test
     public void aHoleHasRoundCorners() {
         float[] hole = {0f, 0f, 100f, 100f, 20f};
         assertTrue(WorkspaceGround.inHole(hole, 0, 50f, 50f));

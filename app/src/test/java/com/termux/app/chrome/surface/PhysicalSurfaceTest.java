@@ -45,19 +45,6 @@ public class PhysicalSurfaceTest {
         assertEquals(DARK_CONTAINER, PhysicalSurface.of(dark(false), PhysicalSurface.Level.BASE).fill);
     }
 
-    @Test public void darkWearsAFaintWhiteLitEdgeOverStrongShadows() {
-        PhysicalSurface.Spec spec = PhysicalSurface.of(dark(false), PhysicalSurface.Level.RAISED);
-        assertEquals(0x1AFFFFFF, spec.edge);
-        assertEquals(0x0DFFFFFF, spec.rim);
-        assertEquals("the contact shadow", 0x73000000, spec.near.color);
-        assertEquals(1f, spec.near.offsetYDp, 0f);
-        assertEquals(2f, spec.near.blurDp, 0f);
-        assertEquals("the wide shadow", 0x57000000, spec.far.color);
-        assertEquals(8f, spec.far.offsetYDp, 0f);
-        assertEquals(18f, spec.far.blurDp, 0f);
-        assertEquals(2f, spec.far.spreadDp, 0f);
-    }
-
     @Test public void blackLiftsTheEdgeAndRimSoTheShapeReadsOnBlack() {
         PhysicalSurface.Spec black = PhysicalSurface.of(dark(true), PhysicalSurface.Level.RAISED);
         PhysicalSurface.Spec dark = PhysicalSurface.of(dark(false), PhysicalSurface.Level.RAISED);

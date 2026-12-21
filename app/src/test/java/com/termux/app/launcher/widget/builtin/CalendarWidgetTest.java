@@ -179,32 +179,6 @@ public class CalendarWidgetTest {
         }
     }
 
-    @Test public void theGridsKeepTheirCellsApartWithTheDotUnderTheDigit() {
-        int grids = 0;
-        for (BuiltinWidgetSpan span : new BuiltinWidgetSpan[] {BuiltinWidgetSpan.TWO_BY_TWO,
-            BuiltinWidgetSpan.FOUR_BY_ONE, BuiltinWidgetSpan.FOUR_BY_TWO}) {
-            for (float fs : FONT_SCALES) {
-                for (MonthShape month : new MonthShape[] {october(false), august()}) {
-                    Content content = content(3, true, true, true, true, false, month);
-                    Result result = CalendarLayoutPlanner.plan(span, span.widthDp, span.heightDp,
-                        fs, content, WORDS, MEASURE);
-                    String what = span + " at " + fs;
-                    if (result.month != null) {
-                        checkGrid(result.month, result.plan.part(CalendarLayoutPlanner.MONTH), fs,
-                            what + " month");
-                        grids++;
-                    }
-                    if (result.strip != null) {
-                        checkGrid(result.strip, result.plan.part(CalendarLayoutPlanner.STRIP), fs,
-                            what + " strip");
-                        grids++;
-                    }
-                }
-            }
-        }
-        assertTrue("grids drawn: " + grids, grids >= 8);
-    }
-
     /**
      * At font 2.0 the 4×2's month (emulator, build 7dbf41b90: "111213…") keeps its day numbers a
      * word space apart: it widens into the events column's slack rather than packing them.

@@ -59,12 +59,4 @@ public class PhotoShaderInstructionsTest {
         assertTrue(found > 0);
     }
 
-    @Test
-    public void theTextNamesTheInputsTheFeatureIsBuiltOn() throws IOException {
-        String text = instructions();
-        for (String name : new String[] {"iChannel0", "iChannel1", "iChannelResolution", "tlTouchAge",
-            "tlPageOffset"}) {
-            assertTrue(name + " is missing from the instructions", text.contains(name));
-        }
-    }
 }

@@ -13,9 +13,6 @@
     <string name="permission_run_command_description">在 &TERMUX_APP_NAME; 环境中运行任意命令</string>
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">正在安装引导程序（bootstrap）包…</string>
-    <string name="bootstrap_error_title">无法安装引导程序（bootstrap）包</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; 无法安装引导程序（bootstrap）包。</string>
-    <string name="bootstrap_error_abort">中止</string>
     <string name="bootstrap_error_try_again">再试一次</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; 只能以主用户身份运行。
 \n为 &TERMUX_APP_NAME; 编译的引导程序包（bootstrap）二进制文件中的 $PREFIX 路径是硬编码的， 因此不能安装到此路径以外的路径：

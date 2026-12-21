@@ -1142,9 +1142,19 @@
 
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Installing bootstrap packages…</string>
-    <string name="bootstrap_error_title">Unable to install bootstrap</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; could not set up its packages. Check the internet connection and free storage, then try again.</string>
-    <string name="bootstrap_error_abort">Abort</string>
+    <string name="bootstrap_error_title">The terminal is not ready</string>
+    <string name="bootstrap_error_step_body">Setup stopped while %1$s. Nothing in your home folder changed.
+
+Try again now, or carry on with your apps and open a terminal when you want to finish.</string>
+    <string name="bootstrap_step_prepare">making room for the terminal</string>
+    <string name="bootstrap_step_download">downloading the terminal’s files</string>
+    <string name="bootstrap_step_install">putting the terminal’s files in place</string>
+    <string name="bootstrap_step_configure">setting up the terminal’s packages</string>
+    <string name="bootstrap_error_finish">Finish setup</string>
+    <string name="bootstrap_error_not_now">Not now</string>
+    <string name="bootstrap_error_home_app">Home app</string>
+    <string name="bootstrap_error_show_details">Show details</string>
+    <string name="bootstrap_error_hide_details">Hide details</string>
     <string name="bootstrap_error_try_again">Try again</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; can only be run as the primary user.
         \nBootstrap binaries compiled for &TERMUX_APP_NAME; have hardcoded $PREFIX path and cannot be installed

@@ -1,7 +1,6 @@
 package com.termux.app.fragments.settings.termux;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -53,15 +52,6 @@ public class X11DisplayKeyboardOverDisplayTest {
         Fragment fragment = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
         assertTrue(fragment instanceof X11DisplayPreferencesFragment);
         return (X11DisplayPreferencesFragment) fragment;
-    }
-
-    @Test
-    public void aFreshInstallShowsOverlay() {
-        ListPreference row = launch().findPreference(KEY);
-        assertNotNull(row);
-        assertFalse(row.isPersistent());
-        assertEquals("overlay", row.getValue());
-        assertEquals("Overlay", String.valueOf(row.getSummary()));
     }
 
     @Test

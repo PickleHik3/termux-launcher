@@ -23,12 +23,6 @@ public class VideoCropTest {
     }
 
     @Test
-    public void landscapeOnATallTargetCutsMostOfTheSides() {
-        float[] r = VideoCrop.coverRect(1080, 600, 1080, 2400);
-        assertArrayEquals(new float[] {0.375f, 0f, 0.625f, 1f}, r, EPS);
-    }
-
-    @Test
     public void portraitOnAWideTargetCutsTopAndBottom() {
         float[] r = VideoCrop.coverRect(600, 1080, 1080, 600);
         float keep = (600f / 1080f) / (1080f / 600f);

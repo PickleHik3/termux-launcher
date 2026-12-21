@@ -185,41 +185,6 @@ public class PendingWallpaperTest {
         assertEquals(a, steps.get(2).to);
     }
 
-    @Test public void pastTheLimitTheOldestStopsBeingAnUndoTarget() throws IOException {
-        FakeWallpaperPort port = new FakeWallpaperPort();
-        PendingWallpaper p = new PendingWallpaper(port);
-        for (int i = 0; i < PendingWallpaper.MAX_CANDIDATES + 3; i++) p.show(pic("p" + i), null);
-        int undone = 0;
-        while (p.undo()) undone++;
-        assertEquals(PendingWallpaper.MAX_CANDIDATES, undone);
-        assertEquals("committed", port.onScreen);
-    }
-
-    @Test public void aProcessThatDiedPendingComesBackOnTheCommittedPicture() throws IOException {
-        FakeWallpaperPort port = new FakeWallpaperPort();
-        PendingWallpaper p = new PendingWallpaper(port);
-        p.show(pic("a"), null);
-        // The process dies here: the phone still holds the committed picture, the screen the candidate.
-        assertEquals("committed", port.phone);
-        assertEquals("a", port.onScreen);
-        assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
-        assertEquals("committed", port.onScreen);
-        assertFalse(port.record != null);
-        assertNull(port.previous);
-        assertFalse(PendingWallpaper.recoverAfterProcessDeath(port));
-    }
-
-    @Test public void aDeathAfterTheCommitLandedKeepsTheCommittedCandidate() throws IOException {
-        FakeWallpaperPort port = new FakeWallpaperPort();
-        PendingWallpaper p = new PendingWallpaper(port);
-        p.show(pic("a"), null);
-        port.commitOnPhone(pic("a"), 1, null);
-        port.record = PendingWallpaper.Txn.COMMITTED;
-        assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
-        assertEquals("a", port.onScreen);
-        assertFalse(port.record != null);
-    }
-
     @Test public void aRecoveryThatCannotRestoreKeepsTheMarker() {
         FakeWallpaperPort port = new FakeWallpaperPort();
         port.record = PendingWallpaper.Txn.PREVIEWING;

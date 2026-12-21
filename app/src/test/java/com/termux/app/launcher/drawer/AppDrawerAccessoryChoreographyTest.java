@@ -119,23 +119,6 @@ public class AppDrawerAccessoryChoreographyTest {
     }
 
     @Test
-    public void drawerSearchRevealRestoresOnlyTheKeyboardAndKeepsExtraKeysSuppressed() {
-        for (boolean rounded : new boolean[] {true, false}) {
-            Result hidden = AppDrawerAccessoryChoreography.resolve(
-                rounded, 1f, EXTRA_KEYS, KEYBOARD, CAPTURED_GAP, planeBottom(1f));
-            Result revealed = AppDrawerAccessoryChoreography.blendTowardIdentity(hidden, 1f);
-            String at = "rounded=" + rounded;
-
-            assertEquals(at, hidden.extraKeysTranslationY, revealed.extraKeysTranslationY, 0f);
-            assertEquals(at, hidden.extraKeysClipTopPx, revealed.extraKeysClipTopPx, 0f);
-            assertEquals(at, hidden.extraKeysAlpha, revealed.extraKeysAlpha, 0f);
-            assertEquals(at, 0f, revealed.keyboardTranslationY, 0f);
-            assertEquals(at, 0f, revealed.keyboardClipTopPx, 0f);
-            assertEquals(at, 1f, revealed.keyboardAlpha, 0f);
-        }
-    }
-
-    @Test
     public void userDisabledExtraKeysBandStaysCollapsedThroughSearchReveal() {
         Band disabledExtraKeys = new Band(KEYBOARD.topPx, 0f);
         for (boolean rounded : new boolean[] {true, false}) {

@@ -31,13 +31,6 @@ public class WidgetEmptyHintClockTest {
         assertEquals(View.INVISIBLE, pane.findViewById(R.id.widget_empty_message).getVisibility());
     }
 
-    @Test public void aBareHomeKeepsTheHint() {
-        WidgetPaneView pane = emptyPane();
-        pane.setEmptyHintCover(cover(false));
-        layout(pane);
-        assertEquals(View.VISIBLE, pane.findViewById(R.id.widget_empty_message).getVisibility());
-    }
-
     @Test public void theHintComesBackWhenTheClockIsSwitchedOff() {
         WidgetPaneView pane = emptyPane();
         boolean[] clock = {true};

@@ -15,8 +15,6 @@
     <string name="title_activity_termux_settings">&amp;TERMUX_APP_NAME ; Paramètres</string>
     <string name="termux_debugging_preferences_title">Débogage</string>
     <string name="termux_terminal_view_key_logging_enabled_off">Les journaux n\'auront pas d\'entrées pour les clés d\'affichage du terminal. (Défaut)</string>
-    <string name="bootstrap_error_abort">Annuler</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; n\'a pas pu installer les packages bootstrap.</string>
     <string name="bootstrap_installer_body">Installation des packages bootstrap…</string>
     <string name="bootstrap_error_try_again">Essayer à nouveau</string>
     <string name="action_new_session">Nouvelle session</string>
@@ -45,7 +43,6 @@
     <string name="action_kill_process">Tuer le processus (%d)</string>
     <string name="action_style_terminal">Style</string>
     <string name="action_set_background_image">Définir l\'image d\'arrière-plan</string>
-    <string name="bootstrap_error_title">Impossible d\'installer le bootstrap</string>
     <string name="title_rename_session">Définir le nom de la session</string>
     <string name="msg_generating_report">Générer un rapport</string>
     <string name="msg_add_termux_debug_info">Ajoutez &TERMUX_APP_NAME; informations de débogage à reporter \?</string>

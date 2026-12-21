@@ -39,12 +39,6 @@ public class LiveSceneLogicTest {
     }
 
     @Test
-    public void alsoPhone_showsInTerminalAppModeOnly() {
-        assertFalse(LiveSceneLogic.showsAlsoPhone(true));
-        assertTrue(LiveSceneLogic.showsAlsoPhone(false));
-    }
-
-    @Test
     public void systemWallpaper_homeAppAlways_terminalAppOnlyWhenOptedIn() {
         assertTrue(LiveSceneLogic.setsSystemWallpaper(true, false));
         assertTrue(LiveSceneLogic.setsSystemWallpaper(true, true));

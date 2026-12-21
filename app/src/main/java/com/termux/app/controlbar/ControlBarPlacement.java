@@ -109,11 +109,6 @@ public final class ControlBarPlacement {
         return padPx + Math.max(0f, rowPx - acrossPx) / 2f;
     }
 
-    /** The bottom row's height of a two-row bar in {@code place}, in dp. */
-    public static float bottomRowDp(@NonNull Place place) {
-        return place == Place.HOME ? HOME_BOTTOM_ROW_DP : WORKSPACE_BOTTOM_ROW_DP;
-    }
-
     /** The side the rail stands down in landscape ({@code bar.rail_side}). */
     public enum RailSide {
         RIGHT,

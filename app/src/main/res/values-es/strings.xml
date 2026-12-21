@@ -14,9 +14,6 @@
         y acceder a los archivos</string>
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Instalando paquetes de bootstrap…</string>
-    <string name="bootstrap_error_title">No es posible instalar bootstrap</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; no fue posible instalar los paquetes de bootstrap.</string>
-    <string name="bootstrap_error_abort">Abortar</string>
     <string name="bootstrap_error_try_again">Intentar de nuevo</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; solo se puede ejecutar como usuario principal. 
 \nLos binarios bootstrap compilados para &TERMUX_APP_NAME; tienen una ruta $PREFIX codificada que no se puede instalar \u0020en cualquier ruta que no sea:

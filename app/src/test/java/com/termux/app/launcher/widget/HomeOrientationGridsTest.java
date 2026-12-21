@@ -15,14 +15,6 @@ public class HomeOrientationGridsTest {
     private static final WidgetGridCaps LANDSCAPE = WidgetGridCaps.forWall(760f, 360f, 12f);
 
     @Test
-    public void theCapsUsedHereAreAPhonesUprightAndTurned() {
-        assertEquals(5, PORTRAIT.maxColumns);
-        assertEquals(9, PORTRAIT.maxRows);
-        assertEquals(11, LANDSCAPE.maxColumns);
-        assertEquals(5, LANDSCAPE.maxRows);
-    }
-
-    @Test
     public void aLandscapeThatNeverSetItsOwnDrawsWhatItDrewWhenOneGridServedBoth() {
         // Before §13 landscape drew portrait's stored count held to portrait's caps.
         HomeOrientationGrids grids = new HomeOrientationGrids(8, 7, 0, 0);

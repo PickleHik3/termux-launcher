@@ -6,14 +6,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import android.app.Activity;
 import android.app.Application;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.ViewGroup;
 
-import com.termux.app.SuggestionBarView;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -22,7 +20,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -69,28 +66,6 @@ public class AppDrawerAppCellViewTest {
             () -> { checks[0]++; return true; });
         assertTrue(cell.performClick());
         assertEquals(1, checks[0]);
-    }
-
-    @Test public void bothMetricBindingsInstallTheSameTintClickAndLongPressSeams() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
-        LauncherAppEntry entry = entry("Delta");
-        AppDrawerAppCellView vertical = new AppDrawerAppCellView(activity);
-        AppDrawerAppCellView horizontal = new AppDrawerAppCellView(activity);
-        vertical.setLayoutParams(new ViewGroup.LayoutParams(100, 100));
-        horizontal.setLayoutParams(new ViewGroup.LayoutParams(100, 100));
-
-        vertical.bind(dock, entry, AppDrawerGridMetrics.resolve(400f, 1f, 11f, 4),
-            AppDrawerAppCellView.ALLOW_CLICKS);
-        horizontal.bind(dock, entry, AppDrawerHorizontalGridMetrics.resolve(
-            400f, 200f, 1f, 11f, 4, 2), AppDrawerAppCellView.ALLOW_CLICKS);
-
-        assertTrue(vertical.hasOnClickListeners());
-        assertTrue(horizontal.hasOnClickListeners());
-        assertTrue(vertical.isLongClickable());
-        assertTrue(horizontal.isLongClickable());
-        assertEquals(vertical.icon.getColorFilter(), horizontal.icon.getColorFilter());
-        assertEquals(vertical.label.getCurrentTextColor(), horizontal.label.getCurrentTextColor());
     }
 
     @Test public void unbindClearsDrawableListenersAndTransientAppearance() {

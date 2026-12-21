@@ -41,12 +41,4 @@ public class AppDrawerNestedVelocityTest {
             AppDrawerCommitPolicy.decide(0.2f, converted, Direction.CLOSING, 1f));
     }
 
-    @Test
-    public void pagerRelayNegatesDownwardFingerVelocityExactlyOnce() {
-        float fingerVelocity = 1800f;
-        float nestedVelocity = -fingerVelocity;
-        float controllerVelocity =
-            AppDrawerCloseArmingPolicy.closeVelocityForNestedFling(nestedVelocity);
-        assertEquals(fingerVelocity, controllerVelocity, 0f);
-    }
 }

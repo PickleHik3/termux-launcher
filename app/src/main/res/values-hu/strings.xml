@@ -14,9 +14,6 @@
         környezettel és hozzáférés a fájlokhoz</string>
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Bootstrap csomagok telepítése…</string>
-    <string name="bootstrap_error_title">Nem lehet telepíteni bootstrapet</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; nem tudta telepíteni a bootstrap csomagokat.</string>
-    <string name="bootstrap_error_abort">Megszakítás</string>
     <string name="bootstrap_error_try_again">Próbáld újra</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; csak elsődleges felhasználóként futtatható.
 \nBootstrap binárisok, amelyeket a következőhöz állítottak össze: &TERMUX_APP_NAME; kódolt $PREFIX elérési úttal rendelkeznek, és nem telepíthetők bármely más útvonalon, kivéve:

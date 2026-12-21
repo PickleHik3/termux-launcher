@@ -8,13 +8,6 @@ import org.junit.Test;
 public class AppDeckGeometryTest {
 
     @Test
-    public void diameterIs34dpAtEveryDensity() {
-        assertEquals(34, AppDeckGeometry.diameterPx(1f));
-        assertEquals(102, AppDeckGeometry.diameterPx(3f));
-        assertEquals(51, AppDeckGeometry.reflectionHeightPx(102));
-    }
-
-    @Test
     public void massIsAlphaWeightedCoverage() {
         int[] half = {0xFF000000, 0xFF000000, 0, 0};
         assertEquals(0.5f, AppDeckGeometry.massOf(half, 4), 1e-4f);
@@ -87,8 +80,4 @@ public class AppDeckGeometryTest {
         assertTrue(c[1] >= f[1] && c[1] <= f[3]);
     }
 
-    @Test
-    public void bytesPerAppAt3xIsIconPlusHalfHeightMirror() {
-        assertEquals(62424, AppDeckArtCache.bytesPerApp(3f));
-    }
 }

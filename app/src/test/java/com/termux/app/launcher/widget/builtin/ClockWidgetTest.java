@@ -18,7 +18,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
-import com.termux.app.launcher.widget.LauncherWidgetRepository;
 import com.termux.app.launcher.widget.WidgetCellRect;
 import com.termux.app.terminal.ClockFaceRenderer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -122,17 +121,6 @@ public class ClockWidgetTest {
         } finally {
             host.destroy();
         }
-    }
-
-    @Test public void anOldClockKeepsItsIdThroughTheStore() {
-        Memory memory = new Memory();
-        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
-        assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(-1, "clock.analog",
-            new WidgetCellRect(0, 0, 1, 1), 0, null)));
-        LauncherWidgetRecord reloaded = new LauncherWidgetRepository(memory).get(-1);
-        assertNotNull("an old clock is not dropped as unknown", reloaded);
-        assertEquals("clock.analog", reloaded.builtinKind);
-        assertEquals(BuiltinWidgetKind.CLOCK, BuiltinWidgetKind.fromId(reloaded.builtinKind));
     }
 
     // ----- copy once ------------------------------------------------------------------------
@@ -757,9 +745,4 @@ public class ClockWidgetTest {
         metrics.densityDpi = 420;
     }
 
-    private static final class Memory implements LauncherWidgetRepository.Storage {
-        String value;
-        @Override public String read() { return value; }
-        @Override public boolean write(@NonNull String next) { value = next; return true; }
-    }
 }

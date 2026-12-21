@@ -199,14 +199,6 @@ public final class CalendarWidgetFormats {
         return day.getDisplayName(TextStyle.SHORT, locale);
     }
 
-    @NonNull public static String weekdayShortUpper(@NonNull DayOfWeek day, @NonNull Locale locale) {
-        return weekdayShort(day, locale).replace(".", "").toUpperCase(locale);
-    }
-
-    @NonNull public static String weekdayFullUpper(@NonNull DayOfWeek day, @NonNull Locale locale) {
-        return day.getDisplayName(TextStyle.FULL, locale).toUpperCase(locale);
-    }
-
     /** The one-letter heading of a weekday column. */
     @NonNull public static String weekdayLetter(@NonNull DayOfWeek day, @NonNull Locale locale) {
         return day.getDisplayName(TextStyle.NARROW, locale);
@@ -215,17 +207,6 @@ public final class CalendarWidgetFormats {
     /** The month on its own, as a heading: "October". */
     @NonNull public static String monthName(@NonNull Month month, @NonNull Locale locale) {
         return month.getDisplayName(TextStyle.FULL_STANDALONE, locale);
-    }
-
-    /** The month's short name: "Oct". */
-    @NonNull public static String monthShort(@NonNull Month month, @NonNull Locale locale) {
-        return month.getDisplayName(TextStyle.SHORT_STANDALONE, locale);
-    }
-
-    /** The month's short name in capitals, for the calendar's band: "OCT". */
-    @NonNull public static String monthShortUpper(@NonNull Month month, @NonNull Locale locale) {
-        return month.getDisplayName(TextStyle.SHORT_STANDALONE, locale).replace(".", "")
-            .toUpperCase(locale);
     }
 
     // ----- weeks and months -----------------------------------------------------------------

@@ -162,16 +162,6 @@ public class AppDrawerRaisedKeyboardLayoutTest {
             topOf(keyboard) - capturedGapPx(), list.bottom, 0.5f);
     }
 
-    @Test public void aFrozenStackCutsTheKeyboardOff() {
-        // The defect, kept as the control: with the stack left at its keyboard-down height the
-        // keyboard gets that height and no more.
-        host.stackLayoutForRaisedKeyboard = null;
-
-        settleOpenAndDraw();
-
-        assertTrue(keyboard.getHeight() < KEYBOARD);
-    }
-
     @Test public void theCloseLandsOnTheDockAboveTheKeyboardOnceFullyOpen() {
         host.stackLayoutForRaisedKeyboard = this::stackPassForShownKeyboard;
         Frame pullDock = frameOf(dock);

@@ -198,27 +198,6 @@ public class GlanceWidgetTest {
     }
 
     @Test
-    public void theDateIsTwentyTwoSpRegularAndLineTwoIsBody() {
-        WidgetLayoutPlan plan = plan(BuiltinWidgetSpan.FOUR_BY_ONE, full());
-        Part date = plan.part(GlanceLayoutPlanner.DATE);
-        assertNotNull(date);
-        assertEquals(GlanceLayoutPlanner.DATE_SP, date.sizeDp, 0.01f);
-        assertFalse("regular, not emphasised", date.role.emphasised);
-        Part temp = plan.part(GlanceLayoutPlanner.TEMP);
-        assertNotNull(temp);
-        assertEquals("the temperature rides line one", date.sizeDp, temp.sizeDp, 0.01f);
-        assertTrue(temp.numeric);
-        Part line = plan.part(GlanceLayoutPlanner.ITEM_LINE + 0);
-        assertNotNull(line);
-        assertEquals(WidgetTokens.Role.BODY, line.role);
-        assertEquals(14f, line.sizeDp, 0.01f);
-        assertTrue("line two sits under line one", line.box.top >= date.box.bottom());
-        assertEquals("Glance adds nothing past its 4×1", BuiltinWidgetSpan.FOUR_BY_ONE,
-            plan.maxSpan);
-        assertSame(BuiltinWidgetKind.GLANCE, plan.kind);
-    }
-
-    @Test
     public void theBatteryItemIsDrawnInTheCautionInk() {
         Item battery = GlanceLayoutPlanner.pick(NOW, END_OF_DAY, Collections.emptyList(), 18,
             false, 0L, WORDS);

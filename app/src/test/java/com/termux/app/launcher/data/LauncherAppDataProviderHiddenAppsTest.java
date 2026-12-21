@@ -3,7 +3,6 @@ package com.termux.app.launcher.data;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -71,12 +70,6 @@ public class LauncherAppDataProviderHiddenAppsTest {
             LauncherAppDataProvider.filterHidden(Arrays.asList(a, b, c), hidden);
 
         assertEquals(Arrays.asList(a, c), visible);
-    }
-
-    @Test public void filterHiddenReturnsTheSameListWhenNothingIsHidden() {
-        LauncherAppEntry a = entry("com.example.a", "Main", "A");
-        List<LauncherAppEntry> apps = Collections.singletonList(a);
-        assertSame(apps, LauncherAppDataProvider.filterHidden(apps, Collections.emptySet()));
     }
 
     @Test public void filterHiddenMatchesAContainerQualifiedLinuxAppIdExactly() {

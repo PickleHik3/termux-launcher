@@ -14,6 +14,11 @@ public final class FailsafeRequest {
         if (askedForFailsafe) mAsked = true;
     }
 
+    /** Whether a failsafe shell is asked for and not started yet. */
+    public boolean isAsked() {
+        return mAsked;
+    }
+
     /** Whether the shell being started now is the failsafe one; true once per request. */
     public boolean take() {
         boolean asked = mAsked;

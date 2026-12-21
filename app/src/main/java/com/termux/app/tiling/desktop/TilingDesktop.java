@@ -2452,7 +2452,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * staying in front.
      */
     public void newFloatHere() {
-        if (mDestroyed) return;
+        if (mDestroyed || refusedBySetup()) return;
         long id = mStack.openIn(mStack.current(), PaneSpec.shell(focusedShellDirectory()), true);
         mStack.focusPane(id);
         focusChanged();
@@ -3752,10 +3752,31 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Opens a terminal tile in {@code cwd} (null takes the focused terminal's directory) right of
-     * the focused pane; nothing is laid out yet. Returns its id.
+     * the focused pane; nothing is laid out yet. Returns its id, or {@link TilingStack#NO_PANE}
+     * while the terminal's setup has failed.
      */
     private long openShellTile(@Nullable String cwdOrNull) {
+        if (refusedBySetup()) return TilingStack.NO_PANE;
         return openTiled(shellSpec(cwdOrNull));
+    }
+
+    @NonNull private java.util.function.Supplier<Runnable> mFailedSetup = () -> null;
+
+    /**
+     * {@code failed} gives what says why the terminal's setup failed and offers to try again, or
+     * null while it did not. With one the desktop opens no terminal, and the terminal panes
+     * already standing say so ({@link TerminalNotReady}).
+     */
+    public void setFailedSetup(@NonNull java.util.function.Supplier<Runnable> failed) {
+        mFailedSetup = failed;
+    }
+
+    /** A terminal asked for while its setup has failed: that is explained, and nothing opens. */
+    private boolean refusedBySetup() {
+        Runnable explain = mFailedSetup.get();
+        if (explain == null) return false;
+        explain.run();
+        return true;
     }
 
     /** A shell in {@code cwdOrNull}, else in the focused terminal's directory. */
@@ -5048,7 +5069,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TerminalPaneController panes = mHost.panes();
         if (panes == null) return;
         boolean changed = false;
-        for (TilingPane pane : allPanes()) {
+        // The focused pane first: a shell asked for once (a failsafe one) is the pane's just opened.
+        List<TilingPane> all = new ArrayList<>(allPanes());
+        TilingPane focused = mStack.pane(mStack.focusedPaneId());
+        if (focused != null && all.remove(focused)) all.add(0, focused);
+        for (TilingPane pane : all) {
             if (pane.kind() != PaneKind.SHELL) continue;
             long id = pane.id();
             HostedOwner owner = HostedOwner.workspacePane(id);
@@ -5066,7 +5091,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 if (shell == null) {
                     // A new window, or one whose shell is gone: a shell in its directory once
                     // the start has settled (before then the bootstrap may not be in place).
-                    if (!mHost.shellsReady()) continue;
+                    if (!mHost.shellsReady()) {
+                        frame.setNotReady(mFailedSetup.get());
+                        continue;
+                    }
                     if (mNextCommand != null && id == mStack.focusedPaneId()) {
                         shell = mHost.createCommandShell(mNextCommand, pane.workingDirectory(), mNextTitle, true);
                         mNextCommand = null;
@@ -5083,12 +5111,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                         }
                     }
                     if (shell == null) shell = mHost.createShell(pane.workingDirectory());
-                    if (shell == null) continue;
+                    if (shell == null) {
+                        frame.setNotReady(mFailedSetup.get());
+                        continue;
+                    }
                     mShells.put(id, shell.mHandle);
                     changed = true;
                 }
                 hosted = panes.openHostedFloat(shell, owner);
             }
+            frame.setNotReady(null);
             panes.attachHostedFloat(hosted, frame);
             // The bar was set before this content came: it wears the terminal's row from now on.
             frame.rejoinTopRow();

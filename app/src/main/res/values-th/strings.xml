@@ -7,7 +7,6 @@
 ]>
 <resources>
     <string name="bootstrap_installer_body">กำลังติดตั้งแพ็คเกจบูตสแตรป…</string>
-    <string name="bootstrap_error_title">ไม่สามารถติดตั้งบูตสแตรปได้</string>
     <string name="shared_user_label">ผู้ใช้งาน &TERMUX_APP_NAME;</string>
     <string name="permission_run_command_label">รันคำสั่งในสภาพแวดล้อมของ &TERMUX_APP_NAME;</string>
     <string name="donate_preference_title">บริจาค</string>

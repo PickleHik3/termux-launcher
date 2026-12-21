@@ -13,8 +13,6 @@
     <string name="title_confirm_kill_process">Czy na pewno zakończyć sesję\?</string>
     <string name="notification_action_wake_lock">Uzyskaj wakelock</string>
     <string name="termux_debugging_preferences_summary">Preferencje dotyczące debugowania</string>
-    <string name="bootstrap_error_title">Nie można zainstalować bootstrap</string>
-    <string name="bootstrap_error_abort">Przerwij</string>
     <string name="bootstrap_installer_body">Instalowanie pakietów bootstrap…</string>
     <string name="msg_terminal_reset">Terminal został zresetowany</string>
     <string name="msg_max_terminals_reached">Zamknij istniejące przed utworzeniem nowych.</string>
@@ -23,7 +21,6 @@
     <string name="action_file_received_open_directory">Otwórz katalog</string>
     <string name="action_new_session_failsafe">Tryb awaryjny</string>
     <string name="action_toggle_soft_keyboard">Klawiatura</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; nie mógł zainstalować pakietów bootstrap.</string>
     <string name="title_select_url_dialog">Kliknij adres URL, aby skopiować lub naciśnij i przytrzymaj, aby otworzyć</string>
     <string name="notification_action_wake_unlock">Zwolnij wakelock</string>
     <string name="title_activity_termux_settings">Ustawienia &TERMUX_APP_NAME;</string>

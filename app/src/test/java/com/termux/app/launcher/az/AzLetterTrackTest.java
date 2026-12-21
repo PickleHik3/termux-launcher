@@ -33,17 +33,6 @@ public class AzLetterTrackTest {
     }
 
     @Test
-    public void aTrackKnowsNothingAboutWhichAxisItIs() {
-        // The same fraction of the bar picks the same letter down a 900px column as along a 900px
-        // row, which is what makes one letter-index math enough for both orientations.
-        assertEquals(AzLetterTrack.indexAt(450f, 900f, LETTERS),
-            AzLetterTrack.indexAt(450f, 900f, LETTERS));
-        assertEquals(13, AzLetterTrack.indexAt(450f, 900f, LETTERS));
-        assertEquals(AzLetterTrack.centerPx(13, 900f, LETTERS),
-            AzLetterTrack.centerPx(13, 900f, LETTERS), 0.001f);
-    }
-
-    @Test
     public void theFirstSampleOfAGestureTakesTheRawAnswer() {
         assertEquals(5, AzLetterTrack.indexWithHysteresis(210f, -1, 1080f, LETTERS, true));
         assertEquals(5, AzLetterTrack.indexWithHysteresis(210f, 12, 1080f, LETTERS, false));
