@@ -74,7 +74,7 @@ Every widget's settings have a **Glass** row:
 
 - **Page** follows the Look, so one switch changes every widget at once.
 - **On** and **Off** set this widget apart from the page.
-- **Bare** draws no card at all, only the content on the wallpaper. Glance is always Bare; the Terminal keeps its card.
+- **Bare** draws no card at all, only the content on the wallpaper. Glance is always Bare. A Bare Terminal keeps a thin outline so you can still see where it is.
 
 Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
 
