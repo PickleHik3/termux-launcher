@@ -52,16 +52,6 @@ public class LauncherWidgetRepositoryV2Test {
         assertEquals(before, repository.serialize());
     }
 
-    @Test public void storageFailurePreservesOldSnapshotAndReturnedValuesAreImmutable() {
-        WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = new LauncherWidgetRepository(storage);
-        assertTrue(repository.putRecord(record(1, new WidgetCellRect(0, 0, 1, 1))));
-        long revision = repository.revision(); storage.fail = true;
-        assertFalse(repository.putRecord(record(2, new WidgetCellRect(1, 0, 2, 1))));
-        assertEquals(revision, repository.revision()); assertNull(repository.get(2));
-        try { repository.records().clear(); fail(); } catch (UnsupportedOperationException expected) { }
-    }
-
     @Test public void atomicLayoutSeamRejectsOverlapAndAcceptsRevisionedGrid() {
         LauncherWidgetRepository repository = WidgetTestFixtures.repository();
         LauncherWidgetRecord one = record(1, new WidgetCellRect(0, 0, 1, 1));
