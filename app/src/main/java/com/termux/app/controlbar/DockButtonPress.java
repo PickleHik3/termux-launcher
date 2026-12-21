@@ -24,7 +24,9 @@ final class DockButtonPress {
         /** The button's second key, reached by a swipe up. */
         SECOND,
         /** A modifier held: locked. */
-        LOCK
+        LOCK,
+        /** Held with the hints on: the button says what it does, and the lift sends nothing. */
+        HINT
     }
 
     @NonNull private final DockButton mButton;
@@ -33,12 +35,13 @@ final class DockButtonPress {
 
     /**
      * A press going down on {@code button}; {@code usable} false for a button that has nothing to
-     * act on (dimmed): the press does nothing at all.
+     * act on (dimmed): the press sends nothing. {@code hints}: a hold shows the button's hint, and
+     * {@link #holdNow} holds it for real; else the hold itself does.
      */
-    DockButtonPress(@NonNull DockButton button, boolean usable) {
+    DockButtonPress(@NonNull DockButton button, boolean usable, boolean hints) {
         mButton = button;
         mUsable = usable && button.tap().kind() != DockAct.Kind.TEXT_FIELD;
-        mPolicy = new ExtraKeyPressPolicy(kindOf(button, mUsable), mUsable && button.up() != null, true);
+        mPolicy = new ExtraKeyPressPolicy(kindOf(button, mUsable), mUsable && button.up() != null, !hints);
         mPolicy.down();
     }
 
@@ -72,6 +75,23 @@ final class DockButtonPress {
     @NonNull
     Fire hold() {
         switch (mPolicy.holdElapsed()) {
+            case REPEAT_FIRE: return Fire.TAP;
+            case MODIFIER_HOLD: return Fire.LOCK;
+            case HOLD_TO_HOST: return Fire.HINT;
+            default: return Fire.NONE;
+        }
+    }
+
+    /** Whether holding {@code button} does something of its own: a modifier locks, an arrow and its like repeat. */
+    static boolean holds(@NonNull DockButton button) {
+        ExtraKeyPressPolicy.Kind kind = kindOf(button, true);
+        return kind == ExtraKeyPressPolicy.Kind.MODIFIER || kind == ExtraKeyPressPolicy.Kind.REPEAT;
+    }
+
+    /** The finger reached the hint: the button is held now, until the lift. */
+    @NonNull
+    Fire holdNow() {
+        switch (mPolicy.holdForHost()) {
             case REPEAT_FIRE: return Fire.TAP;
             case MODIFIER_HOLD: return Fire.LOCK;
             default: return Fire.NONE;

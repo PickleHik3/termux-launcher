@@ -670,6 +670,25 @@ public final class SettingDeclarations {
             "Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
+    /** Holding a Dock button shows what it does; on by default. */
+    @NonNull
+    public static final SettingDeclaration DOCK_HINTS = SettingDeclaration.bool(
+        "gestures.dock_hints", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_HINTS, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS,
+        SettingRefresh.LISTENER).described("Button hints",
+            "Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.")
+        .saidAs("what does this dock button do", "stop showing hints when I hold a dock key",
+            "hold ctrl on the dock");
+
+    /** A small name under each of the Dock's icon buttons; on for a new install. */
+    @NonNull
+    public static final SettingDeclaration DOCK_NAMES = SettingDeclaration.bool(
+        "dock.button_names", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_NAMES, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAMES,
+        SettingRefresh.LISTENER).described("Button names",
+            "Shows a small name under each icon on the Dock.")
+        .saidAs("label the dock buttons", "hide the text under the dock icons");
+
     /** Which way a swipe on the Dock moves: with the finger (the default), or the way it points. */
     @NonNull
     public static final SettingDeclaration DOCK_SWIPE_DIRECTION = SettingDeclaration.choice(
@@ -951,7 +970,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_APP_ROWS, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_APP_ROWS, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

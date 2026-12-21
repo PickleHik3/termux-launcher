@@ -148,6 +148,7 @@ public final class DockCatalogue {
         named(all, s, "drawer", R.drawable.ic_ms_apps, R.string.dock_quick_drawer);
         // The command palette: the bar's Search tool, which a placed Command palette becomes (DockAct.actionId).
         action(all, s, "search", R.drawable.ic_ms_search);
+        action(all, s, "overview.toggle", R.drawable.ic_rl_sessions);
         action(all, s, "wall.widgets", R.drawable.ic_rl_home);
         named(all, s, "wall.terminal", R.drawable.ic_rl_terminal, R.string.dock_name_go_workspace);
         action(all, s, "wall.display", R.drawable.ic_rl_display);
@@ -160,7 +161,6 @@ public final class DockCatalogue {
         action(all, s, "workspace.previous", R.drawable.ic_dk_workspace_previous);
         number(all, s, "workspace.go.", R.drawable.ic_dk_workspace_number);
         action(all, s, "workspace.auto_tile", R.drawable.ic_dk_auto_tile_on);
-        action(all, s, "overview.toggle", R.drawable.ic_rl_sessions);
         action(all, s, "window.new", R.drawable.ic_rl_add);
         action(all, s, "window.next", R.drawable.ic_dk_window_next);
         action(all, s, "window.previous", R.drawable.ic_dk_window_previous);

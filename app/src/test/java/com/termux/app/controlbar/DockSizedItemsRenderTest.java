@@ -60,7 +60,6 @@ public class DockSizedItemsRenderTest {
             @Override public void onTool(@NonNull ControlBarTool tool) {}
             @Override public void onPinnedApp(int index) {}
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {}
-            @Override public void onBarHeld() {}
             @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {}
             @Override public boolean onAzRaise(float downRawX) { return true; }
             @Override public void onAzTrack(float rawX, float rawY) {}

@@ -167,8 +167,8 @@ _Avoid_: pill (the dictation pill), tabs, toggle
 **Switcher** (decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick moves the focus one pane its way (on Home, sideways turns its pages, the
-**AI page** left of Home 1) with a tick and a hint that fades; a hold opens **Overview**, as a hold
-anywhere on the bar does. A tap on the place badge opens **Overview** too, to stay. Spec:
+**AI page** left of Home 1) with a tick and a hint that fades; a hold is its **Button hint**.
+A tap on the place badge opens **Overview**, to stay. Spec:
 `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`; code: `controlbar/Switcher`.
 _Workspace navigation (2026-12-09): the joystick and the navigator's map (#495) are gone; a pane
 moves to another Workspace by a drag in Overview. Planned, not built: Overview opens in the command

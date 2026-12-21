@@ -39,7 +39,7 @@ public class DockFeedTest {
 
     private static DockFeed feed() {
         return new DockFeed(() -> new DockFeed.Inks(0xFF112233, 0xFF445566), () -> 0x33000000,
-            () -> true, () -> ControlBarTool.SEARCH);
+            () -> true, () -> java.util.EnumSet.of(ControlBarTool.SEARCH));
     }
 
     /** Every slot the class declares is one the feed hands on: none is a field kept off the list. */
@@ -107,7 +107,9 @@ public class DockFeedTest {
         values.put(feed.fahrenheit, true);
         values.put(feed.art, new DockFeed.Art(null, null));
         values.put(feed.keyTarget, true);
-        values.put(feed.litTool, ControlBarTool.SEARCH);
+        values.put(feed.litTools, java.util.EnumSet.of(ControlBarTool.SEARCH));
+        values.put(feed.hints, false);
+        values.put(feed.names, true);
         values.put(feed.overviewTap, true);
         values.put(feed.quickReplyEnabled, true);
         values.put(feed.modifierLooks, new DockButtonLook.State[] {null, null, null, null});

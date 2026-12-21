@@ -65,6 +65,30 @@ final class ToolDrawer {
         mPinnedCells = pinnedCells;
     }
 
+    /** The names drawn under the glyphs, by tool; none until told. */
+    @NonNull private Map<ControlBarTool, Layout> mNames = java.util.Collections.emptyMap();
+
+    void setNames(@NonNull Map<ControlBarTool, Layout> names) {
+        mNames = names;
+    }
+
+    /** How far the glyph stands between it and its name, dp. */
+    private static final float NAME_GAP_DP = 1f;
+
+    /** {@code icon} in {@code cell} with {@code name} under it, the two centred as one. */
+    void drawNamed(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell, float size, int color,
+                   @NonNull Layout name) {
+        float gap = dp(NAME_GAP_DP);
+        float shift = (name.getHeight() + gap) / 2f;
+        int save = canvas.save();
+        canvas.translate(0f, -shift);
+        drawIcon(canvas, icon, cell, size, color);
+        canvas.translate(cell.centerX() - name.getWidth() / 2f, cell.centerY() + size / 2f + gap);
+        name.getPaint().setColor(color);
+        name.draw(canvas);
+        canvas.restoreToCount(save);
+    }
+
     private float dp(float value) {
         return mKit.dp(value);
     }
@@ -83,16 +107,21 @@ final class ToolDrawer {
     }
 
     /**
-     * The tools (the lit one in the accent) and then the pinned apps, as the view placed them;
+     * The tools (the lit ones in the accent, the one at {@code pressed} on the press plate; -1 for
+     * none) and then the pinned apps, as the view placed them;
      * {@code pinnedToo} false leaves the pinned apps to Home's App deck ({@link DeckDrawer}). The
      * cells show the pins from {@code first} (the run's page in front).
      */
-    void draw(@NonNull Canvas canvas, @Nullable ControlBarTool litTool,
+    void draw(@NonNull Canvas canvas, @NonNull Set<ControlBarTool> litTools, int pressed,
               @NonNull List<ControlBarView.PinnedApp> pinned, int first,
               @NonNull Set<String> dotPackages, boolean pinnedToo) {
         for (int i = 0; i < mToolCells.size(); i++) {
-            boolean lit = mToolOrder.get(i) == litTool;
-            if (lit) drawLit(canvas, mToolCells.get(i));
+            boolean lit = litTools.contains(mToolOrder.get(i));
+            if (lit) drawDisc(canvas, mToolCells.get(i), ColorUtils.setAlphaComponent(mKit.accent, 51));
+            if (i == pressed) {
+                drawDisc(canvas, mToolCells.get(i), ColorUtils.setAlphaComponent(mKit.ink,
+                    Math.round(255f * DockButtonLook.PRESSED_PLATE)));
+            }
             int ink = lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220);
             Layout label = mToolLabels.get(mToolOrder.get(i));
             if (label != null) {
@@ -104,7 +133,10 @@ final class ToolDrawer {
                 canvas.restoreToCount(save);
                 continue;
             }
-            drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP), ink);
+            Layout name = mNames.get(mToolOrder.get(i));
+            Drawable icon = mToolIcons.get(mToolOrder.get(i));
+            if (name != null) drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name);
+            else drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
         }
         if (!pinnedToo) return;
         for (int i = 0; i < mPinnedCells.size() && first + i < pinned.size(); i++) {
@@ -137,10 +169,10 @@ final class ToolDrawer {
         return Math.min(out.width(), out.height()) / 2f;
     }
 
-    /** The lit tool's disc over {@code cell}, in the accent; cut to the plate it stands in. */
-    private void drawLit(@NonNull Canvas canvas, @NonNull RectF cell) {
+    /** A lit or pressed tool's disc over {@code cell}, in {@code color}; cut to the plate it stands in. */
+    private void drawDisc(@NonNull Canvas canvas, @NonNull RectF cell, int color) {
         float r = litShape(cell, mLit);
-        mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
+        mFill.setColor(color);
         float plate = DockButtonDrawer.plateOf(cell, mPlates, dp(DockButtonLook.PLATE_DP), mPlate);
         if (plate < 0f) {
             canvas.drawRoundRect(mLit, r, r, mFill);

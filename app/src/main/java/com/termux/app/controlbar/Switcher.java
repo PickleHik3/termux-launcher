@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import android.app.Activity;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -10,8 +11,10 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
@@ -28,8 +31,9 @@ import java.util.List;
 /**
  * The bar's four-arrow button worked as a thumb switcher (Trmx spec B): a quick flick steps at
  * once ({@link #flick}: the focus one pane any way, by the keys' rule; on Home, sideways its pages),
- * with a tick and a short hint that fades on its own. The button's hold is the bar's, Overview, as
- * is a tap on the place badge: there is no map of its own (workspace-navigation 2026-12-09).
+ * with a tick and a short hint that fades on its own. The button's hold is its hint, and Overview is a
+ * tap on the place badge: there is no map of its own (workspace-navigation 2026-12-09). It also says what
+ * a pressed button just did, over that button ({@link #say}).
  */
 public final class Switcher {
 
@@ -128,6 +132,11 @@ public final class Switcher {
         } else {
             // The hint stands a gutter clear of the bar's gap, never flush with the pane's foot.
             freeBottom = Math.min(floor, barTop) - gap - gutter;
+            if (barTop + mBarH / 2f < hostH / 2f) {
+                // A bar at the top: the room is under it, and the hint hangs there.
+                freeTop = Math.max(freeTop, barTop + mBarH + gap);
+                freeBottom = floor - gutter;
+            }
         }
         mRoom[0] = freeLeft;
         mRoom[1] = freeTop;
@@ -246,9 +255,28 @@ public final class Switcher {
         return true;
     }
 
+    /** How long the word on what a button did stays before it fades, in ms. */
+    static final long SAY_STAY_MS = 1000L;
+    private static final float SAY_ICON_DP = 18f;
+
+    /**
+     * Says what a Dock button just did, on the pill a flick's hint wears, over the button whose
+     * centre is at ({@code centerRawX}, {@code centerRawY}); {@code icon} 0 for none.
+     */
+    boolean say(@NonNull View bar, boolean rail, @DrawableRes int icon, @NonNull CharSequence label,
+                float centerRawX, float centerRawY) {
+        showHint(bar, rail, icon, label, centerRawX, centerRawY, SAY_STAY_MS);
+        return mHint != null;
+    }
+
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */
     private void showHint(@NonNull View bar, boolean rail, @NonNull String label, float centerRawX,
                           float centerRawY) {
+        showHint(bar, rail, 0, label, centerRawX, centerRawY, HINT_STAY_MS);
+    }
+
+    private void showHint(@NonNull View bar, boolean rail, @DrawableRes int icon, @NonNull CharSequence label,
+                          float centerRawX, float centerRawY, long stayMs) {
         dropHint();
         ViewGroup layer = WindowLayers.host(mActivity, WindowLayer.SHEETS);
         if (layer == null || layer.getWidth() <= 0) return;
@@ -273,6 +301,15 @@ public final class Switcher {
         int[] insets = PhysicalSurfaceViews.dress(hint, spec, h / 2f, 0);
         hint.setPadding(insets[0] + pad, insets[1], insets[2] + pad, insets[3]);
         hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        Drawable glyph = icon == 0 ? null : ContextCompat.getDrawable(mActivity, icon);
+        if (glyph != null) {
+            int size = Math.round(SAY_ICON_DP * density);
+            glyph = glyph.mutate();
+            glyph.setTint(spec.ink);
+            glyph.setBounds(0, 0, size, size);
+            hint.setCompoundDrawablePadding(pad / 2);
+            hint.setCompoundDrawables(glyph, null, null, null);
+        }
         float maxW = Math.max(h, mRoom[2] - mRoom[0]);
         int outW = insets[0] + insets[2];
         int outH = insets[1] + insets[3];
@@ -289,7 +326,7 @@ public final class Switcher {
         if (!WindowLayers.add(mActivity, WindowLayer.SHEETS, hint, params)) return;
         mHint = hint;
         hint.announceForAccessibility(label);
-        hint.animate().alpha(0f).setStartDelay(HINT_STAY_MS).setDuration(HINT_FADE_MS)
+        hint.animate().alpha(0f).setStartDelay(stayMs).setDuration(HINT_FADE_MS)
             .withEndAction(() -> {
                 if (mHint == hint) mHint = null;
                 if (hint.getParent() instanceof ViewGroup) ((ViewGroup) hint.getParent()).removeView(hint);

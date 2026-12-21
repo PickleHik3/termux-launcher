@@ -245,8 +245,8 @@ public final class TipCardView extends FrameLayout {
             case HOME_HOLD: return R.string.tips_home_hold;
             case FULL_SCREEN: return R.string.tips_full_screen;
             case NAVIGATION: return R.string.tips_navigation;
-            case BAR_HOLD:
-            default: return R.string.tips_bar_hold;
+            case BUTTON_HOLD:
+            default: return R.string.tips_button_hold;
         }
     }
 

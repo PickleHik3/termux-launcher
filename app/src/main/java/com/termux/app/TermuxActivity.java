@@ -3340,6 +3340,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Glass takes the widget behind the subject's new pictures only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         if (mFirstRunTips != null && mControlBar != null) {
+            dropHintTip();
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
         }
         Logger.logVerbose(LOG_TAG, "onResume");
@@ -6628,6 +6629,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     void showTerminalActionHint(@NonNull String toolName) {
         LauncherToolRegistry.ToolMetadata tool = LauncherToolRegistry.getInstance().getTool(toolName);
         if (tool == null || tool.titleRes == 0 || tool.selfEvident) return;
+        if (LauncherToolRegistry.saysItsState(toolName)) return;
         // A toggle's name says nothing about where it left things; the hint runs after the
         // action, so the state it reads is the one the tap produced.
         if (LauncherToolRegistry.TOOL_MOUSE_TOGGLE.equals(toolName)) {
@@ -37001,6 +37003,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setNotificationsOpener(this::openDockNotifications);
+        mControlBar.setEditDock(this::openDockEditor);
         // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.
         mControlBar.setKeyboardToggle(() -> {
             if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
@@ -37103,6 +37106,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
@@ -37212,9 +37217,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mTipCard != null) mTipCard.close();
                 }
             });
+        dropHintTip();
         bar.setGestureWatch(new com.termux.app.controlbar.ControlBar.GestureWatch() {
-            @Override public void onBarHeld() {
-                if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.BAR_HOLD);
+            @Override public void onButtonHint() {
+                if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
             }
             @Override public void onMarksSlid() {
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.MARK_SLIDE);
@@ -37466,8 +37472,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
         mControlBar.setAppRows(mPreferences.isTrmxBarAppRows());
+        mControlBar.setHints(mPreferences.isTrmxDockHints());
+        mControlBar.setNames(mPreferences.isTrmxDockNames());
+        dropHintTip();
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
+    }
+
+    /** With the Dock's hints off there is nothing for their tip to teach. */
+    private void dropHintTip() {
+        if (mPreferences != null && !mPreferences.isTrmxDockHints() && mFirstRunTips != null) {
+            mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
+        }
     }
 
     /** Hands the bar the face its clock item wears and the look of its navigation item. */

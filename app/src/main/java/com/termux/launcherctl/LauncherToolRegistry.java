@@ -549,6 +549,12 @@ public final class LauncherToolRegistry {
     public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
     /** Switches the keyboard off, so a tap no longer raises it, or back on. */
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
+
+    /** Whether {@code name} says on or off itself as it runs: a read-out naming it would replace that. */
+    public static boolean saysItsState(@Nullable String name) {
+        return TOOL_KEYBOARD_TOGGLE_ENABLED.equals(name) || TOOL_WORKSPACE_AUTO_TILE.equals(name);
+    }
+
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
     public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";

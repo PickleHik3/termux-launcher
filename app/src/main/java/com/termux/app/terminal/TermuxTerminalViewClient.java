@@ -672,7 +672,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Several actions change nothing visible on their own - a rename prompt on a pane already
         // named, a layout cycle between two similar layouts - and without the read-out the stroke
         // and a dead key look the same.
-        if (handled)
+        if (handled && !com.termux.launcherctl.LauncherToolRegistry.saysItsState(match.toolName))
             AppNotice.readout(mContext, mContext.getString(R.string.terminal_key_binding_ran,
                 TerminalKeyBindingResolver.displaySequence(match.stroke),
                 bindingDisplayName(match)));
@@ -1384,8 +1384,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean toggleKeyboardTurnedOff() {
         boolean off = !isKeyboardTurnedOff();
         setKeyboardTurnedOff(off);
-        AppNotice.show(mContext, R.drawable.ic_rl_keyboard, mContext.getString(off
-            ? R.string.notice_keyboard_turned_off : R.string.notice_keyboard_turned_on), false);
+        // Off tells how to get it back, which takes a notice's time to read.
+        if (off) {
+            AppNotice.show(mContext, R.drawable.ic_rl_keyboard,
+                mContext.getString(R.string.notice_keyboard_turned_off), false);
+        } else {
+            AppNotice.readout(mContext, R.drawable.ic_rl_keyboard,
+                mContext.getString(R.string.notice_keyboard_turned_on));
+        }
         return !off;
     }
 

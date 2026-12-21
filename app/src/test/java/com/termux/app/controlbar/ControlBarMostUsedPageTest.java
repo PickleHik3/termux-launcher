@@ -43,7 +43,6 @@ public class ControlBarMostUsedPageTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index);
             }
-            @Override public void onBarHeld() { heard.add("bar held"); }
         });
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         view.setOverviewTapEnabled(true);

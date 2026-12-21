@@ -99,6 +99,7 @@ final class DockButtonDrawer {
         mFaces.clear();
         mUpIcons.clear();
         mNumbers.clear();
+        mNames.clear();
         mActionIcons.clear();
         mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
         mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
@@ -128,12 +129,36 @@ final class DockButtonDrawer {
             mFaces.add(face);
             mFaceIcons.add(iconFace ? iconOf(button.tap()) : null);
             mNumbers.add(iconFace ? numberOf(button.tap()) : null);
+            // An icon's name stands under it; one that carries a number or a second key keeps its room for that.
+            String name = mNamed && iconFace && button.up() == null && numberOf(button.tap()) == null
+                && button.tap().kind() == DockAct.Kind.ACTION
+                ? DockActionFace.name(mContext, button.tap().value()) : null;
+            mNames.add(name == null ? null : nameLine(name, width));
             DockAct upAct = button.up();
             mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
             String up = DockButtonLook.upLegend(mContext, button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
         }
+    }
+
+    /** The Button names setting: an icon button carries its name under the icon. */
+    private boolean mNamed;
+    @NonNull private final List<Layout> mNames = new ArrayList<>();
+    @NonNull private final TextPaint mNamePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** A name's size, and the most it grows to with the font scale: it shares its cell with the icon. */
+    private static final float NAME_SP = 9f;
+    private static final float NAME_MAX_DP = 11f;
+
+    void setNames(boolean on) {
+        mNamed = on;
+    }
+
+    /** {@code name} as the line under an icon in {@code width}; made when placing, never per frame. */
+    @NonNull
+    Layout nameLine(@NonNull String name, int width) {
+        mNamePaint.setTextSize(Math.min(mKit.sp(NAME_SP), dp(NAME_MAX_DP)));
+        return fittedLine(name, new TextPaint(mNamePaint), width, Layout.Alignment.ALIGN_CENTER);
     }
 
     /** The number a number button's {@code act} carries ("3" for Go to pane 3), or null. */
@@ -481,8 +506,13 @@ final class DockButtonDrawer {
             switch (face) {
                 case TOOL_GLYPH:
                 case ACTION_ICON:
-                    mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
-                        dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    Layout name = i < mNames.size() ? mNames.get(i) : null;
+                    Drawable faceIcon = i < mFaceIcons.size() ? mFaceIcons.get(i) : null;
+                    if (name != null) {
+                        mTools.drawNamed(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk, name);
+                    } else {
+                        mTools.drawIcon(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    }
                     String number = i < mNumbers.size() ? mNumbers.get(i) : null;
                     if (number != null) {
                         mNumberPaint.setColor(legendInk);

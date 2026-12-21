@@ -31,6 +31,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dock icon spacing | `bar.app_gap` | -1 to 32 | -1 | The space between the app icons in the dock, in dp; -1 spreads them evenly across it. |
 | Rows of apps | `bar.app_rows` | false, true | true | Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons. |
 | Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
+| Button hints | `gestures.dock_hints` | false, true | true | Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux. |
 | Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. |
 | Swipe direction | `gestures.dock_swipe_direction` | natural, directional | natural | Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. |
 | Margin | `windows.gap` | 0 to 24 | 8 | The air around the dock at the screen's edges, in dp. 0 stands the dock flush. |
@@ -83,6 +84,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Frequent apps in dock | `drawer.most_used_page` | false, true | false | Adds a page to the dock with the apps you open most. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
 | Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |
+| Button names | `dock.button_names` | false, true | true | Shows a small name under each icon on the Dock. |
 | Labels | `home.labels` | false, true | true | Shows the names under Home's icons and folders. |
 | Label size | `home.label_size` | small, default, large | default | How large the names under Home's icons and folders are. |
 | Label shadow | `home.label_shadow` | false, true | true | Puts a soft shadow under Home's names, so they read on a light wallpaper. |

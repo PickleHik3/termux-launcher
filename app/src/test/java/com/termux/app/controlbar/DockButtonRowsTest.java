@@ -178,7 +178,8 @@ public class DockButtonRowsTest {
         tools.setPlates(pills);
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(railWide, 160,
             android.graphics.Bitmap.Config.ARGB_8888);
-        tools.draw(new android.graphics.Canvas(bitmap), ControlBarTool.KEYBOARD, Collections.emptyList(), 0,
+        tools.draw(new android.graphics.Canvas(bitmap), java.util.EnumSet.of(ControlBarTool.KEYBOARD), -1,
+            Collections.emptyList(), 0,
             Collections.emptySet(), false);
         RectF plate = new RectF();
         DockButtonDrawer.pillShape(pills.get(0), plateWide, plate);

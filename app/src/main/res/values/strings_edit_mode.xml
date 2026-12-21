@@ -163,7 +163,7 @@
     <string name="edit_mode_tool_split">Split</string>
     <string name="edit_mode_tool_new_terminal">New terminal</string>
     <string name="edit_mode_tool_window_menu">Window menu</string>
-    <string name="edit_mode_tool_mouse_mode">Mouse</string>
+    <string name="edit_mode_tool_mouse_mode">Trackpad</string>
     <string name="edit_mode_tool_on">%1$s, on</string>
     <string name="edit_mode_tool_off">%1$s, off</string>
     <string name="edit_mode_tool_earlier">Move earlier</string>

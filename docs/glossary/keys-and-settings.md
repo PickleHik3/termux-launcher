@@ -18,8 +18,8 @@ field types as a window does and is not one. In code, `FieldIntake`.
 _Avoid_: interceptor (the keyboard's slot a field intake fills), focusless intake
 
 **Hint card**:
-A small glass card on the first Home that teaches one gesture where it is done (hold the bar for
-**Overview**, slide along the marks, hold empty Home for **edit mode**) and leaves once the user has
+A small glass card on the first Home that teaches one gesture where it is done (hold a **Dock button** to see
+what it does, slide along the marks, hold empty Home for **edit mode**) and leaves once the user has
 done it. There is no tour; Settings > System > Tips brings the cards back.
 _Avoid_: tour, onboarding, setup (a **setup** is a tlstore item)
 

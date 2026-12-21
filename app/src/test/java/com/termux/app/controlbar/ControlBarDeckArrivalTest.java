@@ -40,7 +40,6 @@ public class ControlBarDeckArrivalTest {
             @Override public void onTool(@NonNull ControlBarTool tool) {}
             @Override public void onPinnedApp(int index) {}
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {}
-            @Override public void onBarHeld() {}
             @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) { return true; }
         });
         activity.setContentView(view);

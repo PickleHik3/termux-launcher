@@ -810,7 +810,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mTrackpadMode.toggle();
         applyTrackpadMode();
         render();
-        if (mTrackpadMode.isOn()) AppNotice.show(mView.getContext(), R.string.tiling_trackpad_on);
+        AppNotice.readout(mView.getContext(), R.drawable.ic_rl_mouse, mView.getContext().getString(
+            mTrackpadMode.isOn() ? R.string.tiling_trackpad_on : R.string.tiling_trackpad_off));
         return true;
     }
 
@@ -3746,7 +3747,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         int number = currentLevel();
         boolean on = !isAutoTile(number);
         if (!setAutoTile(number, on)) return;
-        AppNotice.show(mView.getContext(), on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off);
+        AppNotice.readout(mView.getContext(),
+            mView.getContext().getString(on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off));
     }
 
     /**

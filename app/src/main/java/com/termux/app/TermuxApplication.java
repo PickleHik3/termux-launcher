@@ -129,6 +129,8 @@ public class TermuxApplication extends Application {
             // An upgrade keeps the drawer type it had; decided on the real freshness, which the
             // appearance reset below would otherwise turn into "fresh".
             surfacePreferences.pinDrawerViewType(freshInstall);
+            // An upgrade keeps its Dock without names under the icons.
+            surfacePreferences.pinDockNames(freshInstall);
             // An upgrade starts the Drawer's Bottom search bar from its default, once.
             surfacePreferences.forgetDrawerSearchBottom(freshInstall);
             // An upgrade keeps the drawer categories it had; a newer default is offered, not added.

@@ -13,7 +13,7 @@ _Avoid_: dock page, Home page (a different thing)
 **Control bar** (the code's name for the **Dock**):
 The launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it
 is up. It holds where you are (the Workspace number and a **mark** per window; slide along them to
-change window, tap the place for the **Switcher**, hold for **Overview**), the tools for what is in
+change window, tap the place for **Overview**), the tools for what is in
 front (on Home, the pinned apps), **navigation mode** and search. The pinned apps, the status
 readings and the extra keys are all items in it; Android's own status bar stays at the top
 and keeps the clock and notifications.
@@ -27,6 +27,17 @@ _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name
 _The Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the panes._
 _Dock layouts (ADR 0051): the bar shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them._
 _App icons carry a notification dot (no count) here, on Home and in the drawer; holding a pinned icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
+
+**Button hint** (decided 2026-12-22, setting `gestures.dock_hints`, on by default):
+The card a held **Dock button** raises over itself: its name, what it does, and one row. For a key that
+can be held the row, reached by sliding onto the card, holds it (a modifier stays on, an arrow repeats);
+for any other it is Edit Dock. With the setting off a hold is the key's own, as in Termux. The Dock's
+own hold (Overview) is gone. Code: `DockHintCard`, `DockHintText`.
+_Avoid_: tooltip, hint card (the first Home's)
+
+**Button names** (decided 2026-12-22, setting `dock.button_names`):
+A small name under each of the Dock's icon buttons; on for a new install, off for one from before it.
+_Avoid_: labels (a button's **Label** replaces its icon)
 
 **Divider** (ADR 0051 as amended 2026-12-09):
 A short rule on the line between two cells of a **Dock layout**'s row, placed with the Layout
@@ -185,7 +196,7 @@ _Avoid_: telemetry popover, reading card, stats card
 **Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
 With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or pane
 that way, as a flick on the **Switcher**'s four-arrow button does. A key
-with a secondary action keeps its swipe-up for it, and the Command palette button keeps its A-Z slide; every other swipe
+with a secondary action keeps its swipe-up for it, and the Search button keeps its A-Z slide; every other swipe
 from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
 _Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps the way the finger went, as before. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._

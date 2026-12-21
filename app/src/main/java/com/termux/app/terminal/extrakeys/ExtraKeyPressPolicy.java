@@ -64,6 +64,19 @@ public final class ExtraKeyPressPolicy {
             mHandedToHost = true;
             return Action.HOLD_TO_HOST;
         }
+        return holdKey();
+    }
+
+    /**
+     * The host that took the hold ({@link Action#HOLD_TO_HOST}) hands it back: the key is held now,
+     * whatever the finger does until it lifts. A repeat's first key, a modifier's lock, or nothing.
+     */
+    public Action holdForHost() {
+        if (!mPressed || !mHandedToHost || mRepeating || mHeldModifier) return Action.NONE;
+        return holdKey();
+    }
+
+    private Action holdKey() {
         switch (mKind) {
             case REPEAT:
                 mRepeating = true;

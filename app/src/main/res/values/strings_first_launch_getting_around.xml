@@ -39,7 +39,7 @@
 
     <string name="fl_around_overview_title">Overview</string>
     <string name="fl_around_overview_line">Every Workspace and window at once</string>
-    <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Holding the Dock does the same.</string>
+    <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Tapping the Workspace number does the same.</string>
     <string name="fl_around_overview_2">Go: tap a card.</string>
     <string name="fl_around_overview_3">Move: drag a card to another row.</string>
     <string name="fl_around_overview_4">New Workspace: drag a card onto the dashed row.</string>
