@@ -21,10 +21,14 @@
 # (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns, and the
 # whole suite runs in CI nightly (or on `gh workflow run unit_tests.yml --ref v2-redesign`), so the
 # line can be about an older commit than this merge. A red line is yours to read before the next merge.
+#
+# After a push it also closes the issues the merged commits name with a GitHub closing keyword
+# ("Fixes #12", "closes #12", "Resolves: #12"; one keyword per issue), with a comment naming this
+# branch. GitHub closes them only on the default branch, main, which work reaches at a release.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-[ $# -ge 1 ] || { sed -n '2,23p' "$0"; exit 64; }
+[ $# -ge 1 ] || { sed -n '2,27p' "$0"; exit 64; }
 branch=$1; shift
 message="Merge $branch"
 push=1
@@ -73,6 +77,33 @@ if ! scripts/contract-tests.sh --build "${patterns[@]}"; then
 fi
 
 after=$(git rev-parse --short HEAD)
+
+# Issue numbers the merged commits close the way GitHub reads closing keywords.
+closed_by_merge() {
+    git log --format=%B "$before..HEAD" \
+        | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(PickleHik3/termux-launcher)?#[0-9]+' \
+        | grep -oE '[0-9]+$' | sort -un
+}
+
+# The push already happened: a failure here is reported and never fails the merge.
+close_issues() {
+    local n state repo=PickleHik3/termux-launcher
+    for n in $(closed_by_merge); do
+        state=$(timeout 20 gh issue view "$n" --repo "$repo" --json state -q .state 2> /dev/null)
+        case "$state" in
+            OPEN) ;;
+            CLOSED) continue ;;
+            *) echo "could not read issue #$n; close it by hand if this merge fixes it"; continue ;;
+        esac
+        if timeout 20 gh issue close "$n" --repo "$repo" --comment \
+            "Fixed on \`$here\` in $(git rev-parse HEAD) (merge of \`$branch\`). It reaches users with the next release from that branch." \
+            > /dev/null 2>&1; then
+            echo "closed issue #$n"
+        else
+            echo "could not close issue #$n; close it by hand"
+        fi
+    done
+}
 if [ "$push" = 1 ]; then
     git push origin "$here" 2>&1 | tail -1
     read -r tests url <<< "$(scripts/unit-tests-status.sh --branch "$here")"
@@ -81,6 +112,9 @@ if [ "$push" = 1 ]; then
         green) echo "CI's unit tests were green on $here at their last finished run" ;;
     esac
     echo "merged $branch into $here at $after and pushed"
+    close_issues
 else
     echo "merged $branch into $here at $after (not pushed)"
+    open=$(closed_by_merge | sed 's/^/#/' | tr '\n' ' ')
+    [ -z "$open" ] || echo "left open until a push: $open"
 fi
