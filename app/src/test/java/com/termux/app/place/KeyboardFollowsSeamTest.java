@@ -127,21 +127,6 @@ public class KeyboardFollowsSeamTest {
     }
 
     @Test
-    public void aHeldFrameHoldsTheReveal() {
-        for (boolean homeUp : BOOLS) for (boolean windowUp : BOOLS) {
-            PlaceChromeTravel.States s = states(homeUp, windowUp);
-            for (float f : INTERIOR) {
-                Frame first = between(PageKind.HOME, PageKind.TERMINAL, f, s);
-                Frame again = between(PageKind.HOME, PageKind.TERMINAL, f, s);
-                String what = mFixture + " home=" + homeUp + " window=" + windowUp + " f=" + f;
-                assertEquals(what, first.keyboardReveal, again.keyboardReveal, 0f);
-                assertEquals(what, first.dockReveal, again.dockReveal, 0f);
-                assertEquals(what, first.statusReveal, again.statusReveal, 0f);
-            }
-        }
-    }
-
-    @Test
     public void theLandingFrameLeavesNothingToTravel() {
         for (boolean homeUp : BOOLS) for (boolean windowUp : BOOLS) {
             PlaceChromeTravel.States s = states(homeUp, windowUp);

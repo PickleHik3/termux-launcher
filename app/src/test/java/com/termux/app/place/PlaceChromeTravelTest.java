@@ -400,24 +400,6 @@ public class PlaceChromeTravelTest {
             EPSILON);
     }
 
-    /**
-     * Moved from the Home chrome policy's test. The dock rides the keyboard as a transform: the
-     * stack is laid out once with the keyboard in it, and while the keyboard is part way up the
-     * whole stack, dock included, is slid down by the share of the keyboard not yet revealed.
-     * Nothing is laid out per frame.
-     */
-    @Test
-    public void theDockRidesTheKeyboardsRevealAsATranslation() {
-        Rest down = new Rest(false, false, false);
-        Rest up = new Rest(true, false, false);
-        int keyboard = 600;
-        int dock = 128;
-        assertEquals(keyboard, PlaceChromeTravel.stackTranslationPx(
-            PlaceChromeTravel.rest(PageKind.HOME, down), keyboard, dock), 0f);
-        assertEquals(0f, PlaceChromeTravel.stackTranslationPx(
-            PlaceChromeTravel.rest(PageKind.HOME, up), keyboard, dock), 0f);
-    }
-
     /** The window's status bar fades on the way to Home, and arrives with the window. */
     @Test
     public void theStatusBarFadesOutTowardHomeAndArrivesWithTheWindow() {

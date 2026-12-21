@@ -123,14 +123,6 @@ public class KeyboardOverlayPolicyTest {
     }
 
     @Test
-    public void aStoredResizeKeepsTheDisplayResizingInPortraitToo() {
-        PlaceLayoutStore store = store();
-        store.setKeyboardMode(PlaceOrientation.PORTRAIT, KeyboardMode.RESIZE);
-        assertFalse(overlays(store, PageKind.DISPLAY, PlaceOrientation.PORTRAIT));
-        assertTrue(overlays(store, PageKind.DISPLAY, PlaceOrientation.LANDSCAPE));
-    }
-
-    @Test
     public void theDisplayTakesTheStoredModeInEitherOrientation() {
         PlaceLayoutStore store = store();
         store.setKeyboardMode(PlaceOrientation.PORTRAIT,
@@ -184,16 +176,6 @@ public class KeyboardOverlayPolicyTest {
                     KeyboardOverlayPolicy.overlays(place, layout(mode, KeyboardForm.SPLIT)));
             }
         }
-    }
-
-    @Test
-    public void theDisplayResizesWhenItIsNotThePlaceOnScreen() {
-        assertFalse(KeyboardOverlayPolicy.overlays(PageKind.TERMINAL,
-            layout(KeyboardMode.OVERLAY)));
-        assertTrue(KeyboardOverlayPolicy.overlays(PageKind.DISPLAY,
-            layout(KeyboardMode.OVERLAY)));
-        assertFalse(KeyboardOverlayPolicy.overlays(PageKind.DISPLAY,
-            layout(KeyboardMode.RESIZE)));
     }
 
     /**

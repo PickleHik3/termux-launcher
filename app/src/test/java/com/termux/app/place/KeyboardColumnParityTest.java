@@ -66,10 +66,6 @@ public class KeyboardColumnParityTest {
         for (Card card : terminal.parked()) assertFalse(at, card.view == StackView.TERMINAL_KEYBOARD);
     }
 
-    @Test public void homesColumnIsTheTerminalsDocked() {
-        for (LayoutFixtures.Fixture f : SCREENS) assertParity(f.withDesign(DockStyle.GLASS_TRAY), false);
-    }
-
     @Test public void homesColumnIsTheTerminalsInEveryDesign() {
         for (LayoutFixtures.Fixture f : SCREENS)
             for (DockStyle design : DockStyle.CHOICES)

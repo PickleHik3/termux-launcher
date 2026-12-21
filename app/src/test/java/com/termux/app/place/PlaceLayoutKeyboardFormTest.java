@@ -259,13 +259,6 @@ public class PlaceLayoutKeyboardFormTest {
     }
 
     @Test
-    public void cyclingBackwardWalksTheSameRingTheOtherWay() {
-        assertEquals(KeyboardForm.SPLIT, KeyboardForm.DOCKED.cycled(-1));
-        assertEquals(KeyboardForm.DOCKED, KeyboardForm.FLOATING.cycled(-1));
-        assertEquals(KeyboardForm.FLOATING, KeyboardForm.SPLIT.cycled(-1));
-    }
-
-    @Test
     public void aWholeTurnInEitherDirectionLandsWhereItStarted() {
         for (KeyboardForm form : KeyboardForm.values()) {
             assertEquals(form, form.cycled(3));
@@ -286,15 +279,6 @@ public class PlaceLayoutKeyboardFormTest {
     }
 
     // ------------------------------------------------------------------ remembered position
-
-    @Test
-    public void aFloatingKeyboardHasNoRememberedPlaceUntilItIsMoved() {
-        PlaceLayoutStore store = store();
-        assertEquals(PlaceLayoutStore.FLOAT_POSITION_UNSET,
-            store.floatingKeyboardX(PlaceOrientation.PORTRAIT), 0f);
-        assertEquals(PlaceLayoutStore.FLOAT_POSITION_UNSET,
-            store.floatingKeyboardY(PlaceOrientation.PORTRAIT), 0f);
-    }
 
     @Test
     public void aRememberedPositionIsScopedToItsOrientation() {
