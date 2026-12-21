@@ -760,6 +760,19 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             Logger.logDebug(LOG_TAG, "Ignoring wrong runner \"" + executionCommand.runner + "\" command passed to createTermuxSession()");
             return null;
         }
+        // Before the packages are in place a shell falls back to Android's own, where nothing the
+        // user knows works, and its files would stand in the installer's way. Failsafe is that shell.
+        if (!executionCommand.isFailsafe && !TermuxInstaller.allowsShells()) {
+            Logger.logWarn(LOG_TAG, "Not starting a session: the terminal is not set up");
+            // Whoever sent it is waiting for an answer.
+            if (executionCommand.isPluginExecutionCommand) {
+                executionCommand.setStateFailed(com.termux.shared.errors.Errno.ERRNO_FAILED.getCode(),
+                    getString(R.string.bootstrap_error_title));
+                TermuxPluginUtils.processPluginExecutionCommandError(this, LOG_TAG, executionCommand, false);
+                mShellManager.mPendingPluginExecutionCommands.remove(executionCommand);
+            }
+            return null;
+        }
         executionCommand.setShellCommandShellEnvironment = true;
         executionCommand.terminalTranscriptRows = mProperties.getTerminalTranscriptRows();
         if (Logger.getLogLevel() >= Logger.LOG_LEVEL_VERBOSE)

@@ -3746,6 +3746,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void onBootstrapSettled() {
         mBootstrapInstalling = false;
         mBootstrapSettled = true;
+        // The terminal panes say when the setup failed, or stop saying it.
+        if (mTilingDesktop != null) mArrangementAutosaveHandler.post(mTilingDesktop::onShellsReady);
         if (!mSetupWizardAwaitsBootstrap) return;
         mSetupWizardAwaitsBootstrap = false;
         View content = findViewById(android.R.id.content);
@@ -13445,6 +13447,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // error dialog's way on), whose installers may have written what styling reads.
         final boolean[] bootstrapReturned = {false};
         boolean installing = TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
+            boolean openTerminal = mTerminalWantedAfterSetup;
+            mTerminalWantedAfterSetup = false;
             if (bootstrapReturned[0]) mFirstSessionRestyleWanted = true;
             // Graphics for GUI apps: the First time setup card's GUI apps row arms the step
             // arms the step; a start only finishes one still pending.
@@ -13470,8 +13474,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // stack, whose shell starts once the start settles below.
                 if (asksForSession(intent) && !mIsActivityRecreated) {
                     mFailsafeRequest.note(asksForFailsafe(intent));
-                    openTrmxTerminal();
+                    openTerminal = true;
                 }
+                if (openTerminal) openTrmxTerminal();
                 armArrangementAutosave();
                 mEmptySessionRecoveryInProgress = false;
             } catch (WindowManager.BadTokenException e) {
@@ -13481,8 +13486,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, this::onBootstrapSettled);
         bootstrapReturned[0] = true;
         // A waiting setup wizard opens when the install ends, or now when none started.
-        if (installing) mBootstrapInstalling = true;
-        else onBootstrapSettled();
+        if (installing) {
+            mBootstrapInstalling = true;
+        } else {
+            // A failed setup starts nothing, so a later return Home may look again.
+            if (TermuxInstaller.hasFailed()) {
+                mEmptySessionRecoveryInProgress = false;
+                if (asksForFailsafe(intent) && !mIsActivityRecreated) {
+                    mFailsafeRequest.note(true);
+                    openTrmxTerminal();
+                }
+            }
+            onBootstrapSettled();
+        }
+    }
+
+    /** A terminal was asked for while its setup had failed: it opens once a retry succeeds. */
+    private boolean mTerminalWantedAfterSetup;
+
+    /**
+     * Someone asked for a terminal whose setup failed: why, with a way to try again. A pane that
+     * already waits gets the shell after a retry; with none, one opens.
+     */
+    private void explainFailedSetup() {
+        closeAppDrawerForLinuxLaunch();
+        TermuxInstaller.explainFailure(this, () -> {
+            TermuxInstaller.forgetFailure();
+            mTerminalWantedAfterSetup = mTilingDesktop == null || !mTilingDesktop.hasTerminal();
+            startBootstrapAndSession(null);
+        });
     }
 
     /** A launch that asks for the failsafe shell, the way in when the login shell is broken. */
@@ -36257,6 +36289,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), trmxStartIn());
+        // The failsafe shell runs on Android's own and needs no setup.
+        mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() && !mFailsafeRequest.isAsked()
+            ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
         com.termux.app.chrome.MotionLog.setPlaces(new MotionPlaces());
         mShellWatch = newShellWatch();
@@ -38834,8 +38869,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean shellsReady() {
+            // A failsafe shell needs no setup, so one asked for after a failed one starts at once.
             return mTermuxService != null
-                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
+                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty()
+                    || TermuxInstaller.hasFailed() && mFailsafeRequest.isAsked());
         }
 
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) {
