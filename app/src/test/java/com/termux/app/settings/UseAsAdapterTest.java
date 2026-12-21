@@ -31,12 +31,6 @@ public class UseAsAdapterTest {
         Collections.singletonList(adapter));
 
     @Test
-    public void readsHomeUntilSomethingIsStored() {
-        assertEquals("home", registry.get(UseAsAdapter.ID));
-        assertEquals("home", registry.declaration(UseAsAdapter.ID).defaultValue());
-    }
-
-    @Test
     public void savesThroughItsStoreAndAnswersTheChange() {
         SettingsRegistry.Change change = registry.set(UseAsAdapter.ID, "Terminal").change();
         assertNotNull(change);

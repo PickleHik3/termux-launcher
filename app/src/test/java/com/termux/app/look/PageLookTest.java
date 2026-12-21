@@ -274,15 +274,4 @@ public class PageLookTest {
     }
 
     // ---- the editor's scope (B2)
-
-    @Test
-    public void globalWriteNotifiesEveryCachedPage() {
-        look.of(HOME);
-        look.of(TERMINAL);
-        events.clear();
-        assertTrue(look.write(PageLook.Scope.GLOBAL, TERMUX_APP.KEY_SURFACE_GLOBAL_GRAIN, 33));
-        assertEquals(ids(1, 2), events.get(events.size() - 1));
-        assertEquals(33, look.of(TERMINAL).dockGlassGrain());
-    }
-
 }

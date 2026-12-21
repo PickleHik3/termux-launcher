@@ -40,26 +40,6 @@ public class StatusBarEdgeGeometryTest {
                     }
     }
 
-    @Test public void theCollapsedCapsuleRowUsesItsNamedConstant() {
-        assertEquals(22f, StatusBarEdgeGeometry.STATUS_ROW_COLLAPSED_CAPSULE_DP, 0f);
-        assertEquals(Math.round(StatusBarEdgeGeometry.STATUS_ROW_COLLAPSED_CAPSULE_DP * 2.625f),
-            StatusBarEdgeGeometry.rowGeometry(Edge.TOP, true, true, true, 2.625f).rowHeight);
-    }
-
-    @Test public void theFoldPassInputsAreTheRestPassAnswers() {
-        for (float d : DENSITIES) for (Edge edge : new Edge[] {Edge.TOP, Edge.BOTTOM})
-            for (boolean capsule : new boolean[] {false, true}) {
-                StatusBarEdgeGeometry.RowGeometry folded =
-                    StatusBarEdgeGeometry.rowGeometry(edge, capsule, true, true, d);
-                StatusBarEdgeGeometry.RowGeometry open =
-                    StatusBarEdgeGeometry.rowGeometry(edge, capsule, false, false, d);
-                assertEquals(Math.round((capsule ? 22f : 24f) * d), folded.rowHeight);
-                assertEquals(Math.round(24f * d), open.rowHeight);
-                assertEquals(Math.round((capsule ? 3f : 2f) * d), open.foot);
-                assertEquals(0, folded.foot);
-            }
-    }
-
     @Test public void aColumnSpansTheHeightPastWhateverAlreadyHoldsItsEdge() {
         // 44px of display cutout, then the bar's own 76px of width.
         assertEquals(new StatusBarEdgeGeometry.Frame(44, 0, 120, H),

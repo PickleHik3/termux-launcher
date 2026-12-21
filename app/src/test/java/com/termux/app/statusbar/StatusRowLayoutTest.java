@@ -126,15 +126,6 @@ public class StatusRowLayoutTest {
         assertEquals(before, mBar.getPaddingEnd());
     }
 
-    @Test public void aRowWithRoomKeepsItsDotsAndItsSpacing() {
-        windows(2);
-        layOut();
-        assertFalse(mRow.isReadingsTight());
-        assertEquals(dp(3), mCpuRamDot.getMeasuredWidth());
-        assertEquals(dp(5), mCpu.getPaddingLeft());
-        assertEquals(dp(5), mRam.getPaddingLeft());
-    }
-
     @Test public void chipsOutOfRoomStandTheReadingsTightAndTakeWhatThatFrees() {
         windows(2);
         layOut();

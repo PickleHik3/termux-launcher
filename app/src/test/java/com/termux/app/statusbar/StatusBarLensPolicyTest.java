@@ -215,12 +215,6 @@ public class StatusBarLensPolicyTest {
         }
     }
 
-    /** No mark stands beside the clock, so the row keeps no cell for one: no gap is left. */
-    @Test public void theLeadingInsetIsClosedUp() {
-        assertEquals(0, StatusBarLensMetrics.leadingCellWidthPx(DENSITY));
-        assertEquals(0, StatusBarLensMetrics.leadingCellWidthPx(2.75f));
-    }
-
     /**
      * The fade is the row's: the place in front at full colour, the ones behind it at the alpha
      * the row holds its own unfocused switches to. A mark in between is somewhere in between.

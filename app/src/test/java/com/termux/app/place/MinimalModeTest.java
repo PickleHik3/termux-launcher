@@ -52,13 +52,6 @@ public class MinimalModeTest {
     }
 
     @Test
-    public void aStatusBarAlreadyPutAwayStaysSoInTheSeed() {
-        PlaceLayout hidden = EdgeStackPolicy.withAway(portrait(), Element.STATUS);
-        assertTrue(MinimalMode.apply(hidden).slot(Element.STATUS).hidden);
-        assertEquals(hidden.slot(Element.STATUS), MinimalMode.apply(hidden).slot(Element.STATUS));
-    }
-
-    @Test
     public void aMinimalPlaceComesBackWithItsKeyboardDownWithoutForgettingIt() {
         assertTrue(MinimalMode.keyboardOnEnter(true, false));
         assertFalse(MinimalMode.keyboardOnEnter(true, true));

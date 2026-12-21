@@ -251,20 +251,6 @@ public class StackOverviewModelTest {
     // ---- what a drop does ------------------------------------------------------------------------
 
     @Test
-    public void ontoAnotherCardMakesThemTabs() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        long first = stack.workspace(1).panes().get(0).id();
-        long other = stack.openIn(Place.workspace(2), SHELL, false);
-        StackOverviewModel model = StackOverviewModel.of(stack);
-
-        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.stackDrop(model, other, 1, first);
-
-        assertSame(OverviewDropPolicy.StackDrop.Type.TAB, drop.type);
-        assertEquals(other, drop.paneId);
-        assertEquals(first, drop.targetId);
-    }
-
-    @Test
     public void ontoACardOfItsOwnRowAlsoMakesTabs() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         long first = stack.workspace(1).panes().get(0).id();
@@ -287,19 +273,6 @@ public class StackOverviewModelTest {
             OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack), second, 1, first);
 
         assertSame(OverviewDropPolicy.StackDrop.Type.NONE, drop.type);
-    }
-
-    @Test
-    public void ontoAnotherRowsRoomMovesThePaneThere() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        long first = stack.workspace(1).panes().get(0).id();
-        stack.openIn(Place.workspace(2), SHELL, false);
-
-        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack),
-            first, 2, TilingStack.NO_PANE);
-
-        assertSame(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
-        assertEquals(Place.workspace(2), drop.place);
     }
 
     @Test

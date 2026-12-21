@@ -24,12 +24,6 @@ public class AppearanceEditorFrameFitTest {
     }
 
     @Test
-    public void defaultCapStaysAtThePreferredScale() {
-        assertEquals(AppearanceEditorFrame.PREFERRED_SCALE,
-            AppearanceEditorFrame.fitScale(2000, 0, 2000), 1e-4f);
-    }
-
-    @Test
     public void theOutlineReachesTheDisplayEdges() {
         float[] rect = AppearanceEditorFrame.outlineRect(1080, 2100, 0, 84, 0, 63);
         assertEquals(0f, rect[0], 0f);

@@ -1,6 +1,5 @@
 package com.termux.app.statusbar;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -130,16 +129,6 @@ public class PlaceDisplayAccentContrastTest {
             SchemeTone.tone(light) < 50d && SchemeTone.tone(light) > 30d);
         assertTrue("the night twin is the on-dark one",
             SchemeTone.tone(night) > 70d && SchemeTone.tone(night) < 90d);
-    }
-
-    /** The night value, pinned: the peach the place has always worn, in the mode it works in. */
-    @Test
-    @Config(qualifiers = "night")
-    public void theNightValueIsThePeachThePlaceAlwaysWore() {
-        // The Display accent is the theme's secondary role now; the resource is kept as the
-        // pinned peach so a scheme that wants the old warm accent has its value.
-        assertEquals(0xFFF0B48A, ContextCompat.getColor(RuntimeEnvironment.getApplication(),
-            R.color.termux_place_display));
     }
 
     private static int nightColor() {

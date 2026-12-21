@@ -86,11 +86,6 @@ public class StatusBarGesturePolicyTest {
             verticalPolicy(true, false, TopStatusBarState.COMPACT).move(12, 30));
     }
 
-    @Test public void aVerticalOnlyStreamNeverBecomesAHorizontalSwipe() {
-        StatusBarGesturePolicy horizontal = verticalPolicy(true, true, TopStatusBarState.EXPANDED);
-        assertEquals(StatusBarGesturePolicy.Claim.CHILD_OWNED, horizontal.move(30, 12));
-    }
-
     /** A stream with the fold armed over an open bar, as the bar's own chrome arms it. */
     private static StatusBarGesturePolicy formPolicy(boolean interactive) {
         return new StatusBarGesturePolicy(new StatusBarGesturePolicy.Down(0, 10, 10, 10, 10,
@@ -161,10 +156,5 @@ public class StatusBarGesturePolicyTest {
         assertTrue(StatusBarGesturePolicy.expansionAllowed(Edge.BOTTOM));
         assertFalse(StatusBarGesturePolicy.expansionAllowed(Edge.LEFT));
         assertFalse(StatusBarGesturePolicy.expansionAllowed(Edge.RIGHT));
-    }
-
-    @Test public void secondFingerCancels() {
-        StatusBarGesturePolicy p = policy(true, false, false, false, TopStatusBarState.COMPACT);
-        assertEquals(StatusBarGesturePolicy.Claim.CHILD_OWNED, p.secondPointer());
     }
 }

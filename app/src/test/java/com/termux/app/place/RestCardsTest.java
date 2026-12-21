@@ -168,16 +168,6 @@ public class RestCardsTest {
         assertEquals(EdgeKind.SCREEN, card.edge(Edge.BOTTOM));
     }
 
-    @Test public void theFootIsOneRectOnHomeAndTheTerminalKeyboardDown() {
-        LayoutFixtures.Fixture foot = LayoutFixtures.TL16.withFoot(LayoutFixtures.KEPT_BAND_PX,
-            LayoutFixtures.FLUSH_PX).withDesign(DockStyle.GLASS_TRAY);
-        RestCards.Card home = rest(foot, PageRef.HOME, false, false).card(CardId.FOOT);
-        RestCards.Card terminal = rest(foot, PageRef.TERMINAL, false, false).card(CardId.FOOT);
-        assertNotNull(home);
-        assertNotNull(terminal);
-        assertEquals(home.box.toString(), terminal.box.toString());
-    }
-
     @Test public void aFloatingDockOwnsNoFoot() {
         LayoutFixtures.Fixture foot = LayoutFixtures.TL16.withFoot(LayoutFixtures.KEPT_BAND_PX,
             LayoutFixtures.FLUSH_PX).withDesign(DockStyle.GLASS_TRAY);

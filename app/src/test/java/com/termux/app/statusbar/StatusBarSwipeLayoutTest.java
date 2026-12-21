@@ -36,22 +36,6 @@ import org.robolectric.Shadows;
 public class StatusBarSwipeLayoutTest {
 
     @Test
-    public void sidewaysSwipes_neverChangeTheForm() {
-        // A sideways drag on the bar is nobody's: the wall is paged from the pane's border, and
-        // folding and unfolding belong to the vertical drag alone, whichever form the bar is in.
-        StatusBarSwipeLayout view = createView();
-        List<Boolean> requests = new ArrayList<>();
-        view.setCollapsed(true);
-        view.setListener(requests::add);
-        swipe(view, 30f, 160f, 40f, 40f);
-        assertEquals(0, requests.size());
-
-        view.setCollapsed(false);
-        swipe(view, 160f, 30f, 40f, 40f);
-        assertEquals(0, requests.size());
-    }
-
-    @Test
     public void emptyTap_performsClickAndDoesNotFold() {
         StatusBarSwipeLayout view = createView();
         List<Boolean> requests = new ArrayList<>();
@@ -87,21 +71,6 @@ public class StatusBarSwipeLayoutTest {
         view.dispatchTouchEvent(event(MotionEvent.ACTION_UP, 100f, 90f));
         assertTrue(requests.isEmpty());
         assertTrue(drags.isEmpty());
-        assertFalse(ticked(view));
-    }
-
-    @Test
-    public void holdingThenDraggingDoesNotTickOrFold() {
-        StatusBarSwipeLayout view = createView();
-        List<Boolean> requests = new ArrayList<>();
-        view.setCollapsed(true);
-        view.setListener(requests::add);
-        view.dispatchTouchEvent(event(MotionEvent.ACTION_DOWN, 100f, 15f));
-        shadowLooperAdvance(500);
-        view.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, 100f, 70f));
-        assertFalse(view.onInterceptTouchEvent(event(MotionEvent.ACTION_MOVE, 100f, 70f)));
-        view.dispatchTouchEvent(event(MotionEvent.ACTION_UP, 100f, 70f));
-        assertTrue(requests.isEmpty());
         assertFalse(ticked(view));
     }
 

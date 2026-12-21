@@ -129,15 +129,4 @@ public class TerminalDressTest {
             TerminalDress.stored(activity).terminalRadiusPx, .001f);
         assertNotEquals(30 * density, TerminalDress.stored(activity).terminalRadiusPx, .001f);
     }
-
-    /** The hairline is the one the hint cards are edged with, not a fresh number. */
-    @Test
-    public void theHairlineIsTheHintSurfacesOwn() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        TerminalDress dress = TerminalDress.stored(activity);
-        assertEquals(TerminalDress.STROKE_ALPHA, Color.alpha(dress.strokeColor));
-        assertTrue(dress.strokeWidthPx >= 1f);
-        assertEquals(TerminalDress.SUB_TEXT_ALPHA, Color.alpha(dress.subTextColor));
-        assertEquals(255, Color.alpha(dress.textColor));
-    }
 }

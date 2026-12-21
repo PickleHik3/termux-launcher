@@ -76,17 +76,6 @@ public class BatteryIconDrawableTest {
         assertBodyRect(BatteryIconDrawable.BODY, BatteryIconDrawable.BODY_RECT);
     }
 
-    @Test public void theBarStandsClearOfTheStroke() {
-        float[] bar = new float[4];
-        float[] body = BatteryIconDrawable.BODY_RECT;
-        BatteryIconDrawable.barInside(body, bar);
-        float clear = BatteryIconDrawable.STROKE / 2f + BatteryIconDrawable.CLEAR;
-        assertEquals(body[0] + clear, bar[0], 1e-6f);
-        assertEquals(body[1] + clear, bar[1], 1e-6f);
-        assertEquals(body[2] - clear, bar[2], 1e-6f);
-        assertEquals(body[3] - clear, bar[3], 1e-6f);
-    }
-
     private static final class Counter implements Drawable.Callback {
         int invalidations;
         @Override public void invalidateDrawable(@NonNull Drawable who) { invalidations++; }

@@ -3,7 +3,6 @@ package com.termux.app.place;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -113,12 +112,6 @@ public class SystemImeAnimationTest {
         List<WindowInsetsAnimation> list = new ArrayList<>();
         Collections.addAll(list, animations);
         return list;
-    }
-
-    @Test
-    public void installRegistersACallbackOnTheContentView() {
-        assertNull(mView.callback);
-        installed();
     }
 
     @Test

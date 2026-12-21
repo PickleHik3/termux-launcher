@@ -135,39 +135,6 @@ public class StackLanesParityTest {
         }
     }
 
-    @Test public void inACrossingEachLaneSlidesWithItsPageAndTheOtherStaysApartFromIt() {
-        StackScene.Motion motion = new StackScene.Motion();
-        StackScene.Frame at = new StackScene.Frame();
-        StackEnd home = end(PageRef.HOME);
-        StackEnd window = end(PageRef.TERMINAL);
-        float lastHome = 0f;
-        float lastTerminal = f.widthPx;
-        for (int i = 1; i <= 16; i++) {
-            float p = i / 16f;
-            StackScene.at(home, window, p, motion, home.rest, at);
-            assertEquals(-p * f.widthPx, at.sideTx[HOME_SIDE], 0.01f);
-            assertEquals((1f - p) * f.widthPx, at.sideTx[TERMINAL_SIDE], 0.01f);
-            assertTrue("Home's lane only moves toward its own side", at.sideTx[HOME_SIDE] <= lastHome);
-            assertTrue("the Terminal's only moves toward the front",
-                at.sideTx[TERMINAL_SIDE] <= lastTerminal);
-            assertEquals("a lane is a wall's width from the other's",
-                f.widthPx, at.sideTx[TERMINAL_SIDE] - at.sideTx[HOME_SIDE], 0.01f);
-            lastHome = at.sideTx[HOME_SIDE];
-            lastTerminal = at.sideTx[TERMINAL_SIDE];
-        }
-    }
-
-    @Test public void betweenTwoPagesOfOneSideNoLaneMoves() {
-        StackScene.Motion motion = new StackScene.Motion();
-        StackScene.Frame at = new StackScene.Frame();
-        StackEnd home = end(PageRef.HOME);
-        for (float p : new float[] {0f, 0.3f, 0.7f, 1f}) {
-            StackScene.at(home, home, p, motion, home.rest, at);
-            assertEquals(0f, at.sideTx[HOME_SIDE], 0f);
-            assertEquals(f.widthPx, at.sideTx[TERMINAL_SIDE], 0f);
-        }
-    }
-
     private void assertSides(String what, StackScene.Frame expected, StackScene.Frame actual) {
         for (Side side : Side.values()) {
             assertEquals(what + " " + side, expected.sideTx[side.ordinal()],

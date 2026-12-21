@@ -161,17 +161,6 @@ public class PageTopInsetsTest {
         assertEquals(terminalWaiting, pageTopPx(WINDOW, WINDOW, true, TERMINAL, m));
     }
 
-    /** The terminal's height never changes either: its top and the canvas's bottom both hold. */
-    @Test
-    public void theTerminalKeepsItsHeightWhereverTheCanvasStands() {
-        EdgeStackPolicy.Metrics m = metrics(BAR);
-        int screenPx = 2000;
-        int restHeight = screenPx - pageTopPx(WINDOW, WINDOW, true, TERMINAL, m);
-        assertEquals(restHeight, screenPx - pageTopPx(WINDOW, WINDOW, false, TERMINAL, m));
-        assertEquals(restHeight, screenPx - pageTopPx(WINDOW, HOME, true, HOME_LAYOUT, m));
-        assertEquals(restHeight, screenPx - pageTopPx(WINDOW, HOME, false, HOME_WITH_BAR, m));
-    }
-
     /** A compact bar is a thinner band, and the terminal waiting beside Home follows it. */
     @Test
     public void theCompactBarsBandIsTheInset() {

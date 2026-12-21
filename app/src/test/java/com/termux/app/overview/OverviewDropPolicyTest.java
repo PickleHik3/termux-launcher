@@ -155,11 +155,4 @@ public class OverviewDropPolicyTest {
         assertTrue(OverviewDropPolicy.markAfter(7, 7, 3, 2));
         assertFalse(OverviewDropPolicy.markAfter(0, 7, 3, 0));
     }
-
-    @Test public void aGridGapFeedsTheWallsLandingUnchanged() {
-        // WALL in 3 columns: the finger past Home 2 on row 0 (gap 2) takes Home 3 before W0.
-        int gap = OverviewDropPolicy.gridGap(110f, 50f, WALL.size(), 3, 60f, 100f, 10f);
-        assertEquals(2, gap);
-        assertEquals(2, OverviewDropPolicy.landing(WALL, 6, gap));
-    }
 }

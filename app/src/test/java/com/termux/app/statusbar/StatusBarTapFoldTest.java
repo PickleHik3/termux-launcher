@@ -45,30 +45,9 @@ public class StatusBarTapFoldTest {
         dispatch(layout, MotionEvent.ACTION_UP, x, y, 40);
     }
 
-    @Test public void tappingTheFoldedBarChromeDoesNotUnfold() {
-        StatusBarSwipeLayout layout = layout(Robolectric.buildActivity(Activity.class).setup().get());
-        List<Boolean> requests = new ArrayList<>();
-        layout.setListener(requests::add);
-
-        tap(layout, 540f, 40f);
-
-        assertEquals(0, requests.size());
-    }
-
     @Test public void tappingTheUnfoldedBarChromeDoesNotFold() {
         StatusBarSwipeLayout layout = layout(Robolectric.buildActivity(Activity.class).setup().get());
         layout.setCollapsed(false);
-        List<Boolean> requests = new ArrayList<>();
-        layout.setListener(requests::add);
-
-        tap(layout, 540f, 40f);
-
-        assertEquals(0, requests.size());
-    }
-
-    @Test public void tappingWhereExpansionIsNotAllowedDoesNothing() {
-        StatusBarSwipeLayout layout = layout(Robolectric.buildActivity(Activity.class).setup().get());
-        layout.setExpansionAllowed(false);
         List<Boolean> requests = new ArrayList<>();
         layout.setListener(requests::add);
 

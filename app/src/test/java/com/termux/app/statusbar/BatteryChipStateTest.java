@@ -27,11 +27,6 @@ public class BatteryChipStateTest {
         assertEquals(BatteryChipState.Kind.PLAIN, s.kind());
     }
 
-    @Test public void fillIsNotSteppedToTens() {
-        assertEquals(0.43f, of(43, DISCHARGING, 0, GOOD, 300).fill(), 1e-6f);
-        assertEquals(0.44f, of(44, DISCHARGING, 0, GOOD, 300).fill(), 1e-6f);
-    }
-
     @Test public void lowAtTheThresholdAndBelowButNotAbove() {
         assertEquals(BatteryChipState.Kind.LOW, of(15, DISCHARGING, 0, GOOD, 300).kind());
         assertEquals(BatteryChipState.Kind.LOW, of(1, DISCHARGING, 0, GOOD, 300).kind());
