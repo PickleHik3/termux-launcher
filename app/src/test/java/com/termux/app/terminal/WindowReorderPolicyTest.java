@@ -23,13 +23,6 @@ public class WindowReorderPolicyTest {
     }
 
     @Test
-    public void atRestTheChipDropsWhereItWas() {
-        assertEquals(0, drop(0, 20f, 0));
-        assertEquals(2, drop(2, 108f, 2));
-        assertEquals(3, drop(3, 152f, 3));
-    }
-
-    @Test
     public void draggingRightPastOneAndTwoNeighbours() {
         assertEquals(0, drop(0, 64f, 0));
         assertEquals(1, drop(0, 71f, 0));

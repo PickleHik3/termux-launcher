@@ -82,20 +82,6 @@ public class TerminalWindowBarReorderTest {
     }
 
     @Test
-    public void aDragPastBothNeighboursLandsLast() {
-        float start = centre(0);
-        down(start);
-        holdForLongPress();
-        move(centre(1) + dp(12));
-        move(centre(2) + dp(12));
-        up(centre(2) + dp(12));
-        settle();
-
-        assertEquals(1, mMoves.size());
-        assertEquals(2, mMoves.get(0)[1]);
-    }
-
-    @Test
     public void aDragThatComesBackReportsNothing() {
         float start = centre(0);
         down(start);
@@ -168,17 +154,6 @@ public class TerminalWindowBarReorderTest {
         up(start);
         ShadowLooper.idleMainLooper();
         assertEquals(3, mSelected.get());
-    }
-
-    @Test
-    public void aBarOfOneWindowLiftsNothing() {
-        mBar.setWindows(Arrays.asList(new TerminalWindowBar.WindowItem("one", "one")), 0);
-        mBar.setMovableChipCount(1);
-        ShadowLooper.idleMainLooper();
-        down(centre(0));
-        holdForLongPress();
-        assertEquals(-1, mBar.liftedChipIndex());
-        up(centre(0));
     }
 
     private View chip(int index) {

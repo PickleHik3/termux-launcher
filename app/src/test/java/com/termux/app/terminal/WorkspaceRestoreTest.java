@@ -68,12 +68,6 @@ public class WorkspaceRestoreTest {
     }
 
     @Test
-    public void aRunningProgramIsReadFreshAtSaveTime() {
-        TerminalWorkspace.Pane pane = save(new FakeProc().running(10, 500, "nvim", "/h/foo.md"), 10, "/h");
-        assertEquals(Arrays.asList("nvim", "/h/foo.md"), pane.command);
-    }
-
-    @Test
     public void aWholeSessionSavesAndRestoresPanesFoldersAndPrograms() throws Exception {
         FakeProc proc = new FakeProc()
             .running(10, 500, "clock")

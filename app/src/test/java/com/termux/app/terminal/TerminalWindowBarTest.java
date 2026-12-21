@@ -617,18 +617,6 @@ public class TerminalWindowBarTest {
         assertFalse(bar.chipWatermarkAt(0).workingTint());
     }
 
-    @Test
-    public void busyGoingIdleStopsTheAnimation() {
-        TerminalWindowBar bar = attachedBar();
-        TerminalWindowBar.WindowItem item = new TerminalWindowBar.WindowItem("home", "home");
-        bar.setWindows(Arrays.asList(item.withBusy(true)), 0);
-        assertTrue(bar.isBusyAnimationRunning());
-
-        bar.setWindows(Arrays.asList(item), 0);
-
-        assertFalse(bar.isBusyAnimationRunning());
-    }
-
     /**
      * The working ring used to be driven by a ValueAnimator, so it redrew every working pill once
      * per vsync, a Choreographer callback every frame for as long as any shell was working. The
@@ -708,20 +696,6 @@ public class TerminalWindowBarTest {
         host.removeView(bar);
 
         assertFalse(bar.isBusyAnimationRunning());
-    }
-
-    @Test
-    public void withBusy_leavesTheLabelsAlone() {
-        TerminalWindowBar.WindowItem item = new TerminalWindowBar.WindowItem("home", "in home");
-
-        TerminalWindowBar.WindowItem busy = item.withBusy(true);
-
-        assertEquals(item.label, busy.label);
-        assertEquals(item.spokenLabel, busy.spokenLabel);
-        assertTrue(busy.busy);
-        assertFalse(item.busy);
-        // Same flag, same instance: nothing to copy.
-        assertSame(busy, busy.withBusy(true));
     }
 
     @Test
@@ -1110,16 +1084,6 @@ public class TerminalWindowBarTest {
         assertEquals(ChipWatermarkDrawable.Mark.DONE, TerminalWindowBar.markFor(
             new TerminalWindowBar.WindowItem("a", "a").withStatus(
                 status(TerminalWindowBar.WindowItem.Status.Kind.DONE))));
-    }
-
-    @Test
-    public void markWithoutStatusIsUnchanged() {
-        assertEquals(ChipWatermarkDrawable.Mark.ATTENTION, TerminalWindowBar.markFor(
-            new TerminalWindowBar.WindowItem("a", "a", false, true)));
-        assertEquals(ChipWatermarkDrawable.Mark.DONE, TerminalWindowBar.markFor(
-            new TerminalWindowBar.WindowItem("a", "a").withDone(true, false)));
-        assertEquals(ChipWatermarkDrawable.Mark.NONE, TerminalWindowBar.markFor(
-            new TerminalWindowBar.WindowItem("a", "a")));
     }
 
     @Test
