@@ -18,7 +18,7 @@ fact-checked with the rest. -->
 - Choose what stands in front of a depth photo, and put any widget behind it
 - Set how big the Dock's app icons are and how far apart they stand
 - Put Dock actions on keyboard keys
-- The app is called Trmx Launcher everywhere, and Minimal mode and the Depth, Fade and Stack page transitions are gone
+- The app is now called Trmx Launcher, and Minimal mode and the Depth, Fade and Stack page transitions are gone
 - Performance and bug fixes
 
 ## New in this drop

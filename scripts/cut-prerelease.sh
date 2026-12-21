@@ -321,6 +321,10 @@ fi
 prev_drop="$(prev_tag_of termux)"
 prev_notes="$(mktemp)"
 [ -z "$prev_drop" ] || git show "$prev_drop:$NOTES" > "$prev_notes" 2>/dev/null || true
+# A drop cut before the list lived in the notes got it on its release page afterwards (pre.12).
+if [ -n "$prev_drop" ] && ! grep -q '^## Highlights' "$prev_notes"; then
+    gh release view "$prev_drop" --repo "$REPO_SLUG" --json body -q .body > "$prev_notes" 2>/dev/null || true
+fi
 highlights_problem=$(python3 - "$PRE_WT/$NOTES" "$prev_notes" "$prev_drop" <<'PY'
 import re, sys
 def highlights(path):
