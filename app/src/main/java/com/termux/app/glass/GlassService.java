@@ -193,8 +193,6 @@ public final class GlassService {
         decor.setTag(R.id.glass_service, service);
         // A layout may put glass beneath glass, or take it away: looked at once the window rests.
         if (service != null) decor.getViewTreeObserver().addOnGlobalLayoutListener(service::beneathMayMove);
-        // Glass moving in mid-gesture is looked for at each frame drawn (ADR 0067, decision 7).
-        if (service != null) decor.getViewTreeObserver().addOnPreDrawListener(service::lookForEntering);
     }
 
     /** The glass service of the window {@code view} is in; null before one is installed or off a window. */
@@ -300,12 +298,15 @@ public final class GlassService {
     }
 
     /**
-     * The commit runs on every drawn frame while a Live picture is held or a surface asks to be
-     * visited each frame ({@link GlassEntry#frame}); otherwise only on a frame a policy event booked.
+     * The commit runs on every drawn frame while a Live picture is held, a surface asks to be
+     * visited each frame ({@link GlassEntry#frame}) or a surface is on the stored frame for want of
+     * anything beneath it (glass coming in is looked for, ADR 0067 decision 7); otherwise only on a
+     * frame a policy event booked.
      */
     private void arm() {
         if (mFrames != null) {
-            mFrames.arm(FrameStep.GLASS_COMMIT, mLiveHeld || mRegistry.frameCount() > 0);
+            mFrames.arm(FrameStep.GLASS_COMMIT,
+                mLiveHeld || mRegistry.frameCount() > 0 || mRegistry.anyClearBeneath());
         }
     }
 
@@ -551,28 +552,27 @@ public final class GlassService {
             if (!glassBeneath(surface, routing.marginPx, core, null)) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
+        arm();
         afterGrants();
     }
 
     @NonNull private final Runnable mPromote = this::promoteEntering;
 
     /**
-     * Before each frame the window draws: whether other glass has come where the blur of a surface
-     * on the stored frame reads (a window dragged, opening or growing towards it). If so, that
-     * surface goes live just after this frame ({@link #promoteEntering}) instead of once the window
-     * rests. Only on frames the window draws, nothing allocated, and only while some surface is on the
-     * stored frame for want of anything beneath it, Live is on and the ground still.
-     *
-     * @return true: the frame draws
+     * In the glass commit, before each frame the window draws: whether other glass has come where
+     * the blur of a surface on the stored frame reads (a window dragged, opening or growing towards
+     * it). If so, that surface goes live just after this frame ({@link #promoteEntering}) instead of
+     * once the window rests. The commit is armed for it only while some surface is on the stored
+     * frame for want of anything beneath it ({@link #arm}); nothing allocated, and nothing looked at
+     * unless Live is on and the ground still.
      */
-    boolean lookForEntering() {
+    private void lookForEntering() {
         if (entering() >= 0) {
             Handler handler = mBeneathHandler;
             if (handler == null) mBeneathHandler = handler = new Handler(Looper.getMainLooper());
             handler.removeCallbacks(mPromote);
             handler.post(mPromote);
         }
-        return true;
     }
 
     /**
@@ -609,6 +609,7 @@ public final class GlassService {
             if (!entered) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
+        arm();
         afterGrants();
         beneathMayMove();
     }
@@ -853,6 +854,7 @@ public final class GlassService {
      * while it is re-dressed is taken in the same commit.
      */
     void commit() {
+        lookForEntering();
         redressMoved(null);
         // Surfaces that need a word every drawn frame, back to front: after the re-dress, so a
         // surface put up this frame is the one visited.

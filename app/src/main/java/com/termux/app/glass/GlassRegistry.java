@@ -461,6 +461,12 @@ public final class GlassRegistry {
         return mSlots.get(index).clearBeneath;
     }
 
+    /** Whether any surface is on the stored frame for want of anything beneath it. */
+    public boolean anyClearBeneath() {
+        for (int i = 0; i < mSlots.size(); i++) if (mSlots.get(i).clearBeneath) return true;
+        return false;
+    }
+
     // ---- Grants ------------------------------------------------------------------------------
 
     /** What {@code slot} wants under the policy now, before the slot budget. */

@@ -49,7 +49,11 @@ public class GlassServiceBeneathTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         root = new FrameLayout(activity);
         activity.setContentView(root);
-        glass = new GlassService((FramePipeline) null);
+        // A real pipeline on the window: glass coming in is looked for by the glass commit, armed
+        // before each drawn frame while a surface is on the stored frame.
+        FramePipeline frames = new FramePipeline();
+        frames.attach(activity.getWindow().getDecorView());
+        glass = new GlassService(frames);
         GlassService.install(activity.getWindow().getDecorView(), glass);
         glass.setLiveOn(true);
         glass.setGroundStill(true);
@@ -151,6 +155,9 @@ public class GlassServiceBeneathTest {
         under(dock, pane);
         rest();
         assertEquals(GlassRoute.PARITY, glass.route("dock"));
+        // The frame that rest booked is drawn: the next one is asked by nothing but the drag.
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
 
         // Dragged down by translation (no layout, as a drag moves it), into the blur's reach.
         pane.setTranslationY(700 - BLUR / 2 - 400);
