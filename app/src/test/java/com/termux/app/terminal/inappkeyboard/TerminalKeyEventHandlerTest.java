@@ -566,6 +566,13 @@ public class TerminalKeyEventHandlerTest {
         assertFalse(mTerminal.codePoints.contains((int) ' '));
     }
 
+    @Test
+    public void theKeyboardsTrmxKeyHoldReachesTheHost() {
+        mHandler.leader_held(true);
+        mHandler.leader_held(false);
+        assertEquals(Arrays.asList(true, false), mHost.trmxHolds);
+    }
+
     private static KeyValue event(KeyValue.Event event) {
         return new KeyValue(event.name(), KeyValue.Kind.Event, event.ordinal(), 0);
     }

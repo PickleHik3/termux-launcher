@@ -764,7 +764,6 @@ public class TermuxInAppKeyboardTest {
         assertEquals(geometrySyncs, mHost.geometrySyncCount);
     }
 
-    /** Phase 5 has to be able to tell a focus signal's doing from a person's. */
     /** The drawer's search holds its own reasons, so nothing reads its keyboard as the Display frame's. */
     @Test
     public void theDrawerSearchRaisesAndLowersUnderItsOwnReason() {
