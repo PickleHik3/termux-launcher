@@ -41,6 +41,7 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.net.URLConnection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -73,6 +74,8 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
 final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
+    /** How long the download may go without a connection, or without a byte, before it fails. */
+    private static final int DOWNLOAD_TIMEOUT_MS = 30_000;
     private static final String BOOTSTRAP_SECOND_STAGE_OLD_PATH = "etc/termux/bootstrap/termux-bootstrap-second-stage.sh";
     private static final String BOOTSTRAP_SECOND_STAGE_NEW_PATH = "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh";
 
@@ -264,8 +267,11 @@ final class TermuxInstaller {
             Logger.logInfo(LOG_TAG, "Extracting bootstrap zip to prefix staging directory \"" + TERMUX_STAGING_PREFIX_DIR_PATH + "\".");
             final byte[] buffer = new byte[8096];
             final List<Pair<String, String>> symlinks = new ArrayList<>(50);
-            final URL zipUrl = determineZipUrl();
-            try (ZipInputStream zipInput = new ZipInputStream(zipUrl.openStream())) {
+            // A stalled download has to end: every activity made meanwhile waits for this install.
+            final URLConnection connection = determineZipUrl().openConnection();
+            connection.setConnectTimeout(DOWNLOAD_TIMEOUT_MS);
+            connection.setReadTimeout(DOWNLOAD_TIMEOUT_MS);
+            try (ZipInputStream zipInput = new ZipInputStream(connection.getInputStream())) {
                 ZipEntry zipEntry;
                 while ((zipEntry = zipInput.getNextEntry()) != null) {
                     if (zipEntry.getName().equals("SYMLINKS.txt")) {
