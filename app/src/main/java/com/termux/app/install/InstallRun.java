@@ -89,6 +89,17 @@ public final class InstallRun {
         }
     }
 
+    /** A job that did not finish, kept when another took its place. */
+    public static final class Unfinished {
+        @NonNull public final InstallJob job;
+        public final long startedAtMs;
+
+        Unfinished(@NonNull InstallJob job, long startedAtMs) {
+            this.job = job;
+            this.startedAtMs = startedAtMs;
+        }
+    }
+
     /** Everything the screen draws, copied at once. */
     public static final class Snapshot {
         @NonNull public final State state;
@@ -168,6 +179,8 @@ public final class InstallRun {
     });
     @NonNull private final List<Listener> listeners = new ArrayList<>();
     @NonNull private final ArrayDeque<InstallJob> queue = new ArrayDeque<>();
+    /** Jobs that did not finish and were followed by another; {@link #recall} brings one back. */
+    @NonNull private final List<Unfinished> unfinished = new ArrayList<>();
     private final Object lock = new Object();
 
     // Main thread state.
@@ -258,6 +271,12 @@ public final class InstallRun {
         return job;
     }
 
+    /** When the job running or last run started. */
+    @MainThread
+    public long startedAtMs() {
+        return startedAtMs;
+    }
+
     /** Whether {@code job} is running or waiting in line. */
     @MainThread
     public boolean holds(@NonNull InstallJob other) {
@@ -337,6 +356,43 @@ public final class InstallRun {
     @MainThread
     public void retry() {
         if (canRetry() && job != null) launch(job);
+    }
+
+    /** The jobs that did not finish and were followed by another, oldest first. */
+    @MainThread
+    @NonNull
+    public List<Unfinished> unfinished() {
+        return new ArrayList<>(unfinished);
+    }
+
+    /** The job that runs once the current one ends, or null. */
+    @MainThread
+    @Nullable
+    public InstallJob next() {
+        return queue.peek();
+    }
+
+    /** Puts the last job in {@link #unfinished} if it needs the user and another is taking its place. */
+    private void keepUnfinished() {
+        if (job != null && (state == State.FAILED || state == State.INTERRUPTED)) {
+            unfinished.add(new Unfinished(job, startedAtMs));
+        }
+    }
+
+    /** Makes {@code kept} the last job again, so the install screen offers it; not while one runs. */
+    @MainThread
+    public void recall(@NonNull Unfinished kept) {
+        if (state == State.RUNNING || !unfinished.remove(kept)) return;
+        keepUnfinished();
+        job = kept.job;
+        startedAtMs = kept.startedAtMs;
+        state = State.FAILED;
+        summary = null;
+        synchronized (lock) {
+            // What it wrote went with the next job's log.
+            reader = new InstallLog.Reader(null);
+        }
+        changed();
     }
 
     /** The install screen is showing (counted: a screen behind another may still be up). */
@@ -430,6 +486,13 @@ public final class InstallRun {
 
     @MainThread
     private void launch(@NonNull InstallJob next) {
+        keepUnfinished();
+        for (int i = unfinished.size() - 1; i >= 0; i--) {
+            InstallJob kept = unfinished.get(i).job;
+            // A desktop that is being removed is not waiting to be finished any more.
+            if (kept.sameAs(next) || (next.kind == InstallJob.Kind.DESKTOP_REMOVE
+                && kept.kind == InstallJob.Kind.DESKTOP_INSTALL && kept.key.equals(next.key))) unfinished.remove(i);
+        }
         job = next;
         state = State.RUNNING;
         summary = null;

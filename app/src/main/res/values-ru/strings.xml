@@ -346,7 +346,7 @@
     <string name="install_close">Закрыть</string>
     <string name="install_copy_log">Скопировать журнал</string>
     <string name="install_copied">Скопировано</string>
-    <string name="install_notifications_off">Уведомления отключены, поэтому после выхода ход установки не будет виден.</string>
+    <string name="install_notifications_off">Уведомления отключены, поэтому ход установки виден только в Trmx.</string>
     <string name="install_notifications_turn_on">Включить</string>
     <string name="install_stop_title">Остановить установку?</string>
     <string name="install_stop_message">Всё завершённое останется установленным. Остальное можно закончить позже.</string>

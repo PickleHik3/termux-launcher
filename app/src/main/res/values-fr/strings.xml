@@ -344,7 +344,7 @@
     <string name="install_close">Fermer</string>
     <string name="install_copy_log">Copier le journal</string>
     <string name="install_copied">Copié</string>
-    <string name="install_notifications_off">Les notifications sont désactivées : la progression ne s’affichera plus une fois l’écran quitté.</string>
+    <string name="install_notifications_off">Les notifications sont désactivées : la progression ne s’affiche que dans Trmx.</string>
     <string name="install_notifications_turn_on">Activer</string>
     <string name="install_stop_title">Arrêter l’installation ?</string>
     <string name="install_stop_message">Ce qui est terminé reste installé. Réessayer plus tard finira le reste.</string>
