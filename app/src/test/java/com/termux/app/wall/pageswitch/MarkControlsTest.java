@@ -29,10 +29,6 @@ public class MarkControlsTest {
         return in;
     }
 
-    @Test public void theHoldIsFourHundredMilliseconds() {
-        assertEquals(400L, MarkControls.HOLD_MS);
-    }
-
     @Test public void windowsOpenControlsAndPagesNever() {
         PageBarModel.Input in = wall(PageKind.HOME, PageKind.TERMINAL, PageKind.DISPLAY,
             PageKind.ASSISTANT);

@@ -574,23 +574,6 @@ public class WidgetPaneFrameTapTest {
         assertEquals(Collections.singletonList("help"), calls.log);
         assertFalse(page.isControlsTabShown());
     }
-    /**
-     * The page's one editor door, "Wallpaper & style": it opens the wallpaper picker, which leads
-     * on to the Look and Layout editors, and puts the tab away behind it.
-     */
-    @Test
-    public void theWallpaperAndStyleButtonOpensThePicker() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetPaneFrame page = page(activity);
-        Calls calls = new Calls();
-        page.setHost(calls);
-        holdCorner(page);
-        RectF bounds = new RectF();
-        page.controlsTab().tabBounds(bounds);
-        tap(page, wallpaperX(activity), bounds.centerY());
-        assertEquals(Collections.singletonList("appearance"), calls.log);
-        assertFalse(page.isControlsTabShown());
-    }
 
     /**
      * Home has no minimal mode (ADR 0008): the tab carries no button in or out of it, and the

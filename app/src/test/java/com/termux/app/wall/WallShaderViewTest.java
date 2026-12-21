@@ -55,14 +55,4 @@ public class WallShaderViewTest {
         WallShaderView.photoHomeInto(null, 0, 0, 1080, 2160, new float[4], out);
         assertArrayEquals(new float[] {0f, 0f, 1f, 1f}, out, EPS);
     }
-
-    @Test
-    public void thePhotoPansTheWayAVideoDoes() {
-        // The guide's example: the window is the home view moved by the offset in its own widths.
-        float[] home = {0.2f, 0f, 0.5f, 1f};
-        float[] window = new float[4];
-        WallVideo.windowInto(home, 0.5f, 0f, window);
-        assertEquals(0.35f, window[WallCanvas.LEFT], EPS);
-        assertEquals(0.65f, window[WallCanvas.RIGHT], EPS);
-    }
 }

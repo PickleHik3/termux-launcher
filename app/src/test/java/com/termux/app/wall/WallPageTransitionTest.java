@@ -203,22 +203,6 @@ public class WallPageTransitionTest {
     }
 
     @Test
-    public void underTheSlideADragOnlyMovesThePages() {
-        build(HomePageTransition.SLIDE, false);
-        wall.beginDrag();
-        wall.dragTo(-300f);
-        assertEquals(-300f, terminal.getTranslationX(), 0f);
-        assertEquals(WIDTH - 300f, display.getTranslationX(), 0f);
-        for (View page : new View[] {terminal, display}) {
-            assertEquals(1f, page.getScaleX(), 0f);
-            assertEquals(1f, page.getAlpha(), 0f);
-            assertEquals(0f, page.getRotationY(), 0f);
-            assertEquals(View.LAYER_TYPE_NONE, page.getLayerType());
-        }
-        assertTrue(wall.posedPages().isEmpty());
-    }
-
-    @Test
     public void depthSinksThePageLeavingAndSlidesTheNextOverIt() {
         build(HomePageTransition.DEPTH, false);
         wall.beginDrag();

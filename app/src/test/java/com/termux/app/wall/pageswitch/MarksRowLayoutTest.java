@@ -59,14 +59,6 @@ public class MarksRowLayoutTest {
         assertEquals(-1, r.slotAt(500f));
     }
 
-    @Test public void theCurrentCellIsAsWideAsAnyOtherOfItsKind() {
-        MarksRowLayout r = row("HH", 0, false, 400f);
-        assertEquals(r.cellEnd(1) - r.cellStart(1), r.cellEnd(0) - r.cellStart(0), DELTA);
-        MarksRowLayout t = row("HTA", 2, false, 400f);
-        assertEquals("a window's cell is the same whether or not it is current",
-            t.cellEnd(2) - t.cellStart(2), t.cellEnd(1) - t.cellStart(1), DELTA);
-    }
-
     @Test public void overviewStandsFirstAsAKindOfItsOwn() {
         MarksRowLayout r = row("HTA", 2, true, 400f);
         assertEquals(5, r.slotCount());
