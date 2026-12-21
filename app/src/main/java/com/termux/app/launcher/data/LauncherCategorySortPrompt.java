@@ -289,6 +289,11 @@ public final class LauncherCategorySortPrompt {
         return slugByPackage;
     }
 
+    /** True when {@code text} holds {@code packageName} as a whole package, not inside a longer one. */
+    static boolean containsPackage(@NonNull String text, @NonNull String packageName) {
+        return tokenEnd(text, packageName) >= 0;
+    }
+
     /** The end of {@code needle}'s first whole-token occurrence in {@code text}, or -1. */
     private static int tokenEnd(@NonNull String text, @NonNull String needle) {
         if (needle.isEmpty()) return -1;

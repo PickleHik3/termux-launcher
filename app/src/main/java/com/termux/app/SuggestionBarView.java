@@ -7463,7 +7463,8 @@ public final class SuggestionBarView extends GridLayout
         @NonNull View anchor,
         @NonNull List<AppDrawerCategory> categories,
         @Nullable AppDrawerCategory current,
-        @NonNull java.util.function.Consumer<AppDrawerCategory> onPick
+        @NonNull java.util.function.Consumer<AppDrawerCategory> onPick,
+        @Nullable Runnable onNewCategory
     ) {
         dismissContextPopups();
         LinearLayout shell = menuRows.newShell();
@@ -7492,10 +7493,51 @@ public final class SuggestionBarView extends GridLayout
                     onPick.accept(category);
                 }), () -> {}));
         }
+        if (onNewCategory != null) {
+            rows.add(new MenuRow(menuRows.addActionRow(shell,
+                getResources().getString(R.string.app_drawer_category_new), tintBase, () -> {
+                    dismissCategoryPickerPopup();
+                    onNewCategory.run();
+                }), () -> {}));
+        }
 
         int rowWidth = MenuRowWidths.normalize(rows);
         MenuRowWidths.constrainHeader(header, rowWidth);
 
+        categoryPickerMenu.show(MenuSpec.of(shell, tintBase).rows(rows).build(), anchor);
+    }
+
+    /**
+     * A category's own actions, held from its name in the drawer: one row per action, in the same
+     * glass shell as the category picker, under the category's name.
+     */
+    public void showCategoryActionsPopup(@NonNull String title, @NonNull View anchor,
+                                         @NonNull List<String> labels, @NonNull List<Runnable> actions) {
+        dismissContextPopups();
+        LinearLayout shell = menuRows.newShell();
+
+        TextView header = new TextView(getContext());
+        header.setText(title);
+        header.setTextColor(resolveLauncherTextColor());
+        header.setTextSize(12f);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(8), dp(6), dp(8), dp(7));
+        shell.addView(header, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        int tintBase = inheritedTintColor & 0x00FFFFFF;
+        List<MenuRow> rows = new ArrayList<>();
+        for (int i = 0; i < labels.size() && i < actions.size(); i++) {
+            Runnable action = actions.get(i);
+            rows.add(new MenuRow(menuRows.addActionRow(shell, labels.get(i), tintBase, () -> {
+                dismissCategoryPickerPopup();
+                action.run();
+            }), () -> {}));
+        }
+
+        int rowWidth = MenuRowWidths.normalize(rows);
+        MenuRowWidths.constrainHeader(header, rowWidth);
         categoryPickerMenu.show(MenuSpec.of(shell, tintBase).rows(rows).build(), anchor);
     }
 

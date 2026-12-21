@@ -1,0 +1,106 @@
+package com.termux.app.launcher.data;
+
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
+
+import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
+import com.termux.app.launcher.model.LauncherAppEntry;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The person's own changes to the category list, each kept in every store it touches: the list, the
+ * tile order, the drags and {@code app-categories.conf}.
+ */
+public final class LauncherCategoryEdits {
+
+    private final Context context;
+    private final LauncherCategoryListStore list;
+    private final LauncherCategoryOrderStore order;
+    private final LauncherCategoryOverrideStore overrides;
+
+    public LauncherCategoryEdits(@NonNull Context context, @NonNull LauncherCategoryListStore list,
+                                 @NonNull LauncherCategoryOrderStore order,
+                                 @NonNull LauncherCategoryOverrideStore overrides) {
+        this.context = context.getApplicationContext();
+        this.list = list;
+        this.order = order;
+        this.overrides = overrides;
+    }
+
+    /**
+     * Makes a category named {@code title}, last above Other in the list and in the tile order.
+     *
+     * @return the new category, or null for an empty name
+     */
+    @Nullable
+    public AppDrawerCategory create(@NonNull String title) {
+        AppDrawerCategoryList.Added added = list.current().withCategory(title, null, null);
+        if (added.category == null) return null;
+        list.write(added.list);
+        List<String> stored = order.read();
+        if (!stored.isEmpty() && !stored.contains(added.category.slug)) {
+            List<String> next = new ArrayList<>(stored);
+            int other = next.indexOf(AppDrawerCategory.OTHER.slug);
+            if (other < 0) next.add(added.category.slug);
+            else next.add(other, added.category.slug);
+            order.write(next);
+        }
+        return added.category;
+    }
+
+    public void rename(@NonNull String slug, @NonNull String title) {
+        list.write(list.current().renamed(slug, title));
+    }
+
+    /**
+     * Deletes a category: it leaves the list and the tile order, its drags are forgotten and its
+     * section leaves the config file, so its apps fall to the drawer's own rules at once. Blocking:
+     * the package manager and the file.
+     *
+     * @return the packages that were in it, for the model to sort again
+     */
+    @WorkerThread
+    @NonNull
+    public List<String> delete(@NonNull String slug, @NonNull List<LauncherAppEntry> catalogue)
+            throws IOException {
+        List<String> were = new ArrayList<>();
+        for (Map.Entry<String, String> now : LauncherCategoryPendingApps.categoryNow(context, catalogue).entrySet())
+            if (slug.equals(now.getValue())) were.add(now.getKey());
+        AppDrawerCategoryList before = list.current();
+        list.write(before.without(slug));
+        List<String> stored = order.read();
+        if (stored.remove(slug)) order.write(stored);
+        overrides.clearCategory(slug);
+        dropSection(LauncherCategoryFile.defaultFile(), slug, before);
+        LauncherAppDataProvider.getInstance(context).invalidate();
+        return were;
+    }
+
+    /** Removes every section that names {@code slug} in {@code list}, by any name, from the file. */
+    static void dropSection(@NonNull File file, @NonNull String slug, @NonNull AppDrawerCategoryList list)
+            throws IOException {
+        if (!file.isFile()) return;
+        LauncherCategoryFile existing = LauncherCategoryFile.parse(file);
+        LinkedHashMap<String, List<String>> sections = new LinkedHashMap<>();
+        boolean dropped = false;
+        for (Map.Entry<String, List<String>> section : existing.sections().entrySet()) {
+            AppDrawerCategory named = list.resolveName(section.getKey());
+            if (named != null && slug.equals(named.slug)) {
+                dropped = true;
+                continue;
+            }
+            sections.put(section.getKey(), section.getValue());
+        }
+        if (dropped) LauncherCategoryFile.of(sections).write(file);
+    }
+}

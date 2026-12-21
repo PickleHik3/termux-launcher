@@ -60,6 +60,38 @@ public final class CategorySortNow {
     }
 
     /**
+     * Asks the model for moves to review ({@link LauncherCategorySortService#ACTION_PROPOSE}), or
+     * opens the drawer's settings when no model can run; {@code extras} names what to ask.
+     */
+    public static void propose(@NonNull Context context, @NonNull java.util.function.Consumer<Intent> extras) {
+        Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            LauncherCategorySortPlan plan = null;
+            boolean runnable = false;
+            try {
+                plan = CategorySortDialogs.resolvePlan(app);
+                runnable = isRunnable(app, plan);
+            } catch (RuntimeException ignored) {
+            }
+            final LauncherCategorySortPlan resolved = plan;
+            final boolean go = runnable;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (go && resolved != null) {
+                    Intent intent = sortIntent(app, resolved, false)
+                        .setAction(LauncherCategorySortService.ACTION_PROPOSE);
+                    extras.accept(intent);
+                    try {
+                        ContextCompat.startForegroundService(app, intent);
+                        return;
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+                SettingsActivity.openAppDrawerSettings(app);
+            });
+        });
+    }
+
+    /**
      * Starts the sort, or opens the drawer's settings when none can run. The plan is read off the
      * main thread. The auto path (not user-asked) is used: the same as the settings page's refresh
      * row, which never overrides the accelerator the sort resolved for itself.

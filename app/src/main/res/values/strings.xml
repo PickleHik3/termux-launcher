@@ -935,6 +935,40 @@
         <item quantity="other">%1$d new apps aren\'t sorted into categories yet</item>
     </plurals>
     <string name="app_drawer_category_pending_notice_hint">Tap to sort</string>
+    <string name="app_drawer_category_new">New category…</string>
+    <string name="app_drawer_category_new_title">New category</string>
+    <string name="app_drawer_category_new_confirm">Create</string>
+    <string name="app_drawer_category_name_hint">Name</string>
+    <string name="app_drawer_category_rename">Rename</string>
+    <string name="app_drawer_category_rename_title">Rename %1$s</string>
+    <string name="app_drawer_category_rename_confirm">Rename</string>
+    <string name="app_drawer_category_fill">Fill with matching apps</string>
+    <string name="app_drawer_category_fill_offer_title">Fill %1$s?</string>
+    <string name="app_drawer_category_fill_offer_body">Find the apps that belong in it. You check each move before it happens.</string>
+    <string name="app_drawer_category_fill_offer_confirm">Fill</string>
+    <string name="app_drawer_category_fill_started">Looking for matching apps…</string>
+    <string name="app_drawer_category_delete">Delete</string>
+    <string name="app_drawer_category_delete_title">Delete %1$s?</string>
+    <string name="app_drawer_category_delete_body">Its apps move to your other categories. You check where they go.</string>
+    <string name="app_drawer_category_delete_failed">Couldn\'t delete the category</string>
+    <string name="app_drawer_category_review_row">%1$s: %2$s → %3$s</string>
+    <string name="app_drawer_category_review_title_fill">Move apps into %1$s</string>
+    <string name="app_drawer_category_review_title_resort">Where the apps go now</string>
+    <string name="app_drawer_category_review_title_list">Move apps to your new categories</string>
+    <string name="app_drawer_category_review_apply">Move</string>
+    <string name="app_drawer_category_review_discard">Don\'t move</string>
+    <string name="app_drawer_category_review_later">Not now</string>
+    <string name="app_drawer_category_review_failed">Couldn\'t move the apps</string>
+    <string name="app_drawer_category_review_none">No apps to move</string>
+    <plurals name="app_drawer_category_review_ready">
+        <item quantity="one">%1$d app can move. Open the drawer to review it</item>
+        <item quantity="other">%1$d apps can move. Open the drawer to review them</item>
+    </plurals>
+    <plurals name="app_drawer_category_review_notice">
+        <item quantity="one">%1$d app can move to a better category</item>
+        <item quantity="other">%1$d apps can move to better categories</item>
+    </plurals>
+    <string name="app_drawer_category_review_notice_hint">Tap to review</string>
     <string name="settings_app_drawer_category_sort_paste_dialog_body">The prompt is on your clipboard. Paste it into an AI chat, then paste its answer below.</string>
     <string name="settings_app_drawer_category_sort_paste_input_hint">Paste the AI answer here</string>
     <string name="settings_app_drawer_category_sort_paste_copy_again">Copy prompt to clipboard</string>

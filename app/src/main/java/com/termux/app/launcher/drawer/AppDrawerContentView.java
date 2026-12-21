@@ -243,6 +243,8 @@ public final class AppDrawerContentView extends FrameLayout
     private final LauncherCategoryOverrideStore mCategoryOverrides;
     private final LauncherCategoryAssignmentSource mCategoryAssignments;
     private final LauncherCategoryListStore mCategoryList;
+    private final AppDrawerCategoryEditing mCategoryEditing;
+    @Nullable private Runnable mTypingHook;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
     @Nullable private List<String> mClassifiedIds;
@@ -525,6 +527,26 @@ public final class AppDrawerContentView extends FrameLayout
         mCategoryAssignments = new LauncherCategoryAssignmentSource(mCategoryOverrides, mCategoryList);
         mCategoryClassifier = new AppDrawerCategoryClassifier(loadCuratedMap(context.getResources()),
             mCategoryAssignments, mCategoryList::current);
+        mCategoryEditing = new AppDrawerCategoryEditing(context, new AppDrawerCategoryEditing.Host() {
+            @Nullable @Override public SuggestionBarView dock() {
+                return mDock;
+            }
+
+            @NonNull @Override public List<LauncherAppEntry> catalogue() {
+                return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext())
+                    .getAllApps();
+            }
+
+            @Override public void beforeTyping() {
+                Runnable hook = mTypingHook;
+                if (hook != null) hook.run();
+            }
+
+            @Override public void reclassify() {
+                reclassifyCategories();
+            }
+        }, mCategoryList, mCategoryOverrides, new com.termux.app.launcher.data.LauncherCategoryEdits(
+            context, mCategoryList, mCategoryOrderStore, mCategoryOverrides));
         setClipChildren(false);
         setClipToPadding(false);
 
@@ -718,6 +740,7 @@ public final class AppDrawerContentView extends FrameLayout
         mCategoryView = new AppDrawerCategoryView(context, dock);
         mCategoryView.setFrameRequestListener(this::requestFrames);
         mCategoryView.setPopupDismissCallback(this::dismissContextPopups);
+        mCategoryView.setHeaderHoldListener(mCategoryEditing::hold);
         hideKeyboardWhenDragged(mCategoryView.getOverview());
         hideKeyboardWhenDragged(mCategoryView.getDetailList());
         mCategoryView.getDetailAdapter().setCategoryChoiceListener(
@@ -840,18 +863,19 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
-    /** Long-press on a category app icon: pick a category for it, or go back to auto. */
+    /** Long-press on a category app icon: pick a category for it, go back to auto, or make one. */
     private void showCategoryOverrideDialog(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
-        SuggestionBarView dock = mDock;
-        if (dock == null) return;
-        AppDrawerCategoryList list = mCategoryList.current();
-        List<AppDrawerCategory> choices = list.assignable();
-        AppDrawerCategory current = list.fromSlug(mCategoryOverrides.get(entry.appRef.packageName));
-        dock.showCategoryPickerPopup(entry, anchor, choices, current, picked -> {
-            if (picked == null) mCategoryOverrides.clear(entry.appRef.packageName);
-            else mCategoryOverrides.set(entry.appRef.packageName, picked.slug);
-            reclassifyCategories();
-        });
+        mCategoryEditing.pick(entry, anchor);
+    }
+
+    /** Runs before a drawer dialog's name field asks for the system keyboard. */
+    public void setTypingHook(@Nullable Runnable hook) {
+        mTypingHook = hook;
+    }
+
+    /** Shows the category moves waiting for review, if any. */
+    public void reviewCategoryMoves() {
+        mCategoryEditing.review();
     }
 
     /** Reruns the pipeline over the live catalogue after an override mutation; no data reload. */

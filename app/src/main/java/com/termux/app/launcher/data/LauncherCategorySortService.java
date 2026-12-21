@@ -59,6 +59,18 @@ import java.util.function.UnaryOperator;
  */
 public final class LauncherCategorySortService extends Service {
     public static final String ACTION_SORT = "com.termux.app.launcher.action.SORT_CATEGORIES";
+    /**
+     * Asks the model without writing anything: what it answers becomes moves for the person to
+     * review ({@link LauncherCategoryReviewStore}). With {@link #EXTRA_FILL} it asks which apps
+     * belong in one category; with {@link #EXTRA_RESORT} it sorts those apps again.
+     */
+    public static final String ACTION_PROPOSE = "com.termux.app.launcher.action.PROPOSE_CATEGORY_MOVES";
+    /** The slug of the category to fill. */
+    public static final String EXTRA_FILL = "fill";
+    /** The packages to sort again (a deleted category's apps); with {@link #EXTRA_DELETED}. */
+    public static final String EXTRA_RESORT = "resort";
+    /** The slug of the deleted category the {@link #EXTRA_RESORT} apps were in. */
+    public static final String EXTRA_DELETED = "deleted";
     /** The local model id, or {@code remote/<id>} for the remote provider: app sorting's plan. */
     public static final String EXTRA_MODEL_ID = "model_id";
     /**
@@ -140,6 +152,8 @@ public final class LauncherCategorySortService extends Service {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     /** Set on the main thread by {@link #onDestroy}; read there by {@link #finishRun}. */
     private boolean mDestroyed;
+    /** The run is a proposal: its result is reviewed in the drawer, so a tap opens Home. */
+    private volatile boolean mProposing;
     private long lastNotificationUpdateMs;
 
     /** The current run's state in one read. */
@@ -183,7 +197,8 @@ public final class LauncherCategorySortService extends Service {
         }
         startForeground(NOTIFICATION_ID, buildNotification(
             getString(R.string.settings_app_drawer_category_sort_hint_preparing), 0, true, true));
-        if (intent == null || !ACTION_SORT.equals(intent.getAction())) {
+        boolean propose = intent != null && ACTION_PROPOSE.equals(intent.getAction());
+        if (intent == null || !ACTION_SORT.equals(intent.getAction()) && !propose) {
             stopForeground(true);
             stopSelf(startId);
             return START_NOT_STICKY;
@@ -193,9 +208,14 @@ public final class LauncherCategorySortService extends Service {
         String modelId = intent.getStringExtra(EXTRA_MODEL_ID);
         boolean userAsked = intent.getBooleanExtra(EXTRA_USER_ASKED, false);
         String accelerator = intent.getStringExtra(EXTRA_ACCELERATOR);
+        String fill = propose ? intent.getStringExtra(EXTRA_FILL) : null;
+        String[] resort = propose ? intent.getStringArrayExtra(EXTRA_RESORT) : null;
+        String deleted = propose ? intent.getStringExtra(EXTRA_DELETED) : null;
+        mProposing = propose;
         executor.execute(() -> {
             try {
-                runSort(modelId, userAsked, accelerator);
+                if (propose) runPropose(modelId, userAsked, accelerator, fill, resort, deleted);
+                else runSort(modelId, userAsked, accelerator);
             } catch (Throwable t) {
                 String error = t.getMessage() == null ? t.toString() : t.getMessage();
                 update(s -> s.withErrorMessage(error).withOutcome(
@@ -294,6 +314,132 @@ public final class LauncherCategorySortService extends Service {
         }
     }
 
+    /**
+     * The model's answers as moves to review, never written here. Fill asks about every app not
+     * placed by hand and not already in the category; a re-sort asks about the given apps.
+     */
+    private void runPropose(@Nullable String modelId, boolean userAsked, @Nullable String accelerator,
+                            @Nullable String fillSlug, @Nullable String[] resort,
+                            @Nullable String deletedSlug) {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(this);
+        List<LauncherAppEntry> catalogue = provider.getAllAppsBlocking();
+        LinkedHashMap<String, String> labelByPackage = LauncherCategoryCatalogue.labelByPackage(catalogue);
+        AppDrawerCategoryList list = new LauncherCategoryListStore(this).current();
+        Map<String, String> now = LauncherCategoryPendingApps.categoryNow(this, catalogue);
+        Set<String> dragged = new LauncherCategoryOverrideStore(this).packages();
+        AppDrawerCategory fill = fillSlug == null ? null : list.fromSlug(fillSlug);
+
+        List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
+        if (fill != null) {
+            for (Map.Entry<String, String> app : labelByPackage.entrySet()) {
+                if (dragged.contains(app.getKey().toLowerCase(Locale.US))) continue;
+                if (fill.slug.equals(now.get(app.getKey()))) continue;
+                apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), app.getValue()));
+            }
+        } else if (resort != null) {
+            for (String packageName : resort) {
+                String label = labelByPackage.get(packageName);
+                if (label != null) apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label));
+            }
+        }
+        update(s -> s.withTotal(apps.size()));
+        if (apps.isEmpty()) {
+            update(s -> s.withOutcome(getString(R.string.app_drawer_category_review_none)));
+            return;
+        }
+
+        TaiManager manager = TaiManager.getInstance(this);
+        TaiRuntimePresence.Snapshot before = TaiRuntimePresence.read(this);
+        String residentBefore = before.loaded ? before.modelId : null;
+        update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_LOADING_MODEL));
+        updateProgressNotification(true);
+        String loadFailure = loadModel(manager, modelId, userAsked, accelerator);
+        if (loadFailure != null) {
+            update(s -> s.withOutcome(getString(R.string.settings_app_drawer_category_sort_load_failed, loadFailure)));
+            return;
+        }
+        update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_SORTING));
+        boolean remote = TaiCallerRequests.isRemoteModel(modelId);
+        List<LauncherCategoryMoves.Move> moves;
+        String stopError = null;
+        try {
+            if (fill != null) {
+                Set<String> members = new java.util.LinkedHashSet<>();
+                for (List<LauncherCategorySortPrompt.AppEntry> batch
+                        : LauncherCategoryFillPrompt.batches(list, fill, apps, remote)) {
+                    if (state.cancelRequested) break;
+                    LauncherCategoryRemoteSort.Answer answer = ask(manager, modelId,
+                        LauncherCategoryFillPrompt.prompt(list, fill, batch),
+                        LauncherCategoryFillPrompt.maxTokens(batch), remote ? REMOTE_BLOCK_TIMEOUT_MS : 0L,
+                        false, content -> {
+                            Map<String, String> found = new LinkedHashMap<>();
+                            for (String member : LauncherCategoryFillPrompt.parse(content, batch))
+                                found.put(member, fill.slug);
+                            return found;
+                        });
+                    if (answer.error != null) {
+                        stopError = answer.error;
+                        break;
+                    }
+                    members.addAll(answer.slugByPackage.keySet());
+                    update(s -> s.withProcessed(s.processed + batch.size()));
+                    updateProgressNotification(false);
+                }
+                moves = LauncherCategoryMoves.fill(fill.slug, members, now, labelByPackage, dragged);
+            } else {
+                Map<String, String> answers = new LinkedHashMap<>();
+                Collector collector = new Collector(answers);
+                List<String> packages = new ArrayList<>();
+                for (LauncherCategorySortPrompt.AppEntry app : apps) packages.add(app.packageName);
+                if (remote) {
+                    stopError = LauncherCategoryRemoteSort.run(packages,
+                        new RemoteRequests(manager, list, modelId, labelByPackage, collector)).error;
+                } else {
+                    LauncherCategoryLocalSort.run(list, apps, new LocalRequests(manager, list, modelId, collector));
+                }
+                moves = LauncherCategoryMoves.plan(now, answers, labelByPackage, dragged);
+            }
+        } finally {
+            restoreRuntime(manager, modelId, residentBefore);
+        }
+        LauncherCategoryMoves.Review review = new LauncherCategoryMoves.Review(
+            fill != null ? LauncherCategoryMoves.Reason.FILL : LauncherCategoryMoves.Reason.RESORT,
+            fill != null ? fill.slug : deletedSlug, moves);
+        new LauncherCategoryReviewStore(this).offer(review);
+        String done = moves.isEmpty()
+            ? getString(R.string.app_drawer_category_review_none)
+            : getResources().getQuantityString(R.plurals.app_drawer_category_review_ready, moves.size(), moves.size());
+        if (stopError != null) done += " " + stopError;
+        String outcome = done;
+        update(s -> s.withOutcome(outcome));
+    }
+
+    /**
+     * The re-sort's answers, kept and never written: what {@link LocalRequests} and
+     * {@link RemoteRequests} hand on, collected for {@link LauncherCategoryMoves#plan}.
+     */
+    static final class Collector implements AnswerSink {
+        private final Map<String, String> answers;
+
+        Collector(@NonNull Map<String, String> answers) {
+            this.answers = answers;
+        }
+
+        @Override public void accept(@NonNull String packageName, @NonNull String slug) {
+            answers.put(packageName, slug);
+        }
+
+        @Override public void checkpoint() {}
+    }
+
+    /** Where the requests hand each answer: the config file for a sort, a map for a proposal. */
+    interface AnswerSink {
+        void accept(@NonNull String packageName, @NonNull String slug);
+
+        /** A batch is done: a moment to save what came so far. */
+        void checkpoint();
+    }
+
     private void sortPending(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
                              @Nullable String modelId,
                              @NonNull List<String> pending, @NonNull Map<String, String> labelByPackage,
@@ -370,7 +516,7 @@ public final class LauncherCategorySortService extends Service {
      * (the process, the phone, a stop) keeps every batch it finished; the next sort only asks what
      * is still pending. Each save is {@link LauncherCategoryFile#write}'s atomic replace.
      */
-    static final class Assignments {
+    static final class Assignments implements AnswerSink {
         final LinkedHashMap<String, List<String>> merged = new LinkedHashMap<>();
         final Set<String> assignedPackages = new HashSet<>();
         final Set<String> answeredOther = new HashSet<>();
@@ -392,14 +538,16 @@ public final class LauncherCategorySortService extends Service {
         }
 
         /** {@link #save} between batches: a failure is left for the next save to retry. */
-        void checkpoint() {
+        @Override
+        public void checkpoint() {
             try {
                 save();
             } catch (IOException ignored) {
             }
         }
 
-        void accept(@NonNull String packageName, @NonNull String slug) {
+        @Override
+        public void accept(@NonNull String packageName, @NonNull String slug) {
             if (AppDrawerCategory.OTHER.slug.equals(slug)) {
                 answeredOther.add(packageName);
                 return;
@@ -487,10 +635,10 @@ public final class LauncherCategorySortService extends Service {
         private final TaiManager manager;
         private final AppDrawerCategoryList list;
         @Nullable private final String modelId;
-        private final Assignments assignments;
+        private final AnswerSink assignments;
 
         LocalRequests(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
-                      @Nullable String modelId, @NonNull Assignments assignments) {
+                      @Nullable String modelId, @NonNull AnswerSink assignments) {
             this.manager = manager;
             this.list = list;
             this.modelId = modelId;
@@ -581,11 +729,11 @@ public final class LauncherCategorySortService extends Service {
         private final AppDrawerCategoryList list;
         private final String modelId;
         private final Map<String, String> labelByPackage;
-        private final Assignments assignments;
+        private final AnswerSink assignments;
 
         RemoteRequests(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
                        @NonNull String modelId,
-                       @NonNull Map<String, String> labelByPackage, @NonNull Assignments assignments) {
+                       @NonNull Map<String, String> labelByPackage, @NonNull AnswerSink assignments) {
             this.manager = manager;
             this.list = list;
             this.modelId = modelId;
@@ -665,10 +813,20 @@ public final class LauncherCategorySortService extends Service {
             .setContentTitle(getString(R.string.settings_app_drawer_category_sort_title))
             .setContentText(text)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(settingsIntent())
+            .setContentIntent(mProposing ? homeIntent() : settingsIntent())
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build());
+    }
+
+    /** Home, where the drawer offers the moves to review. */
+    @NonNull
+    private PendingIntent homeIntent() {
+        Intent home = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (home == null) return settingsIntent();
+        home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(this, com.termux.app.notice.NotificationTap.CATEGORY_REVIEW.code(),
+            home, Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
     }
 
     @NonNull

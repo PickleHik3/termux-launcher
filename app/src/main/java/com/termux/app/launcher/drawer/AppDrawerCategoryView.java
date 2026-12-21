@@ -59,6 +59,7 @@ public final class AppDrawerCategoryView extends ViewGroup
     private final RecyclerView overview;
     private final RecyclerView detailList;
     private final TextView detailHeader;
+    @Nullable private java.util.function.BiConsumer<AppDrawerCategory, View> headerHoldListener;
     private final ImageView collapseChevron;
     private final TextView detailCount;
     private final TextView emptyState;
@@ -172,6 +173,15 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailHeader.setVisibility(INVISIBLE);
         detailHeader.setOnClickListener(view -> {
             if (!headerMoved && !clickGate.suppressCellClick()) collapse();
+        });
+        // Holding an open category's name offers its own actions (rename, fill, delete).
+        detailHeader.setOnLongClickListener(view -> {
+            AppDrawerCategoryBucket bucket = selectedBucket;
+            java.util.function.BiConsumer<AppDrawerCategory, View> listener = headerHoldListener;
+            if (headerMoved || bucket == null || listener == null) return false;
+            clickGate.suppress();
+            listener.accept(bucket.category, view);
+            return true;
         });
         detailHeader.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
@@ -310,6 +320,12 @@ public final class AppDrawerCategoryView extends ViewGroup
 
     public void setPopupDismissCallback(@Nullable Runnable callback) {
         popupDismissCallback = callback;
+    }
+
+    /** Who hears a hold on the open category's name, with the name's view as the anchor. */
+    public void setHeaderHoldListener(
+            @Nullable java.util.function.BiConsumer<AppDrawerCategory, View> listener) {
+        headerHoldListener = listener;
     }
 
     @NonNull

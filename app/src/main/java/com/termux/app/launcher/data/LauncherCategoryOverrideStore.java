@@ -56,6 +56,30 @@ public final class LauncherCategoryOverrideStore {
         if (slugByPackage.remove(packageName.toLowerCase(Locale.US)) != null) persist();
     }
 
+    /** Every package placed by hand (lower-cased), whatever category it was put in. */
+    @NonNull
+    public synchronized java.util.Set<String> packages() {
+        ensureLoaded();
+        return new java.util.HashSet<>(slugByPackage.keySet());
+    }
+
+    /**
+     * Forgets every hand placement into {@code slug}: the category is gone.
+     *
+     * @return the packages (lower-cased) that were placed there
+     */
+    @NonNull
+    public synchronized java.util.Set<String> clearCategory(@NonNull String slug) {
+        ensureLoaded();
+        java.util.Set<String> cleared = new java.util.HashSet<>();
+        for (Map.Entry<String, String> entry : slugByPackage.entrySet())
+            if (slug.equals(entry.getValue())) cleared.add(entry.getKey());
+        if (cleared.isEmpty()) return cleared;
+        slugByPackage.keySet().removeAll(cleared);
+        persist();
+        return cleared;
+    }
+
     private void ensureLoaded() {
         if (loaded) return;
         loaded = true;

@@ -149,6 +149,32 @@ public final class LauncherCategoryPendingApps {
     }
 
     /**
+     * Where the drawer shows each app now, by package (slug), drags and the config file included:
+     * what a proposed move is a move from. One entry per package, Linux apps left out. Blocking.
+     */
+    @WorkerThread
+    @NonNull
+    public static Map<String, String> categoryNow(@NonNull Context context,
+                                                  @NonNull List<LauncherAppEntry> catalogue) {
+        LauncherCategoryListStore list = new LauncherCategoryListStore(context);
+        LauncherCategoryAssignmentSource user = new LauncherCategoryAssignmentSource(
+            new LauncherCategoryOverrideStore(context), list);
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            curated(context.getResources()), user, list::current);
+        user.beforePass();
+        Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
+        int sdk = Build.VERSION.SDK_INT;
+        Map<String, String> now = new java.util.LinkedHashMap<>();
+        for (LauncherAppEntry entry : catalogue) {
+            if (entry == null || X11Apps.isLinuxApp(entry.appRef)
+                || com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) continue;
+            if (now.containsKey(entry.appRef.packageName)) continue;
+            now.put(entry.appRef.packageName, classifier.assign(entry, sdk, roles).category.slug);
+        }
+        return now;
+    }
+
+    /**
      * Counts the {@link #waiting} apps of {@code catalogue} off the main thread and hands the count
      * to {@code onMain} on the main thread; {@link #NEVER_SORTED} when no sort has ever run, which
      * the drawer's notice stays quiet for. The drawer asks on every open, so none of the reading
