@@ -223,16 +223,13 @@ public class BareChoiceTest {
     }
 
     @Test
-    public void theGlassRowOffersBareOnEveryWidgetButTheTerminalAndNothingOnGlance() {
+    public void theGlassRowOffersBareOnEveryWidgetAndNothingOnGlance() {
         List<String> four = Arrays.asList("", "on", "off", "bare");
         for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
-            if (kind == BuiltinWidgetKind.GLANCE || kind == BuiltinWidgetKind.TERMINAL) continue;
+            if (kind == BuiltinWidgetKind.GLANCE) continue;
             assertEquals(kind + " offers Page, On, Off and Bare", four,
                 Arrays.asList(BuiltinWidgetGlass.choices(kind)));
         }
-        assertEquals("the Terminal keeps its card: Page, On and Off",
-            Arrays.asList("", "on", "off"),
-            Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.TERMINAL)));
         assertEquals("Glance is always Bare: no Glass row", 0,
             BuiltinWidgetGlass.choices(BuiltinWidgetKind.GLANCE).length);
         java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
@@ -240,10 +237,7 @@ public class BareChoiceTest {
         assertEquals("bare", values.get(BuiltinWidgetGlass.CONFIG_KEY));
     }
 
-    /**
-     * What the row offers, the widget wears: Bare chosen on any kind that offers it draws it with
-     * no card, and a Bare the Terminal stored while it was offered leaves it its card.
-     */
+    /** What the row offers, the widget wears: Bare chosen on any kind draws it with no card. */
     @Test
     public void everyWidgetChosenBareIsDrawnBare() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -251,19 +245,32 @@ public class BareChoiceTest {
             if (kind == BuiltinWidgetKind.GLANCE) continue;
             BuiltinWidgetView view = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
             live(activity, new InkLook(), view, bare());
-            if (kind == BuiltinWidgetKind.TERMINAL) {
-                // A Bare stored before the Terminal lost the choice follows the page, as its row shows.
-                assertFalse("the Terminal keeps its card", view.isBare());
-                assertTrue("a stored Bare follows the page's glass", view.isGlassOn());
-                assertTrue("and offers its Opacity", WidgetOwnGlass.offered(kind, BuiltinWidgetGlass.BARE, true));
-                continue;
-            }
             assertTrue(kind + " is drawn Bare", view.isBare());
             assertFalse(kind + " wears no glass while Bare", view.isGlassOn());
 
             BuiltinWidgetView card = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
             live(activity, new InkLook(), card, null);
             assertFalse(kind + " is not Bare until chosen", card.isBare());
+        }
+    }
+
+    /**
+     * A Bare Terminal's edge shows where the widget stands on any wallpaper: it holds 3:1 on the
+     * measured ground, and stays a hairline (not the ink at full strength) where it can.
+     */
+    @Test
+    public void aBareTerminalsEdgeShowsOnTheWallpaperItStandsOn() {
+        BuiltinWidgetStyle day = dayStyle();
+        for (int wallpaper : new int[] {0xFF101114, 0xFF606060, 0xFFB0B0B0, 0xFFFFFFFF}) {
+            OnGlass.Resolution answer = OnGlass.resolveBareWidget(wallpaper, day.onSurfaceVariant,
+                OnGlass.TARGET_BODY_TEXT, day.primary, OnGlass.TARGET_LARGE_TEXT, day.card, false);
+            int ink = OnGlass.bareInk(answer, day.onSurfaceVariant, OnGlass.TARGET_BODY_TEXT, false);
+            int edge = TerminalWidgetView.bareEdgeColour(ink, answer.surface);
+            int seen = androidx.core.graphics.ColorUtils.compositeColors(edge, answer.surface);
+            assertTrue(Integer.toHexString(wallpaper) + " edge shows",
+                OnGlass.ratio(seen, answer.surface) >= TerminalWidgetView.BARE_EDGE_CONTRAST - 0.01);
+            assertTrue(Integer.toHexString(wallpaper) + " edge is a hairline, not the ink",
+                Color.alpha(edge) < 255);
         }
     }
 
