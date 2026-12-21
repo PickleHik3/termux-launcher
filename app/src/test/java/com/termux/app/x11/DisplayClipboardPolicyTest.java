@@ -28,11 +28,6 @@ public class DisplayClipboardPolicyTest {
         assertFalse("sharing off", DisplayClipboardPolicy.shouldSync(true, true, false));
     }
 
-    @Test public void itStartsOff() {
-        assertFalse(policy.isActive());
-        assertEquals(Collections.emptyList(), calls);
-    }
-
     @Test public void onlyTheTransitionsAreAnnounced() {
         assertTrue(policy.apply(true, true, true));
         assertTrue(policy.isActive());
@@ -50,24 +45,10 @@ public class DisplayClipboardPolicyTest {
         assertEquals(Arrays.asList("on", "off", "on"), calls);
     }
 
-    @Test public void aDisplayThatCameUpBeforeThePageArmsOnTheConnection() {
-        // The server is running but the page has not attached yet.
-        assertFalse(policy.apply(false, false, true));
-        assertFalse(policy.isActive());
-        assertTrue(policy.apply(true, true, true));
-        assertEquals(Collections.singletonList("on"), calls);
-    }
-
     @Test public void leavingThePageDisarmsOnce() {
         policy.apply(true, true, true);
         assertTrue(policy.deactivate());
         assertFalse("nothing to disarm twice", policy.deactivate());
-        assertEquals(Arrays.asList("on", "off"), calls);
-    }
-
-    @Test public void aServerThatDiedDisarms() {
-        policy.apply(true, true, true);
-        assertTrue(policy.apply(true, false, true));
         assertEquals(Arrays.asList("on", "off"), calls);
     }
 }

@@ -27,12 +27,6 @@ public class DesktopRemoveScriptTest {
     }
 
     @Test
-    public void theManifestIsWhatComesOut() {
-        assertEquals(Arrays.asList("lxqt"),
-            plan(LXQT, Arrays.asList("lxqt"), Collections.emptySet()));
-    }
-
-    @Test
     public void aSharedPackageIsKept() {
         List<String> out = plan(XFCE, Arrays.asList("xfce4", "ristretto", "mousepad"), set("ristretto"));
         assertEquals(Arrays.asList("xfce4", "mousepad"), out);

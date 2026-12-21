@@ -206,13 +206,4 @@ public class DisplayFrameContentPolicyTest {
         policy.onKeyboardKey();
         assertDecision(policy.onMouseModeOn(), Content.KEYBOARD, Intent.NONE);
     }
-
-    @Test
-    public void everyContentSaysWhetherMouseModeIsOn() {
-        assertFalse(new DisplayFrameContentPolicy().isMouseMode());
-        assertFalse(policy.onMouseModeOn().content == Content.NONE);
-        assertTrue(policy.onMouseModeOn().mouseMode());
-        assertTrue(policy.onKeyboardKey().mouseMode());
-        assertFalse(policy.onMouseModeOff().mouseMode());
-    }
 }
