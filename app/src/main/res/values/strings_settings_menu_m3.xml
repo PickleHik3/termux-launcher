@@ -141,7 +141,7 @@
     <string name="settings_x11_sub_startup_title">Startup</string>
     <string name="settings_x11_sub_startup_summary">Auto-start, what opens first and the window manager</string>
     <string name="settings_x11_sub_troubleshooting_title">Fixes</string>
-    <string name="settings_x11_sub_troubleshooting_summary">Black screen or wrong colors</string>
+    <string name="settings_x11_sub_troubleshooting_summary">Black screen or wrong colours</string>
 
     <!-- Other destinations: group headings -->
     <string name="settings_terminal_compat_header">Compatibility</string>

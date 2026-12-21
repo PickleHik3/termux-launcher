@@ -174,7 +174,7 @@
     <string name="settings_pane_agent_api_title">Let programs and agents control panes</string>
     <string name="settings_pane_agent_api_summary">Programs you run can open, switch and close panes on their own.</string>
     <string name="settings_terminal_body_swipe_title">Swipe on the terminal to switch windows</string>
-    <string name="settings_terminal_body_swipe_summary">Swipe sideways across the text to move between windows and Home</string>
+    <string name="settings_terminal_body_swipe_summary">Swipe sideways across the text to move between windows and Home.</string>
     <string name="settings_clock_status_header">Clock and status</string>
     <string name="settings_clock_alignment_title">Clock alignment</string>
     <string name="settings_clock_alignment_left">Left</string>
@@ -318,13 +318,13 @@
     <string name="settings_gui_apps_row_with_browser">%1$s with a browser</string>
     <string name="settings_gui_apps_row_with_files">%1$s with a file manager</string>
     <!-- The row while the display Linux apps open in lacks a piece of its own; a tap opens the guide. -->
-    <string name="settings_gui_apps_row_missing_wayland">Wayland Display needs a few more pieces. Open to set them up.</string>
+    <string name="settings_gui_apps_row_missing_wayland">A few pieces are still missing</string>
     <string name="settings_gui_apps_switch_title_wayland">Wayland Display needs a few more pieces</string>
     <string name="settings_gui_apps_switch_title_x11">X11 Display needs a few more pieces</string>
     <string name="settings_gui_apps_switch_message">Set up Linux apps to add them.</string>
     <string name="settings_gui_apps_switch_setup">Set up</string>
     <string name="settings_gui_apps_switch_later">Not now</string>
-    <string name="settings_gui_apps_row_missing_x11">X11 Display needs a few more pieces. Open to set them up.</string>
+    <string name="settings_gui_apps_row_missing_x11">A few pieces are still missing</string>
     <string name="settings_gui_apps_starter_browser">Browser</string>
     <string name="settings_gui_apps_starter_files">File manager</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
@@ -653,7 +653,7 @@
     <string name="settings_x11_gpu_not_measured">Not measured yet</string>
     <!-- Workspace › Linux apps › Environment: the variables every shell gets (ShellEnvironment). -->
     <string name="settings_environment_title">Environment</string>
-    <string name="settings_environment_summary">See the variables every shell gets and what each does.</string>
+    <string name="settings_environment_summary">The variables every shell gets, and what each does</string>
     <string name="settings_environment_group_shells">Every shell</string>
     <string name="settings_environment_group_apps">Apps opened from the app drawer</string>
     <string name="settings_environment_group_yours">Your own</string>
@@ -899,7 +899,7 @@
     <string name="settings_drawer_az_side_right">Right</string>
     <string name="settings_drawer_az_side_off">Off</string>
     <string name="settings_app_drawer_search_android_keyboard_title">Use system keyboard</string>
-    <string name="settings_app_drawer_search_android_keyboard_summary">Search with the device keyboard instead of the in-app keyboard</string>
+    <string name="settings_app_drawer_search_android_keyboard_summary">Search with the device keyboard instead of the in-app keyboard.</string>
     <string name="settings_app_drawer_category_sort_title">Sort apps into categories</string>
     <string name="settings_app_drawer_category_sort_summary">On-device or external</string>
     <string name="settings_app_drawer_category_sort_dialog_title">Sort apps into categories</string>
@@ -3219,7 +3219,7 @@
     <string name="termux_fonts_pill_downloading">Downloading</string>
     <string name="termux_fonts_tuning_title">Tuning</string>
     <string name="termux_fonts_nerd_icons_title">Nerd Font icons</string>
-    <string name="termux_fonts_nerd_icons_summary">Route U+E000–U+F8FF and U+F0000–U+FFFFD to the bundled Symbols Nerd Font Mono, so powerline, devicon and Material Design glyphs work with any family</string>
+    <string name="termux_fonts_nerd_icons_summary">Shows the icons that prompts and file lists use, whatever the font.</string>
     <string name="termux_fonts_ligatures_title">Ligature policy</string>
     <string name="termux_fonts_ligatures_none_summary">Install a font to choose a policy</string>
     <string name="termux_fonts_ligatures_never">Always shaped (disable_ligatures never)</string>

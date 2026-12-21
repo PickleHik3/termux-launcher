@@ -338,11 +338,12 @@ public final class TrmxSettingsTree {
         link(PAGES + "DesktopsPreferencesFragment", R.string.trmx_settings_desktops_summary);
         link(PAGES + "X11AppsPreferencesFragment", R.string.settings_x11_apps_title,
             R.string.trmx_settings_linux_apps_summary);
-        link(PAGES + "X11DisplayResolutionPreferencesFragment", 0);
+        link(PAGES + "X11DisplayResolutionPreferencesFragment", R.string.settings_x11_sub_resolution_summary);
         link(PAGES + "GraphicsAccelerationFragment", R.string.trmx_settings_graphics_summary);
         link(PAGES + "X11DisplayStartupPreferencesFragment", R.string.settings_x11_sub_startup_summary);
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
-        link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
+        link(PAGES + "X11DisplayTroubleshootingPreferencesFragment",
+            R.string.settings_x11_sub_troubleshooting_summary);
         heading(R.string.trmx_settings_heading_search);
         row(SettingDeclarations.SEARCH_PREFIX_ENABLED.id);
         row(SearchPrefixSettingAdapter.ID);
