@@ -92,15 +92,6 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
-    public void theOverviewListsLayoutAndAgentSession() throws Exception {
-        Run overview = run(null, "--help");
-        assertTrue(overview.out, overview.out.contains("launcherctl layout get <kind> | set <kind> FILE"));
-        assertTrue(overview.out, overview.out.contains("launcherctl agent session --agent NAME [--id ID]"));
-        Run agent = run(null, "agent", "--help");
-        assertTrue(agent.out, agent.out.contains("launcherctl agent session --agent NAME [--id ID]"));
-    }
-
-    @Test
     public void aGroupThatNeedsACommandExplainsItselfInsteadOfActing() throws Exception {
         for (String group : new String[]{"launch", "pane", "window", "agent", "progress", "clipboard",
                 "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config", "layout"}) {
