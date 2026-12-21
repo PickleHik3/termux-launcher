@@ -6545,8 +6545,10 @@ public class TilingDesktopTest {
         int explained;
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
         boolean refuseShells;
+        /** Shells still given while {@link #refuseShells}. */
+        int shellsLeft;
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            if (refuseShells) return null;
+            if (refuseShells && shellsLeft-- <= 0) return null;
             TerminalSession shell = newShell();
             created.add(shell);
             cwds.add(cwd);
@@ -7676,6 +7678,21 @@ public class TilingDesktopTest {
         idle();
         assertNotNull(notReady(desktop.view()));
         assertEquals(0, host.created.size());
+    }
+
+    /** One failsafe shell asked for beside a pane that waits: it is the new pane's, the old one keeps its notice. */
+    @Test
+    public void theOneShellAllowedGoesToThePaneJustOpened() {
+        host.setupFailed = true;
+        host.refuseShells = true;
+        TilingDesktop desktop = start();
+        desktop.showTerminal();
+        idle();
+        host.shellsLeft = 1;
+        desktop.newTerminalHere();
+        idle();
+        assertEquals(1, host.created.size());
+        assertSame(host.created.get(0), desktop.paneShell(desktop.stack().focusedPaneId()));
     }
 
     @Nullable private static View notReady(@NonNull View view) {

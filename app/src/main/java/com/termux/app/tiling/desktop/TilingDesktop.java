@@ -5068,7 +5068,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TerminalPaneController panes = mHost.panes();
         if (panes == null) return;
         boolean changed = false;
-        for (TilingPane pane : allPanes()) {
+        // The focused pane first: a shell asked for once (a failsafe one) is the pane's just opened.
+        List<TilingPane> all = new ArrayList<>(allPanes());
+        TilingPane focused = mStack.pane(mStack.focusedPaneId());
+        if (focused != null && all.remove(focused)) all.add(0, focused);
+        for (TilingPane pane : all) {
             if (pane.kind() != PaneKind.SHELL) continue;
             long id = pane.id();
             HostedOwner owner = HostedOwner.workspacePane(id);
