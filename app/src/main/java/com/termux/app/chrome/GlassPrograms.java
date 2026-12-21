@@ -41,8 +41,19 @@ public final class GlassPrograms {
      */
     private boolean mFrostsWhileLive;
 
-    public void setFrostsWhileLive(boolean frost) {
+    /** Live blur as it stood when {@link #setFrostsWhileLive} last answered: the edge follows both. */
+    private boolean mFrostLiveOn;
+
+    /**
+     * @return whether the edge it asks for may have changed since the last ask: the flag moved, or
+     *     Live blur was turned on or off between (a card is worn again after either)
+     */
+    public boolean setFrostsWhileLive(boolean frost) {
+        boolean live = sLiveOn;
+        if (mFrostsWhileLive == frost && mFrostLiveOn == live) return false;
         mFrostsWhileLive = frost;
+        mFrostLiveOn = live;
+        return true;
     }
 
 

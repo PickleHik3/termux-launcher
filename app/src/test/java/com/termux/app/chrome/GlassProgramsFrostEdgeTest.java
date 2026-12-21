@@ -63,4 +63,15 @@ public class GlassProgramsFrostEdgeTest {
         GlassPrograms.setLiveOn(false);
         assertTrue(dressed(true).bindsClarity());
     }
+
+    @Test
+    public void aLiveBlurToggleBetweenWearsCountsAsAChangeOfTheEdge() {
+        // A card is worn again after Live blur is turned on or off; its edge must be asked again then,
+        // though its own flag did not move.
+        GlassPrograms.setLiveOn(true);
+        GlassPrograms programs = dressed(true);
+        assertFalse("the same ask again changes nothing", programs.setFrostsWhileLive(true));
+        GlassPrograms.setLiveOn(false);
+        assertTrue(programs.setFrostsWhileLive(true));
+    }
 }

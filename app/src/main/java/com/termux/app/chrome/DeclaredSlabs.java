@@ -9,8 +9,11 @@ import com.termux.app.glass.GlassEntry;
 import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassSeat;
 import com.termux.app.glass.GlassHandle;
+import com.termux.app.glass.GlassRegistry;
+import com.termux.app.glass.GlassRoute;
 import com.termux.app.glass.GlassService;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +47,8 @@ public final class DeclaredSlabs {
     @NonNull private final GlassService mGlass;
     @NonNull private final Runnable mRedeclare;
     @NonNull private final Map<View, Surface> mSurfaces = new LinkedHashMap<>();
+    /** The routes owner its widgets' cards follow the ground under ({@link #followGround}); null while it routes none. */
+    @Nullable private String mGroundOwner;
 
     /** {@code redeclare} makes the page registry declare every page's glass again. */
     public DeclaredSlabs(@NonNull GlassService glass, @NonNull Runnable redeclare) {
@@ -65,6 +70,7 @@ public final class DeclaredSlabs {
             mSurfaces.put(slab, surface);
             // Only a new slab changes what the page declares; a repeat wear only asks for the picture.
             mRedeclare.run();
+            routeAlongGround();
         }
         surface.blurPx = blurDp * slab.getResources().getDisplayMetrics().density;
         return surface.place.livePicture(surface.blurPx, LivePicture.class);
@@ -72,7 +78,32 @@ public final class DeclaredSlabs {
 
     /** The slab gave its glass back: the next declaration leaves it out and the service lets go. */
     public void drop(@NonNull View slab) {
-        if (mSurfaces.remove(slab) != null) mRedeclare.run();
+        if (mSurfaces.remove(slab) == null) return;
+        mRedeclare.run();
+        routeAlongGround();
+    }
+
+    /**
+     * From now on, its widgets' cards follow the ground alone (ADR 0067, decision 6): only the
+     * ground is ever beneath such a card, so it shows the stored blur while the ground is still. The
+     * routes are this set's own, so a set made after it (a page made again) keeps its routes when
+     * this one drops its slabs. For a page that routes nothing else; Home routes its own.
+     */
+    public void followGround() {
+        mGroundOwner = "declared-ground@" + Integer.toHexString(System.identityHashCode(this));
+        routeAlongGround();
+    }
+
+    /** Tells the service the routes {@link #followGround} asks for, as the slabs stand now. */
+    private void routeAlongGround() {
+        if (mGroundOwner == null) return;
+        Map<GlassHandle, GlassRegistry.Routing> routes = new HashMap<>();
+        for (Surface surface : mSurfaces.values()) {
+            if (surface.seat != GlassSeat.WIDGET) continue;
+            routes.put(surface.place, GlassRegistry.Routing.followingGround(
+                GlassRoute.EFFECT, 0L, true, GlassRegistry.Routing.NO_GROUP));
+        }
+        mGlass.setPlaceRoutes(mGroundOwner, routes);
     }
 
     /** Every slab that wears glass, with its place, in the order they were first worn. */

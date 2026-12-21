@@ -47,6 +47,8 @@ We decided:
    shown or not. The Home page beside the one in front is kept hidden until a turn shows it; a look
    would skip its cards, and they would slide in Live and change only once the page rests (pong,
    2026-12-21: a Home swipe no cheaper than with every surface Live).
+   The AI page's pane is such a card too (the developer, 2026-12-21): it declares through its page's
+   own slab set (`DeclaredSlabs.followGround`), with the same frosted edge while Live is on.
 
 The stored route glides with a slide as the live one does (`FrameGlide`, 2026-12-20), so a Home
 swipe looks the same on either route.
