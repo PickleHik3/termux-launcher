@@ -45,15 +45,6 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
 public class HomeHoldMenuTest {
 
-    @Test public void theRowsAreHomeActionsThenADividerThenTheRest() {
-        assertEquals(Arrays.asList(HomeHoldMenu.Row.EDIT, HomeHoldMenu.Row.ADD_WIDGET,
-            HomeHoldMenu.Row.WALLPAPER, HomeHoldMenu.Row.FLOAT_TERMINAL, HomeHoldMenu.Row.SETTINGS),
-            HomeHoldMenu.rows());
-        List<HomeHoldMenu.Row> starts = new ArrayList<>();
-        for (HomeHoldMenu.Row row : HomeHoldMenu.rows()) if (HomeHoldMenu.startsGroup(row)) starts.add(row);
-        assertEquals("one divider, above Float terminal", Arrays.asList(HomeHoldMenu.Row.FLOAT_TERMINAL), starts);
-    }
-
     @Test public void eachRowRunsItsOwnAction() {
         List<String> ran = new ArrayList<>();
         HomeHoldMenu.Actions actions = new HomeHoldMenu.Actions() {

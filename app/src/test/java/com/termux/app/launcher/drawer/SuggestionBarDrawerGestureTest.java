@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Rect;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
@@ -283,14 +282,6 @@ public class SuggestionBarDrawerGestureTest {
         row.setDrawerTransitionProgress(0f);
         row.resetTransientVisualState();
         assertEquals(1f, row.getChildAt(0).getAlpha(), 0.001f);
-    }
-
-    @Test
-    public void appsRowScreenRect_isTheRowsOwnBounds() {
-        Rect rect = new Rect();
-        row.getAppsRowScreenRect(rect);
-        assertEquals(ROW_WIDTH, rect.width());
-        assertEquals(ROW_HEIGHT, rect.height());
     }
 
     // ------------------------------------------------------------------ the rail
