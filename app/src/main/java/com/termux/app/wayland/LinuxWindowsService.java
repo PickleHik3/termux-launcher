@@ -429,19 +429,24 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             mRunning = false;
         }
         dropWindows();
-        setXDisplay("");
+        // The state first: an empty display from a running host means Xwayland failed (setXDisplay).
         setState(ILinuxWindows.STATE_STOPPED, "Stopped.");
+        setXDisplay("");
         // Ends the started state; the service goes once nothing is bound.
         stopSelf();
     }
 
-    /** Every window of a host that is gone is destroyed for every listener. */
+    /**
+     * Every report goes out, a repeat too: the display starts empty, and an Xwayland that fails to
+     * start reports empty again, which is how the launcher stops waiting for it. A stop or a death
+     * sends its state before its empty display, so the launcher never reads one as the other.
+     */
     private void setXDisplay(String display) {
-        if (display.equals(mXDisplay)) return;
         mXDisplay = display;
         broadcast(cb -> cb.onXDisplay(display));
     }
 
+    /** Every window of a host that is gone is destroyed for every listener. */
     private void dropWindows() {
         for (int i = 0; i < mWindows.size(); i++) {
             long id = mWindows.keyAt(i);
@@ -691,7 +696,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         WaylandHost.stop();
         mRunning = false;
         dropWindows();
-        setXDisplay("");
         setState(ILinuxWindows.STATE_DIED, "The Linux windows host stopped unexpectedly.");
+        setXDisplay("");
     }
 }

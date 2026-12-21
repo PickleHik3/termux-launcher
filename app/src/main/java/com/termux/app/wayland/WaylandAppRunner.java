@@ -736,12 +736,38 @@ public final class WaylandAppRunner {
 
     private void xDisplayReported(@Nullable String display) {
         if (service == null) return;
-        xDisplay = TextUtils.isEmpty(display) ? null : display;
+        XReport report = xReport(display, replayEnded, running);
+        xDisplay = report == XReport.READY ? display : null;
         publishToSessions();
-        if (xDisplay != null) {
-            main.removeCallbacks(xWaitTimeout);
-            if (running) dispatchPending();
-        }
+        if (report == XReport.NOT_YET) return;
+        // Not again for this host run: a stop or a restart clears it with the rest of its state.
+        if (report == XReport.GONE) xWaitExpired = true;
+        main.removeCallbacks(xWaitTimeout);
+        // Launches held for an idle stop wait for its answer, not for Xwayland.
+        if (running && !idleStopAsked) dispatchPending();
+    }
+
+    /** What the host's report of Xwayland's display means for the launches waiting on it. */
+    @VisibleForTesting
+    enum XReport {
+        /** Xwayland is ready: launches go with DISPLAY. */
+        READY,
+        /** Xwayland will not come up for this host run: launches go without DISPLAY. */
+        GONE,
+        /** Nothing to act on yet: launches keep waiting for Xwayland. */
+        NOT_YET
+    }
+
+    /**
+     * A running host reports an empty display, outside the replay, only when Xwayland failed to
+     * start or went: a stop or a death sends its state first ({@code LinuxWindowsService}). The
+     * replay's empty display is the host's state as it stands, which is also how a starting
+     * Xwayland looks.
+     */
+    @VisibleForTesting
+    static XReport xReport(@Nullable String display, boolean replayEnded, boolean running) {
+        if (display != null && !display.isEmpty()) return XReport.READY;
+        return replayEnded && running ? XReport.GONE : XReport.NOT_YET;
     }
 
     private void attached(int interfaceVersion) {
