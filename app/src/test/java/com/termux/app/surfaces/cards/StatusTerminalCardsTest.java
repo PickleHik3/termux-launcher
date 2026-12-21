@@ -516,7 +516,6 @@ public class StatusTerminalCardsTest {
     // ---------------------------------------------------------------------------- helpers
 
     @NonNull
-    @NonNull
     private static List<MaterialButton> buttons(@NonNull View root) {
         List<MaterialButton> out = new ArrayList<>();
         collect(root, MaterialButton.class, out);
