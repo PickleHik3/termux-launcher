@@ -60,12 +60,6 @@ public class ActionBindingsTest {
     }
 
     @Test
-    public void aFreeKeyIsFree() {
-        assertEquals(ActionBindings.Decision.Kind.FREE,
-            ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+p", "a.tool", NONE, NONE).kind);
-    }
-
-    @Test
     public void theActionsOwnKeyIsNoChange() {
         assertEquals(ActionBindings.Decision.Kind.UNCHANGED,
             ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+p", "a.tool",

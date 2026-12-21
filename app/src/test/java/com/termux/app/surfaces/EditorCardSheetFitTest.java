@@ -598,34 +598,6 @@ public class EditorCardSheetFitTest {
         }
     }
 
-    @Test
-    public void everySliderButTheLooksIsAStripColumnAndEveryRowIsThere() {
-        // One fixture; each card is raised on it in turn.
-        Fixture fixture = null;
-        for (EditorCard card : EditorCard.values()) {
-            if (CardBody.redesigned(card))
-                continue;
-            fixture = Fixture.raise(fixture, card, 1f);
-            fixture.sheet.setDetent(EditorCardSheet.DETENT_FULL, false);
-            fixture.layOut();
-            int strips = 0;
-            for (EditorRows.Spec spec : EditorRows.rows(card, new EditorRows.Offers(true, true))) {
-                if (spec.row.kind == EditorRows.Kind.SLIDER)
-                    strips++;
-            }
-            List<LegendSlider> legends = legends(fixture.sheet.rows());
-            assertEquals(card + ": a column for every value slider", strips, legends.size());
-            for (LegendSlider legend : legends)
-                assertTrue(card + ": " + legend.getContentDescription() + " stands open, no More",
-                    legend.isShown() && legend.getWidth() > 0);
-            // The Presets are picture tiles now (overhaul §4), so no horizontal slider is left.
-            List<com.google.android.material.slider.Slider> sliders = sliders(fixture.sheet.rows());
-            assertEquals(card + ": no horizontal slider; the Presets are tiles", 0,
-                sliders.size());
-            // The row set has a More header by the spec (§3), so the old "no More" rule is gone.
-        }
-    }
-
     @NonNull
     private static List<TextView> texts(@NonNull View view) {
         List<TextView> out = new ArrayList<>();

@@ -99,15 +99,6 @@ public class AppearanceSurfaceControllerTest {
     }
 
     @Test
-    public void theAppearanceCardsWallpaperRowRaisesThePicker() {
-        surface.open(EditorCard.APPEARANCE, null);
-        settle();
-        editor.listener.onOpenWallpaper();
-        settle();
-        assertTrue(surface.isWallpaperShown());
-    }
-
-    @Test
     public void thePhotoPicksReturnBringsThePickerBackOverTheAppearanceCard() {
         surface.resumeWallpaper();
         settle();

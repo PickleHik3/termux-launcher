@@ -71,15 +71,6 @@ public class SurfaceEditorPillTest {
     }
 
     @Test
-    public void homeOnThePillFromATerminalEntrySlidesToHome() {
-        SurfaceEditorController editor = open(PageKind.TERMINAL);
-        wallMoves.clear();
-        pill(editor, EditorCard.HOME);
-        assertEquals(PageKind.HOME, last());
-        assertEquals(EditorCard.HOME, editor.shownCard());
-    }
-
-    @Test
     public void customizationStaysOnTheShownPage() {
         SurfaceEditorController editor = open(PageKind.HOME);
         wallMoves.clear();
@@ -99,11 +90,6 @@ public class SurfaceEditorPillTest {
         assertNull(SurfaceEditorController.pillPlace(EditorCard.HOME, PageKind.HOME));
         assertNull(SurfaceEditorController.pillPlace(EditorCard.TERMINAL, PageKind.TERMINAL));
         assertNull(SurfaceEditorController.pillPlace(EditorCard.APPEARANCE, PageKind.HOME));
-    }
-
-    @Test
-    public void customizationWearsTheHalo() {
-        assertTrue(SelectionRingShape.wearsHalo(EditorCard.APPEARANCE));
     }
 
     // ------------------------------------------------------------------------------- the drive

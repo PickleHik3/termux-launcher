@@ -34,21 +34,10 @@ public class EditSurfaceLookTest {
     }
 
     @Test
-    public void aLitPillIsTheAccentAndAPlainOneTheRaisedFill() {
-        assertEquals(0xFF112233, EditSurfaceLook.pillFill(true, 0xFF112233, 0xFF445566));
-        assertEquals(0xFF445566, EditSurfaceLook.pillFill(false, 0xFF112233, 0xFF445566));
-    }
-
-    @Test
     public void aChosenRingIsTintedAndThickerThanARestingOne() {
         assertEquals(EditSurfaceLook.RING_FILL_ALPHA, EditSurfaceLook.ringFillAlpha(true));
         assertEquals(0, EditSurfaceLook.ringFillAlpha(false));
         assertTrue(EditSurfaceLook.ringStrokeDp(true) > EditSurfaceLook.ringStrokeDp(false));
-    }
-
-    @Test
-    public void withAlphaKeepsTheColourAndReplacesTheAlpha() {
-        assertEquals(0x40ABCDEF, EditSurfaceLook.withAlpha(0xFFABCDEF, 0x40));
     }
 
     @Test

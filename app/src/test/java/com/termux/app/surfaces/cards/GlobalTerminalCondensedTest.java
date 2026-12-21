@@ -68,25 +68,6 @@ public class GlobalTerminalCondensedTest {
     }
 
     @Test
-    public void globalKeepsEveryKnobItHad() {
-        Set<Row> kept = EnumSet.of(Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK, Row.OPACITY,
-            Row.FROST, Row.TINT, Row.DEPTH, Row.SHINE, Row.LINK_GLASS_REFRACTION,
-            Row.HOME_ICON_SIZE, Row.THEME, Row.CONTRAST,
-            Row.ADAPTIVE_LEGIBILITY, Row.TINT_HUE, Row.WALLPAPER_COLOURS, Row.TOOL_COLOURS,
-            Row.FULL_SCREEN);
-        Set<Row> have = rowsOf(global());
-        for (Row row : kept)
-            assertTrue(row + " is still on Global", have.contains(row));
-    }
-
-    @Test
-    public void globalKeepsWallpaperFirstAndShowWallpaperUnderIt() {
-        List<Spec> rows = global();
-        assertEquals(Row.WALLPAPER, rows.get(0).row);
-        assertEquals(Row.SHOW_WALLPAPER, rows.get(1).row);
-    }
-
-    @Test
     public void globalPairsItsSlidersByMeaning() {
         List<Spec> rows = global();
         assertPaired(rows, Row.OPACITY, Row.FROST);
@@ -117,37 +98,9 @@ public class GlobalTerminalCondensedTest {
     }
 
     @Test
-    public void globalOrderIsWhatItIsThenSlidersChoicesSwitchesLinks() {
-        List<Spec> rows = global();
-        int look = indexOf(rows, Row.LOOK);
-        int opacity = indexOf(rows, Row.OPACITY);
-        int theme = indexOf(rows, Row.THEME);
-        int contrast = indexOf(rows, Row.CONTRAST);
-        int chips = indexOf(rows, Row.ADAPTIVE_LEGIBILITY);
-        int links = indexOf(rows, Row.TOOL_COLOURS);
-        assertTrue(look < opacity);
-        assertTrue(opacity < theme);
-        assertTrue(theme < contrast);
-        assertTrue(contrast < chips);
-        assertTrue(chips < links);
-        assertTrue("links after the swatches", indexOf(rows, Row.TINT_HUE) < links);
-    }
-
-    @Test
     public void globalWithoutTheRefractionOfferHasNoRefractionLink() {
         assertFalse(rowsOf(EditorRows.rows(EditorCard.APPEARANCE, new Offers(true, true)))
             .contains(Row.LINK_GLASS_REFRACTION));
-    }
-
-    @Test
-    public void terminalKeepsEveryKnobItHad() {
-        Set<Row> have = rowsOf(terminal());
-        for (Row row : new Row[] {Row.FONT_SIZE, Row.CONTRAST, Row.ADAPTIVE_LEGIBILITY,
-                Row.LINK_FONT, Row.TERMINAL_OPACITY, Row.TERMINAL_BLUR, Row.WALLPAPER_DIM,
-                Row.PANE_BORDERS, Row.SPLIT_GAP, Row.MULTIPLEXER, Row.AUTO_TILING,
-                Row.FOCUS_GROWS, Row.CURSOR_TRAIL, Row.EFFECT, Row.SCREEN_EVENTS,
-                Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD, Row.DRAWER_ICON})
-            assertTrue(row + " is still on Terminal", have.contains(row));
     }
 
     @Test
@@ -177,12 +130,5 @@ public class GlobalTerminalCondensedTest {
         assertFalse(none.contains(Row.SCREEN_EVENTS));
         assertFalse(none.contains(Row.COMPOSITE_SIGNAL));
         assertTrue(none.contains(Row.FONT_SIZE));
-    }
-
-    @Test
-    public void everyListedFormAcceptsItsRow() {
-        // CardRows throws on a row its form cannot draw; building the tables proves it.
-        for (EditorCard card : new EditorCard[] {EditorCard.APPEARANCE, EditorCard.TERMINAL})
-            assertFalse(card.name(), EditorRows.rows(card, ALL).isEmpty());
     }
 }

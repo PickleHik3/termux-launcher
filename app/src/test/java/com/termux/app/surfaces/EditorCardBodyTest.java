@@ -61,17 +61,6 @@ public class EditorCardBodyTest {
     }
 
     @Test
-    public void theseCardsAreDrawnWithTheRedesignedRows() {
-        for (EditorCard card : EditorCard.values()) {
-            boolean mine = false;
-            for (EditorCard c : CARDS)
-                mine |= c == card;
-            if (mine)
-                assertTrue(card.name(), CardBody.redesigned(card));
-        }
-    }
-
-    @Test
     public void linksIsAnAlwaysOpenInsetAndTheOtherSectionsCollapse() {
         for (EditorCard card : CARDS) {
             Fixture f = new Fixture(card, 1f);

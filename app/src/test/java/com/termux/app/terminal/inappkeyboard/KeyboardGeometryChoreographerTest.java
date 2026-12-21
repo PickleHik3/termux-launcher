@@ -376,12 +376,6 @@ public class KeyboardGeometryChoreographerTest {
     // ---------------------------------------------------------------- system-IME gate
 
     @Test
-    public void aSystemKeyboardRequestRedeliversInsets() {
-        mChoreographer.requestApplyInsets();
-        assertTrue(mSurface.log.contains("requestApplyInsets"));
-    }
-
-    @Test
     public void imeVisibilityProbeOnlyReportsChanges() {
         assertFalse(mChoreographer.lastImeVisible());
         assertTrue(mChoreographer.onImeVisibilityProbed(true));

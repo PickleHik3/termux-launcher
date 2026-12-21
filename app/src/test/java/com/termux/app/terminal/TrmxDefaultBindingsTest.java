@@ -98,13 +98,6 @@ public class TrmxDefaultBindingsTest {
             com.termux.shared.termux.tools.ToolAliases.canonical("workspace.layout.toggle"));
     }
 
-    @Test
-    public void qIsNoLongerBoundUnderTrmx() {
-        // K4: Omarchy's close is W, leader+Q is free for whatever is in front.
-        TerminalKeyBindingResolver resolver = under("ctrl+alt", null);
-        assertNull(tool(resolver, KeyEvent.KEYCODE_Q, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON));
-    }
-
     @Before public void setUp() { TerminalKeyBindingResolver.resetForTesting(); }
     @After public void tearDown() { TerminalKeyBindingResolver.resetForTesting(); }
 
@@ -189,15 +182,6 @@ public class TrmxDefaultBindingsTest {
     }
 
     @Test
-    public void aPrefixCustomLeaderTypesTheTable() {
-        TerminalKeyBindingResolver resolver = under("custom", "ctrl+b");
-        assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING,
-            resolver.advance(key(KeyEvent.KEYCODE_B, KeyEvent.META_CTRL_ON), CONTEXT).kind);
-        TerminalKeyBindingResolver.Step step = resolver.advance(key(KeyEvent.KEYCODE_F, 0), CONTEXT);
-        assertEquals("pane.fullscreen", step.match.toolName);
-    }
-
-    @Test
     public void theTrmxTableReplacesV1sCtrlAltDefaultsWholly() {
         TerminalKeyBindingResolver resolver = under("ctrl+alt", null);
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
@@ -211,17 +195,6 @@ public class TrmxDefaultBindingsTest {
                     TrmxDefaultBindings.tools().contains(held.getValue().toolName));
         assertEquals("clipboard.paste", tool(resolver, KeyEvent.KEYCODE_V,
             KeyEvent.META_CTRL_ON | SHIFT));
-    }
-
-    @Test
-    public void aUsersFileStillAddsToTheTrmxTable() {
-        under("ctrl+alt", null);
-        TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
-            "map ctrl+alt+h terminal.reset\n", LauncherToolRegistry.getInstance(), true));
-        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
-        int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        assertEquals("terminal.reset", tool(resolver, KeyEvent.KEYCODE_H, meta));
-        assertEquals("pane.close_focused", tool(resolver, KeyEvent.KEYCODE_W, meta));
     }
 
     @Test

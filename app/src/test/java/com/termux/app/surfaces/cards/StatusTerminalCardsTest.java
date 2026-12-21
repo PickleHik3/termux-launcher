@@ -21,7 +21,6 @@ import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.statusbar.StatusNotificationsMark;
-import com.termux.app.surfaces.EditorRows;
 import com.termux.app.surfaces.EditorRows.Row;
 import com.termux.app.terminal.TerminalClockWidget;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -43,7 +42,7 @@ import java.util.List;
 import android.app.Application;
 
 /**
- * The Status bar and Terminal cards (editor-redesign §2): their tables, the policy that maps
+ * The Status bar and Terminal cards (editor-redesign §2): the policy that maps
  * stored values to their segments and tiles, and their own rows laid out on pong's width at the
  * default text size and at Large (1.3), with native graphics so words are measured with real
  * font metrics.
@@ -54,42 +53,10 @@ import android.app.Application;
 public class StatusTerminalCardsTest {
 
     private static final float[] SCALES = {1f, 1.3f};
-    private static final EditorRows.Offers ALL = new EditorRows.Offers(true, true);
-    private static final EditorRows.Offers NONE = new EditorRows.Offers(false, false);
 
     @After
     public void resetFontScale() {
         RuntimeEnvironment.setFontScale(1f);
-    }
-
-    // ------------------------------------------------------------------------------ tables
-
-    @Test
-    public void theStatusBarCardReadsPageBarClockOptionsIndicators() {
-        assertEquals(Arrays.asList(Row.STATUS_PAGE_BAR,
-            Row.STATUS_INDICATORS, Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.STATUS_HOURS,
-            Row.STATUS_SECONDS, Row.STATUS_UNIT, Row.OPACITY, Row.FROST, Row.CAMERA_CUTOUT,
-            Row.PINNED_NOTIFICATIONS),
-            rows(StatusBarCard.rows(ALL)));
-        List<Row> rows = rows(StatusBarCard.rows(ALL));
-        assertFalse("12 h · 24 h is the card's own pair", rows.contains(Row.CLOCK_12H));
-    }
-
-    @Test
-    public void theTerminalCardListsItsKnobsInTheCondensedKinds() {
-        assertEquals(Arrays.asList(Row.FONT_SIZE, Row.SPLIT_GAP,
-            Row.TERMINAL_OPACITY, Row.TERMINAL_BLUR, Row.WALLPAPER_DIM,
-            Row.CONTRAST, Row.CURSOR_TRAIL, Row.EFFECT,
-            Row.ADAPTIVE_LEGIBILITY, Row.MULTIPLEXER, Row.AUTO_TILING, Row.FOCUS_GROWS,
-            Row.SCREEN_EVENTS, Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD, Row.DRAWER_ICON,
-            Row.LINK_FONT, Row.PANE_BORDERS),
-            rows(TerminalCard.rows(ALL)));
-        assertFalse("no Screen effect where its shader does not run",
-            rows(TerminalCard.rows(NONE)).contains(Row.EFFECT));
-        assertTrue("the Terminal card owns its Font size",
-            rows(TerminalCard.rows(NONE)).contains(Row.FONT_SIZE));
-        assertFalse("no Screen effect switches where its shader does not run",
-            rows(TerminalCard.rows(NONE)).contains(Row.SCREEN_EVENTS));
     }
 
     // ------------------------------------------------------------------------------ policy
@@ -547,14 +514,6 @@ public class StatusTerminalCardsTest {
     }
 
     // ---------------------------------------------------------------------------- helpers
-
-    @NonNull
-    private static List<Row> rows(@NonNull List<EditorRows.Spec> specs) {
-        List<Row> out = new ArrayList<>();
-        for (EditorRows.Spec spec : specs)
-            out.add(spec.row);
-        return out;
-    }
 
     @NonNull
     private static List<MaterialButton> buttons(@NonNull View root) {

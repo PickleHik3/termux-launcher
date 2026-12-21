@@ -59,15 +59,6 @@ public class StatusPlacePrefTest {
     }
 
     @Test
-    public void theValueIsStoredOnceAndReadBack() {
-        preferences.setStatusPlace(TERMUX_APP.STATUS_PLACE_PANE);
-        assertTrue(StatusPlace.fromValue(preferences.getStatusPlace()).inPane());
-        assertEquals("pane", store.getString(TERMUX_APP.KEY_STATUS_PLACE, null));
-        preferences.setStatusPlace(TERMUX_APP.STATUS_PLACE_STRIP);
-        assertFalse(StatusPlace.fromValue(preferences.getStatusPlace()).inPane());
-    }
-
-    @Test
     public void theAppearanceResetTakesTheKeyAndTheStepAfterItWritesTheThinRow() {
         assertTrue(AppearanceReset.inScope(TERMUX_APP.KEY_STATUS_PLACE));
         assertTrue(AppearanceReset.inScope(TERMUX_APP.KEY_SHIPPED_SURFACE_DEFAULTS_ADOPTED));

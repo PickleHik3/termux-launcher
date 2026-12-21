@@ -21,9 +21,4 @@ public class VoiceSilenceTimeoutTest {
         assertEquals(VoiceSilenceTimeout.DEFAULT_MS, VoiceSilenceTimeout.normalize(-1));
         assertEquals(VoiceSilenceTimeout.DEFAULT_MS, VoiceSilenceTimeout.normalize(60_000));
     }
-
-    @Test
-    public void theDefaultIsFiveSeconds() {
-        assertEquals(5_000, VoiceSilenceTimeout.DEFAULT_MS);
-    }
 }

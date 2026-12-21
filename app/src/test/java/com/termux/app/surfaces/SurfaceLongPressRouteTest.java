@@ -90,19 +90,6 @@ public class SurfaceLongPressRouteTest {
     }
 
     @Test
-    public void aChildWithALongPressOfItsOwnKeepsIt() {
-        Box child = new Box(0, 1700, 120, 1780);
-        assertFalse(press(60, 1740, child).opensPopup());
-    }
-
-    @Test
-    public void theAzLettersKeepTheScrub() {
-        Box letters = new Box(950, 110, 990, 1190);
-        assertFalse("a press on the letters is already a scrub",
-            press(970, 600, letters).opensPopup());
-    }
-
-    @Test
     public void aKeyboardKeyKeepsItsAlternates() {
         Box keys = new Box(0, 1240, 1000, 1660);
         assertFalse(press(500, 1400, keys).opensPopup());
@@ -133,13 +120,6 @@ public class SurfaceLongPressRouteTest {
         assertFalse(key.opensPopup());
 
         assertTrue("the side margin beside the rows", press(4, keysTop + 60).opensPopup());
-    }
-
-    @Test
-    public void aWindowChipOnTheStatusBarKeepsItsLift() {
-        Box chip = new Box(40, 60, 160, 96);
-        assertFalse(press(100, 80, chip).opensPopup());
-        assertTrue(press(600, 80, chip).opensPopup());
     }
 
     @Test

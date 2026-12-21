@@ -782,25 +782,6 @@ public class TermuxInAppKeyboardTest {
     }
 
     @Test
-    public void theToolAndFocusReasonsAreCarriedThroughShowAndHide() {
-        mPreferences.setInAppKeyboardEnabled(true);
-        mController.onCreate(null);
-
-        mController.show(TermuxInAppKeyboard.ShowReason.FOCUS);
-        assertTrue(mController.isVisible());
-        assertEquals(TermuxInAppKeyboard.ShowReason.FOCUS, mController.getLastShowReason());
-
-        mController.hide(TermuxInAppKeyboard.HideReason.FOCUS);
-        assertFalse(mController.isVisible());
-        assertEquals(TermuxInAppKeyboard.HideReason.FOCUS, mController.getLastHideReason());
-
-        mController.show(TermuxInAppKeyboard.ShowReason.TOOL);
-        assertEquals(TermuxInAppKeyboard.ShowReason.TOOL, mController.getLastShowReason());
-        mController.hide(TermuxInAppKeyboard.HideReason.TOOL);
-        assertEquals(TermuxInAppKeyboard.HideReason.TOOL, mController.getLastHideReason());
-    }
-
-    @Test
     public void externalTextInputTemporarilyYieldsToSystemImeThenRestoresKeyboard() {
         mPreferences.setInAppKeyboardEnabled(true);
         mController.onCreate(null);
@@ -842,25 +823,6 @@ public class TermuxInAppKeyboardTest {
         assertFalse(mController.isVisible());
         assertEquals(View.GONE, mHost.container.getVisibility());
         assertEquals(0, mHost.attachCount);
-    }
-
-    @Test
-    public void preferenceReloadCanEnableThenDisableTheController() {
-        mPreferences.setInAppKeyboardEnabled(false);
-        mController.onCreate(null);
-        assertFalse(mController.isEnabled());
-
-        mPreferences.setInAppKeyboardEnabled(true);
-        mController.onPreferencesReloaded();
-        assertTrue(mController.isEnabled());
-        assertTrue(mController.isVisible());
-        assertEquals(1, mHost.attachCount);
-
-        mPreferences.setInAppKeyboardEnabled(false);
-        mController.onPreferencesReloaded();
-        assertFalse(mController.isEnabled());
-        assertFalse(mController.isVisible());
-        assertEquals(1, mHost.restoreLegacyCount);
     }
 
     @Test

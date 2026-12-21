@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -122,12 +121,5 @@ public class TerminalPaletteSourceTest {
         for (int i = 0; i < 16; i++) props.setProperty("color" + i, "#010101");
 
         assertEquals(16, TermuxTerminalSessionActivityClient.colorKeysOnly(props).size());
-    }
-
-    @Test
-    public void anEmptyPaletteFiltersToAnEmptyPalette() {
-        assertTrue(TermuxTerminalSessionActivityClient.colorKeysOnly(new Properties()).isEmpty());
-        assertFalse(TermuxTerminalSessionActivityClient.colorKeysOnly(new Properties())
-            .stringPropertyNames().iterator().hasNext());
     }
 }

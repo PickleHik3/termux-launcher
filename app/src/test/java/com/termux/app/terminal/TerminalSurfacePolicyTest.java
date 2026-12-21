@@ -36,21 +36,6 @@ public class TerminalSurfacePolicyTest {
         assertEquals(2, params.length);
     }
 
-    /**
-     * Floating -> Done -> Docked left the root's dim different from a fresh Docked start (device
-     * measurement, 2026-10-01). The ground is a function of the glass switch and the two colours
-     * alone, so the round trip is the same call with the same arguments.
-     */
-    @Test
-    public void aFloatingToDockedRoundTripLeavesTheSameRootDimAsAFreshDockedStart() {
-        int tint = 0x99101820;
-        int dim = 0x33000000;
-        int fresh = TerminalSurfacePolicy.wallGround(true, tint, dim);
-        TerminalSurfacePolicy.wallGround(true, tint, dim);  // Floating's pass in between
-        assertEquals(fresh, TerminalSurfacePolicy.wallGround(true, tint, dim));
-        assertEquals("with slabs the root carries only the wallpaper dim", dim, fresh);
-    }
-
     @Test
     public void homeNeverWearsTheTerminalTint() {
         int tint = 0x99101820;

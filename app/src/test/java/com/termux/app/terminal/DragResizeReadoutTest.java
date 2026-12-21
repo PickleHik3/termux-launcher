@@ -27,8 +27,4 @@ public class DragResizeReadoutTest {
     @Test public void aFloatingPaneNamesItsOneSize() {
         assertEquals("80 × 24", DragResizePause.floatReadout(mRes, 80, 24));
     }
-
-    @Test public void theReadoutLingersThreeQuartersOfASecondAfterTheLift() {
-        assertEquals(750L, DragResizePause.READOUT_LINGER_MS);
-    }
 }

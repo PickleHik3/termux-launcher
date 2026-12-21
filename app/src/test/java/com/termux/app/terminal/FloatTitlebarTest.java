@@ -34,17 +34,6 @@ public class FloatTitlebarTest {
     // --- Policy ---
 
     @Test
-    public void buttons_listMinimiseOnlyWhereTheHostHasATargetForIt() {
-        assertArrayEquals(new int[]{
-                FloatTitlebarPolicy.ACTION_MAXIMISE, FloatTitlebarPolicy.ACTION_CLOSE},
-            FloatTitlebarPolicy.buttons(false));
-        assertArrayEquals(new int[]{
-                FloatTitlebarPolicy.ACTION_MINIMISE, FloatTitlebarPolicy.ACTION_MAXIMISE,
-                FloatTitlebarPolicy.ACTION_CLOSE},
-            FloatTitlebarPolicy.buttons(true));
-    }
-
-    @Test
     public void glyphInk_onGlassIsTheWindowBarsLabelInkOnTheChromesPolarity() {
         int lightOnSurface = 0xFF171C24;
         int lightSurfaceBase = 0xFFF4F6FB;

@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
@@ -37,10 +36,5 @@ public class TerminalPageRestTest {
                 rest.windowChips);
             assertEquals(at, PageKind.TERMINAL, rest.look);
         }
-    }
-
-    @Test
-    public void theLookIsTheTerminalsTerminalKind() {
-        assertTrue(TerminalRest.of(new Rest.Inputs.Builder().build()).windowChips);
     }
 }

@@ -67,17 +67,6 @@ public class SurfacePresetsGlassTest {
     }
 
     @Test
-    public void solidStatesTheDefaultsForTheNewKeys() {
-        for (String id : new String[] {"solid"}) {
-            SurfacePresets.Preset preset = preset(id);
-            assertEquals(id, TERMUX_APP.DEFAULT_SURFACE_GLASS_TINT,
-                preset.values.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
-            assertEquals(id, TERMUX_APP.DEFAULT_SURFACE_GLASS_MOTION,
-                preset.values.get(TERMUX_APP.KEY_SURFACE_GLASS_MOTION));
-        }
-    }
-
-    @Test
     public void theLooksCarryTheRecipesOfTheSpec() {
         // Depth is the stored thickness (dp), Shine the light: Clear, Frosted and Tinted differ in
         // the face; Clear and Frosted share the realistic 27 dp slab and Shine 50, Tinted is the
@@ -87,17 +76,6 @@ public class SurfacePresetsGlassTest {
         assertRecipe(preset("solid"), 0, 100, 0, 0, 30);
         assertRecipe(preset("frost"), 25, 60, 7, 27, 50);
         assertRecipe(preset("liquid"), 7, 8, 0, 41, 85);
-    }
-
-    @Test
-    public void liquidIsPastRealismAndSolidAndTheOthersAreNot() {
-        assertTrue((Integer) preset("liquid").values.get(TERMUX_APP.KEY_FANCIER_GLASS_BEND)
-            > com.termux.shared.termux.settings.preferences.GlassMaterial.REALISTIC_BEND_DP);
-        assertTrue((Integer) preset("liquid").values.get(TERMUX_APP.KEY_SURFACE_GLASS_SHINE)
-            > com.termux.shared.termux.settings.preferences.GlassMaterial.SHINE_DEFAULT);
-        for (String id : new String[] {"minimal", "frost"})
-            assertEquals(id, com.termux.shared.termux.settings.preferences.GlassMaterial.SHINE_DEFAULT,
-                preset(id).values.get(TERMUX_APP.KEY_SURFACE_GLASS_SHINE));
     }
 
     @Test

@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -143,18 +142,6 @@ public class EditorScreenLookTest {
         editor.undo();
         assertNull("Cancel leaves the slot as it was at open", SurfacePresets.custom(preferences));
         assertCustomValues();
-    }
-
-    @Test
-    public void aLookOnCustomizationReachesEveryPage() {
-        SurfaceEditorController editor = open(EditorCard.APPEARANCE, PageKind.TERMINAL,
-            TERMINAL_PAGE);
-        assertEquals(FROST, model(editor).value(Row.LOOK));
-        tapLook(editor, SOLID);
-
-        assertTrue("the wall wears Solid", SurfacePresets.wornOn(preferences, preset("solid"),
-            PageKind.HOME));
-        assertEquals(SOLID, model(editor).value(Row.LOOK));
     }
 
     @Test

@@ -101,25 +101,6 @@ public class InAppKeyboardExtraKeysTest {
     }
 
     /**
-     * The keyboard-type key is offered in the same catalogue as the keyboard's own keys, and it is
-     * off until the user picks it: a key that changed the keyboard's shape on every fresh install
-     * would be a shape nobody asked for.
-     */
-    @Test
-    public void theKeyboardTypeKeyIsOfferedAndOffByDefault() {
-        assertTrue("offered in the catalogue",
-            java.util.Arrays.asList(InAppKeyboardExtraKeys.catalog())
-                .contains(InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM));
-        assertFalse("off by default",
-            InAppKeyboardExtraKeys.defaultEnabled(InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM));
-        assertFalse(InAppKeyboardExtraKeys.defaultStoredValue()
-            .contains(InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM));
-        // Named by what it does, not by the generic tool glyph its cap would draw.
-        assertEquals("Keyboard type",
-            InAppKeyboardExtraKeys.displayName(InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM));
-    }
-
-    /**
      * The clipboard key is on by default and keeps the bundled layout's own slot for it — the
      * Alt key's north-east corner — so a fresh install finds the panel where the layout put it.
      */

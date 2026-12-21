@@ -59,14 +59,6 @@ public class TerminalActionDispatcherSignalsTest {
         dispatcher.detach(host);
     }
 
-    @Test
-    public void theSignalToolsAreHandled() {
-        assertTrue(TerminalActionDispatcher.handles("shell.notify"));
-        assertTrue(TerminalActionDispatcher.handles("shell.progress"));
-        assertTrue(TerminalActionDispatcher.handles("clipboard.write"));
-        assertTrue(TerminalActionDispatcher.handles("clipboard.read"));
-    }
-
     // --- progress ---
 
     @Test

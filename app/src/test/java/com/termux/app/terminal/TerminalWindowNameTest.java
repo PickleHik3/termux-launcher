@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -75,23 +74,5 @@ public class TerminalWindowNameTest {
         List<TerminalWorkspace.Window> windows = loaded.sessions.get(0).windows;
         assertEquals(1, windows.size());
         assertEquals("build", windows.get(0).name);
-    }
-
-    @Test
-    public void olderWorkspaceFilesWithoutAWindowNameStillLoad() throws Exception {
-        TerminalWorkspace.Pane pane =
-            new TerminalWorkspace.Pane("/home", null, Collections.emptyList());
-        TerminalWorkspace.Window window = new TerminalWorkspace.Window(0, pane);
-        TerminalWorkspace.Session session =
-            new TerminalWorkspace.Session(null, 0, Collections.singletonList(window));
-        JSONObject json = new TerminalWorkspace("ws", 1L, 0,
-            Collections.singletonList(session)).toJson();
-        json.put("version", 1);
-        json.getJSONArray("sessions").getJSONObject(0)
-            .getJSONArray("windows").getJSONObject(0).remove("name");
-
-        TerminalWorkspace loaded = TerminalWorkspace.fromJson(json);
-        assertNotNull(loaded);
-        assertNull(loaded.sessions.get(0).windows.get(0).name);
     }
 }

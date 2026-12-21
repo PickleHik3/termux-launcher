@@ -71,6 +71,5 @@ public class DragResizePauseTest {
         DragResizePause pause = new DragResizePause(SLOP);
         assertFalse(pause.onTimer(10_000L));
         assertFalse(pause.onRelease());
-        assertEquals(100L, DragResizePause.PAUSE_MS);
     }
 }

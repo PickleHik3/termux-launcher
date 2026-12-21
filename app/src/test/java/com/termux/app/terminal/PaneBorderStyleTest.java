@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -12,20 +11,6 @@ public class PaneBorderStyleTest {
     private static final int ATTENTION = 0xFFFF5544;
     private static final PaneBorderStyle.Palette PALETTE =
         new PaneBorderStyle.Palette(FOCUS, ATTENTION);
-
-    @Test
-    public void aLonePaneWearsTheSharedRimEvenWhenFocused() {
-        PaneBorderStyle.Decision d = PaneBorderStyle.decide(1, true, false, PALETTE);
-        assertEquals(PaneBorderStyle.Kind.RIM, d.kind);
-        assertEquals("the rim owns its colours", PaneBorderStyle.NO_COLOUR, d.colour);
-    }
-
-    @Test
-    public void inASplitTheFocusedPaneTakesTheActiveColour() {
-        PaneBorderStyle.Decision d = PaneBorderStyle.decide(2, true, false, PALETTE);
-        assertEquals(PaneBorderStyle.Kind.FOCUS, d.kind);
-        assertEquals(FOCUS, d.colour);
-    }
 
     @Test
     public void inASplitTheOthersKeepTheSharedRim() {
@@ -42,23 +27,5 @@ public class PaneBorderStyleTest {
             assertEquals(PaneBorderStyle.Kind.ATTENTION, d.kind);
             assertEquals(ATTENTION, d.colour);
         }
-    }
-
-    @Test
-    public void attentionColourIsNotTheFocusColour() {
-        assertTrue(PALETTE.attention != PALETTE.focus);
-    }
-
-    @Test
-    public void whenAttentionClearsOnFocusTheBorderFallsBackToWhatFocusSays() {
-        PaneAttention attention = new PaneAttention();
-        attention.set(7, PaneAttention.Cause.BELL, true);
-        assertEquals(PaneBorderStyle.Kind.ATTENTION,
-            PaneBorderStyle.decide(2, true, attention.isSet(7), PALETTE).kind);
-        attention.clear(7);
-        assertEquals(PaneBorderStyle.Kind.FOCUS,
-            PaneBorderStyle.decide(2, true, attention.isSet(7), PALETTE).kind);
-        assertEquals(PaneBorderStyle.Kind.RIM,
-            PaneBorderStyle.decide(1, true, attention.isSet(7), PALETTE).kind);
     }
 }

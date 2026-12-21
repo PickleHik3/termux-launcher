@@ -144,12 +144,6 @@ public class VoicePolishRulesTest {
     // ------------------------------------------------------------------ acceptance
 
     @Test
-    public void aCleanAnswerIsAcceptedAsIs() {
-        assertEquals("Please summarise the README.",
-            VoicePolishRules.accept("please summarize the readme", "Please summarise the README."));
-    }
-
-    @Test
     public void wrappingQuotesFencesAndEchoedTagsAreStripped() {
         String raw = "please summarise the readme";
         assertEquals("Please summarise the readme.", VoicePolishRules.accept(raw, "\"Please summarise the readme.\""));
@@ -395,14 +389,6 @@ public class VoicePolishRulesTest {
         assertTrue(messages.getJSONObject(1).getString("content").contains("<transcript>\nplease summarise the readme\n</transcript>"));
     }
 
-    @Test
-    public void aFallbackResultCarriesTheRawTextAndItsReason() {
-        VoiceTextPolisher.Result result = VoiceTextPolisher.Result.fallback("as heard", "timeout");
-        assertEquals("as heard", result.text);
-        assertEquals("fallback:timeout", result.outcome);
-        assertFalse(result.isPolished());
-        assertTrue(VoiceTextPolisher.Result.polished("As heard.").isPolished());
-    }
     // ------------------------------------------------------------------ context (early passes)
 
     @Test

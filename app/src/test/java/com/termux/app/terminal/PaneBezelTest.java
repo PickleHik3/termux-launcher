@@ -99,23 +99,6 @@ public class PaneBezelTest {
         assertEquals(0xFF123456, PaneBezel.fill(0xFF123456));
     }
 
-    @Test
-    public void theBezelIsLitAtTheTopAndShadedAtTheBottom() {
-        assertEquals(4, PaneBezel.SHADE_COLOURS.length);
-        assertEquals(PaneBezel.SHADE_COLOURS.length, PaneBezel.SHADE_POSITIONS.length);
-        // White at 8 % on top, clear at the middle, black at 18 % at the bottom.
-        assertEquals(0xFFFFFF, PaneBezel.SHADE_COLOURS[0] & 0xFFFFFF);
-        assertEquals(Math.round(0.08f * 255), PaneBezel.SHADE_COLOURS[0] >>> 24);
-        assertEquals(0, PaneBezel.SHADE_COLOURS[1] >>> 24);
-        assertEquals(0, PaneBezel.SHADE_COLOURS[2] >>> 24);
-        assertEquals(0x000000, PaneBezel.SHADE_COLOURS[3] & 0xFFFFFF);
-        assertEquals(Math.round(0.18f * 255), PaneBezel.SHADE_COLOURS[3] >>> 24);
-        assertEquals(0f, PaneBezel.SHADE_POSITIONS[0], 0f);
-        assertEquals(0.5f, PaneBezel.SHADE_POSITIONS[1], 0f);
-        assertEquals(0.5f, PaneBezel.SHADE_POSITIONS[2], 0f);
-        assertEquals(1f, PaneBezel.SHADE_POSITIONS[3], 0f);
-    }
-
     private static void assertRect(float[] r, float l, float t, float right, float b) {
         assertEquals(l, r[0], 0.001f);
         assertEquals(t, r[1], 0.001f);

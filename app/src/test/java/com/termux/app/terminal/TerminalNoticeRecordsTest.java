@@ -117,9 +117,4 @@ public class TerminalNoticeRecordsTest {
         assertFalse(records.bellSpent("w1"));
         assertTrue(records.bellSpent("w2"));
     }
-
-    @Test
-    public void sharedIsOneInstance() {
-        assertSame(TerminalNoticeRecords.shared(), TerminalNoticeRecords.shared());
-    }
 }

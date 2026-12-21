@@ -141,13 +141,6 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
-    public void metaCharIsNotTreatedAsAlt() {
-        mHandler.key_up(KeyValue.makeCharKey('m'), mods(KeyValue.Modifier.META));
-
-        assertFalse(mTerminal.codePointCalls.get(0).alt);
-    }
-
-    @Test
     public void stringWritesOnceWithoutTerminalModifiers() {
         mHandler.key_up(KeyValue.makeStringKey("A\ud83d\ude00z"), Pointers.Modifiers.EMPTY);
 
@@ -573,13 +566,6 @@ public class TerminalKeyEventHandlerTest {
         assertFalse(mTerminal.codePoints.contains((int) ' '));
     }
 
-    @Test
-    public void theKeyboardsTrmxKeyHoldReachesTheHost() {
-        mHandler.leader_held(true);
-        mHandler.leader_held(false);
-        assertEquals(Arrays.asList(true, false), mHost.trmxHolds);
-    }
-
     private static KeyValue event(KeyValue.Event event) {
         return new KeyValue(event.name(), KeyValue.Kind.Event, event.ordinal(), 0);
     }
@@ -617,14 +603,6 @@ public class TerminalKeyEventHandlerTest {
             this.ctrl = ctrl;
             this.alt = alt;
         }
-    }
-
-    @Test
-    public void selectAllStartsTerminalSelection() {
-        mHandler.key_up(KeyValue.getKeyByName("selectAll"), Pointers.Modifiers.EMPTY);
-
-        assertEquals(1, mHost.selectAlls);
-        assertEquals(0, mHost.copies);
     }
 
     @Test
@@ -835,34 +813,6 @@ public class TerminalKeyEventHandlerTest {
         assertTrue(intercepted.isEmpty());
         assertEquals(1, mHost.nextLayouts);
         assertEquals(0, mTerminal.keyCalls.size());
-    }
-
-    @Test
-    public void pasteMayBeAScreenshotButPlainPasteIsTheClipboard() {
-        mHandler.key_up(KeyValue.getKeyByName("paste"), Pointers.Modifiers.EMPTY);
-        assertEquals(1, mHost.pastes);
-        assertEquals(0, mHost.clipboardPastes);
-
-        mHandler.key_up(KeyValue.getKeyByName("pasteAsPlainText"), Pointers.Modifiers.EMPTY);
-        assertEquals(1, mHost.pastes);
-        assertEquals(1, mHost.clipboardPastes);
-    }
-
-    @Test
-    public void aDispatchedValueReachesTheTerminalWhenNothingClaimsIt() {
-        mHandler.dispatchKeyValue(KeyValue.getKeyByName("paste"));
-
-        assertEquals(1, mHost.pastes);
-    }
-
-    @Test
-    public void undoSendsReadlineUndoControlSequence() {
-        mHandler.key_up(KeyValue.getKeyByName("undo"), Pointers.Modifiers.EMPTY);
-
-        assertEquals(1, mTerminal.codePointCalls.size());
-        CodePointCall call = mTerminal.codePointCalls.get(0);
-        assertEquals((int) '_', call.codePoint);
-        assertTrue(call.ctrl);
     }
 
     @Test

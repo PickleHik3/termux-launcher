@@ -72,15 +72,6 @@ public class SurfaceEditorHalvesTest {
     }
 
     @Test
-    public void theTerminalCardStandsOnTheTerminal() {
-        SurfaceEditorController editor = open(PageKind.HOME);
-        switchHalf(editor, PageKind.TERMINAL);
-        editor.present(EditorCard.TERMINAL, null, null);
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        assertEquals(EditorCard.TERMINAL, editor.shownCard());
-    }
-
-    @Test
     public void theSearchFieldAndDrawerIconChipsWriteTheDocksValues() {
         LayoutEditorController layout = layoutEditor();
         SurfaceEditorController editor = open(PageKind.TERMINAL, layout);

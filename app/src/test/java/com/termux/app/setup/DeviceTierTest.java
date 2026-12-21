@@ -1,6 +1,8 @@
 package com.termux.app.setup;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -39,5 +41,20 @@ public class DeviceTierTest {
     @Test
     public void unknownRamAndNamesIsMid() {
         assertEquals(DeviceTier.Tier.MID, DeviceTier.decide(0, null, null, null));
+    }
+
+    @Test
+    public void tierDefaults() {
+        DeviceTier.Defaults low = DeviceTier.defaults(DeviceTier.Tier.LOW);
+        assertFalse(low.ai);
+        assertFalse(low.fancierGlass);
+        assertTrue(low.lazy);
+        assertTrue(low.lowMemory);
+        assertEquals("slower", low.animationSpeed);
+        assertTrue(low.autotiling);
+        DeviceTier.Defaults mid = DeviceTier.defaults(DeviceTier.Tier.MID);
+        assertTrue(mid.fancierGlass);
+        DeviceTier.Defaults high = DeviceTier.defaults(DeviceTier.Tier.HIGH);
+        assertFalse(high.lowMemory);
     }
 }

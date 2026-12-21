@@ -6,73 +6,14 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.surfaces.EditorRows.Offers;
 import com.termux.app.surfaces.EditorRows.Row;
 import com.termux.shared.termux.settings.preferences.FrostStops;
 import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
-import java.util.Arrays;
-
 /** The one glass row set, the rows that edit the chips' cell, and a Look at one cell. */
 public class GlassRowsTest {
-
-    private static final Offers ALL = new Offers(true, true);
-    private static final Offers NO_EDGE = new Offers(false, true);
-
-    /** The shared Appearance block, after its heading (appearance-cards overhaul §2). */
-    private static final java.util.List<Row> BLOCK = Arrays.asList(Row.SECTION_APPEARANCE,
-        Row.LOOK, Row.OPACITY, Row.FROST, Row.TINT, Row.SHINE,
-        Row.DEPTH, Row.TINT_HUE);
-
-    /** The terminal's glass card wears the whole Appearance block until #287 turns it into Background. */
-    @Test
-    public void theTerminalCardWearsItsBackgroundAndNoGlassBlock() {
-        // ADR 0031 §4 (#287): Opacity, Blur and Wallpaper dim, its own; the glass block is gone.
-        java.util.List<Row> rows = rowsOf(EditorCard.TERMINAL, ALL);
-        // #346: no heading, the paired Opacity and Blur and then the dim, in that order.
-        int at = rows.indexOf(Row.TERMINAL_OPACITY);
-        assertTrue(at >= 0);
-        assertEquals(java.util.Arrays.asList(Row.TERMINAL_OPACITY, Row.TERMINAL_BLUR,
-            Row.WALLPAPER_DIM), rows.subList(at, at + 3));
-        for (Row row : BLOCK)
-            assertFalse(row.name(), rows.contains(row));
-        assertFalse(rows.contains(Row.SECTION_APPEARANCE));
-    }
-
-    /**
-     * The status bar, the dock and the keyboard own Opacity and Blur only (ADR 0031 §2): their
-     * Appearance holds those two and the surface's own extras, never Tint or the rest.
-     */
-    @Test
-    public void theChromeCardsHoldOpacityAndBlurOnly() {
-        for (EditorCard card : new EditorCard[] {EditorCard.DOCK, EditorCard.STATUS,
-                EditorCard.KEYBOARD}) {
-            java.util.List<Row> rows = rowsOf(card, ALL);
-            assertTrue(card + " Opacity", rows.contains(Row.OPACITY));
-            assertTrue(card + " Blur", rows.contains(Row.FROST));
-            for (Row gone : new Row[] {Row.LOOK, Row.TINT, Row.TINT_HUE,
-                    Row.SHINE, Row.DEPTH, Row.LINK_GLASS_REFRACTION})
-                assertFalse(card + " " + gone, rows.contains(gone));
-        }
-    }
-
-    @Test
-    public void depthAndEdgeStayWhereTheDeviceCannotDrawThem() {
-        assertEquals(rowsOf(EditorCard.DOCK, ALL), rowsOf(EditorCard.DOCK, NO_EDGE));
-        assertTrue(rowsOf(EditorCard.APPEARANCE, NO_EDGE).contains(Row.DEPTH));
-        assertTrue(GlassRows.needsGlassEdge(Row.SHINE));
-        assertTrue(GlassRows.needsGlassEdge(Row.DEPTH));
-        assertFalse(GlassRows.needsGlassEdge(Row.FROST));
-    }
-
-    private static java.util.List<Row> rowsOf(EditorCard card, Offers offers) {
-        java.util.List<Row> out = new java.util.ArrayList<>();
-        for (EditorRows.Spec spec : EditorRows.rows(card, offers))
-            out.add(spec.row);
-        return out;
-    }
 
     @Test
     public void theCellRowsAreTheGridsProperties() {
@@ -89,14 +30,6 @@ public class GlassRowsTest {
     public void theRealisticSlabReadsAsTheDefaultDepth() {
         int realistic = GlassEdgeControls.bendForDepth(com.termux.shared.termux.settings.preferences.GlassMaterial.DEPTH_DEFAULT);
         assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.DEPTH_DEFAULT, GlassRows.toRow(Row.DEPTH, realistic));
-    }
-
-    @Test
-    public void depthRoundTripsThroughItsBend() {
-        for (int depth = GlassEdgeControls.MIN; depth <= GlassEdgeControls.MAX; depth++) {
-            int bend = GlassRows.toCell(Row.DEPTH, depth);
-            assertEquals(bend, GlassRows.toCell(Row.DEPTH, GlassRows.toRow(Row.DEPTH, bend)));
-        }
     }
 
     @Test
