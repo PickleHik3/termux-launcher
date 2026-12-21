@@ -100,7 +100,7 @@ public final class TrmxFreeAssistantFragment extends PreferenceFragmentCompat {
             && settings.hasApiKey();
 
         Preference service = row(context, KEY_SERVICE, getString(R.string.trmx_free_assistant_service),
-            chosen.note.isEmpty() ? chosen.name : chosen.name + "\n" + chosen.note);
+            chosen.note.isEmpty() ? chosen.name : chosen.name + "\n" + noteOf(context, chosen));
         service.setOnPreferenceClickListener(clicked -> {
             chooseService(context);
             return true;
@@ -175,7 +175,7 @@ public final class TrmxFreeAssistantFragment extends PreferenceFragmentCompat {
                 if (picked.warning) {
                     new MaterialAlertDialogBuilder(context)
                         .setTitle(picked.name)
-                        .setMessage(picked.note)
+                        .setMessage(noteOf(context, picked))
                         .setPositiveButton(android.R.string.ok, null)
                         .show();
                 }
@@ -275,5 +275,17 @@ public final class TrmxFreeAssistantFragment extends PreferenceFragmentCompat {
         }, "terl-free-assistant-test");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** The service's line about its free plan; one the app has no words for keeps the asset's English. */
+    @NonNull
+    static String noteOf(@NonNull Context context, @NonNull FreeAssistantProviders.Provider provider) {
+        switch (provider.id) {
+            case "groq": return context.getString(R.string.trmx_free_assistant_note_groq);
+            case "openrouter": return context.getString(R.string.trmx_free_assistant_note_openrouter);
+            case "nvidia": return context.getString(R.string.trmx_free_assistant_note_nvidia);
+            case "google": return context.getString(R.string.trmx_free_assistant_note_google);
+            default: return provider.note;
+        }
     }
 }

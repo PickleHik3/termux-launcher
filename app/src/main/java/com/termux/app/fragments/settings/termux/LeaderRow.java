@@ -119,14 +119,14 @@ public final class LeaderRow {
                 LeaderChord.Check check = LeaderChord.parse(input.getText().toString());
                 if (!check.ok()) {
                     // Refused: say why and keep the dialog, so the keys can be fixed in place.
-                    input.setError(check.refusal);
+                    input.setError(LeaderChord.words(context, check.refusal));
                     return;
                 }
                 SettingsRegistry registry = registry(context);
                 registry.set(LeaderChordSettingAdapter.ID, check.chord.spec());
                 registry.set(SettingDeclarations.KEYS_LEADER.id, Leader.CUSTOM_NAME);
                 if (check.warning != null)
-                    Toast.makeText(context, check.warning, Toast.LENGTH_LONG).show();
+                    Toast.makeText(context, LeaderChord.words(context, check.warning), Toast.LENGTH_LONG).show();
                 refresh(context, row);
                 dialog.dismiss();
             }));

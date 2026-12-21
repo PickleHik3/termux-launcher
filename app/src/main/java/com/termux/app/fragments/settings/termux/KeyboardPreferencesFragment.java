@@ -320,6 +320,7 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
             case "f12_placeholder": return "F12";
             case "menu": return context.getString(R.string.extra_key_label_menu);
             case "scroll_lock": return "Scroll Lock";
+            case InAppKeyboardExtraKeys.KEY_CLIPBOARD: return context.getString(R.string.clipboard_panel_title);
             case InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM: return context.getString(R.string.extra_key_label_next_type);
             default:
                 if (name.startsWith("accent_"))

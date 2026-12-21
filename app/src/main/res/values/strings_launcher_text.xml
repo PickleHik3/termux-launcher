@@ -89,4 +89,34 @@
     <string name="extra_key_label_next_type">Next keyboard type</string>
     <string name="extra_key_label_dead_key">Dead key: %1$s</string>
     <string name="page_name_home_number">Home %1$d</string>
+
+    <string name="leader_needs_two">A leader needs two or more keys, such as Ctrl+Shift or Ctrl+B.</string>
+    <string name="leader_needs_ctrl_or_alt">A leader needs Ctrl or Alt, or it would get in the way of typing.</string>
+    <string name="leader_shift_warning">With Shift in the leader, a shortcut that adds Shift and the same shortcut without it are the same keys; the one without Shift is kept.</string>
+    <string name="leader_one_key">A leader can hold only one key besides Ctrl, Alt and Shift.</string>
+    <string name="leader_meta">Android takes Meta and Super from hardware keyboards before Trmx sees them.</string>
+    <string name="leader_ctrl_space">Android uses Ctrl+Space to switch keyboard languages.</string>
+    <string name="leader_alt_tab">Android uses Alt+Tab to switch apps.</string>
+    <string name="leader_alt_shift">Android uses Alt+Shift to switch keyboard languages.</string>
+    <string name="leader_ctrl_shift_warning">Apps use Ctrl+Shift chords too, such as a terminal\'s copy and paste; the ones you bind will not reach them.</string>
+    <string name="leader_not_a_key">\"%1$s\" is not a key a leader can use.</string>
+    <string name="termux_ai_status_kept_warm">Kept warm for %1$s</string>
+    <string name="termux_ai_status_unloads_in">Unloads in %1$s</string>
+    <string name="clock_face_a11y">%1$s, %2$s, %3$s clock</string>
+    <string name="trmx_free_assistant_note_groq">Fast, with a few hundred requests a day.</string>
+    <string name="trmx_free_assistant_note_openrouter">About 50 requests a day for free.</string>
+    <string name="trmx_free_assistant_note_nvidia">Strong models. Signing up needs a phone number it accepts.</string>
+    <string name="trmx_free_assistant_note_google">Google may read what you send and use it to improve its products. Not allowed in the EU, UK or Switzerland.</string>
+    <string name="file_receiver_error_content">Unable to handle shared content:\n\n%1$s</string>
+    <string name="file_receiver_error_name">The file name is empty</string>
+    <string name="file_receiver_error_folder">Cannot create the folder %1$s</string>
+    <string name="file_receiver_error_copy">Could not copy the folder:\n\n%1$s</string>
+    <string name="file_receiver_error_save">Could not save the file:\n\n%1$s</string>
+    <string name="file_receiver_error_nothing">Nothing was shared, so there is nothing to save.</string>
+    <string name="file_receiver_error_no_uri">The app that shared this gave no address for it.</string>
+    <string name="file_receiver_error_path">The file path is empty or not valid.</string>
+    <string name="file_receiver_error_none">Could not receive any file or link.</string>
+    <string name="file_receiver_error_open">Could not open the file: %1$s</string>
+    <string name="file_receiver_error_no_editor">This file does not exist:\n$HOME/bin/termux-file-editor\n\nCreate it as a script or a symlink. It is called with the received file as its only argument.</string>
+    <string name="file_receiver_error_no_opener">This file does not exist:\n$HOME/bin/termux-url-opener\n\nCreate it as a script or a symlink. It is called with the shared link as its first argument.</string>
 </resources>

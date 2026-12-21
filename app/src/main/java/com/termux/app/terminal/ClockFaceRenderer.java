@@ -17,6 +17,7 @@ import android.os.Build;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
@@ -2592,22 +2593,24 @@ public final class ClockFaceRenderer {
 
     /** What the face shows, for a host's content description; null before the first snapshot. */
     @Nullable
-    public String contentDescription() {
+    /** The clock as a screen reader says it: the time, the date and the face. */
+    public String contentDescription(@NonNull Context context) {
         if (mSnapshot == null) return null;
-        return mSnapshot.hh + ":" + mSnapshot.mm + ":" + mSnapshot.ss
-            + (mSnapshot.period.isEmpty() ? "" : " " + mSnapshot.period)
-            + ", " + mSnapshot.date + ", " + styleName() + " clock";
+        return context.getString(R.string.clock_face_a11y, mSnapshot.hh + ":" + mSnapshot.mm + ":" + mSnapshot.ss
+            + (mSnapshot.period.isEmpty() ? "" : " " + mSnapshot.period), mSnapshot.date, context.getString(styleName()));
     }
 
-    private String styleName() {
+    @StringRes
+    private int styleName() {
         switch (mStyle) {
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD: return "LCD";
+            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD: return R.string.termux_top_pane_clock_style_lcd;
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
-                return mMinimalMedium ? "Minimal medium" : "Minimal";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED: return "LED matrix";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE: return "Tape";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB: return "Slab";
-            default: return "Flip";
+                return mMinimalMedium ? R.string.termux_top_pane_clock_style_minimal_medium
+                    : R.string.termux_top_pane_clock_style_minimal;
+            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED: return R.string.termux_top_pane_clock_style_led;
+            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE: return R.string.termux_top_pane_clock_style_tape;
+            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB: return R.string.termux_top_pane_clock_style_slab;
+            default: return R.string.termux_top_pane_clock_style_flip;
         }
     }
 
