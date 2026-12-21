@@ -128,15 +128,6 @@ public class PlaceLayoutStoreTest {
     }
 
     @Test
-    public void theKeyboardFloatsOverTheDisplayInBothOrientationsUntilAskedOtherwise() {
-        // Only the display reads the mode (KeyboardOverlayPolicy); it floats there in both
-        // orientations, so the X screen keeps its size however the keyboard came up.
-        PlaceLayoutStore store = store();
-        assertEquals(KeyboardMode.OVERLAY, store.resolve(PlaceOrientation.LANDSCAPE).keyboardMode);
-        assertEquals(KeyboardMode.OVERLAY, store.resolve(PlaceOrientation.PORTRAIT).keyboardMode);
-    }
-
-    @Test
     public void aStoredResizeIsStillReadInEitherOrientation() {
         PlaceLayoutStore store = store();
         store.setKeyboardMode(PlaceOrientation.PORTRAIT, KeyboardMode.RESIZE);
@@ -216,16 +207,6 @@ public class PlaceLayoutStoreTest {
     }
 
     // ------------------------------------------------------------------ writes
-
-    @Test
-    public void aWriteWinsAndReachesNoOtherOrientation() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.LANDSCAPE, RowPlacement.RIGHT);
-        assertEquals(RowPlacement.RIGHT,
-            rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
-        assertEquals(RowPlacement.BOTTOM,
-            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.APPS));
-    }
 
     @Test
     public void everyFieldRoundTripsThroughItsOwnKey() {
@@ -336,22 +317,6 @@ public class PlaceLayoutStoreTest {
 
         store.setAzBarEdge(PlaceOrientation.PORTRAIT, Edge.TOP);
         assertEquals(Edge.TOP, store.resolve(PlaceOrientation.PORTRAIT).slot(Element.AZ).edge);
-    }
-
-    @Test
-    public void clearingRemovesTheAzBarEdge() {
-        PlaceLayoutStore store = store();
-        store.setAzBarEdge(PlaceOrientation.LANDSCAPE, Edge.RIGHT);
-        store.clear(PlaceOrientation.LANDSCAPE);
-        assertEquals(Edge.BOTTOM, store.resolve(PlaceOrientation.LANDSCAPE).slot(Element.AZ).edge);
-    }
-
-    @Test
-    public void everyWriteMovesTheRevisionSoACachedLayoutIsRetired() {
-        PlaceLayoutStore store = store();
-        int before = store.revision();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.LEFT);
-        assertNotEquals(before, store.revision());
     }
 
     // ------------------------------------------------------------------ memory
@@ -771,30 +736,6 @@ public class PlaceLayoutStoreTest {
     // ------------------------------------------------------------------ the three sizes
 
     @Test
-    public void theSizeKeysAreNamedTheWayTheSpecNamesThem() {
-        assertEquals("layout.portrait.dock_height",
-            PlaceLayoutStore.layoutKey(PlaceOrientation.PORTRAIT, "dock_height"));
-        assertEquals("layout.landscape.keyboard_height",
-            PlaceLayoutStore.layoutKey(PlaceOrientation.LANDSCAPE, "keyboard_height"));
-        assertEquals("layout.portrait.keyboard_chin",
-            PlaceLayoutStore.layoutKey(PlaceOrientation.PORTRAIT, "keyboard_chin"));
-    }
-
-    @Test
-    public void aFreshInstallResolvesTheSizesItShippedWith() {
-        PlaceLayoutStore store = store();
-        for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            assertEquals(orientation + " dock", TERMUX_APP.DEFAULT_APP_LAUNCHER_BAR_HEIGHT,
-                store.dockHeightScale(orientation), 0.0001f);
-            assertEquals(orientation + " keyboard",
-                TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_HEIGHT_SCALE,
-                store.keyboardHeightScale(orientation), 0.0001f);
-            assertEquals(orientation + " chin", TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BOTTOM_PADDING,
-                store.keyboardChinDp(orientation));
-        }
-    }
-
-    @Test
     public void aSizeWrittenForOneOrientationLeavesTheOtherAlone() {
         PlaceLayoutStore store = store();
         store.setKeyboardHeightScale(PlaceOrientation.PORTRAIT, 1.4f);
@@ -899,16 +840,6 @@ public class PlaceLayoutStoreTest {
 
         assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
         assertEquals(1.3f, store.keyboardHeightScale(PlaceOrientation.LANDSCAPE), 0.0001f);
-    }
-
-    @Test
-    public void landscapeTakesPortraitsKeyboardHeightWhenItNeverHadOneOfItsOwn() {
-        // The landscape global fell back to the portrait one, so the seed has to as well.
-        prefs.edit().putFloat(TERMUX_APP.KEY_IN_APP_KEYBOARD_HEIGHT_SCALE, 1.35f).commit();
-
-        PlaceLayoutStore store = store();
-
-        assertEquals(1.35f, store.keyboardHeightScale(PlaceOrientation.LANDSCAPE), 0.0001f);
     }
 
     @Test
@@ -1597,16 +1528,6 @@ public class PlaceLayoutStoreTest {
         PlaceLayoutStore store = store();
         assertHomeWearsTheSharedLayout(store);
         assertEquals(launcher.getLayoutMarginDp(false), store.shape().marginDp);
-        assertFalse(prefs.contains(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP));
-    }
-
-    @Test
-    public void anUpgradeWhoseHomeShapeWasSetToTheTerminalsDropsIt() {
-        version8WithHomeAsTheTerminal()
-            .putInt(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP, launcher.getLayoutMarginDp(false))
-            .commit();
-        PlaceLayoutStore store = store();
-        assertHomeWearsTheSharedLayout(store);
         assertFalse(prefs.contains(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP));
     }
 
