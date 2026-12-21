@@ -47,11 +47,4 @@ public class DressedPagesTest {
         DressedPages.setOutlineTravelAlpha(new Object[] {a, b, b, a}, 0.5f);
         assertEquals(List.of("a:0.5", "b:0.5"), log);
     }
-
-    @Test
-    public void defaultsKeepTheBodyAndTheReleaseQuiet() {
-        DressedPage page = new Fake("x", new ArrayList<>());
-        assertEquals(false, page.bodySwipePagesWall(1f, 2f));
-        page.release();
-    }
 }

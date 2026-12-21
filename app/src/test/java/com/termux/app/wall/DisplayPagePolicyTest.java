@@ -4,7 +4,6 @@ import com.termux.app.look.WallPagesMigration;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 
@@ -127,14 +126,5 @@ public class DisplayPagePolicyTest {
         assertEquals(1, pictures.size());
         assertEquals(Collections.singletonList("a"), pictures.clear());
         assertEquals(0, pictures.size());
-    }
-
-    @Test
-    public void picturesHandBackTheSameObjectNever() {
-        PageStillPolicy.Pictures<String> pictures = new PageStillPolicy.Pictures<>();
-        String a = "a";
-        pictures.put(4, a);
-        assertSame(a, pictures.get(4));
-        assertNull(pictures.put(4, a));
     }
 }

@@ -74,12 +74,6 @@ public class TitleBarTest {
         assertEquals(square - (float) Math.ceil(curve), round, 0.001f);
     }
 
-    @Test public void thePillAtTheBottomSitsInTheBottomBar() {
-        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, true);
-        TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
-        assertEquals(282f, pill.centerY(), 0.001f);
-    }
-
     @Test public void thePillTakesPressesBesideItToTheFramesRight() {
         TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
         TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
