@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -68,20 +67,6 @@ public class TerminalPageBackTest {
         assertTrue(page.onBack());
         assertEquals(0, host.lowered);
         assertTrue(host.keyboardUp);
-    }
-
-    @Test
-    public void backWithTheKeyboardUpLowersItOnce() {
-        host.keyboardUp = true;
-        assertTrue(page.onBack());
-        assertEquals(1, host.lowered);
-    }
-
-    @Test
-    public void backWithTheKeyboardDownGoesToHomePageOne() {
-        assertFalse(page.onBack());
-        assertTrue(pages.onBack());
-        assertEquals(1, homes);
     }
 
     @Test

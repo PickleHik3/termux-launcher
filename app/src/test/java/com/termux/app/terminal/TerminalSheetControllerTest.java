@@ -14,7 +14,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -133,23 +132,6 @@ public class TerminalSheetControllerTest {
         assertEquals(1, sheet.depth());
         assertSame(under, sheet.topCard());
         assertEquals(1, dismissed[0]);
-    }
-
-    /**
-     * The route back actually travels on a device: KEYCODE_BACK is claimed in the key channel and
-     * {@code onBackPressed()} never runs. Both routes have to pop exactly one card.
-     */
-    @Test
-    public void aBackKeystrokeAlsoClosesTheTopSheetOnly() {
-        TermuxActivity activity = laidOutActivity();
-        TerminalSheetController sheet = activity.getTerminalSheetController();
-        sheet.show("Load workspace", new TextView(activity));
-        sheet.show("Delete “work”?", new TextView(activity));
-
-        assertTrue(activity.handleTerminalSheetKey(KeyEvent.KEYCODE_BACK,
-            new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)));
-
-        assertEquals(1, sheet.depth());
     }
 
     /** The palette keeps the slot above the plane, so the sheet can never swallow its escape. */

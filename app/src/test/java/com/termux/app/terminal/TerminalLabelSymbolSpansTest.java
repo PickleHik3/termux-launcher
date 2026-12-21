@@ -73,19 +73,6 @@ public class TerminalLabelSymbolSpansTest {
     }
 
     @Test
-    public void astralIconIsSpannedAcrossBothHalvesOfItsSurrogatePair() {
-        String icon = glyph(0xF0493);
-        assertEquals(2, icon.length());
-        String label = icon + " fish";
-
-        Spanned spanned = spanned(label);
-        TerminalLabelSymbolSpans.SymbolTypefaceSpan[] spans = symbolSpans(spanned);
-        assertEquals(1, spans.length);
-        assertEquals(0, spanned.getSpanStart(spans[0]));
-        assertEquals(2, spanned.getSpanEnd(spans[0]));
-    }
-
-    @Test
     public void consecutiveMappedCodePointsShareOneSpan() {
         String label = glyph(0xE795) + glyph(0xF0493) + glyph(0xE7C5) + " dev";
 

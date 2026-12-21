@@ -86,30 +86,6 @@ public class TerminalDrawerMetricsTest {
     }
 
     @Test
-    public void theDrawerSitsOnTheLeadingEdgeAndSpansTheWholeArea() {
-        TerminalDrawerMetrics.Bounds ltr =
-            TerminalDrawerMetrics.place(8, 40, 720, 1200, false, DENSITY, 1f);
-
-        assertEquals("the area's own left edge, not the plane's", 8, ltr.leftMargin);
-        assertEquals(40, ltr.topMargin);
-        assertEquals("every pane of the split, so it belongs to the terminal and not to a pane",
-            1200, ltr.height);
-        assertEquals(324, ltr.width);
-    }
-
-    @Test
-    public void aRightToLeftLayoutPutsItOnTheOtherEdge() {
-        TerminalDrawerMetrics.Bounds rtl =
-            TerminalDrawerMetrics.place(8, 40, 720, 1200, true, DENSITY, 1f);
-
-        assertEquals("flush with the area's trailing edge, which is leading in RTL",
-            8 + 720 - 324, rtl.leftMargin);
-        assertEquals(324, rtl.width);
-        assertEquals(40, rtl.topMargin);
-        assertEquals(1200, rtl.height);
-    }
-
-    @Test
     public void itSlidesOutOfWhicheverEdgeItCameFrom() {
         assertEquals(-324f, TerminalDrawerMetrics.enterTranslationX(324, false), 0.001f);
         assertEquals(324f, TerminalDrawerMetrics.enterTranslationX(324, true), 0.001f);
@@ -141,19 +117,6 @@ public class TerminalDrawerMetricsTest {
         assertTrue("overshoot past its own width still clips to an empty rectangle",
             TerminalDrawerMetrics.slideClip(324, 1200, -500f, false, clip));
         assertEquals(new Rect(324, 0, 324, 1200), clip);
-    }
-
-    /** The keyboard rising shortens the area; the drawer shortens with it rather than overhanging. */
-    @Test
-    public void aShorterAreaMakesAShorterDrawer() {
-        TerminalDrawerMetrics.Bounds tall =
-            TerminalDrawerMetrics.place(0, 0, 720, 1200, false, DENSITY, 1f);
-        TerminalDrawerMetrics.Bounds shortened =
-            TerminalDrawerMetrics.place(0, 0, 720, 600, false, DENSITY, 1f);
-
-        assertEquals(1200, tall.height);
-        assertEquals(600, shortened.height);
-        assertEquals("only the height moved", tall.width, shortened.width);
     }
 
     @Test

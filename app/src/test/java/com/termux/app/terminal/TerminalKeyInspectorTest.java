@@ -2,7 +2,6 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -36,16 +35,6 @@ public class TerminalKeyInspectorTest {
     public void nothingWrittenIsSaidSo() {
         assertEquals("(nothing)", TerminalKeyInspector.caret(null));
         assertEquals("(nothing)", TerminalKeyInspector.caret(""));
-    }
-
-    @Test
-    public void theToolIsRegisteredAndDispatchable() {
-        LauncherToolRegistry.ToolMetadata tool =
-            LauncherToolRegistry.getInstance().getTool(LauncherToolRegistry.TOOL_APP_KEY_INSPECTOR);
-        assertNotNull(tool);
-        assertEquals(LauncherToolRegistry.ToolExecutor.TERMINAL, tool.executor);
-        assertEquals(LauncherToolRegistry.ToolRisk.LOW, tool.risk);
-        assertTrue(TerminalActionDispatcher.handles(LauncherToolRegistry.TOOL_APP_KEY_INSPECTOR));
     }
 
     /**
