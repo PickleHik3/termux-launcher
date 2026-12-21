@@ -14,11 +14,11 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- Shader wallpapers rest between wakes, so they barely use battery
-- New built-in shader wallpapers, with Speed, Intensity and Colours
+- Shader wallpapers play when you use the phone and rest otherwise, so they barely use battery; new built-ins come with Speed and Intensity sliders
 - Choose what stands in front of a depth photo, and put any widget behind it
 - Set how big the Dock's app icons are and how far apart they stand
-- Put any Dock action on a keyboard key
+- Put Dock actions on keyboard keys
+- The app is called Trmx Launcher everywhere, and Minimal mode and the Depth, Fade and Stack page transitions are gone
 - Performance and bug fixes
 
 ## New in this drop

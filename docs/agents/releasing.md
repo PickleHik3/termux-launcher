@@ -64,7 +64,8 @@ is the one on `main`, `nix-edition` and `io-vaj-package`, or the latest tag; nev
    raise it to 2 with that drop.
 3. Per edition (see `Release v1.0.1 (merge dev into io-vaj-package)` then `release: vaj-v1.0.1`):
    merge `dev`; set `versionName` to the plain `X.Y.Z` in a `release:` commit; push; tag;
-   `gh release create <tag> --draft --notes-file <file>` (never `--prerelease` on a stable);
+   `gh release create <tag> --draft --notes-file <file>` (never `--prerelease` on a stable); the
+   notes open with their own `## Highlights` (see "Release notes"), not the last drop's;
    dispatch `attach_debug_apks_to_release.yml` with the tag.
 4. **Publish only when all three APK runs have finished**, in the order `nix-vX.Y.Z`, `vaj-vX.Y.Z`,
    then `vX.Y.Z`, a few seconds apart: `gh release edit <tag> --draft=false`, with `--latest=false`
@@ -210,7 +211,8 @@ encodes; keep them if it changes.
   with no uninstall and the companions pair with both.
 - **Notes are rolling**: `project-docs/prerelease-notes.md`, kept on `pre` (and on `dev` after a
   promotion), in the release-notes voice, listing everything the channel carries beyond the latest
-  stable: `## Highlights` first (see "Release notes"), then `## New in this drop` (only what this drop adds over the previous one, checked against
+  stable: `## Highlights` first (see "Release notes"), then `## New in this drop` (only what this
+  drop adds over the previous one, checked against
   `git log v<previous drop>..pre`, replaced whole each drop), then `## Experimental` (each line ending
   in its status comment), then a closing `## Editions` list of what is exclusive to Nix or VAJ. The
   whole file is every drop's release body (guidance sits in HTML comments, which GitHub does not
@@ -254,8 +256,10 @@ the notes voice. Start from them, then read the range for what carries none:
 five short lines on what users will notice, in plain words ("Resizable app icons in the app bar"),
 then `- Performance and bug fixes` when the release has changes or fixes. The list is the whole
 Discord post (`announce_release_discord.yml` posts it with the download links, nothing else), and it
-heads the GitHub release too. Write it with the notes; `cut-prerelease.sh` refuses a drop without
-one or with more than five.
+heads the GitHub release too. A drop's list covers that drop; a stable's covers the whole release
+since the last stable, written afresh (nothing checks a stable's, so read it before the cut). Write
+it with the notes; `cut-prerelease.sh` refuses a drop without one, with more than five, or with the
+previous drop's list unchanged.
 
 **Fact-check before the cut.** Every line is a claim about the build, and lines written from commit
 subjects are often wrong. Give the notes branch to the `code-reviewer` with one job: hold each line
