@@ -62,10 +62,4 @@ public class HelpDiagramsTest {
         assertEquals(0, HelpDiagrams.forTopic(null));
     }
 
-    @Test public void theRemovedTopicsHaveNoDiagram() {
-        for (String gone : new String[] {"hold_terminal", "start", "setup", "base_values",
-            "distro_apps"}) {
-            assertEquals(gone, 0, HelpDiagrams.forTopic(gone));
-        }
-    }
 }

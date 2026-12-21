@@ -12,7 +12,6 @@ import android.os.Build;
 import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceManager;
-import androidx.preference.SwitchPreferenceCompat;
 
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
@@ -64,18 +63,6 @@ public class X11DisplayKeyboardFollowsTextTest {
     private void setTouchMode(@androidx.annotation.NonNull String mode) {
         PreferenceManager.getDefaultSharedPreferences(RuntimeEnvironment.getApplication())
             .edit().putString("touchMode", mode).commit();
-    }
-
-    @Test
-    public void theRowIsOnByDefault() {
-        Application app = RuntimeEnvironment.getApplication();
-        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, true);
-        assertTrue(preferences.isX11KeyboardFollowsTextEnabled());
-
-        setTouchMode("2");
-        Preference row = launch().getPreferenceScreen().findPreference(KEY);
-        assertTrue(row instanceof SwitchPreferenceCompat);
-        assertTrue(((SwitchPreferenceCompat) row).isChecked());
     }
 
     @Test

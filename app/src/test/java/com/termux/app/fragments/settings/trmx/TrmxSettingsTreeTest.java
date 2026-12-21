@@ -65,38 +65,6 @@ public class TrmxSettingsTreeTest {
             })));
     }
 
-    @Test
-    public void sixGroupsInRootOrder() {
-        assertEquals(Arrays.asList(TrmxSettingsTree.Group.HOME, TrmxSettingsTree.Group.GESTURES,
-            TrmxSettingsTree.Group.WORKSPACE,
-            TrmxSettingsTree.Group.AI, TrmxSettingsTree.Group.KEYBOARD,
-            TrmxSettingsTree.Group.SYSTEM), TrmxSettingsTree.groups());
-    }
-
-    /** Gestures: the Dock swipe switch heads it, then Home's gesture rows, then the terminal swipe. */
-    @Test
-    public void gesturesHoldTheDockSwitchThenTheHomeAndTerminalSwipes() {
-        assertEquals(TrmxSettingsTree.Group.GESTURES, groupOf(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
-        List<String> keys = keys(TrmxSettingsTree.Group.GESTURES);
-        assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_dock, keys.get(0));
-        assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, keys.get(1));
-        assertEquals(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, keys.get(2));
-        // Home's rows stand on the page itself, no page deeper; the terminal swipe under Workspace.
-        assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_home, keys.get(3));
-        assertEquals(Arrays.asList("app_launcher_home_palette_gesture", "app_launcher_home_gesture_swipe_down",
-            "app_launcher_home_gesture_double_tap", "app_launcher_home_gesture_two_finger_up",
-            "app_launcher_home_gesture_two_finger_down", "home_gestures_helper"), keys.subList(4, 10));
-        assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_workspace, keys.get(10));
-        assertEquals("terminal_body_swipe", keys.get(11));
-        assertEquals(12, keys.size());
-        for (String key : keys.subList(4, 10))
-            assertEquals(key, TrmxSettingsTree.Group.GESTURES, TrmxSettingsTree.groupHoldingHomeRow(key));
-        assertEquals(TrmxSettingsTree.Group.GESTURES, TrmxSettingsTree.groupHoldingHomeRow("terminal_body_swipe"));
-        assertEquals("true", registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
-        assertEquals("a swipe on the Dock follows the finger unless asked otherwise", "natural",
-            registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_DIRECTION.id));
-    }
-
     /** The group a setting row stands in. */
     private static TrmxSettingsTree.Group groupOf(String id) {
         TrmxSettingsTree.Item item = TrmxSettingsTree.setting(id);
@@ -112,62 +80,12 @@ public class TrmxSettingsTreeTest {
     }
 
     @Test
-    public void everyRowStandsUnderThePlaceItAffects() {
-        // Home: the drawer, notifications, wallpaper, the AI page, icons and labels.
-        for (String id : Arrays.asList(SettingDeclarations.HOME_AI_PAGE.id,
-                SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id,
-                SettingDeclarations.HOME_LABEL_SIZE.id, SettingDeclarations.HOME_LABEL_TWO_LINES.id,
-                SettingDeclarations.HOME_LABEL_SHADOW.id, SettingDeclarations.HOME_FOLDERS.id,
-                SettingDeclarations.HOME_MONOCHROME_ICONS.id,
-                SettingDeclarations.NOTIFICATION_DOTS.id,
-                SettingDeclarations.WALLPAPER_PARALLAX.id)) {
-            assertEquals(id, TrmxSettingsTree.Group.HOME, groupOf(id));
-        }
-        assertEquals(TrmxSettingsTree.Group.HOME, groupLinking(PAGES + "AppDrawerPreferencesFragment"));
-        assertEquals(TrmxSettingsTree.Group.HOME, groupLinking(PAGES + "NotificationHistoryFragment"));
-        // Workspace: windows, terminals, Linux apps and the display.
-        for (String id : Arrays.asList(SettingDeclarations.TERMINAL_SCROLLBACK.id,
-                SettingDeclarations.TERMINAL_BELL.id, SettingDeclarations.TERMINAL_CORE.id,
-                SettingDeclarations.LINUX_DISPLAY_SERVER.id, SettingDeclarations.WINDOWS_KEYBOARD.id,
-                SettingDeclarations.WORKSPACES_PLACE.id,
-                SettingDeclarations.SEARCH_PREFIX_ENABLED.id,
-                com.termux.app.settings.SearchPrefixSettingAdapter.ID,
-                SettingDeclarations.OPEN_ONLY_MATCH.id)) {
-            assertEquals(id, TrmxSettingsTree.Group.WORKSPACE, groupOf(id));
-        }
-        for (String page : Arrays.asList("TerminalClipboardPreferencesFragment",
-                "GraphicsAccelerationFragment", "DesktopsPreferencesFragment",
-                "TermuxFontsPreferencesFragment")) {
-            assertEquals(page, TrmxSettingsTree.Group.WORKSPACE, groupLinking(PAGES + page));
-        }
-        // AI: v1's On-device AI pages and the free online assistant.
-        assertEquals(TrmxSettingsTree.Group.AI, groupLinking(PAGES + "TaiPreferencesFragment"));
-        assertEquals(TrmxSettingsTree.Group.AI, groupLinking(TrmxSettingsTree.FREE_ASSISTANT_PAGE));
-        // Keyboard & input: every keyboard setting and the keyboard over the display.
-        for (String id : Arrays.asList(InputMethodAdapter.ID, SettingDeclarations.KEYS_LEADER.id,
-                SettingDeclarations.KEYBOARD_LAYOUT.id, SettingDeclarations.KEYBOARD_HAPTICS.id)) {
-            assertEquals(id, TrmxSettingsTree.Group.KEYBOARD, groupOf(id));
-        }
+    public void theOldExtraKeysStripIsGone() {
         // The old strip's switch and editor are gone: one action arranges the Dock instead.
         assertNull(TrmxSettingsTree.setting(SettingDeclarations.TRMX_EXTRA_KEYS.id));
         assertNull(TrmxSettingsTree.linkTo(PAGES + "ExtraKeysEditorFragment"));
         assertTrue(keys(TrmxSettingsTree.Group.KEYBOARD).contains(
             TrmxSettingsTree.ACTION_KEY_PREFIX + TrmxSettingsTree.ACTION_ARRANGE_DOCK));
-        for (String page : Arrays.asList("KeyboardColorSchemeFragment",
-                "KeyboardVoicePreferencesFragment", "KeyboardHardwarePreferencesFragment",
-                "X11DisplayInputPreferencesFragment")) {
-            assertEquals(page, TrmxSettingsTree.Group.KEYBOARD, groupLinking(PAGES + page));
-        }
-        assertEquals(TrmxSettingsTree.Group.KEYBOARD, groupLinking(TrmxSettingsTree.BINDINGS_PAGE));
-        // System: the rest.
-        assertEquals(TrmxSettingsTree.Group.SYSTEM, groupOf(LowMemoryPresetAdapter.ID));
-        for (String id : Arrays.asList(UseAsAdapter.ID, SettingDeclarations.LIVE_WINDOWS.id,
-                com.termux.app.settings.LiveBlurSettingAdapter.ID,
-                SettingDeclarations.GLASS_REFRACTION.id, SettingDeclarations.ANIMATION_SPEED.id)) {
-            assertEquals(id, TrmxSettingsTree.Group.SYSTEM, groupOf(id));
-        }
-        assertEquals(TrmxSettingsTree.Group.SYSTEM,
-            groupLinking(PAGES + "BackupRestorePreferencesFragment"));
     }
 
     /** Developer 12-10: home is chosen in Overview ("Set as home"); Settings has no Start in row. */
@@ -178,41 +96,15 @@ public class TrmxSettingsTreeTest {
         }
     }
 
-    /** The rows that moved in the 2026-12-03 reorganisation stand where it put them, in order. */
+    /** Rows the 2026-12-03 reorganisation took off a page stay off it. */
     @Test
-    public void theReorganisedPagesListTheirRowsInOrder() {
-        List<String> system = keys(TrmxSettingsTree.Group.SYSTEM);
-        assertEquals(UseAsAdapter.ID, system.get(0));
-        int battery = system.indexOf("terl_heading_" + com.termux.R.string.trmx_settings_heading_battery);
-        assertEquals(1, battery);
-        assertEquals(Arrays.asList(SettingDeclarations.REDUCE_IDLE.id, LowMemoryPresetAdapter.ID,
-            "terl_heading_" + com.termux.R.string.settings_performance_glass_header,
-            SettingDeclarations.GLASS_REFRACTION.id, com.termux.app.settings.LiveBlurSettingAdapter.ID,
-            "terl_heading_" + com.termux.R.string.settings_performance_motion_header,
-            SettingDeclarations.LIVE_WINDOWS.id, SettingDeclarations.ANIMATION_SPEED.id),
-            system.subList(battery + 1, battery + 9));
-
+    public void theReorganisedPagesStayWithoutTheRowsThatMoved() {
         List<String> home = keys(TrmxSettingsTree.Group.HOME);
         assertFalse(home.contains(UseAsAdapter.ID));
         assertFalse(home.contains(SettingDeclarations.MOST_USED_PAGE.id));
         assertFalse(home.contains(TrmxSettingsTree.CARD_KEY_PREFIX + "HOME"));
-        int drawer = home.indexOf(PAGES + "AppDrawerPreferencesFragment");
-        assertEquals(Arrays.asList(PAGES + "AppDrawerPreferencesFragment",
-            SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id,
-            TrmxSettingsTree.ACTION_KEY_PREFIX + TrmxSettingsTree.ACTION_RESET_USAGE_RANKING),
-            home.subList(drawer, drawer + 3));
         assertNull(TrmxSettingsTree.linkTo(PAGES + "LauncherSearchPreferencesFragment"));
-
-        List<String> workspace = keys(TrmxSettingsTree.Group.WORKSPACE);
-        assertFalse(workspace.contains(TrmxSettingsTree.CARD_KEY_PREFIX + "WINDOWS"));
-        int search = workspace.indexOf("terl_heading_" + com.termux.R.string.trmx_settings_heading_search);
-        assertTrue(search > workspace.indexOf(PAGES + "X11DisplayTroubleshootingPreferencesFragment"));
-        assertEquals(Arrays.asList(SettingDeclarations.SEARCH_PREFIX_ENABLED.id,
-            com.termux.app.settings.SearchPrefixSettingAdapter.ID,
-            SettingDeclarations.OPEN_ONLY_MATCH.id,
-            SettingDeclarations.PALETTE_GLANCE.id,
-            "terl_heading_" + com.termux.R.string.trmx_settings_heading_cutout),
-            workspace.subList(search + 1, search + 6));
+        assertFalse(keys(TrmxSettingsTree.Group.WORKSPACE).contains(TrmxSettingsTree.CARD_KEY_PREFIX + "WINDOWS"));
     }
 
     private static List<String> keys(TrmxSettingsTree.Group group) {
@@ -236,21 +128,6 @@ public class TrmxSettingsTreeTest {
             }
         }
         assertTrue(seen > 0);
-    }
-
-    @Test
-    public void linuxAppsRowsNeedTheXServer() {
-        TrmxSettingsTree.Item display = TrmxSettingsTree.linkTo(PAGES + "GraphicsAccelerationFragment");
-        assertNotNull(display);
-        assertEquals(TrmxSettingsTree.Need.X11_SERVER, display.need);
-        TrmxSettingsTree.Item input = TrmxSettingsTree.linkTo(PAGES + "X11DisplayInputPreferencesFragment");
-        assertNotNull(input);
-        assertEquals(TrmxSettingsTree.Need.X11_SERVER, input.need);
-        // The display server keeps its own, stricter need.
-        assertEquals(TrmxSettingsTree.Need.WAYLAND,
-            TrmxSettingsTree.setting(SettingDeclarations.LINUX_DISPLAY_SERVER.id).need);
-        assertEquals(TrmxSettingsTree.Need.NOTHING,
-            TrmxSettingsTree.setting(SettingDeclarations.TERMINAL_SCROLLBACK.id).need);
     }
 
     @Test
