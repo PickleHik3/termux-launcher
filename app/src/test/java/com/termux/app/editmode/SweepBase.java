@@ -106,6 +106,26 @@ public abstract class SweepBase {
         sSwept = new HashSet<>(SWEPT.keySet());
     }
 
+    /**
+     * The rigs whose screens are still open, oldest first. A sweep makes a fresh rig for each step and
+     * uses at most two at once, so only the newest {@link #KEPT_OPEN} stay open: each open screen holds
+     * its whole window and theme tables, and a sweep left a hundred open in one test (CI ran out of
+     * memory, 2026-12-20).
+     */
+    private static final java.util.ArrayDeque<Rig> OPEN = new java.util.ArrayDeque<>();
+    private static final int KEPT_OPEN = 3;
+
+    static void keepOpen(@NonNull Rig rig) {
+        OPEN.addLast(rig);
+        while (OPEN.size() > KEPT_OPEN) OPEN.removeFirst().close();
+    }
+
+    /** Every screen the test opened is closed when it ends. */
+    @org.junit.After
+    public void closeRigs() {
+        while (!OPEN.isEmpty()) OPEN.removeFirst().close();
+    }
+
     @AfterClass
     public static void writeTable() throws Exception {
         Map<String, Integer> swept = new LinkedHashMap<>();
@@ -193,9 +213,19 @@ public abstract class SweepBase {
         /** Edit mode; a new one after {@link #rebuild}, as the rebuilt window makes its own. */
         public EditModeController controller;
 
+        /** Closes the rig's screen, as leaving the app would: its window detaches. */
+        void close() {
+            screen.pause().stop().destroy();
+        }
+
+        /** The rig's screen, closed once newer rigs replace it ({@link #keepOpen}). */
+        private final org.robolectric.android.controller.ActivityController<Activity> screen;
+
         public Rig(int front) {
             this.front = front;
-            activity = Robolectric.buildActivity(Activity.class).setup().get();
+            screen = Robolectric.buildActivity(Activity.class).setup();
+            activity = screen.get();
+            keepOpen(this);
             activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
             layer = new FrameLayout(activity);
             activity.setContentView(layer);
