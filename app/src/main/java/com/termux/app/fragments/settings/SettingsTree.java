@@ -433,6 +433,7 @@ public final class SettingsTree {
             case "StatusBarPreferencesFragment":
                 return key.equals("status_bar_notifications_link") ? "NotificationsPreferencesFragment" : null;
             case "X11DisplayPreferencesFragment":
+            case "X11DisplayLinuxAppsPreferencesFragment":
                 switch (key) {
                     case "touchMode": case "x11_android_keyboard": case "x11_keyboard_follows_text":
                     case "clipboardEnable": case "x11_paste_shortcut":
@@ -441,6 +442,8 @@ public final class SettingsTree {
                     case "displayResolutionCustom": case "displayFilteringMode": case "x11_display_dpi":
                         return "X11DisplayResolutionPreferencesFragment";
                     case "x11_display_autostart": case "x11_display_command": case "x11_set_display_env":
+                    case "x11_start_with": case "x11_start_with_command":
+                    case "x11_window_manager": case "x11_window_manager_hint":
                         return "X11DisplayStartupPreferencesFragment";
                     case "x11_legacy_drawing": case "x11_force_bgra":
                         return "X11DisplayTroubleshootingPreferencesFragment";

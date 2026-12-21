@@ -117,6 +117,18 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     /**
+     * Settings' one Linux apps page: Workspace, at its Linux apps section. The Display's own
+     * settings button opens it.
+     */
+    @NonNull
+    public static Intent linuxAppsIntent(@NonNull Context context) {
+        return createFragmentIntent(context,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.Workspace.class,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.Group.WORKSPACE.titleRes, null,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.linuxAppsHeadingKey());
+    }
+
+    /**
      * Opens the app drawer's settings from anywhere: the drawer's own nudge, Home and the Assistant
      * page all run this one action. A Context that is not an Activity needs a new task.
      */

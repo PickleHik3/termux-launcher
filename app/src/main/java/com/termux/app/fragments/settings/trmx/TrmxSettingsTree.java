@@ -159,6 +159,15 @@ public final class TrmxSettingsTree {
 
     /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
     @Nullable
+    /**
+     * The key of Workspace's Linux apps heading: where the Display's own settings button lands,
+     * Linux apps having one page in Settings.
+     */
+    @NonNull
+    public static String linuxAppsHeadingKey() {
+        return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
+    }
+
     public static String hostedPage(@NonNull Group group) {
         return null;
     }
@@ -331,7 +340,7 @@ public final class TrmxSettingsTree {
             R.string.trmx_settings_linux_apps_summary);
         link(PAGES + "X11DisplayResolutionPreferencesFragment", 0);
         link(PAGES + "GraphicsAccelerationFragment", R.string.trmx_settings_graphics_summary);
-        link(PAGES + "X11DisplayStartupPreferencesFragment", 0);
+        link(PAGES + "X11DisplayStartupPreferencesFragment", R.string.settings_x11_sub_startup_summary);
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
         link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
         heading(R.string.trmx_settings_heading_search);

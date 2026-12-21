@@ -150,8 +150,8 @@ edition that package can't be installed beside the launcher's, and isn't needed.
     up** and **Share the clipboard**.
   - **Resolution and scaling**: **Resolution**, **Scale**, **Fixed size** or **Custom size**,
     **Scaling** (filtering) and **Display density**.
-  - **Startup**: **Start with the launcher**, **Start command**, and **Connect new shells**
-    (`DISPLAY` set in every new shell while a display runs).
+  - **Startup**: **Start with the launcher**, **Start command**, **Connect new shells**
+    (`DISPLAY` set in every new shell while a display runs), **Window manager** and **Start with**.
   - **Fixes**: **Compatibility drawing** and **Swap colour channels**.
 
 - **Preferences from a shell.** `termux-x11-preference list` shows every setting;

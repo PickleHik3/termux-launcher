@@ -30241,9 +30241,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void openDisplaySettings() {
                 ActivityUtils.startActivity(TermuxActivity.this,
-                    com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
-                        com.termux.app.fragments.settings.termux.X11DisplayPreferencesFragment.class,
-                        R.string.settings_terminal_sub_linux_apps_title));
+                    com.termux.app.activities.SettingsActivity.linuxAppsIntent(TermuxActivity.this));
             }
             @Override public boolean consumeLauncherKey(@NonNull KeyEvent event) {
                 return consumeDisplayWindowKey(event);
@@ -36724,9 +36722,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                     ? com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
                                         com.termux.app.fragments.settings.termux.X11AppsPreferencesFragment.class,
                                         R.string.settings_x11_apps_title, app, null)
-                                    : com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
-                                        com.termux.app.fragments.settings.termux.X11DisplayPreferencesFragment.class,
-                                        R.string.settings_terminal_sub_linux_apps_title));
+                                    : com.termux.app.activities.SettingsActivity.linuxAppsIntent(TermuxActivity.this));
                             }
                         });
                 }
