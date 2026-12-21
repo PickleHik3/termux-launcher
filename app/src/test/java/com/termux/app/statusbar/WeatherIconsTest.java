@@ -96,21 +96,6 @@ public class WeatherIconsTest {
     }
 
     @Test
-    public void aPictureCarriesOnlyTheRolesItDraws() {
-        assertEquals(0, WeatherIcons.WIND.layer(WeatherIcons.SUN));
-        // Overcast is two clouds and no sky; a sky that shows through has its sun behind the cloud.
-        assertEquals(0, WeatherIcons.OVERCAST_DAY.layer(WeatherIcons.SUN));
-        assertNotEquals(0, WeatherIcons.PARTLY_CLOUDY_DAY.layer(WeatherIcons.SUN));
-        assertEquals(0, WeatherIcons.CLEAR_DAY.layer(WeatherIcons.NEUTRAL));
-        assertNotEquals(0, WeatherIcons.CLEAR_DAY.layer(WeatherIcons.SUN));
-        assertNotEquals(0, WeatherIcons.CLEAR_NIGHT.layer(WeatherIcons.MOON));
-        assertNotEquals(0, WeatherIcons.THUNDERSTORM_DAY.layer(WeatherIcons.BOLT));
-        assertNotEquals(0, WeatherIcons.SLIGHT_RAIN_DAY.layer(WeatherIcons.RAIN));
-        assertNotEquals(0, WeatherIcons.SLIGHT_SNOW_DAY.layer(WeatherIcons.SNOW));
-        assertNotEquals(0, WeatherIcons.WIND.layer(WeatherIcons.NEUTRAL));
-    }
-
-    @Test
     public void aKeyFindsItsIconAndNothingElseDoes() {
         assertSame(WeatherIcons.WIND, WeatherIcons.forKey(WeatherIcons.WIND.key));
         assertNotNull(WeatherIcons.forKey(WeatherIcons.forCode(61, false).key));

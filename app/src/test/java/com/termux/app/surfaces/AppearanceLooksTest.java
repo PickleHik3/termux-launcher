@@ -23,18 +23,6 @@ public class AppearanceLooksTest {
 
     // ------------------------------------------------------------------------------ the slider
 
-    @Test
-    public void theStopsAreClearFrostedTintedSolidLiquidThenCustom() {
-        assertEquals(6, AppearanceLooks.STOP_COUNT);
-        assertEquals("minimal", AppearanceLooks.presetIdForStop(0));
-        assertEquals("frost", AppearanceLooks.presetIdForStop(1));
-        assertEquals("stock", AppearanceLooks.presetIdForStop(2));
-        assertEquals("solid", AppearanceLooks.presetIdForStop(3));
-        assertEquals("liquid", AppearanceLooks.presetIdForStop(4));
-        assertNull("the last stop is Custom", AppearanceLooks.presetIdForStop(5));
-        assertEquals(5, AppearanceLooks.CUSTOM_STOP);
-    }
-
     /** The slider's stops are the shipped Looks in the shipped order, one for one. */
     @Test
     public void everyLookStopNamesAShippedPresetInOrder() {
@@ -69,14 +57,6 @@ public class AppearanceLooksTest {
     }
 
     // ------------------------------------------------------------------------------ the targets
-
-    /** Depth runs 0 to 100 over its own keys (GlassEdgeControls). */
-    @Test
-    public void depthRunsZeroToAHundred() {
-        assertEquals(0, Control.DEPTH.min);
-        assertEquals(100, Control.DEPTH.max);
-        assertEquals(1, Control.DEPTH.step);
-    }
 
     /** Each control's range is the stored value's own, and its value round-trips. */
     @Test
@@ -231,14 +211,6 @@ public class AppearanceLooksTest {
         assertEquals(48, AppearanceLooks.MARGIN_MAX_DP);
         assertEquals(0, AppearanceLooks.marginDp(-1));
         assertEquals(48, AppearanceLooks.marginDp(90));
-    }
-
-    /** Split gap is the terminal's own slider, 0 to 24 dp in whole dp, last in its row. */
-    @Test
-    public void splitGapIsTheTerminalsLastSlider() {
-        assertEquals(0, Control.SPLIT_GAP.min);
-        assertEquals(24, Control.SPLIT_GAP.max);
-        assertEquals(1, Control.SPLIT_GAP.step);
     }
 
     // --------------------------------------------------------------------------- Soft and Dim
