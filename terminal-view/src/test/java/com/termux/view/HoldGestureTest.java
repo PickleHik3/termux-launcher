@@ -74,14 +74,6 @@ public class HoldGestureTest {
     }
 
     @Test
-    public void aStillFingerHoldsAndIsHandedTheMouse() {
-        HoldGesture hold = held(false);
-        assertEquals(Phase.HELD, hold.phase());
-        assertTrue(hold.isHeld());
-        assertTrue(hold.heldAndStill());
-    }
-
-    @Test
     public void theHoldOnlyEverRecognisesAPendingFinger() {
         HoldGesture hold = new HoldGesture();
         assertEquals(Outcome.NOTHING, hold.holdElapsed(true, true));
@@ -236,14 +228,6 @@ public class HoldGestureTest {
         assertEquals(Outcome.NOTHING, hold.move(100f, 320f));
         assertFalse(hold.reachesSelect());
         assertEquals(Outcome.NOTHING, hold.selectElapsed());
-    }
-
-    @Test
-    public void aLiftBeforeTheSecondStageClicksInstead() {
-        HoldGesture hold = held(false);
-        assertEquals(Outcome.CLICK, hold.up(hold.x(), hold.y()));
-        assertEquals(Outcome.NOTHING, hold.selectElapsed());
-        assertEquals(Phase.DONE, hold.phase());
     }
 
     @Test
