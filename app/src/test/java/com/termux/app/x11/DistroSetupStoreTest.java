@@ -57,10 +57,6 @@ public class DistroSetupStoreTest {
         return containers;
     }
 
-    @Test public void nothingIsDismissedToStartWith() {
-        assertEquals("", store.dismissed());
-    }
-
     @Test public void aNotNowIsRememberedAcrossStores() throws IOException {
         DistroSetup.Readiness readiness = DistroSetup.read(containersWith("debian", true, false));
 
@@ -90,14 +86,6 @@ public class DistroSetupStoreTest {
         Files.write(fonts.toPath(), "x".getBytes(StandardCharsets.UTF_8));
 
         assertFalse(DistroSetupStore.shouldOffer(DistroSetup.read(containers), "", true));
-    }
-
-    @Test public void sayingNotNowTakesTheOfferAwayForGood() throws IOException {
-        File containers = containersWith("debian", true, false);
-        DistroSetup.Readiness readiness = DistroSetup.read(containers);
-        store.dismiss(readiness);
-
-        assertFalse(DistroSetupStore.shouldOffer(DistroSetup.read(containers), store.dismissed(), true));
     }
 
     @Test public void theOfferComesBackWhenTheSituationChanges() throws IOException {

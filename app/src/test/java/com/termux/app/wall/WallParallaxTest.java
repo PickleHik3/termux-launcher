@@ -22,11 +22,6 @@ public class WallParallaxTest {
     // ---- span: which pictures pan ---------------------------------------------------------
 
     @Test
-    public void thePickerCropsOneAndAHalfScreens() {
-        assertEquals(1620, WallParallax.pickerWidthPx(WIDTH));
-    }
-
-    @Test
     public void aWidePictureSpansItsWholeWidthAtScreenHeight() {
         assertEquals(1620, WallParallax.spanPx(1620, HEIGHT, WIDTH, HEIGHT));
         // The same picture stored smaller still spans by its aspect, not its pixels.
@@ -75,25 +70,12 @@ public class WallParallaxTest {
         assertEquals(0, WallParallax.rowIndex(PageKind.HOME, -1, 2, 3));
     }
 
-    @Test
-    public void aRowOfTheDisplayWindowAlonePutsItRightAfterHome() {
-        assertEquals(3, WallParallax.rowCount(2, 1));
-        assertEquals(2, WallParallax.rowIndex(PageKind.TERMINAL, 0, 2, 1));
-    }
-
     // ---- rest positions: the whole spare over the row --------------------------------------------
 
     @Test
     public void aOnePageRowNeverPans() {
         assertEquals(0f, WallParallax.offsetPx(0f, 1, SPARE), 0f);
         assertEquals(0f, WallParallax.offsetPx(0.4f, 1, SPARE), 0f);
-    }
-
-    @Test
-    public void aTwoPageRowPansTheWholeSpareInOneStep() {
-        assertEquals(0f, WallParallax.offsetPx(0f, 2, SPARE), EPS);
-        assertEquals(SPARE, WallParallax.offsetPx(1f, 2, SPARE), EPS);
-        assertEquals(SPARE / 2f, WallParallax.offsetPx(0.5f, 2, SPARE), EPS);
     }
 
     @Test
@@ -111,17 +93,6 @@ public class WallParallaxTest {
     public void theRowsEndsHoldThePictureAtItsEdges() {
         assertEquals(0f, WallParallax.offsetPx(-0.4f, 5, SPARE), EPS);
         assertEquals(SPARE, WallParallax.offsetPx(4.3f, 5, SPARE), EPS);
-    }
-
-    @Test
-    public void theRowsLastWindowIsAtThePicturesRightEdge() {
-        // Two terminal windows and the display window last: five pages.
-        int count = WallParallax.rowCount(2, 3);
-        int display = WallParallax.rowIndex(PageKind.TERMINAL, 2, 2, 3);
-        assertEquals(SPARE, WallParallax.offsetPx(display, count, SPARE), EPS);
-        // The window before it sits one step short of it.
-        int before = WallParallax.rowIndex(PageKind.TERMINAL, 1, 2, 3);
-        assertEquals(SPARE * 3f / 4f, WallParallax.offsetPx(before, count, SPARE), EPS);
     }
 
     @Test

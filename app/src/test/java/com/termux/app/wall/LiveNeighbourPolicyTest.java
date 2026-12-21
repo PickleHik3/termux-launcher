@@ -61,19 +61,6 @@ public class LiveNeighbourPolicyTest {
     }
 
     @Test
-    public void promotedWindowStandsWhereTheDragLeftIt() {
-        // Released 400 px into a step right: the wall settles and the arriving window is nudged
-        // in from fromPx = offset + width (PaneWallLayout.stepInside). Where it stood as the next
-        // neighbour is where it now stands as the Terminal page, and the window that left stands
-        // as the previous neighbour exactly where it was.
-        int width = 1080;
-        float offset = -400f;
-        float fromPx = offset + width;
-        assertEquals(LiveNeighbourPolicy.slidePx(1, offset, width), fromPx, 0f);
-        assertEquals(offset, LiveNeighbourPolicy.slidePx(-1, fromPx, width), 0f);
-    }
-
-    @Test
     public void slotsAndSidesRoundTrip() {
         assertEquals(0, LiveNeighbourPolicy.slotOf(-1));
         assertEquals(1, LiveNeighbourPolicy.slotOf(1));

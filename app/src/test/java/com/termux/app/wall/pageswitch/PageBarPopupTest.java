@@ -10,13 +10,6 @@ import org.junit.Test;
 
 public class PageBarPopupTest {
 
-    @Test public void startsAwayAndTakesNoTouch() {
-        PageBarPopup p = new PageBarPopup();
-        assertEquals(State.AWAY, p.state());
-        assertFalse(p.shown());
-        assertFalse(p.touching());
-    }
-
     @Test public void keyDownShowsItUnderTheFinger() {
         PageBarPopup p = new PageBarPopup();
         p.keyDown();

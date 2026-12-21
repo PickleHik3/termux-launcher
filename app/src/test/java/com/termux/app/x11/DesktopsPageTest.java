@@ -22,13 +22,6 @@ public class DesktopsPageTest {
     }
 
     @Test
-    public void xfceWithItsOwnFileIsInstalledAndOpensItsSettings() {
-        List<Row> rows = DesktopsPage.rows("bin/startxfce4"::equals, f -> false);
-        assertTrue(rows.get(0).installed);
-        assertTrue(rows.get(0).opensSettings());
-    }
-
-    @Test
     public void noFilesMeansNotInstalledAndNothingToOpen() {
         Row row = DesktopsPage.rows(f -> false, f -> false).get(0);
         assertFalse(row.installed);

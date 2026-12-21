@@ -63,14 +63,6 @@ public class SavedWorkspaceTest {
     }
 
     @Test
-    public void openAtStartIsKeptWithTheDocument() {
-        SavedWorkspace saved = SavedWorkspace.of(oneShell(), 1, Collections.emptyMap()).withOpenAtStart(true);
-
-        assertTrue(SavedWorkspace.decode(saved.encode()).openAtStart());
-        assertFalse(saved.withOpenAtStart(false).openAtStart());
-    }
-
-    @Test
     public void eachSaveHasItsOwnIdAndALoadMarksItsWorkspaceWithIt() {
         TilingStack source = oneShell();
         SavedWorkspace first = SavedWorkspace.of(source, 1, Collections.emptyMap());

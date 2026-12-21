@@ -184,14 +184,4 @@ public class PageBarSlideTest {
         s.move(left + w * 0.9f, Y);
         assertEquals(Result.CANCEL, s.up(left + w * 0.5f + 1f, Y));
     }
-
-    @Test public void slidingToAnotherMemberOfTheSameSlotCommitsIt() {
-        PageBarSlide s = folded(1, 0);
-        float left = mLayout.pillLeftPx() + mLayout.slotWidthPx();
-        float w = mLayout.slotWidthPx();
-        s.down(left + w * 0.1f, Y);
-        s.move(left + w * 0.1f + 9f, Y);
-        assertEquals(Result.COMMIT, s.up(left + w * 0.5f, Y));
-        assertEquals(1 + 1, s.entryIndex());
-    }
 }

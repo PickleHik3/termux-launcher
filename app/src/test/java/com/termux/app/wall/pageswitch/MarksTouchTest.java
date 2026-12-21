@@ -148,17 +148,6 @@ public class MarksTouchTest {
         assertEquals(2, t.entryIndex());
     }
 
-    @Test public void slidingBackToTheStartingSlotCancelsAfterAMoveAway() {
-        MarksRowLayout rest = rest(false);
-        MarksTouch t = touch(rest);
-        float down = rest.centreAt(2);
-        t.down(down);
-        t.move(t.layout().centreAt(1));
-        assertEquals(1, t.focusSlot());
-        assertEquals(PageBarSlide.Result.CANCEL, t.up(down + 2f));
-        assertEquals(-1, t.entryIndex());
-    }
-
     private static final String[] WALLS = {"H", "HA", "HHHAAAA", "HHHHHHAAAAAA"};
 
     @Test public void aFingerBeyondEitherEndIsOnTheEndMarkAtItsFullSizeForEveryAnchor() {

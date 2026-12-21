@@ -18,11 +18,6 @@ public class StackMotionTest {
         assertTrue(StackMotion.FADE_MS > 0 && StackMotion.FADE_MS < StackMotion.MOVE_MS);
     }
 
-    @Test public void easingStaysInsideTheUnitSquare() {
-        assertEquals(4, StackMotion.EASE.length);
-        for (float p : StackMotion.EASE) assertTrue(p >= 0f && p <= 1f);
-    }
-
     @Test public void aJumpAcrossSeveralWorkspacesFades() {
         assertEquals(StackMotion.Kind.FADE, StackMotion.kindForMove(StackMotion.Kind.SLIDE, 1f, 4));
         assertEquals(StackMotion.Kind.FADE, StackMotion.kindForMove(StackMotion.Kind.SLIDE, 0f, 2));

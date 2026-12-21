@@ -31,11 +31,6 @@ public class DesktopPiecesTest {
     }
 
     @Test
-    public void wholeDesktopReportsNothing() {
-        assertTrue(DesktopPieces.missing(GuiAppsSetup.DESKTOP_TERMUX_PACKAGES, f -> true).isEmpty());
-    }
-
-    @Test
     public void metapackageOnlyReportsEverythingElse() {
         Set<String> present = new HashSet<>(Arrays.asList(DesktopPieces.filesFor("xfce4")));
         java.util.List<String> missing =

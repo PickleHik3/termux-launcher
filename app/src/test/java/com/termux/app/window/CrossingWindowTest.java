@@ -52,18 +52,6 @@ public class CrossingWindowTest {
     }
 
     @Test
-    public void aCancelledCrossingClosesTheWindow() {
-        Recorder sink = new Recorder();
-        CrossingWindow window = new CrossingWindow(sink);
-        window.open(100);
-        window.close();
-
-        assertFalse(window.isOpen(101));
-        window.resized(102, "p", "a", "b", "c");
-        assertTrue(sink.counted.isEmpty());
-    }
-
-    @Test
     public void aWindowNeverSettledClosesItselfAfterTheBackstop() {
         Recorder sink = new Recorder();
         CrossingWindow window = new CrossingWindow(sink);

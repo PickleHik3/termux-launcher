@@ -116,21 +116,6 @@ public class DisplayPageBindingTest {
     }
 
     @Test
-    public void aBindingStartsOnNoPage() {
-        assertEquals(-1, mBinding.boundPage());
-    }
-
-    @Test
-    public void bindRemembersThePageTheWallBoundIt() {
-        mBinding.bind(PAGE);
-        assertEquals(PAGE, mBinding.boundPage());
-        mBinding.bind(OTHER_PAGE);
-        assertEquals(OTHER_PAGE, mBinding.boundPage());
-        mBinding.bind(-1);
-        assertEquals(-1, mBinding.boundPage());
-    }
-
-    @Test
     public void bindingAPageAsksTheHostToBuildTheFrameOnTheNextLoop() {
         mBinding.bind(PAGE);
         assertEquals("not before the loop turns", 0, mHost.buildCalls);

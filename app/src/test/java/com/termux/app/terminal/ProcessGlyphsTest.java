@@ -41,6 +41,12 @@ public class ProcessGlyphsTest {
     }
 
     @Test
+    public void npmInstalledClaudeCodeKeepsItsGlyph() {
+        // It unwraps to its package name.
+        assertEquals(glyph(0xEC82), ProcessGlyphs.forProcess("claude-code"));
+    }
+
+    @Test
     public void everyTableEntryNamesADistinctFallbackFreeGlyph() {
         for (Map.Entry<String, Integer> entry : ProcessGlyphs.table().entrySet()) {
             assertNotEquals("entry " + entry.getKey() + " is only the default",

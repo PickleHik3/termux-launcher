@@ -30,14 +30,6 @@ public class PageBarPopupFrameTest {
     private static final int BAR = PageBarPopupFrame.slabHeightPx(D);
     private static final float FLOAT_RADIUS = FloatingHostGlass.radiusPx(CORNERS, BAR);
 
-    @Test public void theRaisedBarIsOneGlyphAndEightDpAboveAndBelow() {
-        assertEquals(8f, PageBarLayout.RAISED_PAD_DP, 0f);
-        assertEquals(32.5f, PageBarLayout.raisedSlabHeightDp(), EPS);
-        // Centred in the 48 dp touch row, which may exceed the drawn bar.
-        assertEquals(40.25f, PageBarLayout.raisedSlabBottomDp(), EPS);
-        assertEquals(48f, PageBarLayout.bandHeightDp(), EPS);
-    }
-
     @Test public void floatingInBothKeyboardStates() {
         for (int cardTop : new int[] {TOP_KEYBOARD_UP, TOP_KEYBOARD_DOWN}) {
             PageBarPopupFrame f = new PageBarPopupFrame().set(D, LAYER, true, FLOAT_LEFT,

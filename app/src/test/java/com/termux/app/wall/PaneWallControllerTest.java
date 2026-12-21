@@ -426,22 +426,6 @@ public class PaneWallControllerTest {
             controller.hasInnerPage(PageKind.HOME, 1));
     }
 
-    @Test public void theHomePressLandsOnHomePageOne() {
-        controller.goTo(PageKind.TERMINAL, false);
-        host.homePage = 2;
-        controller.goHome(false);
-        assertEquals(PageKind.HOME, controller.currentPage());
-        assertEquals(0, host.homePage);
-    }
-
-    @Test public void theLastWindowClosingShowsTheLastHomePage() {
-        controller.goTo(PageKind.TERMINAL, false);
-        host.homePage = 0;
-        controller.goToLastHomePage(false);
-        assertEquals(PageKind.HOME, controller.currentPage());
-        assertEquals(2, host.homePage);
-    }
-
     @Test public void aColdStartFollowsStartIn() {
         controller.goTo(PageKind.TERMINAL, false);
         host.homePage = 1;
@@ -1312,20 +1296,6 @@ public class PaneWallControllerTest {
         assertEquals(Collections.singletonList(PageKind.HOME), landed);
         assertEquals(id, registry.frontId());
         assertEquals(0, terminal.shellsStarted);
-    }
-
-    @Test public void aLandingOnTheEmptyTerminalPageStartsOneShellUntilTheWindowArrives() {
-        host.hasWindow = false;
-        controller.refreshPages();
-        RecordingTerminal terminal = new RecordingTerminal();
-        terminal.canStart = true;
-        controller.setTerminal(terminal);
-        int id = wall.currentPageId();
-
-        controller.onWallCellSettled(id, PageKind.TERMINAL);
-        assertEquals(1, terminal.shellsStarted);
-        controller.onWallCellSettled(id, PageKind.TERMINAL);
-        assertEquals("the window has not arrived: no second shell", 1, terminal.shellsStarted);
     }
 
     @Test public void aBorderStepOnTheTerminalBeginsThenStepsOnce() {

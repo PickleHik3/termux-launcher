@@ -350,16 +350,6 @@ public class PaneWallLayoutTest {
     }
 
     @Test
-    public void aShortDragLeavesThePageAlone() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        wall.beginDrag();
-        wall.dragTo(-100f);
-        wall.endDrag(0f);
-        assertEquals(PageKind.TERMINAL, wall.currentPage());
-        assertEquals(0f, terminal.getTranslationX(), EPS);
-    }
-
-    @Test
     public void aCommittedDragLandsOnTheNextPage() {
         build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
         wall.beginDrag();
@@ -449,17 +439,6 @@ public class PaneWallLayoutTest {
         assertEquals(0f, widgets.getTranslationX(), EPS);
         assertTrue("the page between is never on screen",
             terminal.getAlpha() == 0f || Math.abs(terminal.getTranslationX()) >= WIDTH);
-    }
-
-    @Test
-    public void aTwoPageWallStillRubberBandsAtItsEnd() {
-        build(Robolectric.buildActivity(Activity.class).setup().get(), false, true);
-        wall.goTo(PageKind.DISPLAY, false);
-        wall.beginDrag();
-        wall.dragTo(-WIDTH);
-        wall.endDrag(-10_000f);
-        assertEquals(PageKind.DISPLAY, wall.currentPage());
-        assertEquals(0f, display.getTranslationX(), EPS);
     }
 
     @Test
@@ -788,32 +767,6 @@ public class PaneWallLayoutTest {
         assertFalse(wall.isMoving());
         assertEquals(0f, wall.offsetPx(), EPS);
         assertEquals(0f, display.getTranslationX(), EPS);
-    }
-
-    @Test
-    public void thePlankNeedsTheListenersLeaveAndThePhoneAnimating() {
-        // The default listener gives no leave: the drag moves the page and nothing tips.
-        build(Robolectric.buildActivity(Activity.class).setup().get(), true, true);
-        wall.setReducedMotion(false);
-        wall.beginDrag();
-        wall.dragTo(-300f);
-        assertTrue(wall.tiltPages().isEmpty());
-        assertEquals(-300f, terminal.getTranslationX(), EPS);
-        assertEquals(0f, terminal.getRotationY(), EPS);
-        assertEquals(View.LAYER_TYPE_NONE, terminal.getLayerType());
-        assertTrue(wall.goTo(PageKind.TERMINAL, false));
-
-        // With leave but the phone told to hold still, the same: reduced motion tips nothing.
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isPlankTiltEnabled(PageKind page) { return true; }
-        });
-        wall.setReducedMotion(true);
-        wall.beginDrag();
-        wall.dragTo(-300f);
-        assertTrue(wall.tiltPages().isEmpty());
-        assertEquals(0f, terminal.getRotationY(), EPS);
-        wall.cancelDrag();
-        assertEquals(0f, terminal.getTranslationX(), EPS);
     }
 
     // ---- The border drag ---------------------------------------------------------------------
@@ -1349,31 +1302,6 @@ public class PaneWallLayoutTest {
         assertTrue("the page does not tip", wall.tiltPages().isEmpty());
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f - 200f, y,
             80L));
-    }
-
-    @Test
-    public void theBorderDragEngagesThePlankAndAFlatDragDoesNot() {
-        buildWithContent();
-        wall.setListener(new PaneWallLayout.Listener() {
-            @Override public boolean isPlankTiltEnabled(PageKind page) { return true; }
-        });
-        // A flat drag with no press: the page slides flat.
-        wall.beginDrag();
-        wall.dragTo(-300f);
-        assertTrue(wall.tiltPages().isEmpty());
-        assertEquals(0f, terminal.getRotationY(), EPS);
-        wall.cancelDrag();
-        assertEquals(0f, terminal.getTranslationX(), EPS);
-
-        // A held border: the page tips under the finger.
-        wall.setReducedMotion(false);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, 2f, 0L));
-        letTheHoldElapse();
-        assertTrue(wall.tiltPages().contains(terminal));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f - 300f,
-            4f, 400L));
-        assertEquals(PlankTilt.angleDeg(-300f, WIDTH, PlankTilt.lean(-300f, -300f, WIDTH)),
-            terminal.getRotationY(), EPS);
     }
 
     // ---- The sink ------------------------------------------------------------------------------

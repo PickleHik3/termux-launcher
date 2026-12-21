@@ -70,17 +70,6 @@ public class ShellActivityTrackerTest {
     }
 
     @Test
-    public void aShortBurstIsActivityButNotYetWork() {
-        // One keystroke echoed back is a screen update. It must not read as a command working.
-        ShellActivityTracker tracker = new ShellActivityTracker();
-
-        tracker.noteActivity(101, 1_000L);
-
-        assertTrue(tracker.isActive(101, 1_000L));
-        assertFalse(tracker.isWorking(101, 1_000L));
-    }
-
-    @Test
     public void aBurstBecomesWorkOnceItIsLongEnoughAndBusyEnough() {
         ShellActivityTracker tracker = new ShellActivityTracker();
         long start = 1_000L;

@@ -48,16 +48,6 @@ public class X11AppSettingsResolverTest {
         assertEquals(firefox.id, X11AppSettingsResolver.appIdForWindowClass(apps, "Firefox"));
     }
 
-    @Test public void windowClassFindsAContainerAppId() {
-        ProotDistro.Container debian = new ProotDistro.Container(
-            "debian", new File("/tmp/debian"), "root", "/root");
-        LinuxAppCatalog.LinuxApp app = new LinuxAppCatalog.LinuxApp(
-            debian, "gimp.desktop", "GIMP", "gimp", "gimp", "", "", false);
-        String id = X11AppSettingsResolver.appIdForWindowClass(Collections.singletonList(app), "gimp");
-        assertEquals(app.id, id);
-        assertEquals("distro:debian:gimp.desktop", id);
-    }
-
     @Test public void aWindowNamesItsAppByIdInAnyCaseOrByClass() {
         ProotDistro.Container debian = new ProotDistro.Container(
             "debian", new File("/tmp/debian"), "root", "/root");

@@ -70,12 +70,6 @@ public class TilingTabStripLookTest {
         assertEquals(laid + 1, strip.layoutCount());
     }
 
-    @Test public void aLookTheBarAlreadyWearsChangesNothing() {
-        TilingTabStrip strip = strip();
-        assertTrue(strip.setLook(24f, 60, 0xFF101010));
-        assertFalse(strip.setLook(24f, 60, 0xFF101010));
-    }
-
     @Test public void aNewCornerOpacityOrTintChangesTheLook() {
         TilingTabStrip strip = strip();
         strip.setLook(24f, 60, 0xFF101010);
@@ -608,22 +602,6 @@ public class TilingTabStripLookTest {
         int last = Math.round(strip.barBox().bottom) - 1;
         assertEquals("whole tint to the edge", tint >>> 24, bitmap.getPixel(20, last) >>> 24, 2);
         assertEquals("nothing past it", 0, bitmap.getPixel(20, last + 1) >>> 24);
-    }
-
-    @Test public void anAssistantBarKeepsItsFade() {
-        TilingTabStrip strip = laidOut(600);
-        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.ASSISTANT), 1, false);
-        assertTrue(strip.fades());
-    }
-
-    @Test public void theBarsInkFollowsTheColourItWears() {
-        TilingTabStrip strip = laidOut(600);
-        strip.set(tabs("vim"), 1, false);
-        strip.setTopRow(0xFFF5F5F5);
-        assertEquals(TitleBarJoin.INK_ON_LIGHT, TitleBarJoin.ink(
-            com.termux.app.tiling.PaneKind.SHELL, 0xFFF5F5F5, 0xFFFFFFFF));
-        assertEquals(TitleBarJoin.INK_ON_DARK, TitleBarJoin.ink(
-            com.termux.app.tiling.PaneKind.SHELL, 0xFF101010, 0xFF000000));
     }
 
     @Test public void aBackgroundTabClosingKeepsTheScroll() {

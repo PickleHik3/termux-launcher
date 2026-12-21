@@ -33,6 +33,14 @@ public class GlassRowsTest {
     }
 
     @Test
+    public void depthRoundTripsThroughItsBend() {
+        for (int depth = GlassEdgeControls.MIN; depth <= GlassEdgeControls.MAX; depth++) {
+            int bend = GlassRows.toCell(Row.DEPTH, depth);
+            assertEquals(bend, GlassRows.toCell(Row.DEPTH, GlassRows.toRow(Row.DEPTH, bend)));
+        }
+    }
+
+    @Test
     public void aLookWritesItsFrostOpacityAndTintAndIsReadBack() {
         // One owner: the shipped Looks on dark glass, as SurfacePresets answers them.
         for (int stop = 0; stop < AppearanceLooks.CUSTOM_STOP; stop++) {

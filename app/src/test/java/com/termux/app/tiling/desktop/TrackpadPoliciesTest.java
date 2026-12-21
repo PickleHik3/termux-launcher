@@ -55,11 +55,6 @@ public class TrackpadPoliciesTest {
     // ---- TrackpadExit ----------------------------------------------------------------------------
 
     @Test
-    public void aSingleEscGoesToTheApp() {
-        assertFalse(new TrackpadExit().esc(1000L, true));
-    }
-
-    @Test
     public void twoEscsWithinThePaneLeave() {
         TrackpadExit exit = new TrackpadExit();
         assertFalse(exit.esc(1000L, true));

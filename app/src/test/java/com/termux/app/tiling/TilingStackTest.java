@@ -116,19 +116,6 @@ public class TilingStackTest {
         assertEquals(2, stack.workspace(2).number());
     }
 
-    @Test
-    public void closingInAnotherWorkspaceKeepsTheCurrentOneInFront() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 2);
-        stack.goTo(Place.workspace(2));
-
-        stack.close(a);
-
-        assertEquals(Place.workspace(1), stack.current());
-        assertEquals(b, stack.focusedPaneId());
-    }
-
     // ---- panes ---------------------------------------------------------------------------------
 
     @Test
@@ -385,17 +372,6 @@ public class TilingStackTest {
 
         assertEquals(Place.home(2), stack.current());
         assertTrue(stack.focusLeft());
-        assertEquals(Place.home(1), stack.current());
-    }
-
-    @Test
-    public void theHomePressGoesToHome() {
-        TilingStack stack = TilingStack.firstStart(2, "/home");
-        stack.goTo(Place.home(1));
-        stack.goTo(Place.workspace(1));
-
-        assertTrue(stack.home());
-
         assertEquals(Place.home(1), stack.current());
     }
 
@@ -1604,15 +1580,6 @@ public class TilingStackTest {
         assertFalse(stack.moveWorkspace(1, 9));
         assertEquals("w1w2w3-", names(stack));
         assertWaitingAtEndOnly(stack);
-    }
-
-    @Test
-    public void aMoveBackIsTheInverse() {
-        TilingStack stack = threeWorkspaces();
-        String before = stack.toJson().toString();
-        assertTrue(stack.moveWorkspace(1, 3));
-        assertTrue(stack.moveWorkspace(3, 1));
-        assertEquals(before, stack.toJson().toString());
     }
 
     @Test

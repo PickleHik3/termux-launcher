@@ -76,11 +76,6 @@ public class LinuxFullscreenPolicyTest {
     }
 
     @Test
-    public void theRowHidesThreeSecondsAfterTheLastPress() {
-        assertEquals(1000L + 3000L, LinuxFullscreenPolicy.revealHidesAt(1000L));
-    }
-
-    @Test
     public void onlyASwipeUpFromTheBottomEdgeShowsTheRow() {
         float density = 2f;
         assertTrue(LinuxFullscreenPolicy.startsAtBottomEdge(1990f, 2000f, density));

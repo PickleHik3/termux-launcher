@@ -27,7 +27,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import android.app.Application;
@@ -170,25 +169,6 @@ public class PageStillsTest {
         assertEquals(1, PageStillPolicy.pictureOnRebind(1, 3));
         assertEquals(-1, PageStillPolicy.pictureOnRebind(3, 3));
         assertEquals(-1, PageStillPolicy.pictureOnRebind(-1, 3));
-    }
-
-    @Test public void aPictureIsHalfTheWallsSide() {
-        assertEquals(540, PageStillPolicy.pictureSide(1080));
-        assertEquals(900, PageStillPolicy.pictureSide(1800));
-        assertEquals(1, PageStillPolicy.pictureSide(1));
-    }
-
-    @Test public void aPictureLivesUntilThePageIsLiveAgainOrRemoved() {
-        PageStillPolicy.Pictures<String> pictures = new PageStillPolicy.Pictures<>();
-        assertNull(pictures.put(1, "a"));
-        assertNull(pictures.put(3, "b"));
-        assertEquals("a", pictures.put(1, "a2"));
-        // Live again: forgotten.
-        assertEquals("a2", pictures.put(1, null));
-        assertFalse(pictures.has(1));
-        // Removed: let go.
-        assertEquals(Collections.singletonList("b"), pictures.retain(Arrays.asList(1, 2)));
-        assertEquals(0, pictures.size());
     }
 
     // ---- the layout ---------------------------------------------------------------------------

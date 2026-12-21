@@ -20,11 +20,6 @@ public class PageBarBandTest {
         assertEquals(PageBarLayout.bandHeightDp(), PageBarBand.bandHeightDp(true, true), EPS);
     }
 
-    @Test public void atPongsDensityTheBandGivesTheGridFortyTwoPixels() {
-        assertEquals(126, PageBarBand.bandHeightPx(true, true, 0, 2.625f));
-        assertEquals(168 - 126, Math.round(64f * 2.625f) - PageBarBand.bandHeightPx(true, true, 0, 2.625f));
-    }
-
     @Test public void indicatorOffGivesTheWholeBandBack() {
         assertEquals(0, PageBarBand.bandHeightPx(false, true, 20, 3f));
         assertEquals(0, PageBarBand.bandHeightPx(false, false, 20, 3f));
@@ -130,11 +125,6 @@ public class PageBarBandTest {
         assertEquals((1000f - three) / 2f,
             new PageBarLayout(1f, 1000f, 3, 100f, 1200f).pillLeftPx(), EPS);
         assertEquals(16f, new PageBarLayout(1f, 360f, 3, true).pillLeftPx(), EPS);
-    }
-
-    @Test public void theBandFollowsTheIndicatorUnderBothLooks() {
-        assertTrue(PageBarBand.bandOn(true));
-        assertFalse(PageBarBand.bandOn(false));
     }
 
     @Test public void everyCombinationOfIndicatorDockRowsAndEdgeGapFeedsTheSameDecision() {

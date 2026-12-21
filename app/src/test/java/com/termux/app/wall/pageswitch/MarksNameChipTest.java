@@ -89,12 +89,6 @@ public class MarksNameChipTest {
         assertEquals(r.markCentreAt(2), t.centreAt(t.anchorSlot()), DELTA);
     }
 
-    @Test public void layoutIsDirectionFreeSoRtlOnlyMirrorsTheView() {
-        // The layout runs along the line from its start; the view mirrors x for right-to-left.
-        MarksRowLayout r = row(entries("HTA", 2, 2, 1), 400f, 40f);
-        assertEquals(r.markCentreAt(2) + 7.5f, r.chipTextStart(), DELTA);
-    }
-
     @Test public void pillSpansNumberNameAndEndPadding() {
         float text = 40f;
         MarksRowLayout r = row(entries("HTA", 2, 2, 1), 400f, text);

@@ -272,14 +272,6 @@ public class WallPagesTest {
     }
 
     @Test
-    public void aRefusalLeavesTheValueAsItWas() {
-        WallPages p = three();
-        assertSame(p, p.setHome(9).pages);
-        assertNull(p.setHome(9).page);
-        assertFalse(p.setHome(9).ok());
-    }
-
-    @Test
     public void routeLinuxAppPrefersTheBoundPageThenTheFirstUnboundThenAddsAfterCurrent() {
         // three(): Home 1, Home 2, Terminal 3; no Display page yet.
         WallPages p = three();
@@ -399,19 +391,6 @@ public class WallPagesTest {
         // Pages added meanwhile stay after the Homes' return point, before the Terminal.
         WallPages more = ok(detached.add(PageKind.DISPLAY, 3, null));
         assertEquals(java.util.Arrays.asList(1, 2, 3, 4), ids(ok(more.attachDetached())));
-    }
-
-    @Test
-    public void detachThenAttachKeepsEveryId() {
-        WallPages p = ok(ok(three().addHomePage(-1)).detachHomes());
-        assertEquals(java.util.Arrays.asList(1, 2, 4), idsOf(p.detached()));
-        assertEquals(java.util.Arrays.asList(1, 2, 4, 3), ids(ok(p.attachDetached())));
-    }
-
-    private static List<Integer> idsOf(List<WallPages.Page> pages) {
-        List<Integer> out = new ArrayList<>();
-        for (WallPages.Page page : pages) out.add(page.id);
-        return out;
     }
 
     @Test

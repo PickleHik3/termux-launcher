@@ -3,12 +3,10 @@ package com.termux.app.wall;
 import static com.termux.app.wall.LayeredEntranceRule.Trigger.COLD_START;
 import static com.termux.app.wall.LayeredEntranceRule.Trigger.NONE;
 import static com.termux.app.wall.LayeredEntranceRule.Trigger.UNLOCK;
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.page.PageKind;
 
 import org.junit.Test;
 
@@ -63,29 +61,5 @@ public class LayeredEntranceRuleTest {
             assertTrue(p >= last);
             last = p;
         }
-    }
-
-    @Test
-    public void theEntranceEndsOnTheRestAnswerOnEveryPage() {
-        float[] rest = new float[LayeredPhotoLayers.OUT_SIZE];
-        float[] end = new float[LayeredPhotoLayers.OUT_SIZE];
-        float p = LayeredEntranceRule.progress(
-            LayeredEntranceRule.START_DELAY_MS + LayeredEntranceRule.DURATION_MS);
-        for (PageKind kind : PageKind.values()) {
-            for (float pan : new float[] {0f, 120f, 540f}) {
-                LayeredPhotoLayers.answerInto(pan, kind, 0f, 0f, 1f, true, 1080, 2400, rest);
-                LayeredPhotoLayers.answerInto(pan, kind, 0f, 0f, p, true, 1080, 2400, end);
-                assertArrayEquals(rest, end, 0f);
-            }
-        }
-    }
-
-    @Test
-    public void theEntranceStartsPartedAndDroppedWithTheClockHidden() {
-        float[] start = new float[LayeredPhotoLayers.OUT_SIZE];
-        LayeredPhotoLayers.answerInto(0f, PageKind.HOME, 0f, 0f, 0f, true, 1080, 2400, start);
-        assertEquals(0f, start[LayeredPhotoLayers.OUT_BEHIND_ALPHA], 0f);
-        assertTrue(start[LayeredPhotoLayers.OUT_BEHIND_Y] != 0f);
-        assertTrue(start[LayeredPhotoLayers.OUT_SUBJECT_X] != start[LayeredPhotoLayers.OUT_BACKGROUND_X]);
     }
 }

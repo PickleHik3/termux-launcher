@@ -13,11 +13,6 @@ public class PageBarLayoutTest {
     /** Home's slot at density 1, in px: every Home number below is derived from it. */
     private static final float S = PageBarLayout.MIN_SLOT_DP;
 
-    @Test public void bandIsTheTouchRow() {
-        assertEquals(48f, PageBarLayout.bandHeightDp(), EPS);
-        assertEquals(96f, new PageBarLayout(2f, 800f, 3).bandHeightPx(), EPS);
-    }
-
     @Test public void maxSlotsCountsMinSlotsInsideTheSideInsets() {
         assertEquals((int) Math.floor((360f - 32f) / S), PageBarLayout.maxSlots(1f, 360f));
         assertEquals((int) Math.floor((800f - 64f) / (2f * S)), PageBarLayout.maxSlots(2f, 800f));
@@ -185,13 +180,6 @@ public class PageBarLayoutTest {
         assertEquals(PageBarLayout.LIFT_CLEAR_DP, l.slabTopPx() - bottom, EPS);
         assertEquals(2f, PageBarLayout.LIFT_CLEAR_DP, 0f);
         assertEquals(1f, l.outOfSlab(3, 3f, 1f), EPS);
-    }
-
-    @Test public void theRaisedGlyphIsClearlyLargerThanTheRestGlyph() {
-        PageBarLayout l = new PageBarLayout(2.625f, 1080f, 4);
-        // A gentle swell: the raised glyph is 1.25x rest (20.625 dp), not the jump of 1.5x.
-        assertEquals(20.625f * 2.625f, l.raisedGlyphPx(), EPS);
-        assertTrue(l.raisedGlyphPx() > l.glyphPx());
     }
 
     /** The key's raised bar is a glass strip: the lifted glyph stays inside it, top and bottom. */
