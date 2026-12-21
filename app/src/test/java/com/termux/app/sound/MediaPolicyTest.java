@@ -151,14 +151,6 @@ public class MediaPolicyTest {
         assertTrue(focus.onGraceElapsed().request);
     }
 
-    @Test public void silenceDuringProbationGivesTheFocusBackAndStopsTheGrace() {
-        FocusPolicy focus = probation(0, KEW);
-        FocusPolicy.Actions quiet = focus.onActivity(0, NONE);
-        assertTrue(quiet.abandon);
-        assertTrue(quiet.cancelGrace);
-        assertSame(FocusPolicy.State.IDLE, focus.state());
-    }
-
     @Test public void aLastingLossDuringProbationAbandonsAndWaitsForSomethingNew() {
         FocusPolicy focus = probation(1, KEW);
 

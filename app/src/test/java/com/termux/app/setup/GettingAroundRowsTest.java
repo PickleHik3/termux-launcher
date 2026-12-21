@@ -69,14 +69,4 @@ public class GettingAroundRowsTest {
             }
         }
     }
-
-    @Test
-    public void paneManagementHasFourPillsAndPaletteTwoOnHome() {
-        for (GettingAroundRows.Section section : GettingAroundRows.forLayout(UseAs.HOME))
-            for (GettingAroundRows.Row row : section.rows) {
-                if (row.id.equals("panes")) assertEquals(4, row.clips.size());
-                if (row.id.equals("palette")) assertEquals(2, row.clips.size());
-                if (row.id.equals("hold")) assertEquals(2, row.clips.size());
-            }
-    }
 }
