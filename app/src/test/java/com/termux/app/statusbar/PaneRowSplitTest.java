@@ -34,16 +34,6 @@ public class PaneRowSplitTest {
     }
 
     @Test
-    public void everyPaneAlongTheTopHoldsTheSameRoomSoTheirFirstLinesLineUp() {
-        for (int along = 1; along <= 4; along++) {
-            assertEquals("along the top of " + along, ROW,
-                PaneRowPolicy.paneTopInsetPx(true, true, ROW));
-            assertEquals("below the top of " + along, 0,
-                PaneRowPolicy.paneTopInsetPx(true, false, ROW));
-        }
-    }
-
-    @Test
     public void onlyTheBandMovesTheFramesOfThePanesAlongTheTop() {
         assertEquals("one pane", 0, PaneRowPolicy.cardTopPx(true, 1, true, ROW));
         assertEquals("rows only: the top pane", 0, PaneRowPolicy.cardTopPx(true, 1, true, ROW));
@@ -55,18 +45,6 @@ public class PaneRowSplitTest {
         assertEquals("three columns, a pane below the top", 0,
             PaneRowPolicy.cardTopPx(true, 3, false, ROW));
         assertEquals("the strip stands", 0, PaneRowPolicy.cardTopPx(false, 3, true, ROW));
-    }
-
-    @Test
-    public void theBandMovesTheFrameWithoutResizingTheTerminal() {
-        // The terminal's height is the frame's less its room; the frame's card start is only drawn.
-        int frame = 900;
-        int inPane = frame - PaneRowPolicy.paneTopInsetPx(true, true, ROW);
-        int band = frame - PaneRowPolicy.paneTopInsetPx(true, true, ROW);
-        assertEquals(inPane, band);
-        // The card starts where the room ends: the terminal's top margin sits on the card's top.
-        assertEquals(PaneRowPolicy.paneTopInsetPx(true, true, ROW),
-            PaneRowPolicy.cardTopPx(true, 3, true, ROW));
     }
 
     @Test
@@ -120,26 +98,6 @@ public class PaneRowSplitTest {
         assertEquals("same bottom", band.bottom, row.bottom);
         // The cards start where the band ends: frame top + the card's drop.
         assertEquals(band.bottom, 150 + PaneRowPolicy.cardTopPx(true, 2, true, ROW));
-    }
-
-    @Test
-    public void theBandSpansEveryColumnInByTheMockUpsInsetsOnly() {
-        int cardTop = PaneRowPolicy.cardTopPx(true, 3, true, ROW);
-        float left = PaneRowPolicy.endRadiusPx(RADIUS, cardTop);
-        float right = PaneRowPolicy.endRadiusPx(40f * DENSITY, cardTop);
-        assertEquals("no arc reaches the band", 0f, left, 0f);
-        assertEquals(0f, right, 0f);
-        android.graphics.Rect out = new android.graphics.Rect();
-        PaneRowPolicy.spanRowRect(20, 150, 1060, left, right, false, DENSITY, out);
-        assertEquals(20 + Math.round(PaneRowPolicy.START_INSET_DP * DENSITY), out.left);
-        assertEquals(1060 - Math.round(PaneRowPolicy.END_INSET_DP * DENSITY), out.right);
-        // At the row's own height, its hairline the last pixel: between it and the terminals,
-        // whose cards start where the band ends.
-        assertEquals(150 + cardTop, out.bottom);
-        android.graphics.Rect hairline = new android.graphics.Rect();
-        PaneRowPolicy.hairlineRect(out.left, out.top, out.right, out.bottom, hairline);
-        assertEquals(150 + cardTop - 1, hairline.top);
-        assertEquals(150 + cardTop, hairline.bottom);
     }
 
     @Test

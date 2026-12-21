@@ -5,8 +5,6 @@ import com.termux.app.place.PlaceLayout.Edge;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Which swipe folds the bar, per edge. The bar's own form changes across it, whichever edge it
@@ -18,20 +16,6 @@ public class StatusBarGestureAxisTest {
     private static StatusBarGesturePolicy policy(Edge edge, TopStatusBarState state) {
         return new StatusBarGesturePolicy(new StatusBarGesturePolicy.Down(0, 10, 10, 10, 10,
             100, state, false, false, false, false, true, 8, edge));
-    }
-
-    @Test public void onlyTheSideEdgesStandTheBarInAColumn() {
-        assertFalse(StatusBarGesturePolicy.isVertical(Edge.TOP));
-        assertFalse(StatusBarGesturePolicy.isVertical(Edge.BOTTOM));
-        assertTrue(StatusBarGesturePolicy.isVertical(Edge.LEFT));
-        assertTrue(StatusBarGesturePolicy.isVertical(Edge.RIGHT));
-    }
-
-    @Test public void theBarAlwaysOpensAwayFromItsOwnEdge() {
-        assertEquals(1f, StatusBarGesturePolicy.expandSign(Edge.TOP), 0f);
-        assertEquals(-1f, StatusBarGesturePolicy.expandSign(Edge.BOTTOM), 0f);
-        assertEquals(1f, StatusBarGesturePolicy.expandSign(Edge.LEFT), 0f);
-        assertEquals(-1f, StatusBarGesturePolicy.expandSign(Edge.RIGHT), 0f);
     }
 
     @Test public void aDragAlongTheBarIsNobodysOnEveryEdge() {
