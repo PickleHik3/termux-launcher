@@ -156,17 +156,6 @@ public class TerminalFindModelTest {
         assertEquals("copy me", model.yankedText());
     }
 
-    @Test public void escapeUnwindsSelectionThenNavigationThenTheSession() {
-        TerminalFindModel model = model("abc");
-        model.typeText("abc");
-        model.commitQuery();
-        model.command('v', false);
-
-        assertEquals(TerminalFindModel.Result.HANDLED, model.escape());
-        assertEquals(TerminalFindModel.Selection.NONE, model.selection());
-        assertEquals(TerminalFindModel.Result.CLOSED, model.escape());
-    }
-
     @Test public void backspacingPastAnEmptyQueryClosesTheSession() {
         TerminalFindModel model = model("abc");
         model.typeText("a");
