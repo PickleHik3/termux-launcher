@@ -1,6 +1,6 @@
 # Drawer categories: natural and user-made
 
-21 December 2026 · Decided in a grilling session with the developer · Not built yet
+21 December 2026 · Decided in a grilling session with the developer · Built 21 December 2026; suggestions from the on-device model stay off until a test on the developer's phone
 
 The app drawer files every app into one of twelve fixed, store-style categories, sorted by a model
 (on-device, online, or a prompt pasted into an AI chat). This note records what changes so the list
