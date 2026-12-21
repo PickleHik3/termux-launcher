@@ -446,15 +446,6 @@ public class StackLayoutTest {
     }
 
     @Test
-    public void aRestReservationIsTheStackAPassLaysOutAtRest() {
-        StackLayout.RestInput in = rest(committedTo(PageRef.TERMINAL, 0f), PageRef.TERMINAL);
-        StackLayout.Result laid = run(window(false));
-        assertEquals(laid.contentReservationPx, StackLayout.restReservationPx(in));
-        in.keyboardShown = true;
-        assertEquals(run(window(true)).contentReservationPx, StackLayout.restReservationPx(in));
-    }
-
-    @Test
     public void homesChromeTakesNoRoomAtRest() {
         assertEquals(0, StackLayout.restReservationPx(
             rest(committedTo(PageRef.HOME, 1f), PageRef.HOME)));

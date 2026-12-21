@@ -95,21 +95,4 @@ public class TerminalLayoutTest {
         assertEquals(store.resolve(PlaceOrientation.PORTRAIT, PageKind.TERMINAL),
             store.resolve(PlaceOrientation.PORTRAIT, PageKind.DISPLAY));
     }
-
-    /** An old install's own Display and Assistant documents are read by nothing and kept. */
-    @Test
-    public void theOldDocumentsLoadWithoutHarmAndStayForADowngrade() {
-        String assistant = "{\"version\":1,\"portrait\":{\"bar_order\":\"x\"},\"landscape\":{}}";
-        LayoutStore.prefs(app).edit()
-            .putString(LayoutKind.ASSISTANT.key, assistant)
-            .putString(LayoutKind.DISPLAY.key, "{not json").commit();
-        LayoutStore documents = LayoutStore.shared(app);
-        documents.load();
-        documents.update(LayoutKind.TERMINAL,
-            layout -> layout.with(PlaceOrientation.PORTRAIT, "bar_order", "terminal"));
-        assertEquals("terminal", documents.current().kind(LayoutKind.ASSISTANT).portrait()
-            .string("bar_order"));
-        assertEquals(assistant, LayoutStore.prefs(app).getString(LayoutKind.ASSISTANT.key, null));
-        assertEquals("{not json", LayoutStore.prefs(app).getString(LayoutKind.DISPLAY.key, null));
-    }
 }

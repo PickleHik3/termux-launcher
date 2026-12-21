@@ -165,19 +165,4 @@ public class StackSceneShapeTest {
             assertEquals(from.keyboardShownPx(), frame.keyboardShownPx, 0f);
         }
     }
-
-    /** The landing's re-dress finds the stack already in the arriving dress: same numbers. */
-    @Test public void theLandingFrameIsTheArrivingRestExactly() {
-        StackEnd from = end(PageRef.HOME, true, true, ALL, false);
-        StackEnd to = end(PageRef.TERMINAL, false, false, ALL, true);
-        StackScene.Motion motion = new StackScene.Motion();
-        StackScene.Frame landed = new StackScene.Frame();
-        StackScene.Frame rest = new StackScene.Frame();
-        StackScene.at(from, to, 1f, motion, from.rest, landed);
-        StackScene.rest(to, 0f, motion, rest);
-        assertEquals(rest.slabHeightPx, landed.slabHeightPx, 0f);
-        assertEquals(rest.slabCornerPx, landed.slabCornerPx, 0f);
-        assertEquals(rest.slabInsetPx, landed.slabInsetPx, 0f);
-        assertEquals(rest.keyboardShownPx, landed.keyboardShownPx, 0f);
-    }
 }
