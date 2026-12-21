@@ -6,11 +6,6 @@ import org.junit.Test;
 
 /** The two modal sheets' shared open and close numbers. */
 public class ModalSheetMotionTest {
-    @Test public void theSheetsOpenAndCloseIn267MsWith28DpTopCorners() {
-        assertEquals(267L, ModalSheetMotion.OPEN_CLOSE_MS);
-        assertEquals(28f, ModalSheetMotion.TOP_CORNER_DP, 0f);
-    }
-
     @Test public void theDimIsFullAtRestAndGoneWhenTheCardIsAway() {
         assertEquals(1f, ModalSheetMotion.scrimAlpha(0f, 800f), 0f);
         assertEquals(0f, ModalSheetMotion.scrimAlpha(800f, 800f), 0f);

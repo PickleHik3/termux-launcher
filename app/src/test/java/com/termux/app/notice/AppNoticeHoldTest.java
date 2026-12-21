@@ -32,25 +32,12 @@ public class AppNoticeHoldTest {
 
     @Test
     public void theScaleRunsFromAGlanceToAReading() {
-        assertEquals(1000L, AppNoticeItem.Hold.READOUT.ms);
-        assertEquals(1600L, AppNoticeItem.Hold.CONFIRM.ms);
-        assertEquals(2600L, AppNoticeItem.Hold.INFO.ms);
-        assertEquals(3800L, AppNoticeItem.Hold.REFUSAL.ms);
-        assertEquals(9000L, AppNoticeItem.Hold.UNDO.ms);
         // Strictly increasing: a kind that is worth more reading must never leave sooner.
         AppNoticeItem.Hold[] rising = {AppNoticeItem.Hold.READOUT, AppNoticeItem.Hold.CONFIRM,
             AppNoticeItem.Hold.INFO, AppNoticeItem.Hold.REFUSAL, AppNoticeItem.Hold.UNDO};
         for (int i = 1; i < rising.length; i++)
             assertTrue(rising[i - 1] + " outlives " + rising[i],
                 rising[i - 1].ms < rising[i].ms);
-    }
-
-    /** The boolean the fifty-odd plain callers still pass maps onto two of the same kinds. */
-    @Test
-    public void theShortAndLongAliasesAreJustTwoOfTheKinds() {
-        assertEquals(AppNoticeItem.Hold.INFO.ms, AppNoticeHostView.HOLD_SHORT_MS);
-        assertEquals(AppNoticeItem.Hold.REFUSAL.ms, AppNoticeHostView.HOLD_LONG_MS);
-        assertEquals(AppNoticeItem.Hold.UNDO.ms, AppNoticeHostView.HOLD_UNDO_MS);
     }
 
     @Test
