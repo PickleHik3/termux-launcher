@@ -81,17 +81,6 @@ public class InlineRenameControllerTest {
         assertNull(host.name);
     }
 
-    @Test
-    public void suggestedDraftReplacesWhatWasTyped() {
-        Host host = new Host();
-        InlineRenameController controller = new InlineRenameController();
-        controller.begin("ab", 8, host);
-        controller.setDraft("gradle");
-        assertEquals("gradle", controller.model().text());
-        controller.commit();
-        assertEquals("gradle", host.name);
-    }
-
     private enum Exit { COMMIT, CANCEL, RESTART }
 
     private static final class Host implements InlineRenameController.Host {

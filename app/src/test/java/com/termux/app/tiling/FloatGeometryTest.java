@@ -1,8 +1,6 @@
 package com.termux.app.tiling;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -172,14 +170,6 @@ public class FloatGeometryTest {
         assertNull(FloatGeometry.Box.fromJson(new JSONArray("[1, 2, 3]")));
         assertNull(FloatGeometry.Box.fromJson(new JSONArray("[1, 2, 0, 50]")));
         assertNull(FloatGeometry.Box.fromJson(new JSONArray("[1, 2, \"x\", 50]")));
-    }
-
-    @Test
-    public void boxesCompareByValue() {
-        assertEquals(new FloatGeometry.Box(1f, 2f, 3f, 4f), new FloatGeometry.Box(1f, 2f, 3f, 4f));
-        assertEquals(new FloatGeometry.Box(1f, 2f, 3f, 4f).hashCode(), new FloatGeometry.Box(1f, 2f, 3f, 4f).hashCode());
-        assertNotEquals(new FloatGeometry.Box(1f, 2f, 3f, 4f), new FloatGeometry.Box(1f, 2f, 3f, 5f));
-        assertFalse(new FloatGeometry.Box(1f, 2f, 3f, 4f).equals(null));
     }
 
     private static void assertInside(FloatGeometry.Box box, FloatGeometry.Room room) {

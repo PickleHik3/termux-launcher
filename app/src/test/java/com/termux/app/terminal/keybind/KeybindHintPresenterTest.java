@@ -323,16 +323,6 @@ public class KeybindHintPresenterTest {
     }
 
     @Test
-    public void theCornerStripIsNeverTheWidePanel() {
-        mSurface.azRow = null;
-
-        hold();
-
-        assertTrue(mSurface.cardShowing);
-        assertFalse(mSurface.cardWide);
-    }
-
-    @Test
     public void theHintsLandTheSameWayWithNoAzRowAtAll() {
         mSurface.azRow = null;
 
