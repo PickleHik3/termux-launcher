@@ -125,8 +125,9 @@ public final class WaylandAppRunner {
     /** Xwayland's display the host last reported (":0"); null when none. */
     @Nullable private String xDisplay;
     /**
-     * Gave up waiting for Xwayland's display (the wait ran out, or Xwayland failed or went): launches
-     * run without DISPLAY until the host stops, as the host never starts Xwayland again in a run.
+     * Gave up waiting for Xwayland's display (the wait ran out, or Xwayland failed or went): no
+     * launch waits for it again until the host stops. A display reported late still reaches the
+     * launches after it; one that failed or went never comes back in the same host run.
      */
     private boolean xWaitExpired;
     /** Live windows, counted from the host's callbacks; reset on every (re)attach. */
