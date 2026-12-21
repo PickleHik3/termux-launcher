@@ -1,4 +1,4 @@
-# Termux Launcher — launcher-owned fish config. tlstore replaces this file on
+# Trmx Launcher — launcher-owned fish config. tlstore replaces this file on
 # every install or update (after a timestamped .bak), so keep only what the
 # launcher integration itself needs here: PATH, the wallpaper Material palette
 # and its per-prompt refresh, and the clear/cursor helpers. The prompt itself

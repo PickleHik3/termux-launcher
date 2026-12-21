@@ -39,6 +39,17 @@ public final class LayeredPhotoPictureStore {
         this(BUDGET_BYTES);
     }
 
+    /** A store whose budget is this phone's tier of {@link #BUDGET_BYTES} (ADR 0065). */
+    @androidx.annotation.NonNull
+    public static LayeredPhotoPictureStore forThisPhone(@androidx.annotation.NonNull android.content.Context context) {
+        return new LayeredPhotoPictureStore(budgetForThisPhone(context));
+    }
+
+    /** This phone's tier of {@link #BUDGET_BYTES}. */
+    public static long budgetForThisPhone(@androidx.annotation.NonNull android.content.Context context) {
+        return com.termux.app.memory.MemoryBudget.of(context).budget(BUDGET_BYTES);
+    }
+
     @VisibleForTesting
     LayeredPhotoPictureStore(long budgetBytes) {
         mBudgetBytes = budgetBytes;

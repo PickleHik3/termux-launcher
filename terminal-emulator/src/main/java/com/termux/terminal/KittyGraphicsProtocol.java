@@ -1568,7 +1568,8 @@ final class KittyGraphicsProtocol {
     void dropAllAnimationFrames() {
         for (KittyImageStore.Entry entry : store.entries()) {
             if (entry.frames.isEmpty()) continue;
-            store.dropFrames(entry);
+            // Memory pressure: the animation pauses on the frame it shows.
+            store.dropFramesKeepingShown(entry);
             // Placements point at the frame they last showed; move them back to the still image
             // so the dropped frame's pixels can actually be collected.
             renderAnimationFrame(entry);

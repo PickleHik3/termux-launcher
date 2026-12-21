@@ -152,7 +152,6 @@ and the session actions are gone; a key naming one does nothing.
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
 | `terminal.toggle_soft_keyboard` | Toggle keyboard |  |  |
-| `terminal.toggle_toolbar` | Toggle dock |  |  |
 | `terminal.font_size_increase` | Increase font size |  |  |
 | `terminal.font_size_decrease` | Decrease font size |  |  |
 | `terminal.select_url` | Select URL |  |  |

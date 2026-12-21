@@ -36,25 +36,24 @@ public class LiveChromeShapeTest {
     private static final float SCREEN = 28f;
 
     private static final ChromeShapeModel.Thickness THICKNESS =
-        ChromeShapeModel.Thickness.of(40f, 50f, 60f, 70f, 30f, 24f, 50f, 45f, 200f);
+        ChromeShapeModel.Thickness.of(40f, 50f, 60f, 70f, 30f, 24f, 200f);
 
-    private static PlaceLayout layout(Slot status, Slot apps, Slot az, Slot keys) {
+    private static PlaceLayout layout(Slot status, Slot apps, Slot az) {
         EnumMap<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, status);
         slots.put(Element.APPS, apps);
         slots.put(Element.AZ, az);
-        slots.put(Element.EXTRA_KEYS, keys);
         return new PlaceLayout(slots, KeyboardMode.RESIZE, KeyboardForm.DOCKED, true, 4, 6);
     }
 
     private static PlaceLayout bottomStack() {
         return layout(Slot.on(Edge.TOP, Element.STATUS), Slot.on(Edge.BOTTOM, Element.APPS),
-            Slot.on(Edge.BOTTOM, Element.AZ), Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
+            Slot.on(Edge.BOTTOM, Element.AZ));
     }
 
     private static PlaceLayout sideBars() {
         return layout(Slot.on(Edge.TOP, Element.STATUS), Slot.on(Edge.LEFT, Element.APPS),
-            Slot.on(Edge.RIGHT, Element.AZ), Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
+            Slot.on(Edge.RIGHT, Element.AZ));
     }
 
     private static ChromeShape shape(PlaceLayout layout, LayoutStyle style) {
@@ -106,8 +105,7 @@ public class LiveChromeShapeTest {
             Collections.singletonList(PieceId.APPS));
         assertEquals(CORNERS, apps.radius, D);
         assertEquals(0, apps.reachTop);
-        assertEquals("the card runs on over the A-Z row and the extra keys: 30 + 50", 80,
-            apps.reachBottom);
+        assertEquals("the card runs on over the A-Z row", 30, apps.reachBottom);
     }
 
     @Test
@@ -135,7 +133,7 @@ public class LiveChromeShapeTest {
         boolean[] cut = cutCorners(apps);
         assertTrue(cut[0] && cut[1]);
         assertFalse(cut[2] || cut[3]);
-        assertEquals(340 - 60, apps.reachBottom);
+        assertEquals(290 - 60, apps.reachBottom);
         // The keyboard is the card's flush bottom: no corner of it is cut.
         LiveChromeShape.Clip keyboard = LiveChromeShape.outlineOf(shape,
             Collections.singletonList(PieceId.KEYBOARD));
@@ -167,8 +165,7 @@ public class LiveChromeShapeTest {
             LiveChromeShape.rimEdges(shape, Collections.singletonList(PieceId.STATUS)));
         assertEquals("the dock rows' top, the bottom card's inner edge",
             ChromeEdgeRule.edgeBit(Edge.TOP),
-            LiveChromeShape.rimEdges(shape, java.util.Arrays.asList(PieceId.APPS, PieceId.AZ,
-                PieceId.EXTRA_KEYS)));
+            LiveChromeShape.rimEdges(shape, java.util.Arrays.asList(PieceId.APPS, PieceId.AZ)));
         assertEquals("a joined keyboard under the rows has none", ChromeEdgeRule.NONE,
             LiveChromeShape.rimEdges(shape, Collections.singletonList(PieceId.KEYBOARD)));
         assertEquals(ChromeEdgeRule.ALL & ~ChromeEdgeRule.edgeBit(Edge.BOTTOM),
@@ -194,14 +191,13 @@ public class LiveChromeShapeTest {
             LiveChromeShape.rimEdges(shape, Collections.singletonList(PieceId.STATUS)));
         // Over the rows' shared card the union's four edges are the card's, all rim.
         assertEquals(ChromeEdgeRule.ALL, LiveChromeShape.rimEdges(shape,
-            java.util.Arrays.asList(PieceId.APPS, PieceId.AZ, PieceId.EXTRA_KEYS)));
+            java.util.Arrays.asList(PieceId.APPS, PieceId.AZ)));
     }
 
     @Test
     public void aHiddenPieceHasNoClip() {
         ChromeShape shape = shape(layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.hiddenFrom(Edge.BOTTOM, 0), Slot.hiddenFrom(Edge.BOTTOM, 1),
-            Slot.hiddenFrom(Edge.BOTTOM, 2)), LayoutStyle.DOCKED);
+            Slot.hiddenFrom(Edge.BOTTOM, 0), Slot.hiddenFrom(Edge.BOTTOM, 1)), LayoutStyle.DOCKED);
         assertNull(LiveChromeShape.outlineOf(shape, Collections.singletonList(PieceId.APPS)));
     }
 
@@ -300,7 +296,7 @@ public class LiveChromeShapeTest {
     public void theDockAndKeyboardOnOneGlassAreClippedAndRimmedAsOneSheet() {
         ChromeShape shape = shape(bottomStack(), LayoutStyle.DOCKED);
         java.util.List<PieceId> sheet = java.util.Arrays.asList(PieceId.APPS, PieceId.AZ,
-            PieceId.EXTRA_KEYS, PieceId.KEYBOARD);
+            PieceId.KEYBOARD);
         LiveChromeShape.Clip clip = LiveChromeShape.outlineOf(shape, sheet);
         assertEquals("the sheet reaches the screen's bottom, where the keyboard ends", 0,
             clip.reachBottom);
@@ -320,8 +316,7 @@ public class LiveChromeShapeTest {
         // Status and the apps row share the top card: whichever stands outer joins the other, so
         // its inner edge is a join; the inner one faces the insert and wears the rim.
         ChromeShape shape = shape(layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.TOP, Element.APPS), Slot.on(Edge.BOTTOM, Element.AZ),
-            Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS)), LayoutStyle.DOCKED);
+            Slot.on(Edge.TOP, Element.APPS), Slot.on(Edge.BOTTOM, Element.AZ)), LayoutStyle.DOCKED);
         Piece status = shape.piece(PieceId.STATUS);
         Piece apps = shape.piece(PieceId.APPS);
         Piece outer = status.box.top < apps.box.top ? status : apps;
@@ -377,7 +372,7 @@ public class LiveChromeShapeTest {
         for (PlaceLayout layout : new PlaceLayout[] {bottomStack(), sideBars()}) {
             shape(layout, LayoutStyle.FLOATING);
             ChromeShape docked = shape(layout, LayoutStyle.DOCKED);
-            for (PieceId id : new PieceId[] {PieceId.STATUS, PieceId.EXTRA_KEYS}) {
+            for (PieceId id : new PieceId[] {PieceId.STATUS, PieceId.KEYBOARD}) {
                 LiveChromeShape.Clip clip = LiveChromeShape.outlineOf(docked,
                     Collections.singletonList(id));
                 assertNotNull(id.toString(), clip);

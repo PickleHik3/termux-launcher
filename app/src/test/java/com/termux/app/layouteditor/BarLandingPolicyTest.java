@@ -34,13 +34,12 @@ public class BarLandingPolicyTest {
         return new PlaceLayout(slots, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
     }
 
-    /** Status on top, apps and A-Z and extra keys on the bottom, as shipped. */
+    /** Status on top, apps and A-Z on the bottom. */
     private static PlaceLayout shipped() {
         Map<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, Slot.on(Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS));
         slots.put(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         return layout(slots);
     }
 
@@ -53,7 +52,7 @@ public class BarLandingPolicyTest {
     }
 
     private static final Bar[] ELEMENT_BARS = {
-        Bar.STATUS_BAR, Bar.APPS_ROW, Bar.AZ_INDEX, Bar.EXTRA_KEYS};
+        Bar.STATUS_BAR, Bar.APPS_ROW, Bar.AZ_INDEX};
 
     // ------------------------------------------------------------- each element bar, each edge
 
@@ -81,9 +80,9 @@ public class BarLandingPolicyTest {
     }
 
     @Test public void aGapIsOnePerBandTheBarIsNot() {
-        // Bottom holds apps, A-Z, extra keys: the status bar sees four gaps, apps sees three.
-        assertEquals(4, BarLandingPolicy.places(workspace(), Bar.STATUS_BAR).gapsOn(Edge.BOTTOM));
-        assertEquals(3, BarLandingPolicy.places(workspace(), Bar.APPS_ROW).gapsOn(Edge.BOTTOM));
+        // Bottom holds apps and A-Z: the status bar sees three gaps, apps sees two.
+        assertEquals(3, BarLandingPolicy.places(workspace(), Bar.STATUS_BAR).gapsOn(Edge.BOTTOM));
+        assertEquals(2, BarLandingPolicy.places(workspace(), Bar.APPS_ROW).gapsOn(Edge.BOTTOM));
         // Top holds the status bar alone: the status bar has one gap there, apps has two.
         assertEquals(1, BarLandingPolicy.places(workspace(), Bar.STATUS_BAR).gapsOn(Edge.TOP));
         assertEquals(2, BarLandingPolicy.places(workspace(), Bar.APPS_ROW).gapsOn(Edge.TOP));
@@ -96,14 +95,14 @@ public class BarLandingPolicyTest {
     }
 
     @Test public void theLineIsTheGapTheBarWouldTake() {
-        Landing landing = BarLandingPolicy.land(workspace(), Bar.AZ_INDEX, Hold.edge(Edge.BOTTOM, 2));
+        Landing landing = BarLandingPolicy.land(workspace(), Bar.AZ_INDEX, Hold.edge(Edge.BOTTOM, 1));
         assertEquals(Edge.BOTTOM, landing.edge);
-        assertEquals(2, landing.index);
+        assertEquals(1, landing.index);
         assertFalse(landing.underKeyboard);
     }
 
     @Test public void dockRowsMayStandUnderTheKeyboardButTheStatusBarMayNot() {
-        for (Bar bar : new Bar[] {Bar.APPS_ROW, Bar.AZ_INDEX, Bar.EXTRA_KEYS}) {
+        for (Bar bar : new Bar[] {Bar.APPS_ROW, Bar.AZ_INDEX}) {
             assertTrue(BarLandingPolicy.places(workspace(), bar).underKeyboardGaps > 0);
             Landing landing = BarLandingPolicy.land(workspace(), bar, Hold.underKeyboard(0));
             assertTrue(bar.toString(), landing.allowed);
@@ -116,18 +115,17 @@ public class BarLandingPolicyTest {
     }
 
     @Test public void aLayoutMayHoldItsBarsOnEitherEdge() {
-        // Status on the bottom, apps and A-Z on the top, extra keys on the left: the policy reads
-        // the stacks as they stand, not as they shipped.
+        // Status on the bottom, apps on the top, A-Z on the left: the policy reads the stacks as
+        // they stand, not as they shipped.
         Map<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, Slot.on(Edge.BOTTOM, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.TOP, Element.APPS));
-        slots.put(Element.AZ, Slot.on(Edge.TOP, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.LEFT, Element.EXTRA_KEYS));
+        slots.put(Element.AZ, Slot.on(Edge.LEFT, Element.AZ));
         FrameState state = new FrameState(layout(slots), PlaceOrientation.PORTRAIT,
             LayoutKind.HOME, StatusPlace.STRIP);
-        assertEquals(3, BarLandingPolicy.places(state, Bar.EXTRA_KEYS).gapsOn(Edge.TOP));
+        assertEquals(2, BarLandingPolicy.places(state, Bar.AZ_INDEX).gapsOn(Edge.TOP));
         assertEquals(2, BarLandingPolicy.places(state, Bar.STATUS_BAR).gapsOn(Edge.LEFT));
-        assertEquals(1, BarLandingPolicy.places(state, Bar.EXTRA_KEYS).gapsOn(Edge.LEFT));
+        assertEquals(1, BarLandingPolicy.places(state, Bar.AZ_INDEX).gapsOn(Edge.LEFT));
         assertEquals(1, BarLandingPolicy.places(state, Bar.STATUS_BAR).gapsOn(Edge.BOTTOM));
         assertEquals(2, BarLandingPolicy.places(state, Bar.APPS_ROW).gapsOn(Edge.BOTTOM));
     }
@@ -232,7 +230,7 @@ public class BarLandingPolicyTest {
         assertEquals(Scope.HOME_PAGES,
             BarLandingPolicy.land(homeState, Bar.APPS_ROW, Hold.edge(Edge.TOP, 0)).scope);
         assertEquals(Scope.WORKSPACE_PAGES,
-            BarLandingPolicy.land(workspace(), Bar.EXTRA_KEYS, Hold.edge(Edge.TOP, 0)).scope);
+            BarLandingPolicy.land(workspace(), Bar.AZ_INDEX, Hold.edge(Edge.TOP, 0)).scope);
         assertEquals(Scope.MINIMAL_LAYOUT,
             BarLandingPolicy.land(minimal, Bar.AZ_INDEX, Hold.edge(Edge.LEFT, 0)).scope);
         assertEquals(Scope.MINIMAL_LAYOUT,

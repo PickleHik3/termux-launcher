@@ -58,7 +58,7 @@ public class TrmxHintCardTest {
     private static KeybindHintPresenter.Hints trmx(@Nullable String file) {
         TerminalKeyBindingResolver.getInstance();
         if (file != null) TerminalBindingConfigTesting.install(file);
-        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, true);
+        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY);
         return new KeybindHintPresenter.Hints() {
             @NonNull @Override
             public Map<String, TerminalKeyBindingResolver.Hint> hintsForPrefix(@NonNull String prefix) {

@@ -81,11 +81,8 @@ public class SeamNoSwapTest {
     private static Pair[] pairs() {
         return new Pair[] {
             // Different rows on each: the old dip.
-            new Pair("apps vs apps, index and extra keys", rows(Element.APPS),
-                rows(Element.APPS, Element.AZ, Element.EXTRA_KEYS)),
-            // The window's less the extra keys: the old fold.
-            new Pair("one layout, extra keys on the window", rows(Element.APPS, Element.AZ),
-                rows(Element.APPS, Element.AZ, Element.EXTRA_KEYS)),
+            new Pair("apps vs apps and index", rows(Element.APPS),
+                rows(Element.APPS, Element.AZ)),
             new Pair("pong", LayoutFixtures.PONG.home, LayoutFixtures.PONG.window),
             new Pair("tl16", LayoutFixtures.TL16.home, LayoutFixtures.TL16.window),
         };

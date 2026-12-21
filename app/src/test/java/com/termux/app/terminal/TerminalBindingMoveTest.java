@@ -45,16 +45,16 @@ public class TerminalBindingMoveTest {
     public void aDefaultActionMovesToTheNewKey() {
         TerminalKeyBindingResolver before = load(Collections.<String>emptyList());
         assertEquals("pane.split",
-            before.holdersByStoredStroke().get("ctrl+alt+enter").toolName);
+            before.holdersByStoredStroke().get("ctrl+alt+j").toolName);
 
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.move(
             Collections.<String>emptyList(), "ctrl+alt+q", "pane.split",
-            Collections.singletonList("ctrl+alt+enter"));
+            Collections.singletonList("ctrl+alt+j"));
         assertTrue(edit.error, edit.ok());
         TerminalKeyBindingResolver after = load(edit.lines);
         assertEquals("pane.split",
             after.holdersByStoredStroke().get("ctrl+alt+q").toolName);
-        assertNull(after.holdersByStoredStroke().get("ctrl+alt+enter"));
+        assertNull(after.holdersByStoredStroke().get("ctrl+alt+j"));
     }
 
     @Test
@@ -66,8 +66,7 @@ public class TerminalBindingMoveTest {
         assertTrue(edit.error, edit.ok());
         assertFalse(edit.lines.contains("map ctrl+shift+x terminal.reset"));
         load(edit.lines);
-        TerminalKeyBindingResolver.setLeader(
-            Leader.of("custom", "ctrl+shift"), true);
+        TerminalKeyBindingResolver.setLeader(Leader.of("custom", "ctrl+shift"));
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         assertEquals("pane.new", resolver.holdersByTypedStroke().get("ctrl+shift+x").toolName);
     }

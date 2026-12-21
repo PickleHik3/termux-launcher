@@ -54,7 +54,7 @@
     "display.portrait.keyboard_mode",
     "terminal_minimal.landscape.keyboard_mode"
   ],
-  "prefs": {
-    "place.minimal": true
-  }
+  "prefs_absent": [
+    "place.minimal"
+  ]
 }

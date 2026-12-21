@@ -16,7 +16,6 @@ public class LayoutFixturesTest {
     public void pongStandsDockRowsUnderItsKeyboardAndTl16None() {
         assertTrue(LayoutFixtures.PONG.settle(PageRef.TERMINAL, true, false).bandsUnderKeyboard);
         assertFalse(LayoutFixtures.TL16.settle(PageRef.TERMINAL, true, false).bandsUnderKeyboard);
-        assertEquals(98, LayoutFixtures.EXTRA_KEYS_ROW_PX);
     }
 
     @Test

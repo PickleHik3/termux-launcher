@@ -470,14 +470,14 @@ public class LayerPopupWindowTest {
         pages.addView(anchor, new FrameLayout.LayoutParams(10, 10, Gravity.BOTTOM));
         com.termux.app.glass.GlassService glass = new com.termux.app.glass.GlassService(null);
         com.termux.app.glass.GlassService.install(activity.getWindow().getDecorView(), glass);
-        glass.register(new com.termux.app.glass.GlassEntry("pane", pane,
-            com.termux.app.glass.GlassKind.LIVE, 1), null);
+        glass.declare("pane", java.util.Collections.singletonList(new com.termux.app.glass.GlassEntry(
+            "pane", pane, com.termux.app.glass.GlassKind.LIVE, 1)), false);
         // A view registered over the whole page that shows glass only in a tab elsewhere (the
         // pane controls): over the rest of it is the wallpaper.
         View tabbed = new TabbedGlass(activity);
         pages.addView(tabbed, new FrameLayout.LayoutParams(720, 1280));
-        glass.register(new com.termux.app.glass.GlassEntry("tabbed", tabbed,
-            com.termux.app.glass.GlassKind.WALLPAPER, 1), null);
+        glass.declare("tabbed", java.util.Collections.singletonList(new com.termux.app.glass.GlassEntry(
+            "tabbed", tabbed, com.termux.app.glass.GlassKind.WALLPAPER, 1)), false);
         idle();
 
         assertEquals("over the window: 85%", Math.round(255 * 0.85f), fillAlphaOfPopupAt(anchor, 100));

@@ -17,7 +17,7 @@ import com.termux.app.chrome.SharedFrameDrawable;
 import com.termux.app.place.RestCards;
 
 /** A card source that answers nothing: the dress tests fill in the parts they read. */
-abstract class DressSources implements KeysCardDress.Source {
+abstract class DressSources implements CardGlassSource {
 
     boolean crossing;
     @Nullable RestCards.Card card;

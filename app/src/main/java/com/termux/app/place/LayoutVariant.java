@@ -167,17 +167,6 @@ public final class LayoutVariant {
     }
 
     /**
-     * Whether the Layout editor offers this element on this variant, and whether it may ever be
-     * shown there: whether a page on it wears the element, as the dress answers ({@link
-     * com.termux.app.chrome.DressResolver#wornOn}). The Home layout keeps the status bar and the
-     * dock's rows (the pinned apps and the A–Z index); the extra keys are the Terminal's alone.
-     * The keyboard is not an element with a slot and is offered on every variant.
-     */
-    public boolean offers(@NonNull Element element) {
-        return com.termux.app.chrome.DressResolver.wornOn(this, element);
-    }
-
-    /**
      * The key segment that scopes this variant's keys: none for the normal layout, whose keys are
      * the ones the launcher has always written, {@code minimal.} and {@code home.} for the others,
      * {@code page<id>.} for a page's own.

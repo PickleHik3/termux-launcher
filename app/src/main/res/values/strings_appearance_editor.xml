@@ -123,7 +123,6 @@
     <string name="appearance_row_icon_pack">Icon pack</string>
     <string name="appearance_row_wallpaper_colours">Dynamic colour</string>
     <string name="appearance_row_full_screen">Full screen</string>
-    <string name="appearance_row_minimal">Minimal</string>
     <string name="appearance_row_tint_hue">Accent</string>
     <!-- The Pane borders card under the Terminal card (#206). -->
     <string name="appearance_row_pane_borders">Pane borders</string>

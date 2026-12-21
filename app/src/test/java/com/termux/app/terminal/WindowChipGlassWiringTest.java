@@ -319,7 +319,7 @@ public class WindowChipGlassWiringTest {
         @NonNull
         @Override
         public ChromeSpec buildChromeSpec() {
-            return new ChromeSpec(true, false, 0, true, true, false, true, 1f, 0);
+            return new ChromeSpec(true, false, 0, true, true, false, 1f, 0);
         }
 
         @Override public void applyChromeSpec(@NonNull ChromeSpec spec) {}
@@ -353,7 +353,8 @@ public class WindowChipGlassWiringTest {
 
         @Nullable
         @Override
-        public Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp) {
+        public Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                                int frameTint, boolean hardware) {
             return null;
         }
 

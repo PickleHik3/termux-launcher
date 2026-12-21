@@ -86,6 +86,17 @@ final class DeckDrawer {
     private int mPickedCount;
     /** The icon nodes still carry a shift or a hide, to be put back once the carry ends. */
     private boolean mNodesShifted;
+    /**
+     * A pin arriving from the App menu ({@link DeckArrival}): each icon's offset from its place
+     * (the view's array; null for none), and the arriving icon's scale and opacity.
+     */
+    @Nullable private float[] mArrivalOffsets;
+    private int mArrivalCount;
+    private int mArriving = -1;
+    private float mArrivingScale = 1f;
+    private float mArrivingAlpha = 1f;
+    /** The icon nodes still carry an arrival's frame, to be put back once it ends. */
+    private boolean mNodesArrived;
     /** Where the deck was last placed, so placing it again where it stands records nothing. */
     @NonNull private final AppDeckLayout.Geometry mPlaced = new AppDeckLayout.Geometry();
 
@@ -103,6 +114,23 @@ final class DeckDrawer {
         mShifts = shifts;
         mShiftCount = shifts == null ? 0 : Math.min(count, shifts.length / 2);
         mHidden = shifts == null ? -1 : hidden;
+    }
+
+    /**
+     * An arrival's frame: icon i draws {@code offsets[2i]} px across and {@code offsets[2i+1]} down
+     * from its place, and icon {@code arriving} at {@code scale} and {@code alpha}; null puts every
+     * icon back. Changes only nodes' properties, never a recording. A carry, when one runs, wins.
+     */
+    void setArrival(@Nullable float[] offsets, int count, int arriving, float scale, float alpha) {
+        mArrivalOffsets = offsets;
+        mArrivalCount = offsets == null ? 0 : Math.min(count, offsets.length / 2);
+        mArriving = offsets == null ? -1 : arriving;
+        mArrivingScale = scale;
+        mArrivingAlpha = alpha;
+    }
+
+    private boolean arrivalShown() {
+        return mArrivalOffsets != null && mShifts == null;
     }
 
     /** Icons {@code picked[i]} (of {@code count}) show empty; null shows them all again. */
@@ -193,10 +221,23 @@ final class DeckDrawer {
             if (i == mHidden || picked(i)) continue;
             int iconSaved = canvas.save();
             boolean shifted = mShifts != null && i < mShiftCount;
+            boolean arrived = arrivalShown() && i < mArrivalCount;
             int slot = g.slotOf(i);
-            canvas.translate(page * g.pageWidth() + g.slotLeft(slot) - g.deckLeft + (shifted ? mShifts[2 * i] : 0f),
-                shifted ? mShifts[2 * i + 1] : 0f);
+            canvas.translate(page * g.pageWidth() + g.slotLeft(slot) - g.deckLeft
+                    + (shifted ? mShifts[2 * i] : arrived ? mArrivalOffsets[2 * i] : 0f),
+                shifted ? mShifts[2 * i + 1] : arrived ? mArrivalOffsets[2 * i + 1] : 0f);
             if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.slotCentreY(slot) - g.deckTop);
+            if (arrivalShown() && i == mArriving) {
+                if (mArrivingAlpha <= 0f || mArrivingScale <= 0f) {
+                    canvas.restoreToCount(iconSaved);
+                    continue;
+                }
+                canvas.scale(mArrivingScale, mArrivingScale, g.targetPx / 2f, g.slotCentreY(slot) - g.deckTop);
+                if (mArrivingAlpha < 1f) {
+                    canvas.saveLayerAlpha(0f, 0f, g.targetPx, g.deckHeight(),
+                        Math.round(255f * mArrivingAlpha));
+                }
+            }
             drawIcon(canvas, g, source, i, 0f);
             canvas.restoreToCount(iconSaved);
         }
@@ -231,6 +272,8 @@ final class DeckDrawer {
             node.setScaleY(pressScale);
             mScaledNode = pressed;
         }
+        // The arrival first: a carry that starts while one is put back owns the nodes' places.
+        if (arrivalShown() || mNodesArrived) placeArrival(source.appCount(), pressed);
         if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
         canvas.drawRenderNode(pane);
     }
@@ -255,6 +298,40 @@ final class DeckDrawer {
         }
         mNodesShifted = shifts != null || mPicked != null;
     }
+
+    /**
+     * Each icon node's place, and the arriving one's scale and opacity, for the arrival's frame,
+     * or back to rest once it is over (the pressed icon keeps its press scale).
+     */
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    private void placeArrival(int count, int pressed) {
+        boolean shown = arrivalShown();
+        float[] offsets = mArrivalOffsets;
+        int n = mIconNodes.length;
+        for (int i = 0; i < n; i++) {
+            if (!(mIconNodes[i] instanceof RenderNode)) continue;
+            RenderNode node = (RenderNode) mIconNodes[i];
+            boolean moved = shown && offsets != null && i < count && i < mArrivalCount;
+            node.setTranslationX(moved ? offsets[2 * i] : 0f);
+            node.setTranslationY(moved ? offsets[2 * i + 1] : 0f);
+            if (shown && i == mArriving) {
+                node.setScaleX(mArrivingScale);
+                node.setScaleY(mArrivingScale);
+                node.setAlpha(mArrivingAlpha);
+            } else if (mNodesArrived && i == mArrivedNode) {
+                if (i != pressed) {
+                    node.setScaleX(1f);
+                    node.setScaleY(1f);
+                }
+                node.setAlpha(1f);
+            }
+        }
+        mArrivedNode = shown ? mArriving : -1;
+        mNodesArrived = shown;
+    }
+
+    /** The node the last arrival frame scaled, so its end puts it back. */
+    private int mArrivedNode = -1;
 
     /** Records every icon into its node, the nodes into the strip and the strip into the pane. */
     @RequiresApi(api = Build.VERSION_CODES.Q)

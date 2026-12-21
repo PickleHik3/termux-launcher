@@ -3,6 +3,7 @@ status: accepted
 date: 2026-11-17
 amends: 0021 §1 (a fourth kind, Compositor; kinds change only on a policy event) and §2b (rest and layers switch removed; "See through: One layer" removed), 0014 (legibility correction measured at rest, kept per page)
 accepts: 0018 §1 for glass (no twins; the foot is the slab's own bottom). 0018 itself stays proposed.
+amended-by: 0063 (an entry names its wearer; the handle carries the picture; Compositor has no fallback picture)
 ---
 
 # Each glass surface keeps one picture for its life
@@ -37,8 +38,9 @@ surface asks the wall whether it moves. Refraction effects stay the effect build
 
 Wallpaper (the stored pre-blurred frame), Snapshot, Live, and **Compositor**: the keyboard's frost
 over the X11 screen on the Display page, which the recorder cannot draw. The service grants
-Compositor or falls back to Wallpaper; its show, release and failure follow the same policy events
-and guards as the others.
+Compositor or, when it is refused, leaves the keyboard's bed see-through over the Display (the app
+stays visible; ADR 0063 §3 corrects the earlier "falls back to Wallpaper"); its show, release and
+failure follow the same policy events and guards as the others.
 
 ## 3. One picture per surface for its life
 

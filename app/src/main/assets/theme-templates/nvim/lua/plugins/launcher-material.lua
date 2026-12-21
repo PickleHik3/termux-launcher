@@ -1,4 +1,4 @@
--- launcher-material plugin spec — installed by Termux Launcher, do not edit.
+-- launcher-material plugin spec — installed by Trmx Launcher, do not edit.
 --
 -- Selects the launcher-material colorscheme (installed by this template's
 -- apply.sh into ~/.config/nvim/colors/) through whichever distro this config

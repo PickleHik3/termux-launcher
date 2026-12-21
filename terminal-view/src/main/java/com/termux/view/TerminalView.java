@@ -5752,6 +5752,9 @@ public final class TerminalView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        android.os.Trace.beginSection("Terminal.attached");
+        android.os.Trace.endSection();
+        updateRowKeeper();
         updateKittyAnimationVisibility();
         // A cached pane re-attached at the pixel size it left with gets no onSizeChanged, so a
         // resize it missed while hidden would never reach the PTY. The post runs after the
@@ -5777,6 +5780,76 @@ public final class TerminalView extends View {
      * whether or not anything can see it — a hidden pane and a dark screen both keep it running.
      */
     private TerminalSession mKittyAnimatingSession;
+
+    /**
+     * Holds the grid's row recordings in the window's render tree while this view is attached but
+     * hidden (its page or layer INVISIBLE). The renderer drops every recording under a node no
+     * longer drawn, so a Workspace hidden behind Home came back recording all its rows again in
+     * the first frame of the slide. A drawable on the root's overlay draws them inside a holder
+     * node at alpha 0: the renderer skips the holder whole each frame (nothing is replayed or
+     * painted), and its recording keeps the rows in the tree. Shown again, the view draws them.
+     */
+    private final class RowKeeper extends android.graphics.drawable.Drawable {
+        private final android.graphics.RenderNode mHolder = new android.graphics.RenderNode("TerminalRowKeeper");
+
+        RowKeeper() {
+            mHolder.setPosition(0, 0, 1, 1);
+            mHolder.setAlpha(0f);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            TerminalRenderer renderer = mRenderer;
+            if (renderer == null || !canvas.isHardwareAccelerated()) return;
+            Canvas into = mHolder.beginRecording(1, 1);
+            try {
+                renderer.drawKeptRows(into);
+            } finally {
+                mHolder.endRecording();
+            }
+            canvas.drawRenderNode(mHolder);
+        }
+
+        void release() {
+            mHolder.discardDisplayList();
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSPARENT; }
+    }
+
+    @Nullable private RowKeeper mRowKeeper;
+    @Nullable private View mRowKeeperRoot;
+
+    private void updateRowKeeper() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return;
+        boolean hidden = isAttachedToWindow() && !isShown() && isHardwareAccelerated();
+        if (hidden == (mRowKeeper != null)) return;
+        if (!hidden) {
+            dropRowKeeper();
+            return;
+        }
+        View root = getRootView();
+        if (root == null || root == this) return;
+        RowKeeper keeper = new RowKeeper();
+        keeper.setBounds(0, 0, 1, 1);
+        root.getOverlay().add(keeper);
+        root.invalidate();
+        mRowKeeper = keeper;
+        mRowKeeperRoot = root;
+    }
+
+    private void dropRowKeeper() {
+        RowKeeper keeper = mRowKeeper;
+        View root = mRowKeeperRoot;
+        mRowKeeper = null;
+        mRowKeeperRoot = null;
+        if (keeper == null || root == null) return;
+        root.getOverlay().remove(keeper);
+        root.invalidate();
+        keeper.release();
+    }
 
     /**
      * Tell the emulator whether its output is on screen. Playback is only suspended, never thrown
@@ -5893,13 +5966,17 @@ public final class TerminalView extends View {
     protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
         updateKittyAnimationVisibility();
+        updateRowKeeper();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        android.os.Trace.beginSection("Terminal.detached");
+        android.os.Trace.endSection();
         super.onDetachedFromWindow();
         // Detaching drops this view's display list, so nothing draws the cached grid any more.
         discardScrollCache();
+        dropRowKeeper();
         cancelHoldTimers();
         mHoldGesture.reset();
         releaseHoldDownEvent();

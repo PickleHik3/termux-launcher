@@ -30,9 +30,6 @@ public interface WidgetAddSource {
     /** Stops a catalogue load under way. */
     void cancelCatalog();
 
-    /** Whether the row is live in the sheet: it fits the grid, and in replace mode the place. */
-    boolean fits(@NonNull WidgetProviderItem item, @Nullable String replacing);
-
     /** Loads a row's artwork under the catalogue's budget. */
     @NonNull
     WidgetPickerAdapter.PreviewLoader previews();

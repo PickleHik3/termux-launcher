@@ -38,7 +38,7 @@ import com.termux.app.place.SeamCrossing;
 public final class FootDress {
 
     /** What only the activity owns: the card source's needs, the stand-down and the card. */
-    public interface Source extends KeysCardDress.Source {
+    public interface Source extends CardGlassSource {
         /** The stack stands down on a pane's frame: the frame is the glass, the foot wears none. */
         boolean standsDownOnFrame();
         /** The shared foot at this rest; null while none stands on its own view. */

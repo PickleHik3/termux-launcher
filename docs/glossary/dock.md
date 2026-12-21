@@ -65,12 +65,20 @@ their two-by-two mosaic. Code: `DeckFolderTile`, `PinnedFolderItem`.
 _Avoid_: group (a **Group** is a set of Dock layout cells), stack, tray
 
 **Reflection and Outline** (decided 2026-12-16, ADR 0057):
-Two switches on the **Pinned apps** item's card in edit mode (Dock > Layout tab), both on by default
+Two switches on the **Apps** item's card in edit mode (Dock > Layout tab), both on by default
 and set for each **Dock layout** on its own. Reflection draws the mirrored reflection under each
 pinned app icon; Outline off leaves bare app icons, with no border or tint plane around the item.
-There is one Pinned apps design (the Glass tray) and no design picker. Stored in the Dock layout
+There is one Apps design (the Glass tray) and no design picker. Stored in the Dock layout
 text as `bar.<home|terminal|linux_apps>.reflection = off` and `.outline = off`, written only when off.
 _Avoid_: Dock design, Reflection slider
+
+**Rows of apps** (decided 2026-12-20):
+A switch on the **Apps** item's card (Dock > Layout tab), on by default. On, an Apps item two lines
+tall or more holds a row of app icons a line; off, it holds one row that grows with the item: icons,
+touch targets and the set Spacing alike. On a one-line item the switch is greyed out, with a hint
+that it works from two rows tall. Stored as
+`bar.app_rows`. Its Icon size row shows only − and +, no percentage. Code: `AppDeckLayout.Geometry.multiRow`.
+_Avoid_: two-row dock, double dock
 
 **Dock layout** (decided 2026-12-03, ADR 0051):
 One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland

@@ -36,7 +36,7 @@ removed, the whole Dock included.
   launcher action, opens an app, or opens a one-line text field typed with the phone's own
   keyboard. A key keeps Termux's gestures: swipe up for its second key, hold to repeat or to lock a
   modifier. These are what the extra keys were.
-- **Pinned apps.** Your apps on a glass deck. Swipe sideways to turn the deck's pages. In edit mode the item's card has two switches, **Reflection** and **Outline**, both on by default and kept for each Dock layout: Reflection mirrors each icon under it, and with Outline off the icons stand bare, with no glass plane around them.
+- **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn the deck's pages. Made two lines tall or more, it shows a row of apps on each line; turn off **Rows of apps** in its card for one row of bigger icons instead (the switch is greyed out while Apps is one row tall). In edit mode the item's card has two switches, **Reflection** and **Outline**, both on by default and kept for each Dock layout: Reflection mirrors each icon under it, and with Outline off the icons stand bare, with no glass plane around them.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
@@ -91,8 +91,8 @@ A reading the phone does not share shows a dash, and a reading that needs more a
 it needs; see [Permissions and Shizuku](Shizuku.md). The readings describe the whole phone, not
 only your shells.
 
-## Pinned apps
-<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps -->
+## Apps
+<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps | bigger icons in the dock -->
 
 - **Tap** an app to open it.
 - **Hold** an app for its menu: its notifications, its shortcuts, **Widgets**, **App info**, **Add

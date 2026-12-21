@@ -32,6 +32,7 @@ import com.termux.app.chrome.CornerTabGeometry;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.chrome.GlassFilters;
+import com.termux.app.chrome.GlassPrograms;
 import com.termux.app.chrome.GlassRefraction;
 import com.termux.shared.termux.font.NerdFontSpans;
 
@@ -313,7 +314,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     /** Fancier Glass on the tab's blur, or null for the plain frost. */
     @Nullable private GlassRefraction.Look mLook;
     /** The program the blur draws through while {@link #mLook} is set and the phone runs one. */
-    @Nullable private GlassRefraction.Program mProgram;
+    private final GlassPrograms mPrograms = new GlassPrograms(mFrostPaint, null);
     /** Scratch for the frost's aim and the rim's rect; never allocated per frame. */
     private final GlassAnchor.Aim mAim = new GlassAnchor.Aim();
     private final float[] mRim = new float[4];
@@ -489,6 +490,11 @@ public final class PaneControlsView extends View implements com.termux.app.glass
         setPaneGlass(frame, frameRect, frostFilter, parallax, null);
     }
 
+    /** Whose glass this slab is, for the glass service's place: a window's until told otherwise. */
+    public void wearAs(@NonNull com.termux.app.look.Wearer wearer) {
+        mSlabAim.wearAs(wearer);
+    }
+
     /**
      * {@link #setPaneGlass(Bitmap, Rect, ColorFilter, com.termux.app.chrome.WallpaperParallax)}
      * under Fancier Glass: the blur is bent at the tab's rim and lit along it, through
@@ -528,27 +534,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
      * input when it is set.
      */
     private void syncRefraction() {
-        BitmapShader shader = mFrostShader;
-        GlassRefraction.Look look = mLook;
-        if (look == null || shader == null || !GlassRefraction.available()) {
-            mProgram = null;
-            mFrostPaint.setShader(shader);
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        GlassRefraction.Program program = mProgram;
-        if (program == null || program.density() != density) {
-            program = GlassRefraction.Program.create(density);
-        }
-        mProgram = program;
-        if (program == null) {
-            // The driver refused the program: the plain frost is the look this phone gets.
-            mFrostPaint.setShader(shader);
-            return;
-        }
-        program.setLook(look);
-        program.setInput(shader);
-        program.applyTo(mFrostPaint);
+        mPrograms.dress(mLook, getResources().getDisplayMetrics().density, mFrostShader, null);
     }
 
     /** True while the tab shows the wallpaper blur under its scrim. */
@@ -558,7 +544,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
 
     /** True while the tab's blur is drawn through the refraction program rather than plain. */
     public boolean refracts() {
-        return mProgram != null;
+        return mPrograms.drawn();
     }
 
     /**
@@ -930,29 +916,27 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     private void drawMaterial(@NonNull Canvas canvas, int surface, float radiusPx) {
         int save = canvas.save();
         canvas.clipPath(mPath);
-        GlassRefraction.Program program = mProgram;
+        boolean drawn = mPrograms.drawn();
         // A software canvas refuses a RuntimeShader outright: a RealtimeBlurView drawing the
         // window into its bitmap is one. That pass only feeds another view's blur, so the tab
         // gives it the scrim alone rather than a draw that throws. A frame held in GPU memory
         // (HardwareFrame) is refused the same way.
         boolean frosted = mFrostFrame != null && !mFrostFrame.isRecycled() && mFrostShader != null
             && (canvas.isHardwareAccelerated()
-                || (program == null && mFrostFrame.getConfig() != Bitmap.Config.HARDWARE));
+                || (!drawn && mFrostFrame.getConfig() != Bitmap.Config.HARDWARE));
         if (frosted) {
             aimFrost(mFrostFrame);
-            if (program != null) {
+            if (drawn) {
                 // The same aim, as uniforms; the rim runs along the tab's own free edge and its
                 // one corner, and past the two edges that are the frame's.
-                float[] aim = mAim.scaleOffset;
-                program.setAim(aim[0], aim[1], aim[2], aim[3]);
-                program.setFrameSize(mFrostFrame.getWidth(), mFrostFrame.getHeight());
-                program.setLocal(mAim.local);
+                mPrograms.aim(mAim.scaleOffset, mFrostFrame.getWidth(), mFrostFrame.getHeight(),
+                    mAim.local);
                 GlassRefraction.Look look = mLook;
-                float reach = look == null ? 0f
-                    : GlassRefraction.seamReachPx(look, program.density(), radiusPx);
+                float reach = look == null ? 0f : GlassRefraction.seamReachPx(look,
+                    mPrograms.density(getResources().getDisplayMetrics().density), radiusPx);
                 GlassRefraction.rimRect(mRim, mTab.left, mTab.top, mTab.right, mTab.bottom, reach,
                     CornerTabGeometry.refractionSeams(corner()));
-                program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], radiusPx);
+                mPrograms.rect(mRim[0], mRim[1], mRim[2], mRim[3], radiusPx);
             } else {
                 mAim.shaderMatrix(mFrostMatrix);
                 mFrostShader.setLocalMatrix(mFrostMatrix);
@@ -982,7 +966,7 @@ public final class PaneControlsView extends View implements com.termux.app.glass
         if (clamped == mGrainPercent) return;
         mGrainPercent = clamped;
         mGrain = clamped > 0
-            ? com.termux.app.DockGlassRendering.createGrainLayer(getResources(), clamped) : null;
+            ? com.termux.app.chrome.GlassLightModel.createGrainLayer(getResources(), clamped) : null;
         invalidate();
     }
 

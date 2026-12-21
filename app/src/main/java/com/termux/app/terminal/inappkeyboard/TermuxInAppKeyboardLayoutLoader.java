@@ -58,7 +58,7 @@ public final class TermuxInAppKeyboardLayoutLoader {
     private volatile KeyboardData mLastKnownGood;
     private int mGeneration;
     private boolean mClosed;
-    /** For the Trmx desktop switch, read as the bundled layout loads ({@link TrmxKeyboardLayout}). */
+    /** For the layout choice, read as the bundled layout loads ({@link TrmxKeyboardLayout}). */
     private final Context mContext;
 
     /**

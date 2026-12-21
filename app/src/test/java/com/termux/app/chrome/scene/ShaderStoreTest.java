@@ -48,6 +48,35 @@ public class ShaderStoreTest {
     }
 
     @Test
+    public void keepMovingSurvivesASaveAndAShaderSavedBeforeItRests() {
+        ShaderStore.Meta on = new ShaderStore.Meta("A", ShaderSafety.Quality.HALF, 30, null, null, true);
+        assertTrue(ShaderStore.Meta.parse(on.toJson(), "x").keepMoving);
+        ShaderStore.Meta old = ShaderStore.Meta.parse("{\"name\":\"Old\",\"quality\":\"half\",\"rate\":30}", "x");
+        assertFalse(old.keepMoving);
+    }
+
+    @Test
+    public void knobsSurviveASaveAndAnOldShaderReadsTheDefaults() {
+        ShaderKnobs knobs = ShaderKnobs.DEFAULT.withSpeed(1.5f).withIntensity(0.8f)
+            .withColors(new int[] {0xff2040, 0x102030, 0xffffff}).withParam("uStorm", 1.2f);
+        ShaderStore.Meta saved = ShaderStore.Meta.parse(new ShaderStore.Meta("A", ShaderSafety.Quality.HALF, 30,
+            null, null, false, knobs).toJson(), "x");
+        assertEquals(knobs, saved.knobs);
+        ShaderStore.Meta old = ShaderStore.Meta.parse("{\"name\":\"Old\",\"quality\":\"half\",\"rate\":30}", "x");
+        assertEquals(ShaderKnobs.DEFAULT, old.knobs);
+        assertTrue(old.knobs.followsLook());
+    }
+
+    @Test
+    public void knobValuesFromAFileAreHeldToTheirRanges() {
+        ShaderStore.Meta m = ShaderStore.Meta.parse(
+            "{\"name\":\"A\",\"speed\":9,\"intensity\":-1,\"colors\":[\"#zzz\"]}", "x");
+        assertEquals(ShaderKnobs.SPEED_MAX, m.knobs.speed, 0f);
+        assertEquals(0f, m.knobs.intensity, 0f);
+        assertTrue("colours it cannot read follow the Look", m.knobs.followsLook());
+    }
+
+    @Test
     public void metaWrittenBeforeDepthReadsAsNoDepth() {
         ShaderStore.Meta old = ShaderStore.Meta.parse(
             "{\"name\":\"Old\",\"quality\":\"half\",\"rate\":30,\"texture\":\"p.png\"}", "x");

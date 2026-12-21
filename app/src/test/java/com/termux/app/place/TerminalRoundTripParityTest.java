@@ -83,8 +83,7 @@ public class TerminalRoundTripParityTest {
         }
         @Override public boolean shows(@NonNull com.termux.app.page.PageKind kind,
                                        @NonNull Element element) {
-            return kind != com.termux.app.page.PageKind.HOME
-                || element != Element.EXTRA_KEYS;
+            return true;
         }
         @NonNull @Override public WallShape shape() {
             return WallShape.of(LayoutStyle.DOCKED, 12, 8);

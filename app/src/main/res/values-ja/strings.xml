@@ -27,9 +27,6 @@
     <string name="title_rename_session">セッション名を入力</string>
     <string name="action_rename_session_confirm">適用</string>
     <string name="action_toggle_soft_keyboard">キーボード</string>
-    <string name="msg_enabling_terminal_toolbar">ターミナルツールバーを有効化する</string>
-    <string name="msg_disabling_terminal_toolbar">ターミナルツールバーを無効化する</string>
-    <string name="extra_keys_command_hint">コマンドをここに入力…</string>
     <string name="action_select_url">URLを選択する</string>
     <string name="title_select_url_dialog">URLをタップしてコピー or 長押しで開く</string>
     <string name="msg_select_url_copied_to_clipboard">URLをクリップボードにコピーしました</string>

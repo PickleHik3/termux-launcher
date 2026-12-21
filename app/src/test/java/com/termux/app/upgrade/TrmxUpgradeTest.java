@@ -127,6 +127,39 @@ public class TrmxUpgradeTest {
         assertTrue("a saved file stays", saved.exists());
     }
 
+    /**
+     * A user's own keyboard stays theirs (#513): with a layout.xml and no layout chosen, Custom
+     * is chosen, the layout that reads the file, once per install, even one that took the v1
+     * upgrade before this step existed; one already chosen is kept.
+     */
+    @Test
+    public void anInstallWithItsOwnKeyboardFileKeepsIt() throws IOException {
+        File termux = new File(home.getRoot(), ".termux");
+        File keyboard = new File(termux, "keyboard");
+        assertTrue(keyboard.isDirectory() || keyboard.mkdirs());
+        try (FileOutputStream out = new FileOutputStream(new File(keyboard, "layout.xml"))) {
+            out.write("<keyboard/>".getBytes(StandardCharsets.UTF_8));
+        }
+        // A pre-release install: the v1 upgrade already ran before this step existed.
+        store.edit().remove(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY)
+            .putInt(TrmxUpgradePlan.KEY_DONE, TrmxUpgradePlan.VERSION).commit();
+
+        TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
+        assertFalse("the user's file is the layout",
+            com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.ignoresMainFile(app));
+
+        // Once only: a user who went back to no choice since is not moved to Custom again.
+        store.edit().remove(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY).commit();
+        TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
+        assertFalse(store.contains(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY));
+
+        // A layout the user had already chosen is theirs too.
+        setUp();
+        store.edit().putString(com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.KEY, "dvorak").commit();
+        TrmxUpgrade.keepOwnKeyboardOnce(store, false, termux);
+        assertEquals("dvorak", com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.choice(app));
+    }
+
     /** A pre-release install with the old switch on is Trmx's already: its look and desktop stay. */
     @Test
     public void anInstallAlreadyOnTrmxKeepsEverythingAndIsMarkedOnce() throws IOException {

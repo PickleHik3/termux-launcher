@@ -7,8 +7,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.terminal.io.ExtraKeySetResolver;
-import com.termux.app.terminal.io.ExtraKeysTarget;
 import com.termux.app.wall.WallPages;
 import com.termux.shared.termux.settings.preferences.LookGrid;
 
@@ -31,9 +29,6 @@ public class AssistantRestTest {
             assertEquals(at, today, rest.keyboardUp);
             assertEquals(at, !inApp, rest.systemIme);
             assertEquals(at, PageKind.ASSISTANT, rest.keys);
-            assertEquals(at,
-                ExtraKeySetResolver.targetFor(PageKind.ASSISTANT, false, false),
-                ExtraKeysTarget.forPage(rest.keys));
             assertTrue(at, rest.statusBar);
             assertTrue(at, rest.windowChips);
             assertEquals(at, PageKind.TERMINAL, rest.look);

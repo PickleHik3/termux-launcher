@@ -551,8 +551,6 @@ public final class LauncherToolRegistry {
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
-    public static final String TOOL_MINIMAL_TOGGLE = "minimal.toggle";
-    public static final String TOOL_TERMINAL_TOGGLE_TOOLBAR = "terminal.toggle_toolbar";
     public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
     public static final String TOOL_TERMINAL_FONT_SIZE_DECREASE = "terminal.font_size_decrease";
     public static final String TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT = "terminal.font_size_toggle_compact";
@@ -575,8 +573,6 @@ public final class LauncherToolRegistry {
     public static final String TOOL_APP_OPEN_LOOK_AND_FEEL = "app.open_look_and_feel";
     public static final String TOOL_APP_OPEN_APPS_BAR = "app.open_apps_bar";
     public static final String TOOL_APP_COMMAND_PALETTE = "app.command_palette";
-    /** The page switcher panel, opened above the key row as a tap on its key would. */
-    public static final String TOOL_APP_PAGE_SWITCHER = "app.page_switcher";
     public static final String TOOL_APP_LAUNCH = "app.launch";
     /** A contact's card, by the lookup key that survives a rename. */
     public static final String TOOL_CONTACT_OPEN = "contact.open";
@@ -637,13 +633,11 @@ public final class LauncherToolRegistry {
         addUi(map, TOOL_WORKSPACE_NEXT,
             "Go to the next Workspace.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WORKSPACE, R.string.tool_workspace_next, 0,
-            Binding.all("ctrl+alt+n", "ctrl+alt+down"));
+            CATEGORY_WORKSPACE, R.string.tool_workspace_next, 0, null);
         addUi(map, TOOL_WORKSPACE_PREVIOUS,
             "Go to the previous Workspace.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WORKSPACE, R.string.tool_workspace_previous, 0,
-            Binding.all("ctrl+alt+p", "ctrl+alt+up"));
+            CATEGORY_WORKSPACE, R.string.tool_workspace_previous, 0, null);
         for (int n = 1; n <= MAX_NUMBERED; n++) {
             addUi(map, TOOL_WORKSPACE_GO_PREFIX + n,
                 "Go to Workspace " + n + ".",
@@ -657,47 +651,37 @@ public final class LauncherToolRegistry {
         addUi(map, TOOL_OVERVIEW_TOGGLE,
             "Open Overview, every Workspace and its windows, or close it.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WORKSPACE, R.string.tool_overview_toggle, R.string.tool_desc_overview_toggle,
-            Binding.all("ctrl+alt+shift+s"));
+            CATEGORY_WORKSPACE, R.string.tool_overview_toggle, R.string.tool_desc_overview_toggle, null);
 
         // ---- Window ----
         addUi(map, TOOL_WINDOW_NEW,
             "Open a new window with a fresh shell: under the Trmx desktop a full-screen one right of the one in front.",
             schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_new, R.string.tool_desc_window_new,
-            Collections.singletonList(Binding.of("ctrl+alt+c", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
         addUi(map, TOOL_WINDOW_NEXT,
             "Go to the next window, or to the next app on the Display place.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_next, R.string.tool_desc_window_next,
-            Arrays.asList(
-                Binding.of("ctrl+alt+]", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+right", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
         addUi(map, TOOL_WINDOW_PREVIOUS,
             "Go to the previous window, or to the previous app on the Display place.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_previous, R.string.tool_desc_window_previous,
-            Arrays.asList(
-                Binding.of("ctrl+alt+[", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+left", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
 
         // ---- Pane ----
-        // New pane is the one way to a fresh shell with split panes off, so it keeps classic's
-        // session chords there.
         addUi(map, TOOL_PANE_NEW,
             "Open a new pane where you are: it splits the focused pane, or opens a window when there is no room.",
             schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_new, R.string.tool_desc_pane_new,
-            Arrays.asList(
-                Binding.of("ctrl+alt+shift+c"),
-                Binding.of("ctrl+alt+c", BindingCondition.SPLITS_OFF)));
+            CATEGORY_PANE, R.string.tool_pane_new, R.string.tool_desc_pane_new, null);
         // The tiling-WM "new terminal" chord (Mod+Enter): the layout picks the axis, the focused
         // pane's longer side.
         addUi(map, TOOL_PANE_SPLIT,
             "Split the focused pane along its longer side with a new shell.",
             schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_split, R.string.tool_desc_pane_split,
-            Collections.singletonList(Binding.of("ctrl+alt+enter", BindingCondition.SPLITS_ON)),
+            null,
             REQUIRES_SPLITS);
         trmxTool(map, TOOL_PANE_SPLIT_OTHER, "Split the focused pane along its shorter side with a new shell.",
             R.string.tool_pane_split_other, ToolRisk.MEDIUM);
@@ -705,25 +689,23 @@ public final class LauncherToolRegistry {
             "Close the focused pane and end the shell running in it.",
             schemaEmpty(), ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_close_focused, R.string.tool_desc_pane_close_focused,
-            Collections.singletonList(Binding.of("ctrl+alt+w", BindingCondition.SPLITS_ON)), REQUIRES_SESSION);
-        // Alt, not Ctrl: Ctrl+Arrow is word motion in every line editor; and a classic pane with
-        // nothing that way gives the stroke back to the shell, so a lone pane costs nothing.
+            null, REQUIRES_SESSION);
         addUi(map, TOOL_PANE_FOCUS_LEFT, "Focus the pane to the left.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_focus_left, 0,
-            Collections.singletonList(Binding.of("alt+left", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
         addUi(map, TOOL_PANE_FOCUS_RIGHT, "Focus the pane to the right.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_focus_right, 0,
-            Collections.singletonList(Binding.of("alt+right", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
         addUi(map, TOOL_PANE_FOCUS_UP, "Focus the pane above, or the Workspace above.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_focus_up, 0,
-            Collections.singletonList(Binding.of("alt+up", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
         addUi(map, TOOL_PANE_FOCUS_DOWN, "Focus the pane below, or the Workspace below.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_focus_down, 0,
-            Collections.singletonList(Binding.of("alt+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+            null, REQUIRES_SPLITS);
         trmxTool(map, TOOL_PANE_FOCUS_FIRST, "Focus the first pane of the Workspace.",
             R.string.tool_pane_focus_first, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_FOCUS_LAST, "Focus the last pane of the Workspace.",
@@ -900,7 +882,7 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_toggle_soft_keyboard, R.string.tool_desc_terminal_toggle_soft_keyboard,
-            Binding.all("ctrl+alt+k"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
         // Layout hot-swap. Unbound by default on purpose: cycling is only useful once the user
         // has put a second layout in the ring, and a default chord would spend one of the few
         // free Ctrl+Alt letters on an action most installs never reach for.
@@ -981,23 +963,18 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_voice_dictate,
             R.string.tool_desc_voice_dictate, null);
-        addUi(map, TOOL_TERMINAL_TOGGLE_TOOLBAR,
-            "Show or hide the dock.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_TERMINAL, R.string.tool_terminal_toggle_toolbar, R.string.tool_desc_terminal_toggle_toolbar, null, REQUIRES_SESSION);
         addUi(map, TOOL_TERMINAL_FONT_SIZE_INCREASE,
             "Increase the terminal font size.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_font_size_increase, R.string.tool_desc_terminal_font_size_increase,
-            Binding.all("ctrl+alt+plus", "ctrl+alt+shift+equals"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
         addUi(map, TOOL_TERMINAL_FONT_SIZE_DECREASE,
             "Decrease the terminal font size.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_font_size_decrease, R.string.tool_desc_terminal_font_size_decrease,
-            Binding.all("ctrl+alt+minus"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
         addUi(map, TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT,
             "Switch the focused terminal between its font size and your smaller saved size.",
             schemaEmpty(),
@@ -1032,14 +1009,14 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_hints, R.string.tool_desc_terminal_hints,
-            Binding.all("ctrl+alt+u"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
         addUi(map, TOOL_TERMINAL_SEARCH_SCROLLBACK,
             "Search the focused session's scrollback and jump to a matching row.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_search_scrollback,
             R.string.tool_desc_terminal_search_scrollback,
-            Binding.all("ctrl+alt+s"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
         // Sharing sends scrollback contents to another app, so it is confirmed.
         addUi(map, TOOL_TERMINAL_SHARE_TRANSCRIPT,
             "Share the terminal transcript with another app.",
@@ -1054,9 +1031,8 @@ public final class LauncherToolRegistry {
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_CLIPBOARD, R.string.tool_clipboard_paste, R.string.tool_desc_clipboard_paste,
             // Ctrl+Shift+V is what every desktop terminal pastes with, so a hardware keyboard
-            // gets it too; Ctrl+Alt+V pastes only with splits off, as it always has.
-            Arrays.asList(Binding.of("ctrl+alt+v", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+shift+v")),
+            // gets it too.
+            Collections.singletonList(Binding.of("ctrl+shift+v")),
             REQUIRES_SESSION);
 
         // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
@@ -1111,16 +1087,7 @@ public final class LauncherToolRegistry {
             "Open the searchable command palette.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_app_command_palette, R.string.tool_desc_app_command_palette,
-            Binding.all("ctrl+alt+shift+p", "ctrl+alt+space>p"));
-        // The key's own touch is handled by the row (it slides along the panel); this is the
-        // plain click: an accessibility tap or a script, which opens the panel as a tap would.
-        addUi(map, TOOL_APP_PAGE_SWITCHER,
-            "Open the page switcher above the key row.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_app_page_switcher, R.string.tool_desc_app_page_switcher,
-            null);
+            CATEGORY_APP, R.string.tool_app_command_palette, R.string.tool_desc_app_command_palette, null);
         // Required 'query' keeps this out of the palette's tool rows; the palette
         // contributes one Apps row per installed app instead, and each row runs
         // this tool. Unbound by default: which app deserves a stroke is personal.
@@ -1147,7 +1114,7 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_action_sheet, R.string.tool_desc_terminal_action_sheet,
-            Binding.all("ctrl+alt+m"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
         // Ctrl+Alt+left/right reach the sessions browser only with split panes off; with them
         // on the multiplexer claims the arrows for pane focus.
         addUi(map, TOOL_APP_OPEN_APP_DRAWER,
@@ -1162,7 +1129,7 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_rename_prompt, R.string.tool_desc_pane_rename_prompt,
-            Binding.all("ctrl+alt+r"), REQUIRES_SESSION);
+            null, REQUIRES_SESSION);
 
         // Selection-dependent actions. Availability tracks the live selection, so
         // these grey out with a reason instead of silently doing nothing.
@@ -1223,13 +1190,6 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_apps_bar, R.string.tool_desc_app_open_apps_bar, null);
-        // The corner tab's minimal button, for any page: on and off, Home included, though only
-        // the windows wear minimal mode.
-        addUi(map, TOOL_MINIMAL_TOGGLE,
-            "Turn minimal mode on or off: the windows show only their content, or come back.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_minimal_toggle, R.string.tool_desc_minimal_toggle, null);
         addUi(map, TOOL_TERMINAL_RESET,
             "Reset the terminal emulator state for the focused shell.",
             schemaEmpty(),
@@ -1314,9 +1274,7 @@ public final class LauncherToolRegistry {
     /**
      * Whether only the Trmx desktop runs {@code name}: the pane actions classic panes have no
      * counterpart for, Auto tile, the bar's search, edit mode, and the numbered Workspace and pane
-     * actions. They are listed (palette, extra keys, Settings) only while the Trmx switch is on.
-     * New window, Next and Previous window, New pane, Split pane, Close pane, the pane focus
-     * moves, Next and Previous Workspace and Overview run in either mode.
+     * actions: the terminal dispatcher hands them to the desktop first.
      */
     public static boolean isTrmxOnlyTool(@Nullable String name) {
         name = ToolAliases.canonical(name);
@@ -1352,34 +1310,12 @@ public final class LauncherToolRegistry {
         }
     }
 
-    /** Whether {@code name} is listed with Trmx's table in force or not. */
-    private static boolean listedUnder(@NonNull String name, boolean trmxTable) {
-        return trmxTable || !isTrmxOnlyTool(name);
-    }
-
-    /** Whether Trmx's table is in force, which decides which tools are listed. */
-    private static volatile boolean sTrmxTools;
-
-    /**
-     * Set by the key resolver with the table it builds (the running desktop's): the lists below
-     * follow it, so they and the resolver never disagree.
-     */
-    public static void setTrmxDesktop(boolean on) {
-        sTrmxTools = on;
-    }
-
-    /** Tools carrying UI metadata, in registration order; the Trmx-only ones while the switch is on. */
+    /** Tools carrying UI metadata, in registration order. */
     @NonNull
     public List<ToolMetadata> getUiTools() {
-        return getUiTools(sTrmxTools);
-    }
-
-    /** As {@link #getUiTools()} with the Trmx switch given. */
-    @NonNull
-    public List<ToolMetadata> getUiTools(boolean trmxDesktop) {
         List<ToolMetadata> out = new ArrayList<>();
         for (ToolMetadata tool : tools.values()) {
-            if (tool.hasUiMetadata() && listedUnder(tool.name, trmxDesktop)) {
+            if (tool.hasUiMetadata()) {
                 out.add(tool);
             }
         }
@@ -1395,7 +1331,6 @@ public final class LauncherToolRegistry {
         Map<String, List<ToolMetadata>> grouped = new LinkedHashMap<>();
         for (ToolMetadata tool : tools.values()) {
             if (tool.category == null) continue;
-            if (!listedUnder(tool.name, sTrmxTools)) continue;
             List<ToolMetadata> group = grouped.get(tool.category);
             if (group == null) {
                 group = new ArrayList<>();

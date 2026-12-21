@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertNotNull;
 
 import android.app.Application;
@@ -73,17 +74,15 @@ public class TerminalGlassTest {
         return new View(RuntimeEnvironment.getApplication());
     }
 
-    private static String element(View slab) {
-        return "float@" + Integer.toHexString(System.identityHashCode(slab));
-    }
-
     @Test
     public void aWornSlabDeclaresOneFloatEntryAndDropRemovesIt() {
         View a = slab();
         terminal.wear(a, null);
         assertEquals(1, glass.size());
-        assertNotNull(glass.entry(element(a)));
-        assertEquals(GlassEntry.PRIORITY_FLOAT, glass.entry(element(a)).priority);
+        assertNotNull(glass.grantedOf(a));
+        List<GlassEntry> declared = new ArrayList<>();
+        terminal.declare(declared);
+        assertEquals(GlassEntry.PRIORITY_FLOAT, declared.get(0).priority);
         terminal.drop(a);
         assertEquals(0, glass.size());
     }
@@ -112,8 +111,8 @@ public class TerminalGlassTest {
         stops.pageOf(w1).declareGlass(first);
         stops.pageOf(w2).declareGlass(second);
         assertEquals(1, first.size());
-        assertEquals(element(a), first.get(0).element);
-        assertEquals(element(a), second.get(0).element);
+        assertSame(a, first.get(0).view);
+        assertEquals(first.get(0).element, second.get(0).element);
     }
 
     @Test

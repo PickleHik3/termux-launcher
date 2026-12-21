@@ -240,16 +240,6 @@ public final class LayoutEditorController {
     }
 
     /**
-     * Whether the edited page's kind can wear {@code element} at all, shown or put away: the
-     * Layout lists keep a hidden element's row (switch off) and drop only what the kind never
-     * wears (Home and the extra keys). {@link #offers} is whether it is worn now.
-     */
-    public boolean canWear(@NonNull Element element) {
-        return mPlan != null
-            && com.termux.app.chrome.DressResolver.wornOn(mPlan.variant(), element);
-    }
-
-    /**
      * Whether {@code variant}'s layout shows {@code element} (the keyboard for null) in the
      * orientation being edited, as the session's writes left it: what that kind's own Layout
      * list reads. False with no session.

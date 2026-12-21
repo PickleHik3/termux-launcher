@@ -6,8 +6,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.terminal.io.ExtraKeySetResolver;
-import com.termux.app.terminal.io.ExtraKeysTarget;
 import com.termux.app.wall.PaneWallPolicy;
 import com.termux.app.wall.WallPages;
 import com.termux.shared.termux.settings.preferences.LookGrid;
@@ -40,9 +38,6 @@ public class DisplayRestTest {
                 && PlaceKeyboard.keyboardOnEnter(PageKind.DISPLAY, remembered, minimal, false)
                 && !(systemIme && !(mouse && running && inApp));
             assertEquals(at, today, rest.keyboardUp);
-            assertEquals(at,
-                ExtraKeySetResolver.targetFor(PageKind.DISPLAY, false, false),
-                ExtraKeysTarget.forPage(rest.keys));
             assertEquals(at, bar, rest.statusBar);
             assertEquals(at, PaneWallPolicy.showsWindowChips(PageKind.DISPLAY),
                 rest.windowChips);

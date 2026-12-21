@@ -30,7 +30,7 @@ import java.io.IOException;
 
 /**
  * A Layered photo framed with no room around its home view (the photo is the screen's own shape):
- * the numbers seen on pong (1080 x 2412). It still loads its layers and its clock; the layers
+ * the numbers seen on pong (1080 x 2412). It still loads its layers; the layers
  * simply do not part.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -67,10 +67,8 @@ public class LayeredPhotoNoRoomTest {
         png(new File(dir, LayeredStore.BACKGROUND_FILE), PHOTO_W, PHOTO_H, false);
         png(new File(dir, LayeredStore.SUBJECT_FILE), PHOTO_W, PHOTO_H, true);
         png(new File(dir, LayeredStore.DEPTH_FILE), PHOTO_W, PHOTO_H, true);
-        LayeredStore.Clock clock = new LayeredStore.Clock(true, "slab", 0.832f, 0.277f, -8062, 0,
-            false);
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(
-            LayeredStore.Front.parse("subject"), "ormbg", 0.5f, false, true, 1L, false, clock));
+            LayeredStore.Front.parse("subject"), "ormbg", 0.5f, false, true, 1L, false));
         assertTrue(WallCanvasRecord.write(new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME),
             new WallCanvasRecord(PHOTO_W, PHOTO_H, new int[] {0, 0, 735, 1641}, PHOTO_W, PHOTO_H,
                 new int[] {0, 0, PHOTO_W, PHOTO_H})));
@@ -112,14 +110,13 @@ public class LayeredPhotoNoRoomTest {
     }
 
     @Test
-    public void aMadeLayeredPhotoWithNoRoomLoadsItsLayersAndItsClock() throws IOException {
+    public void aMadeLayeredPhotoWithNoRoomLoadsItsLayers() throws IOException {
         File dir = madeFolder();
         LayeredPhotoPictures.Placement placement =
             placementOnPong(new int[] {0, 0, PHOTO_W, PHOTO_H});
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lnoroom", dir, placement,
             LayeredPhotoPictureStore.BUDGET_BYTES);
         assertEquals(LayeredPhotoPictures.Status.MADE, load.status);
-        assertNotNull(WallpaperClockScene.load(dir, placement));
         load.pictures.recycle();
     }
 }

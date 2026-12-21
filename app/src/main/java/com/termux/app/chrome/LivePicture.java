@@ -76,6 +76,10 @@ public final class LivePicture implements GlassPicture {
     int mRecordedReach = -1;
     /** The scene frame generation the recording drew (0: none); a new one re-records. */
     int mRecordedSceneGen;
+    /** {@link com.termux.app.glass.BackdropRecording#generation} when the one picture was recorded; a new one re-records. */
+    int mRecordedSkipsGen;
+    /** {@link com.termux.app.glass.BackdropRecording#generation} when the local layer was recorded; a new one re-records it. */
+    int mLocalSkipsGen;
     /** Its place in the budget's order ({@link LiveBackdrop#RANK_CHROME}); set by the recorder. */
     int mRank = LiveBackdrop.RANK_CHROME;
     /** The parallax offset the one picture was recorded at. */
@@ -106,6 +110,23 @@ public final class LivePicture implements GlassPicture {
     boolean mLocalHoldsGround;
     /** A live scene frame was out when the local layer was recorded ({@link BackdropLayers#localStale}). */
     boolean mLocalSceneLive;
+    /**
+     * The nodes the local layer drew the sliding stack through ({@link LiveBackdrop}), reused in
+     * order on each recording; the first {@link #mStackNodesUsed} are the last one's. The record
+     * node draws them, so their content goes with its.
+     */
+    @NonNull private final ArrayList<RenderNode> mStackNodes = new ArrayList<>();
+    int mStackNodesUsed;
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @NonNull
+    RenderNode nextStackNode() {
+        if (mStackNodesUsed == mStackNodes.size()) {
+            mStackNodes.add(new RenderNode("LiveBackdrop.stack"));
+        }
+        return mStackNodes.get(mStackNodesUsed++);
+    }
+
     /** The views the local layer was recorded from, and where the surface stood then. */
     @NonNull final ArrayList<View> mRecordedLocal = new ArrayList<>();
     @NonNull final Matrix mLocalMatrix = new Matrix();
@@ -461,7 +482,7 @@ public final class LivePicture implements GlassPicture {
      * The {@code RenderEffect} blur radius, at full scale, that blurs as much as the stored frame
      * does at {@code storedRadiusPx}, so switching Live on keeps the glass's strength. The stored
      * frame blurs with RenderScript's intrinsic (sigma = 0.4 r + 0.6 at its downsample factor f,
-     * {@code WallpaperBlurRenderer}), so 0.4 r + 0.6 f full-scale; Skia reads a RenderEffect radius
+     * {@code FrameBake}), so 0.4 r + 0.6 f full-scale; Skia reads a RenderEffect radius
      * as sigma = 0.57735 r + 0.5, here on a 1/{@link #SCALE} node, so 0.57735 R + 0.5 SCALE.
      * Pure.
      */
@@ -923,13 +944,54 @@ public final class LivePicture implements GlassPicture {
      * The ground as the stored frame: {@code frame} over {@code rectInRoot}, drawn with the frost
      * as the stored route draws it (the frame already carries its blur and colours), {@code tint}
      * over it (the ground strip's one colour, {@link BackdropLayers#strip}; 0 for none). Recorded
-     * again only when the frame, its rect, the frost or the tint moved.
+     * again only when the frame, its rect, the frost or the tint moved. A new frame with
+     * {@code crossfade} eases in over the one before it ({@link FrameCrossfade}), as the stored
+     * route's glass does: a Home page's glass frame served at rest would otherwise jump.
+     * {@code glide}, while the row slides toward another rest, is that rest's frame drawn over
+     * at {@code glideWeight}, so the ground lands on it with the row; null for none.
      */
     @RequiresApi(Build.VERSION_CODES.S)
-    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint) {
+    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint, boolean crossfade,
+                      @Nullable Bitmap glide, float glideWeight) {
         RenderNode ground = groundNode();
-        if (frame == mGroundFrame && mGroundGen == -1 && rectInRoot.equals(mGroundRect)
-            && mGroundFilter == mFilter && tint == mGroundTint && ground.hasDisplayList()) return;
+        Bitmap previous = mGroundPrevious;
+        boolean fading = previous != null && !previous.isRecycled() && !mGroundFade.isFinished();
+        int glideAlpha = glide == null || glide.isRecycled() || glide == frame ? 0
+            : Math.round(255f * Math.max(0f, Math.min(1f, glideWeight)));
+        if (glideAlpha == 0) glide = null;
+        // A fade that has landed is recorded once more with the frame alone, letting the one it
+        // eased from go (the recording holds it too).
+        if (!fading && previous == null && frame == mGroundFrame && mGroundGen == -1
+            && rectInRoot.equals(mGroundRect) && mGroundFilter == mFilter && tint == mGroundTint
+            && glide == mGroundGlide && glideAlpha == mGroundGlideAlpha
+            && ground.hasDisplayList()) return;
+        // A glide let go short of its frame, the frame under it kept: eased back from what showed.
+        boolean glideLost = frame == mGroundFrame && mGroundGlide != null && glide == null;
+        if (frame != mGroundFrame || glideLost) {
+            Bitmap from = mGroundFrame;
+            // The frame a slide glided in shows already: it takes over outright.
+            if (frame == mGroundGlide) crossfade = false;
+            if (crossfade && from != null && !from.isRecycled() && mGroundGen == -1
+                    && rectInRoot.equals(mGroundRect)) {
+                // The fade starts from what showed: the frame and the glide over it.
+                mGroundPrevious = from;
+                mGroundPreviousGlide = mGroundGlide != null && !mGroundGlide.isRecycled()
+                    ? mGroundGlide : null;
+                mGroundPreviousGlideAlpha = mGroundGlideAlpha;
+                mGroundFade.start();
+                fading = true;
+            } else {
+                mGroundPrevious = null;
+                mGroundFade.cancel();
+                fading = false;
+            }
+        }
+        if (!fading) {
+            mGroundPrevious = null;
+            mGroundPreviousGlide = null;
+        }
+        mGroundGlide = glide;
+        mGroundGlideAlpha = glideAlpha;
         mGroundFrame = frame;
         mGroundGen = -1;
         mGroundRect.set(rectInRoot);
@@ -940,12 +1002,86 @@ public final class LivePicture implements GlassPicture {
         RecordingCanvas canvas = ground.beginRecording(rectInRoot.width(), rectInRoot.height());
         try {
             mGroundDest.set(0, 0, rectInRoot.width(), rectInRoot.height());
-            canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
+            if (fading) {
+                canvas.drawBitmap(mGroundPrevious, null, mGroundDest, mGroundPaint);
+                Bitmap previousGlide = mGroundPreviousGlide;
+                if (previousGlide != null && !previousGlide.isRecycled()) {
+                    mGroundGlidePaint.setColorFilter(mFilter);
+                    mGroundGlidePaint.setAlpha(mGroundPreviousGlideAlpha);
+                    canvas.drawBitmap(previousGlide, null, mGroundDest, mGroundGlidePaint);
+                }
+                mGroundFadePaint.setColorFilter(mFilter);
+                mGroundFadePaint.setAlpha(Math.round(255f * mGroundFade.progress()));
+                canvas.drawBitmap(frame, null, mGroundDest, mGroundFadePaint);
+            } else {
+                canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
+            }
+            if (glide != null) {
+                mGroundGlidePaint.setColorFilter(mFilter);
+                mGroundGlidePaint.setAlpha(glideAlpha);
+                canvas.drawBitmap(glide, null, mGroundDest, mGroundGlidePaint);
+            }
             drawGroundTint(canvas, tint);
         } finally {
             ground.endRecording();
         }
+        // The next frame records the fade further on; none once it has landed.
+        if (fading) mSurface.postInvalidateOnAnimation();
     }
+
+    // ---- Motion log: the ground as last logged, so a line is written only when it changes -----
+
+    @Nullable private String mTraceName;
+    @Nullable private String mTraceRoute;
+    @Nullable private Object mTraceFrame;
+    @Nullable private Object mTraceGlide;
+    private int mTraceGlideStep = -1;
+
+    /**
+     * One {@code glass} line when this surface's ground changes: its route ({@code stored},
+     * {@code scene}, {@code one}), the frame, the glide over it in tenths, a fade starting. Only
+     * called with {@link MotionLog#enabled} on.
+     */
+    void traceGround(@NonNull String route, @Nullable Object frame, @Nullable Object glide,
+                     float glideWeight, boolean fade) {
+        int step = glide == null ? -1 : Math.round(glideWeight * 10f);
+        if (!fade && route.equals(mTraceRoute) && frame == mTraceFrame && glide == mTraceGlide
+            && step == mTraceGlideStep) return;
+        mTraceRoute = route;
+        mTraceFrame = frame;
+        mTraceGlide = glide;
+        mTraceGlideStep = step;
+        if (mTraceName == null) mTraceName = MotionLog.surfaceName(mSurface);
+        MotionLog.log("glass", "s=" + mTraceName + " r=" + route + " f=" + MotionLog.tag(frame)
+            + (glide == null ? "" : " g=" + MotionLog.tag(glide) + ":" + (step / 10f))
+            + (fade ? " fade" : ""));
+    }
+
+    /** The stored frame the ground was last recorded with; null for none or the scene's. */
+    @Nullable
+    Bitmap storedGroundFrame() {
+        return mGroundGen == -1 ? mGroundFrame : null;
+    }
+
+    /** The frame a slide glides the ground toward, as last recorded; null for none. */
+    @Nullable
+    Bitmap storedGlideFrame() {
+        return mGroundGen == -1 ? mGroundGlide : null;
+    }
+
+    @Nullable private Bitmap mGroundGlide;
+    private int mGroundGlideAlpha;
+    /** The glide that showed over {@link #mGroundPrevious} as the fade began; null for none. */
+    @Nullable private Bitmap mGroundPreviousGlide;
+    private int mGroundPreviousGlideAlpha;
+    @NonNull private final android.graphics.Paint mGroundGlidePaint =
+        new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+
+    /** The frame the ground eases from while {@link #mGroundFade} runs; null otherwise. */
+    @Nullable private Bitmap mGroundPrevious;
+    @NonNull private final FrameCrossfade mGroundFade = new FrameCrossfade();
+    @NonNull private final android.graphics.Paint mGroundFadePaint =
+        new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
     @NonNull private final Rect mGroundDest = new Rect();
 
@@ -983,6 +1119,11 @@ public final class LivePicture implements GlassPicture {
             return;
         }
         if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
+        mGroundPrevious = null;
+        mGroundFade.cancel();
+        mGroundGlide = null;
+        mGroundGlideAlpha = 0;
+        mGroundPreviousGlide = null;
         mGroundFrame = frame;
         mGroundGen = generation;
         mGroundTint = tint;
@@ -1141,6 +1282,7 @@ public final class LivePicture implements GlassPicture {
      * same pre-draw, so the landed frame is the resting glass.
      */
     void showOne() {
+        if (MotionLog.enabled) traceGround("one", null, null, 0f, false);
         if (!mLayered) return;
         mLayered = false;
         mDrawable.invalidateSelf();
@@ -1154,6 +1296,11 @@ public final class LivePicture implements GlassPicture {
         mRecordHoldsLocal = false;
         mRecordedLocal.clear();
         mGroundFrame = null;
+        mGroundPrevious = null;
+        mGroundFade.cancel();
+        mGroundGlide = null;
+        mGroundGlideAlpha = 0;
+        mGroundPreviousGlide = null;
         mGroundGen = -1;
         mSceneRegion.setEmpty();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1164,6 +1311,19 @@ public final class LivePicture implements GlassPicture {
             }
             if (mSceneGround != null && mSceneGround.hasDisplayList()) mSceneGround.discardDisplayList();
             if (mPagesAt != null && mPagesAt.hasDisplayList()) mPagesAt.discardDisplayList();
+            emptyStackNodes(0);
+        }
+    }
+
+    /**
+     * Empties the stack nodes from {@code from} on: ones a recording no longer draws keep no
+     * pixels (a Linux window's still) for as long as the picture lives.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    void emptyStackNodes(int from) {
+        for (int i = from; i < mStackNodes.size(); i++) {
+            RenderNode node = mStackNodes.get(i);
+            if (node.hasDisplayList()) node.discardDisplayList();
         }
     }
 

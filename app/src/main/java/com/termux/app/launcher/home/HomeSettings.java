@@ -159,13 +159,13 @@ public final class HomeSettings {
         return getString(context, gesture.appKey(), null);
     }
 
+    /**
+     * How a page turns: Slide, always (#513). Depth, Fade and Stack are no longer offered, and a
+     * stored choice of one of them is read as Slide.
+     */
     @NonNull
     public static HomePageTransition pageTransition(@NonNull Context context) {
-        return HomePageTransition.fromValue(getString(context, KEY_PAGE_TRANSITION, null));
-    }
-
-    public static void setPageTransition(@NonNull Context context, @NonNull HomePageTransition effect) {
-        putString(context, KEY_PAGE_TRANSITION, effect.value);
+        return HomePageTransition.SLIDE;
     }
 
     @Nullable

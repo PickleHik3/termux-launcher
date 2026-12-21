@@ -72,13 +72,12 @@ public class SeamTravelTest {
         return layout(slots);
     }
 
-    /** The shipped Terminal: the status bar on top, apps, index and extra keys on the bottom. */
+    /** The shipped Terminal: the status bar on top, apps and index on the bottom. */
     private static PlaceLayout terminalWithDock() {
         Map<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, Slot.on(Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS));
         slots.put(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         return layout(slots);
     }
 
@@ -143,44 +142,11 @@ public class SeamTravelTest {
         return layout(slots);
     }
 
-    // ---- the fold lands on Home's rest (#94: "the dock moves down, then snaps back up") -------
-
-    /** The stack's container bottom on screen, which the margin under it fixes on both halves. */
-    private static final int BOTTOM = 2000;
-    private static final float DENSITY = 2.75f;
-    private static final int APPS_PX = 150;
-    private static final int KEYS_PX = 110;
-
-    /** The A-Z row as the real policy lays it out in a stack: its chin only on the dock's rim. */
-    private static int azPx(List<Element> outermostFirst) {
-        return com.termux.app.terminal.AccessoryStackLayoutPolicy.computeAzRowHeightPx(true,
-            com.termux.app.terminal.AccessoryStackLayoutPolicy.rowOverAz(outermostFirst),
-            com.termux.app.terminal.AccessoryStackLayoutPolicy.rowUnderAz(outermostFirst),
-            DENSITY);
-    }
-
-    /** The rows a layout's bottom stack lays out at rest, less the extra keys row itself. */
-    private static int restRowsPx(PlaceLayout layout) {
-        List<Element> stack = EdgeStackPolicy.stack(layout, Edge.BOTTOM);
-        return (stack.contains(Element.APPS) ? APPS_PX : 0)
-            + (stack.contains(Element.AZ) ? azPx(stack) : 0);
-    }
-
-    @Test
-    public void homesRowsRestTallerThanTheWindowsLessTheExtraKeysByTheAzChin() {
-        // The shipped order: the extra keys outermost, under the letters. On Home the letters are
-        // the rim and carry their chin, so Home's rows are not the window's less the keys.
-        List<Element> window = EdgeStackPolicy.stack(terminalWithDock(), Edge.BOTTOM);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS), window);
-        int chin = Math.round(DENSITY * 10f);
-        assertEquals(chin, restRowsPx(homeWithDock()) - restRowsPx(terminalWithDock()));
-    }
-
     @Test
     public void rowsThatDifferButBothHalvesStandStayPutAndSwapAtTheLanding() {
         // Nothing is laid out or slid on the way for rows that differ: the plan is none, the rows
         // stay whole, and the stack's lanes stand both sides' rows.
-        PlaceLayout window = windowStacking(Element.APPS, Element.EXTRA_KEYS, Element.AZ);
+        PlaceLayout window = windowStacking(Element.APPS, Element.AZ);
         PlaceLayout[][] pairs = {
             {homeAppsOnly(), terminalWithDock()}, {terminalWithDock(), homeAppsOnly()},
             {terminalWithDock(), homeWithDock()}, {homeWithDock(), terminalWithDock()},
@@ -243,7 +209,6 @@ public class SeamTravelTest {
         PlaceLayout exchanged = SeamTravel.withDockOf(terminalWithoutDock(), homeWithDock());
         assertFalse(exchanged.slot(Element.APPS).hidden);
         assertFalse(exchanged.slot(Element.AZ).hidden);
-        assertTrue(exchanged.slot(Element.EXTRA_KEYS).hidden);
         // The status bar is still the base's.
         assertEquals(terminalWithoutDock().slot(Element.STATUS),
             exchanged.slot(Element.STATUS));

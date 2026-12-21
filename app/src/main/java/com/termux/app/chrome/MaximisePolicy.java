@@ -8,8 +8,7 @@ import com.termux.app.place.Slot;
 
 /**
  * What Maximise hides, pure: a window's Maximise control fills the whole screen with the page.
- * The status row (and the marks on it), the pinned apps and the A–Z bar go; the extra keys stay
- * only while the keyboard is up, so typing in a maximised Terminal still works. The system bars
+ * The status row (and the marks on it), the pinned apps and the A–Z bar go. The system bars
  * hide too, unless the Full screen setting already hides them (it then owns them). A swipe from
  * the top shows Android's transient bars, and the row comes back while they show.
  *
@@ -26,16 +25,13 @@ public final class MaximisePolicy {
     }
 
     /**
-     * {@code layout} as a maximised page stands it: everything but the extra keys hidden, and
-     * those too while the keyboard is down; the status row back while {@code revealed}. Returns
-     * {@code layout} itself when nothing changes.
+     * {@code layout} as a maximised page stands it: everything hidden but the status row while
+     * {@code revealed}. Returns {@code layout} itself when nothing changes.
      */
     @NonNull
-    public static PlaceLayout layoutFor(@NonNull PlaceLayout layout, boolean revealed,
-                                        boolean keyboardUp) {
+    public static PlaceLayout layoutFor(@NonNull PlaceLayout layout, boolean revealed) {
         PlaceLayout out = hide(layout, Element.APPS);
         out = hide(out, Element.AZ);
-        if (!keyboardUp) out = hide(out, Element.EXTRA_KEYS);
         if (!revealed) out = hide(out, Element.STATUS);
         return out;
     }

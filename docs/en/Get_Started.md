@@ -66,7 +66,7 @@ from:
 
 Either way, replace your add-ons with the matching builds from this project's forks.
 
-The switch is one way. Termux Launcher carries a higher version number than official Termux, so
+The switch is one way. Trmx Launcher carries a higher version number than official Termux, so
 Android will not install official Termux over it, even the GitHub build. To go back, take a backup
 the same way, uninstall the launcher, install Termux and restore. The launcher's own settings do
 not carry over.

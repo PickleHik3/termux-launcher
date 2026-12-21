@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
+import com.termux.app.terminal.ClockFaceRenderer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.time.Instant;
@@ -147,6 +148,7 @@ public class ClockWidgetView extends BuiltinWidgetView {
         boolean is24 = is24();
         ClockFaceView faceView = new ClockFaceView(getContext(), style());
         faceView.setSpan(span);
+        if (behindSubject()) faceView.setFitCeiling(ClockFaceRenderer.WALLPAPER_FIT_MAX_SCALE);
         faceView.configure(face, ClockWidgetSettings.medium(settings()), seconds(), is24,
             span == BuiltinWidgetSpan.ONE_BY_ONE, lazy(), now);
         faceView.setGround(groundSurface());

@@ -57,8 +57,7 @@ public class StackRendererLanesTest {
     private StackRenderer mRenderer;
     private Counted mContainer;
     private EdgeStackView mRowStack;
-    private Counted mApps;
-    private Counted mKeys;
+    private Counted mTerminalRow;
     private Counted mHomeRow;
 
     @Before public void setUp() {
@@ -66,24 +65,20 @@ public class StackRendererLanesTest {
         mContainer = new Counted(context);
         mRowStack = new EdgeStackView(context);
         mRowStack.setEdge(Edge.BOTTOM);
-        mApps = new Counted(context);
-        mKeys = new Counted(context);
+        mTerminalRow = new Counted(context);
         mHomeRow = new Counted(context);
-        mApps.setId(SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST));
+        mTerminalRow.setId(SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST));
         mHomeRow.setId(SideRowViews.id(Element.AZ, SideRowViews.Part.BOTTOM_HOST));
-        mKeys.setId(SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST));
-        mRowStack.addView(mApps);
         mRowStack.addView(mHomeRow);
-        mRowStack.addView(mKeys);
+        mRowStack.addView(mTerminalRow);
         mRowStack.setLane(mHomeRow, StackLanes.HOME);
-        mRowStack.setLane(mKeys, StackLanes.TERMINAL);
+        mRowStack.setLane(mTerminalRow, StackLanes.TERMINAL);
         mContainer.addView(mRowStack);
         mContainer.layout(0, 0, WIDTH, 600);
         mViews.put(R.id.accessory_stack_container, mContainer);
         mViews.put(R.id.accessory_row_stack, mRowStack);
-        mViews.put(mApps.getId(), mApps);
         mViews.put(mHomeRow.getId(), mHomeRow);
-        mViews.put(mKeys.getId(), mKeys);
+        mViews.put(mTerminalRow.getId(), mTerminalRow);
         mRenderer = new StackRenderer(new StackRenderer.Views() {
             @Nullable @Override public View view(int id) { return mViews.get(id); }
             @Override public int keyboardDesiredHeightPx() { return 0; }
@@ -101,15 +96,14 @@ public class StackRendererLanesTest {
     }
 
     private int laneWrites() {
-        return mApps.writes + mKeys.writes + mHomeRow.writes;
+        return mTerminalRow.writes + mHomeRow.writes;
     }
 
     @Test public void onTheTerminalItsLaneStandsAtZeroAndHomesIsOffToTheLeft() {
         mFrontHome = false;
         mRenderer.apply();
-        assertEquals(0f, mKeys.getTranslationX(), 0f);
+        assertEquals(0f, mTerminalRow.getTranslationX(), 0f);
         assertEquals(-WIDTH, mHomeRow.getTranslationX(), 0f);
-        assertEquals("the shared row never slides", 0f, mApps.getTranslationX(), 0f);
         assertEquals("only Home's lane needed a write", 1, laneWrites());
         mRenderer.apply();
         mRenderer.applyAtRest();
@@ -120,8 +114,18 @@ public class StackRendererLanesTest {
         mFrontHome = true;
         mRenderer.apply();
         assertEquals(0f, mHomeRow.getTranslationX(), 0f);
-        assertEquals(WIDTH, mKeys.getTranslationX(), 0f);
-        assertEquals(0f, mApps.getTranslationX(), 0f);
+        assertEquals(WIDTH, mTerminalRow.getTranslationX(), 0f);
+    }
+
+    @Test public void aRowBothSidesShowNeverSlides() {
+        mRowStack.setLane(mTerminalRow, StackLanes.STACK);
+        for (boolean frontHome : new boolean[] {true, false}) {
+            mFrontHome = frontHome;
+            mRenderer.apply();
+            assertEquals(0f, mTerminalRow.getTranslationX(), 0f);
+        }
+        mRenderer.setEnds(false, true, 0.25f);
+        assertEquals(0f, mTerminalRow.getTranslationX(), 0f);
     }
 
     @Test public void inACrossingEachLaneSlidesWithItsPage() {
@@ -129,15 +133,14 @@ public class StackRendererLanesTest {
         mRenderer.apply();
         mRenderer.setEnds(true, false, 0.25f);
         assertEquals(-0.25f * WIDTH, mHomeRow.getTranslationX(), 0.01f);
-        assertEquals(0.75f * WIDTH, mKeys.getTranslationX(), 0.01f);
-        assertEquals(0f, mApps.getTranslationX(), 0f);
+        assertEquals(0.75f * WIDTH, mTerminalRow.getTranslationX(), 0.01f);
         mRenderer.setEnds(true, false, 0.75f);
         assertEquals(-0.75f * WIDTH, mHomeRow.getTranslationX(), 0.01f);
-        assertEquals(0.25f * WIDTH, mKeys.getTranslationX(), 0.01f);
+        assertEquals(0.25f * WIDTH, mTerminalRow.getTranslationX(), 0.01f);
         // And back: the drag reverses, the lanes with it.
         mRenderer.setEnds(true, false, 0f);
         assertEquals(0f, mHomeRow.getTranslationX(), 0.01f);
-        assertEquals(WIDTH, mKeys.getTranslationX(), 0.01f);
+        assertEquals(WIDTH, mTerminalRow.getTranslationX(), 0.01f);
     }
 
     @Test public void theCrossingsLastFrameIsTheArrivingRestSoTheLandingWritesNothing() {
@@ -155,7 +158,7 @@ public class StackRendererLanesTest {
         mRenderer.onLanding();
         frames.flush("test");
         assertEquals("the last frame already stood the arriving rest", before, laneWrites());
-        assertEquals(0f, mKeys.getTranslationX(), 0f);
+        assertEquals(0f, mTerminalRow.getTranslationX(), 0f);
         assertEquals(-WIDTH, mHomeRow.getTranslationX(), 0f);
         assertEquals(0, Counters.countOf(FrameGuards.LANDING_WROTE));
         assertEquals(0, Counters.countOf(FrameGuards.FOREIGN_WRITER));
@@ -167,7 +170,7 @@ public class StackRendererLanesTest {
         mFrontHome = false;
         frames.flush("test");
         mRenderer.apply();
-        mKeys.setTranslationX(9f);
+        mTerminalRow.setTranslationX(9f);
         mRenderer.apply();
         assertEquals(1, Counters.countOf(FrameGuards.FOREIGN_WRITER));
     }

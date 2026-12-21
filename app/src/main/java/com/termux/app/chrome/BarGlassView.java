@@ -10,16 +10,14 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.glass.GlassEntry;
-import com.termux.app.window.WindowLayer;
 
 /**
  * A bar's glass: the status strip, the window bar's main card and its second card. It draws the
  * stored pre-blurred wallpaper frame (the frost, {@link WallpaperFrostPainter}) at its own bounds
  * first, then its background, which is the bar's tint and rim laid over the frost. It used to
- * stand beside an ImageView that drew the frost; now one view is both, and registers one entry
- * with the window's glass service ({@link SlabAim}), whose frame hook redraws it when its place or
- * the wallpaper's pan moved.
+ * stand beside an ImageView that drew the frost; now one view is both, and joins the window's
+ * glass service where the Dock's glass stands ({@link SlabAim}), whose frame hook redraws it when
+ * its place or the wallpaper's pan moved.
  *
  * <p>The frost draws only while this view draws, so hiding the view hides it, and its alpha
  * fades both.</p>
@@ -159,7 +157,7 @@ public class BarGlassView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        mAim = new SlabAim(this, elementName(), WindowLayer.CHROME, GlassEntry.PRIORITY_DOCK);
+        mAim = new SlabAim(this, com.termux.app.look.Wearer.DOCK);
         mAim.setParallax(mParallax);
         mAim.attach();
         if (GlassGround.ON) {

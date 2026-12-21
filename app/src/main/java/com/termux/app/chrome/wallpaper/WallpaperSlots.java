@@ -126,6 +126,32 @@ public final class WallpaperSlots {
         }
     }
 
+    /**
+     * Home's photo as {@link #read} gives it, and nothing else: no lock-screen check or copy, so a
+     * caller that wants only this (a scene drawn over the photo) writes no file. Null when the
+     * launcher does not hold Home's picture.
+     */
+    @WorkerThread
+    @Nullable
+    public static File homePhoto(@NonNull Context ctx) {
+        Context app = ctx.getApplicationContext();
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
+        return homePhoto(app, prefs, prefs != null && WallpaperPictureReader.appOnlyPictureOnDisk(app, prefs));
+    }
+
+    @Nullable
+    private static File homePhoto(@NonNull Context app, @Nullable TermuxAppSharedPreferences prefs, boolean appOnly) {
+        if (prefs == null) return null;
+        // The managed exact copy while the system still shows it, or while it is the launcher's
+        // app-only picture (the launcher shows it on its own home screen).
+        int stored = prefs.getManagedWallpaperSystemId();
+        File exact = WallpaperPictureReader.managedWallpaperExactFile(app);
+        if (appOnly || (stored > 0 && stored == ManagedWallpaper.currentSystemWallpaperId(app) && exact.isFile())) {
+            return exact;
+        }
+        return null;
+    }
+
     /** Called on the main thread. */
     public interface Callback {
         void onDone(boolean ok, @Nullable String error);
@@ -141,17 +167,8 @@ public final class WallpaperSlots {
         // Home's photo is the managed exact copy while the system still shows it, or while it is
         // the launcher's app-only picture (the launcher shows it on its own home screen); Lock's
         // is its own kept copy.
-        File homePhoto = null;
-        boolean appOnly = false;
-        if (prefs != null) {
-            appOnly = WallpaperPictureReader.appOnlyPictureOnDisk(app, prefs);
-            int stored = prefs.getManagedWallpaperSystemId();
-            File exact = WallpaperPictureReader.managedWallpaperExactFile(app);
-            if (appOnly || (stored > 0 && stored == ManagedWallpaper.currentSystemWallpaperId(app)
-                    && exact.isFile())) {
-                homePhoto = exact;
-            }
-        }
+        boolean appOnly = prefs != null && WallpaperPictureReader.appOnlyPictureOnDisk(app, prefs);
+        File homePhoto = homePhoto(app, prefs, appOnly);
         File lockCopy = lockPhotoFile(app);
         State state = stateFrom(lock, homePhoto, lockCopy.isFile() ? lockCopy : null);
         if (appOnly) state = new State(state.home, state.lock, false, true, false);

@@ -11,7 +11,7 @@
        the pager (the rest of the height): Lock then Home, each a small label ("Lock screen",
          "Home screen") over a card at the 360x800 aspect of the lock cutout, the neighbour peeking
          (WallpaperPickerPage sizes the cards, less the label, and the padding); while the
-         launcher is not the home app, one card instead, labelled "Termux Launcher", and under it
+         launcher is not the home app, one card instead, labelled "Trmx Launcher", and under it
          the round "Also set as phone wallpaper" with one line saying what it changes;
        the thumbnail strip card: Same as Home (Lock only) then up to five photos last applied
          (six tiles), in equal cells across the row (no heading, no pre-made backgrounds); each
@@ -133,17 +133,6 @@
                     android:insetBottom="0dp"
                     android:text="@string/wallpaper_picker_photo"
                     app:icon="@drawable/ic_symbol_photo"
-                    app:iconSize="24dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/wallpaper_picker_layered"
-                    style="@style/Widget.Material3.Button.TextButton.Icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="@string/layered_photo_entry"
-                    app:icon="@drawable/ic_ms_layers"
                     app:iconSize="24dp" />
             </LinearLayout>
 

@@ -52,8 +52,8 @@ public final class ChromeRenderer {
         @Nullable TermuxAppSharedPreferences preferences();
 
         /**
-         * The half of the wall whose look values the stack (the dock, its sheets and bands, the
-         * extra keys and the keyboard) wears now (ADR 0013): the half whose rows it stands.
+         * The half of the wall whose look values the stack (the dock, its sheets and bands and
+         * the keyboard) wears now (ADR 0013): the half whose rows it stands.
          */
         @NonNull
         default int stackLookPage() {
@@ -313,11 +313,20 @@ public final class ChromeRenderer {
 
         // ---- the wallpaper the blurred frames are captured from: WallpaperBlurCache.Source
 
-        /** Blurs a captured frame with the shared renderer; a fake overrides this to skip the blur. */
+        /** Bakes a captured frame with the frame bake; a fake overrides this to skip the blur. */
         @Nullable
         @Override
-        default Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp) {
-            return WallpaperBlurRenderer.preBlur(context(), sourceBitmap, blurRadiusDp);
+        default Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                                 int frameTint, boolean hardware) {
+            return FrameBake.bake(context(), sourceBitmap, blurRadiusDp, vibrancy, frameTint, hardware);
+        }
+
+        /** Draws a composed frame straight into the frame bake's GPU pass. */
+        @Nullable
+        @Override
+        default Bitmap bakeDrawing(@NonNull WallpaperBlurCache.FrameDrawing drawing, int blurRadiusDp,
+                                   int vibrancy, int frameTint, boolean hardware) {
+            return FrameBake.bakeDrawing(context(), drawing, blurRadiusDp, vibrancy, frameTint, hardware);
         }
 
         // ---- chrome state
@@ -403,6 +412,47 @@ public final class ChromeRenderer {
 
         /** Whether the blurred surfaces actually have a backdrop installed for this spec. */
         boolean isBlurHealthy(@NonNull ChromeSpec spec);
+
+        // ---- the chrome glass ({@link ChromeGlassHost})
+
+        /** The Trmx look every chrome glass resolves; null while there are no preferences. */
+        @Nullable
+        default com.termux.app.look.TrmxLookStore trmxLooks() {
+            return null;
+        }
+
+        /** The glass service the chrome's glass joins; null before the window has one. */
+        @Nullable
+        default com.termux.app.glass.GlassService glassService() {
+            return null;
+        }
+
+        /** Whether the layout wears the Docked style (the Floating style's base chrome is a hole). */
+        default boolean dockedForm() {
+            return true;
+        }
+
+        /** The Dock's own view, the control bar's glass entry; null without it. */
+        @Nullable
+        default View controlBarView() {
+            return null;
+        }
+
+        /** Whether the Dock stands flush on the bottom edge across the screen (Docked). */
+        default boolean controlBarFlushOnBottom() {
+            return false;
+        }
+
+        /** Whether a stored wallpaper picture can still be made (not refused by the system). */
+        default boolean wallpaperStillPossible() {
+            return wallpaperSampleable();
+        }
+
+        /**
+         * A chrome glass at {@code radiusPx} is being dressed for {@code anchor}: the ground strip
+         * leaves it out of a Workspace's tint when {@code chromeHole}. Nothing by default.
+         */
+        default void onChromeCard(@NonNull View anchor, float radiusPx, boolean chromeHole) {}
     }
 
     // ------------------------------------------------------------------ scopes
@@ -533,10 +583,18 @@ public final class ChromeRenderer {
         };
         // Every frost crop was cut from a frame that a clear destroys — and so was every wallpaper
         // sample the chrome's ink was measured from, so the two go stale together, always.
+        // The byte budget is the phone's tier of it (ADR 0065).
         mBlurCache = new WallpaperBlurCache(surfaces, this::onBlurFramesCleared,
-            WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES, blurWorker,
+            com.termux.app.memory.MemoryBudget.of(surfaces.context())
+                .budget(WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES), blurWorker,
             blurWorker == null ? null : mHandler::post,
             blurWorker == null ? null : this::onBlurFrameReady);
+        // Stored glass glides with a slide as live glass does: both read this cache's glides.
+        FrameGlide.setSource(mBlurCache);
+        // A Layered photo's glass keeps each Home page's frame for a return, as many pages as the
+        // phone's memory tier affords (ADR 0065): a return then costs no re-cut.
+        mBlurCache.setPagesKept(layeredPagesKept(
+            com.termux.app.memory.MemoryBudget.of(surfaces.context()).tier()));
         // A veil has to be applied before the frame that resolved it is drawn. SCOPE_ACCESSORY_RENDER
         // alone is not enough: a pass that asks for a successor only gets one when it also left
         // something in the ledger dirty, and a veil touches nothing the ledger tracks, so the
@@ -1039,6 +1097,12 @@ public final class ChromeRenderer {
         return mBlurCache;
     }
 
+    /** What the renderer reads of the activity; {@link ChromeGlassHost} reads the same. */
+    @NonNull
+    public Surfaces surfaces() {
+        return mSurfaces;
+    }
+
     /**
      * What colour a piece of chrome should be drawn in, given what it is standing on. The one
      * accessor for legibility on glass; see {@link ChromeInk#onGlass}.
@@ -1073,6 +1137,15 @@ public final class ChromeRenderer {
         ChromeSpec spec = mSurfaces.buildChromeSpec();
         if (mSurfaces.isActivityVisible() && spec.toolbarShown && spec.blurEnabled) {
             mHandler.postDelayed(mBlurRecoveryRunnable, ACCESSORY_BLUR_RECOVERY_RETRY_MS);
+        }
+    }
+
+    /** How many Home pages' glass frames a Layered photo keeps a radius, by memory tier. */
+    static int layeredPagesKept(@NonNull com.termux.app.memory.MemoryTier tier) {
+        switch (tier) {
+            case HIGH: return 4;
+            case MID: return 2;
+            default: return 1;
         }
     }
 }

@@ -40,7 +40,7 @@ public class DockShelfTest {
     }
 
     private static final List<AddItem> TABLE = Arrays.asList(
-        in("ITEMS", "block:apps", "Pinned apps"), in("MULTIPLEXER", "action:pane.new", "New pane"),
+        in("ITEMS", "block:apps", "Apps"), in("MULTIPLEXER", "action:pane.new", "New pane"),
         in("MULTIPLEXER", "action:pane.close_focused", "Close pane"), in("EXTRA_KEYS", "key:esc", "Esc"));
 
     @Test
@@ -83,7 +83,7 @@ public class DockShelfTest {
 
     @Test
     public void anEntryWithNoSectionStandsWhicheverIsChosen() {
-        List<AddItem> table = Arrays.asList(in(null, "app:x", "X"), in("ITEMS", "block:apps", "Pinned apps"));
+        List<AddItem> table = Arrays.asList(in(null, "app:x", "X"), in("ITEMS", "block:apps", "Apps"));
         assertEquals(Arrays.asList("app:x"), lines(DockShelf.cells(table, item -> true, "", "MULTIPLEXER")));
         assertEquals(Arrays.asList("ITEMS"), DockShelf.sections(table, item -> true));
     }

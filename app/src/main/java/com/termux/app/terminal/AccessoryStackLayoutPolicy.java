@@ -62,13 +62,13 @@ public final class AccessoryStackLayoutPolicy {
     /**
      * Whether another band stands over the letters on the dock's own sheet, which is what takes
      * their crown away. Read off the resolved order rather than off "the apps row is shown":
-     * re-ordered it can be the extra keys standing over the letters, or the status bar, or nothing
-     * at all with the apps row under them.
+     * re-ordered it can be the status bar standing over the letters, or nothing at all with the
+     * apps row under them.
      *
      * <p>This pair is about the letters' <em>air</em> — which side of them already has a neighbour
      * to keep them off the dock's rim — and not about where the scrub's matches go. That is
      * the gesture's geometry; a band
-     * over the letters here is as likely to be the extra keys as the row.
+     * over the letters here is as likely to be the status bar as the row.
      */
     public static boolean rowOverAz(@NonNull List<Element> bottomStack) {
         List<Element> rows = plankBands(bottomStack);
@@ -81,16 +81,15 @@ public final class AccessoryStackLayoutPolicy {
         return plankBands(bottomStack).indexOf(Element.AZ) > 0;
     }
 
-    public static int computeCombinedHeight(int toolbarHeightPx, int appsBarHeightPx, int azRowHeightPx, int appsBarGapPx) {
-        int toolbar = Math.max(0, toolbarHeightPx);
+    public static int computeCombinedHeight(int appsBarHeightPx, int azRowHeightPx, int appsBarGapPx) {
         int apps = Math.max(0, appsBarHeightPx);
         int az = Math.max(0, azRowHeightPx);
         int gap = Math.max(0, appsBarGapPx);
-        return toolbar + apps + az + gap;
+        return apps + az + gap;
     }
 
     /**
-     * Applies the three independent row switches before summing the explicitly-sized stack.
+     * Applies the two independent row switches before summing the explicitly-sized stack.
      *
      * <p>{@code appsRowStripPx} is the band the apps row's page ticks stand in, which is part of
      * that row wherever it stands in the stack: its host holds the strip beside the icons, laid
@@ -100,14 +99,12 @@ public final class AccessoryStackLayoutPolicy {
      * rows standing in it.
      */
     public static int computeCombinedHeight(boolean appsRowEnabled, boolean azRowEnabled,
-                                            boolean extraKeysRowEnabled, int appsBarHeightPx,
-                                            int azRowHeightPx, int extraKeysRowHeightPx,
+                                            int appsBarHeightPx, int azRowHeightPx,
                                             int appsRowStripPx) {
         int apps = appsRowEnabled ? appsBarHeightPx : 0;
         int az = azRowEnabled ? azRowHeightPx : 0;
-        int extraKeys = extraKeysRowEnabled ? extraKeysRowHeightPx : 0;
         int strip = appsRowEnabled ? appsRowStripPx : 0;
-        return computeCombinedHeight(extraKeys, apps, az, strip);
+        return computeCombinedHeight(apps, az, strip);
     }
 
     public static int computeAppsBarInterRowGapPx(boolean azEnabled, float density, float iconScale) {
@@ -164,8 +161,8 @@ public final class AccessoryStackLayoutPolicy {
      * so the letters are not hard against it and the row is not a 19dp strip to hit. With another
      * dock row under it that row is the one on the rim, and the A-Z row keeps its band alone.
      *
-     * <p>{@code rowUnderAz} is read off the resolved bottom stack ({@link #rowUnderAz}), not off
-     * the extra keys: whichever band the user put under the letters does the same job.
+     * <p>{@code rowUnderAz} is read off the resolved bottom stack ({@link #rowUnderAz}):
+     * whichever band the user put under the letters does the same job.
      */
     private static final float AZ_ROW_CHIN_DP = 10f;
 
@@ -208,10 +205,4 @@ public final class AccessoryStackLayoutPolicy {
             + computeAzRowChinPaddingPx(azEnabled, rowUnderAz, density);
     }
 
-    public static int computeTerminalToolbarHeightPx(int baseHeightPx, int rowCount, float scaleFactor) {
-        int safeBaseHeight = Math.max(0, baseHeightPx);
-        int safeRows = Math.max(0, rowCount);
-        float safeScale = Math.max(0f, scaleFactor);
-        return Math.round(safeBaseHeight * safeRows * safeScale);
-    }
 }

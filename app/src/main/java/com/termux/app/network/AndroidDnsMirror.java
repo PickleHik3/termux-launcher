@@ -82,7 +82,7 @@ public final class AndroidDnsMirror {
     static Decision decide(@Nullable List<String> servers, @Nullable String domains,
                            @Nullable String iface, @Nullable String privateDnsHost,
                            @Nullable String appName) {
-        String app = appName == null || oneLine(appName).isEmpty() ? "Termux Launcher" : oneLine(appName);
+        String app = appName == null || oneLine(appName).isEmpty() ? "Trmx Launcher" : oneLine(appName);
         if (privateDnsHost != null && !oneLine(privateDnsHost).isEmpty()) {
             StringBuilder fixed = new StringBuilder("# Kept by ").append(app)
                 .append(": Android's private DNS host is set, so these are the fixed servers. Refresh: launcherctl dns sync\n");

@@ -56,15 +56,9 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final LookStore.Listener storeListener = key -> {
         if (key == null || key.startsWith(PREFIX)) {
-            // Grain written from anywhere (an import, another store over the same file) reaches the glass.
-            if (key == null || KEY_GRAIN.equals(key)) syncGrain();
             notifyChanged();
         }
     };
-
-    private void syncGrain() {
-        if (physicalOutside) TrmxBlurStops.setGrainStop(store.getInt(KEY_GRAIN, TrmxBlurStops.GRAIN_FOLLOWS_BLUR));
-    }
 
     public StoredTrmxLookStore(@NonNull LookStore store) {
         this(store, Collections.singletonList(TrmxLooks.shipped()));
@@ -96,8 +90,6 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
             }
             @Override public void setEdgeWidth(int percent) { store.putInt(KEY_EDGE_WIDTH, percent); }
         };
-        // The app's store is the one every glass reads its grain through.
-        if (physicalOutside) TrmxBlurStops.setGrainStop(store.getInt(KEY_GRAIN, TrmxBlurStops.GRAIN_FOLLOWS_BLUR));
     }
 
     /**
@@ -197,7 +189,8 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public int floorShare() {
-        if (!readableGlass()) return 0;
+        // Android's High contrast text wears Thicker glass too, without writing the switch (#518).
+        if (!readableGlass() && !com.termux.app.chrome.AndroidReading.highContrastText()) return 0;
         TrmxLookSource.Look worn = preset(look());
         return worn == null ? TrmxGlass.FULL_FLOOR : worn.floorShare;
     }
@@ -265,13 +258,11 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     @Override
     public void setGrainStop(int stop) {
         int kept = Math.max(0, Math.min(TrmxBlurStops.COUNT - 1, stop));
-        if (physicalOutside) TrmxBlurStops.setGrainStop(kept);
         store.putInt(KEY_GRAIN, kept);
     }
 
     @Override
     public void clearGrain() {
-        if (physicalOutside) TrmxBlurStops.setGrainStop(TrmxBlurStops.GRAIN_FOLLOWS_BLUR);
         store.remove(KEY_GRAIN);
     }
 
@@ -439,6 +430,11 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     public void removeListener(@NonNull Listener listener) {
         listeners.remove(listener);
         if (listeners.isEmpty()) store.removeListener(storeListener);
+    }
+
+    @Override
+    public void floorMoved() {
+        notifyChanged();
     }
 
     private void notifyChanged() {

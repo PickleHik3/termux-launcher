@@ -5,7 +5,6 @@ import android.view.MotionEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.ResolvedArrangement;
 import com.termux.app.wall.pageswitch.PageBarModel;
 
@@ -19,8 +18,8 @@ import com.termux.app.wall.pageswitch.PageBarModel;
  * closes ({@link #windowClosed}).
  *
  * <p>The maximised arrangement is the Terminal side's one arrangement while it lasts: what the
- * views show and the room the terminal is given are both read from it ({@link #arrangement}, and
- * {@link #layoutAt} for a rest with the keyboard the other way), so a hidden row keeps no room.
+ * views show and the room the terminal is given are both read from it ({@link #arrangement}), so
+ * a hidden row keeps no room.
  */
 public final class MaximiseController {
 
@@ -35,7 +34,7 @@ public final class MaximiseController {
         /** The key ({@link #keyOf}) of the page bar entry in front; "" for none. Read on events only. */
         @NonNull String frontKey();
 
-        /** Whether the in-app keyboard is up: the extra keys stay while it is. */
+        /** Whether the in-app keyboard is up: the bottom edge is the keyboard's while it is. */
         boolean keyboardShown();
 
         void post(@NonNull Runnable r);
@@ -54,12 +53,6 @@ public final class MaximiseController {
     @Nullable private ResolvedArrangement mFrom;
     @Nullable private ResolvedArrangement mArranged;
     private boolean mRevealedAt;
-    private boolean mKeyboardAt;
-    /** {@link #layoutAt}'s two answers, for {@link #mLayoutsFrom} at {@link #mLayoutsRevealed}. */
-    @Nullable private ResolvedArrangement mLayoutsFrom;
-    private boolean mLayoutsRevealed;
-    @Nullable private PlaceLayout mLayoutUp;
-    @Nullable private PlaceLayout mLayoutDown;
     /** The screen edges' system gesture bands, from the last insets; 0 before any. */
     private int mTopBandPx;
     private int mBottomBandPx;
@@ -218,55 +211,17 @@ public final class MaximiseController {
     }
 
     /**
-     * {@code a} as the page stands it now, with the keyboard as it is: itself, or maximised; made
-     * once per change, never per read. Every reader of the Terminal side takes this one.
-     *
-     * <p>The first read after the in-app keyboard went up or down (every show and hide asks the
-     * geometry pass, which reads it, focus ones included) stands the extra keys again or puts them
-     * away, and has the place layout applied for it once.
+     * {@code a} as the page stands it now: itself, or maximised; made once per change, never per
+     * read. Every reader of the Terminal side takes this one.
      */
     @NonNull
     public ResolvedArrangement arrangement(@NonNull ResolvedArrangement a) {
         if (mKey == null) return a;
-        boolean keyboard = mHost.keyboardShown();
-        if (a == mFrom && mArranged != null && mRevealedAt == mRevealed
-            && mKeyboardAt == keyboard) {
-            return mArranged;
-        }
-        if (mArranged != null && mKeyboardAt != keyboard) {
-            log("maximise keyboard " + (keyboard ? "up" : "down"));
-            mHost.post(mApply);
-        }
+        if (a == mFrom && mArranged != null && mRevealedAt == mRevealed) return mArranged;
         mFrom = a;
         mRevealedAt = mRevealed;
-        mKeyboardAt = keyboard;
-        mArranged = a.standing(layoutAt(a, keyboard));
+        mArranged = a.standing(MaximisePolicy.layoutFor(a.layout(), mRevealed));
         return mArranged;
-    }
-
-    /**
-     * {@code a}'s layout as a maximised page stands it with the keyboard up or down: the rest a
-     * keyboard's reveal or put-away predicts is read here and the settled pass from
-     * {@link #arrangement}, both from {@link MaximisePolicy#layoutFor}. {@code a}'s own layout
-     * when not maximised; each answer is kept, so reading it again builds nothing.
-     */
-    @NonNull
-    public PlaceLayout layoutAt(@NonNull ResolvedArrangement a, boolean keyboardUp) {
-        if (mKey == null) return a.layout();
-        if (a != mLayoutsFrom || mLayoutsRevealed != mRevealed) {
-            mLayoutsFrom = a;
-            mLayoutsRevealed = mRevealed;
-            mLayoutUp = null;
-            mLayoutDown = null;
-        }
-        if (keyboardUp) {
-            if (mLayoutUp == null) mLayoutUp = MaximisePolicy.layoutFor(a.layout(), mRevealed, true);
-            return mLayoutUp;
-        }
-        if (mLayoutDown == null) {
-            mLayoutDown = MaximisePolicy.layoutFor(a.layout(), mRevealed, false);
-        }
-        return mLayoutDown;
     }
 
     private void apply() {

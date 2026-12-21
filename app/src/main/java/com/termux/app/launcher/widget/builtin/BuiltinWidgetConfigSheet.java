@@ -78,10 +78,21 @@ public final class BuiltinWidgetConfigSheet {
             @NonNull CharSequence title, @NonNull List<BuiltinWidgetView.ConfigField> fields,
             @NonNull Bundle current, @NonNull Listener listener,
             @Nullable Runnable onDismiss, @Nullable BuiltinWidgetKind kind) {
+        return show(context, title, fields, current, listener, onDismiss, kind, true);
+    }
+
+    /**
+     * As above; with {@code glass} false the Glass card is left out, for a widget that never
+     * stands on glass (one behind a Layered photo's subject, always Bare).
+     */
+    @NonNull public static BottomSheetDialog show(@NonNull Context context,
+            @NonNull CharSequence title, @NonNull List<BuiltinWidgetView.ConfigField> fields,
+            @NonNull Bundle current, @NonNull Listener listener,
+            @Nullable Runnable onDismiss, @Nullable BuiltinWidgetKind kind, boolean glass) {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         // Built on the dialog's own themed context, so the cards resolve the same scheme.
         Context themed = dialog.getContext();
-        View root = build(themed, title, fields, current, listener, kind, dialog);
+        View root = build(themed, title, fields, current, listener, kind, glass, dialog);
         dialog.setContentView(root);
         dialog.getBehavior().setSkipCollapsed(true);
         dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
@@ -93,7 +104,7 @@ public final class BuiltinWidgetConfigSheet {
     /** The sheet's content: handle, header, the scrolling cards, then Cancel and Save. */
     @NonNull static View build(@NonNull Context context, @NonNull CharSequence title,
             @NonNull List<BuiltinWidgetView.ConfigField> fields, @NonNull Bundle current,
-            @NonNull Listener listener, @Nullable BuiltinWidgetKind kind,
+            @NonNull Listener listener, @Nullable BuiltinWidgetKind kind, boolean glass,
             @NonNull BottomSheetDialog dialog) {
         int side = dp(context, 16);
         LinearLayout column = new LinearLayout(context);
@@ -131,7 +142,7 @@ public final class BuiltinWidgetConfigSheet {
         syncVisibility.run();
         // The Glass card (BuiltinWidgetGlass.choices): none for a widget that is always Bare.
         final java.util.function.Supplier<String> glassPicked = glassCard(context, column,
-            current, BuiltinWidgetGlass.choices(kind));
+            current, glass ? BuiltinWidgetGlass.choices(kind) : new String[0]);
         ScrollView scroll = new ScrollView(context);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.addView(column);

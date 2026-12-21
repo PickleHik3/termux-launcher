@@ -53,9 +53,13 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      */
     @Nullable
     public LivePicture wearWidget(@NonNull View slab, int blurDp, @Nullable Runnable redress) {
-        LivePicture picture = mSlabs.wear("widget", GlassEntry.PRIORITY_WIDGET, slab, blurDp, redress);
+        // Stored over a still wallpaper, live over a moving one: one edge on both.
+        if (slab instanceof com.termux.app.terminal.PaneGlassBackdropView) {
+            ((com.termux.app.terminal.PaneGlassBackdropView) slab).setFrostsWhileLive(true);
+        }
+        LivePicture picture = mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
         // A slab new to the page in front may have taken its Live slot from one held aside.
-        return route() ? mSlabs.wear("widget", GlassEntry.PRIORITY_WIDGET, slab, blurDp, redress) : picture;
+        return route() ? mSlabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress) : picture;
     }
 
     /**
@@ -83,30 +87,39 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
     }
 
     /**
-     * Tells the glass service which slabs are held aside, as they stand now. Called when a slab
-     * is worn or dropped and when a turn of Home page traded the cells; never as the page moves.
+     * Tells the glass service which slabs are held aside, as they stand now, and that a widget's
+     * card follows the ground alone, only the ground being ever beneath it (a Float's stays on the
+     * effect route, over whatever the page holds). Called when a slab is worn or dropped and when a turn of Home page traded the cells;
+     * never as the page moves.
      *
      * @return whether a route moved, so a grant may have
      */
     private boolean route() {
         if (mTurning) return false;
-        java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> routes = new java.util.HashMap<>();
+        java.util.Map<com.termux.app.glass.GlassHandle, com.termux.app.glass.GlassRegistry.Routing> routes =
+            new java.util.HashMap<>();
         java.util.function.Predicate<View> aside = mAside;
-        if (aside != null) {
-            mSlabs.each((slab, element) -> {
-                if (aside.test(slab)) {
-                    routes.put(element, new com.termux.app.glass.GlassRegistry.Routing(
-                        com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));
-                }
-            });
-        }
+        mSlabs.each((slab, place, seat, blurPx) -> {
+            boolean held = aside != null && aside.test(slab);
+            if (seat == com.termux.app.glass.GlassSeat.WIDGET) {
+                // Only the ground is ever beneath a widget's card (Floats and the Dock are drawn
+                // over it), so it follows the ground alone: the card on the page beside, hidden
+                // until a turn shows it, is stored before it slides in.
+                routes.put(place, com.termux.app.glass.GlassRegistry.Routing.followingGround(
+                    com.termux.app.glass.GlassRoute.EFFECT, 0L, !held,
+                    held ? ASIDE_GROUP : com.termux.app.glass.GlassRegistry.Routing.NO_GROUP));
+            } else if (held) {
+                routes.put(place, new com.termux.app.glass.GlassRegistry.Routing(
+                    com.termux.app.glass.GlassRoute.EFFECT, 0L, false, ASIDE_GROUP));
+            }
+        });
         if (routes.equals(mRoutes)) return false;
         mRoutes = routes;
-        mGlass.setRoutes(ROUTES_OWNER, routes);
+        mGlass.setPlaceRoutes(ROUTES_OWNER, routes);
         return true;
     }
 
-    @NonNull private java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> mRoutes =
+    @NonNull private java.util.Map<com.termux.app.glass.GlassHandle, com.termux.app.glass.GlassRegistry.Routing> mRoutes =
         new java.util.HashMap<>();
 
     /** {@link WidgetPaneFrame.Glass}: a widget slab's picture, as {@link #wearWidget}. */
@@ -119,7 +132,7 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
     /** A Home float's slab, at the terminal glass's blur; as {@link #wearWidget}. */
     @Nullable
     public LivePicture wearFloat(@NonNull View slab, @Nullable Runnable redress) {
-        return mSlabs.wear("float", GlassEntry.PRIORITY_FLOAT, slab, mFloatBlurDp.getAsInt(),
+        return mSlabs.wear(com.termux.app.glass.GlassSeat.FLOAT, slab, mFloatBlurDp.getAsInt(),
             redress);
     }
 

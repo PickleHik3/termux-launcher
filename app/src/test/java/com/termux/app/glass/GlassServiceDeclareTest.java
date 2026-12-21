@@ -1,7 +1,6 @@
 package com.termux.app.glass;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -24,7 +23,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** The declared sets of an owner and the Live picture a held entry draws from the source. */
+/** The declared sets of an owner: what each set registers, keeps and lets go. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class GlassServiceDeclareTest {
@@ -74,18 +73,6 @@ public class GlassServiceDeclareTest {
     }
 
     @Test
-    public void aDeclaredRedressRunsWhenLiveMovesTheKind() {
-        List<GlassKind> kinds = new ArrayList<>();
-        glass.declare("o", Collections.singletonList(entry("a", view(), kinds::add)), false);
-        GlassKind before = glass.granted("a");
-        glass.setLiveOn(true);
-        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication().getMainLooper()).idle();
-        assertEquals(1, kinds.size());
-        assertEquals(glass.granted("a"), kinds.get(0));
-        assertNotEquals(before, kinds.get(0));
-    }
-
-    @Test
     public void redressNewTellsANewEntryItsKindAndFalseDoesNot() {
         List<GlassKind> kinds = new ArrayList<>();
         glass.declare("o", Collections.singletonList(entry("a", view(), kinds::add)), false);
@@ -109,20 +96,4 @@ public class GlassServiceDeclareTest {
         assertSame(first, glass.entry("a").view);
     }
 
-    @Test
-    public void livePictureIsNullAndDetachesWhenNotLive() {
-        glass.declare("o", Collections.singletonList(entry("a", view(), null)), false);
-        assertNull(glass.livePicture("a", 8f, Object.class));
-        assertEquals(Arrays.asList("detach"), log);
-        assertNull(glass.livePicture("none", 8f, Object.class));
-    }
-
-    @Test
-    public void livePictureIsTheSourcesObjectWhenLive() {
-        glass.setLiveOn(true);
-        glass.declare("o", Collections.singletonList(entry("a", view(), null)), false);
-        assertEquals(GlassKind.LIVE, glass.granted("a"));
-        assertSame(picture, glass.livePicture("a", 8f, Object.class));
-        assertNull(glass.livePicture("a", 8f, String.class));
-    }
 }

@@ -90,10 +90,10 @@ The second tab of the **Dock**'s card (Appearance | Layout), and the one place t
 the **board** takes the **miniature**'s place with the **strip** still under it, a head on the dark
 ground over it switches Home | Terminal (and links Terminal's layout to Linux apps'), and the sheet
 holds the folded Grid row (Cells, Rows, Row height) and the **table**, or, while an item is picked,
-that item's card alone (decided 2026-12-16): its rows grouped (Size; the Pinned apps' Apps), with
+that item's card alone (decided 2026-12-16): its rows grouped (Size; the Apps item's Apps and Look), with
 Replace, Remove and Close in its head. Close or Back lets the item go and the table stands again.
-Every door into Dock editing opens it: Settings › Dock layout, the setup wizard, the "extra keys
-moved" card, the Home pill's Edit keys, `extrakeys.edit`, and a tap on a Dock item. Back lets go of
+Every door into Dock editing opens it: Settings › Dock layout, the "extra keys moved" card,
+`extrakeys.edit`, and a tap on a Dock item. Back lets go of
 a selected item; with nothing selected it leaves edit mode. While an item is carried a bin stands in
 the bar's place.
 _Avoid_: Arrange (retired 2026-12-08: the pose and its word), Dock editor (retired), inventory screen
@@ -152,7 +152,7 @@ _Avoid_: shelf, palette, add menu, quick add
 
 **Thing** (edit mode, ADR 0052):
 Anything on the screen that edit mode can select: the wallpaper, a widget, the
-**Dock**, a Dock row, a Dock button, the keyboard, a page, the **wallpaper clock**. A thing has a
+**Dock**, a Dock row, a Dock button, the keyboard, a page, the **widget behind the subject**. A thing has a
 parent (a Dock button's is the Dock), and a tap goes to the smallest thing under the finger. In
 code a `Thing` with an id from `ThingIds`, served by a `ThingProvider`.
 _Avoid_: element, surface (a thing's glass, not the thing), item (the Dock's cell)

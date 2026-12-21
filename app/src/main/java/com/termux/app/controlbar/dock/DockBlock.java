@@ -20,7 +20,7 @@ import com.termux.app.controlbar.ReadingKind;
  */
 public enum DockBlock {
     /** The app deck: one shared block, the same pins, pages and folders wherever it is placed. */
-    PINNED_APPS("apps", 3, new Kind("Pinned apps", R.string.dock_editor_block_apps, R.drawable.ic_rl_apps)
+    PINNED_APPS("apps", 3, new Kind("Apps item", R.string.dock_editor_block_apps, R.drawable.ic_rl_apps)
         .tallAsRows()),
     /** The A-Z letters: an item like any other; a row holding only this is a thin band, not counted toward the row limit. */
     AZ("az", com.termux.app.launcher.az.AzFold.MIN_CELLS, new Kind("A-Z letters", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),

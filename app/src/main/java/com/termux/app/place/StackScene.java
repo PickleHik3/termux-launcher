@@ -428,7 +428,7 @@ public final class StackScene {
 
     /** The views the stack's writer poses a card on, and the layer each rides. */
     private static final int[] CARD_VIEWS = {RestCards.StackView.HOST.ordinal(),
-        RestCards.StackView.TERMINAL_HOST.ordinal(), RestCards.StackView.KEYS_CARD.ordinal(),
+        RestCards.StackView.TERMINAL_HOST.ordinal(),
         RestCards.StackView.KEYBOARD_COLUMN.ordinal(),
         RestCards.StackView.FLOATING_KEYBOARD.ordinal(), RestCards.StackView.AZ_EDGE.ordinal(),
         RestCards.StackView.TERMINAL_AZ_EDGE.ordinal(),

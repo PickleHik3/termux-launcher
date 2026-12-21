@@ -50,10 +50,14 @@ public enum LegibilityLevel {
         return of(terminalContrast(preferences));
     }
 
-    /** The terminal palette level the preferences ask for: Contrast as stored. */
+    /**
+     * The terminal palette level the preferences ask for: Contrast as stored, raised to the top
+     * step while Android's High contrast text is on ({@link AndroidReading}, #518).
+     */
     @NonNull
     public static TerminalContrastLevel terminalContrast(
             @Nullable TermuxAppSharedPreferences preferences) {
+        if (AndroidReading.highContrastText()) return TerminalContrastLevel.HARDER;
         return preferences == null ? TerminalContrastLevel.DEFAULT
             : preferences.getTerminalContrastLevel();
     }

@@ -36,8 +36,7 @@ public final class MiniatureDragPolicy {
     public enum Bar {
         STATUS_BAR(Element.STATUS),
         APPS_ROW(Element.APPS),
-        AZ_INDEX(Element.AZ),
-        EXTRA_KEYS(Element.EXTRA_KEYS);
+        AZ_INDEX(Element.AZ);
 
         @NonNull private final Element mElement;
 
@@ -246,57 +245,5 @@ public final class MiniatureDragPolicy {
     @NonNull
     public static String badgeText(int hiddenCount) {
         return hiddenCount > 9 ? "9+" : String.valueOf(Math.max(0, hiddenCount));
-    }
-
-    // ---------------------------------------------------------------- how wide the canvas stays
-
-    /** The share of the frame one band claims of whatever the bands outside it have left. */
-    private static final float STATUS_FRACTION = 0.11f;
-    private static final float ROW_FRACTION = 0.15f;
-    private static final float ALPHABETS_FRACTION = 0.08f;
-
-    /**
-     * How narrow the canvas has to get before the editor says so: under this share of the picture's
-     * width, in portrait. It stands in for the rule it replaces — a portrait screen used to refuse
-     * a side column outright — so the freedom is kept and the warning is what is left of the
-     * refusal. Nothing is blocked at any width.
-     */
-    public static final float NARROW_CANVAS_FRACTION = 0.60f;
-
-    /** The share of its edge one band claims, which is what the layout canvas draws it at. */
-    public static float bandFraction(@NonNull Element element) {
-        switch (element) {
-            case STATUS: return STATUS_FRACTION;
-            case AZ: return ALPHABETS_FRACTION;
-            case APPS:
-            case EXTRA_KEYS:
-            default: return ROW_FRACTION;
-        }
-    }
-
-    /**
-     * What is left of the picture's width for the canvas once both side stacks have claimed their
-     * columns. Each band takes its share of what the bands outside it left, a rough stand-in for
-     * the thicknesses the layout canvas draws them at, so this is an estimate of the width the
-     * user is looking at.
-     */
-    public static float canvasWidthFraction(@NonNull PlaceLayout layout) {
-        float remaining = 1f;
-        for (Edge edge : new Edge[] {Edge.LEFT, Edge.RIGHT}) {
-            for (Element element : EdgeStackPolicy.stack(layout, edge))
-                remaining -= remaining * bandFraction(element);
-        }
-        return Math.max(0f, remaining);
-    }
-
-    /**
-     * Whether this arrangement leaves the canvas narrow enough to be worth a word: columns down the
-     * side of a portrait screen, with little width left beside them. Landscape has width to spare,
-     * so it is never warned about.
-     */
-    public static boolean warnsNarrowCanvas(@NonNull PlaceLayout layout,
-                                            @NonNull PlaceOrientation orientation) {
-        return orientation == PlaceOrientation.PORTRAIT
-            && canvasWidthFraction(layout) < NARROW_CANVAS_FRACTION;
     }
 }

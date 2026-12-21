@@ -399,7 +399,7 @@ public final class SuggestionBarView extends GridLayout
         @Override public int textColor() { return resolveLauncherTextColor(); }
         @Override public int selectedTextColor() { return resolveLauncherSelectedTextColor(); }
         @Override public int opacityPercent() {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? appBarOpacity : sheets.opacityPercent;
         }
         // Blur runs where the wallpaper blurs and Global's Frost stop is above 0 (ADR 0031).
@@ -408,24 +408,24 @@ public final class SuggestionBarView extends GridLayout
         }
         @Override public int blurRadiusDp() {
             if (!wallpaperBlurs) return 0;
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? hostBlurRadiusDp : sheets.blurDp;
         }
         @Override public int grainPercent() {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
             return sheets == null ? 0 : sheets.grainPercent;
         }
         // Under Trmx the plate's corners are Trmx's.
         @Override public float cornerRadiusPx() {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
-            return sheets == null || sheets.cornersDp == null ? -1f : dp(sheets.cornersDp);
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
+            return sheets == null ? -1f : dp(sheets.cornersDp);
         }
         // Under Trmx the menu's plate also carries Trmx's Tint colour at its amount.
         @Override public int plateTint(int tintBase) {
-            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
-            if (sheets == null || sheets.cornersDp == null) return tintBase;
+            com.termux.app.look.TrmxGlass.Worn sheets = sheetsGlass();
+            if (sheets == null) return tintBase;
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-            return sheets.tinted(getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
+            return com.termux.app.chrome.SheetLook.tinted(sheets, getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
                 com.google.android.material.color.MaterialColors.getColor(getContext(),
                     androidx.appcompat.R.attr.colorPrimary, tintBase));
         }
@@ -436,7 +436,7 @@ public final class SuggestionBarView extends GridLayout
      * null without a store.
      */
     @androidx.annotation.Nullable
-    private com.termux.app.chrome.SheetLook.Look sheetsGlass() {
+    private com.termux.app.look.TrmxGlass.Worn sheetsGlass() {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
         return preferences == null ? null : com.termux.app.chrome.SheetLook.sheets(preferences);
     }
@@ -698,9 +698,11 @@ public final class SuggestionBarView extends GridLayout
         invalidateIconArtwork();
         scheduleCatalogRefreshRender();
     };
+    /** The icons the last config chose; null before the first. */
+    @Nullable private String configIconSignature;
     private final LauncherConfigRepository.Listener configListener = snapshot -> post(() -> {
         pinnedItems = new ArrayList<>(snapshot.dockItems);
-        invalidateRenderedIconCaches();
+        dropIconsIfChanged(snapshot);
         reloadWithInput("", lastTerminalView);
         if (appCatalogChangedListener != null) appCatalogChangedListener.run();
         // Recomposing the drawer dismisses its popups, so a change made from inside the folder
@@ -2287,6 +2289,9 @@ public final class SuggestionBarView extends GridLayout
         this.configRepository = configRepository;
         if (this.configRepository != null) {
             this.configRepository.addListener(configListener);
+            // The icons drawn so far are this config's: its first change keeps them unless it
+            // changes an icon too.
+            configIconSignature = this.configRepository.loadSnapshot().iconSignature();
             syncPinnedItemsWithStore();
         }
     }
@@ -3958,6 +3963,9 @@ public final class SuggestionBarView extends GridLayout
 
         int surfaceRenderSignature = computeSurfaceRenderSignature(entries, azPreview, pinnedSurface, buttonCount);
         if (surfaceRenderSignature != 0 && surfaceRenderSignature == lastSurfaceRenderSignature && getChildCount() > 0) {
+            // A save that left the row as it stands (a drawer folder's edit) has nothing to show:
+            // a feedback held over would play on some later, unrelated render.
+            pendingPinnedMutationFeedback = false;
             invalidate();
             // No layout pass follows a render that changed nothing, and the ticks may have been
             // told something else since the column was last laid out: they hear what stands.
@@ -6067,8 +6075,20 @@ public final class SuggestionBarView extends GridLayout
             pinnedItems = configRepository.loadPinnedItems();
         }
         pendingPinnedMutationFeedback = true;
-        invalidateRenderedIconCaches();
+        if (configRepository != null) dropIconsIfChanged(configRepository.loadSnapshot());
+        else invalidateRenderedIconCaches();
         reloadWithInput("", lastTerminalView);
+    }
+
+    /**
+     * Drops the rendered icons only when the config now chooses different ones: dropping them for
+     * a pin or a folder made every icon in an open drawer blink to a blank tile and fade back in.
+     */
+    private void dropIconsIfChanged(@NonNull com.termux.app.launcher.data.LauncherConfigSnapshot snapshot) {
+        String icons = snapshot.iconSignature();
+        if (icons.equals(configIconSignature)) return;
+        configIconSignature = icons;
+        invalidateRenderedIconCaches();
     }
 
     /** Whether a folder popup is up: {@code folderId}'s, or any with null. */
@@ -7326,10 +7346,30 @@ public final class SuggestionBarView extends GridLayout
         if (configRepository != null) pinnedItems = configRepository.loadPinnedItems();
     }
 
+    /**
+     * Who shows an app pinned from the App menu arriving on the dock: it clears what covers the
+     * dock (the drawer), then runs {@code commit}, which stores the pin. Null stores it at once.
+     */
+    public interface PinLanding {
+        void land(@NonNull LauncherAppEntry entry, @NonNull Runnable commit);
+    }
+
+    @Nullable private PinLanding pinLanding;
+
+    public void setPinLanding(@Nullable PinLanding landing) {
+        pinLanding = landing;
+    }
+
     private void pinEntryToTopLevel(@NonNull LauncherAppEntry entry) {
         if (findPinnedAppIndex(entry.appRef) >= 0) return;
-        pinnedItems.add(new PinnedAppItem(resolveForSelectionRef(entry.appRef)));
-        persistPinsAndReload();
+        Runnable commit = () -> {
+            if (findPinnedAppIndex(entry.appRef) >= 0) return;
+            pinnedItems.add(new PinnedAppItem(resolveForSelectionRef(entry.appRef)));
+            persistPinsAndReload();
+        };
+        PinLanding landing = pinLanding;
+        if (landing != null) landing.land(entry, commit);
+        else commit.run();
     }
 
     private void changeAppIconForEntry(@NonNull LauncherAppEntry entry) {

@@ -62,7 +62,7 @@ public class SideCardsParityTest {
     private boolean mFrontHome;
     private View mHost;
     private View mHomeRow;
-    private View mKeysRow;
+    private View mTerminalRow;
     private View mUnderlay;
 
     private StackRenderer rendererFor(boolean frontHome) {
@@ -73,13 +73,13 @@ public class SideCardsParityTest {
         EdgeStackView rowStack = new EdgeStackView(context);
         rowStack.setEdge(Edge.BOTTOM);
         mHomeRow = new FrameLayout(context);
-        mKeysRow = new FrameLayout(context);
+        mTerminalRow = new FrameLayout(context);
         mHomeRow.setId(SideRowViews.id(Element.AZ, SideRowViews.Part.BOTTOM_HOST));
-        mKeysRow.setId(SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST));
+        mTerminalRow.setId(SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST));
         rowStack.addView(mHomeRow);
-        rowStack.addView(mKeysRow);
+        rowStack.addView(mTerminalRow);
         rowStack.setLane(mHomeRow, StackLanes.HOME);
-        rowStack.setLane(mKeysRow, StackLanes.TERMINAL);
+        rowStack.setLane(mTerminalRow, StackLanes.TERMINAL);
         container.addView(rowStack);
         container.layout(0, 0, WIDTH, 600);
         mHost = new FrameLayout(context);
@@ -89,7 +89,7 @@ public class SideCardsParityTest {
         mViews.put(R.id.accessory_surface_host, mHost);
         mViews.put(R.id.apps_bar_az_fx_underlay, mUnderlay);
         mViews.put(mHomeRow.getId(), mHomeRow);
-        mViews.put(mKeysRow.getId(), mKeysRow);
+        mViews.put(mTerminalRow.getId(), mTerminalRow);
         return new StackRenderer(new StackRenderer.Views() {
             @Nullable @Override public View view(int id) { return mViews.get(id); }
             @Override public int keyboardDesiredHeightPx() { return 0; }
@@ -99,7 +99,7 @@ public class SideCardsParityTest {
         });
     }
 
-    /** Views the controller lays out besides the keys card (the foot, the Terminal's host). */
+    /** Views the controller lays out (the foot, the Terminal's host). */
     private static final SparseArray<View> sHostViews = new SparseArray<>();
 
     private static DisplayMetrics metrics(@NonNull Fixture f) {
@@ -113,18 +113,14 @@ public class SideCardsParityTest {
     private static SideCardsController.Host hostOf(@NonNull Fixture f, @NonNull PageRef front,
                                                    boolean keyboardUp, boolean floating,
                                                    @NonNull StackRenderer renderer) {
-        return hostOf(f, front, keyboardUp, keyboardUp, floating, renderer, null);
+        return hostOf(f, front, keyboardUp, keyboardUp, floating, renderer);
     }
 
-    /**
-     * @param otherUp  the other side's own rest keyboard ({@link SideCards#restKeyboardUp})
-     * @param keysCard the Terminal's extra-keys card view, null for none
-     */
+    /** @param otherUp the other side's own rest keyboard ({@link SideCards#restKeyboardUp}) */
     private static SideCardsController.Host hostOf(@NonNull Fixture f, @NonNull PageRef front,
                                                    boolean keyboardUp, boolean otherUp,
                                                    boolean floating,
-                                                   @NonNull StackRenderer renderer,
-                                                   @Nullable View keysCard) {
+                                                   @NonNull StackRenderer renderer) {
         final int flush = f.settle(PageRef.TERMINAL, false, floating).flushPaddingPx;
         final StackLayout.Result own = f.settle(front, keyboardUp, floating);
         final int foot = BottomInsets.keyboardFootPx(f.keptBandPx, BottomInsets.keyboardWearsFoot(
@@ -132,7 +128,7 @@ public class SideCardsParityTest {
             f.keyboardLaidOutPx() > 0));
         return new SideCardsController.Host() {
             @Nullable @Override public View view(int id) {
-                return id == R.id.extra_keys_card ? keysCard : sHostViews.get(id);
+                return sHostViews.get(id);
             }
             @Nullable @Override public PageRef frontPage() { return front; }
             @Nullable @Override public PlaceLayout layoutOf(@NonNull PageRef page) {
@@ -145,7 +141,6 @@ public class SideCardsParityTest {
             @NonNull @Override public DisplayMetrics displayMetrics() { return metrics(f); }
             @Override public int measuredBandPx(@NonNull com.termux.app.place.Element element,
                                                 @NonNull PlaceLayout layout) {
-                if (element == com.termux.app.place.Element.EXTRA_KEYS) return f.extraKeysRowPx;
                 // The A-Z bar off the dock, as the activity measures its edge host.
                 return element == com.termux.app.place.Element.AZ
                     && com.termux.app.place.PlaceChromePolicy.azRowShown(layout)
@@ -250,7 +245,7 @@ public class SideCardsParityTest {
                         // The Terminal's lane: its own rest's lift, at both rests.
                         float lift = SideCards.terminalSideLiftPx(stackPaddingPx(f,
                             PageRef.TERMINAL, up, floating), apart);
-                        assertEquals(label, -lift, mKeysRow.getTranslationY(), 0f);
+                        assertEquals(label, -lift, mTerminalRow.getTranslationY(), 0f);
                         assertEquals(label, lift, controller.terminalSideLiftPx(), 0f);
                         // Home's slide: 0 at Home's rest, a container's width to the left otherwise.
                         float tx = apart && !page.isHome() ? -WIDTH : 0f;
@@ -365,14 +360,14 @@ public class SideCardsParityTest {
         for (Fixture f : LayoutFixtures.cardFixtures()) {
             for (boolean homeUp : new boolean[] {false, true}) {
                 SideCardsController atHome = new SideCardsController(hostOf(f, PageRef.HOME,
-                    homeUp, false, true, rendererFor(true), null));
+                    homeUp, false, true, rendererFor(true)));
                 atHome.update(f.pass(PageRef.HOME, homeUp, true));
                 if (!atHome.apart()) continue;
                 String want = hostLayoutOf(atHome);
                 for (boolean terminalUp : new boolean[] {false, true}) {
                     String label = f.name + " home kb=" + homeUp + " terminal kb=" + terminalUp;
                     SideCardsController parked = new SideCardsController(hostOf(f,
-                        PageRef.TERMINAL, terminalUp, homeUp, true, rendererFor(false), null));
+                        PageRef.TERMINAL, terminalUp, homeUp, true, rendererFor(false)));
                     parked.update(f.pass(PageRef.TERMINAL, terminalUp, true));
                     assertTrue(label, parked.apart());
                     assertEquals(label, want, hostLayoutOf(parked));
@@ -499,78 +494,6 @@ public class SideCardsParityTest {
         if (column == null) return null;
         return column.top + SideCards.laneTyPx(StackLanes.HOME, answer.apart(),
             answer.homeSideDropPx(), answer.terminalSideLiftPx(), terminalShare);
-    }
-
-    /**
-     * The keys card is laid out where its row is: on the keyboard's column as it is laid out, in
-     * both of the Terminal's keyboard states, so the card's laid-out rect is the answer's and its
-     * keys are drawn where they stood under the one card (the lift above, the flush padding's
-     * upper part above that).
-     */
-    @Test public void theKeysCardIsLaidOutOnItsRowInBothKeyboardStates() {
-        int cases = 0;
-        int lifted = 0;
-        for (Fixture f : LayoutFixtures.cardFixtures()) {
-            for (boolean up : new boolean[] {false, true}) {
-                RestCards answer = RestCards.of(f.cardsRest(PageRef.TERMINAL, up, false, true));
-                if (!answer.apart()) continue;
-                String label = f.name + " terminal kb=" + up;
-                com.termux.app.place.ChromeShape.Box keys = answer.laidOut(RestCards.StackView.KEYS_CARD);
-                // The Terminal's own column while the keyboard is two cards (#307 round 3).
-                com.termux.app.place.ChromeShape.Box column =
-                    answer.laidOut(RestCards.StackView.TERMINAL_KEYBOARD) != null
-                    ? answer.laidOut(RestCards.StackView.TERMINAL_KEYBOARD)
-                    : answer.laidOut(RestCards.StackView.KEYBOARD_COLUMN);
-                if (keys == null || column == null) continue;
-                assertEquals(label, column.top, keys.bottom, 0f);
-                if (answer.terminalSideLiftPx() > 0) lifted++;
-                cases++;
-            }
-        }
-        assertTrue("some keys cards", cases > 0);
-        assertTrue("some with the keyboard down's lift", lifted > 0);
-    }
-
-    /** What the controller lays the Terminal's extra-keys card out at. */
-    private static String keysLayoutOf(@NonNull SideCardsController controller,
-                                       @NonNull com.termux.app.dock.KeysCardLayout card) {
-        android.view.ViewGroup.MarginLayoutParams p =
-            (android.view.ViewGroup.MarginLayoutParams) card.getLayoutParams();
-        return "on=" + controller.keysCardOn() + " vis=" + card.getVisibility() + " margins="
-            + p.leftMargin + "," + p.rightMargin + " height=" + p.height + " radius="
-            + card.cornerRadiusPx() + " rect=" + controller.keysCardRestRect();
-    }
-
-    private static com.termux.app.dock.KeysCardLayout keysCard() {
-        com.termux.app.dock.KeysCardLayout card =
-            new com.termux.app.dock.KeysCardLayout(RuntimeEnvironment.getApplication());
-        card.setLayoutParams(new FrameLayout.LayoutParams(0, 0));
-        return card;
-    }
-
-    /** Symmetrically, the keys card stands at the Terminal's own rest whatever Home's keyboard. */
-    @Test public void theKeysCardIsTheTerminalsOwnRestWhateverHomesKeyboard() {
-        int cases = 0;
-        for (Fixture f : LayoutFixtures.cardFixtures()) {
-            for (boolean terminalUp : new boolean[] {false, true}) {
-                com.termux.app.dock.KeysCardLayout own = keysCard();
-                SideCardsController atTerminal = new SideCardsController(hostOf(f,
-                    PageRef.TERMINAL, terminalUp, false, true, rendererFor(false), own));
-                atTerminal.update(f.pass(PageRef.TERMINAL, terminalUp, true));
-                if (!atTerminal.apart()) continue;
-                String want = keysLayoutOf(atTerminal, own);
-                for (boolean homeUp : new boolean[] {false, true}) {
-                    String label = f.name + " terminal kb=" + terminalUp + " home kb=" + homeUp;
-                    com.termux.app.dock.KeysCardLayout parkedCard = keysCard();
-                    SideCardsController parked = new SideCardsController(hostOf(f,
-                        PageRef.HOME, homeUp, terminalUp, true, rendererFor(true), parkedCard));
-                    parked.update(f.pass(PageRef.HOME, homeUp, true));
-                    assertEquals(label, want, keysLayoutOf(parked, parkedCard));
-                    cases++;
-                }
-            }
-        }
-        assertTrue("some fixtures stand apart", cases > 0);
     }
 
     /** The rule both phases read: the front's live keyboard, the other side's own rest's. */

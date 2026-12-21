@@ -368,7 +368,10 @@ public final class BackdropLayers {
      * Whether a surface's local layer is recorded again this frame: it holds no local recording
      * yet, or it was recorded from other views, at another extent, or holding the ground or not
      * ({@code recordedGround} against {@code ground}), or it stands elsewhere off the wall
-     * ({@code offWallDisplaced}), or a live scene was out then and is not now, or the other way.
+     * ({@code offWallDisplaced}), or a live scene was out then and is not now, or the other way,
+     * or what recordings leave out changed since ({@code sameSkips} false,
+     * {@link com.termux.app.glass.BackdropRecording#generation}): a Linux window back on its view from its own layer is
+     * a hole in a recording made while it was away.
      *
      * <p>The scene counts because what a container beneath draws in a recording turns on it
      * ({@link LiveGround}): with no scene frame the launcher's photo wallpaper is drawn, opaque;
@@ -379,9 +382,9 @@ public final class BackdropLayers {
     public static boolean localStale(boolean recorded, boolean sameViews, boolean sameExtent,
                                      boolean recordedGround, boolean ground,
                                      boolean recordedSceneLive, boolean sceneLive,
-                                     boolean offWallDisplaced) {
+                                     boolean offWallDisplaced, boolean sameSkips) {
         return !recorded || !sameViews || !sameExtent || recordedGround != ground
-            || recordedSceneLive != sceneLive || offWallDisplaced;
+            || recordedSceneLive != sceneLive || offWallDisplaced || !sameSkips;
     }
 
     /**

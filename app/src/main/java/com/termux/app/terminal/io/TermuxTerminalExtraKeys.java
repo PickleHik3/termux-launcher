@@ -9,32 +9,12 @@ import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
-import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
-import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
-import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.view.TerminalView;
 import juloo.keyboard2.KeyValue;
 import org.json.JSONException;
 
 public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
-
-    /**
-     * The property behind each toolbar key page, in page order. A page exists only while its
-     * property holds keys, so this is the whole vocabulary of pages the row editor can offer.
-     */
-    public static final String[] PAGE_PROPERTY_KEYS = {
-        TermuxPropertyConstants.KEY_EXTRA_KEYS,
-        TermuxPropertyConstants.KEY_EXTRA_KEYS2,
-    };
-
-    /** The default value of each page, index-aligned with {@link #PAGE_PROPERTY_KEYS}. */
-    public static final String[] PAGE_DEFAULT_VALUES = {
-        TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS,
-        TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS2,
-    };
-
-    private ExtraKeysInfo mExtraKeysInfo;
 
     final TermuxActivity mActivity;
 
@@ -44,68 +24,14 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
     private static final String LOG_TAG = "TermuxTerminalExtraKeys";
 
-    public TermuxTerminalExtraKeys(TermuxActivity activity, TerminalView terminalView, TermuxTerminalViewClient termuxTerminalViewClient, TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient,
-     int i) {
+    /** Sends the Dock's keys to the terminal; it holds no keys of its own. */
+    public TermuxTerminalExtraKeys(TermuxActivity activity, TerminalView terminalView,
+                                   TermuxTerminalViewClient termuxTerminalViewClient,
+                                   TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
         super(terminalView);
         mActivity = activity;
         mTermuxTerminalViewClient = termuxTerminalViewClient;
         mTermuxTerminalSessionActivityClient = termuxTerminalSessionActivityClient;
-        setExtraKeys(i);
-    }
-
-    /**
-     * Set the terminal extra keys and style.
-     */
-    /** True when this page holds no keys — the pager drops such a page instead of showing a blank. */
-    public boolean isEmpty() {
-        return mExtraKeysInfo == null || mExtraKeysInfo.getMatrix().length == 0;
-    }
-
-    private void setExtraKeys(int i) {
-        int page = Math.max(0, Math.min(i, PAGE_PROPERTY_KEYS.length - 1));
-        // The mMap stores the extra key and style string values while loading properties
-        // Check {@link #getExtraKeysInternalPropertyValueFromValue(String)} and
-        // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
-        String extrakeys = (String) mActivity.getProperties().getInternalPropertyValue(PAGE_PROPERTY_KEYS[page], false);
-        mExtraKeysInfo = parsePage(mActivity, extrakeys, page, PAGE_DEFAULT_VALUES[page]);
-    }
-
-    /**
-     * Parse one page of keys: the shipped row loses the wall keys the wall does not have, the style
-     * comes from the properties, and a row that is not valid JSON gives the notice and falls back to
-     * {@code fallbackValue}. Null when even that fails.
-     */
-    @Nullable
-    public static ExtraKeysInfo parsePage(@NonNull TermuxActivity activity, @Nullable String value,
-                                          int page, @NonNull String fallbackValue) {
-        try {
-            // The shipped row carries a wall key for each page kind; the ones whose kind the wall
-            // does not have are dropped from it — and from it only, since a row the user wrote
-            // keeps every key and has the dead ones greyed instead.
-            String extrakeys = ExtraKeysDefaultRow.forWall(value, activity.availableWallPages());
-            String extraKeysStyle = (String) activity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true);
-            ExtraKeysConstants.ExtraKeyDisplayMap extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle);
-            if (ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY.equals(extraKeyDisplayMap) && !TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE.equals(extraKeysStyle)) {
-                Logger.logError(TermuxSharedProperties.LOG_TAG, "The style \"" + extraKeysStyle + "\" for the key \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE + "\" is invalid. Using default style instead.");
-                extraKeysStyle = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE;
-            }
-            return new ExtraKeysInfo(extrakeys, extraKeysStyle, ExtraKeysConstants.CONTROL_CHARS_ALIASES);
-        } catch (JSONException e) {
-            com.termux.app.notice.AppNotice.show(activity, "Could not load and set the \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS + "\" property from the properties file: " + e.toString(), true);
-            Logger.logStackTraceWithMessage(LOG_TAG, "Could not load and set the \"" + TermuxPropertyConstants.KEY_EXTRA_KEYS + "\" property from the properties file: ", e);
-            try {
-                return new ExtraKeysInfo(fallbackValue, TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE,
-                    ExtraKeysConstants.CONTROL_CHARS_ALIASES);
-            } catch (JSONException e2) {
-                com.termux.app.notice.AppNotice.show(activity, "Can't create default extra keys", true);
-                Logger.logStackTraceWithMessage(LOG_TAG, "Could create default extra keys: ", e);
-                return null;
-            }
-        }
-    }
-
-    public ExtraKeysInfo getExtraKeysInfo() {
-        return mExtraKeysInfo;
     }
 
     @SuppressLint("RtlHardcoded")

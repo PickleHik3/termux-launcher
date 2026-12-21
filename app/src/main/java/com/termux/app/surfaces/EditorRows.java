@@ -111,8 +111,6 @@ public final class EditorRows {
         TWO_LINE(Kind.SWITCH, R.string.appearance_row_two_line, R.drawable.ic_editor_text_size),
         LABEL_SHADOW(Kind.SWITCH, R.string.appearance_row_label_shadow, R.drawable.ic_editor_contrast),
         FOLDERS(Kind.SEGMENTS, R.string.appearance_row_folders, R.drawable.ic_symbol_folder),
-        PAGE_TRANSITION(Kind.SEGMENTS, R.string.appearance_row_page_transition,
-            R.drawable.ic_ed_transition_slide),
         NUMERALS(Kind.SEGMENTS, R.string.appearance_row_numerals, R.drawable.ic_editor_text_size),
         /**
          * The black dim over the wallpaper on the Terminal's pages, Display and Assistant pages
@@ -153,7 +151,6 @@ public final class EditorRows {
         WALLPAPER_COLOURS(Kind.SWITCH, R.string.appearance_row_wallpaper_colours,
             R.drawable.ic_ed_wallpaper_colours),
         FULL_SCREEN(Kind.SWITCH, R.string.appearance_row_full_screen, R.drawable.ic_editor_full_screen),
-        MINIMAL(Kind.SWITCH, R.string.appearance_row_minimal, R.drawable.ic_corner_minimal_enter),
         TINT_HUE(Kind.MENU, R.string.appearance_row_tint_hue, R.drawable.ic_editor_tint),
         SHINE(Kind.SLIDER, R.string.appearance_row_shine, R.drawable.ic_editor_depth),
         TOOL_COLOURS(Kind.LINK, R.string.appearance_row_tool_colours, R.drawable.ic_rl_terminal),
@@ -202,9 +199,6 @@ public final class EditorRows {
         /** The small A-Z card's Glass background, and how the strip shows. */
         AZ_GLASS(Kind.SWITCH, R.string.editor_dock_az_glass, R.drawable.ic_ms_blur_on),
         AZ_SHOW(Kind.SEGMENTS, R.string.editor_dock_az_show, R.drawable.ic_ms_visibility),
-        /** The small Extra keys card's way to the extra keys editor. */
-        EXTRA_KEYS_EDITOR(Kind.LINK, R.string.editor_dock_extra_keys_editor,
-            R.drawable.ic_symbol_edit),
         // The Keyboard, Home, Global and Terminal cards' own rows (editor-redesign §2), drawn by
         // CardBody through EditorCardSheet.Model#rowView like the rows above; where the Kind is
         // not the row's own (a section's header, a stepper, the opacity link) it is the stand-in.

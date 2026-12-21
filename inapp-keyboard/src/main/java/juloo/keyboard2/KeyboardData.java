@@ -458,6 +458,13 @@ public final class KeyboardData
      */
     public final float splitAt;
 
+    /**
+     * What the layout put at the centre before the launcher's key edits changed this key; null
+     * for a key no edit touched. Every copy of the key carries it, the split halves included.
+     * Local addition, see UPSTREAM.md.
+     */
+    public final KeyValue origin;
+
     /** {@link #splitAt} when the layout marks no parting on the key. */
     public static final float NO_SPLIT = -1f;
 
@@ -473,6 +480,13 @@ public final class KeyboardData
     protected Key(KeyValue[] ks, KeyValue antic, int f, float w, float s, String i, Role role_,
         float splitAt_)
     {
+      this(ks, antic, f, w, s, i, role_, splitAt_, null);
+    }
+
+    protected Key(KeyValue[] ks, KeyValue antic, int f, float w, float s, String i, Role role_,
+        float splitAt_, KeyValue origin_)
+    {
+      origin = origin_;
       keys = ks;
       anticircle = antic;
       keysflags = f;
@@ -590,7 +604,7 @@ public final class KeyboardData
     public Key scaleWidth(float s)
     {
       return new Key(keys, anticircle, keysflags, width * s, shift, indication, role,
-          splitAt == NO_SPLIT ? NO_SPLIT : splitAt * s);
+          splitAt == NO_SPLIT ? NO_SPLIT : splitAt * s, origin);
     }
 
     public void getKeys(Map<KeyValue, KeyPos> dst, int row, int col)
@@ -611,7 +625,7 @@ public final class KeyboardData
       for (int j = 0; j < keys.length; j++) ks[j] = keys[j];
       ks[i] = kv;
       int flags = (keysflags & ~(ALL_FLAGS << i));
-      return new Key(ks, anticircle, flags, width, shift, indication, role, splitAt);
+      return new Key(ks, anticircle, flags, width, shift, indication, role, splitAt, origin);
     }
 
     public Key withWidth(float w)
@@ -626,13 +640,19 @@ public final class KeyboardData
 
     public Key withWidthAndShift(float w, float s)
     {
-      return new Key(keys, anticircle, keysflags, w, s, indication, role, splitAt);
+      return new Key(keys, anticircle, keysflags, w, s, indication, role, splitAt, origin);
     }
 
     /** The same key with its split marker replaced; {@link #NO_SPLIT} clears it. */
     public Key withSplitAt(float at)
     {
-      return new Key(keys, anticircle, keysflags, width, shift, indication, role, at);
+      return new Key(keys, anticircle, keysflags, width, shift, indication, role, at, origin);
+    }
+
+    /** The same key remembering [o] as what the layout put at its centre; see [origin]. */
+    public Key withOrigin(KeyValue o)
+    {
+      return new Key(keys, anticircle, keysflags, width, shift, indication, role, splitAt, o);
     }
 
     /**
@@ -651,7 +671,7 @@ public final class KeyboardData
           flags |= keysflags & (ALL_FLAGS << j);
         }
       return new Key(ks, keepAnticircle ? anticircle : null, flags, width, shift, indication,
-          role, splitAt);
+          role, splitAt, origin);
     }
 
     public boolean hasValue(KeyValue kv)
@@ -697,7 +717,7 @@ public final class KeyboardData
         if (k.keys[i] != null)
           ks[i] = apply(k.keys[i], k.keyHasFlag(i, Key.F_LOC));
       return new Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication, k.role,
-          k.splitAt);
+          k.splitAt, k.origin);
     }
   }
 

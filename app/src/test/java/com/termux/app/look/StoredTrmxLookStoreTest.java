@@ -527,4 +527,21 @@ public class StoredTrmxLookStoreTest {
         looks.setEdgeWidth(1);
         assertEquals(10, looks.edgeWidth());
     }
+
+    /**
+     * Android's High contrast text wears Thicker glass (#518) without writing the switch: the
+     * user's own value stays, and turning Android's setting off brings back exactly theirs.
+     */
+    @Test
+    public void androidsHighContrastTextWearsThickerGlassWithoutWritingTheSwitch() {
+        assertEquals(0, store.floorShare());
+        com.termux.app.chrome.AndroidReading.setForTest(true);
+        try {
+            assertTrue(store.floorShare() > 0);
+            assertFalse(store.readableGlass());
+        } finally {
+            com.termux.app.chrome.AndroidReading.setForTest(false);
+        }
+        assertEquals(0, store.floorShare());
+    }
 }

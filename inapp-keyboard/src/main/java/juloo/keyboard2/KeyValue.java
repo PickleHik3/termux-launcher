@@ -574,6 +574,8 @@ public final class KeyValue implements Comparable<KeyValue>
 
   /** Prefix marking a layout value as a launcher tool rather than a keyboard key. */
   public static final String LAUNCHER_TOOL_PREFIX = "tool:";
+  /** What a launcher tool key shows when its name gives no symbol of its own. */
+  public static final String LAUNCHER_TOOL_DEFAULT_SYMBOL = "⌘";
 
   /**
    * Parses [tool:<id>] or [tool:<id>:<symbol>], or returns [null] when [name] is not a tool
@@ -595,7 +597,7 @@ public final class KeyValue implements Comparable<KeyValue>
     if (toolId.isEmpty())
       return null;
     String symbol = separator < 0 || separator + 1 >= rest.length()
-      ? "⌘" : rest.substring(separator + 1);
+      ? LAUNCHER_TOOL_DEFAULT_SYMBOL : rest.substring(separator + 1);
     return makeLauncherToolKey(toolId, symbol, 0);
   }
 

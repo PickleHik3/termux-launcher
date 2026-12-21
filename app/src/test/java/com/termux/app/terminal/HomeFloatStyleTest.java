@@ -20,7 +20,6 @@ import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxGlass;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxLooks;
-import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -69,7 +68,7 @@ public class HomeFloatStyleTest {
 
     private TrmxGlass.Worn windows() {
         store.pick(TrmxLooks.FROSTED, true);
-        return TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
+        return store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
     }
 
     @Test
@@ -149,12 +148,12 @@ public class HomeFloatStyleTest {
         Source source = new Source();
         HomeFloatStyle style = new HomeFloatStyle(base, source);
         store.pick(TrmxLooks.SOLID, true);
-        source.windows = TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
+        source.windows = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         assertEquals(0, source.windows.blurDp);
         assertEquals(0x3F000000, style.paneGlassTintColor());
         assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
         store.pick(TrmxLooks.FROSTED, true);
-        source.windows = TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
+        source.windows = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         assertTrue(source.windows.blurDp > 0);
         assertEquals(0x7F000000, style.paneGlassTintColor());
     }

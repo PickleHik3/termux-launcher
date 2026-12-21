@@ -32,7 +32,7 @@ public interface TrmxLookSource {
          * How far the legibility floors lift this Look, percent ({@link TrmxGlass#lift}): 100 wears
          * them whole (the bar's and keyboard's readable floor, the sheets' floor and the drawer's
          * frost), 0 leaves the Look's own Opacity on every surface. Edit mode's own surfaces keep
-         * their floor in every Look ({@link TrmxGlass#resolveEditor}).
+         * their floor in every Look ({@link Wearer#EDIT_MODE}).
          */
         public final int floorShare;
         /**

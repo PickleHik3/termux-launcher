@@ -265,7 +265,7 @@ public final class TaiSubjectRuns {
     }
 
     /**
-     * Lets go of the tap decoder and the photo's features kept warm between taps (the making screen
+     * Lets go of the tap decoder and the photo's features kept warm between taps (Choose front
      * closed); answers {@code {ok, released}}. Call off the main thread.
      */
     @NonNull

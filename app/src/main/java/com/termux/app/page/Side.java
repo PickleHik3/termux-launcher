@@ -23,8 +23,6 @@ public enum Side {
         AZ,
         /** Home's search field. */
         SEARCH,
-        /** An extra-keys bar: each side owns its own, so when both show one both travel. */
-        EXTRA_KEYS,
         /** The Terminal's minimal-layout tab. */
         MINIMAL_TAB,
         /** The Terminal's window chips. */
@@ -50,8 +48,6 @@ public enum Side {
             case AZ:
             case SEARCH:
                 return this == HOME;
-            case EXTRA_KEYS:
-                return true;
             default:
                 return this == TERMINAL;
         }

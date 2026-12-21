@@ -17,20 +17,18 @@ public final class ChromeSpec {
     public final boolean blurEnabled;
     public final boolean appsRowEnabled;
     public final boolean azRowEnabled;
-    public final boolean extraKeysRowEnabled;
     public final float barAlpha;
     public final int blurRadiusDp;
 
     public ChromeSpec(boolean toolbarShown, boolean keyboardShown, int keyboardHeight,
                       boolean blurEnabled, boolean appsRowEnabled, boolean azRowEnabled,
-                      boolean extraKeysRowEnabled, float barAlpha, int blurRadiusDp) {
+                      float barAlpha, int blurRadiusDp) {
         this.toolbarShown = toolbarShown;
         this.keyboardShown = keyboardShown;
         this.keyboardHeight = Math.max(0, keyboardHeight);
         this.blurEnabled = blurEnabled;
         this.appsRowEnabled = appsRowEnabled;
         this.azRowEnabled = azRowEnabled;
-        this.extraKeysRowEnabled = extraKeysRowEnabled;
         this.barAlpha = barAlpha;
         this.blurRadiusDp = blurRadiusDp;
     }

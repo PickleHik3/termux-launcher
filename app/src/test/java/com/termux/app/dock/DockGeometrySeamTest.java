@@ -33,23 +33,22 @@ public class DockGeometrySeamTest {
 
     /** A window with the pinned apps and the extra keys along the bottom. */
     private static final PlaceLayout WINDOW_APPS = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** A window whose layout puts the pinned apps away: the extra keys alone. */
     private static final PlaceLayout WINDOW_KEYS = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** A Home layout: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** A Home layout that puts the pinned apps away: no dock rows at all. */
     private static final PlaceLayout HOME_BARE = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-    /** The Terminal's layout as Home wears it on One layout: without the extra keys. */
-    private static final PlaceLayout HOME_ON_ONE_LAYOUT = WINDOW_APPS.withSlot(Element.EXTRA_KEYS,
-        WINDOW_APPS.slot(Element.EXTRA_KEYS).withHidden(true));
+    /** The Terminal's layout as Home wears it on One layout. */
+    private static final PlaceLayout HOME_ON_ONE_LAYOUT = WINDOW_APPS;
 
     private static float[] sizes(boolean capsule) {
         return new float[] {DockLayoutPolicy.minUsefulScale(), 1.95f, 2.18f,

@@ -95,7 +95,7 @@ public class EditorCardSectionsTest {
             CARD, Arrays.asList(Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK,
                 Row.OPACITY, Row.FROST, Row.TINT,
                 Row.THEME,
-                Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
+                Row.HOME_ICON_SIZE, Row.CONTRAST,
                 Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
                 Row.TINT_HUE, Row.TOOL_COLOURS),
             "SECTION_FINE_TUNE", Arrays.asList(Row.DEPTH, Row.SHINE)));
@@ -137,7 +137,7 @@ public class EditorCardSectionsTest {
                 Row.TERMINAL_BLUR, Row.WALLPAPER_DIM,
                 Row.CONTRAST, Row.CURSOR_TRAIL, Row.EFFECT, Row.ADAPTIVE_LEGIBILITY,
                 Row.MULTIPLEXER, Row.AUTO_TILING, Row.FOCUS_GROWS, Row.SCREEN_EVENTS,
-                Row.COMPOSITE_SIGNAL, Row.MINIMAL, Row.SEARCH_FIELD, Row.DRAWER_ICON,
+                Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD, Row.DRAWER_ICON,
                 Row.LINK_FONT, Row.PANE_BORDERS)));
     }
 

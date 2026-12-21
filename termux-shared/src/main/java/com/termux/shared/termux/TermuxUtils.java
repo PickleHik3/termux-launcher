@@ -487,7 +487,7 @@ public class TermuxUtils {
         StringBuilder markdownString = new StringBuilder();
         markdownString.append("## Where To Report An Issue");
         markdownString.append("\n\n").append(context.getString(R.string.msg_report_issue)).append("\n");
-        markdownString.append("\n\n### GitHub Issues for Termux Launcher\n");
+        markdownString.append("\n\n### GitHub Issues for Trmx Launcher\n");
         markdownString.append("\n").append(MarkdownUtils.getLinkMarkdownString(TermuxConstants.TERMUX_LAUNCHER_APP_DISPLAY_NAME, TermuxConstants.TERMUX_LAUNCHER_GITHUB_ISSUES_REPO_URL)).append("  ");
         markdownString.append("\n\n### GitHub Issues for its companion apps\n");
         markdownString.append("\n").append(MarkdownUtils.getLinkMarkdownString(TermuxConstants.TERMUX_API_APP_NAME, TermuxConstants.TERMUX_API_GITHUB_ISSUES_REPO_URL)).append("  ");

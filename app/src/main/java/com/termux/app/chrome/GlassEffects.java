@@ -37,9 +37,11 @@ public final class GlassEffects {
         /** What the dock's tint covers of the gathered edge, as the last dress pass worked it out. */
         float dockCover();
 
-        /** Writes the dock style's own glass (soft rim, shelf) on the dock's program. */
-        @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-        void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program);
+        /**
+         * The dock style's own glass: {@code out[0]} its soft rim band, dp, {@code out[1]} the
+         * shelf under a floating slab (0 where it does not float). Asked on every build.
+         */
+        void slabSurface(@NonNull float[] out);
 
         boolean keyLensActive();
 
@@ -58,6 +60,8 @@ public final class GlassEffects {
     private boolean mParamsValid = false;
     private float mBlurPx, mCapLeft, mCapTop, mCapRight, mCapBottom, mRadiusPx;
     @NonNull private final float[] mLens = new float[5];
+    /** The dock style's soft rim and shelf ({@link Host#slabSurface}), reused. */
+    @NonNull private final float[] mSurface = new float[2];
     /** The slab's cap and the program's rect, reused: a crossing rebuilds the effect per frame. */
     @NonNull private final float[] mCap = new float[RoundCut.SIZE];
     @NonNull private final float[] mRect = new float[RoundCut.SIZE];
@@ -76,10 +80,33 @@ public final class GlassEffects {
         mParamsValid = false;
     }
 
-    /** The dock's program, or null before the first build (and below Android 13). */
-    @Nullable
-    public GlassRefraction.Program dockProgram() {
-        return mDockRefraction;
+    /** Whether the dock's glass refracts: built once at least (never below Android 13). */
+    public boolean refracts() {
+        return mDockRefraction != null;
+    }
+
+    /**
+     * Lights the dock's glass at {@code x, y} (the effect's coordinates) at {@code intensity} and
+     * redraws it, as a key lens does; a key's lens holding the glass puts the light out instead
+     * and leaves its effect alone. Nothing before the glass refracts.
+     */
+    public void touch(float x, float y, float intensity) {
+        GlassRefraction.Program program = mDockRefraction;
+        if (program == null) return;
+        if (mHost.keyLensActive()) {
+            program.clearTouch();
+            return;
+        }
+        program.setTouch(x, y, GlassTouchLight.RADIUS_DP * mHost.density(), intensity);
+        rebuildForLens();
+    }
+
+    /** Puts the dock's touch light out, redrawing the glass unless a key's lens holds it. */
+    public void clearTouch() {
+        GlassRefraction.Program program = mDockRefraction;
+        if (program == null) return;
+        program.clearTouch();
+        if (!mHost.keyLensActive()) rebuildForLens();
     }
 
     /**
@@ -136,16 +163,14 @@ public final class GlassEffects {
         try {
             GlassRefraction.Program program = mDockRefraction;
             if (program == null) {
-                program = GlassRefraction.Program.create(mHost.density());
+                // The backdrop view draws the stored frame alone: it is the content the glass
+                // bends, and takes the glass's colour.
+                program = GlassRefraction.Program.overContent(mHost.density());
                 mDockRefraction = program;
-                // The backdrop view draws the stored frame alone: it takes the glass's colour.
-                if (program != null) program.setBackdropContent(true);
             }
             if (program == null) {
                 return null;
             }
-            // The view's own pixels are the content here, so the aim is identity.
-            program.setAim(1f, 1f, 0f, 0f);
             RoundCut.set(mCap, capLeft, capTop, capRight, capBottom, radiusPx);
             program.setRect(mCap[RoundCut.LEFT], mCap[RoundCut.TOP], mCap[RoundCut.RIGHT],
                 mCap[RoundCut.BOTTOM], mCap[RoundCut.RADIUS]);
@@ -154,7 +179,8 @@ public final class GlassEffects {
             // this per frame reads no preference.
             program.setLook(GlassStack.lookFor(mHost.fancierLook()));
             // The Dock design's own glass (the Tray's soft rim and shelf).
-            mHost.applyDockSurfaceGlass(program);
+            mHost.slabSurface(mSurface);
+            program.setDockSurface(mSurface[0], mSurface[1]);
             // Per-key lens state (0 intensity == no lens, dock refraction unchanged).
             if (mHost.keyLensActive() && mHost.keyLensIntensity() > 0f) {
                 mHost.keyLens(mLens);
@@ -166,7 +192,8 @@ public final class GlassEffects {
                 program.clearLens();
             }
             // Built afresh each time: the effect copies the program's uniforms as they are now.
-            RenderEffect shaderEffect = RenderEffect.createRuntimeShaderEffect(program.shader(), "content");
+            RenderEffect shaderEffect = program.effect();
+            if (shaderEffect == null) return null;
             if (blurPx > 0f) {
                 RenderEffect blur = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP);
                 return RenderEffect.createChainEffect(shaderEffect, blur);

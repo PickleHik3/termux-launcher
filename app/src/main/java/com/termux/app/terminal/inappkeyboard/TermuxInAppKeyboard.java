@@ -266,6 +266,8 @@ public final class TermuxInAppKeyboard {
     /** Inputs of the palette on the view, so a reload that moved none of them skips the rebuild. */
     @Nullable private String mAppliedPaletteInputs;
     private String mExtraKeysStoredValue;
+    /** The user's edits to keys as stored when the layouts were last built ({@link KeyEdits}). */
+    private String mKeyEditsStoredValue;
     private LayoutModifier.LayoutOptions mLayoutOptions;
     private final int[] mLaunchWaveLocation = new int[2];
 
@@ -304,8 +306,9 @@ public final class TermuxInAppKeyboard {
             updatePasteOffer();
         });
         mExtraKeysStoredValue = mPreferences.getInAppKeyboardExtraKeys();
+        mKeyEditsStoredValue = mPreferences.getInAppKeyboardKeyEdits();
         mTrmxLayoutStamp = trmxLayoutStamp(context);
-        mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue);
+        mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue, mKeyEditsStoredValue);
         if (layoutFile == null) {
             mLayoutLoader = new TermuxInAppKeyboardLayoutLoader(
                 context, mLayoutExecutor, host::runOnMain, mLayoutOptions);
@@ -316,8 +319,23 @@ public final class TermuxInAppKeyboard {
         }
     }
 
-    private static LayoutModifier.LayoutOptions buildLayoutOptions(String extraKeysStoredValue) {
-        return InAppKeyboardLayoutSource.textLayoutOptions(extraKeysStoredValue);
+    private static LayoutModifier.LayoutOptions buildLayoutOptions(String extraKeysStoredValue,
+                                                                   String keyEditsStoredValue) {
+        return InAppKeyboardLayoutSource.textLayoutOptions(extraKeysStoredValue, keyEditsStoredValue);
+    }
+
+    /**
+     * The user's edits to keys changed (edit mode's key card stored them): every layout is built
+     * again with them, and the shown one swapped at once. Stored edits equal to the ones in use
+     * cost one comparison.
+     */
+    public void onKeyEditsChanged() {
+        String keyEdits = mPreferences.getInAppKeyboardKeyEdits();
+        if (Objects.equals(mKeyEditsStoredValue, keyEdits)) return;
+        mKeyEditsStoredValue = keyEdits;
+        onExtraKeysChanged();
+        // A layout of the user's own parses off the main thread: it lands with the edits on it.
+        recheckLayout();
     }
 
     public boolean isEnabled() {
@@ -638,8 +656,11 @@ public final class TermuxInAppKeyboard {
             String trmxLayout = trmxLayoutStamp(requireContainer().getContext());
             boolean trmxLayoutChanged = !Objects.equals(mTrmxLayoutStamp, trmxLayout);
             mTrmxLayoutStamp = trmxLayout;
-            if (trmxLayoutChanged || !Objects.equals(mExtraKeysStoredValue, extraKeys)) {
+            String keyEdits = mPreferences.getInAppKeyboardKeyEdits();
+            if (trmxLayoutChanged || !Objects.equals(mExtraKeysStoredValue, extraKeys)
+                || !Objects.equals(mKeyEditsStoredValue, keyEdits)) {
                 mExtraKeysStoredValue = extraKeys;
+                mKeyEditsStoredValue = keyEdits;
                 onExtraKeysChanged();
             }
             refreshPalette();
@@ -1986,7 +2007,7 @@ public final class TermuxInAppKeyboard {
 
     private void onExtraKeysChanged() {
         mTextLayoutCache.clear();
-        mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue);
+        mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue, mKeyEditsStoredValue);
         mMainKeyboardData = null;
         mNumericKeyboardData = null;
         mGreekMathKeyboardData = null;

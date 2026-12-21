@@ -45,7 +45,6 @@ public final class BarLandingPolicy {
         STATUS_BAR(Element.STATUS),
         APPS_ROW(Element.APPS),
         AZ_INDEX(Element.AZ),
-        EXTRA_KEYS(Element.EXTRA_KEYS),
         KEYBOARD(null),
         /** Home's page bar: a Home setting, with no slot of its own in the layout store. */
         PAGE_BAR(null);

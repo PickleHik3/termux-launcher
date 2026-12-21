@@ -8,10 +8,10 @@ import androidx.annotation.WorkerThread;
 import java.io.File;
 
 /**
- * The "more / less in front" slider: the front is the depth map cut at a level
- * ({@link LayeredMath#depthCut}), so moving the level needs no model. Every made photo has the
+ * A depth cut: the front is the depth map cut at a level ({@link LayeredMath#depthCut}), so
+ * cutting it again needs no model. Every made photo has the
  * map; it is the front a make gives where no subject model runs or the model found no subject. Edit mode
- * and the making screen re-cut a small copy of the stored depth map for their preview
+ * re-cuts a small copy of the stored depth map for their preview
  * ({@link #cut}), and Done writes the chosen level into the made Layered photo
  * ({@link LayeredTapping#commit(Context, String, float, java.util.List)}): a new front, a
  * background filled behind it, and the choices. The depth map is never made again.
@@ -31,7 +31,7 @@ public final class LayeredRecut {
         return LayeredMath.defaultLevel(depth);
     }
 
-    /** True when the front of the made Layered photo {@code id} is a depth cut the slider moves. */
+    /** True when the front of the made Layered photo {@code id} is a depth cut. */
     @WorkerThread
     public static boolean isDepthCut(@NonNull Context context, @NonNull String id) {
         LayeredStore.Choices choices = choicesOf(context, id);

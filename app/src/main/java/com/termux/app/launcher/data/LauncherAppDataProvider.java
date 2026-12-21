@@ -78,7 +78,9 @@ public final class LauncherAppDataProvider {
         this.hiddenAppsStore = new LauncherHiddenAppsStore(this.context);
         this.iconStore = new LauncherIconStore(
             this.context.getResources(),
-            DockIconCache.memoryClassMb(this.context),
+            // Sized by the phone already, so only a memory step-down shrinks it (ADR 0065).
+            Math.max(1, Math.round(DockIconCache.memoryClassMb(this.context)
+                * com.termux.app.memory.MemoryBudget.of(this.context).stepDownFactor())),
             new LauncherIconStore.ArtworkLoader() {
                 @Nullable @Override
                 public Drawable load(@NonNull AppRef ref) {

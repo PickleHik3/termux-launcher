@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.chrome.FrameCrossfade;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.chrome.GlassFilters;
+import com.termux.app.chrome.GlassPrograms;
 import com.termux.app.chrome.GlassMotionGate;
 import com.termux.app.chrome.GlassPose;
 import com.termux.app.chrome.GlassRefraction;
@@ -65,7 +66,7 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * frame.</p>
  */
 public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
-    StarfieldEffect.StarlessGlass {
+    StarfieldEffect.StarlessGlass, com.termux.app.chrome.FrameGlide.Surface {
 
     /**
      * Whether the Starfield's one sky is drawn over this slab ({@link #setStarlessSky}): the
@@ -145,6 +146,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Nullable private BitmapShader mClearShader;
     private final Paint mPreviousFramePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final FrameCrossfade mCrossfade = new FrameCrossfade();
+    /**
+     * A slide toward a kept rest: while it runs {@link #mFrame} is that rest's frame and
+     * {@link #mPreviousFrame} the one it fades from, at the slide's progress, not the clock's.
+     */
+    @NonNull private final com.termux.app.chrome.FrameGlide mGlide = new com.termux.app.chrome.FrameGlide();
     /** The preset's rim over the slab, or null (the hairline look draws none on a pane). */
     @Nullable private Drawable mRim;
     private float mRimRadiusPx = PaneGlass.NO_RIM;
@@ -197,15 +203,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Nullable private BitmapShader mLastAimShader;
     /** Fancier Glass, or null for the plain draw. */
     @Nullable private GlassRefraction.Look mLook;
-    /** The program the frame draws through while {@link #mLook} is set and the phone runs one. */
-    @Nullable private GlassRefraction.Program mProgram;
-    @Nullable private GlassRefraction.Program mPreviousProgram;
     /**
-     * The retired frame's program once its fade has ended, kept for the next crossfade so a
-     * wallpaper change does not compile a RuntimeShader each time. One program per surface; every
-     * uniform it reads is written afresh before it draws again.
+     * The programs the frame and the frame it crossfades from draw through, while {@link #mLook}
+     * is set and the phone runs one; every uniform a kept program reads is written afresh before
+     * it draws again.
      */
-    @Nullable private GlassRefraction.Program mSpareProgram;
+    private final GlassPrograms mPrograms = new GlassPrograms(mFramePaint, mPreviousFramePaint);
     /** Told when {@link #drawsEdge} changes; see {@link #setOnEdgeChanged}. */
     @Nullable private Runnable mOnEdgeChanged;
     /** {@link #drawsEdge} as last told. */
@@ -627,6 +630,13 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // wrapped in a shader (which throws for a recycled bitmap).
         Bitmap held = mFrame != null && !mFrame.isRecycled() ? mFrame : null;
         Bitmap live = requested != null ? requested : held;
+        if (mGlide.gliding()) {
+            // The frame the glide fades from, handed again while the slide runs: it stands, and
+            // the rest of the dress still applies. Anything else ends the glide; what showed was
+            // mostly the glide's frame, now mFrame, which the new one fades in over.
+            if (live == mPreviousFrame && mFrameRect.equals(frameRect)) live = mFrame;
+            else if (live != mFrame) mGlide.reset();
+        }
         if (mDressed && live == mFrame && mTintColor == tintColor && mRadiusPx == radiusPx
             && mCapRadius == capRadius && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
             && mFrostFilter == frostFilter && mFrameRect.equals(frameRect)) {
@@ -923,20 +933,19 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return mClearFrame;
     }
 
+    /**
+     * Whether this slab's stored edge keeps the frost while Live blur is on, as its live route's
+     * does ({@link GlassPrograms#setFrostsWhileLive}): a widget's card, which takes either route.
+     */
+    public void setFrostsWhileLive(boolean frost) {
+        mPrograms.setFrostsWhileLive(frost);
+        syncClarity();
+        invalidate();
+    }
+
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
     private void syncClarity() {
-        GlassRefraction.Program program = mProgram;
-        if (program == null) return;
-        Bitmap frame = mFrame;
-        Bitmap clear = mClearFrame;
-        BitmapShader clearShader = mClearShader;
-        if (frame == null || clear == null || clearShader == null || clear.isRecycled()) {
-            program.setClarityInput(null, 1f, 1f);
-            return;
-        }
-        program.setClarityInput(clearShader,
-            clear.getWidth() / (float) Math.max(1, frame.getWidth()),
-            clear.getHeight() / (float) Math.max(1, frame.getHeight()));
+        mPrograms.setClarity(mFrame, mClearFrame, mClearShader);
     }
 
     /**
@@ -950,7 +959,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /** True while the frame is drawn through the refraction program rather than plain. */
     public boolean refracts() {
-        return mProgram != null;
+        return mPrograms.drawn();
     }
 
     /** The refraction look this slab bends with now, or null for none; for tests. */
@@ -965,7 +974,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Override
     public boolean drawsEdge() {
-        return getVisibility() == View.VISIBLE && ((mProgram != null && mFrame != null
+        return getVisibility() == View.VISIBLE && ((mPrograms.drawn() && mFrame != null
             && !mFrame.isRecycled()) || drawsLive());
     }
 
@@ -1003,53 +1012,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private void syncProgram() {
         mLastAimShader = null;
         mSource.storedBound();
-        GlassRefraction.Look look = mLook;
-        BitmapShader shader = mFrameShader;
         // Tiles keep the look for the live route, but one program on the paint would bend and
         // light the square slab's edge, not the tiles': the stored frame goes on plain.
-        if (look == null || shader == null || mCornerMaskRadiusPx > 0f || mTiles != null
-                || !GlassRefraction.available()) {
-            mProgram = null;
-            mPreviousProgram = null;
-            mSpareProgram = null;
-            mFramePaint.setShader(shader);
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        GlassRefraction.Program program = mProgram;
-        if (program == null || program.density() != density) {
-            program = GlassRefraction.Program.create(density);
-        }
-        mProgram = program;
-        if (program == null) {
-            // The driver refused the program: the plain draw is the look this phone gets.
-            mPreviousProgram = null;
-            mFramePaint.setShader(shader);
-            return;
-        }
-        program.setLook(look);
-        program.setInput(shader);
-        syncClarity();
-        program.applyTo(mFramePaint);
-        BitmapShader previousShader = mPreviousFrameShader;
-        if (previousShader == null) {
-            if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-            mPreviousProgram = null;
-            return;
-        }
-        GlassRefraction.Program previous = mPreviousProgram;
-        if (previous == null || previous.density() != density) {
-            GlassRefraction.Program spare = mSpareProgram;
-            mSpareProgram = null;
-            previous = spare != null && spare.density() == density
-                ? spare : GlassRefraction.Program.create(density);
-        }
-        mPreviousProgram = previous;
-        if (previous != null) {
-            previous.setLook(look);
-            previous.setInput(previousShader);
-            previous.applyTo(mPreviousFramePaint);
-        }
+        boolean plain = mCornerMaskRadiusPx > 0f || mTiles != null;
+        if (mPrograms.dress(plain ? null : mLook, getResources().getDisplayMetrics().density,
+                mFrameShader, mPreviousFrameShader)) syncClarity();
     }
 
     /**
@@ -1059,7 +1026,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * a slab drawn plain.
      */
     public void pressGlass() {
-        if (mProgram == null || getWidth() <= 0 || getHeight() <= 0) return;
+        if (!mPrograms.drawn() || getWidth() <= 0 || getHeight() <= 0) return;
         followPose();
     }
 
@@ -1074,7 +1041,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     private void followPose() {
         mPoseStillDraws = 0;
-        if (mProgram != null && !mPose.isRest()) {
+        if (mPrograms.drawn() && !mPose.isRest()) {
             PANEGLASS_POSE.tick();
             postInvalidateOnAnimation();
         }
@@ -1190,6 +1157,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
+    /** Whose glass this slab is, for the glass service's place: a window's until told otherwise. */
+    public void wearAs(@NonNull com.termux.app.look.Wearer wearer) {
+        mSlabAim.wearAs(wearer);
+    }
+
     /**
      * Follow the wallpaper's parallax: the frame is sampled {@code parallax.offsetPx()} further
      * along on every draw. Null stops following. Whoever moves the offset invalidates this view;
@@ -1221,7 +1193,69 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Nullable
     public Bitmap fadingFrame() {
-        return mCrossfade.isFinished() ? null : mPreviousFrame;
+        return mGlide.gliding() || !mCrossfade.isFinished() ? mPreviousFrame : null;
+    }
+
+    @Override
+    public void invalidateGlide() {
+        invalidate();
+    }
+
+    /**
+     * One step of a slide's glide, before this draw picks its frame
+     * ({@link com.termux.app.chrome.FrameGlide#step}): a glide that starts puts the rest's frame
+     * over the one shown, one that turns swaps the frame over it, one that lands or is let go
+     * carries on as a timed fade from where it stood.
+     */
+    private void stepGlide() {
+        boolean was = mGlide.gliding();
+        int step = mGlide.step(was ? mPreviousFrame : mFrame);
+        if (step != com.termux.app.chrome.FrameGlide.NONE && com.termux.app.chrome.MotionLog.enabled) {
+            com.termux.app.chrome.MotionLog.log("glass", "s=" + com.termux.app.chrome.MotionLog.surfaceName(this)
+                + " r=slab-glide step=" + step + " to=" + com.termux.app.chrome.MotionLog.tag(mGlide.target())
+                + " at=" + mGlide.weight());
+        }
+        if (step == com.termux.app.chrome.FrameGlide.START) {
+            Bitmap target = mGlide.target();
+            if (target == null) return;
+            if (!was) {
+                mPreviousFrame = mFrame;
+                mPreviousFrameShader = mFrameShader;
+            }
+            mCrossfade.cancel();
+            mFrame = target;
+            mFrameShader = new BitmapShader(target, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            mFramePaint.setShader(mFrameShader);
+            syncRefraction();
+            mAimStale = true;
+        } else if (step == com.termux.app.chrome.FrameGlide.LAND) {
+            // At rest away from the base: the rest of the way on the clock, from where the slide
+            // left it, or at once under Reduce motion.
+            if (!com.termux.app.ReducedMotion.isEnabled(getContext())) {
+                mCrossfade.startAt(mGlide.weight());
+            } else {
+                mCrossfade.cancel();
+            }
+        } else if (step == com.termux.app.chrome.FrameGlide.LOSE) {
+            Bitmap base = mPreviousFrame;
+            if (base == null || base.isRecycled()) {
+                mCrossfade.cancel();
+                return;
+            }
+            // Back to the base, fading out of the frame that was gliding in, from where it stood.
+            mPreviousFrame = mFrame;
+            mPreviousFrameShader = mFrameShader;
+            mFrame = base;
+            mFrameShader = new BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            mFramePaint.setShader(mFrameShader);
+            if (!com.termux.app.ReducedMotion.isEnabled(getContext())) {
+                mCrossfade.startAt(1f - mGlide.weight());
+            } else {
+                mCrossfade.cancel();
+            }
+            syncRefraction();
+            mAimStale = true;
+        }
     }
 
 
@@ -1399,8 +1433,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
         int save = canvas.save();
         if (mCornerMaskRadiusPx > 0f) {
-            // Everything outside the rounded page, which is exactly the four arcs.
-            canvas.clipPath(cornerMaskPath(width, height));
+            // Everything outside the rounded page, which is exactly the four arcs: the round
+            // page clipped out, which the GPU does by itself, where the arcs as one path were
+            // drawn into a page-sized mask on the CPU every frame.
+            canvas.clipRect(0f, 0f, width, height);
+            canvas.clipOutPath(cornerMaskPath(width, height));
         } else if (mRadiusPx > 0f) {
             mClipRect.set(0f, 0f, width, height);
             canvas.clipRect(mClipRect);   // the round clip is the parent frame's; this bounds ours
@@ -1415,6 +1452,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         float storedParallaxY = mParallax == null ? 0f : mParallax.offsetYPx();
         boolean liveHere = showsLiveHere();
         boolean liveShown = liveHere && canvas instanceof android.graphics.RecordingCanvas;
+        // Only a GPU draw of the stored frame glides: a software pass (a window capture), a live
+        // picture and a scene's live frame leave the glide as it stands.
+        if (!liveHere && liveFrame == null && mFrame != null && canvas.isHardwareAccelerated()) {
+            com.termux.app.chrome.FrameGlide.noteDrawn(this);
+            stepGlide();
+        }
         // Under the Starfield (starless, or already read as live) the binder's one-sky answer
         // must follow the picture shown: a change since its last read costs one more frame.
         if ((mStarless || mSkyReadLive) && liveHere != mSkyReadLive
@@ -1456,13 +1499,14 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         boolean hardwareFrame = isHardware(mFrame) || isHardware(mPreviousFrame)
             || isHardware(mClearFrame);
         if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
-                && drawsPlainOnSoftware(mProgram != null, canvas.isHardwareAccelerated(),
+                && drawsPlainOnSoftware(mPrograms.drawn(), canvas.isHardwareAccelerated(),
                     hardwareFrame)) {
             drawFramePlain(canvas, width, height, mFrame, mFrameRect, storedParallax,
                 storedParallaxY);
         }
         if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
-                && drawsOnPaint(mProgram != null, canvas.isHardwareAccelerated(), hardwareFrame)) {
+                && drawsOnPaint(mPrograms.drawn(), canvas.isHardwareAccelerated(),
+                    hardwareFrame)) {
             // The selected frame: the stored one, or the wallpaper scene's live frame, one shader
             // shared by every surface, so its matrix is re-aimed on every draw. Only the stored
             // frame pans and crossfades.
@@ -1471,8 +1515,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             Rect aimRect = source.rect();
             if (kind == GlassSource.SCENE) {
                 if (source.takeRebind()) {
-                    if (mProgram != null) mProgram.setInput(aimShader);
-                    else mFramePaint.setShader(aimShader);
+                    if (!mPrograms.rebind(aimShader)) mFramePaint.setShader(aimShader);
                 }
                 mAimStale = true;
                 LiveSceneFrame.noteDrawn(this);
@@ -1491,8 +1534,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             float parallax = source.parallaxPx();
             float parallaxY = source.parallaxYPx();
             float rectRadius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
-            GlassRefraction.Program program = mProgram;
-            if (program != null && movesWithPose()) {
+            boolean drawn = mPrograms.drawn();
+            if (drawn && movesWithPose()) {
                 // The page's pose, never its speed: a turn or a scale changes the glass as it
                 // would change a real slab; a slide changes nothing. At rest it asks for no
                 // frames and the program draws the rest look.
@@ -1500,8 +1543,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     PANEGLASS_POSE.tick();
                     postInvalidateOnAnimation();
                 }
-                program.setPose(mPose);
-                if (mPreviousProgram != null) mPreviousProgram.setPose(mPose);
+                mPrograms.pose(mPose);
             }
             if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
                 || width != mLastWidth || height != mLastHeight || parallax != mLastParallax
@@ -1517,24 +1559,15 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 mAim.set(mPlacement.toScreen, aimRect, aimFrame.getWidth(), aimFrame.getHeight(),
                     parallax, parallaxY);
                 float[] aim = mAim.scaleOffset;
-                if (program != null) {
-                    // The same aim, as uniforms: the program samples the frame by its own pixels,
-                    // and the rim runs along this slab's own rounded rect, so the bend and the
-                    // light move with the page while the wallpaper they bend stays put.
-                    program.setAim(aim[0], aim[1], aim[2], aim[3]);
-                    program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
-                    program.setLocal(mAim.local);
-                    program.setRect(0f, 0f, width, height, rectRadius);
-                    float starRing = starRingIn(aimFrame, aimRect);
-                    float starSmooth = starSmoothIn(aimFrame, aimRect);
-                    program.setStarless(starRing, starSmooth);
-                    if (mPreviousProgram != null) {
-                        mPreviousProgram.setStarless(starRing, starSmooth);
-                        mPreviousProgram.setAim(aim[0], aim[1], aim[2], aim[3]);
-                        mPreviousProgram.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
-                        mPreviousProgram.setLocal(mAim.local);
-                        mPreviousProgram.setRect(0f, 0f, width, height, rectRadius);
-                    } else if (mPreviousFrameShader != null) {
+                if (drawn) {
+                    // The same aim, as the slab's own: the program samples the frame by its own
+                    // pixels, and the rim runs along this slab's own rounded rect, so the bend and
+                    // the light move with the page while the wallpaper they bend stays put. The
+                    // picture it crossfades from stands on the same slab.
+                    mPrograms.aim(aim, aimFrame.getWidth(), aimFrame.getHeight(), mAim.local);
+                    mPrograms.rect(0f, 0f, width, height, rectRadius);
+                    mPrograms.starless(starRingIn(aimFrame, aimRect), starSmoothIn(aimFrame, aimRect));
+                    if (!mPrograms.crossfading() && mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);
                         mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
@@ -1548,14 +1581,15 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     if (mPreviousFrameShader != null) mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
                 }
             }
-            float progress = mCrossfade.progress();
+            boolean gliding = mGlide.gliding();
+            float progress = gliding ? mGlide.weight() : mCrossfade.progress();
             boolean fading = source.crossfades() && progress < 1f && mPreviousFrame != null
                 && !mPreviousFrame.isRecycled()
                 && mPreviousFrameShader != null
                 && mPreviousFrame.getWidth() == mFrame.getWidth()
                 && mPreviousFrame.getHeight() == mFrame.getHeight();
             if (fading) {
-                if (program == null || mPreviousProgram == null) {
+                if (!drawn || !mPrograms.crossfading()) {
                     mPreviousFramePaint.setShader(mPreviousFrameShader);
                 }
                 mPreviousFramePaint.setAlpha(255);
@@ -1563,15 +1597,18 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 mFramePaint.setAlpha(Math.round(255f * progress));
                 canvas.drawRect(0f, 0f, width, height, mFramePaint);
                 PANEGLASS_CROSSFADE.tick();
-                postInvalidateOnAnimation();
+                // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
+                if (!gliding) postInvalidateOnAnimation();
             } else {
-                mPreviousFrame = null;
-                mPreviousFrameShader = null;
-                if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-                mPreviousProgram = null;
+                // A glide that has come all the way keeps its base until its frame is served.
+                if (!gliding) {
+                    mPreviousFrame = null;
+                    mPreviousFrameShader = null;
+                    mPrograms.endCrossfade();
+                }
                 mFramePaint.setAlpha(255);
                 Paint framePaint = mFramePaint;
-                if (program == null && mStarless) {
+                if (!drawn && mStarless) {
                     // Drawn plain: the frame goes through the starless program, aimed as it is.
                     StarlessFrame starless = mStarlessFrame;
                     if (starless == null) mStarlessFrame = starless = new StarlessFrame();
@@ -1599,7 +1636,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return capRadius ? PaneShape.radiusForBounds(radiusPx, width, height) : radiusPx;
     }
 
-    /** Rebuilt only when the size or the radius changes, never per draw. */
+    /**
+     * The corners' clip: the round page, clipped out. Rebuilt only when the size or the radius changes, never per draw.
+     */
     @NonNull
     private android.graphics.Path cornerMaskPath(int width, int height) {
         if (mCornerMaskPath != null && mCornerMaskWidth == width && mCornerMaskHeight == height
@@ -1610,10 +1649,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         android.graphics.Path path = mCornerMaskPath == null
             ? new android.graphics.Path() : mCornerMaskPath;
         path.reset();
-        path.addRect(0f, 0f, width, height, android.graphics.Path.Direction.CW);
         path.addRoundRect(0f, 0f, width, height, radius, radius,
-            android.graphics.Path.Direction.CCW);
-        path.setFillType(android.graphics.Path.FillType.WINDING);
+            android.graphics.Path.Direction.CW);
         mCornerMaskPath = path;
         mCornerMaskWidth = width;
         mCornerMaskHeight = height;

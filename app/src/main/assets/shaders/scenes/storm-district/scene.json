@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "author": "Termux Launcher",
+  "licence": "GPL-3.0-only",
+  "keepMovingDefault": false,
+  "quality": "half",
+  "name": "Storm District",
+  "tagline": "A summer squall over a neon waterfront.",
+  "rate": 30
+}

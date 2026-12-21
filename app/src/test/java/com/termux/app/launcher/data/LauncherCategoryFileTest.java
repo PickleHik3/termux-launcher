@@ -57,7 +57,7 @@ public class LauncherCategoryFileTest {
 
     @Test public void ignoresCommentsAndBlankLines() throws Exception {
         LauncherCategoryFile file = parse(""
-            + "# Managed by Termux Launcher.\n"
+            + "# Managed by Trmx Launcher.\n"
             + "; semicolons comment too\n"
             + "\n"
             + "   \n"

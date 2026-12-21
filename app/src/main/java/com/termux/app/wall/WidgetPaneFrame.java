@@ -61,7 +61,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         mGlassWidgets = new java.util.LinkedHashSet<>();
 
     @Nullable @Override public PaneSurfaceStyle widgetGlassStyle() {
-        return com.termux.app.chrome.HomeCardDress.look(mStyle);
+        return com.termux.app.chrome.HomeCardSkin.look(mStyle);
     }
 
     /**
@@ -265,8 +265,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private static final int ACTION_ADD_PAGE = 8;
     /** "Appearance": the Appearance editor on Home's card, as every corner tab opens it. */
     private static final int ACTION_APPEARANCE = 9;
-    /** Minimal mode on or off; the glyph shows which. The same button every place's tab has. */
-    private static final int ACTION_MINIMAL = 10;
 
     private final PaneRim mRim = new PaneRim();
     @Nullable private PaneGlassBackdropView mGlass;
@@ -317,6 +315,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         // The tab sits above everything, drawn only while shown; the frame itself answers the
         // taps, so the view never stands between a finger and a widget.
         mControls = new PaneControlsView(getContext());
+        mControls.wearAs(com.termux.app.look.Wearer.HOME_WIDGET);
         mControls.setListener(this::runControl);
         addView(mControls, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         applyRestingActions();
@@ -584,7 +583,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mHost == null) return;
         if (id == ACTION_HELP) { mHost.showHelpOverlay(); dismissControls(); }
         else if (id == ACTION_APPEARANCE) { dismissControls(); mHost.openSurfaceEditor(); }
-        else if (id == ACTION_MINIMAL) { dismissControls(); mHost.toggleMinimalMode(); }
         // An empty page has no widget to edit, but its grid can still be sized for what comes.
         else if (id == ACTION_EDIT && !mHost.editWidgets()) openGridSizePopup();
     }

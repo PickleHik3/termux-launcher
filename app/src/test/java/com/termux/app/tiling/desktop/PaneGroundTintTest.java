@@ -9,7 +9,6 @@ import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxGlass;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxLooks;
-import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -26,7 +25,7 @@ public class PaneGroundTintTest {
     private TrmxGlass.Worn panes(String tint) {
         store.pick(TrmxLooks.TINTED, true);
         store.setTint(tint);
-        return TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
+        return store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
     }
 
     @Test

@@ -14,11 +14,11 @@ import java.util.Collections;
 public class AndroidDnsMirrorTest {
 
     private static final String HEADER =
-        "# Kept by Termux Launcher from Android's active network (wlan0). Refresh: launcherctl dns sync\n";
+        "# Kept by Trmx Launcher from Android's active network (wlan0). Refresh: launcherctl dns sync\n";
 
     private static AndroidDnsMirror.Decision decide(java.util.List<String> servers, String domains,
                                                    String privateHost) {
-        return AndroidDnsMirror.decide(servers, domains, "wlan0", privateHost, "Termux Launcher");
+        return AndroidDnsMirror.decide(servers, domains, "wlan0", privateHost, "Trmx Launcher");
     }
 
     @Test
@@ -67,7 +67,7 @@ public class AndroidDnsMirrorTest {
     public void strictPrivateDnsWritesTheFixedServersNotTheNetworks() {
         AndroidDnsMirror.Decision d = decide(Collections.singletonList("192.168.0.1"), "lan", "dns.example.net");
         assertTrue(d.write());
-        assertEquals("# Kept by Termux Launcher: Android's private DNS host is set, so these are the fixed servers."
+        assertEquals("# Kept by Trmx Launcher: Android's private DNS host is set, so these are the fixed servers."
             + " Refresh: launcherctl dns sync\nnameserver 1.1.1.1\nnameserver 8.8.8.8\n", d.text);
         assertTrue(decide(null, null, "dns.example.net").write());
     }

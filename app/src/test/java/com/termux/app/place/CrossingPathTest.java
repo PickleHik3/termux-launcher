@@ -17,7 +17,6 @@ public class CrossingPathTest {
 
     private static final int A = CrossingPath.APPS;
     private static final int Z = CrossingPath.AZ;
-    private static final int K = CrossingPath.EXTRA_KEYS;
     private static final int OVER = CrossingPath.OVER;
     private static final int UNDER = CrossingPath.UNDER;
 
@@ -43,11 +42,11 @@ public class CrossingPathTest {
     }
 
     @Test public void c2SameSizeOtherPlaceOnOneEdgeGlides() {
-        // The bands-under apps row: at the bottom on Home, above the Terminal's extra keys.
+        // The bands-under apps row: at the bottom on Home, above the Terminal's letters.
         Rows home = rows();
         Rows terminal = rows();
         home.set(A, UNDER, -120f, 120f);
-        terminal.set(K, UNDER, -98f, 98f);
+        terminal.set(Z, UNDER, -98f, 98f);
         terminal.set(A, UNDER, -218f, 120f);
         assertEquals(Verb.GLIDE, both(home, terminal, A));
         assertEquals(0f, CrossingPath.glideTyPx(home, terminal, A, 0f), 0f);
@@ -76,9 +75,9 @@ public class CrossingPathTest {
     @Test public void c5OneSideOnlyRidesAndNeitherIsNone() {
         Rows home = rows();
         Rows terminal = rows();
-        terminal.set(K, OVER, -98f, 98f);
-        assertEquals(Verb.RIDE, both(home, terminal, K));
-        assertEquals(Verb.NONE, both(home, terminal, Z));
+        terminal.set(Z, OVER, -98f, 98f);
+        assertEquals(Verb.RIDE, both(home, terminal, Z));
+        assertEquals(Verb.NONE, both(home, terminal, A));
     }
 
     @Test public void c6DifferentContentCrossfadesOnlyWhereTheRowStaysOrGlides() {
@@ -109,13 +108,10 @@ public class CrossingPathTest {
         Rows a = rows();
         Rows b = rows();
         a.set(A, OVER, -98f, 98f);
-        a.set(Z, OVER, -196f, 98f);
-        b.set(K, OVER, -98f, 98f);
+        b.set(Z, OVER, -98f, 98f);
         b.set(A, OVER, -196f, 98f);
-        b.set(Z, OVER, -294f, 98f);
         assertEquals(Verb.GLIDE, both(a, b, A));
-        assertEquals(Verb.GLIDE, both(a, b, Z));
-        assertEquals(Verb.RIDE, both(a, b, K));
+        assertEquals(Verb.RIDE, both(a, b, Z));
     }
 
     @Test public void c8TheKeyboardRidesWhereOneEndHasItUpAndStaysWhereBothDo() {

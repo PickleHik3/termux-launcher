@@ -102,8 +102,6 @@ public final class EdgeStackPolicy {
      *   <li>A&#8211;Z row — {@code getDockLayout().azRowHeightPx} on the dock, or
      *       {@code AzBarHostGeometry.rowHeightPx} for a host of its own; A&#8211;Z column —
      *       {@code AzBarHostGeometry.thicknessPx} plus twice the rail's edge margin.</li>
-     *   <li>extra keys row — {@code AccessoryStackLayoutPolicy.computeTerminalToolbarHeightPx};
-     *       extra keys column — {@code extraKeysColumnKeysWidthPx()} plus twice that margin.</li>
      * </ul>
      *
      * <p>{@code cutoutLeftPx} and {@code cutoutRightPx} are the display cutout the side stacks
@@ -119,8 +117,6 @@ public final class EdgeStackPolicy {
         public final int appsColumnPx;
         public final int azRowPx;
         public final int azColumnPx;
-        public final int extraKeysRowPx;
-        public final int extraKeysColumnPx;
 
         private Metrics(@NonNull Builder b) {
             cutoutLeftPx = Math.max(0, b.cutoutLeftPx);
@@ -131,8 +127,6 @@ public final class EdgeStackPolicy {
             appsColumnPx = Math.max(0, b.appsColumnPx);
             azRowPx = Math.max(0, b.azRowPx);
             azColumnPx = Math.max(0, b.azColumnPx);
-            extraKeysRowPx = Math.max(0, b.extraKeysRowPx);
-            extraKeysColumnPx = Math.max(0, b.extraKeysColumnPx);
         }
 
         @NonNull
@@ -156,8 +150,6 @@ public final class EdgeStackPolicy {
             private int appsColumnPx;
             private int azRowPx;
             private int azColumnPx;
-            private int extraKeysRowPx;
-            private int extraKeysColumnPx;
 
             public Builder cutout(int leftPx, int rightPx) {
                 cutoutLeftPx = leftPx;
@@ -180,12 +172,6 @@ public final class EdgeStackPolicy {
             public Builder az(int rowPx, int columnPx) {
                 azRowPx = rowPx;
                 azColumnPx = columnPx;
-                return this;
-            }
-
-            public Builder extraKeys(int rowPx, int columnPx) {
-                extraKeysRowPx = rowPx;
-                extraKeysColumnPx = columnPx;
                 return this;
             }
 
@@ -403,7 +389,6 @@ public final class EdgeStackPolicy {
             case STATUS: return column ? metrics.statusColumnPx : metrics.statusRowPx;
             case APPS: return column ? metrics.appsColumnPx : metrics.appsRowPx;
             case AZ: return column ? metrics.azColumnPx : metrics.azRowPx;
-            case EXTRA_KEYS: return column ? metrics.extraKeysColumnPx : metrics.extraKeysRowPx;
             default: return 0;
         }
     }
@@ -557,16 +542,20 @@ public final class EdgeStackPolicy {
      * As {@link #withDrop(PlaceLayout, Element, Edge, int)}, on either side of the keyboard. Along
      * the bottom the two sides are numbered apart, each from the screen edge inwards, so a drop
      * re-numbers only the side it landed on and the other keeps what it had. An element that may
-     * not stand under the keyboard lands over it.
+     * not stand under the keyboard lands over it. A drop that leaves the edge's bands in the order
+     * they stood in changes nothing: the numbers are kept, gaps and all (an edge that once held a
+     * band the layout no longer has keeps its numbering).
      */
     @NonNull
     public static PlaceLayout withDrop(@NonNull PlaceLayout layout, @NonNull Element element,
                                        @NonNull Edge edge, int index, boolean underKeyboard) {
         boolean under = underKeyboard && edge == Edge.BOTTOM && element.underKeyboardAllowed();
-        List<Element> stack = new ArrayList<>(edge != Edge.BOTTOM ? stack(layout, edge)
-            : under ? underKeyboard(layout) : overKeyboard(layout));
+        List<Element> before = edge != Edge.BOTTOM ? stack(layout, edge)
+            : under ? underKeyboard(layout) : overKeyboard(layout);
+        List<Element> stack = new ArrayList<>(before);
         stack.remove(element);
         stack.add(Math.max(0, Math.min(index, stack.size())), element);
+        if (stack.equals(before)) return layout;
         PlaceLayout next = layout;
         for (int order = 0; order < stack.size(); order++)
             next = next.withSlot(stack.get(order), new Slot(false, edge, order, under));

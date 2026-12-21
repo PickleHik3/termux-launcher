@@ -13,7 +13,7 @@ import com.termux.shared.logger.Logger;
 /**
  * The Starfield pane look (API 33+): stars at three depths drawn over a pane's glass as its
  * render effect, under the terminal's text, which is a sibling drawn above the glass. The same
- * function as the bundled Starfield wallpaper ({@code assets/shaders/examples/starfield.glsl}),
+ * function as the bundled Starfield wallpaper ({@code assets/shaders/scenes/starfield/image.glsl}),
  * its layer table taken from {@link StarfieldSky}; where each layer is read follows
  * {@link StarfieldSky#layerPoint}.
  *

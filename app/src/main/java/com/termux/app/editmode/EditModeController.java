@@ -580,6 +580,8 @@ public final class EditModeController {
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDriftSwitch;
     /** The Reading tab's Thicker glass behind text, while the Global card is built. */
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mReadableGlassSwitch;
+    /** Reading's line that Android's High contrast text is on (#518); shown only while it is. */
+    @Nullable private TextView mAndroidContrastNote;
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mColoursSwitch;
     /** A refresh is setting a switch: its listener must not write. */
     private boolean mSettingSwitch;
@@ -599,12 +601,17 @@ public final class EditModeController {
     @Nullable private Stepper mColumnStepper;
     /** The Dock card's Apps per page (#501). */
     @Nullable private Stepper mAppsStepper;
+    /** The Pinned apps item's Icon size and Spacing. */
+    @Nullable private Stepper mDockIconSizeStepper;
+    @Nullable private Stepper mDockGapStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLabelsSwitch;
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mMonochromeSwitch;
     /** The Dock card's Frequent apps in dock switch. */
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mFrequentAppsSwitch;
+    /** The Apps item's Rows of apps: a taller item shows a row of apps a line, or one row of bigger icons. */
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDockAppRowsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
     @Nullable private String mAskedLook;
     /** The icon packs' listing and parsing, off the main thread; made on open, shut on leave. */
@@ -1227,10 +1234,13 @@ public final class EditModeController {
         mEffectsShown = false;
         mRailChips.clear();
         mAppsStepper = null;
+        mDockIconSizeStepper = null;
+        mDockGapStepper = null;
         mAzChips.clear();
         mThemeChips.clear();
         mDriftSwitch = null;
         mReadableGlassSwitch = null;
+        mAndroidContrastNote = null;
         mColoursSwitch = null;
         mLookTiles.clear();
         mTileFrames.clear();
@@ -1248,6 +1258,10 @@ public final class EditModeController {
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
         mFrequentAppsSwitch = null;
+        mDockAppRowsSwitch = null;
+        mDockAppRowsHint = null;
+        // A form built anew stands live until an Apps item's card says how tall it is.
+        mDockAppsTall = true;
         mAskedLook = null;
         mStrip = null;
         if (mLook != null) {
@@ -1527,15 +1541,16 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
         mMiniature = new Miniature(mHost instanceof MiniatureHost ? ((MiniatureHost) mHost).shell() : null,
-            this::stand);
+            this::stand, mMiniaturePresses);
         holdDesktop(true);
         overlay.addOnAttachStateChangeListener(mOverlayAttach);
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        // Taps the desktop under edit mode reports: empty space clears the selection (with nothing
-        // selected it is the bare wallpaper's), the Dock and a pane select their things.
+        // Taps the desktop under edit mode reports where the shell lets a tap through (Arrange's
+        // board; inside the miniature the shell's ear takes taps, mMiniaturePresses): empty space
+        // selects its surface, the Dock and a pane select their things.
         mHost.onWallpaperTap(() -> emptyTapOn(ThingIds.WALLPAPER));
         EditSession.Home home = mHost.home();
         if (home != null) home.onEmptyTap(() -> emptyTapOn(ThingIds.HOME));
@@ -1734,6 +1749,34 @@ public final class EditModeController {
         column.addView(control, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.END));
         return column;
+    }
+
+    /**
+     * A hint line under a switch row's label ({@link #addSwitchRow}): the label and the hint stand
+     * as one column beside the switch. Hidden until shown; null when the row is not as built.
+     */
+    @Nullable
+    private TextView underSwitchLabel(@NonNull Context context, @NonNull View toggle, int hintRes) {
+        if (!(toggle.getParent() instanceof View) || !(((View) toggle.getParent()).getParent() instanceof LinearLayout)) {
+            return null;
+        }
+        LinearLayout row = (LinearLayout) ((View) toggle.getParent()).getParent();
+        View label = row.getChildAt(0);
+        row.removeView(label);
+        LinearLayout words = new LinearLayout(context);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView hint = text(context, hintRes, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        hint.setVisibility(View.GONE);
+        // Wraps at a large font size rather than cutting the hint off.
+        hint.setSingleLine(false);
+        hint.setMaxLines(3);
+        hint.setEllipsize(null);
+        words.addView(hint, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(words, 0, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return hint;
     }
 
     /** A glyph that is the action: a touch-sized button, its name spoken and shown on a hold. */
@@ -1955,6 +1998,15 @@ public final class EditModeController {
             mSession.setReadableGlass(on);
             refresh();
         });
+        // Android's High contrast text is a floor under these (#518): they keep their values.
+        mAndroidContrastNote = new TextView(context);
+        mAndroidContrastNote.setText(R.string.edit_mode_android_high_contrast);
+        mAndroidContrastNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        mAndroidContrastNote.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
+        mAndroidContrastNote.setPadding(0, dp(4), 0, dp(4));
+        setVisible(mAndroidContrastNote, com.termux.app.chrome.AndroidReading.highContrastText());
+        readingTab.addView(mAndroidContrastNote);
 
         addTabs(context, card, Card.GLOBAL, new int[] {R.string.edit_mode_tab_look,
             R.string.edit_mode_tab_shape, R.string.edit_mode_tab_colour, R.string.edit_mode_tab_reading},
@@ -2484,6 +2536,17 @@ public final class EditModeController {
      * starts from portrait's while landscape follows it.
      */
     private void step(@NonNull EditSession.Setting setting, int by) {
+        if (setting == EditSession.Setting.BAR_ICON_SIZE || setting == EditSession.Setting.BAR_GAP) {
+            EditSession.Bar bar = barSettings();
+            if (mSession == null || bar == null) return;
+            if (setting == EditSession.Setting.BAR_ICON_SIZE) {
+                mSession.setBarIconSize(DockIconSteps.stepSize(bar.appIconSize(), by, bar.largestAppIconSize()));
+            } else {
+                mSession.setBarGap(DockIconSteps.stepGap(bar.appGap(), by));
+            }
+            refresh();
+            return;
+        }
         if (setting == EditSession.Setting.BAR_APPS) {
             // Apps per page: held to what fits the dock on this screen (#501).
             EditSession.Bar bar = barSettings();
@@ -2514,11 +2577,15 @@ public final class EditModeController {
 
     /** A stepper showing {@code current}: its buttons dim at the ends of {@code min}..{@code max}. */
     private void showStepper(@Nullable Stepper stepper, int current, int min, int max, int accent) {
+        showStepper(stepper, String.valueOf(current), current > min, current < max, accent);
+    }
+
+    private void showStepper(@Nullable Stepper stepper, @NonNull String shown, boolean fewer,
+                             boolean more, int accent) {
         if (stepper == null) return;
-        String shown = String.valueOf(current);
         if (!shown.contentEquals(stepper.value.getText())) stepper.value.setText(shown);
-        showStepButton(stepper.fewer, current > min, accent);
-        showStepButton(stepper.more, current < max, accent);
+        showStepButton(stepper.fewer, fewer, accent);
+        showStepButton(stepper.more, more, accent);
     }
 
     private void showStepButton(@NonNull TextView button, boolean enabled, int accent) {
@@ -3162,6 +3229,44 @@ public final class EditModeController {
     }
 
     /**
+     * The miniature's presses that reach no thing: a tap selects the surface under it and the
+     * desktop never hears it; a swipe goes on to the desktop. Arrange's board takes every press.
+     */
+    private final com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses mMiniaturePresses =
+        new com.termux.app.place.BottomInsetFrameLayout.MiniaturePresses() {
+            @Override public boolean holds() {
+                return isOpen() && !mArranging;
+            }
+
+            @Override public void tapped(float rawX, float rawY) {
+                // Under the palette preview a press on the miniature goes nowhere.
+                if (!isOpen() || mArranging || mPaletteCovers) return;
+                MiniatureMapper map = mapper();
+                String surface = surfaceAt(map.toDesktopX(rawX), map.toDesktopY(rawY));
+                if (ThingIds.WORKSPACE.equals(surface)) tapThing(ThingIds.WORKSPACE);
+                else emptyTapOn(surface);
+            }
+        };
+
+    /** The surface at a desktop point that no thing claims: a pane's Workspace, Home, else the wallpaper. */
+    @NonNull
+    private String surfaceAt(float x, float y) {
+        if (!(mHost instanceof OutlineHost)) return ThingIds.WALLPAPER;
+        OutlineHost host = (OutlineHost) mHost;
+        if (mHost instanceof PanesHost && paneSettings() != null) {
+            for (EditOutlines.Pane pane : host.panesOnScreen()) {
+                if (contains(pane.box, x, y)) return ThingIds.WORKSPACE;
+            }
+        }
+        EditOutlines.Box home = host.homeOnScreen();
+        return home != null && contains(home, x, y) ? ThingIds.HOME : ThingIds.WALLPAPER;
+    }
+
+    private static boolean contains(@NonNull EditOutlines.Box box, float x, float y) {
+        return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+    }
+
+    /**
      * A tap on the miniature's empty space: bare Home selects Home, bare wallpaper (where no Home page
      * covers it) the Wallpaper, in one tap whatever was selected (spec "Touch on the miniature").
      */
@@ -3222,6 +3327,15 @@ public final class EditModeController {
         Thing selected = addContext();
         if (mAddSheet != null) mAddSheet.open(selected, null);
         else if (mHost instanceof ThingHost) ((ThingHost) mHost).openAdd(selected);
+    }
+
+    /**
+     * Opens the Add sheet aimed at {@code thingId}: its owner takes what is picked before the
+     * others. Does nothing until the one Add sheet registers.
+     */
+    public void openAddAimedAt(@NonNull String thingId) {
+        if (mAddSheet == null) return;
+        mAddSheet.open(mThings.find(thingId), null);
     }
 
     /**
@@ -4183,6 +4297,9 @@ public final class EditModeController {
             // The Dock's own thing stands under the whole board, and in Arrange its parent reads as
             // the Dock too: a press on it is the board's (a free cell, a page dot, Add row).
             if (mArranging) return arrangeHit(hit);
+            // A key of the keyboard (offered only while the keyboard or a key is selected) is the
+            // keyboard's own target: its card edits that key.
+            if (hit != null && ThingIds.KEYBOARD.equals(hit.thing.parentId)) return hit;
             Thing own = mMiniature != null && mMiniature.shown() ? mBuiltIn.hitTest(desktopX, desktopY) : null;
             if (own != null) return new ThingRegistry.Hit(mBuiltIn, own, null);
             if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;
@@ -4302,8 +4419,9 @@ public final class EditModeController {
 
     /**
      * Edit mode's own things: the Global look, the wallpaper, Home, the Dock, the Status bar, the
-     * Workspace and the Keyboard. Only the Status bar on top answers a hit test: the others' taps come
-     * from the screen under edit mode (the host's tap hooks), so the desktop keeps every gesture of its own.
+     * Workspace and the Keyboard. The Status bar, the keyboard and the Dock answer a hit test; a tap
+     * elsewhere on the miniature is the shell's ear's ({@link #mMiniaturePresses}), which picks the
+     * surface under it, and a swipe goes on to the desktop, whose pages still turn.
      */
     private final class BuiltInThings implements ThingProvider {
         /**
@@ -5478,6 +5596,25 @@ public final class EditModeController {
             StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
                 mAppsStepper.more);
         }
+        mDockIconSizeStepper = addStepperRow(context, appsRows, R.string.edit_mode_icon_size,
+            R.string.edit_mode_dock_icons_smaller, R.string.edit_mode_dock_icons_bigger,
+            EditSession.Setting.BAR_ICON_SIZE);
+        mDockGapStepper = addStepperRow(context, appsRows, R.string.edit_mode_dock_icon_spacing,
+            R.string.edit_mode_dock_icon_spacing_less, R.string.edit_mode_dock_icon_spacing_more,
+            EditSession.Setting.BAR_GAP);
+        for (Stepper stepper : new Stepper[] {mDockIconSizeStepper, mDockGapStepper}) {
+            if (stepper.value.getParent() instanceof LinearLayout) {
+                StepperPill.dress((LinearLayout) stepper.value.getParent(), stepper.fewer, stepper.value,
+                    stepper.more);
+            }
+        }
+        mDockAppRowsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_dock_app_rows, on -> {
+            if (mSession == null) return;
+            mSession.setBarAppRows(on);
+            refresh();
+        });
+        mDockAppRowsHint = underSwitchLabel(context, mDockAppRowsSwitch, R.string.edit_mode_dock_app_rows_hint);
+        showDockAppRowsReach();
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
@@ -5549,8 +5686,29 @@ public final class EditModeController {
         return mDockAppearanceRows;
     }
 
-    @Nullable public View dockAppsRows() {
+    /** The Apps item's rows, for an item {@code lines} tall: Rows of apps takes effect from two lines. */
+    @Nullable public View dockAppsRows(int lines) {
+        mDockAppsTall = lines >= 2;
+        showDockAppRowsReach();
         return mDockAppsRows;
+    }
+
+    /** Whether the Apps item the form stands in is two lines tall or more, so Rows of apps changes it. */
+    private boolean mDockAppsTall = true;
+    @Nullable private TextView mDockAppRowsHint;
+
+    /** Rows of apps greyed out, with its hint, while the Apps item is one line tall. */
+    private void showDockAppRowsReach() {
+        com.google.android.material.materialswitch.MaterialSwitch toggle = mDockAppRowsSwitch;
+        if (toggle == null) return;
+        toggle.setEnabled(mDockAppsTall);
+        TextView hint = mDockAppRowsHint;
+        if (hint == null) return;
+        hint.setVisibility(mDockAppsTall ? View.GONE : View.VISIBLE);
+        // The label greys with the switch; the hint under it stays readable.
+        if (hint.getParent() instanceof ViewGroup) {
+            ((ViewGroup) hint.getParent()).getChildAt(0).setAlpha(mDockAppsTall ? 1f : 0.38f);
+        }
     }
 
     /** The Dock card's tab: 0 Appearance, 1 Layout. */
@@ -5590,6 +5748,26 @@ public final class EditModeController {
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
+        if (mDockIconSizeStepper != null && mDockGapStepper != null) {
+            Context context = mDockIconSizeStepper.value.getContext();
+            int largest = bar.largestAppIconSize();
+            int size = DockIconSteps.shownSize(bar.appIconSize(), largest);
+            // No number between the signs: the Dock behind the card shows the size as it changes.
+            showStepper(mDockIconSizeStepper, "",
+                size > DockIconSteps.LEAST_SIZE, size < DockIconSteps.mostSize(largest), accent);
+            int gap = bar.appGap();
+            showStepper(mDockGapStepper, gap < 0
+                    ? context.getString(R.string.edit_mode_dock_icon_spacing_auto) : String.valueOf(gap),
+                gap >= 0, gap < DockIconSteps.MOST_GAP, accent);
+        }
+        if (mDockAppRowsSwitch != null && mDockAppRowsSwitch.isChecked() != bar.appRows()) {
+            mSettingSwitch = true;
+            try {
+                mDockAppRowsSwitch.setChecked(bar.appRows());
+            } finally {
+                mSettingSwitch = false;
+            }
+        }
         EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {
             mSettingSwitch = true;
@@ -6275,6 +6453,8 @@ public final class EditModeController {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
         if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
+        if (mAndroidContrastNote != null)
+            setVisible(mAndroidContrastNote, com.termux.app.chrome.AndroidReading.highContrastText());
         if (mReadableGlassSwitch != null && mReadableGlassSwitch.isChecked() != looks.readableGlass()) {
             mSettingSwitch = true;
             try {

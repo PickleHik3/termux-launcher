@@ -179,40 +179,12 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             return new TermuxAppSharedPreferences(termuxPackageContext, displayIdSuffixOf(context));
     }
 
-    /**
-     * Where the Home pill rests: its centre as fractions of the window, {@code {x, y}} each in
-     * [0, 1], or null while it has never been moved (or a stored value is unusable).
-     */
-    @Nullable
-    public float[] getHomePillPosition() {
-        if (mSharedPreferences == null || !reads().contains(TERMUX_APP.KEY_HOME_PILL_X)
-            || !reads().contains(TERMUX_APP.KEY_HOME_PILL_Y)) return null;
-        float x = SharedPreferenceUtils.getFloat(mSharedPreferences, TERMUX_APP.KEY_HOME_PILL_X, Float.NaN);
-        float y = SharedPreferenceUtils.getFloat(mSharedPreferences, TERMUX_APP.KEY_HOME_PILL_Y, Float.NaN);
-        if (Float.isNaN(x) || Float.isNaN(y)) return null;
-        return new float[]{Math.max(0f, Math.min(1f, x)), Math.max(0f, Math.min(1f, y))};
-    }
-
-    public void setHomePillPosition(float x, float y) {
-        if (Float.isNaN(x) || Float.isNaN(y)) return;
-        SharedPreferenceUtils.setFloat(mSharedPreferences, TERMUX_APP.KEY_HOME_PILL_X,
-            Math.max(0f, Math.min(1f, x)), false);
-        SharedPreferenceUtils.setFloat(mSharedPreferences, TERMUX_APP.KEY_HOME_PILL_Y,
-            Math.max(0f, Math.min(1f, y)), false);
-    }
-
     public boolean shouldShowTerminalToolbar() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_TERMINAL_TOOLBAR, TERMUX_APP.DEFAULT_VALUE_SHOW_TERMINAL_TOOLBAR);
     }
 
     public void setShowTerminalToolbar(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_SHOW_TERMINAL_TOOLBAR, value, false);
-    }
-
-    public boolean toogleShowTerminalToolbar() {
-        boolean currentValue = shouldShowTerminalToolbar();
-        setShowTerminalToolbar(!currentValue);
-        return !currentValue;
     }
 
     public int getAppLauncherButtonCount() {
@@ -1034,6 +1006,55 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE);
         return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APPS_PER_PAGE,
             Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, apps));
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_ICON_SIZE}: percent, 100 is today's. */
+    public int getTrmxBarAppIconSize() {
+        return clampedInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE,
+            TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE);
+    }
+
+    /** Writes {@link #getTrmxBarAppIconSize}. */
+    public void setTrmxBarAppIconSize(int percent) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE, percent)), false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_GAP}: dp, -1 spreads evenly. */
+    public int getTrmxBarAppGap() {
+        return clampedInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_GAP);
+    }
+
+    /** Writes {@link #getTrmxBarAppGap}. */
+    public void setTrmxBarAppGap(int dp) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APP_GAP,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APP_GAP, dp)), false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APP_ROWS}. */
+    public boolean isTrmxBarAppRows() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ROWS);
+    }
+
+    /** Writes {@link #isTrmxBarAppRows}. */
+    public void setTrmxBarAppRows(boolean rows) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS, rows, false);
+    }
+
+    private int clampedInt(@NonNull String key, int fallback, int min, int max) {
+        return Math.max(min, Math.min(max, SharedPreferenceUtils.getInt(mSharedPreferences, key, fallback)));
     }
 
     /** Writes {@link #getTrmxBarAppsPerPage}. */
@@ -3027,6 +3048,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_IN_APP_KEYBOARD_ACTIVE_LAYOUT,
             value == null || value.isEmpty()
                 ? TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_ACTIVE_LAYOUT : value, false);
+    }
+
+    /** The user's own edits to the keyboard's keys, as {@code KeyEdits} stores them; empty for none. */
+    public String getInAppKeyboardKeyEdits() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_EDITS, "", true);
+    }
+
+    public void setInAppKeyboardKeyEdits(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_EDITS, value == null ? "" : value, false);
     }
 
     public void setInAppKeyboardExtraKeys(String value) {
@@ -5024,72 +5056,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setWallpaperLockChoice(@Nullable String choice) {
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_WALLPAPER_LOCK_CHOICE,
             normaliseWallpaperLockChoice(choice), false);
-    }
-
-    /** The live wallpaper scene's kind as stored, or empty for none; the model validates it. */
-    @androidx.annotation.NonNull
-    public String getLiveWallpaperSceneRaw() {
-        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_SCENE,
-            TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_SCENE, false);
-    }
-
-    public void setLiveWallpaperSceneRaw(@Nullable String kind) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_SCENE,
-            kind == null ? "" : kind, false);
-    }
-
-    /** Speed, clamped to 0.25..2 (a missing or non-finite value reads as 1). */
-    public float getLiveWallpaperSpeed() {
-        float v = SharedPreferenceUtils.getFloat(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_SPEED,
-            TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_SPEED);
-        if (Float.isNaN(v) || Float.isInfinite(v)) return TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_SPEED;
-        return Math.max(TERMUX_APP.MIN_LIVE_WALLPAPER_SPEED, Math.min(TERMUX_APP.MAX_LIVE_WALLPAPER_SPEED, v));
-    }
-
-    public void setLiveWallpaperSpeed(float value) {
-        SharedPreferenceUtils.setFloat(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_SPEED,
-            Float.isNaN(value) ? TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_SPEED
-                : Math.max(TERMUX_APP.MIN_LIVE_WALLPAPER_SPEED, Math.min(TERMUX_APP.MAX_LIVE_WALLPAPER_SPEED, value)),
-            false);
-    }
-
-    /** Frame rate in Hz: 15, 30 or 60; anything else reads as 30. */
-    public int getLiveWallpaperRateHz() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_RATE_HZ,
-            TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_RATE_HZ);
-        return v == 15 || v == 60 ? v : TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_RATE_HZ;
-    }
-
-    public void setLiveWallpaperRateHz(int hz) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_RATE_HZ,
-            hz == 15 || hz == 60 ? hz : TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_RATE_HZ, false);
-    }
-
-    /** Density, clamped to -1..1. */
-    public float getLiveWallpaperDensity() {
-        float v = SharedPreferenceUtils.getFloat(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_DENSITY,
-            TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_DENSITY);
-        if (Float.isNaN(v) || Float.isInfinite(v)) return TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_DENSITY;
-        return Math.max(TERMUX_APP.MIN_LIVE_WALLPAPER_DENSITY, Math.min(TERMUX_APP.MAX_LIVE_WALLPAPER_DENSITY, v));
-    }
-
-    public void setLiveWallpaperDensity(float value) {
-        SharedPreferenceUtils.setFloat(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_DENSITY,
-            Float.isNaN(value) ? TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_DENSITY
-                : Math.max(TERMUX_APP.MIN_LIVE_WALLPAPER_DENSITY, Math.min(TERMUX_APP.MAX_LIVE_WALLPAPER_DENSITY, value)),
-            false);
-    }
-
-    /** Palette, clamped to 0..2. */
-    public int getLiveWallpaperPalette() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_PALETTE,
-            TERMUX_APP.DEFAULT_VALUE_LIVE_WALLPAPER_PALETTE);
-        return Math.max(0, Math.min(TERMUX_APP.MAX_LIVE_WALLPAPER_PALETTE, v));
-    }
-
-    public void setLiveWallpaperPalette(int value) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_LIVE_WALLPAPER_PALETTE,
-            Math.max(0, Math.min(TERMUX_APP.MAX_LIVE_WALLPAPER_PALETTE, value)), false);
     }
 
     @androidx.annotation.NonNull

@@ -33,16 +33,14 @@ import androidx.annotation.VisibleForTesting;
 
 import com.github.mmin18.widget.AndroidStockBlurImpl;
 import com.termux.R;
-import com.termux.app.glass.GlassEntry;
 import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassService;
-import com.termux.app.window.WindowLayer;
 
 /**
  * The picture behind a panel's glass (the app drawer, the command palette, the terminal sheet, a
  * popup menu): what the window draws beneath the panel, from {@link LiveBackdrop}'s recorder, held
- * by the panel's backdrop {@link ImageView}. The panel registers with the window's
- * {@link GlassService} for as long as it is open ({@link WindowLayer#SHEETS}, the dock's priority),
+ * by the panel's backdrop {@link ImageView}. The panel joins the window's {@link GlassService}
+ * with the sheets ({@code GlassSeat.SHEETS}) for as long as it is open,
  * so its Live slot is one of the registry's eight and it can never push a widget off Live behind
  * the registry's back. {@link PanelBackdropPolicy} picks the kind from what the service grants:
  *
@@ -153,7 +151,6 @@ public final class PanelBackdrop {
 
     @NonNull private final ImageView mSurface;
     @NonNull private final View mAnchor;
-    @NonNull private final String mElement;
     @Nullable private Scene mScene;
     @ColorInt private int mVeilColor;
     @Nullable private ColorFilter mVeil;
@@ -161,8 +158,9 @@ public final class PanelBackdrop {
     /** The open panel wears the layered Live glass (see {@link PanelBackdropPolicy#layered}), not a Snapshot. */
     private boolean mLayered;
 
-    /** The glass service holding this panel's entry, and the kind the entry asks for; null while shut. */
+    /** The glass service holding this panel's place, the place, and the kind it asks for; null while shut. */
     @Nullable private GlassService mGlass;
+    @Nullable private com.termux.app.glass.GlassHandle mPlace;
     @Nullable private GlassKind mWants;
     /** A policy event moved the kind the open panel was granted. */
     @NonNull private final GlassService.Redress mRedress = this::onGranted;
@@ -187,14 +185,10 @@ public final class PanelBackdrop {
      *                panel is beneath it and nothing of the panel is in its picture
      * @param anchor  a view in the launcher's window ({@code surface} itself unless the panel is a
      *                popup in a window of its own)
-     * @param element the panel's name in the glass registry ("drawer", "palette", "sheet"): one
-     *                entry per element, so a panel that opens twice at once is refused the second
      */
-    public PanelBackdrop(@NonNull ImageView surface, @NonNull View anchor,
-                         @NonNull String element) {
+    public PanelBackdrop(@NonNull ImageView surface, @NonNull View anchor) {
         mSurface = surface;
         mAnchor = anchor;
-        mElement = element;
     }
 
     public void setScene(@Nullable Scene scene) {
@@ -320,15 +314,32 @@ public final class PanelBackdrop {
         if (glass == null || wants == null) return null;
         mGlass = glass;
         mWants = wants;
-        return glass.register(new GlassEntry(mElement, mSurface, wants,
-            GlassEntry.PRIORITY_DOCK, WindowLayer.SHEETS, null), mRedress);
+        // A panel sits with the sheets, in the layer its surface stands in; opened again while
+        // open, it keeps the place it holds.
+        if (mPlace == null) mPlace = glass.join(mSurface, com.termux.app.glass.GlassSeat.SHEETS);
+        mPlace.want(wants, mRedress);
+        return mPlace.granted();
     }
 
     private void unregister() {
-        GlassService glass = mGlass;
+        com.termux.app.glass.GlassHandle place = mPlace;
         mGlass = null;
+        mPlace = null;
         mWants = null;
-        if (glass != null) glass.unregister(mElement);
+        if (place != null) place.release();
+    }
+
+    /**
+     * The open panel stands at rest over {@code windowRect} and covers what is wholly beneath it
+     * ({@code GlassCover}), so it and what rides on it are Live first; nothing while shut.
+     */
+    public void cover(@NonNull android.graphics.Rect windowRect) {
+        if (mPlace != null) mPlace.cover(windowRect);
+    }
+
+    /** The panel covers nothing any more (it moves, or it is going). */
+    public void uncover() {
+        if (mPlace != null) mPlace.uncover();
     }
 
     /** A policy event moved the kind the open panel holds: it is put up again as that kind. */

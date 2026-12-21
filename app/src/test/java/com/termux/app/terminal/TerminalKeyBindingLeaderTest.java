@@ -53,7 +53,7 @@ public class TerminalKeyBindingLeaderTest {
 
     private static TerminalKeyBindingResolver under(String choice, String chord) {
         TerminalKeyBindingResolver.getInstance();
-        TerminalKeyBindingResolver.setLeader(Leader.of(choice, chord), true);
+        TerminalKeyBindingResolver.setLeader(Leader.of(choice, chord));
         return TerminalKeyBindingResolver.getInstance();
     }
 
@@ -139,19 +139,6 @@ public class TerminalKeyBindingLeaderTest {
         TerminalKeyBindingResolver resolver = under("terl", null);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.NONE,
             resolver.advanceLeaderKey(key(KeyEvent.KEYCODE_F12, 0), SPLITS_ON).kind);
-        assertFalse(TerminalKeyBindingResolver.swallowsUnboundLeaderChords());
-    }
-
-    @Test
-    public void withTheTrmxDesktopOffTheLeaderIsV1sCtrlAlt() {
-        TerminalKeyBindingResolver.getInstance();
-        TerminalKeyBindingResolver.setLeader(Leader.of("custom", "ctrl+b"), false);
-        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
-        assertEquals(Leader.CTRL_ALT, resolver.leader());
-        assertEquals("pane.split", tool(resolver, KeyEvent.KEYCODE_ENTER, CTRL_ALT));
-        assertTrue("v1 swallows unbound Ctrl+Alt", TerminalKeyBindingResolver.swallowsUnboundLeaderChords());
-        TerminalKeyBindingResolver.setLeader(Leader.of("custom", "ctrl+b"), true);
-        assertEquals("ctrl+b", TerminalKeyBindingResolver.getInstance().leader().chord.spec());
     }
 
     @Test

@@ -73,7 +73,7 @@ public class GlobalTerminalCondensedTest {
             Row.FROST, Row.TINT, Row.DEPTH, Row.SHINE, Row.LINK_GLASS_REFRACTION,
             Row.HOME_ICON_SIZE, Row.THEME, Row.CONTRAST,
             Row.ADAPTIVE_LEGIBILITY, Row.TINT_HUE, Row.WALLPAPER_COLOURS, Row.TOOL_COLOURS,
-            Row.FULL_SCREEN, Row.PAGE_TRANSITION);
+            Row.FULL_SCREEN);
         Set<Row> have = rowsOf(global());
         for (Row row : kept)
             assertTrue(row + " is still on Global", have.contains(row));
@@ -96,8 +96,7 @@ public class GlobalTerminalCondensedTest {
     @Test
     public void globalChoicesStandBesideTheirLabelsAndSwitchesAreChips() {
         List<Spec> rows = global();
-        for (Row row : new Row[] {Row.THEME, Row.CONTRAST, Row.HOME_ICON_SIZE,
-                Row.PAGE_TRANSITION})
+        for (Row row : new Row[] {Row.THEME, Row.CONTRAST, Row.HOME_ICON_SIZE})
             assertEquals(row.name(), Form.CHOICE, formOf(rows, row));
         for (Row row : new Row[] {Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN})
             assertEquals(row.name(), Form.CHIPS, formOf(rows, row));
@@ -147,7 +146,7 @@ public class GlobalTerminalCondensedTest {
                 Row.LINK_FONT, Row.TERMINAL_OPACITY, Row.TERMINAL_BLUR, Row.WALLPAPER_DIM,
                 Row.PANE_BORDERS, Row.SPLIT_GAP, Row.MULTIPLEXER, Row.AUTO_TILING,
                 Row.FOCUS_GROWS, Row.CURSOR_TRAIL, Row.EFFECT, Row.SCREEN_EVENTS,
-                Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD, Row.DRAWER_ICON, Row.MINIMAL})
+                Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD, Row.DRAWER_ICON})
             assertTrue(row + " is still on Terminal", have.contains(row));
     }
 

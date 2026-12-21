@@ -68,10 +68,8 @@ public class PromptLineSlabLayoutTest {
                             || field.getName().equals("surface") || isPromptField(field)) continue;
                         assertEquals(what + " " + field.getName(), field.get(tray), field.get(line));
                     }
-                    assertEquals(what, tray.combinedHeight(BASE_TOOLBAR_PX, false)
-                        + line.promptFieldBandPx, line.combinedHeight(BASE_TOOLBAR_PX, false));
-                    assertEquals(what, tray.combinedHeight(BASE_TOOLBAR_PX, true)
-                        + line.promptFieldBandPx, line.combinedHeight(BASE_TOOLBAR_PX, true));
+                    assertEquals(what, tray.combinedHeight()
+                        + line.promptFieldBandPx, line.combinedHeight());
                 }
             }
         }
@@ -124,8 +122,8 @@ public class PromptLineSlabLayoutTest {
                 assertEquals(field.getName(), field.get(tray), field.get(line));
             }
             assertEquals(0, line.promptFieldBandPx);
-            assertEquals(tray.combinedHeight(BASE_TOOLBAR_PX, false),
-                line.combinedHeight(BASE_TOOLBAR_PX, false));
+            assertEquals(tray.combinedHeight(),
+                line.combinedHeight());
         }
         // The reveal is clamped: nothing below none, nothing past the whole field.
         assertEquals(0, line(true, true, 2.18f, -1f).promptFieldBandPx);
@@ -165,7 +163,7 @@ public class PromptLineSlabLayoutTest {
         DockLayout none = DockLayoutPolicy.compute(inputs(true, true, 2.18f).appsRowEnabledPref(false)
             .surface(DockSurfaceSpec.GLASS_TRAY).promptFieldReveal(1f).build());
         assertEquals(0, none.promptFieldBandPx);
-        assertEquals(0, none.combinedHeight(BASE_TOOLBAR_PX, false));
+        assertEquals(0, none.combinedHeight());
         DockLayout noStore = DockLayoutPolicy.compute(inputs(true, true, 2.18f)
             .preferencesAvailable(false).surface(DockSurfaceSpec.GLASS_TRAY)
             .promptFieldReveal(1f).build());
@@ -198,7 +196,7 @@ public class PromptLineSlabLayoutTest {
         assertTrue(with.promptFieldBandPx > 0);
         assertEquals(0, without.promptFieldBandPx);
         assertEquals(without.appsBarHeightPx, with.appsBarHeightPx);
-        assertEquals(without.combinedHeight(BASE_TOOLBAR_PX, false) + with.promptFieldBandPx,
-            with.combinedHeight(BASE_TOOLBAR_PX, false));
+        assertEquals(without.combinedHeight() + with.promptFieldBandPx,
+            with.combinedHeight());
     }
 }

@@ -198,7 +198,6 @@ public final class SettingsTree {
         page(keyboard, PAGES + "KeyboardHardwarePreferencesFragment",
             R.string.settings_keyboard_sub_hardware_title, R.xml.termux_keyboard_hardware_preferences);
         editor(keyboard, PAGES + "KeyboardColorSchemeFragment", R.string.keyboard_theme_title);
-        editor(keyboard, PAGES + "ExtraKeysEditorFragment", R.string.settings_edit_extra_keys_title);
 
         String notifications = PAGES + "NotificationsPreferencesFragment";
         section(Section.NOTIFICATIONS, notifications, R.string.settings_destination_notifications,
@@ -251,7 +250,7 @@ public final class SettingsTree {
         ALIASES.put(PAGES + "GuiAppsSetupPreferencesFragment", PAGES + "GuiAppsSetupGuideFragment");
         ALIASES.put(PAGES + "TerminalStatusPreferencesFragment", terminal);
         // The two Debugging pages folded into Diagnostics.
-        // Page transition moved into the Appearance editor's Home card; General's row links to it.
+        // The old Page transition page; pages always slide now (#513), so it lands on General.
         ALIASES.put(PAGES + "HomePageTransitionFragment", general);
         ALIASES.put(PAGES + "DebuggingPreferencesFragment", PAGES + "AdvancedDiagnosticsPreferencesFragment");
         ALIASES.put(SETTINGS + "termux_api.DebuggingPreferencesFragment",
@@ -391,8 +390,7 @@ public final class SettingsTree {
                 return null;
             case "HomePreferencesFragment":
                 // Start in stands beside Use as now, which Terminal only cannot take away.
-                return key.equals("app_launcher_home_page_transition")
-                    || key.equals("app_launcher_start_in")
+                return key.equals("app_launcher_start_in")
                     ? "GeneralPreferencesFragment" : null;
             case "TermuxStylePreferencesFragment":
                 if (key.equals("terminal_fonts")) return "TerminalTextPreferencesFragment";

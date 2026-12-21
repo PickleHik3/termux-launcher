@@ -146,7 +146,7 @@ final class DockThingCards {
         if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
             groupLabel(context, column, R.string.dock_card_group_apps);
             LinearLayout apps = DockEditorLook.capsuleRows(context, column);
-            moveInto(apps, editMode.appsRows());
+            moveInto(apps, editMode.appsRows(item.height()));
             azOption(context, apps, controller, spot);
         }
         // The deck draws its plane and reflections on any row, the top one included.

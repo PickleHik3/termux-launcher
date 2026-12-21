@@ -1,7 +1,7 @@
 # Building terminal showcase tools
 <!-- asked: how do I add animated images to my terminal | my terminal gif only shows the first picture | terminal image tools -->
 
-Termux Launcher supports Sixel and the Kitty graphics protocol, including terminal-driven animated
+Trmx Launcher supports Sixel and the Kitty graphics protocol, including terminal-driven animated
 images. The normal Termux `fastfetch` package can send a static Kitty image, but it currently sends
 only the first frame of an animated GIF. Sigye v0.6.0 does not build from its unmodified source on
 Android because its clipboard dependency has no Android backend.
@@ -80,7 +80,7 @@ fastfetch --list-features
 ```
 
 The feature list must contain `imagemagick7` and `zlib`. The patch coalesces GIF frames, sends them
-as Kitty animation frames, preserves their delays, and asks Termux Launcher to keep looping the
+as Kitty animation frames, preserves their delays, and asks Trmx Launcher to keep looping the
 animation after Fastfetch exits.
 
 Copy the supplied example and change the image path:
@@ -115,7 +115,7 @@ cells — tmux, a full-screen editor, a resize.
 
 A placeholder grid is a whole number of cells, so the transmission carries both a column and a row
 count and a logo whose pixel height is not a multiple of the cell height sits in a box up to one
-cell taller than itself; Termux Launcher scales it to fit that box without distorting it. The image
+cell taller than itself; Trmx Launcher scales it to fit that box without distorting it. The image
 cache is versioned by the patch (`kittyc4`/`kittyu4`), so a logo cached by an earlier build is not
 replayed.
 
@@ -151,12 +151,12 @@ repositories. Unlike the two recipes above it cannot practically be built on the
 generated Go sources are produced by a generator that needs a built kitty application, so the
 recipe for it is a host cross-build. See `recipes/cross/README.md` in [PickleHik3/tlstore](https://github.com/PickleHik3/tlstore).
 
-Termux Launcher implements the in-band Kitty graphics protocol that `kitten icat` uses, so a
+Trmx Launcher implements the in-band Kitty graphics protocol that `kitten icat` uses, so a
 `kitten` binary built this way displays images here. Two things it will not do:
 
 - `kitten icat` warns that it cannot create shared memory, because Android has no `/dev/shm`. It
   falls back to the in-band transfer, which is the supported path — the warning is noise.
-- `kitten @ …` remote control does nothing. Termux Launcher implements no kitty remote-control
+- `kitten @ …` remote control does nothing. Trmx Launcher implements no kitty remote-control
   endpoint; `launcherctl` and the terminal action registry cover that ground with a different
   interface.
 

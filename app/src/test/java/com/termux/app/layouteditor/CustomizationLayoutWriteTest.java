@@ -94,14 +94,10 @@ public class CustomizationLayoutWriteTest {
 
         LayoutEditorPlan home = DraftedSession.enter(places, PageKind.HOME,
             PlaceOrientation.PORTRAIT);
-        assertTrue("the Home list keeps the row",
-            com.termux.app.chrome.DressResolver.wornOn(home.variant(), Element.AZ));
-        assertTrue(home.trayItems().contains(LayoutEditorPlan.TrayItem.AZ_INDEX));
+        assertTrue("the Home list keeps the row", home.trayItems().contains(LayoutEditorPlan.TrayItem.AZ_INDEX));
         assertTrue(home.restore(LayoutEditorPlan.TrayItem.AZ_INDEX)
             != LayoutEditorPlan.Drop.NONE);
         assertTrue(places.kindShows(PageKind.HOME, PlaceOrientation.PORTRAIT, Element.AZ));
-        assertFalse("Home never lists the extra keys",
-            com.termux.app.chrome.DressResolver.wornOn(home.variant(), Element.EXTRA_KEYS));
     }
 
     @Test

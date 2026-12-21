@@ -49,8 +49,8 @@ final class DockSurface {
      * The dock's one answer to "am I placed as the Floating card?" (DockPlacement): the Floating
      * Style. Every read of the dock's own placement and dressing asks this — its margin under
      * the stack, its sides, its outline, the strip under the pill, its shelf, veil, edge glow,
-     * hinge and launch wave — while the panes, the status bar, the keyboard and the extra keys
-     * keep asking the Style itself.
+     * hinge and launch wave — while the panes, the status bar and the keyboard keep asking the
+     * Style itself.
      */
     boolean dockFloats() {
         return dockFloatsIn(mHost.floatingStyle());
@@ -66,7 +66,7 @@ final class DockSurface {
      * Docked no surface carries a radius of its own: the frame's outer corners are the model's.
      */
     float resolveDockCapsuleCornerRadiusPx(int surfaceHeightPx) {
-        return CapsuleGlass.radiusPx(mHost.layoutCornersPx(), surfaceHeightPx);
+        return FloatingHostGlass.radiusPx(mHost.layoutCornersPx(), surfaceHeightPx);
     }
 
     /** What the dock material's tint covers of the frost under it, 0..1. */
@@ -183,7 +183,7 @@ final class DockSurface {
      * The capsule's containing stroke: barely there, and where the program runs ({@code
      * programDrawsEdge}) its gathered light is the edge and the capsule keeps only the outline it
      * clips to, or the two would read as a double line ("inside rim") over the glass. The host's
-     * capsule and the Terminal's extra-keys card ({@link KeysCardDress}) wear this one.
+     * capsule wears this one.
      */
     @Nullable
     Drawable capsuleOutline(float capsuleRadiusPx, boolean programDrawsEdge) {
@@ -231,24 +231,22 @@ final class DockSurface {
     }
 
     /**
-     * The dock's own glass on its program ({@link com.termux.app.dock.DockSurfaceSpec}): the soft
-     * rim band, the lower shelf where the slab floats (Docked, its lower edge is a seam at the
-     * screen's edge and has no shelf). The plain dock writes all of it off, which is the program
-     * as it always was.
+     * The dock's own glass ({@link com.termux.app.dock.DockSurfaceSpec}): the soft rim band, the
+     * lower shelf where the slab floats (Docked, its lower edge is a seam at the screen's edge and
+     * has no shelf). The plain dock gives none of it, which is the glass as it always was.
      */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    void applyDockSurfaceGlass(@NonNull com.termux.app.chrome.GlassRefraction.Program program) {
-        applySlabGlass(program, dockSlabSpec(), mDock.hostFloats());
+    void slabSurface(@NonNull float[] out) {
+        slabSurface(dockSlabSpec(), mDock.hostFloats(), out);
     }
 
     /**
-     * A slab on its program: the soft rim band, the shelf only where the slab floats
-     * ({@code floats}).
+     * A slab's own glass, as {@code GlassEffects.Host#slabSurface} takes it: the soft rim band,
+     * the shelf only where the slab floats ({@code floats}).
      */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    static void applySlabGlass(@NonNull com.termux.app.chrome.GlassRefraction.Program program,
-                               @NonNull com.termux.app.dock.DockSurfaceSpec spec, boolean floats) {
-        program.setDockSurface(spec.softRimDp, floats ? spec.shelf : 0f);
+    static void slabSurface(@NonNull com.termux.app.dock.DockSurfaceSpec spec, boolean floats,
+                            @NonNull float[] out) {
+        out[0] = spec.softRimDp;
+        out[1] = floats ? spec.shelf : 0f;
     }
 
     /**

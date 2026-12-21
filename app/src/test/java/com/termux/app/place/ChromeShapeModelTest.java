@@ -24,8 +24,7 @@ import java.util.EnumMap;
 /**
  * The chrome shape model on a 400 x 800 frame: the pack's three previews, then each rule of SPEC
  * 3.7 on its own. Corners 12, Margin 8, screen radius 28, a 40-high status bar, a 60-high apps
- * row, a 30-high A-Z row, 50-high extra keys and a 200-high keyboard, so every rect below can be
- * added up by hand.
+ * row, a 30-high A-Z row and a 200-high keyboard, so every rect below can be added up by hand.
  */
 public class ChromeShapeModelTest {
 
@@ -37,19 +36,18 @@ public class ChromeShapeModelTest {
     private static final float SCREEN = 28f;
 
     private static final ChromeShapeModel.Thickness THICKNESS =
-        ChromeShapeModel.Thickness.of(40f, 50f, 60f, 70f, 30f, 24f, 50f, 45f, 200f);
+        ChromeShapeModel.Thickness.of(40f, 50f, 60f, 70f, 30f, 24f, 200f);
 
     private static final Slot GONE = Slot.hiddenFrom(Edge.BOTTOM, 0);
 
     // ---------------------------------------------------------------- fixtures
 
-    private static PlaceLayout layout(Slot status, Slot apps, Slot az, Slot keys,
+    private static PlaceLayout layout(Slot status, Slot apps, Slot az,
                                       KeyboardForm form, boolean keyboardShown) {
         EnumMap<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, status);
         slots.put(Element.APPS, apps);
         slots.put(Element.AZ, az);
-        slots.put(Element.EXTRA_KEYS, keys);
         return new PlaceLayout(slots, KeyboardMode.RESIZE, form, keyboardShown, 4, 6);
     }
 
@@ -62,16 +60,15 @@ public class ChromeShapeModelTest {
         return ChromeShapeModel.shape(input(layout, style).build());
     }
 
-    /** Status on top; extra keys, A-Z and apps over a docked keyboard: the pack's bottom stack. */
+    /** Status on top; A-Z and apps over a docked keyboard: the pack's bottom stack. */
     private static PlaceLayout bottomStack() {
         return layout(Slot.on(Edge.TOP, Element.STATUS), Slot.on(Edge.BOTTOM, Element.APPS),
-            Slot.on(Edge.BOTTOM, Element.AZ), Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS),
-            KeyboardForm.DOCKED, true);
+            Slot.on(Edge.BOTTOM, Element.AZ), KeyboardForm.DOCKED, true);
     }
 
     /** The keyboard alone, in one form. */
     private static PlaceLayout keyboardOnly(KeyboardForm form, boolean shown) {
-        return layout(GONE, GONE, GONE, GONE, form, shown);
+        return layout(GONE, GONE, GONE, form, shown);
     }
 
     private static void assertBox(Box box, float l, float t, float r, float b) {
@@ -97,32 +94,29 @@ public class ChromeShapeModelTest {
     // ---------------------------------------------------------------- the pack's previews
 
     @Test
-    public void floatingBottomStackIsFourCards() {
+    public void floatingBottomStackIsThreeCards() {
         ChromeShape shape = shape(bottomStack(), LayoutStyle.FLOATING);
 
         Piece status = piece(shape, PieceId.STATUS);
         Piece keyboard = piece(shape, PieceId.KEYBOARD);
-        Piece keys = piece(shape, PieceId.EXTRA_KEYS);
         Piece az = piece(shape, PieceId.AZ);
         Piece apps = piece(shape, PieceId.APPS);
 
-        // The status bar and the keyboard are cards alone; the dock's three rows share one.
+        // The status bar and the keyboard are cards alone; the dock's two rows share one.
         assertBox(status.box, 8, 8, 392, 48);
         assertBox(keyboard.box, 8, 592, 392, 792);
-        assertBox(keys.box, 8, 534, 392, 584);
-        assertBox(az.box, 8, 504, 392, 534);
-        assertBox(apps.box, 8, 444, 392, 504);
-        assertEquals(keys.groupId, az.groupId);
+        assertBox(az.box, 8, 554, 392, 584);
+        assertBox(apps.box, 8, 494, 392, 554);
         assertEquals(az.groupId, apps.groupId);
         assertNotEquals(status.groupId, apps.groupId);
         assertNotEquals(keyboard.groupId, apps.groupId);
         assertEquals(3, shape.cards().size());
-        assertBox(shape.cardOf(apps).box, 8, 444, 392, 584);
+        assertBox(shape.cardOf(apps).box, 8, 494, 392, 584);
 
         // Margin is the air between and around the cards: the pane card fills what is left.
-        assertBox(shape.opening().box, 8, 56, 392, 436);
+        assertBox(shape.opening().box, 8, 56, 392, 486);
         assertEquals(1, shape.panes().size());
-        assertBox(shape.panes().get(0).box, 8, 56, 392, 436);
+        assertBox(shape.panes().get(0).box, 8, 56, 392, 486);
         assertTrue(shape.panes().get(0).drawsRim);
         assertTrue(shape.opening().ownsRim);
         assertTrue(shape.dividers().isEmpty());
@@ -130,8 +124,7 @@ public class ChromeShapeModelTest {
         // Corners round every card, and only the card's own outer corners.
         assertCorners(status, 12, 12, 12, 12);
         assertCorners(keyboard, 12, 12, 12, 12);
-        assertCorners(keys, 0, 0, 12, 12);
-        assertCorners(az, 0, 0, 0, 0);
+        assertCorners(az, 0, 0, 12, 12);
         assertCorners(apps, 12, 12, 0, 0);
         assertEquals(12, shape.panes().get(0).corners.topLeft, D);
 
@@ -139,9 +132,9 @@ public class ChromeShapeModelTest {
         assertEquals(EdgeKind.RIM, apps.kind(Edge.TOP));
         assertEquals(EdgeKind.JOIN, apps.kind(Edge.BOTTOM));
         assertEquals(EdgeKind.JOIN, az.kind(Edge.TOP));
-        assertEquals(EdgeKind.RIM, keys.kind(Edge.BOTTOM));
-        assertTrue(keys.drawsRim(Edge.LEFT));
-        assertFalse(keys.drawsRim(Edge.TOP));
+        assertEquals(EdgeKind.RIM, az.kind(Edge.BOTTOM));
+        assertTrue(az.drawsRim(Edge.LEFT));
+        assertFalse(az.drawsRim(Edge.TOP));
     }
 
     @Test
@@ -150,18 +143,16 @@ public class ChromeShapeModelTest {
 
         Piece status = piece(shape, PieceId.STATUS);
         Piece keyboard = piece(shape, PieceId.KEYBOARD);
-        Piece keys = piece(shape, PieceId.EXTRA_KEYS);
         Piece az = piece(shape, PieceId.AZ);
         Piece apps = piece(shape, PieceId.APPS);
 
         // No air anywhere: the bars run the full width and touch.
         assertBox(status.box, 0, 0, 400, 40);
         assertBox(keyboard.box, 0, 600, 400, 800);
-        assertBox(keys.box, 0, 550, 400, 600);
-        assertBox(az.box, 0, 520, 400, 550);
-        assertBox(apps.box, 0, 460, 400, 520);
+        assertBox(az.box, 0, 570, 400, 600);
+        assertBox(apps.box, 0, 510, 400, 570);
         // The insert stands a gutter of Margin inside the bars.
-        assertBox(shape.opening().box, 8, 48, 392, 452);
+        assertBox(shape.opening().box, 8, 48, 392, 502);
 
         // No bar at a side: two edge cards, no frame, so no glass in the gutter.
         assertEquals(2, shape.cards().size());
@@ -176,11 +167,11 @@ public class ChromeShapeModelTest {
         assertNull(bottomCard.hole);
         assertTrue(topCard.holes.isEmpty());
         assertBox(topCard.box, 0, 0, 400, 40);
-        assertBox(bottomCard.box, 0, 460, 400, 800);
+        assertBox(bottomCard.box, 0, 510, 400, 800);
         assertEquals(java.util.Collections.singletonList(PieceId.STATUS), topCard.members);
-        assertEquals(4, bottomCard.members.size());
+        assertEquals(3, bottomCard.members.size());
         assertEquals(topCard.id, status.groupId);
-        for (Piece piece : new Piece[] {keyboard, keys, az, apps})
+        for (Piece piece : new Piece[] {keyboard, az, apps})
             assertEquals(bottomCard.id, piece.groupId);
         assertNotEquals(topCard.id, bottomCard.id);
 
@@ -197,7 +188,6 @@ public class ChromeShapeModelTest {
         assertCorners(status, 0, 0, 12, 12);
         assertCorners(apps, 12, 12, 0, 0);
         assertCorners(az, 0, 0, 0, 0);
-        assertCorners(keys, 0, 0, 0, 0);
         assertCorners(keyboard, 0, 0, 0, 0);
 
         // The screen's edges are plain; each card's inner edge carries the rim.
@@ -217,7 +207,7 @@ public class ChromeShapeModelTest {
         // The pane is a rounded insert: its own rounded edge carries the rim.
         assertTrue(shape.opening().ownsRim);
         assertTrue(shape.panes().get(0).drawsRim);
-        assertBox(shape.panes().get(0).box, 8, 48, 392, 452);
+        assertBox(shape.panes().get(0).box, 8, 48, 392, 502);
         assertEquals(CORNERS, shape.panes().get(0).corners.topLeft, D);
         assertEquals(CORNERS, shape.panes().get(0).corners.bottomLeft, D);
         for (Edge edge : Edge.values()) assertEquals(EdgeKind.RIM, shape.opening().kind(edge));
@@ -242,7 +232,7 @@ public class ChromeShapeModelTest {
     @Test
     public void onlyTheEdgeThatHasBarsGetsACard() {
         // Bottom edge empty: only the top card.
-        ChromeShape topOnly = shape(layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE, GONE,
+        ChromeShape topOnly = shape(layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE,
             KeyboardForm.DOCKED, false), LayoutStyle.DOCKED);
         assertEquals(1, topOnly.cards().size());
         assertBox(topOnly.cards().get(0).box, 0, 0, 400, 40);
@@ -250,8 +240,7 @@ public class ChromeShapeModelTest {
         assertBox(topOnly.opening().box, 8, 48, 392, 792);
 
         // Top edge empty: only the bottom card, rounded at its top, the insert above it.
-        ChromeShape bottomOnly = shape(layout(GONE, Slot.on(Edge.BOTTOM, Element.APPS), GONE,
-            GONE, KeyboardForm.DOCKED, false), LayoutStyle.DOCKED);
+        ChromeShape bottomOnly = shape(layout(GONE, Slot.on(Edge.BOTTOM, Element.APPS), GONE, KeyboardForm.DOCKED, false), LayoutStyle.DOCKED);
         assertEquals(1, bottomOnly.cards().size());
         assertBox(bottomOnly.cards().get(0).box, 0, 740, 400, 800);
         assertCorners(piece(bottomOnly, PieceId.APPS), 12, 12, 0, 0);
@@ -260,8 +249,7 @@ public class ChromeShapeModelTest {
 
     private static PlaceLayout sideBars() {
         return layout(Slot.on(Edge.TOP, Element.STATUS), Slot.on(Edge.LEFT, Element.APPS),
-            Slot.on(Edge.RIGHT, Element.AZ), Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS),
-            KeyboardForm.DOCKED, true);
+            Slot.on(Edge.RIGHT, Element.AZ), KeyboardForm.DOCKED, true);
     }
 
     @Test
@@ -273,7 +261,7 @@ public class ChromeShapeModelTest {
         assertFalse(frame.edge);
         assertBox(frame.box, 0, 0, 400, 800);
         assertTrue(frame.corners.isSquare());
-        assertBox(frame.hole, 78, 48, 368, 542);
+        assertBox(frame.hole, 78, 48, 368, 592);
         for (Piece piece : shape.pieces()) {
             assertEquals(frame.id, piece.groupId);
             assertTrue(piece.toString(), piece.corners.isSquare());
@@ -285,31 +273,31 @@ public class ChromeShapeModelTest {
     public void theInsertIsTheAreaBetweenTheBarsInsetByMarginWithAndWithoutSideBars() {
         PlaceLayout sides = layout(Slot.on(Edge.TOP, Element.STATUS),
             Slot.on(Edge.LEFT, Element.APPS), Slot.on(Edge.RIGHT, Element.AZ),
-            Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS), KeyboardForm.DOCKED, true);
+            KeyboardForm.DOCKED, true);
         ChromeShape with = shape(sides, LayoutStyle.DOCKED);
-        // Bars: top 0-40, bottom 550-600 (keyboard under it), left 0-70, right 376-400.
-        assertBox(with.opening().box, 78, 48, 368, 542);
-        assertBox(with.cards().get(0).hole, 78, 48, 368, 542);
+        // Bars: top 0-40, the keyboard 600-800, left 0-70, right 376-400.
+        assertBox(with.opening().box, 78, 48, 368, 592);
+        assertBox(with.cards().get(0).hole, 78, 48, 368, 592);
         assertEquals(CORNERS, with.opening().corners.topLeft, D);
         assertEquals(CORNERS, with.panes().get(0).corners.bottomRight, D);
-        assertBox(with.panes().get(0).box, 78, 48, 368, 542);
+        assertBox(with.panes().get(0).box, 78, 48, 368, 592);
         // The side bars' edges facing the gutter are plain; so are the bars' joins.
         assertEquals(EdgeKind.GUTTER, piece(with, PieceId.APPS).kind(Edge.RIGHT));
         assertFalse(piece(with, PieceId.APPS).drawsRim(Edge.RIGHT));
         assertEquals(EdgeKind.GUTTER, piece(with, PieceId.AZ).kind(Edge.LEFT));
 
-        PlaceLayout bars = layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE,
-            Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS), KeyboardForm.DOCKED, false);
+        PlaceLayout bars = layout(Slot.on(Edge.TOP, Element.STATUS), GONE,
+            Slot.on(Edge.BOTTOM, Element.AZ), KeyboardForm.DOCKED, false);
         ChromeShape without = shape(bars, LayoutStyle.DOCKED);
         // Without side bars the gutter is also Margin from the screen's own left and right edge.
-        assertBox(without.opening().box, 8, 48, 392, 742);
+        assertBox(without.opening().box, 8, 48, 392, 762);
         assertEquals(CORNERS, without.opening().corners.topLeft, D);
         assertEquals(CORNERS, without.panes().get(0).corners.topLeft, D);
 
         // The gutter follows Margin; Margin 0 leaves the insert filling the opening.
         ChromeShape flush = ChromeShapeModel.shape(input(bars, LayoutStyle.DOCKED).margin(0f)
             .build());
-        assertBox(flush.opening().box, 0, 40, 400, 750);
+        assertBox(flush.opening().box, 0, 40, 400, 770);
         assertEquals(CORNERS, flush.opening().corners.topLeft, D);
     }
 
@@ -368,19 +356,18 @@ public class ChromeShapeModelTest {
     public void dockedSideBarsStandBetweenTheTopAndBottomBars() {
         PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
             Slot.on(Edge.LEFT, Element.APPS), Slot.on(Edge.RIGHT, Element.AZ),
-            Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS), KeyboardForm.DOCKED, true);
+            KeyboardForm.DOCKED, true);
         ChromeShape shape = shape(layout, LayoutStyle.DOCKED);
 
         Piece status = piece(shape, PieceId.STATUS);
         Piece apps = piece(shape, PieceId.APPS);
         Piece az = piece(shape, PieceId.AZ);
-        Piece keys = piece(shape, PieceId.EXTRA_KEYS);
 
         assertBox(status.box, 0, 0, 400, 40);
-        assertBox(keys.box, 0, 550, 400, 600);
-        assertBox(apps.box, 0, 40, 70, 550);
-        assertBox(az.box, 376, 40, 400, 550);
-        assertBox(shape.opening().box, 78, 48, 368, 542);
+        assertBox(piece(shape, PieceId.KEYBOARD).box, 0, 600, 400, 800);
+        assertBox(apps.box, 0, 40, 70, 600);
+        assertBox(az.box, 376, 40, 400, 600);
+        assertBox(shape.opening().box, 78, 48, 368, 592);
 
         // The side bars touch the bars above and below: no corner of theirs is a screen corner.
         assertCorners(apps, 0, 0, 0, 0);
@@ -411,7 +398,7 @@ public class ChromeShapeModelTest {
     @Test
     public void anAppsRowOnTheTopEdgeBesideTheStatusBar() {
         PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.TOP, Element.APPS), GONE, GONE, KeyboardForm.DOCKED, false);
+            Slot.on(Edge.TOP, Element.APPS), GONE, KeyboardForm.DOCKED, false);
 
         ChromeShape floating = shape(layout, LayoutStyle.FLOATING);
         Piece status = piece(floating, PieceId.STATUS);
@@ -439,7 +426,7 @@ public class ChromeShapeModelTest {
     @Test
     public void neighbouringRowsOnTheTopEdgeShareACardAndTheStatusBarKeepsItsOwn() {
         PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.TOP, Element.APPS), Slot.on(Edge.TOP, Element.AZ), GONE,
+            Slot.on(Edge.TOP, Element.APPS), Slot.on(Edge.TOP, Element.AZ),
             KeyboardForm.DOCKED, false);
         ChromeShape shape = shape(layout, LayoutStyle.FLOATING);
 
@@ -456,7 +443,7 @@ public class ChromeShapeModelTest {
 
     @Test
     public void aLoneAzOnASideEdgeIsItsOwnFloatingCard() {
-        PlaceLayout layout = layout(GONE, GONE, Slot.on(Edge.LEFT, Element.AZ), GONE,
+        PlaceLayout layout = layout(GONE, GONE, Slot.on(Edge.LEFT, Element.AZ),
             KeyboardForm.DOCKED, false);
         ChromeShape shape = shape(layout, LayoutStyle.FLOATING);
 
@@ -582,56 +569,56 @@ public class ChromeShapeModelTest {
 
     @Test
     public void aHiddenKeyboardTakesNoBandAndTheRowsAroundItReadAsOneStack() {
-        PlaceLayout layout = layout(GONE, Slot.on(Edge.BOTTOM, Element.APPS), GONE,
+        PlaceLayout layout = layout(GONE, Slot.on(Edge.BOTTOM, Element.APPS),
             new Slot(false, Edge.BOTTOM, 0, true), KeyboardForm.DOCKED, false);
 
         ChromeShape docked = shape(layout, LayoutStyle.DOCKED);
         assertNull(docked.piece(PieceId.KEYBOARD));
-        Piece keys = piece(docked, PieceId.EXTRA_KEYS);
+        Piece az = piece(docked, PieceId.AZ);
         Piece apps = piece(docked, PieceId.APPS);
-        assertBox(keys.box, 0, 750, 400, 800);
-        assertBox(apps.box, 0, 690, 400, 750);
-        assertEquals(EdgeKind.JOIN, keys.kind(Edge.TOP));
+        assertBox(az.box, 0, 770, 400, 800);
+        assertBox(apps.box, 0, 710, 400, 770);
+        assertEquals(EdgeKind.JOIN, az.kind(Edge.TOP));
         assertEquals(EdgeKind.JOIN, apps.kind(Edge.BOTTOM));
-        assertBox(docked.opening().box, 8, 8, 392, 682);
+        assertBox(docked.opening().box, 8, 8, 392, 702);
 
         // Nothing stands between the two groups, so they are neighbours and share a card.
         ChromeShape floating = shape(layout, LayoutStyle.FLOATING);
-        assertEquals(piece(floating, PieceId.EXTRA_KEYS).groupId,
+        assertEquals(piece(floating, PieceId.AZ).groupId,
             piece(floating, PieceId.APPS).groupId);
         assertEquals(1, floating.cards().size());
     }
 
     @Test
     public void rowsUnderTheKeyboardJoinFlushUnderDockedAndFormACardUnderFloating() {
-        PlaceLayout layout = layout(GONE, Slot.on(Edge.BOTTOM, Element.APPS), GONE,
+        PlaceLayout layout = layout(GONE, Slot.on(Edge.BOTTOM, Element.APPS),
             new Slot(false, Edge.BOTTOM, 0, true), KeyboardForm.DOCKED, true);
 
         ChromeShape docked = shape(layout, LayoutStyle.DOCKED);
-        Piece keys = piece(docked, PieceId.EXTRA_KEYS);
+        Piece az = piece(docked, PieceId.AZ);
         Piece keyboard = piece(docked, PieceId.KEYBOARD);
         Piece apps = piece(docked, PieceId.APPS);
-        assertBox(keys.box, 0, 750, 400, 800);
-        assertBox(keyboard.box, 0, 550, 400, 750);
-        assertBox(apps.box, 0, 490, 400, 550);
-        assertEquals(EdgeKind.JOIN, keys.kind(Edge.TOP));
+        assertBox(az.box, 0, 770, 400, 800);
+        assertBox(keyboard.box, 0, 570, 400, 770);
+        assertBox(apps.box, 0, 510, 400, 570);
+        assertEquals(EdgeKind.JOIN, az.kind(Edge.TOP));
         assertEquals(EdgeKind.JOIN, keyboard.kind(Edge.TOP));
         assertEquals(EdgeKind.JOIN, keyboard.kind(Edge.BOTTOM));
-        assertCorners(keys, 0, 0, 0, 0);
+        assertCorners(az, 0, 0, 0, 0);
         assertCorners(keyboard, 0, 0, 0, 0);
         assertCorners(apps, 12, 12, 0, 0);
         assertEquals(1, docked.cards().size());
 
         ChromeShape floating = shape(layout, LayoutStyle.FLOATING);
-        keys = piece(floating, PieceId.EXTRA_KEYS);
+        az = piece(floating, PieceId.AZ);
         keyboard = piece(floating, PieceId.KEYBOARD);
         apps = piece(floating, PieceId.APPS);
-        assertBox(keys.box, 8, 742, 392, 792);
-        assertBox(keyboard.box, 8, 534, 392, 734);
-        assertBox(apps.box, 8, 466, 392, 526);
-        assertCorners(keys, 12, 12, 12, 12);
+        assertBox(az.box, 8, 762, 392, 792);
+        assertBox(keyboard.box, 8, 554, 392, 754);
+        assertBox(apps.box, 8, 486, 392, 546);
+        assertCorners(az, 12, 12, 12, 12);
         assertEquals(3, floating.cards().size());
-        assertNotEquals(keys.groupId, keyboard.groupId);
+        assertNotEquals(az.groupId, keyboard.groupId);
         assertNotEquals(keyboard.groupId, apps.groupId);
     }
 
@@ -639,7 +626,7 @@ public class ChromeShapeModelTest {
 
     @Test
     public void aTwoPaneSplitIsTwoInsertsWithAGutterBetweenUnderDocked() {
-        PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE, GONE,
+        PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE,
             KeyboardForm.DOCKED, false);
         ChromeShape shape = ChromeShapeModel.shape(input(layout, LayoutStyle.DOCKED)
             .paneGap(8f).panes(2, SplitAxis.SIDE_BY_SIDE).build());
@@ -666,7 +653,7 @@ public class ChromeShapeModelTest {
             .paneGap(8f).panes(2, SplitAxis.SIDE_BY_SIDE).build());
         ChromeShape.Card frame = joined.cards().get(0);
         assertEquals(2, frame.holes.size());
-        assertBox(frame.hole, 78, 48, 368, 542);
+        assertBox(frame.hole, 78, 48, 368, 592);
         assertEquals(joined.panes().get(0).box, frame.holes.get(0));
         assertEquals(joined.panes().get(1).box, frame.holes.get(1));
 
@@ -679,7 +666,7 @@ public class ChromeShapeModelTest {
 
     @Test
     public void aTwoPaneSplitIsTwoCardsWithTheGapBetweenUnderFloating() {
-        PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE, GONE,
+        PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS), GONE, GONE,
             KeyboardForm.DOCKED, false);
         ChromeShape shape = ChromeShapeModel.shape(input(layout, LayoutStyle.FLOATING)
             .paneGap(8f).panes(2, SplitAxis.SIDE_BY_SIDE).build());
@@ -742,7 +729,7 @@ public class ChromeShapeModelTest {
     @Test
     public void theShapeAnElementWouldHaveIfDroppedOnAnEdge() {
         PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.BOTTOM, Element.APPS), Slot.hiddenFrom(Edge.TOP, 1), GONE,
+            Slot.on(Edge.BOTTOM, Element.APPS), Slot.hiddenFrom(Edge.TOP, 1),
             KeyboardForm.DOCKED, false);
 
         // The hidden A-Z dropped under the status bar: its own card under Floating...
@@ -766,7 +753,7 @@ public class ChromeShapeModelTest {
     @Test
     public void aDropNextToARowSharesItsCardUnderFloatingAndTakesTheCardsInnerCornersUnderDocked() {
         PlaceLayout layout = layout(Slot.on(Edge.TOP, Element.STATUS),
-            Slot.on(Edge.BOTTOM, Element.APPS), Slot.hiddenFrom(Edge.TOP, 1), GONE,
+            Slot.on(Edge.BOTTOM, Element.APPS), Slot.hiddenFrom(Edge.TOP, 1),
             KeyboardForm.DOCKED, false);
 
         // The A-Z dropped beside the apps row, farther in: the row below it keeps the corners.
@@ -802,7 +789,7 @@ public class ChromeShapeModelTest {
         PlaceLayout layout = bottomStack();
         for (LayoutStyle style : LayoutStyle.values()) {
             ChromeShape shape = shape(layout, style);
-            assertEquals(5, shape.pieces().size());
+            assertEquals(4, shape.pieces().size());
             for (Piece piece : shape.pieces()) {
                 assertTrue(piece.toString(), piece.box.left >= 0 && piece.box.top >= 0
                     && piece.box.right <= W && piece.box.bottom <= H);
@@ -813,33 +800,33 @@ public class ChromeShapeModelTest {
 
     // ---------------------------------------------------------------- a lone band
 
-    /** The extra keys alone on the bottom edge, over or under the keyboard. */
-    private static PlaceLayout loneKeys(boolean underKeyboard, boolean keyboardShown) {
-        return layout(GONE, GONE, GONE, new Slot(false, Edge.BOTTOM, 0, underKeyboard),
+    /** The A-Z index alone on the bottom edge, over or under the keyboard. */
+    private static PlaceLayout loneLetters(boolean underKeyboard, boolean keyboardShown) {
+        return layout(GONE, GONE, new Slot(false, Edge.BOTTOM, 0, underKeyboard),
             KeyboardForm.DOCKED, keyboardShown);
     }
 
     @Test
-    public void floatingLoneExtraKeysAreAWholeCardWithTheKeyboardDown() {
+    public void floatingLoneLettersAreAWholeCardWithTheKeyboardDown() {
         for (boolean under : new boolean[] {false, true}) {
-            ChromeShape shape = shape(loneKeys(under, false), LayoutStyle.FLOATING);
-            Piece keys = piece(shape, PieceId.EXTRA_KEYS);
+            ChromeShape shape = shape(loneLetters(under, false), LayoutStyle.FLOATING);
+            Piece az = piece(shape, PieceId.AZ);
             for (Edge edge : new Edge[] {Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT}) {
-                assertEquals("under=" + under + " " + edge, EdgeKind.RIM, keys.kind(edge));
-                assertTrue("under=" + under + " " + edge, keys.drawsRim(edge));
+                assertEquals("under=" + under + " " + edge, EdgeKind.RIM, az.kind(edge));
+                assertTrue("under=" + under + " " + edge, az.drawsRim(edge));
             }
-            assertCorners(keys, CORNERS, CORNERS, CORNERS, CORNERS);
+            assertCorners(az, CORNERS, CORNERS, CORNERS, CORNERS);
         }
     }
 
     @Test
-    public void floatingLoneExtraKeysUnderTheRaisedKeyboardAreTheirOwnCard() {
-        ChromeShape shape = shape(loneKeys(true, true), LayoutStyle.FLOATING);
-        Piece keys = piece(shape, PieceId.EXTRA_KEYS);
+    public void floatingLoneLettersUnderTheRaisedKeyboardAreTheirOwnCard() {
+        ChromeShape shape = shape(loneLetters(true, true), LayoutStyle.FLOATING);
+        Piece az = piece(shape, PieceId.AZ);
         Piece keyboard = piece(shape, PieceId.KEYBOARD);
-        assertNotEquals(keyboard.groupId, keys.groupId);
-        assertTrue(keys.box.top >= keyboard.box.bottom);
+        assertNotEquals(keyboard.groupId, az.groupId);
+        assertTrue(az.box.top >= keyboard.box.bottom);
         for (Edge edge : new Edge[] {Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT})
-            assertTrue(edge.toString(), keys.drawsRim(edge));
+            assertTrue(edge.toString(), az.drawsRim(edge));
     }
 }

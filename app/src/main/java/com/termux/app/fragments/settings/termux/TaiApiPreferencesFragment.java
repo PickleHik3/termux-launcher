@@ -292,7 +292,7 @@ public class TaiApiPreferencesFragment extends MaterialPreferenceFragment {
     private void copyToClipboard(Context context, String text, int toastResId) {
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null) return;
-        clipboard.setPrimaryClip(ClipData.newPlainText("Termux Launcher", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("Trmx Launcher", text));
         AppNotice.show(context, toastResId, false);
     }
 

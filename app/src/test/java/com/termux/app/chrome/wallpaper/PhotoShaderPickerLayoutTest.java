@@ -76,8 +76,11 @@ public class PhotoShaderPickerLayoutTest {
         assertEquals(a.getTop(), b.getTop());
     }
 
+    private final java.util.List<SceneGallery.Entry> mGot = new java.util.ArrayList<>();
+
     private ShaderListPage shaderPage() {
         return new ShaderListPage(mThemed, new ShaderListPage.Listener() {
+            @Override public void onGetScene(@NonNull SceneGallery.Entry entry) { mGot.add(entry); }
             @Override public void onPick(@NonNull String id) {}
             @Override public void onPickExample(@NonNull String slug) {}
             @Override public void onOpen(@NonNull String id) {}
@@ -123,6 +126,51 @@ public class PhotoShaderPickerLayoutTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void theGalleryEndsTheRow_aTileGetsItsScene_andOfflineIsOneLine() {
+        ShaderListPage page = shaderPage();
+        layOutPage(page.root(), 360, 228);
+        page.showForTest(java.util.Collections.singletonList("Waves"), com.termux.app.chrome.scene.WallpaperMotion.photo());
+        SceneGallery.Entry fog = new SceneGallery.Entry("fog", "Harbour Fog", "", null,
+            "https://picklehik3.github.io/scenes/fog/fog.tlscene", "ab");
+        page.galleryForTest(java.util.Collections.singletonList(fog), false);
+        layOutPage(page.root(), 360, 228);
+        assertEquals("the saved shader and the gallery's scene", 2, page.tileCount());
+        View tile = page.tile(1);
+        assertEquals("Harbour Fog, from the gallery", tile.getContentDescription().toString());
+        assertTrue("the gallery tile fits the card like the others",
+            page.scrollContent().getTop() + ((View) page.rowScroll()).getTop() + tile.getBottom()
+                <= page.root().getHeight());
+        tile.performClick();
+        assertEquals(java.util.Collections.singletonList(fog), mGot);
+        assertTrue(rowTexts(page).contains("Gallery"));
+
+        page.galleryForTest(null, true);
+        assertEquals("offline: no gallery tiles", 1, page.tileCount());
+        assertTrue(rowTexts(page).contains("The gallery can't be reached right now"));
+
+        page.galleryForTest(java.util.Collections.emptyList(), false);
+        assertFalse("a gallery with nothing to add shows no heading", rowTexts(page).contains("Gallery"));
+
+        java.util.List<SceneGallery.Entry> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            many.add(new SceneGallery.Entry("s" + i, "Scene " + i, "", null, "https://picklehik3.github.io/scenes/x", "ab"));
+        }
+        page.galleryForTest(many, false);
+        assertEquals("each tile holds a poster: the row stops at its cap",
+            1 + ShaderListPage.MAX_GALLERY_TILES, page.tileCount());
+    }
+
+    private static java.util.List<String> rowTexts(ShaderListPage page) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        android.view.ViewGroup row = (android.view.ViewGroup) ((android.view.ViewGroup) page.rowScroll()).getChildAt(0);
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (v instanceof android.widget.TextView) out.add(((android.widget.TextView) v).getText().toString());
+        }
+        return out;
     }
 
     private static final java.util.List<String> MANY = java.util.Arrays.asList(
@@ -351,6 +399,61 @@ public class PhotoShaderPickerLayoutTest {
         assertTrue(copy < also && also < heading && heading < code && code < paste);
         assertTrue(paste < errors && errors < heavy);
         assertEquals(content.getChildCount() - 1, heavy);
+    }
+
+    @Test
+    public void keepMovingShowsTheSavedChoiceAndGoesWhileTheRateIsStill() {
+        ShaderEditorPage page = editor();
+        View row = page.root().findViewById(R.id.shader_keep_moving_row);
+        com.google.android.material.materialswitch.MaterialSwitch toggle =
+            page.root().findViewById(R.id.shader_keep_moving_switch);
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Sea", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, true), "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }", false, false, null, true);
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertTrue(toggle.isChecked());
+        page.root().findViewById(R.id.shader_knob_rate).findViewById(R.id.segmented_pill_default).performClick();
+        assertEquals("nothing moves at Still", View.GONE, row.getVisibility());
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Sea", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, false), "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }", false, false, null, true);
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertFalse(toggle.isChecked());
+    }
+
+    @Test
+    public void knobRowsShowOnlyWhatTheShaderReadsWithTheSavedValues() {
+        ShaderEditorPage page = editor();
+        View speed = page.root().findViewById(R.id.shader_knob_speed);
+        View intensity = page.root().findViewById(R.id.shader_knob_intensity);
+        View colors = page.root().findViewById(R.id.shader_knob_colors);
+        View own = page.root().findViewById(R.id.shader_knob_param0);
+        View second = page.root().findViewById(R.id.shader_knob_param1);
+        com.termux.app.chrome.scene.ShaderKnobs knobs = com.termux.app.chrome.scene.ShaderKnobs.DEFAULT
+            .withSpeed(1.5f).withParam("uStorm", 1.2f);
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Storm", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, false, knobs), "uniform float uStorm; // @param \"Lightning\" 0 1.5 0.75\n"
+            + "void mainImage(out vec4 c, in vec2 p) { c = vec4(uStorm * tlIntensity * sin(iTime)); }",
+            false, false, null, true);
+        assertEquals(View.VISIBLE, speed.getVisibility());
+        assertEquals("1.5×", ((TextView) speed.findViewById(R.id.seekbar_value)).getText().toString());
+        assertEquals(View.VISIBLE, intensity.getVisibility());
+        assertEquals("the text names no colour", View.GONE, colors.getVisibility());
+        assertEquals(View.VISIBLE, own.getVisibility());
+        assertEquals("Lightning", ((TextView) own.findViewById(android.R.id.title)).getText().toString());
+        assertEquals("1.2", ((TextView) own.findViewById(R.id.seekbar_value)).getText().toString());
+        assertEquals(View.GONE, second.getVisibility());
+
+        page.root().findViewById(R.id.shader_knob_rate).findViewById(R.id.segmented_pill_default).performClick();
+        assertEquals("the clock does not move at Still", View.GONE, speed.getVisibility());
+
+        page.show("saved", new com.termux.app.chrome.scene.ShaderStore.Meta("Plain", com.termux.app.chrome.scene.ShaderSafety.Quality.HALF, 30,
+            null, null, false), "void mainImage(out vec4 c, in vec2 p) { c = vec4(tlColor0, 1.0); }",
+            false, false, null, true);
+        assertEquals("no clock read", View.GONE, speed.getVisibility());
+        assertEquals(View.GONE, intensity.getVisibility());
+        assertEquals(View.VISIBLE, colors.getVisibility());
+        assertEquals(mThemed.getString(R.string.shader_colors_look),
+            ((TextView) colors.findViewById(R.id.shader_colors_summary)).getText().toString());
+        assertEquals(View.GONE, own.getVisibility());
     }
 
     @Test

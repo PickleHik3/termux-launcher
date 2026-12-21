@@ -401,7 +401,7 @@ public class KeyboardGeometryChoreographerTest {
     @NonNull
     private ChromeSpec spec(boolean keyboardShown) {
         return new ChromeSpec(true, keyboardShown, keyboardShown ? 420 : 0, mSurface.blurEnabled,
-            true, false, true, 1f, 20);
+            true, false, 1f, 20);
     }
 
     /** A view whose measured height the test owns, so the memo can be observed. */

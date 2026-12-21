@@ -23,11 +23,14 @@ _Avoid_: send, key-down
 What the user sees, and what the switch is called, in the Wallpaper card of **edit mode** (ADR 0052):
 the wallpaper made into a **Layered photo**. The switch works on any managed photo, because the
 launcher keeps the original of the current one. Once made, the card holds every control on itself:
-Fine tune (Less, a slider and More, the finger that chooses by tapping, Undo last tap and the reset
-arrow), Clock (its door opens the clock's look), Tilt with its strength, and Set lock screen.
-Taps on the live picture choose the **subject mask** only while Fine tune's finger is lit. The
-clock is moved by dragging it anywhere, and sized by its corner bracket or a pinch. Changes preview
-on the live screen and are set on Done, one Undo step each.
+Choose what is in front (a door), Behind the subject (its door opens the **widget behind the
+subject**, or the Add sheet with none), Tilt with its strength,
+and Lock screen. The make puts only the main subject in front. **Choose front**, opened by the door,
+stands alone on the card: it dims what stands behind, taps on the live picture choose the
+**subject mask**, and it holds Undo, Start over and Done. The widget is moved by dragging it
+anywhere, and sized by its corner bracket or a pinch. The widget, Tilt and Lock screen are one
+launcher-wide **Depth look**, carried to every photo; only the front belongs to a photo. Changes
+preview on the live screen and are set on Done, one Undo step each.
 _Avoid_: Layered photo (in anything a user reads), depth wallpaper, 3D wallpaper
 
 **Desktop**:
@@ -71,10 +74,27 @@ _Avoid_: crop, safe area, focus area
 
 **Layered photo**:
 The name in code (`LayeredMaker`, `LayeredPhotoWallpaper`) and the old name of **Depth effects**: a
-**managed wallpaper** made from one photo and held as a background, an optional **wallpaper
-clock** and the subject in front. It is made on purpose, from the Depth effects switch (ADR 0052,
+**managed wallpaper** made from one photo and held as a background, an optional **widget
+behind the subject** and the subject in front. It is made on purpose, from the Depth effects switch (ADR 0052,
 which replaced the Layered button of the wallpaper picker; ADR 0044, spec #464).
 _Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
+
+**Keep moving**:
+The switch on a shader wallpaper's page that makes it draw at its rate all the time instead of
+resting between **wakes** (ADR 0066). Off by default; described as a battery cost. Video and GIF
+wallpapers keep playing regardless.
+_Avoid_: ambient mode, always on
+
+**Scene package**:
+A shader wallpaper as one `.tlscene` file: its source, its settings and knobs, its credit and
+licence, and a poster. The shader page imports one as a saved shader of the user's own, and the
+editor exports one (ADR 0066). The bundled scenes use the same layout.
+_Avoid_: shader pack, theme
+
+**Scene gallery**:
+The hosted collection of scene packages: a website with a clip of each and a Get link, and a row on
+the shader page that browses the same scenes (ADR 0066).
+_Avoid_: store, marketplace, tlstore
 
 **Lent buffer**:
 A hardware buffer the Linux windows host allocates and lends to a **Linux app**, which draws its frames
@@ -127,7 +147,7 @@ pages slide. Always on; it adds to **parallax** and stops when the pages stop.
 _Avoid_: layer parallax, depth parallax
 
 **Subject mask**:
-The part of a **Layered photo** that stands in front of the **wallpaper clock**: found by the
+The part of a **Layered photo** that stands in front of the **widget behind the subject**: found by the
 phone, then added to or taken from by the user's taps, or on a smaller phone the near part of the
 picture. One mask per photo, however it was arrived at.
 _Avoid_: cut-out, foreground, segmentation
@@ -167,21 +187,31 @@ card and both Match rows; the home press lands on the terminal. Whether the app 
 home app is a separate choice.
 _Avoid_: usage mode, launcher mode, terminal alone
 
-**Wallpaper clock**:
-The clock drawn inside a **Layered photo**, between its background and its subject. It is part of
-the wallpaper on every page, centred when the **Home page** is in front, and moves with the
-wallpaper. It is not a widget. Outside edit mode it takes no touches; in **edit mode** it is a
-**thing**: a tap selects it, a drag sets its height, and its **card** holds Face, Size, Colour and
-Date under the time (ADR 0052).
-_Avoid_: depth clock, lock clock, clock widget (that is the built-in widget on a Home page)
+**Wake** (a shader wallpaper):
+What brings a resting shader wallpaper to life for about 4 s, after which its clock eases to a stop
+and it freezes where it stopped (ADR 0066). It wakes where the launcher is already drawing: the
+screen coming on, unlocking, sliding pages or the stack, switching windows, any touch on Home, a
+touch on the Dock, and a long press anywhere. At **rest** it draws nothing and the glass holds the
+matching picture.
+_Avoid_: trigger, play, animate (for the state)
 
 **Wallpaper tilt**:
 A **Layered photo**'s layers moving as the phone is tilted, on Home pages only: the background,
-the clock and the subject as one rig, the same way, the nearest most, following the phone on a
+the widget behind the subject and the subject as one rig, the same way, the nearest most, following the phone on a
 damped spring (`LayeredTiltMotion`). Off unless the user switches it on; its strength scales the
 whole rig. The Depth card calls it **Tilt** (the developer's name, 2026-12-14; briefly Parallax, renamed so it
 does not share a name with the Wallpaper card's Parallax, the page slide).
 _Avoid_: gyro parallax, 3D parallax, Parallax (the Wallpaper card's slide), Move with the phone (the old label)
+
+**Widget behind the subject**:
+The one widget a **Layered photo** stands between its background and its subject: one of the
+launcher's own (always **Bare**) or an app's, on a host of its own (ADR 0064, which retired the
+wallpaper clock). It is a picture of the widget, part of the wallpaper on every page, placed in the
+**home view**, and it moves with the wallpaper. Outside edit mode it takes no touches; in **edit
+mode** it is a **thing** under Depth effects: a drag moves it, its corner bracket or a pinch sizes
+it, and its **card** holds Widget settings, Replace and Remove. In code `BehindWidget`, stood on
+the `BehindLayer` stage.
+_Avoid_: wallpaper clock (retired), depth widget, depth clock
 
 **Window layer**:
 One of the six named layers of the launcher's window, back to front: ground (wallpaper, live scene, the X11 surface), pages, chrome, sheets, editor and notices. The layer's number is the only Z between layers; inside a layer the order is child order, and elevation only draws shadows. Not an **open layer**, which lives in the sheets window layer.

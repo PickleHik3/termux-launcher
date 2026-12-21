@@ -235,6 +235,38 @@ public final class EditSession {
             return 0;
         }
 
+        /** The dock's app icons' size, in percent of their own: 100 is today's. */
+        default int appIconSize() {
+            return 100;
+        }
+
+        /** Writes {@link #appIconSize} and has the bar follow at once. */
+        default void setAppIconSize(int percent) {}
+
+        /** The largest {@link #appIconSize} the dock's row holds on this screen; 100 while it is not known. */
+        default int largestAppIconSize() {
+            return 100;
+        }
+
+        /** Whether a taller Apps item shows a row of apps a line (true) or one row of bigger icons. */
+        default boolean appRows() {
+            return true;
+        }
+
+        /** Writes {@link #appRows} and has the bar follow at once. */
+        default void setAppRows(boolean rows) {}
+
+        /** {@link #appGap}'s even spread: no set space. */
+        int GAP_AUTO = -1;
+
+        /** The space between the dock's app icons, in dp, or {@link #GAP_AUTO} to spread them evenly. */
+        default int appGap() {
+            return GAP_AUTO;
+        }
+
+        /** Writes {@link #appGap} and has the bar follow at once. */
+        default void setAppGap(int dp) {}
+
         /**
          * Where status stands (#492): {@code StatusPlacement.DOCK}, {@code TOP} or {@code HIDDEN};
          * the host keeps the last place shown for when Hidden is left.
@@ -415,7 +447,7 @@ public final class EditSession {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, HOME_DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
-            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_DETAIL,
+            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_ICON_SIZE, BAR_GAP, BAR_APP_ROWS, BAR_DETAIL,
             BAR_READINGS }
 
         /** Custom's Tint, in percent (#497). */
@@ -480,6 +512,11 @@ public final class EditSession {
         static final Setting BAR_STATUS = new Setting(Kind.BAR_STATUS, null, null);
         /** Apps a page of the dock holds (#501). */
         public static final Setting BAR_APPS = new Setting(Kind.BAR_APPS, null, null);
+        /** The dock's app icons' size, in percent, and the space between them, in dp (-1: spread evenly). */
+        public static final Setting BAR_ICON_SIZE = new Setting(Kind.BAR_ICON_SIZE, null, null);
+        public static final Setting BAR_GAP = new Setting(Kind.BAR_GAP, null, null);
+        /** Rows of apps in a taller Apps item, {@link EditSession#ON} or {@link EditSession#OFF}. */
+        public static final Setting BAR_APP_ROWS = new Setting(Kind.BAR_APP_ROWS, null, null);
         static final Setting BAR_DETAIL = new Setting(Kind.BAR_DETAIL, null, null);
         /** The five reading switches. */
         static final Setting BAR_READINGS = new Setting(Kind.BAR_READINGS, null, null);
@@ -563,7 +600,7 @@ public final class EditSession {
                 || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
                 || kind == Kind.DIM || kind == Kind.HOME_DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
-                || kind == Kind.BAR_APPS;
+                || kind == Kind.BAR_APPS || kind == Kind.BAR_ICON_SIZE || kind == Kind.BAR_GAP;
         }
 
         /** The setting as text, for {@link EditSession#save()}. */
@@ -618,6 +655,9 @@ public final class EditSession {
                     case BAR_TOOLS_LINUX: return BAR_TOOLS_LINUX;
                     case BAR_STATUS: return BAR_STATUS;
                     case BAR_APPS: return BAR_APPS;
+                    case BAR_ICON_SIZE: return BAR_ICON_SIZE;
+                    case BAR_GAP: return BAR_GAP;
+                    case BAR_APP_ROWS: return BAR_APP_ROWS;
                     case BAR_DETAIL: return BAR_DETAIL;
                     case BAR_READINGS: return BAR_READINGS;
                     default: return null;
@@ -927,6 +967,27 @@ public final class EditSession {
         if (!editable(Setting.BAR_APPS)) return;
         reconcile();
         oneStep(Setting.BAR_APPS, value);
+    }
+
+    /** Sets the dock's app icon size, in percent, as one step. */
+    public void setBarIconSize(int percent) {
+        if (!editable(Setting.BAR_ICON_SIZE)) return;
+        reconcile();
+        oneStep(Setting.BAR_ICON_SIZE, percent);
+    }
+
+    /** Shows rows of apps in a taller Apps item, or one row of bigger icons, as one step. */
+    public void setBarAppRows(boolean rows) {
+        if (!editable(Setting.BAR_APP_ROWS)) return;
+        reconcile();
+        oneStep(Setting.BAR_APP_ROWS, rows ? ON : OFF);
+    }
+
+    /** Sets the space between the dock's app icons, in dp ({@link Bar#GAP_AUTO}: spread evenly), as one step. */
+    public void setBarGap(int dp) {
+        if (!editable(Setting.BAR_GAP)) return;
+        reconcile();
+        oneStep(Setting.BAR_GAP, dp);
     }
 
     /** Moves status into the dock, to the top or hides it ({@code StatusPlacement}), as one step. */
@@ -1365,6 +1426,9 @@ public final class EditSession {
             case BAR_TOOLS_TERMINAL:
             case BAR_TOOLS_LINUX:
             case BAR_APPS:
+            case BAR_ICON_SIZE:
+            case BAR_GAP:
+            case BAR_APP_ROWS:
             case BAR_STATUS:
             case BAR_DETAIL:
             case BAR_READINGS: return mBar != null;
@@ -1412,6 +1476,9 @@ public final class EditSession {
             case BAR_TOOLS_LINUX: return mBar == null ? null : mBar.tools(Bar.PLACE_LINUX);
             case BAR_STATUS: return mBar == null ? null : mBar.statusPlace();
             case BAR_APPS: return mBar == null ? null : mBar.appsPerPage();
+            case BAR_ICON_SIZE: return mBar == null ? null : mBar.appIconSize();
+            case BAR_GAP: return mBar == null ? null : mBar.appGap();
+            case BAR_APP_ROWS: return mBar == null ? null : mBar.appRows() ? ON : OFF;
             case BAR_DETAIL: return mBar == null ? null : mBar.readingDetail();
             case BAR_READINGS: return mBar == null ? null : mBar.readings();
             default: return null;
@@ -1465,6 +1532,9 @@ public final class EditSession {
             case BAR_TOOLS_LINUX: if (mBar != null) mBar.setTools(Bar.PLACE_LINUX, (String) value); break;
             case BAR_STATUS: if (mBar != null) mBar.setStatusPlace((String) value); break;
             case BAR_APPS: if (mBar != null) mBar.setAppsPerPage((Integer) value); break;
+            case BAR_ICON_SIZE: if (mBar != null) mBar.setAppIconSize((Integer) value); break;
+            case BAR_GAP: if (mBar != null) mBar.setAppGap((Integer) value); break;
+            case BAR_APP_ROWS: if (mBar != null) mBar.setAppRows(!OFF.equals(value)); break;
             case BAR_DETAIL: if (mBar != null) mBar.setReadingDetail((String) value); break;
             case BAR_READINGS: if (mBar != null) mBar.setReadings((String) value); break;
             default: break;

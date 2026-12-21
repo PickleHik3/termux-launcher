@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 /**
  * Where the Starfield pane look ({@link PaneRetroStyle#STARFIELD}) reads its stars: the layer
- * table it shares with the bundled Starfield wallpaper ({@code assets/shaders/examples/starfield.glsl}),
+ * table it shares with the bundled Starfield wallpaper ({@code assets/shaders/scenes/starfield/image.glsl}),
  * and the map from a point of the pane to the sky. Pure arithmetic; {@link StarfieldEffect} draws
  * the same map in AGSL, built from these numbers.
  *

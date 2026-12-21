@@ -96,7 +96,7 @@ final class BarDragController {
     }
 
     private static final Bar[] BARS = {
-        Bar.STATUS_BAR, Bar.APPS_ROW, Bar.AZ_INDEX, Bar.EXTRA_KEYS, Bar.KEYBOARD,
+        Bar.STATUS_BAR, Bar.APPS_ROW, Bar.AZ_INDEX, Bar.KEYBOARD,
         Bar.PAGE_BAR};
     private static final int CHIP_HEIGHT_DP = 28;
     private static final int LINE_DP = 3;
@@ -537,7 +537,6 @@ final class BarDragController {
             case STATUS_BAR: return R.string.editor_bar_status;
             case APPS_ROW: return R.string.editor_bar_apps;
             case AZ_INDEX: return R.string.editor_bar_az;
-            case EXTRA_KEYS: return R.string.editor_bar_extra_keys;
             case PAGE_BAR: return R.string.editor_bar_page_bar;
             default: return R.string.editor_bar_keyboard;
         }

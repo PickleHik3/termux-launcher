@@ -29,7 +29,7 @@ public class PlaceLayoutPassGateTest {
         assertFalse(gate.redundant(LAYOUT, 3, 0, true, 7L));
         assertFalse(gate.redundant(LAYOUT, 3, 0, false, 8L));
         PlaceLayout other = new PlaceLayout(PlaceLayout.Edge.BOTTOM, PlaceLayout.RowPlacement.BOTTOM,
-            false, PlaceLayout.Edge.BOTTOM, PlaceLayout.RowPlacement.HIDDEN,
+            false, PlaceLayout.Edge.BOTTOM,
             PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
         assertFalse(gate.redundant(other, 3, 0, false, 7L));
     }

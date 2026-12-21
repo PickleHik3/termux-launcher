@@ -91,7 +91,6 @@ class FakeTerminalHost implements TerminalHost {
     final Map<TerminalSession, TerminalView> sessionViews = new LinkedHashMap<>();
     boolean hasToolbar = true;
     boolean terminalViewSelected;
-    int toolbarToggles;
     int flushDockRequests;
     int paneFontSize;
     int paneCompactReturn = FontCompactPolicy.NOT_COMPACT;
@@ -249,18 +248,6 @@ class FakeTerminalHost implements TerminalHost {
         return extraKeyModifiers;
     }
 
-    @Override @Nullable public EditText toolbarTextInput() {
-        return null;
-    }
-
-    @Override public boolean hasTerminalToolbar() {
-        return hasToolbar;
-    }
-
-    @Override public boolean isTerminalViewSelected() {
-        return terminalViewSelected;
-    }
-
     @Override public void setRootViewLoggingEnabled(boolean enabled) {
         record("setRootViewLoggingEnabled");
     }
@@ -270,11 +257,6 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override public void showTerminalModeHint(TerminalModeHintCard.Mode mode) {
         modeHint = mode;
-    }
-
-    @Override public void toggleTerminalToolbar() {
-        record("toggleTerminalToolbar");
-        toolbarToggles++;
     }
 
     @Override public void requestFlushDockGeometryUpdate() {
@@ -745,10 +727,6 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override public void showCommandPalette() {
         record("showCommandPalette");
-    }
-
-    @Override public void showPageSwitcher() {
-        record("showPageSwitcher");
     }
 
     @Override public void showExtraKeysRowEditor() {

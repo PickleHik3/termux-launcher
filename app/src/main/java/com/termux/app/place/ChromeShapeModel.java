@@ -93,8 +93,7 @@ public final class ChromeShapeModel {
 
         @NonNull
         public static Thickness of(float statusRow, float statusColumn, float appsRow,
-                                   float appsColumn, float azRow, float azColumn,
-                                   float extraKeysRow, float extraKeysColumn, float keyboard) {
+                                   float appsColumn, float azRow, float azColumn, float keyboard) {
             Thickness t = new Thickness();
             t.mRow[Element.STATUS.ordinal()] = statusRow;
             t.mColumn[Element.STATUS.ordinal()] = statusColumn;
@@ -102,8 +101,6 @@ public final class ChromeShapeModel {
             t.mColumn[Element.APPS.ordinal()] = appsColumn;
             t.mRow[Element.AZ.ordinal()] = azRow;
             t.mColumn[Element.AZ.ordinal()] = azColumn;
-            t.mRow[Element.EXTRA_KEYS.ordinal()] = extraKeysRow;
-            t.mColumn[Element.EXTRA_KEYS.ordinal()] = extraKeysColumn;
             t.mKeyboard = keyboard;
             return t;
         }

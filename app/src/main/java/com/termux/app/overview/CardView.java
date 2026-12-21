@@ -57,6 +57,7 @@ final class CardView extends android.view.View {
     @NonNull private final int[] mSourceBox = new int[4];
     @NonNull private final Path mPictureClip = new Path();
     private float mPictureCorner;
+    private boolean mPictureFromTop;
     private final int mInk;
     private final int mAccent;
     private final float mPad;
@@ -112,6 +113,14 @@ final class CardView extends android.view.View {
         invalidate();
     }
 
+    /** Keeps the picture's crop to its top ({@code fromTop}: a terminal's), else its centre. */
+    void setPictureFromTop(boolean fromTop) {
+        if (mPictureFromTop == fromTop) return;
+        mPictureFromTop = fromTop;
+        layoutPicture();
+        invalidate();
+    }
+
     /** The corner the picture is clipped to. */
     void setCornerRadius(float radius) {
         mPictureCorner = Math.max(0f, radius);
@@ -130,7 +139,7 @@ final class CardView extends android.view.View {
         mPictureClip.reset();
         if (picture == null || getWidth() <= 0 || getHeight() <= 0) return;
         CardGeometry.pictureSource(picture.getWidth(), picture.getHeight(), getWidth(), getHeight(),
-            mSourceBox);
+            mPictureFromTop, mSourceBox);
         mPictureSource.set(mSourceBox[0], mSourceBox[1], mSourceBox[2], mSourceBox[3]);
         mPictureBounds.set(0f, 0f, getWidth(), getHeight());
         mPictureClip.addRoundRect(mPictureBounds, mPictureCorner, mPictureCorner, Path.Direction.CW);

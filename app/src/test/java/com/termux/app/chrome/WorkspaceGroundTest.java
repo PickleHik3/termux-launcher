@@ -197,6 +197,67 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
     }
 
+    /**
+     * More windows than the GPU clips by itself are erased from the tint's layer, not clipped:
+     * each is still a hole with its round corners, and the gaps between them keep the tint.
+     */
+    @Test
+    public void manyWindowsAreHolesInTheTintToo() {
+        // Six windows, two columns of three, corners 6 px.
+        strip.setStackHoles(into -> {
+            for (int i = 0; i < 6; i++) {
+                int at = i * WorkspaceGround.HOLE_STRIDE;
+                float left = i % 2 == 0 ? 5f : 55f;
+                float top = 5f + (i / 2) * 50f;
+                into[at] = left;
+                into[at + 1] = top;
+                into[at + 2] = left + 40f;
+                into[at + 3] = top + 40f;
+                into[at + 4] = 6f;
+            }
+            return 6;
+        });
+        strip.setStackPosition(1f, false);
+        Bitmap drawn = draw();
+        for (int i = 0; i < 6; i++) {
+            int x = i % 2 == 0 ? 25 : 75;
+            int y = 25 + (i / 2) * 50;
+            assertEquals("window " + i + " shows the wallpaper", 0, alphaAt(drawn, x, y));
+        }
+        assertEquals("the gap between the columns is tinted", 0xCC, alphaAt(drawn, 50, 25));
+        assertEquals("the gap between the rows is tinted", 0xCC, alphaAt(drawn, 25, 50));
+        assertEquals("outside a rounded corner it is tinted", 0xCC, alphaAt(drawn, 55, 55));
+    }
+
+    /**
+     * Part way through a fade a bare window's glass is drawn over the whole cover, so every hole
+     * meets it, chrome cards beside the stack too: past the GPU's own clips they are erased from
+     * its layer, and still none of the glass shows in a window.
+     */
+    @Test
+    public void aFadingBareGlassKeepsOutOfManyHoles() {
+        Attached screen = new Attached();
+        // Two windows in the stack (0..160), three chrome cards below it.
+        screen.strip.setStackHoles(into -> {
+            into[0] = 5f; into[1] = 5f; into[2] = 45f; into[3] = 150f; into[4] = 6f;
+            into[5] = 55f; into[6] = 5f; into[7] = 95f; into[8] = 150f; into[9] = 6f;
+            return 2;
+        });
+        for (int i = 0; i < 3; i++) screen.strip.setChromeCard(screen.add(5 + i * 32, 170, 28, 20), 4f, true);
+        screen.strip.setStackGround(0);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setBareGlassAlpha(128);
+        screen.strip.followHoles();
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("none in the first window", 0, alphaAt(drawn, 25, 80));
+        assertEquals("none in the second", 0, alphaAt(drawn, 75, 80));
+        assertTrue("half of it between them (" + alphaAt(drawn, 50, 80) + ")",
+            Math.abs(alphaAt(drawn, 50, 80) - 128) <= 2);
+    }
+
     @Test
     public void overlappingWindowsAreOneHole() {
         strip.setStackHoles(into -> {
@@ -288,6 +349,66 @@ public class WorkspaceGroundTest {
         Rect under = new Rect((int) barAt[0] + 40, (int) barAt[1] + 5, (int) barAt[0] + 60,
             (int) barAt[1] + 15);
         assertEquals("its ink reads what it shows", ground, screen.strip.chromeGroundUnder(under));
+    }
+
+    /**
+     * The Dock stays while the stack slides: a Workspace leaving for Home whose last strip passes
+     * beneath it shows through it by how far the slide has still to go, not whole (pong
+     * 2026-12-20: the Dock stayed dark through a slide's slow end after the rest of the screen was
+     * Home, then turned bright in one frame).
+     */
+    @Test
+    public void theChromeWearsASlidingWorkspaceByTheShareNotTheStripBeneathIt() {
+        Attached screen = new Attached();
+        // The Dock inside the Workspaces' view, at its foot, where a Workspace's last strip passes.
+        View dock = screen.add(10, 140, 80, 15);
+        screen.strip.setChromeCard(dock, 8f, true);
+        int ground = 0xB0102030;
+        screen.strip.setStackGround(ground);
+        screen.strip.setStackBare(true);
+        // A tenth of the way from Home: the Workspace stands in the view's last 16 px, under the Dock.
+        screen.strip.setStackPosition(0.1f, false);
+        screen.strip.followHoles();
+
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int tenth = Math.round(0.1f * 0xB0);
+        assertTrue("the strip under the Dock lays a tenth of the window's ground ("
+            + alphaAt(drawn, 50, 150) + ")", Math.abs(alphaAt(drawn, 50, 150) - tenth) <= 2);
+        Bitmap stored = Bitmap.createBitmap(80, 15, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 80f, 15f, 255, true);
+        assertTrue("and so does a stored Dock (" + alphaAt(stored, 40, 10) + ")",
+            Math.abs(alphaAt(stored, 40, 10) - tenth) <= 2);
+
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.followHoles();
+        stored = Bitmap.createBitmap(80, 15, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 80f, 15f, 255, true);
+        assertTrue("on the Workspace the whole ground (" + alphaAt(stored, 40, 10) + ")",
+            Math.abs(alphaAt(stored, 40, 10) - 0xB0) <= 1);
+    }
+
+    /**
+     * Cards that overlap (the fold pills under a Floating Dock grown to the palette's height) lay
+     * the window's ground once where they meet, as one card does: each card is drawn by itself.
+     */
+    @Test
+    public void overlappingChromeCardsLayTheGroundOnce() {
+        Attached screen = new Attached();
+        View dock = screen.add(10, 140, 80, 40);
+        View pill = screen.add(20, 150, 30, 10);
+        screen.strip.setChromeCard(dock, 8f, true);
+        screen.strip.setChromeCard(pill, 4f, true);
+        screen.strip.setStackGround(0xB0102030);
+        screen.strip.setStackBare(true);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.followHoles();
+
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertTrue("the Dock lays the ground", alphaAt(drawn, 70, 170) > 0);
+        assertEquals("inside the pill as in the Dock alone", alphaAt(drawn, 70, 170),
+            alphaAt(drawn, 35, 155));
     }
 
     /**

@@ -30,9 +30,7 @@
     <string name="msg_max_terminals_reached">Fermez ceux qui existent déjà avant d\'en créer de nouveaux.</string>
     <string name="action_rename_session_confirm">Définir</string>
     <string name="action_toggle_soft_keyboard">Clavier</string>
-    <string name="msg_enabling_terminal_toolbar">Activer de la barre d\'outils du terminal</string>
     <string name="title_select_url_dialog">Cliquez sur URL pour copier ou appuyez longuement pour ouvrir</string>
-    <string name="msg_disabling_terminal_toolbar">Désactiver la barre d\'outils du terminal</string>
     <string name="action_select_url">Sélectionnez URL</string>
     <string name="title_select_url_none_found">Aucune URL trouvée dans le terminal.</string>
     <string name="action_share_transcript">Partager la transcription</string>
@@ -58,5 +56,4 @@
     <string name="termux_debugging_preferences_summary">Préférences pour le débogage</string>
     <string name="termux_logging_header">Enregistrement</string>
     <string name="termux_log_level_title">Niveau de journalisation</string>
-    <string name="extra_keys_command_hint">Insérer la commande…</string>
 </resources>

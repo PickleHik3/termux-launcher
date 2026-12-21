@@ -117,7 +117,7 @@ public class ShaderEditorLogicTest {
 
     private static ShaderEditorPage.Draft withImages(String tex, String depth) {
         return new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30, tex, null, depth,
-            null, false, false);
+            null, false, false, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
     }
 
     private static final com.termux.app.chrome.scene.ShaderStore.Meta SAVED_IMAGES =
@@ -136,6 +136,33 @@ public class ShaderEditorLogicTest {
         assertTrue(ShaderEditorLogic.canApply(withImages("p.jpg", null), "a", SAVED_IMAGES, true));
         assertTrue(ShaderEditorLogic.canApply(
             withImages("p.jpg", com.termux.app.chrome.scene.ShaderStore.MADE_DEPTH_FILE), "a", SAVED_IMAGES, true));
+    }
+
+    @Test
+    public void flippingKeepMovingIsAnEditApplyCanSave() {
+        ShaderEditorPage.Draft resting = withImages("p.jpg", "d.png");
+        ShaderEditorPage.Draft moving = new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30,
+            "p.jpg", null, "d.png", null, false, false, true, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
+        assertTrue(ShaderEditorLogic.canApply(moving, "a", SAVED_IMAGES, true));
+        assertTrue(ShaderEditorLogic.edited(resting, moving));
+    }
+
+    @Test
+    public void aNameOnlyInACommentShowsNoRow() {
+        ShaderEditorLogic.KnobRows rows = ShaderEditorLogic.knobRows(
+            "// one ring at a time, brighter with tlIntensity\n/* tlColor0 */\nvoid main() { gl_FragColor = vec4(1.0); }", 30);
+        assertFalse(rows.speed);
+        assertFalse(rows.intensity);
+        assertFalse(rows.colors);
+    }
+
+    @Test
+    public void movingAKnobIsAnEditApplyCanSave() {
+        ShaderEditorPage.Draft resting = withImages("p.jpg", "d.png");
+        ShaderEditorPage.Draft faster = new ShaderEditorPage.Draft("id", "Aurora", "a", ShaderSafety.Quality.HALF, 30,
+            "p.jpg", null, "d.png", null, false, false, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT.withSpeed(1.5f));
+        assertTrue(ShaderEditorLogic.canApply(faster, "a", SAVED_IMAGES, true));
+        assertTrue(ShaderEditorLogic.edited(resting, faster));
     }
 
     @Test
@@ -160,7 +187,7 @@ public class ShaderEditorLogicTest {
 
     private static ShaderEditorPage.Draft draft(String src, String name, ShaderSafety.Quality q, int hz,
                                                 String tex, boolean isNew, boolean isExample) {
-        return new ShaderEditorPage.Draft("id", name, src, q, hz, tex, tex, null, null, isNew, isExample);
+        return new ShaderEditorPage.Draft("id", name, src, q, hz, tex, tex, null, null, isNew, isExample, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
     }
 
 

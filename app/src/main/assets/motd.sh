@@ -105,7 +105,7 @@ elif [ "$hour" -lt 18 ]; then greet='Good afternoon'
 else greet='Good evening'
 fi
 
-title='Termux Launcher'
+title='Trmx Launcher'
 # The greeting sits a fixed gap after the title, not against a right edge a resize would move,
 # and only where it fits beside it.
 printf '%s%s%s %s %s%s%s' "$PC" '' "$PB" "$title" "$R$PC" '' "$R"

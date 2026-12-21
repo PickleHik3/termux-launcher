@@ -12,8 +12,8 @@ import com.termux.app.place.PlaceLayout.Edge;
  * <p>{@link EdgeStackPolicy#contentInsets} adds up what stands on each edge and stops there: it is
  * never told how tall the container is, so no arrangement can ever be too tall for the screen it is
  * arranged on. Nor is the keyboard in that stack at all — it stands in the accessory stack, below
- * the dock's rows — which is how a landscape screen ends up with a status bar, a dock, an extra-keys
- * row and a keyboard sharing 600px and a terminal reading four lines. This class is the missing
+ * the dock's rows — which is how a landscape screen ends up with a status bar, a dock, an A–Z
+ * row and a keyboard sharing 600px and a terminal reading a few lines. This class is the missing
  * half: the height is a budget, the canvas has a floor in it, and the bands are granted what is
  * left after that floor is taken out.
  *

@@ -467,7 +467,7 @@ final class CategorySortDialogs {
     private static void copyPrompt(@NonNull Context context,
                                    @NonNull List<LauncherCategorySortPrompt.AppEntry> apps,
                                    boolean toast) {
-        ShareUtils.copyTextToClipboard(context, "Termux Launcher app categories",
+        ShareUtils.copyTextToClipboard(context, "Trmx Launcher app categories",
             LauncherCategorySortPrompt.pasteablePrompt(apps), null);
         if (toast) AppNotice.show(context,
             R.string.settings_app_drawer_category_sort_paste_copied, false);

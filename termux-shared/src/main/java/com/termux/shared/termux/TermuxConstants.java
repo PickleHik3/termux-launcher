@@ -379,7 +379,7 @@ public final class TermuxConstants {
     /**
      * Termux Launcher (this app) display name, for report text only. Not for paths or package logic.
      */
-    public static final String TERMUX_LAUNCHER_APP_DISPLAY_NAME = "Termux Launcher";
+    public static final String TERMUX_LAUNCHER_APP_DISPLAY_NAME = "Trmx Launcher";
 
     /**
      * Termux Launcher GitHub repo url. Reports point here, not at {@link #TERMUX_GITHUB_REPO_URL} (upstream).

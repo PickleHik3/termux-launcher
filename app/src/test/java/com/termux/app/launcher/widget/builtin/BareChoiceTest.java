@@ -158,6 +158,25 @@ public class BareChoiceTest {
         assertTrue(BuiltinWidgetGlass.choseBare(BuiltinWidgetGlass.BARE));
     }
 
+    /**
+     * Behind a depth photo's subject a widget stands on the photo with no page to say so: Bare
+     * still means no card (it wore the solid card there, 2026-12-20 on the office emulator).
+     */
+    @Test
+    public void behindTheSubjectBareIsWornWithoutAPage() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ClockWidgetView clock = new ClockWidgetView(activity, services, dayStyle());
+        clock.setBehindSubject(true);
+        clock.bind(bare());
+        FrameLayout stage = new FrameLayout(activity);
+        stage.addView(clock, new FrameLayout.LayoutParams(400, 200));
+        activity.setContentView(stage);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(clock.isBare());
+        assertTrue(clock.style().bare);
+        assertNull("no card fill", clock.findViewById(android.R.id.background).getBackground());
+    }
+
     @Test
     public void bareIsOffByDefaultAndTheClearLookDoesNotTurnItOn() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

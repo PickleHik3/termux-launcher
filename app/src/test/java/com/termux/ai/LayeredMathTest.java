@@ -201,13 +201,31 @@ public class LayeredMathTest {
 
     @Test
     public void specksAreDroppedButARegionOfTheSizeLimitStays() {
-        byte[] soft = block(20, 20, 80, 80, 255);
+        byte[] soft = new byte[SIZE * SIZE];
         paint(soft, 2, 2, 5, 5, 255);
         paint(soft, 90, 2, 96, 8, 255);
         byte[] hard = LayeredMath.harden(soft, SIZE, SIZE);
         assertEquals(0, at(hard, 3, 3));
         assertEquals(255, at(hard, 92, 4));
-        assertEquals(255, at(hard, 50, 50));
+    }
+
+    /**
+     * A busy photo: the subject, a second subject of its size, and particles floating round them
+     * that are far past a speck. Only the two subjects stay in front (2026-12-19: the particles
+     * smeared the front of busy photos).
+     */
+    @Test
+    public void onlyTheMainSubjectAndItsPeersStayInFront() {
+        byte[] soft = block(10, 30, 40, 90, 255);
+        paint(soft, 60, 40, 88, 90, 255);
+        // Particles: 8 x 8 and 10 x 10, each over the speck size and well under a quarter of a subject.
+        paint(soft, 50, 5, 58, 13, 255);
+        paint(soft, 80, 5, 90, 15, 255);
+        byte[] hard = LayeredMath.harden(soft, SIZE, SIZE);
+        assertEquals("the subject", 255, at(hard, 25, 60));
+        assertEquals("its peer", 255, at(hard, 74, 60));
+        assertEquals("a particle", 0, at(hard, 54, 9));
+        assertEquals("another", 0, at(hard, 85, 10));
     }
 
     @Test

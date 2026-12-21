@@ -26,8 +26,7 @@ public class SideBarDockTest {
     private static final int PHONE_SW = 411, TABLET_SW = 800;
 
     private static ResolvedArrangement home(RowPlacement apps) {
-        PlaceLayout layout = new PlaceLayout(Edge.TOP, apps, true, Edge.BOTTOM,
-            RowPlacement.HIDDEN, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 6);
+        PlaceLayout layout = new PlaceLayout(Edge.TOP, apps, true, Edge.BOTTOM, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 6);
         return ResolvedArrangement.of(layout, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, false,
             false, PlaceOrientation.LANDSCAPE, LayoutVariant.NORMAL, PageRef.HOME);
     }

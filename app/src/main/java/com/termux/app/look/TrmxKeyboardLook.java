@@ -3,11 +3,8 @@ package com.termux.app.look;
 import androidx.annotation.NonNull;
 
 /**
- * The in-app keyboard's Opacity, Blur (with its grain), Tint colour and key corners: the keyboard
- * wears Trmx's Keyboard look ({@link TrmxLookStore#value}), its own value or Global's, painted as
- * its own material.
- *
- * <p>The keyboard's glass asks here once per number it draws.
+ * Who the in-app keyboard is for its glass ({@link #wearer}, ADR 0063) and what it wears
+ * ({@link #worn}), plus what is the keyboard's own: its keys' corners and the hue its tint mixes.
  */
 public final class TrmxKeyboardLook {
 
@@ -38,38 +35,20 @@ public final class TrmxKeyboardLook {
         mStore = store;
     }
 
-    /** The surface whose Opacity and Blur the keyboard reads now. */
-    @NonNull
-    public TrmxSurface surface() {
-        return mWears.surface();
-    }
-
-    /** Where the keyboard stands now: over the windows while Floating, beside them Docked. */
-    @NonNull
-    public TrmxGlass.Stand stand() {
-        return mFloating.getAsBoolean() ? TrmxGlass.Stand.OVER : TrmxGlass.Stand.BESIDE;
-    }
-
     /**
-     * The keyboard's blur radius in dp ({@link TrmxGlass#blurDp}): a Floating card over windows is
-     * raised and hides them; the Docked one wears the bar's glass as the bar does.
+     * Who the keyboard is now: the Dock while it is part of Docked's one sheet, a raised card while
+     * Floating, else base chrome beside the windows.
      */
-    public int blurDp() {
-        return TrmxGlass.blurDp(surface(), stand(), mStore, opacityPercent());
+    @NonNull
+    public Wearer wearer() {
+        if (mWears.surface() == TrmxSurface.CONTROL_BAR) return Wearer.DOCK;
+        return mFloating.getAsBoolean() ? Wearer.FLOATING_KEYBOARD : Wearer.DOCKED_KEYBOARD;
     }
 
-    /** The keyboard's grain in percent: the Look's Blur stop's, which it moves with. */
-    public int grainPercent() {
-        return TrmxBlurStops.grainPercent(mStore.value(surface(), TrmxProperty.BLUR));
-    }
-
-    /**
-     * The keyboard's tint opacity in percent: lifted toward the readable floor as far as the worn
-     * Look lets it ({@link TrmxLookStore#floorShare}).
-     */
-    public int opacityPercent() {
-        return TrmxGlass.readableOpacityPercent(surface(),
-            mStore.value(surface(), TrmxProperty.OPACITY), mStore.floorShare());
+    /** The glass the keyboard wears now: its wearer's whole answer ({@link TrmxLookStore#wear}). */
+    @NonNull
+    public TrmxGlass.Worn worn() {
+        return mStore.wear(wearer());
     }
 
     /**
@@ -96,16 +75,11 @@ public final class TrmxKeyboardLook {
 
     /**
      * The accent the keyboard's glass tint mixes in: Global's Tint colour (Auto mixes none,
-     * {@link #tintAmountPercent}, so the stored hue stands in for it unseen).
+     * {@code worn().tintAmountPercent}, so the stored hue stands in for it unseen).
      */
     @NonNull
     public String tintHue(@NonNull String stored) {
         String tint = mStore.tint();
         return TrmxLookStore.TINT_AUTO.equals(tint) ? stored : tint;
-    }
-
-    /** How much of that accent the keyboard's glass mixes in, in percent: Global's Tint. */
-    public int tintAmountPercent() {
-        return mStore.tintAmountPercent();
     }
 }

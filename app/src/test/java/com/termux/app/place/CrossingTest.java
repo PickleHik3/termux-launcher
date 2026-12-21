@@ -50,11 +50,11 @@ public class CrossingTest {
 
     /** A window with the pinned apps and the extra keys along the bottom. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** Home: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     private static final ResolvedArrangement HOME_ARRANGED = ResolvedArrangement.of(HOME,
@@ -98,8 +98,7 @@ public class CrossingTest {
         }
         @Override public boolean shows(@NonNull com.termux.app.page.PageKind kind,
                                        @NonNull Element element) {
-            return kind != com.termux.app.page.PageKind.HOME
-                || element != Element.EXTRA_KEYS;
+            return true;
         }
         @NonNull @Override public WallShape shape() { return SHAPE; }
     }
@@ -196,7 +195,7 @@ public class CrossingTest {
 
     /** The dock rows' height a rest stands, less the extra keys row. */
     private static int rowsPx(DockLayout l) {
-        return l.combinedHeight(0, false);
+        return l.combinedHeight();
     }
 
     static final PageKind[] BOTH = {PageKind.TERMINAL, PageKind.HOME};
@@ -405,7 +404,7 @@ public class CrossingTest {
     private static final PageRef HOME_3 = PageRef.of(PageKind.HOME, 3);
     /** Home page 3's own layout: Home's, with the index shown beside the pinned apps. */
     private static final PlaceLayout HOME_WITH_INDEX = new PlaceLayout(Edge.TOP,
-        RowPlacement.BOTTOM, true, Edge.BOTTOM, RowPlacement.HIDDEN,
+        RowPlacement.BOTTOM, true, Edge.BOTTOM,
         PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     private static final ResolvedArrangement HOME_2_ARRANGED = ResolvedArrangement.of(HOME,
         LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, false, false, PlaceOrientation.PORTRAIT,

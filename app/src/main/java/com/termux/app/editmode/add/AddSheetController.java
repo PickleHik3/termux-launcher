@@ -307,7 +307,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
             layoutOf(view, mLinear);
             view.list().setAdapter(view.adapter());
             view.adapter().setPreviewLoader(widgets.previews());
-            view.adapter().setFitPredicate(item -> widgets.fits(item, mReplacing));
+            // A row is live when some place takes it: the question a pick asks.
+            view.adapter().setFitPredicate(item -> targetFor(widgetItem(item)) != null);
             view.adapter().setQuery(mQuery);
             view.showLoading();
             widgets.loadCatalog(mReplacing, new WidgetAddSource.Catalog() {

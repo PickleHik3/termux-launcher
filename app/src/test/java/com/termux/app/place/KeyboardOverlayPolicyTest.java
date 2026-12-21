@@ -59,8 +59,7 @@ public class KeyboardOverlayPolicyTest {
     }
 
     private static PlaceLayout layout(KeyboardMode mode, KeyboardForm form) {
-        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM, mode, form, 4, 5);
+        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM, mode, form, 4, 5);
     }
 
     @Test
@@ -69,18 +68,16 @@ public class KeyboardOverlayPolicyTest {
         assertFalse("the extra keys and apps rows stand over the keyboard",
             KeyboardOverlayPolicy.contentUnderWholeBed(rows));
         // Nothing along the bottom at all: the content reaches the bed's bottom.
-        PlaceLayout bare = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.TOP,
-            RowPlacement.HIDDEN, KeyboardMode.OVERLAY, KeyboardForm.DOCKED, 4, 5);
+        PlaceLayout bare = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.TOP, KeyboardMode.OVERLAY, KeyboardForm.DOCKED, 4, 5);
         assertTrue(KeyboardOverlayPolicy.contentUnderWholeBed(bare));
         // A status bar along the bottom always stands over the keyboard.
         PlaceLayout status = bare.withSlot(Element.STATUS, Slot.on(Edge.BOTTOM, Element.STATUS));
         assertFalse(KeyboardOverlayPolicy.contentUnderWholeBed(status));
-        // The extra keys under the keyboard stay under its bed.
-        PlaceLayout under = bare.withSlot(Element.EXTRA_KEYS,
-            new Slot(false, Edge.BOTTOM, 0, true));
+        // The pinned apps under the keyboard stay under its bed.
+        PlaceLayout under = bare.withSlot(Element.APPS, new Slot(false, Edge.BOTTOM, 0, true));
         assertTrue(KeyboardOverlayPolicy.contentUnderWholeBed(under));
-        // A column on a side is no band along the bottom.
-        PlaceLayout column = bare.withSlot(Element.EXTRA_KEYS, Slot.on(Edge.RIGHT, Element.EXTRA_KEYS));
+        // A rail on a side is no band along the bottom.
+        PlaceLayout column = bare.withSlot(Element.APPS, Slot.on(Edge.RIGHT, Element.APPS));
         assertTrue(KeyboardOverlayPolicy.contentUnderWholeBed(column));
     }
 

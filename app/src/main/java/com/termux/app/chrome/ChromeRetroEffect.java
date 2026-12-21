@@ -57,7 +57,7 @@ public final class ChromeRetroEffect {
         // The strip behind the system status bar that continues the top surface up.
         R.id.terminal_status_bar_background,
         // The top and side edge stacks: the status bar, the alphabets bar, the off-dock plank,
-        // pinned apps and extra keys, wherever the place puts them.
+        // pinned apps, wherever the place puts them.
         R.id.place_edge_stack_top,
         R.id.place_edge_stack_left,
         R.id.place_edge_stack_right,

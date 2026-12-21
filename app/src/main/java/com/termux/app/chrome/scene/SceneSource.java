@@ -30,10 +30,14 @@ final class SceneSource {
     /** The video's framing (ADR 0047), or null for a shader and for a video set before it existed. */
     @Nullable private final VideoFramingStore.Active mFraming;
     @Nullable private final Context mContext;
+    /** The shader's knobs; the default for a video. */
+    @NonNull private final ShaderKnobs mKnobs;
 
     private SceneSource(@NonNull String key, int rateHz, @NonNull File file, @Nullable File channel0,
                         @Nullable File channel1, @NonNull SceneLayerView.Spec spec, boolean video,
-                        @Nullable VideoFramingStore.Active framing, @Nullable Context context) {
+                        @Nullable VideoFramingStore.Active framing, @Nullable Context context,
+                        @NonNull ShaderKnobs knobs) {
+        mKnobs = knobs;
         mFraming = framing;
         mContext = context;
         mKey = key;
@@ -67,7 +71,7 @@ final class SceneSource {
                 + (framing == null ? "" : "#" + framing.key());
             return new SceneSource(key, videoRateHz, video, null, null,
                 new SceneLayerView.Spec(key, video, false, framing == null ? null : framing.home), true,
-                framing, context.getApplicationContext());
+                framing, context.getApplicationContext(), ShaderKnobs.DEFAULT);
         }
         if (motion.kind == WallpaperMotion.Kind.SHADER && meta != null) {
             File source = ShaderStore.sourceFile(context, motion.id);
@@ -87,7 +91,7 @@ final class SceneSource {
             return new SceneSource(key, meta.rateHz, source, channel0, channel1,
                 new SceneLayerView.Spec(key, source, channel0, channel1, mask,
                     link == null ? null : link.layeredId, meta.quality, false, photoHome), false,
-                null, null);
+                null, null, meta.knobs);
         }
         return null;
     }
@@ -134,6 +138,7 @@ final class SceneSource {
                 ? VideoStill.render(mFile, widthPx, heightPx) : null;
         }
         String text = ShaderStore.readText(mFile);
-        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, mChannel2, mSpec.photoHome, widthPx, heightPx, look);
+        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, mChannel2, mSpec.photoHome, widthPx, heightPx, look,
+            mKnobs);
     }
 }

@@ -69,16 +69,21 @@ suggested in any other form: no "worth a look on pong", no "confirm on a real ph
 included. Only what was not run on the emulator, or what the emulator cannot show (the list
 above), can be a candidate.
 
-Whatever still owes a device check is offered to the developer before it goes on either list:
+Only the developer adds to either list. An agent never writes an item on its own, and never keeps
+one somewhere else instead (memory, a handoff, a plan, a report).
 
-1. List the candidates numbered, one line each: what to look at, which list it would go on
-   (agent or developer), and its size (a glance, or a round of several steps).
-2. Ask which to add. The developer answers with numbers (`1 3 4`), `all` or `none`.
-3. Write only the picked items, in the change's own commit or a docs commit right after it. The
-   rest are recorded nowhere.
+Most changes owe nothing worth listing: what breaks shows up in the developer's daily use and
+becomes a bug. Propose a check only when it is high value and high importance: a failure would
+be serious (a crash or a black Home, lost data or settings, a broken update or migration, the
+keyboard or an input path) and would not show up in ordinary use. Then:
 
-A subagent cannot ask: it puts its candidates in its report, and the session that spawned it asks.
-The picked items go on:
+1. Propose it in chat, one line per check: what to look at, why it matters, which list it would
+   go on (agent or developer). Rarely more than two.
+2. Write only the checks the developer says yes to, in the change's own commit or a docs commit
+   right after it. Without a yes, the check is recorded nowhere.
+
+A subagent cannot ask: it puts its proposals in its report, and the session that spawned it asks.
+Approved items go on:
 
 - `project-docs/device-checks.md`, for an item an agent can drive over adb;
 - `project-docs/developer-checks.md`, for one that needs the developer's hand (feel, a thumb

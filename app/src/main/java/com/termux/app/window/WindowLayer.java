@@ -18,7 +18,7 @@ public enum WindowLayer {
     GROUND(R.id.window_layer_ground),
     /** The wall, and the chrome still laid out against it (top and bottom stacks, A-Z tab, find bar). */
     PAGES(R.id.activity_termux_root_relative_layout),
-    /** The Home pill and the page switch panel. */
+    /** The page switch panel. */
     CHROME(R.id.window_layer_chrome),
     /** The drawer, the palette, the terminal sheet, the action sheets and the rename chip. */
     SHEETS(R.id.window_layer_sheets),

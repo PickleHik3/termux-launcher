@@ -72,31 +72,6 @@ public class VoiceEditControllerTest {
     }
 
     @Test
-    public void systemImeTextTypesAndItsEnterKeeps() {
-        Host host = new Host();
-        VoiceEditController controller = new VoiceEditController();
-        assertFalse(controller.handleCodePoint('a', false));
-        controller.begin("", 0, host);
-        assertTrue(controller.handleCodePoint('h', false));
-        assertTrue(controller.handleCodePoint('i', false));
-        // A chord is not text.
-        assertTrue(controller.handleCodePoint('c', true));
-        assertEquals("hi", controller.model().text());
-        assertTrue(controller.handleCodePoint('\n', false));
-        assertEquals("hi", host.text);
-        assertFalse(controller.handleCodePoint('b', false));
-    }
-
-    @Test
-    public void pasteGoesInOnOneLine() {
-        Host host = new Host();
-        VoiceEditController controller = new VoiceEditController(() -> "one\r\ntwo");
-        controller.begin("", 0, host);
-        controller.interceptKeyValue(KeyValue.getKeyByName("paste"), false, false, false);
-        assertEquals("one two", controller.model().text());
-    }
-
-    @Test
     public void abandonEndsOnceWithoutText() {
         Host host = new Host();
         VoiceEditController controller = new VoiceEditController();

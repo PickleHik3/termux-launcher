@@ -80,12 +80,12 @@ public class StackRendererCrossingPathTest {
         });
     }
 
-    /** Home's apps row alone under the keyboard; the Terminal's above its extra keys there. */
+    /** Home's apps row alone under the keyboard; the Terminal's above its letters there. */
     private void bandsUnder() {
         StackEnd home = mRenderer.end(true);
         StackEnd terminal = mRenderer.end(false);
         home.rows.set(CrossingPath.APPS, CrossingPath.UNDER, -120f, 120f);
-        terminal.rows.set(CrossingPath.EXTRA_KEYS, CrossingPath.UNDER, -98f, 98f);
+        terminal.rows.set(CrossingPath.AZ, CrossingPath.UNDER, -98f, 98f);
         terminal.rows.set(CrossingPath.APPS, CrossingPath.UNDER, -218f, 120f);
     }
 

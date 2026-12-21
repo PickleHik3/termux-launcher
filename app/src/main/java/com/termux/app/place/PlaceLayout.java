@@ -177,14 +177,14 @@ public final class PlaceLayout {
     /**
      * The arrangement spelled the terse way: one edge or row placement per element, each landing
      * in the position that element has always been drawn at ({@link Element#defaultOrder}). It
-     * cannot say "the top edge" for the pinned apps or the extra keys — the slots constructor is
+     * cannot say "the top edge" for the pinned apps — the slots constructor is
      * the one that can — so it is a convenience, not the model.
      */
     public PlaceLayout(@NonNull Edge statusBarEdge, @NonNull RowPlacement appsRow,
-                       boolean azRowShown, @NonNull Edge azBarEdge, @NonNull RowPlacement extraKeys,
+                       boolean azRowShown, @NonNull Edge azBarEdge,
                        @NonNull KeyboardMode keyboardMode, @NonNull KeyboardForm keyboardForm,
                        int widgetColumns, int widgetRows) {
-        this(slotsOf(statusBarEdge, appsRow, azRowShown, azBarEdge, extraKeys), keyboardMode,
+        this(slotsOf(statusBarEdge, appsRow, azRowShown, azBarEdge), keyboardMode,
             keyboardForm, widgetColumns, widgetRows);
     }
 
@@ -285,15 +285,13 @@ public final class PlaceLayout {
     @NonNull
     private static EnumMap<Element, Slot> slotsOf(@NonNull Edge statusBarEdge,
                                                   @NonNull RowPlacement appsRow, boolean azRowShown,
-                                                  @NonNull Edge azBarEdge,
-                                                  @NonNull RowPlacement extraKeys) {
+                                                  @NonNull Edge azBarEdge) {
         EnumMap<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, Slot.on(statusBarEdge, Element.STATUS));
         slots.put(Element.APPS, slotOf(appsRow, Element.APPS));
         slots.put(Element.AZ, azRowShown
             ? Slot.on(azBarEdge, Element.AZ)
             : Slot.hiddenFrom(azBarEdge, Element.AZ.defaultOrder(azBarEdge)));
-        slots.put(Element.EXTRA_KEYS, slotOf(extraKeys, Element.EXTRA_KEYS));
         return slots;
     }
 
@@ -341,7 +339,6 @@ public final class PlaceLayout {
         return "PlaceLayout{status=" + slot(Element.STATUS)
             + ", apps=" + slot(Element.APPS)
             + ", az=" + slot(Element.AZ) + (azTab ? "(tab)" : "")
-            + ", keys=" + slot(Element.EXTRA_KEYS)
             + ", keyboard=" + keyboardMode
             + ", form=" + keyboardForm
             + ", keyboardShown=" + keyboardShown

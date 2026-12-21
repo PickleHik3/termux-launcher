@@ -17,7 +17,7 @@ import android.renderscript.ScriptIntrinsicBlur;
 
 /**
  * RenderScript's intrinsic blur, which pre-blurs the stored wallpaper frame every Wallpaper-kind
- * glass surface samples ({@code WallpaperBlurRenderer}). Its sigma is what the panels' and the
+ * glass surface samples ({@code FrameBake}). Its sigma is what the panels' and the
  * live surfaces' GPU blur is calibrated against ({@code LivePicture}), so it stays on every
  * Android version.
  */

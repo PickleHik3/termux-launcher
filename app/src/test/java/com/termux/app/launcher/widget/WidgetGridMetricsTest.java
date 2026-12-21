@@ -153,40 +153,38 @@ public class WidgetGridMetricsTest {
         DockSurfaceSpec[] designs = {DockSurfaceSpec.PLAIN, DockSurfaceSpec.GLASS_TRAY};
         for (DockSurfaceSpec design : designs) {
             for (boolean capsule : new boolean[] {false, true}) {
-                for (boolean extraKeys : new boolean[] {false, true}) {
-                    DockLayout dock = DockLayoutPolicy.compute(DockLayoutPolicy.DockInputs.builder()
-                        .capsule(capsule).appsRowAlone(false).appsRowNextToCanvas(true)
-                        .density(density).barHeightScale(DockLayoutPolicy.sizePreset(0))
-                        .configuredCornerRadiusDp(-1).appsRowEnabledPref(true)
-                        .azRowEnabledPref(true).baseToolbarHeightPx(toolbarPx)
-                        .surface(design).build());
-                    int dockPx = dock.combinedHeight(toolbarPx, extraKeys);
-                    int edgeGap = ChromePolicy.bottomEdgeGapPx(capsule, dock.capsuleBottomGapPx);
-                    int dockTop = height - edgeGap - dockPx;
-                    String what = design + " capsule=" + capsule + " extraKeys=" + extraKeys;
-                    assertTrue(what + ": the dock has a height", dockPx > 0);
+                DockLayout dock = DockLayoutPolicy.compute(DockLayoutPolicy.DockInputs.builder()
+                    .capsule(capsule).appsRowAlone(false).appsRowNextToCanvas(true)
+                    .density(density).barHeightScale(DockLayoutPolicy.sizePreset(0))
+                    .configuredCornerRadiusDp(-1).appsRowEnabledPref(true)
+                    .azRowEnabledPref(true).baseToolbarHeightPx(toolbarPx)
+                    .surface(design).build());
+                int dockPx = dock.combinedHeight();
+                int edgeGap = ChromePolicy.bottomEdgeGapPx(capsule, dock.capsuleBottomGapPx);
+                int dockTop = height - edgeGap - dockPx;
+                String what = design + " capsule=" + capsule;
+                assertTrue(what + ": the dock has a height", dockPx > 0);
 
-                    int homeReserve = KeyboardOverlayPolicy.homeGridDockReservePx(true, dockPx,
-                        edgeGap);
-                    Rect homeBody = new Rect(0, 0, width,
-                        height - WidgetPaneView.gridBottomInsetPx(homeReserve, true, edgeGap, density));
-                    Rect home = new WidgetGridMetrics(homeBody, 0, rim, gap, grid, false)
-                        .boundsFor(lastRow);
-                    assertTrue(what + ": Home's last row ends at " + home.bottom
-                        + ", the dock's top is " + dockTop, home.bottom <= dockTop);
+                int homeReserve = KeyboardOverlayPolicy.homeGridDockReservePx(true, dockPx,
+                    edgeGap);
+                Rect homeBody = new Rect(0, 0, width,
+                    height - WidgetPaneView.gridBottomInsetPx(homeReserve, true, edgeGap, density));
+                Rect home = new WidgetGridMetrics(homeBody, 0, rim, gap, grid, false)
+                    .boundsFor(lastRow);
+                assertTrue(what + ": Home's last row ends at " + home.bottom
+                    + ", the dock's top is " + dockTop, home.bottom <= dockTop);
 
-                    int terminalReserve = KeyboardOverlayPolicy.homeGridDockReservePx(false,
-                        dockPx, edgeGap);
-                    assertEquals(what, 0, terminalReserve);
-                    // The terminal half has no reserve but the dock stands below the pane's band
-                    // all the same: the band with its bottom air, as Home's has over its reserve.
-                    Rect terminalBody = new Rect(0, 0, width, dockTop
-                        - PageBarBand.bandHeightPx(true, true, edgeGap, density));
-                    Rect terminal = new WidgetGridMetrics(terminalBody, 0, rim, gap, grid,
-                        false).boundsFor(lastRow);
-                    assertTrue(what, terminal.bottom <= dockTop);
-                    assertEquals(what + ": the same cell on both halves", home, terminal);
-                }
+                int terminalReserve = KeyboardOverlayPolicy.homeGridDockReservePx(false,
+                    dockPx, edgeGap);
+                assertEquals(what, 0, terminalReserve);
+                // The terminal half has no reserve but the dock stands below the pane's band
+                // all the same: the band with its bottom air, as Home's has over its reserve.
+                Rect terminalBody = new Rect(0, 0, width, dockTop
+                    - PageBarBand.bandHeightPx(true, true, edgeGap, density));
+                Rect terminal = new WidgetGridMetrics(terminalBody, 0, rim, gap, grid,
+                    false).boundsFor(lastRow);
+                assertTrue(what, terminal.bottom <= dockTop);
+                assertEquals(what + ": the same cell on both halves", home, terminal);
             }
         }
     }

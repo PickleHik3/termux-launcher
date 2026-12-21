@@ -11,7 +11,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
-import com.termux.app.DockGlassRendering;
 import com.termux.app.terminal.MaterialTerminalColorScheme;
 
 import java.util.EnumMap;
@@ -52,7 +51,7 @@ import java.util.Map;
  * {@link OnGlass} measured it. Folding it into the base layer instead would have put it under the
  * model, so the black foot would land on top of the thing meant to guarantee the ratio, and it
  * would also have quietly overridden the user's own opacity slider. Drawn where it was measured,
- * the foot is inside the promise: {@link DockGlassRendering#worstLightModelStop} finds the row of
+ * the foot is inside the promise: {@link GlassLightModel#worstLightModelStop} finds the row of
  * the band where the model works hardest against the ink, and that row is what the veil search was
  * run against.</p>
  *
@@ -2212,9 +2211,9 @@ public final class ChromeInk {
         vote(band, flat);
         int ink = polarity() == Polarity.DARK_INK ? contract.darkInk : contract.paleInk;
 
-        int top = DockGlassRendering.topSheenAlpha(glass.opacity);
-        int mid = DockGlassRendering.midSheenAlpha(glass.opacity);
-        int foot = DockGlassRendering.footAlpha(glass.opacity, glass.withFoot);
+        int top = GlassLightModel.topSheenAlpha(glass.opacity);
+        int mid = GlassLightModel.midSheenAlpha(glass.opacity);
+        int foot = GlassLightModel.footAlpha(glass.opacity, glass.withFoot);
 
         // The row of the band the promise has to be made at depends on the ink, and a resolve can
         // change the ink: over a mid backdrop the seed's own polarity runs out of veil, the ink is
@@ -2225,12 +2224,12 @@ public final class ChromeInk {
         // the row is re-checked against the ink that came back, and a second pass settles it: that
         // pass measures at the resolved ink's own worst row, and a dark ink's worst row is the
         // foot, which is the extreme of the model.
-        float worst = DockGlassRendering.worstLightModelStop(ink, under, baseColor, baseAlpha,
+        float worst = GlassLightModel.worstLightModelStop(ink, under, baseColor, baseAlpha,
             mAccentColor, top, mid, foot, glass.sliceStart, glass.sliceEnd);
         OnGlass.Resolution resolved = resolveAtStop(band, screenRect, worst, under, baseColor,
             baseAlpha, top, mid, foot, ink, target, floorAlpha);
         for (int pass = 0; pass < 2; pass++) {
-            float again = DockGlassRendering.worstLightModelStop(resolved.ink, under, baseColor,
+            float again = GlassLightModel.worstLightModelStop(resolved.ink, under, baseColor,
                 baseAlpha, mAccentColor, top, mid, foot, glass.sliceStart, glass.sliceEnd);
             if (again == worst) break;
             worst = again;
@@ -2260,9 +2259,9 @@ public final class ChromeInk {
         int wallpaper = evened(band, mCache.wallpaperUnder(band, contract.rect));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, contract.rect), Color.TRANSPARENT);
         vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under));
-        int top = DockGlassRendering.topSheenAlpha(glass.opacity);
-        int mid = DockGlassRendering.midSheenAlpha(glass.opacity);
-        int foot = DockGlassRendering.footAlpha(glass.opacity, glass.withFoot);
+        int top = GlassLightModel.topSheenAlpha(glass.opacity);
+        int mid = GlassLightModel.midSheenAlpha(glass.opacity);
+        int foot = GlassLightModel.footAlpha(glass.opacity, glass.withFoot);
         // Measured row by row, not on the band's mean: a keyboard's bottom row can stand on
         // wallpaper far darker (or paler) than the band's average, and a promise made on the mean
         // is broken there. The veil is bought on the row where the ink reads worst on its cap.
@@ -2368,10 +2367,10 @@ public final class ChromeInk {
         for (int i = 0; i < rows.length; i++) {
             int rowUnder = OnGlass.backdrop(rows[i], rowDim(glass),
                 Color.TRANSPARENT);
-            float stop = DockGlassRendering.worstLightModelStop(ink, rowUnder, baseColor,
+            float stop = GlassLightModel.worstLightModelStop(ink, rowUnder, baseColor,
                 baseAlpha, mAccentColor, top, mid, foot, rowPosition(glass, i),
                 rowPosition(glass, i + 1));
-            int surface = DockGlassRendering.glassSurfaceAt(stop, rowUnder, baseColor, baseAlpha,
+            int surface = GlassLightModel.glassSurfaceAt(stop, rowUnder, baseColor, baseAlpha,
                 mAccentColor, top, mid, foot);
             double ratio = OnGlass.ratio(ink, OnGlass.opaque(OnGlass.composite(cap, surface)));
             if (ratio < worstRatio) {
@@ -2398,7 +2397,7 @@ public final class ChromeInk {
                                              @ColorInt int ink, double target, int floorAlpha) {
         // Composed the way the LayerDrawable composes it, layer by layer, so the measurement and
         // the draw cannot round apart.
-        int backdrop = DockGlassRendering.glassSurfaceAt(stop, under, baseColor, baseAlpha,
+        int backdrop = GlassLightModel.glassSurfaceAt(stop, under, baseColor, baseAlpha,
             mAccentColor, top, mid, foot);
         // Whichever rung the ladder ends on, a moved ink stays on the chrome's own side of the
         // band: the polarity is one decision for the whole chrome and a single band re-toning
@@ -2830,15 +2829,15 @@ public final class ChromeInk {
     private int[] facesOn(@NonNull BandGlass glass, int veil, @NonNull int[] rows) {
         int baseAlpha = ChromePolicy.dockGlassBaseAlpha(glass.opacity);
         int baseColor = baseOf(glass);
-        int top = DockGlassRendering.topSheenAlpha(glass.opacity);
-        int mid = DockGlassRendering.midSheenAlpha(glass.opacity);
-        int foot = DockGlassRendering.footAlpha(glass.opacity, glass.withFoot);
+        int top = GlassLightModel.topSheenAlpha(glass.opacity);
+        int mid = GlassLightModel.midSheenAlpha(glass.opacity);
+        int foot = GlassLightModel.footAlpha(glass.opacity, glass.withFoot);
         int[] faces = new int[rows.length];
         for (int i = 0; i < rows.length; i++) {
             int under = OnGlass.backdrop(rows[i], rowDim(glass),
                 Color.TRANSPARENT);
             float centre = (rowPosition(glass, i) + rowPosition(glass, i + 1)) / 2f;
-            int surface = DockGlassRendering.glassSurfaceAt(centre, under, baseColor, baseAlpha,
+            int surface = GlassLightModel.glassSurfaceAt(centre, under, baseColor, baseAlpha,
                 mAccentColor, top, mid, foot);
             faces[i] = OnGlass.opaque(OnGlass.composite(veil, surface));
         }
@@ -2902,9 +2901,9 @@ public final class ChromeInk {
         double target = mLevel.target(c.target);
         int baseAlpha = ChromePolicy.dockGlassBaseAlpha(g.opacity);
         int baseColor = baseOf(g);
-        int top = DockGlassRendering.topSheenAlpha(g.opacity);
-        int mid = DockGlassRendering.midSheenAlpha(g.opacity);
-        int foot = DockGlassRendering.footAlpha(g.opacity, g.withFoot);
+        int top = GlassLightModel.topSheenAlpha(g.opacity);
+        int mid = GlassLightModel.midSheenAlpha(g.opacity);
+        int foot = GlassLightModel.footAlpha(g.opacity, g.withFoot);
         int[] rows = evenedRows(band, rowWallpapers(band, c.rect));
         boolean ownCaps = c.secondCap != c.cap;
         double dark = bareMargin(g, rows, c.darkInk, c.secondInk, c, ownCaps, baseColor, baseAlpha,

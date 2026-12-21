@@ -149,7 +149,7 @@ public class ChromeRendererTest {
     @Test
     public void aSettledApplyStandsInForThePendingRender() {
         chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        ChromeSpec gateSpec = new ChromeSpec(false, true, 0, true, true, false, true, 1f, 12);
+        ChromeSpec gateSpec = new ChromeSpec(false, true, 0, true, true, false, 1f, 12);
 
         chrome.applySettled(gateSpec);
 
@@ -369,7 +369,7 @@ public class ChromeRendererTest {
 
     @Test
     public void blurHealthIsNotPolledWhileTheDockIsNotBlurred() {
-        surfaces.spec = new ChromeSpec(true, false, 0, false, true, false, true, 1f, 0);
+        surfaces.spec = new ChromeSpec(true, false, 0, false, true, false, 1f, 0);
         surfaces.blurHealthy = false;
 
         chrome.requestSync(ChromeRenderer.SCOPE_BLUR_HEALTH);

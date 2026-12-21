@@ -19,7 +19,7 @@ Android's setting.
 
 **Settings → Home → Notification dots** ("Show a dot on apps with
 active notifications.") is off by default. A pinned app with a dot also answers the quick-reply
-swipe; see [The Dock](Dock.md#pinned-apps).
+swipe; see [The Dock](Dock.md#apps).
 
 ## Notification widgets
 <!-- asked: how do i put the notifications widget on my home screen? | my notifications widget is blank even though i have alerts | notifications widget -->

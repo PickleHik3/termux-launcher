@@ -142,7 +142,7 @@ public final class Switcher {
         int[] hl = new int[2];
         int[] at = new int[2];
         layer.getLocationInWindow(hl);
-        for (int id : new int[] {R.id.inapp_keyboard_container, R.id.terminal_toolbar_host}) {
+        for (int id : new int[] {R.id.inapp_keyboard_container}) {
             View keys = root.findViewById(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationInWindow(at);
@@ -202,7 +202,14 @@ public final class Switcher {
         // the keys share one rule. Home's up and down are the places' too.
         Place was = stack.current();
         long focusedWas = stack.focusedPaneId();
-        if (!mHost.stepFocus(dir)) return;
+        android.os.Trace.beginSection("Switcher.stepFocus");
+        boolean stepped;
+        try {
+            stepped = mHost.stepFocus(dir);
+        } finally {
+            android.os.Trace.endSection();
+        }
+        if (!stepped) return;
         TilingStack now = mHost.stack();
         boolean placeChanged = !now.current().equals(was);
         if (placeChanged && !was.isHome() && now.current().isHome() && mHost.stackAxis().sideways()) {
@@ -229,7 +236,12 @@ public final class Switcher {
             }
         }
         if (label == null) label = label(mActivity, landed);
-        showHint(bar, rail, label, centerRawX, centerRawY);
+        android.os.Trace.beginSection("Switcher.hint");
+        try {
+            showHint(bar, rail, label, centerRawX, centerRawY);
+        } finally {
+            android.os.Trace.endSection();
+        }
     }
 
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */

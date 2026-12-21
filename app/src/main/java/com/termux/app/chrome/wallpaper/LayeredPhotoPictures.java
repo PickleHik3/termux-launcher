@@ -121,7 +121,7 @@ public final class LayeredPhotoPictures {
     /**
      * A front edit mode has just cut, ready to draw over these pictures' frame at once, before the
      * pictures for it are made: the subject is the frame through it, which at rest is exactly what
-     * the made pictures will show, so the slider is seen as it moves. Its plate is still these
+     * the made pictures will show, so a tap is seen at once. Its plate is still these
      * pictures', so off rest a part newly put in front shows the photo behind it until they land.
      * Null when the photo's place in the frame is not known or nothing is in front. Small: the
      * front's own crop, one byte a pixel. Main thread is fine.
@@ -631,7 +631,7 @@ public final class LayeredPhotoPictures {
     /**
      * Edit mode's {@code front} refined against the photo ({@link LayeredMatte#refineRegion}), as
      * the stored matte is, over only the part of the photo it covers, decoded about as fine as the
-     * frame shows it: a front chosen by the slider or the taps draws the edge Done will save. Null
+     * frame shows it: a front chosen by taps draws the edge Done will save. Null
      * when the photo cannot be read for it (the front is then drawn as it is).
      */
     @Nullable

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -12,16 +13,21 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.os.Build;
 
 import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.WallpaperBackdropView;
+import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.HomeViewPolicy;
+import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.WallCanvasRefit;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -41,6 +47,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The active Layered photo's rules: what records the id, what clears it, what a cold start does
@@ -143,6 +152,49 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(ID, LayeredPhotoWallpaper.activeId(sharedPrefs()));
         assertFalse("the framed copy is removed once set",
             new File(app.getCacheDir(), LayeredPhotoWallpaper.FRAMED_FILE).exists());
+    }
+
+    @Test
+    public void homeReadDuringTheSetKeepsTheLayeredHomeViewAsFramed() throws Exception {
+        madeFolder(ID);
+        File exact = new File(filesDir, "exact.png");
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        WallCanvasRefit refit = new WallCanvasRefit(worker);
+        int[] portrait = ManagedWallpaper.portraitSize(app);
+        int[] size = new int[2];
+        WallCanvasRecord[] landed = new WallCanvasRecord[1];
+        // The Workspaces are below Home: a plain photo is re-fitted to the reach below, a Layered
+        // photo never is. Home reads the new picture as soon as it lands, before the set returns.
+        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed, recentAs) -> {
+            LayeredPhotoWallpaper.forget(sharedPrefs());
+            try {
+                FramedPicture.copy(framed, exact);
+            } catch (IOException e) {
+                return "wallpaper_failed";
+            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(exact.getPath(), o);
+            size[0] = o.outWidth;
+            size[1] = o.outHeight;
+            landed[0] = WallCanvasRecord.read(exact, size[0], size[1]);
+            assertNotSame("a plain photo framed so would be re-fitted", landed[0],
+                HomeViewPolicy.shown(
+                    HomeViewPolicy.Kind.PLAIN_PHOTO, true, landed[0],
+                    size[0], size[1], portrait[0], portrait[1], new float[4]));
+            refit.request(exact, size[0], size[1], landed[0],
+                () -> HomeViewPolicy.kindOf(
+                    !LayeredPhotoWallpaper.activeId(sharedPrefs()).isEmpty(), false),
+                true, portrait[0], portrait[1], new float[4], () -> { });
+            return null;
+        }));
+        worker.shutdown();
+        assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
+        assertNotNull(landed[0]);
+        WallCanvasRecord now = WallCanvasRecord.read(exact, size[0], size[1]);
+        assertNotNull(now);
+        assertEquals("the home view stays where the Layered cut put it", landed[0].format(),
+            now.format());
     }
 
     @Test
@@ -537,6 +589,12 @@ public class LayeredPhotoWallpaperTest {
             calls.add("hold");
         }
 
+        @Override public void layersChanged() {
+        }
+
+        @Override public void glide(long now) {
+        }
+
         @Override public void wantComposition(long key,
                                               com.termux.app.chrome.WallpaperBlurCache.Composer composer) {
             calls.add("want");
@@ -682,131 +740,131 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
     }
 
-    // ---- the wallpaper clock (ticket 471) ----
+    // ---- the widget behind the subject (ADR 0064) ----
 
-    private static final LayeredStore.Clock CLOCK =
-        new LayeredStore.Clock(true, "slab", 0.6f, 0.3f, 0xFFFFFFFF, 0, true);
+    private static final BehindWidget WIDGET = BehindWidget.builtin("clock",
+        java.util.Collections.<String, String>emptyMap(), 0.5f, 0.3f, 0.6f, 0.5f);
 
-    private LayeredPhotoWallpaper clockModule(FakeGlass glass, LayeredPhotoWallpaper.Loader loader,
-                                              long[] wall) throws IOException {
-        File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+    /** A stage, unattached, that hosts a plain view for any widget and records it on demand. */
+    private BehindLayer stage() {
+        return new BehindLayer(new android.widget.FrameLayout(app), new BehindLayer.Widgets() {
+            @Override public android.view.View viewFor(@NonNull BehindWidget widget, int widthPx, int heightPx) {
+                return new android.view.View(app);
+            }
+
+            @Override public void released(@NonNull BehindWidget widget) { }
+        });
+    }
+
+    private LayeredPhotoWallpaper behindModule(FakeGlass glass, LayeredPhotoWallpaper.Loader loader,
+                                               long[] wall, BehindLayer stage) throws IOException {
+        madeFolder(ID);
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(WIDGET)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         LayeredPhotoWallpaper module = module(loader, LayeredPhotoPictureStore.BUDGET_BYTES);
         module.mWallClock = () -> wall[0];
+        if (stage != null) module.setBehindStage(stage);
         sync(module);
         module.setGlassHost(glass);
         return module;
     }
 
     /**
-     * The empty Home page's hint asks whether the clock is switched on, not whether it is drawn:
-     * on an unlock the wallpaper can be reloading, and a hint let through for that gap showed
-     * "Long-press to add widgets" on a black Home before the clock came in.
+     * The empty Home page's hint asks whether a widget stands behind, not whether it is drawn: on
+     * an unlock the wallpaper can be reloading, and a hint let through for that gap showed
+     * "Long-press to add widgets" on a black Home before the widget came in.
      */
     @Test
-    public void theClockSettingHoldsWhileTheWallpaperReloads() throws IOException {
-        File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+    public void theBehindSettingHoldsWhileTheWallpaperReloads() throws IOException {
+        madeFolder(ID);
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(WIDGET)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         List<Runnable> worker = new ArrayList<>();
         LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
             () -> changes++, madeLoader(), new LayeredPhotoPictureStore(LayeredPhotoPictureStore.BUDGET_BYTES));
         sync(module);
         worker.remove(0).run();
-        assertNotNull(module.clock());
-        assertTrue(module.clockSet());
+        assertNotNull(module.behind());
+        assertTrue(module.behindSet());
         module.release();
-        assertTrue("a release lets go of pixels, not of the setting", module.clockSet());
+        assertTrue("a release lets go of pixels, not of the setting", module.behindSet());
         sync(module);
-        assertNull("the reload has not landed", module.clock());
-        assertTrue("while the reload runs", module.clockSet());
+        assertNull("the reload has not landed", module.behind());
+        assertTrue("while the reload runs", module.behindSet());
     }
 
     /**
-     * The clock switched on in the editor: Done keeps the preview up until the commit is written,
+     * A widget put behind in the editor: Done keeps the preview up until the commit is written,
      * then ends it and reloads the stored photo. The setting is the preview's from then on, so the
      * hint does not come through while that reload runs.
      */
     @Test
-    public void aClockSwitchedOnInTheEditorHoldsThroughTheReloadAfterDone() throws IOException {
-        File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
+    public void aWidgetPutBehindInTheEditorHoldsThroughTheReloadAfterDone() throws IOException {
+        madeFolder(ID);
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(null)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         List<Runnable> worker = new ArrayList<>();
         LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
             () -> changes++, madeLoader(), new LayeredPhotoPictureStore(LayeredPhotoPictureStore.BUDGET_BYTES));
         sync(module);
         worker.remove(0).run();
-        assertFalse(module.clockSet());
+        assertFalse(module.behindSet());
 
         module.setPreview(ID, false);
         sync(module);
         worker.remove(0).run();
-        assertNotNull(module.clockBase());
-        module.setClockPreview(module.clockBase());
-        assertTrue("the preview draws the clock", module.clockSet());
+        module.setBehindPreview(WIDGET);
+        assertTrue("the preview draws the widget", module.behindSet());
 
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(WIDGET)));
         LayeredPhotoWallpaper.endPreviewAfter(LayeredPhotoWallpaper.previewEpoch());
         assertFalse(module.previewing());
         assertEquals("the stored photo reloads", 1, worker.size());
-        assertTrue("before the reload lands", module.clockSet());
+        assertTrue("before the reload lands", module.behindSet());
         worker.remove(0).run();
-        assertTrue(module.clockSet());
+        assertTrue(module.behindSet());
     }
 
     @Test
-    public void noClockSettingWithTheClockOffOrAnotherWallpaperOnScreen() throws IOException {
-        File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+    public void noBehindSettingWithNothingThereOrAnotherWallpaperOnScreen() throws IOException {
+        madeFolder(ID);
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(WIDGET)));
         LayeredPhotoWallpaper.remember(prefs, ID);
         LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
         sync(module);
-        assertTrue(module.clockSet());
+        assertTrue(module.behindSet());
         module.sync(prefs, false, placement(FRAME_W, FRAME_H), true);
-        assertFalse("a wallpaper set elsewhere shows no clock", module.clockSet());
+        assertFalse("a wallpaper set elsewhere shows no widget", module.behindSet());
 
-        LayeredPhotoWallpaper off = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
-        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
-        sync(off);
-        assertNull(off.clock());
-        assertFalse(off.clockSet());
+        LayeredPhotoWallpaper none = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(null)));
+        sync(none);
+        assertNull(none.behind());
+        assertFalse(none.behindSet());
     }
 
     @Test
-    public void picturesOverTheBudgetStillShowTheClockOnThePlainPhoto() throws IOException {
-        File dir = madeFolder(ID);
-        assertTrue(LayeredStore.writeClock(dir, CLOCK));
-        LayeredPhotoWallpaper.remember(prefs, ID);
-        LayeredPhotoWallpaper module = module(madeLoader(), 1024L);
-        sync(module);
-        assertNull(module.pictures());
-        assertNotNull("the clock does not vanish with the layers", module.clock());
-        assertTrue(module.drawsLayers());
-    }
-
-    @Test
-    public void everyLoadThatIsNotGoneKeepsTheClock() throws IOException {
+    public void everyLoadThatIsNotGoneKeepsTheWidget() throws IOException {
         for (LayeredPhotoPictures.Status status : new LayeredPhotoPictures.Status[] {
             LayeredPhotoPictures.Status.OVER_BUDGET, LayeredPhotoPictures.Status.FAILED,
             LayeredPhotoPictures.Status.UNREGISTERED, LayeredPhotoPictures.Status.NO_SUBJECT}) {
-            File dir = madeFolder(ID);
-            assertTrue(LayeredStore.writeClock(dir, CLOCK));
+            madeFolder(ID);
+            assertTrue(DepthLookStore.write(prefs, DepthLook.FIRST.withBehind(WIDGET)));
             LayeredPhotoWallpaper.remember(prefs, ID);
             LayeredPhotoWallpaper module = module((id, d, placement, budget) ->
                 new LayeredPhotoPictures.Load(status, null), LayeredPhotoPictureStore.BUDGET_BYTES);
             sync(module);
-            assertNotNull(status + " keeps the clock", module.clock());
+            assertNotNull(status + " keeps the widget", module.behind());
+            assertTrue(module.drawsLayers());
             module.release();
         }
     }
 
     @Test
-    public void anOldLayeredPhotoHasNoClockAndNothingTicks() throws IOException {
+    public void anOldLayeredPhotoHasNothingBehindAndNothingTicks() throws IOException {
         FakeGlass glass = new FakeGlass();
         LayeredPhotoWallpaper module = layeredWithGlass(glass);
-        assertNull(module.clock());
+        assertNull(module.behind());
         module.setInFront(true);
         assertFalse(module.ticking());
         assertTrue("nothing is remade", glass.calls.isEmpty());
@@ -814,97 +872,119 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
-    public void theClockTicksOnlyWhileTheLauncherIsInFront() throws IOException {
+    public void glassTakesTheWidgetAtOnceAndANewPictureAtTheMinuteOnlyInFront() throws IOException {
         FakeGlass glass = new FakeGlass();
         long[] wall = {10 * 60_000L + 5_000L};
-        LayeredPhotoWallpaper module = clockModule(glass, madeLoader(), wall);
-        assertNotNull(module.clock());
-        assertFalse("behind: no tick", module.ticking());
-        assertTrue(glass.posted.isEmpty());
+        BehindLayer stage = stage();
+        LayeredPhotoWallpaper module = behindModule(glass, madeLoader(), wall, stage);
+        assertNotNull(module.behind());
+        assertFalse("nothing changed: no tick", module.ticking());
 
         module.setInFront(true);
-        assertTrue(module.ticking());
-        // Coming to the front asks glass for the frame with this minute's clock, on Home page 1.
-        assertEquals(java.util.Arrays.asList("want"), glass.calls);
-        long key = glass.lastWanted();
-        assertTrue(com.termux.app.wall.LayeredGlassFrame.hasClock(key));
-        assertEquals(com.termux.app.wall.WallpaperClockPolicy.stamp(true, wall[0]),
-            com.termux.app.wall.LayeredGlassFrame.clockStamp(key));
-        assertEquals(0, com.termux.app.wall.LayeredGlassFrame.subjectX(key));
+        // In front, glass is asked for the frame with the widget in it, on Home page 1.
+        long first = glass.lastWanted();
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.hasBehind(first));
+        assertEquals(0, com.termux.app.wall.LayeredGlassFrame.subjectX(first));
+        assertFalse("a widget that does not change costs nothing", module.ticking());
+
+        stage.recordNow();
+        assertTrue("a new picture waits for the minute", module.ticking());
+        assertEquals("not cut again before then", first, glass.lastWanted());
+        module.onRecutTick();
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.isStale(first, glass.lastWanted()));
+        assertFalse(module.ticking());
 
         module.setInFront(false);
-        assertFalse(module.ticking());
-        assertTrue("the tick is taken back", glass.posted.isEmpty());
+        stage.recordNow();
+        assertFalse("behind: no tick", module.ticking());
+        long behind = glass.lastWanted();
+        module.setInFront(true);
+        assertTrue("coming to the front catches glass up at once",
+            com.termux.app.wall.LayeredGlassFrame.isStale(behind, glass.lastWanted()));
     }
 
     @Test
-    public void aNewMinuteIsOneRecutAndTheSameMinuteNone() throws IOException {
+    public void whileTheRowMovesANewPictureAsksNothingAndTheRestNamesIt() throws IOException {
         FakeGlass glass = new FakeGlass();
-        long[] wall = {10 * 60_000L + 5_000L};
-        LayeredPhotoWallpaper module = clockModule(glass, madeLoader(), wall);
+        BehindLayer stage = stage();
+        LayeredPhotoWallpaper module = behindModule(glass, madeLoader(), new long[] {600_000L}, stage);
         module.setInFront(true);
-        assertEquals(1, glass.wanted.size());
-        module.onMinute();
-        assertEquals("the same minute is not cut again", 1, glass.wanted.size());
-        wall[0] += 60_000L;
-        module.onMinute();
-        assertEquals(2, glass.wanted.size());
-        assertTrue(com.termux.app.wall.LayeredGlassFrame.isStale(glass.wanted.get(0), glass.lastWanted()));
-        assertTrue(module.ticking());
-        // While the row moves, a minute asks nothing; the rest that ends the move names it.
+        int asked = glass.wanted.size();
         WallpaperBackdropView view = new WallpaperBackdropView(app);
         module.place(view, 270f, PageKind.HOME, 1080, 2400, new int[] {0, 0, 1000, 0});
-        wall[0] += 60_000L;
-        module.onMinute();
-        assertEquals(2, glass.wanted.size());
+        stage.recordNow();
+        module.onRecutTick();
+        assertEquals(asked, glass.wanted.size());
+        long beforeRest = glass.wanted.get(glass.wanted.size() - 1);
         glass.quiet();
-        assertEquals(com.termux.app.wall.WallpaperClockPolicy.stamp(true, wall[0]),
-            com.termux.app.wall.LayeredGlassFrame.clockStamp(glass.lastWanted()));
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.hasBehind(glass.lastWanted()));
+        assertTrue("the rest names the newest picture", com.termux.app.wall.LayeredGlassFrame.behindStamp(beforeRest)
+            != com.termux.app.wall.LayeredGlassFrame.behindStamp(glass.lastWanted()));
     }
 
     @Test
-    public void withAnEmptyMaskTheClockStillDrawsOnTop() throws IOException {
+    public void withAnEmptyMaskTheWidgetStillDrawsOnTop() throws IOException {
         FakeGlass glass = new FakeGlass();
-        long[] wall = {600_000L};
-        LayeredPhotoWallpaper module = clockModule(glass, (id, dir, placement, budget) ->
-            new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.NO_SUBJECT, null), wall);
+        LayeredPhotoWallpaper module = behindModule(glass, (id, dir, placement, budget) ->
+            new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.NO_SUBJECT, null), new long[] {600_000L},
+            stage());
         assertNull(module.pictures());
-        assertNotNull(module.clock());
+        assertNotNull(module.behind());
         assertTrue(module.drawsLayers());
         WallpaperBackdropView view = new WallpaperBackdropView(app);
         module.dress(view);
-        assertSame(module.clock(), view.wallpaperClock());
+        assertSame(module.behind(), view.behindScene());
         assertNull(view.layeredPictures());
     }
 
     @Test
-    public void releasingLetsTheClockGoAndStopsTheTick() throws IOException {
+    public void releasingLetsTheWidgetGoAndStopsTheTick() throws IOException {
         FakeGlass glass = new FakeGlass();
-        LayeredPhotoWallpaper module = clockModule(glass, madeLoader(), new long[] {600_000L});
+        BehindLayer stage = stage();
+        LayeredPhotoWallpaper module = behindModule(glass, madeLoader(), new long[] {600_000L}, stage);
         module.setInFront(true);
+        stage.recordNow();
         assertTrue(module.ticking());
         module.release();
-        assertNull(module.clock());
+        assertNull(module.behind());
         assertFalse(module.ticking());
         assertTrue("the tick is taken back", glass.posted.isEmpty());
         assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
     }
 
+    /** A reload lets go of the pictures, not the widget: only the photo leaving lets the widget go. */
     @Test
-    public void theClockSitsInTheHomeViewThePlacementNames() {
+    public void aReloadKeepsTheWidgetHostedAndLeavingLetsItGo() throws IOException {
+        int[] released = {0};
+        BehindLayer stage = new BehindLayer(new android.widget.FrameLayout(app), new BehindLayer.Widgets() {
+            @Override public android.view.View viewFor(@NonNull BehindWidget widget, int widthPx, int heightPx) {
+                return new android.view.View(app);
+            }
+
+            @Override public void released(@NonNull BehindWidget widget) { released[0]++; }
+        });
+        LayeredPhotoWallpaper module = behindModule(new FakeGlass(), madeLoader(), new long[] {600_000L}, stage);
+        module.release();
+        // The activity dresses the backdrop after every sync, before the reload answers.
+        module.dress(new com.termux.app.chrome.WallpaperBackdropView(app));
+        assertEquals("a reload keeps the widget hosted", 0, released[0]);
+        sync(module);
+        assertEquals("the reload landed on the same widget", 0, released[0]);
+        module.leave();
+        assertEquals("the photo leaving lets it go", 1, released[0]);
+    }
+
+    @Test
+    public void theWidgetSitsInTheHomeViewThePlacementNames() {
         LayeredPhotoPictures.Placement placement = new LayeredPhotoPictures.Placement(1620, 2412, PHOTO_W,
             PHOTO_H, 0, 0, null, new float[] {0f, 0f, PHOTO_W, PHOTO_H}, new int[] {0, 0, 1080, 2412});
-        WallpaperClockScene scene = new WallpaperClockScene(CLOCK, 0xFFFFFFFF,
-            WallpaperClockScene.homeOf(placement), 1620, 2412);
-        float[] boxes = new float[com.termux.app.wall.WallpaperClockPolicy.OUT_SIZE];
-        scene.boxesInto(0f, 0f, 1f, 1f, boxes);
+        float[] box = new float[com.termux.app.wall.BehindBox.BOX_SIZE];
+        BehindScene.of(WIDGET, placement).boxInto(0f, 0f, 1f, 1f, box);
         // Centred on Home page 1's screen, not on the wider frame.
-        assertEquals(540f, (boxes[0] + boxes[2]) / 2f, 1e-2f);
+        assertEquals(540f, (box[0] + box[2]) / 2f, 1e-2f);
         // No record of the home view: the whole frame stands in.
-        WallpaperClockScene whole = new WallpaperClockScene(CLOCK, 0xFFFFFFFF,
-            WallpaperClockScene.homeOf(placement(FRAME_W, FRAME_H)), FRAME_W, FRAME_H);
-        whole.boxesInto(0f, 0f, 1f, 1f, boxes);
-        assertEquals(FRAME_W / 2f, (boxes[0] + boxes[2]) / 2f, 1e-2f);
+        BehindScene.of(WIDGET, placement(FRAME_W, FRAME_H)).boxInto(0f, 0f, 1f, 1f, box);
+        assertEquals(FRAME_W / 2f, (box[0] + box[2]) / 2f, 1e-2f);
     }
 
     @Test
@@ -913,8 +993,8 @@ public class LayeredPhotoWallpaperTest {
         LayeredPhotoLayers.answerInto(120f, PageKind.HOME, 0.3f, -0.2f, 0.5f, true, 1080, 2400, out);
         LayeredPhotoLayers a = LayeredPhotoLayers.answer(120f, PageKind.HOME, 0.3f, -0.2f, 0.5f,
             true, 1080, 2400);
-        assertArrayEquals(new float[] {a.backgroundX, a.backgroundY, a.clockX, a.clockY, a.subjectX,
-            a.subjectY, a.clockAlpha}, java.util.Arrays.copyOf(out, LayeredPhotoLayers.OUT_CLOCK_ALPHA + 1), 0f);
+        assertArrayEquals(new float[] {a.backgroundX, a.backgroundY, a.behindX, a.behindY, a.subjectX,
+            a.subjectY, a.behindAlpha}, java.util.Arrays.copyOf(out, LayeredPhotoLayers.OUT_BEHIND_ALPHA + 1), 0f);
         assertSame(LayeredPhotoLayers.REST, LayeredPhotoLayers.answer(120f, PageKind.HOME, 0f,
             0f, 1f, false, 1080, 2400));
     }
@@ -968,7 +1048,7 @@ public class LayeredPhotoWallpaperTest {
         return module;
     }
 
-    /** The layers follow a tilt over frames, all one way, the subject most and the clock between. */
+    /** The layers follow a tilt over frames, all one way, the subject most and the widget behind between. */
     @Test
     public void aTiltCarriesEveryLayerWithWeight() throws IOException {
         ManualFrames frames = new ManualFrames();
@@ -983,7 +1063,7 @@ public class LayeredPhotoWallpaperTest {
         assertEquals(1f, module.tiltNow()[0], 0f);
         float[] at = module.offsets();
         float subject = at[LayeredPhotoLayers.OUT_SUBJECT_X];
-        float clock = at[LayeredPhotoLayers.OUT_CLOCK_X];
+        float clock = at[LayeredPhotoLayers.OUT_BEHIND_X];
         float background = at[LayeredPhotoLayers.OUT_BACKGROUND_X];
         assertTrue(subject > clock && clock > background && background > 0f);
         assertEquals("at the photo's strength",
@@ -1035,7 +1115,7 @@ public class LayeredPhotoWallpaperTest {
         module.setStrength(0.5f);
         assertEquals(full / 2f, module.offsets()[LayeredPhotoLayers.OUT_SUBJECT_X], 1e-3f);
         module.setStrength(Float.NaN);
-        assertEquals(LayeredStore.Choices.DEFAULT_PARALLAX, module.strength(), 0f);
+        assertEquals(DepthLook.DEFAULT_STRENGTH, module.strength(), 0f);
     }
 
     /** A preview's strength is the draft's, read as it stands when the load lands. */
@@ -1170,8 +1250,8 @@ public class LayeredPhotoWallpaperTest {
         module.onEntranceProgress(0.25f);
         assertTrue(module.entranceRunning());
         float[] mid = module.offsets().clone();
-        assertTrue("clock waits below its place", mid[LayeredPhotoLayers.OUT_CLOCK_Y] != 0f);
-        assertTrue("clock is partly faded in", mid[LayeredPhotoLayers.OUT_CLOCK_ALPHA] < 1f);
+        assertTrue("clock waits below its place", mid[LayeredPhotoLayers.OUT_BEHIND_Y] != 0f);
+        assertTrue("clock is partly faded in", mid[LayeredPhotoLayers.OUT_BEHIND_ALPHA] < 1f);
         module.onEntranceProgress(1f);
         assertTrue(LayeredPhotoLayers.isRest(module.offsets()));
         assertFalse(module.entranceRunning());
@@ -1204,24 +1284,6 @@ public class LayeredPhotoWallpaperTest {
         module.setInFront(false);
         assertFalse(module.entranceRunning());
         assertFalse(entrance.running);
-    }
-
-    @Test
-    public void theLockOptionIsOffForANewMakeAndSavedWithTheWallpaper() throws IOException {
-        File dir = madeFolder(ID);
-        assertFalse("a new make leaves the lock screen alone", LayeredPhotoWallpaper.lockOptionOn(app, ID));
-        // A file from before the option was saved keeps the lock screen it always had.
-        File choices = new File(dir, LayeredStore.CHOICES_FILE);
-        String text = new String(Files.readAllBytes(choices.toPath()), StandardCharsets.UTF_8);
-        Files.write(choices.toPath(), text.replace(",\"lock\":false", "").getBytes(StandardCharsets.UTF_8));
-        assertTrue("an old file has the option on", LayeredPhotoWallpaper.lockOptionOn(app, ID));
-        assertTrue(LayeredStore.writeLock(dir, false));
-        assertFalse(LayeredStore.readChoices(dir).lock);
-        assertFalse(LayeredPhotoWallpaper.lockOptionOn(app, ID));
-        assertTrue(LayeredStore.writeTilt(dir, true));
-        assertFalse("other writes keep it", LayeredStore.readChoices(dir).lock);
-        assertTrue(LayeredStore.writeLock(dir, true));
-        assertTrue(LayeredPhotoWallpaper.lockOptionOn(app, ID));
     }
 
     /** A made Layered photo of its own photo, its choices last written at {@code at}. */

@@ -23,6 +23,8 @@ import com.termux.app.glass.GlassService;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.WindowLayer;
 
+import java.util.Collections;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,13 +36,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Trmx's glass in the glass service (ADR 0029, pong 11-28): the control bar is the dock's entry,
+ * Trmx's glass in the glass service (ADR 0029, pong 11-28): the control bar joins as the Dock,
  * a sheet a panel that holds its entry while it is in the window, and a policy event or a landed
  * stored frame dresses the glass again in the drawable its view already wears.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class TrmxGlassWearTest {
+
+    /** A name a caller gives the bar's glass, as v1's dock named its own. */
+    private static final String BAR_ELEMENT = "dock";
+
+    /** A name a caller gives its glass, as a window's is named: the bar's "dock", else its own. */
+    private static String name(boolean bar, String surfaceKey, int anchorIdentity) {
+        if (bar) return BAR_ELEMENT;
+        return "terl-" + surfaceKey.toLowerCase(java.util.Locale.ROOT) + "-"
+            + Integer.toHexString(anchorIdentity);
+    }
+
 
     private FramePipeline frames;
     private GlassService glass;
@@ -111,9 +124,9 @@ public class TrmxGlassWearTest {
     @Test
     public void theControlBarIsTheDocksEntryInTheChromeLayer() {
         View bar = attached();
-        wear.wear(bar, TrmxGlassWear.element(true, "CONTROL_BAR", 1), WindowLayer.CHROME, 24f, true,
+        wear.wear(bar, name(true, "CONTROL_BAR", 1), WindowLayer.CHROME, 24f, true,
             new Counting());
-        GlassEntry entry = glass.entry(TrmxGlassWear.BAR_ELEMENT);
+        GlassEntry entry = glass.entry(BAR_ELEMENT);
         assertNotNull("the bar holds the dock's entry", entry);
         assertSame(bar, entry.view);
         assertEquals(WindowLayer.CHROME, entry.layer);
@@ -124,7 +137,7 @@ public class TrmxGlassWearTest {
     @Test
     public void aSheetHoldsItsEntryWhileInTheWindowAndLetsItGoWhenItLeaves() {
         View sheet = attached();
-        String element = TrmxGlassWear.element(false, "SHEETS", System.identityHashCode(sheet));
+        String element = name(false, "SHEETS", System.identityHashCode(sheet));
         wear.wear(sheet, element, WindowLayer.SHEETS, 24f, true, new Counting());
         assertNotNull(glass.entry(element));
         assertEquals(WindowLayer.SHEETS, glass.entry(element).layer);
@@ -138,8 +151,8 @@ public class TrmxGlassWearTest {
         View bar = attached();
         Counting builder = new Counting();
         builder.frame = null;
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 0f, false, builder);
-        assertNull(glass.entry(TrmxGlassWear.BAR_ELEMENT));
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 0f, false, builder);
+        assertNull(glass.entry(BAR_ELEMENT));
         assertEquals(1, builder.builds);
     }
 
@@ -157,20 +170,50 @@ public class TrmxGlassWearTest {
         assertNull("and leaves it with the glass", glass.entry("terl-sheets-1"));
     }
 
+    /** The chrome joins as its wearer: the service names and places it, and it goes with the glass. */
+    @Test
+    public void theChromeJoinsAsItsWearerAndLeavesWithItsGlass() {
+        View sheet = attached();
+        wear.wear(sheet, com.termux.app.look.Wearer.SHEET, 24f, true, true, new Counting());
+        assertEquals(java.util.Collections.singletonList("SHEET"), wear.elements());
+        assertEquals(1, glass.size());
+        wear.letGo(sheet);
+        assertEquals(0, glass.size());
+    }
+
+    /**
+     * Review P3 (slice 2b): a keyboard that turns Floating is the same glass, worn another way. It
+     * keeps its place and its Live picture, so it never pops to the stored frame and back.
+     */
+    @Test
+    public void theKeyboardTurningFloatingKeepsItsLivePicture() {
+        View keys = attached();
+        glass.setLiveOn(true);
+        wear.wear(keys, com.termux.app.look.Wearer.DOCKED_KEYBOARD, 24f, true, true, new Counting());
+        frames.flush("test");
+        assertTrue(held.contains(keys));
+        log.clear();
+        wear.wear(keys, com.termux.app.look.Wearer.FLOATING_KEYBOARD, 24f, true, true, new Counting());
+        frames.flush("test");
+        assertFalse("the picture was never let go: " + log, log.contains("detach"));
+        assertTrue(held.contains(keys));
+        assertEquals(1, glass.size());
+    }
+
     @Test
     public void aPolicyEventDressesTheGlassAgainInTheDrawableTheViewWears() {
         View bar = attached();
         Counting builder = new Counting();
-        Drawable worn = wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
+        Drawable worn = wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
         bar.setBackground(worn);
         assertEquals("Live off: the stored frame", GlassKind.WALLPAPER,
-            glass.granted(TrmxGlassWear.BAR_ELEMENT));
+            glass.granted(BAR_ELEMENT));
         assertFalse(log.contains("attach"));
         // The Live blur switch: the service grants Live and, at its commit (the frame's last
         // step), the glass asks the recorder for its layers.
         glass.setLiveOn(true);
         frames.flush("test");
-        assertEquals(GlassKind.LIVE, glass.granted(TrmxGlassWear.BAR_ELEMENT));
+        assertEquals(GlassKind.LIVE, glass.granted(BAR_ELEMENT));
         assertEquals("dressed again on the policy event", 2, builder.builds);
         assertTrue("the Live layers are asked for through the registry", log.contains("attach"));
         assertSame("in the drawable the bar already wears", worn, bar.getBackground());
@@ -179,12 +222,13 @@ public class TrmxGlassWearTest {
     @Test
     public void aTwinWearsTheStoredFrameWithoutTakingTheEntry() {
         View v1Dock = attached();
-        glass.register(new GlassEntry(TrmxGlassWear.BAR_ELEMENT, v1Dock, GlassKind.LIVE,
-            GlassEntry.PRIORITY_DOCK, WindowLayer.CHROME, null), null);
+        // Another owner holds the bar's name (as the v1 dock did).
+        glass.declare("v1", Collections.singletonList(new GlassEntry(BAR_ELEMENT, v1Dock,
+            GlassKind.LIVE, GlassEntry.PRIORITY_DOCK, WindowLayer.CHROME, null)), false);
         View bar = attached();
         Counting builder = new Counting();
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
-        assertSame("the holder keeps it", v1Dock, glass.entry(TrmxGlassWear.BAR_ELEMENT).view);
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
+        assertSame("the holder keeps it", v1Dock, glass.entry(BAR_ELEMENT).view);
         assertEquals(1, builder.builds);
         assertEquals(0, builder.liveBuilds);
     }
@@ -196,7 +240,7 @@ public class TrmxGlassWearTest {
         View bar = attached();
         Counting builder = new Counting();
         builder.frame = null;
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
         wear.refreshStored();
         assertEquals("nothing landed: nothing is built", 1, builder.builds);
         Object landed = new Object();
@@ -218,7 +262,7 @@ public class TrmxGlassWearTest {
         View bar = attached();
         Counting builder = new Counting();
         Object old = builder.frame;
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, builder);
         assertTrue(wear.holds(old));
         builder.frame = null;
         assertTrue("still drawn: still held", wear.holds(old));
@@ -241,7 +285,7 @@ public class TrmxGlassWearTest {
         View sheet = attached();
         Counting builder = new Counting();
         Object old = builder.frame;
-        wear.wear(sheet, TrmxGlassWear.element(false, "SHEETS", 1), WindowLayer.SHEETS, 24f, true,
+        wear.wear(sheet, name(false, "SHEETS", 1), WindowLayer.SHEETS, 24f, true,
             builder);
         assertEquals(1, builder.builds);
         // The wallpaper changed: the cache is empty and blurring the new picture.
@@ -276,7 +320,7 @@ public class TrmxGlassWearTest {
     @Test
     public void aLostLiveGrantLetsTheRecordingGo() {
         View bar = attached();
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
         glass.setLiveOn(true);
         frames.flush("test");
         assertTrue(held.contains(bar));
@@ -296,21 +340,13 @@ public class TrmxGlassWearTest {
         held.add(stale);
         View bar = attached();
         glass.setLiveOn(true);
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
         frames.flush("test");
-        assertEquals(GlassKind.LIVE, glass.granted(TrmxGlassWear.BAR_ELEMENT));
+        assertEquals(GlassKind.LIVE, glass.granted(BAR_ELEMENT));
         assertFalse("refused while full", held.contains(bar));
         held.remove(stale);
         wear.refreshStored();
         assertTrue("asked again and held", held.contains(bar));
-    }
-
-    @Test
-    public void elementsNeverCollideAcrossSheetsAndTheBarIsTheDock() {
-        assertEquals("dock", TrmxGlassWear.element(true, "CONTROL_BAR", 7));
-        assertFalse(TrmxGlassWear.element(false, "SHEETS", 7)
-            .equals(TrmxGlassWear.element(false, "SHEETS", 8)));
-        assertFalse(TrmxGlassWear.element(false, "CONTROL_BAR", 7).equals("dock"));
     }
 
     @Test
@@ -342,14 +378,14 @@ public class TrmxGlassWearTest {
     @Test
     public void aSheetAtRestFreesTheLiveSlotsOfWhatItHidesUntilItLeaves() {
         View widget = placed(40, 100, 100, 100);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
+        glass.declare("widget", Collections.singletonList(new GlassEntry("widget", widget,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null)), false);
         glass.setLiveOn(true);
         frames.flush("test");
         assertEquals(GlassKind.LIVE, glass.granted("widget"));
 
         View sheet = placed(0, 0, 400, 600);
-        String element = TrmxGlassWear.element(false, "SHEETS", System.identityHashCode(sheet));
+        String element = name(false, "SHEETS", System.identityHashCode(sheet));
         wear.wear(sheet, element, WindowLayer.SHEETS, 24f, true, new Counting());
         frames.flush("test");
         assertEquals("covered while the sheet rests over it", GlassKind.WALLPAPER,
@@ -369,8 +405,8 @@ public class TrmxGlassWearTest {
     @Test
     public void aGlassIsRegisteredInTheLayerItStandsIn() {
         View widget = placed(40, 100, 100, 100);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
+        glass.declare("widget", Collections.singletonList(new GlassEntry("widget", widget,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null)), false);
         glass.setLiveOn(true);
         FrameLayout chrome = new FrameLayout(window.getContext());
         chrome.setId(com.termux.R.id.window_layer_chrome);
@@ -380,7 +416,7 @@ public class TrmxGlassWearTest {
         window.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
         window.layout(0, 0, 400, 800);
-        String element = TrmxGlassWear.element(false, "SHEETS", System.identityHashCode(hint));
+        String element = name(false, "SHEETS", System.identityHashCode(hint));
 
         wear.wear(hint, element, WindowLayer.SHEETS, 24f, true, new Counting());
         frames.flush("test");
@@ -392,11 +428,11 @@ public class TrmxGlassWearTest {
     @Test
     public void theBarCoversNothing() {
         View widget = placed(40, 700, 100, 50);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
+        glass.declare("widget", Collections.singletonList(new GlassEntry("widget", widget,
+            GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET, WindowLayer.PAGES, null)), false);
         glass.setLiveOn(true);
         View bar = placed(0, 650, 400, 150);
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
+        wear.wear(bar, BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
         frames.flush("test");
         assertEquals(GlassKind.LIVE, glass.granted("widget"));
         assertFalse(TrmxGlassWear.covers(WindowLayer.CHROME));
@@ -418,8 +454,7 @@ public class TrmxGlassWearTest {
     /** ADR 0033: the bar's Live picture through the program wears one rim, the shader's. */
     @Test
     public void aRefractedPictureLeavesTheRimToTheProgram() {
-        ElementGlass global = ElementGlass.of(null, null, -1);
-        GlassStack.Spec spec = SheetGlass.trmxSpec(global, 24f, null, 12, 60, true);
+        GlassStack.Spec spec = SheetGlass.trmxSpec(24f, null, 12, 60, 3, true);
         GlassStack.Spec drawn = TrmxGlassWear.liveMaterialSpec(spec, true);
         assertFalse("the shader draws the rim: the material draws none", drawn.rim);
         GlassStack.Spec plain = TrmxGlassWear.liveMaterialSpec(spec, false);
@@ -611,9 +646,9 @@ public class TrmxGlassWearTest {
         frames.flush("test");
         View bar = attached();
         bar.layout(0, 0, 1000, 300);
-        wear.wear(bar, TrmxGlassWear.element(true, "CONTROL_BAR", 1), WindowLayer.CHROME, 20f, true,
+        wear.wear(bar, name(true, "CONTROL_BAR", 1), WindowLayer.CHROME, 20f, true,
             new Counting());
-        com.termux.app.glass.GlassRegistry.Routing routing = wear.chromeRoutes().get(TrmxGlassWear.BAR_ELEMENT);
+        com.termux.app.glass.GlassRegistry.Routing routing = wear.chromeRoutes().get(BAR_ELEMENT);
         assertNotNull(routing);
         assertEquals(com.termux.app.glass.GlassRoute.EFFECT, routing.route);
         assertTrue(routing.hot);

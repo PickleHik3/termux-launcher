@@ -44,7 +44,6 @@ import com.termux.app.surfaces.SurfaceLongPressRoute.Answer;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Box;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Target;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Zone;
-import com.termux.app.terminal.extrakeys.ExtraKeysPageView;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -155,9 +154,6 @@ public final class SurfaceLongPress {
     private static final int[] AZ_IDS = {
         SideRowViews.id(Element.AZ, SideRowViews.Part.EDGE_HOST),
         SideRowViews.id(Element.AZ, SideRowViews.Part.ROW)};
-    private static final int[] EXTRA_KEYS_IDS = {
-        SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.EDGE_HOST),
-        SideRowViews.id(Element.EXTRA_KEYS, SideRowViews.Part.BOTTOM_HOST)};
     private static final int[] APPS_IDS = {
         SideRowViews.id(Element.APPS, SideRowViews.Part.BOTTOM_HOST),
         SideRowViews.id(Element.APPS, SideRowViews.Part.EDGE_HOST)};
@@ -296,7 +292,6 @@ public final class SurfaceLongPress {
         addZones(zones, Target.KEYBOARD, null, KEYBOARD_IDS);
         addZones(zones, Target.STATUS, null, STATUS_IDS);
         addZones(zones, Target.DOCK, Element.AZ, AZ_IDS);
-        addZones(zones, Target.DOCK, Element.EXTRA_KEYS, EXTRA_KEYS_IDS);
         addZones(zones, Target.DOCK, Element.APPS, APPS_IDS);
         addZones(zones, Target.DOCK, null, DOCK_FRAME_IDS);
         return zones;
@@ -383,8 +378,7 @@ public final class SurfaceLongPress {
     public static boolean ownsLongPress(@NonNull View view) {
         return view.isLongClickable()
             || view instanceof AzScrubRowView
-            || view instanceof PinnedNotificationsView
-            || view.getParent() instanceof ExtraKeysPageView;
+            || view instanceof PinnedNotificationsView;
     }
 
     // ------------------------------------------------------------------------ the card
@@ -454,7 +448,6 @@ public final class SurfaceLongPress {
             switch (bar) {
                 case APPS: return context.getString(R.string.surface_popup_apps_row);
                 case AZ: return context.getString(R.string.editor_dock_bar_az);
-                case EXTRA_KEYS: return context.getString(R.string.editor_dock_bar_extra_keys);
                 default: break;
             }
         }
