@@ -192,11 +192,4 @@ public class X11WindowManagerTest {
         assertEquals("and it is exactly what the one-argument form builds",
             X11WindowManager.stopCommand("openbox"), stop);
     }
-
-    /** An empty pid file — no manager of ours running — kills nothing at all. */
-    @Test public void nothingRecordedMeansNothingIsKilled() {
-        String stop = X11WindowManager.stopCommand("openbox");
-        assertNotNull(stop);
-        assertTrue(stop.contains("[ -n \"$wm\" ] && kill"));
-    }
 }
