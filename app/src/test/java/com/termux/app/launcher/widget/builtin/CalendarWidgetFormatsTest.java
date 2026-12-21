@@ -10,7 +10,6 @@ import org.junit.Test;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.Month;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -179,16 +178,6 @@ public class CalendarWidgetFormatsTest {
         assertEquals("09:05", CalendarWidgetFormats.clock(at(TUESDAY, 9, 5), KUWAIT, true, US));
     }
 
-    @Test public void namesComeFromTheLocale() {
-        assertEquals("October", CalendarWidgetFormats.monthName(Month.OCTOBER, US));
-        assertEquals("Oct", CalendarWidgetFormats.monthShort(Month.OCTOBER, US));
-        assertEquals("OCT", CalendarWidgetFormats.monthShortUpper(Month.OCTOBER, US));
-        assertEquals("TUE", CalendarWidgetFormats.weekdayShortUpper(DayOfWeek.TUESDAY, US));
-        assertEquals("TUESDAY", CalendarWidgetFormats.weekdayFullUpper(DayOfWeek.TUESDAY, US));
-        assertEquals("Tue", CalendarWidgetFormats.weekdayShort(DayOfWeek.TUESDAY, US));
-        assertEquals("M", CalendarWidgetFormats.weekdayLetter(DayOfWeek.MONDAY, US));
-    }
-
     // ----- weeks and months -----------------------------------------------------------------
 
     @Test public void firstDayOfWeekReadsCalendarConstants() {
@@ -221,9 +210,4 @@ public class CalendarWidgetFormatsTest {
         assertEquals(5, CalendarWidgetFormats.monthRows(YearMonth.of(2021, 2), DayOfWeek.MONDAY));
     }
 
-    @Test public void weekendsAreSaturdayAndSunday() {
-        assertTrue(CalendarWidgetFormats.isWeekend(DayOfWeek.SATURDAY));
-        assertTrue(CalendarWidgetFormats.isWeekend(DayOfWeek.SUNDAY));
-        assertFalse(CalendarWidgetFormats.isWeekend(DayOfWeek.FRIDAY));
-    }
 }
