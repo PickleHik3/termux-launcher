@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_clocks_zone1_label">Вторые часы</string>
+    <string name="bw_clocks_zone2_label">Третьи часы</string>
+    <string name="bw_clocks_today">Сегодня</string>
+    <string name="bw_clocks_offset_tomorrow">%1$s завтра</string>
+    <string name="bw_clocks_offset_yesterday">%1$s вчера</string>
+    <string name="bw_clocks_description">Часы, %1$s, %2$s</string>
+    <string name="bw_clocks_description_time">Часы, %1$s</string>
+    <string name="bw_clock_face">Циферблат</string>
+    <string name="bw_clock_face_analog">Стрелки</string>
+    <string name="bw_clock_face_numerals">Цифры</string>
+    <string name="bw_clock_weight">Насыщенность</string>
+    <string name="bw_clock_weight_thin">Тонкий</string>
+    <string name="bw_clock_weight_medium">Средние</string>
+    <string name="bw_clock_seconds">Показывать секунды</string>
+    <string name="bw_clock_show_date">Показывать дату</string>
+    <string name="bw_clock_show_alarm">Показывать следующий будильник</string>
+    <string name="bw_clock_24_hour">24-часовой формат</string>
+    <string name="bw_clock_zones">Часовые пояса</string>
+    <string name="bw_clock_zones_none">Нет</string>
+    <string name="bw_clock_zone_hint">Город или часовой пояс</string>
+    <string name="bw_clock_zones_summary">Добавить часы в виджет</string>
+    <string name="bw_clock_seconds_summary">Показывать секунды на часах</string>
+    <string name="bw_clock_show_date_summary">Показывать дату под временем</string>
+    <string name="bw_clock_show_alarm_summary">Показывать следующий будильник под датой</string>
+    <string name="bw_clock_24_hour_summary">Часы от 0 до 23 вместо AM/PM</string>
+    <string name="bw_clock_settings_subtitle">Настройте вид и поведение часов на главном экране</string>
+    <string name="bw_clock_zone_clear">Очистить</string>
+    <string name="bw_clock_alarm">Будильник %1$s</string>
+</resources>

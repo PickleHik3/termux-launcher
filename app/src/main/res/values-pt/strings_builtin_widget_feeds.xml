@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_feeds_weather_empty">Ainda sem clima</string>
+    <string name="bw_feeds_weather_no_location">O clima precisa da localização</string>
+    <string name="bw_feeds_weather_tap_refresh">Toque para atualizar</string>
+    <string name="bw_feeds_weather_set_place">Definir um local</string>
+    <string name="bw_feeds_weather_updated_ago">Atualizado há %1$d min</string>
+    <string name="bw_feeds_weather_place_unknown">Local atual</string>
+    <string name="bw_feeds_weather_high_low">Máx. %1$s · mín. %2$s</string>
+    <string name="bw_feeds_weather_rain">%1$d%% de chuva</string>
+    <string name="bw_feeds_weather_sunrise">Nascer do sol %1$s</string>
+    <string name="bw_feeds_weather_sunset">Pôr do sol %1$s</string>
+    <plurals name="bw_feeds_weather_next_days">
+        <item quantity="one">%d dia à frente</item>
+        <item quantity="many">%d dias à frente</item>
+        <item quantity="other">%d dias à frente</item>
+    </plurals>
+    <string name="bw_feeds_weather_cd_place">Clima em %1$s: %2$s graus</string>
+    <string name="bw_feeds_weather_cd">Clima: %1$s graus</string>
+    <string name="bw_feeds_weather_cd_range">máxima %1$s mínima %2$s</string>
+    <string name="bw_feeds_weather_cd_empty">Clima: %1$s. Toque para atualizar</string>
+    <string name="bw_feeds_media_nothing_playing">Nada tocando</string>
+    <string name="bw_feeds_media_resume">Retomar %1$s</string>
+    <string name="bw_feeds_media_allow_access">Permitir acesso às notificações</string>
+    <string name="bw_feeds_media_allow_access_hint">Toque para mostrar o que está tocando</string>
+    <string name="bw_feeds_media_play">Reproduzir</string>
+    <string name="bw_feeds_media_pause">Pausar</string>
+    <string name="bw_feeds_media_previous">Anterior</string>
+    <string name="bw_feeds_media_next">Avançar</string>
+    <string name="bw_feeds_media_cd_playing">Tocando %1$s de %2$s</string>
+    <string name="bw_feeds_media_cd_playing_title">Tocando %1$s</string>
+    <string name="bw_feeds_media_cd_paused">Pausado: %1$s de %2$s</string>
+    <string name="bw_feeds_media_cd_paused_title">Pausado: %1$s</string>
+    <string name="bw_feeds_media_cd_nothing">Mídia: nada tocando</string>
+    <string name="bw_feeds_media_cd_access">Mídia: permita o acesso às notificações para mostrar o que está tocando</string>
+</resources>

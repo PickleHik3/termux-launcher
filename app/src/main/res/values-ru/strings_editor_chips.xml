@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_chip_all_glass">Общее</string>
+    <string name="editor_element_widgets">Виджеты</string>
+    <string name="editor_row_all_glass_only">Действует на все поверхности</string>
+</resources>

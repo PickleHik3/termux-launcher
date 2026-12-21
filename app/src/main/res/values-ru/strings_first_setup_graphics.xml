@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_card_graphics_name">Графика для приложений Linux</string>
+    <string name="setup_card_graphics_step">Установить графические драйверы</string>
+    <string name="setup_card_graphics_installing">Графические драйверы для приложений Linux скачиваются в фоне. Телефоном можно пользоваться.</string>
+    <string name="setup_card_graphics_installing_size">Графические драйверы для приложений Linux (%1$s) скачиваются в фоне. Телефоном можно пользоваться.</string>
+    <string name="setup_card_graphics_waiting">Скоро установится само.</string>
+    <string name="setup_card_graphics_mismatch">Ждёт обновления, подходящего к установленному графическому пакету.</string>
+    <string name="setup_card_graphics_done">Приложения Linux рисуют через GPU телефона.</string>
+    <string name="setup_card_graphics_failed">Не удалось установить графические драйверы. Их можно поставить через «Настройка Linux».</string>
+</resources>

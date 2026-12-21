@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_keyboard_voice_language_entries">
+        <item>@string/settings_keyboard_voice_language_auto</item>
+        <item>English</item>
+        <item>Deutsch</item>
+        <item>Español</item>
+        <item>Français</item>
+        <item>Italiano</item>
+        <item>Português</item>
+        <item>Nederlands</item>
+        <item>Polski</item>
+        <item>Türkçe</item>
+        <item>Русский</item>
+        <item>Українська</item>
+        <item>العربية</item>
+        <item>فارسی</item>
+        <item>हिन्दी</item>
+        <item>中文</item>
+        <item>日本語</item>
+        <item>한국어</item>
+        <item>Bahasa Indonesia</item>
+        <item>Tiếng Việt</item>
+        <item>Svenska</item>
+    </string-array>
+    <string-array name="settings_keyboard_voice_pause_entries">
+        <item>400 мс</item>
+        <item>600 мс</item>
+        <item>800 мс</item>
+        <item>1,2 с</item>
+    </string-array>
+    <string-array name="settings_keyboard_voice_silence_timeout_entries">
+        <item>5 с</item>
+        <item>10 с</item>
+        <item>30 с</item>
+        <item>@string/settings_keyboard_voice_silence_timeout_until_tap</item>
+    </string-array>
+    <string-array name="termux_ai_accelerator_entries">
+        <item>@string/termux_ai_accelerator_auto_gpu_preferred</item>
+        <item>CPU</item>
+        <item>GPU</item>
+    </string-array>
+    <string-array name="termux_ai_idle_unload_entries">
+        <item>@string/termux_ai_disabled</item>
+        <item>5 минут</item>
+        <item>10 минут</item>
+        <item>30 минут</item>
+    </string-array>
+    <string-array name="termux_ai_stt_idle_unload_entries">
+        <item>@string/termux_ai_disabled</item>
+        <item>1 минута</item>
+        <item>2 минуты</item>
+        <item>5 минут</item>
+        <item>10 минут</item>
+    </string-array>
+    <string-array name="x11_touch_mode_entries">
+        <item>Тачпад</item>
+        <item>Касание</item>
+        <item>Напрямую</item>
+    </string-array>
+    <string-array name="x11_filtering_entries">
+        <item>Сглаженно</item>
+        <item>Чётко</item>
+    </string-array>
+    <string-array name="x11_resolution_mode_entries">
+        <item>Как у экрана</item>
+        <item>С масштабом (по умолчанию)</item>
+        <item>Фиксированный размер</item>
+        <item>Свой размер</item>
+    </string-array>
+    <string-array name="appearance_editor_cursor_trail_entries">
+        <item>Выкл.</item>
+        <item>По умолчанию</item>
+        <item>Размытие в движении</item>
+        <item>Рельсотрон</item>
+        <item>Торпеда</item>
+        <item>Волшебная пыль</item>
+        <item>Комета</item>
+    </string-array>
+    <string-array name="appearance_editor_tint_hue_entries">
+        <item>Основной</item>
+        <item>Вторичный</item>
+        <item>Третичный</item>
+    </string-array>
+    <string-array name="settings_terminal_retro_effect_entries">
+        <item>Нет</item>
+        <item>ЭЛТ</item>
+        <item>ЭЛТ (зелёный)</item>
+        <item>ЭЛТ (янтарный)</item>
+        <item>ЭЛТ (цвета Material)</item>
+        <item>Сетка TFT</item>
+        <item>Звёздное поле</item>
+    </string-array>
+    <string-array name="settings_idle_tear_rate_entries">
+        <item>Редко (раз в 2–5 минут)</item>
+        <item>Иногда (раз в 30–90 секунд)</item>
+        <item>Часто (раз в 10–30 секунд)</item>
+    </string-array>
+</resources>

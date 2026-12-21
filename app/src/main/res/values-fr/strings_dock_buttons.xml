@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_button_text_field">Champ de texte</string>
+    <string name="dock_button_action">Action</string>
+    <string name="dock_button_second_key">Envoyer %1$s</string>
+    <string name="dock_button_lock">Verrouiller</string>
+    <string name="dock_next_page">Page suivante</string>
+    <string name="dock_previous_page">Page précédente</string>
+</resources>

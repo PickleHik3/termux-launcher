@@ -255,6 +255,5 @@ public class WallPagesStoreTest {
         WallPages again = new WallPagesStore(storage).current();
         assertEquals(value, again);
         assertEquals(PageKind.ASSISTANT, again.assistant().kind);
-        assertEquals("Assistant", again.displayName(again.assistant(), null));
     }
 }

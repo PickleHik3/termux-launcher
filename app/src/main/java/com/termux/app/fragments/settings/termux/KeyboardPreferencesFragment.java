@@ -285,13 +285,13 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
         String[] names = InAppKeyboardExtraKeys.catalog();
         CharSequence[] entries = new CharSequence[names.length];
         for (int i = 0; i < names.length; i++)
-            entries[i] = extraKeyLabel(names[i]);
+            entries[i] = extraKeyLabel(preference.getContext(), names[i]);
         preference.setEntries(entries);
         preference.setEntryValues(names);
     }
 
     /** Human-readable labels for the extra-keys picker; falls back to the key's own glyph. */
-    private static String extraKeyLabel(@NonNull String name) {
+    private static String extraKeyLabel(@NonNull Context context, @NonNull String name) {
         switch (name) {
             case "tab": return "Tab";
             case "esc": return "Esc";
@@ -301,29 +301,31 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
             case "end": return "End";
             case "page_up": return "Page Up";
             case "page_down": return "Page Down";
-            case "copy": return "Copy";
-            case "paste": return "Paste";
-            case "cut": return "Cut";
-            case "selectAll": return "Select all terminal text";
-            case "undo": return "Undo (Ctrl+_)";
-            case "redo": return "Redo";
-            case "delete_word": return "Delete word";
-            case "forward_delete_word": return "Delete word forward";
-            case "shareText": return "Share text";
-            case "pasteAsPlainText": return "Paste as plain text";
-            case "switch_greekmath": return "Greek & math symbols";
+            case "copy": return context.getString(R.string.extra_key_label_copy);
+            case "paste": return context.getString(R.string.extra_key_label_paste);
+            case "cut": return context.getString(R.string.extra_key_label_cut);
+            case "selectAll": return context.getString(R.string.extra_key_label_select_all);
+            case "undo": return context.getString(R.string.extra_key_label_undo);
+            case "redo": return context.getString(R.string.extra_key_label_redo);
+            case "delete_word": return context.getString(R.string.extra_key_label_delete_word);
+            case "forward_delete_word": return context.getString(R.string.extra_key_label_delete_word_forward);
+            case "shareText": return context.getString(R.string.extra_key_label_share_text);
+            case "pasteAsPlainText": return context.getString(R.string.extra_key_label_paste_plain);
+            case "switch_greekmath": return context.getString(R.string.extra_key_label_greek_math);
             case "meta": return "Meta";
             case "alt": return "Alt";
-            case "superscript": return "Superscript";
-            case "subscript": return "Subscript";
+            case "superscript": return context.getString(R.string.extra_key_label_superscript);
+            case "subscript": return context.getString(R.string.extra_key_label_subscript);
             case "f11_placeholder": return "F11";
             case "f12_placeholder": return "F12";
-            case "menu": return "Menu";
+            case "menu": return context.getString(R.string.extra_key_label_menu);
             case "scroll_lock": return "Scroll Lock";
-            case InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM: return "Next keyboard type";
+            case InAppKeyboardExtraKeys.KEY_CLIPBOARD: return context.getString(R.string.clipboard_panel_title);
+            case InAppKeyboardExtraKeys.KEY_CYCLE_KEYBOARD_FORM: return context.getString(R.string.extra_key_label_next_type);
             default:
                 if (name.startsWith("accent_"))
-                    return "Dead key: " + name.substring("accent_".length()).replace('_', ' ');
+                    return context.getString(R.string.extra_key_label_dead_key,
+                        name.substring("accent_".length()).replace('_', ' '));
                 return InAppKeyboardExtraKeys.displayName(name);
         }
     }

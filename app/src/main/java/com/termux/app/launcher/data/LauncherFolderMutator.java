@@ -67,9 +67,10 @@ public final class LauncherFolderMutator {
 
     @NonNull
     public static PinnedFolderItem create(@NonNull String id,
+                                          @NonNull String title,
                                           @NonNull PinnedAppItem target,
                                           @NonNull PinnedAppItem source) {
-        PinnedFolderItem folder = new PinnedFolderItem(id, "Folder");
+        PinnedFolderItem folder = new PinnedFolderItem(id, title);
         append(folder, target);
         append(folder, source);
         return folder;

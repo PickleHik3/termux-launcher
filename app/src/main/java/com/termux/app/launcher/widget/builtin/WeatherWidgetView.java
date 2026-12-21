@@ -154,11 +154,11 @@ public class WeatherWidgetView extends BuiltinWidgetView {
         WeatherWidgetModel model = null;
         boolean is24 = DateFormat.is24HourFormat(getContext());
         if (isPreview()) {
-            model = WeatherWidgetModel.sample();
+            model = WeatherWidgetModel.sample(WeatherController.describe(getContext(), 0));
         } else if (latest != null && latest.valid) {
             Calendar now = Calendar.getInstance();
             boolean fahrenheit = fahrenheit();
-            model = WeatherWidgetModel.from(latest, fahrenheit, is24, now, refreshFailed(latest));
+            model = WeatherWidgetModel.from(getContext(), latest, fahrenheit, is24, now, refreshFailed(latest));
             shownFetchedAt = latest.fetchedAtMs;
             shownFahrenheit = fahrenheit;
             shownHour = WeatherWidgetModel.currentHourIso(now);

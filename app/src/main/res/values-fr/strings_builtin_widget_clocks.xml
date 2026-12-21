@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_clocks_zone1_label">Deuxième horloge</string>
+    <string name="bw_clocks_zone2_label">Troisième horloge</string>
+    <string name="bw_clocks_today">Aujourd’hui</string>
+    <string name="bw_clocks_offset_tomorrow">%1$s demain</string>
+    <string name="bw_clocks_offset_yesterday">%1$s hier</string>
+    <string name="bw_clocks_description">Horloge, %1$s, %2$s</string>
+    <string name="bw_clocks_description_time">Horloge, %1$s</string>
+    <string name="bw_clock_face">Cadran de l’horloge</string>
+    <string name="bw_clock_face_analog">Analogique</string>
+    <string name="bw_clock_face_numerals">Chiffres</string>
+    <string name="bw_clock_weight">Graisse</string>
+    <string name="bw_clock_weight_thin">Fin</string>
+    <string name="bw_clock_weight_medium">Moyenne</string>
+    <string name="bw_clock_seconds">Afficher les secondes</string>
+    <string name="bw_clock_show_date">Afficher la date</string>
+    <string name="bw_clock_show_alarm">Afficher la prochaine alarme</string>
+    <string name="bw_clock_24_hour">Format 24 heures</string>
+    <string name="bw_clock_zones">Fuseaux horaires</string>
+    <string name="bw_clock_zones_none">Aucun</string>
+    <string name="bw_clock_zone_hint">Ville ou fuseau horaire</string>
+    <string name="bw_clock_zones_summary">Ajouter des horloges au widget</string>
+    <string name="bw_clock_seconds_summary">Affiche les secondes sur l’horloge</string>
+    <string name="bw_clock_show_date_summary">Affiche la date sous l’heure</string>
+    <string name="bw_clock_show_alarm_summary">Affiche la prochaine alarme sous la date</string>
+    <string name="bw_clock_24_hour_summary">Utilise les heures de 0 à 23 au lieu de AM/PM</string>
+    <string name="bw_clock_settings_subtitle">Personnalisez l’aspect et le comportement de l’horloge sur l’écran d’accueil</string>
+    <string name="bw_clock_zone_clear">Effacer</string>
+    <string name="bw_clock_alarm">Alarme %1$s</string>
+</resources>

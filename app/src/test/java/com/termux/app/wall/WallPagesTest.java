@@ -206,25 +206,12 @@ public class WallPagesTest {
     }
 
     @Test
-    public void displayNames() {
-        WallPages p = ok(three().add(PageKind.DISPLAY, WallPages.END, "gimp"));
-        assertEquals("Home 1", p.displayName(p.page(1), null));
-        assertEquals("Home 2", p.displayName(p.page(2), null));
-        assertEquals("Terminal", p.displayName(p.page(3), null));
-        assertEquals("GIMP", p.displayName(p.page(4), "GIMP"));
-        assertEquals("Display", p.displayName(p.page(4), null));
-        WallPages unbound = ok(three().add(PageKind.DISPLAY, WallPages.END, null));
-        assertEquals("Display", unbound.displayName(unbound.page(4), "GIMP"));
-        assertEquals("Mine", ok(p.rename(2, "Mine")).displayName(ok(p.rename(2, "Mine")).page(2), null));
-    }
-
-    @Test
     public void homeNumbersFollowPositionAmongHomePagesOnTheWall() {
         WallPages p = ok(three().move(2, 0));
-        assertEquals("Home 1", p.displayName(p.page(2), null));
-        assertEquals("Home 2", p.displayName(p.page(1), null));
+        assertEquals(1, p.homeNumber(p.page(2)));
+        assertEquals(2, p.homeNumber(p.page(1)));
         WallPages gone = ok(three().remove(1));
-        assertEquals("Home 1", gone.displayName(gone.page(2), null));
+        assertEquals(1, gone.homeNumber(gone.page(2)));
     }
 
     @Test
@@ -690,9 +677,8 @@ public class WallPagesTest {
     }
 
     @Test
-    public void theAssistantPageIsNamedHasOneStopAndCanBeHome() {
+    public void theAssistantPageHasOneStopAndCanBeHome() {
         WallPages p = ok(three().add(PageKind.ASSISTANT, 1, null));
-        assertEquals("Assistant", p.displayName(p.assistant(), null));
         List<Stop> stops = p.stops(2);
         int count = 0;
         for (Stop stop : stops) if (stop.pageId == p.assistant().id) count++;

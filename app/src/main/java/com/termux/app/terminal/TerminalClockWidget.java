@@ -382,7 +382,7 @@ public final class TerminalClockWidget extends View {
     }
 
     private void updateContentDescription() {
-        String description = mRenderer.contentDescription();
+        String description = mRenderer.contentDescription(getContext());
         if (description != null) setContentDescription(description);
     }
 

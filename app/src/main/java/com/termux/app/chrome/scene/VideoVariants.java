@@ -7,6 +7,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.json.JSONException;
@@ -175,21 +176,21 @@ public final class VideoVariants {
     public static Result prepare(@NonNull Context context, int rateHz, @Nullable Progress progress,
                                  @NonNull AtomicBoolean cancel) {
         Context app = context.getApplicationContext();
-        if (!acquire(cancel)) return new Result(false, null, "Cancelled.");
+        if (!acquire(cancel)) return new Result(false, null, app.getString(R.string.video_variant_cancelled));
         try {
             File dir = VideoImport.dir(app);
             cleanTmp(dir);
             Meta meta = Meta.read(dir);
-            if (meta == null) return new Result(false, null, "No video is stored.");
+            if (meta == null) return new Result(false, null, app.getString(R.string.video_variant_none));
             File target = new File(dir, VideoVariantRules.variantFileName(rateHz));
             if (!VideoVariantRules.isAvailable(meta.fps, rateHz)) return new Result(true, findOriginal(dir), null);
             if (target.isFile() && target.length() > 0L) return new Result(true, target, null);
             if (meta.gif && !meta.animated) return new Result(true, findOriginal(dir), null);
-            if (findOriginal(dir) == null) return new Result(false, null, "The original video is gone.");
+            if (findOriginal(dir) == null) return new Result(false, null, app.getString(R.string.video_variant_no_original));
             boolean made = makeVariant(app, dir, meta, rateHz,
                 progress == null ? null : progress::onProgress, cancel);
-            if (cancel.get()) return new Result(false, null, "Cancelled.");
-            if (!made) return new Result(false, null, "Could not prepare the " + rateHz + " fps version.");
+            if (cancel.get()) return new Result(false, null, app.getString(R.string.video_variant_cancelled));
+            if (!made) return new Result(false, null, app.getString(R.string.video_variant_failed, rateHz));
             finishRound(app, dir, meta);
             return new Result(true, target, null);
         } finally {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_picker_title">Adicionar widget</string>
+    <string name="widget_picker_close">Fechar seletor de widgets</string>
+    <string name="widget_picker_loading">Carregando widgets…</string>
+    <string name="widget_picker_empty">Nenhum widget disponível</string>
+    <string name="widget_picker_grid_full_title">A grade está cheia</string>
+    <string name="widget_picker_grid_full">Nenhum widget cabe na grade.</string>
+    <string name="widget_picker_no_room_on_page">Sem espaço nesta página. Segure o widget para colocá-lo em outra.</string>
+    <string name="widget_picker_card_span">%1$d × %2$d células</string>
+    <string name="widget_picker_card_span_minimum">%1$d × %2$d células · mínimo %3$d × %4$d</string>
+    <string name="widget_picker_card_description">%1$s, %2$s, segure para colocar em uma página</string>
+    <string name="widget_picker_card_description_too_big">%1$s, %2$s, grande demais para esta grade</string>
+</resources>

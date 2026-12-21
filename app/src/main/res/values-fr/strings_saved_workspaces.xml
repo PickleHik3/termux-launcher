@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_menu_save">Enregistrer le Workspace</string>
+    <string name="saved_workspace_save_title">Enregistrer le Workspace</string>
+    <string name="saved_workspace_name_hint">Nom</string>
+    <string name="saved_workspace_save">Enregistrer</string>
+    <string name="saved_workspace_saved">Enregistré sous %1$s</string>
+    <string name="saved_workspace_replace_title">Remplacer %1$s ?</string>
+    <string name="saved_workspace_replace_message">Un Workspace enregistré porte déjà ce nom.</string>
+    <string name="saved_workspace_replace">Remplacer</string>
+    <string name="saved_workspace_name_invalid">Un nom commence par une lettre ou un chiffre et peut contenir espaces, _ - et .</string>
+    <string name="saved_workspace_name_taken">Un Workspace enregistré s’appelle déjà %1$s</string>
+    <string name="saved_workspace_not_saved">Impossible d’enregistrer le Workspace</string>
+    <string name="saved_workspace_not_opened">Impossible d’ouvrir %1$s</string>
+    <string name="saved_workspace_app_not_found">%1$s introuvable, impossible de le rouvrir</string>
+    <string name="saved_workspace_not_changed">Impossible de modifier %1$s</string>
+    <string name="saved_workspace_rename">Renommer</string>
+    <string name="saved_workspace_rename_title">Renommer %1$s</string>
+    <string name="saved_workspace_delete">Supprimer</string>
+    <string name="saved_workspace_delete_title">Supprimer %1$s ?</string>
+    <string name="saved_workspace_delete_message">Ses fenêtres restent ouvertes où elles sont.</string>
+    <string name="saved_workspace_open_at_start">Ouvrir au démarrage</string>
+    <string name="saved_workspace_resume_line">%1$s commencera une nouvelle conversation à l’ouverture</string>
+    <string name="saved_workspace_resume_set_up">Configurer la reprise</string>
+    <string name="saved_workspace_resume_failed">Impossible de configurer la reprise</string>
+    <string name="saved_workspace_resume_codex">Ouvrez Codex et lancez /hooks une fois pour approuver le nouveau hook.</string>
+    <string name="workspace_restore_program_missing">%1$s n’a pas démarré : il n’est pas installé.</string>
+    <string name="workspace_restore_agent_fresh">%1$s a commencé une nouvelle conversation.</string>
+    <string name="workspace_restore_folder_missing">Le dossier %1$s n’existe plus : ouverture dans votre dossier par défaut.</string>
+    <string name="workspace_restore_folder_missing_program">%1$s n’a pas démarré : le dossier %2$s n’existe plus.</string>
+</resources>

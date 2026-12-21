@@ -848,9 +848,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             boolean known = page.sky >= 0;
             sky.setVisibility(known ? VISIBLE : INVISIBLE);
             if (known) skyArt.set(WeatherIcons.forCode(page.sky, page.skyDay), WeatherIcons.Set.FILLED, palette);
-            StatusPopoverPage.Stat note = page.note;
             StatusPopoverPage.Stat feels = page.foot[0];
-            String words = note == null || note.value == null ? "" : note.value;
+            String words = known ? com.termux.app.statusbar.WeatherController.describe(context, page.sky) : "";
             String feelsShown = feels.value;
             setText(condition, feelsShown == null ? words : words.isEmpty()
                 ? label(feels) + " " + feelsShown
@@ -870,7 +869,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
                 hourArt[i].set(WeatherIcons.forCode(hour.code, hour.day), WeatherIcons.Set.FILLED, palette);
                 setText(hourTemps[i], hour.temperature);
                 hourCells[i].setContentDescription(time + ", "
-                    + com.termux.app.statusbar.WeatherController.describe(hour.code) + ", " + hour.temperature);
+                    + com.termux.app.statusbar.WeatherController.describe(getContext(), hour.code) + ", " + hour.temperature);
             }
             StatusPopoverPage.Stat placeStat = page.extra;
             setText(place, placeStat == null ? DASH : shownValue(placeStat));
@@ -1704,7 +1703,6 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             case CHARGE_RATE: return R.string.status_popover_charge_rate;
             case POWER_SOURCE: return R.string.status_popover_power_source;
             case NOW: return R.string.status_popover_now;
-            case CONDITION: return R.string.status_popover_condition;
             case HIGH_LOW: return R.string.status_popover_high_low;
             case FEELS_LIKE: return R.string.status_popover_feels_like;
             case HUMIDITY: return R.string.status_popover_humidity;

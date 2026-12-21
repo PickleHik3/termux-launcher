@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_button_text_field">Поле ввода</string>
+    <string name="dock_button_action">Действие</string>
+    <string name="dock_button_second_key">Послать %1$s</string>
+    <string name="dock_button_lock">Зафиксировать</string>
+    <string name="dock_next_page">Следующая страница</string>
+    <string name="dock_previous_page">Предыдущая страница</string>
+</resources>

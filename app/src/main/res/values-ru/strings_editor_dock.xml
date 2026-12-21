@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_dock_row_options">Показать/скрыть</string>
+    <string name="editor_dock_appearance">Оформление</string>
+    <string name="editor_dock_bar_az">A–Z</string>
+    <string name="editor_dock_most_used">Ряд самых частых</string>
+    <string name="editor_dock_icon_pack">Набор значков</string>
+    <string name="editor_dock_icon_pack_global">Как на главном экране</string>
+    <string name="editor_dock_apps_in_dock">Приложения на Dock</string>
+    <string name="editor_dock_apps_fit_hint">При размере %2$s помещается не больше %1$d.</string>
+    <string name="editor_dock_icon_pack_row">Набор значков Dock</string>
+    <string name="editor_link_icon_pack_summary">Наборы для приложений главного экрана</string>
+    <string name="editor_dock_az_glass">Стеклянный фон</string>
+    <string name="editor_dock_az_show">Показать</string>
+    <string name="editor_dock_az_shown">Видно</string>
+    <string name="editor_dock_az_faint">Бледно</string>
+    <string name="editor_dock_az_pull_tab">Язычок</string>
+    <string name="editor_dock_option_search_field">Строка поиска</string>
+    <string name="editor_dock_option_drawer_icon">Значок меню приложений</string>
+    <string name="editor_dock_option_command_palette">Палитра команд</string>
+    <string name="editor_dock_option_float_terminal">Новый плавающий терминал</string>
+    <string name="editor_dock_option_notification_dots">Точки уведомлений</string>
+    <string name="editor_dock_option_quick_reply">Быстрый ответ</string>
+    <string name="editor_dock_option_quick_reply_hint">Провести вверх по значку с точкой, чтобы ответить</string>
+    <string name="editor_dock_option_monochrome">Монохромные значки</string>
+</resources>

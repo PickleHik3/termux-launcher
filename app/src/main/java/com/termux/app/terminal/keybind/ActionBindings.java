@@ -66,14 +66,14 @@ public final class ActionBindings {
         return rows;
     }
 
-    /** What the leader is called on the page. */
+    /** What the leader is called on the page; {@code trmxKey} is the Trmx key's name there. */
     @NonNull
-    public static String leaderName(@NonNull Leader leader) {
+    public static String leaderName(@NonNull Leader leader, @NonNull String trmxKey) {
         switch (leader.kind) {
             case CTRL_ALT: return "Ctrl+Alt";
             case CUSTOM:
                 return TerminalKeyBindingResolver.displaySequence(leader.chord.spec());
-            default: return "Trmx key";
+            default: return trmxKey;
         }
     }
 
@@ -82,11 +82,12 @@ public final class ActionBindings {
      * that is not leader-relative reads as itself.
      */
     @NonNull
-    public static String display(@NonNull Leader leader, @NonNull String stored) {
+    public static String display(@NonNull Leader leader, @NonNull String stored,
+                                 @NonNull String trmxKey) {
         if (!stored.startsWith(Leader.CANONICAL_PREFIX))
             return TerminalKeyBindingResolver.displaySequence(stored);
         String rest = stored.substring(Leader.CANONICAL_PREFIX.length());
-        return leaderName(leader) + " + " + TerminalKeyBindingResolver.displaySequence(rest);
+        return leaderName(leader, trmxKey) + " + " + TerminalKeyBindingResolver.displaySequence(rest);
     }
 
     /**

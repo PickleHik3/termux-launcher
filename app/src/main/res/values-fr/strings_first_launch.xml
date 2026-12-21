@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_showcase_name">Bienvenue</string>
+    <string name="first_launch_showcase_continue">Commencer</string>
+    <string name="first_launch_layout_name">Disposition</string>
+    <string name="first_launch_first_time_setup_name">Première configuration</string>
+    <string name="first_launch_permissions_name">Autorisations</string>
+    <string name="first_launch_getting_around_name">Se déplacer</string>
+    <string name="first_launch_look_name">Look</string>
+    <string name="first_launch_done">Terminé</string>
+    <string name="first_launch_look_title">Choisissez un Look</string>
+    <string name="first_launch_look_line">Chaque barre, carte et fenêtre le porte. Appuyez sur l’un d’eux pour le voir ci-dessus.</string>
+    <string name="first_launch_look_line_updater">Cela remplace l’apparence actuelle. Verre, coins et teinte repartent du Look choisi. Fond d’écran, pages et dispositions restent.</string>
+    <string name="first_launch_look_foot">Modifiable à tout moment dans Apparence.</string>
+    <string name="first_launch_look_apply">Appliquer</string>
+</resources>

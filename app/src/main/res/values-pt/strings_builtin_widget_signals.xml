@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_signals_notifications_caption">Notificações</string>
+    <string name="bw_signals_notifications_header_messages">Mensagens</string>
+    <string name="bw_signals_notifications_allow">Permitir acesso às notificações</string>
+    <string name="bw_signals_notifications_allow_hint">Veja suas notificações aqui</string>
+    <string name="bw_signals_notifications_empty">Nenhuma notificação nova</string>
+    <string name="bw_signals_notifications_clear">Limpar</string>
+    <string name="bw_signals_notifications_clear_all_description">Limpar todas as notificações</string>
+    <string name="bw_signals_notifications_open_app">Abrir %1$s</string>
+    <plurals name="bw_signals_notifications_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="many">%d apps</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="bw_signals_notifications_count_spoken">
+        <item quantity="one">%d notificação</item>
+        <item quantity="many">%d notificações</item>
+        <item quantity="other">%d notificações</item>
+    </plurals>
+    <string name="bw_signals_notifications_description">%1$s de %2$s, a mais recente de %3$s em %4$s</string>
+    <string name="bw_signals_notifications_description_empty">Notificações, nada novo</string>
+    <string name="bw_signals_notifications_description_denied">Notificações. Permita o acesso às notificações para vê-las aqui</string>
+</resources>

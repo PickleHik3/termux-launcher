@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layered_photo_download">Télécharger et créer</string>
+    <string name="layered_photo_step_starting">Démarrage</string>
+    <string name="layered_photo_step_download">Téléchargement</string>
+    <string name="layered_photo_step_depth">Calcul de la profondeur</string>
+    <string name="layered_photo_step_subject">Recherche du sujet</string>
+    <string name="layered_photo_step_objects">Recherche des objets</string>
+    <string name="layered_photo_step_fill">Remplissage de l’arrière-plan</string>
+    <string name="layered_photo_step_save">Enregistrement</string>
+    <string name="layered_photo_failed_connection">Le téléchargement n’est pas allé au bout. Vérifiez votre connexion et réessayez.</string>
+    <string name="layered_photo_failed_space">Espace de stockage insuffisant.</string>
+    <string name="layered_photo_failed_wifi">Le téléchargement attend le Wi-Fi.</string>
+    <string name="layered_photo_failed_busy">Le téléphone traite une autre image. Réessayez dans un instant.</string>
+    <string name="layered_photo_failed_memory">Mémoire libre insuffisante. Fermez des applis et réessayez.</string>
+    <string name="layered_photo_failed_photo">Impossible de lire cette photo.</string>
+    <string name="layered_photo_failed_save">Impossible d’enregistrer la photo. Vérifiez l’espace libre.</string>
+    <string name="layered_photo_failed_other">Une erreur s’est produite. Réessayez.</string>
+    <string name="layered_photo_stop">Arrêter</string>
+    <string name="layered_photo_retry">Réessayer</string>
+    <string name="layered_photo_tap_hint">Appuyez sur un élément pour le mettre devant. Appuyez sur ce qui est devant pour l’enlever.</string>
+    <string name="layered_photo_tap_finding">Recherche de l’élément touché</string>
+    <string name="layered_photo_tap_objects">Recherche des objets de votre photo</string>
+    <string name="layered_photo_tap_failed_nothing">Rien trouvé ici. Appuyez au milieu de l’objet.</string>
+    <string name="layered_photo_tap_failed_missing">Choisir ce qui est devant demande un téléchargement absent du téléphone. Choisissez à nouveau la photo pour l’obtenir.</string>
+    <string name="layered_photo_tap_failed_too_many">Une photo ne garde pas plus d’appuis. Annulez-en un pour continuer.</string>
+    <string name="layered_photo_tap_failed_other">Cet appui n’a pas marché. Réessayez.</string>
+    <string name="layered_photo_tilt">Inclinaison</string>
+    <string name="layered_photo_parallax_strength">Intensité</string>
+    <string name="layered_photo_lock">Verrouiller l’écran</string>
+    <string name="layered_photo_notice_channel">Photo en couches</string>
+    <string name="layered_photo_notice_channel_description">Prévient quand une Photo en couches est prête</string>
+    <string name="layered_photo_notice_ready">Votre Photo en couches est prête</string>
+    <string name="layered_photo_notice_ready_text">Appuyez pour la voir et l’appliquer.</string>
+    <string name="layered_photo_notice_failed">Votre Photo en couches n’a pas été créée</string>
+</resources>

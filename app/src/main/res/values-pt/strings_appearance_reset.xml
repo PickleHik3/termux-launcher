@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_reset_card_title">A aparência foi redefinida</string>
+    <string name="appearance_reset_card_line">Esta atualização voltou a aparência ao padrão. Configure de novo em Aparência.</string>
+    <string name="appearance_reset_card_dismiss">Dispensar</string>
+    <string name="appearance_reset_card_open">Abrir Aparência</string>
+</resources>

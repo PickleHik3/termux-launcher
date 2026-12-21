@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_ai_need_wifi">Conecte-se ao Wi-Fi ou desligue Só Wi-Fi.</string>
+    <string name="setup_ai_no_models">Este celular não consegue rodar modelos locais.</string>
+    <string name="setup_ai_done">Concluído</string>
+    <string name="setup_ai_row_progress">%1$s de %2$s</string>
+    <string name="setup_ai_footer_progress">Baixado: %1$s de %2$s</string>
+</resources>

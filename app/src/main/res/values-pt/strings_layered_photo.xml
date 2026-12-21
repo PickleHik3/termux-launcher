@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layered_photo_download">Baixar e criar</string>
+    <string name="layered_photo_step_starting">Inicialização</string>
+    <string name="layered_photo_step_download">Baixando</string>
+    <string name="layered_photo_step_depth">Calculando a profundidade</string>
+    <string name="layered_photo_step_subject">Encontrando o objeto principal</string>
+    <string name="layered_photo_step_objects">Encontrando objetos</string>
+    <string name="layered_photo_step_fill">Preenchendo o fundo</string>
+    <string name="layered_photo_step_save">Salvando</string>
+    <string name="layered_photo_failed_connection">O download não terminou. Verifique a conexão e tente de novo.</string>
+    <string name="layered_photo_failed_space">Não há armazenamento livre suficiente.</string>
+    <string name="layered_photo_failed_wifi">O download está esperando o Wi-Fi.</string>
+    <string name="layered_photo_failed_busy">O celular está ocupado com outra imagem. Tente de novo daqui a pouco.</string>
+    <string name="layered_photo_failed_memory">Não há memória livre suficiente. Feche alguns apps e tente de novo.</string>
+    <string name="layered_photo_failed_photo">Não foi possível ler esta foto.</string>
+    <string name="layered_photo_failed_save">Não foi possível salvar a foto. Verifique o armazenamento livre.</string>
+    <string name="layered_photo_failed_other">Algo deu errado. Tente de novo.</string>
+    <string name="layered_photo_stop">Parar</string>
+    <string name="layered_photo_retry">Tentar de novo</string>
+    <string name="layered_photo_tap_hint">Toque em algo para pôr na frente. Toque no que está na frente para tirar.</string>
+    <string name="layered_photo_tap_finding">Procurando o que você tocou</string>
+    <string name="layered_photo_tap_objects">Encontrando os objetos da foto</string>
+    <string name="layered_photo_tap_failed_nothing">Nada encontrado ali. Toque no meio do objeto.</string>
+    <string name="layered_photo_tap_failed_missing">Escolher o que fica na frente precisa de um download que não está no celular. Escolha a foto de novo para baixá-lo.</string>
+    <string name="layered_photo_tap_failed_too_many">Uma foto não guarda mais toques que isso. Desfaça um para tocar de novo.</string>
+    <string name="layered_photo_tap_failed_other">O toque não funcionou. Tente de novo.</string>
+    <string name="layered_photo_tilt">Inclinação</string>
+    <string name="layered_photo_parallax_strength">Intensidade</string>
+    <string name="layered_photo_lock">Bloquear a tela</string>
+    <string name="layered_photo_notice_channel">Foto em camadas</string>
+    <string name="layered_photo_notice_channel_description">Avisa quando uma Foto em camadas está pronta</string>
+    <string name="layered_photo_notice_ready">Sua Foto em camadas está pronta</string>
+    <string name="layered_photo_notice_ready_text">Toque para ver e aplicar.</string>
+    <string name="layered_photo_notice_failed">Sua Foto em camadas não foi criada</string>
+</resources>

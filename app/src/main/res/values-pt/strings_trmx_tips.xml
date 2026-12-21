@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tips_full_screen">Tela cheia · deslize de baixo para cima para ver a barra</string>
+    <string name="tips_navigation">Arraste para percorrer · segure uma janela para movê-la</string>
+    <string name="tips_bar_hold">Segure a barra para ver tudo que está aberto.</string>
+    <string name="tips_mark_slide">Deslize pelas marcas para ir de uma a outra.</string>
+    <string name="tips_home_hold">Segure um ponto vazio do Início para o menu: editar o Início, adicionar um widget, trocar o papel de parede ou abrir um terminal flutuante.</string>
+    <string name="tips_dismiss">Dispensar dica</string>
+    <string name="tips_settings_title">Dicas</string>
+    <string name="tips_settings_summary">Mostrar de novo as dicas no Início</string>
+    <string name="tips_settings_done">As dicas voltarão a aparecer no Início</string>
+</resources>

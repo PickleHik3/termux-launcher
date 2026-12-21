@@ -3594,7 +3594,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int hour = now.get(java.util.Calendar.DAY_OF_YEAR) * 24 + now.get(java.util.Calendar.HOUR_OF_DAY);
         if (!always && hour == mWeatherHour) return;
         mWeatherHour = hour;
-        mFeed.dockWeather.set(DockWeather.of(weather, mReadings != null && mReadings.fahrenheit(), now));
+        mFeed.dockWeather.set(DockWeather.of(mView.getContext(), weather, mReadings != null && mReadings.fahrenheit(), now));
     }
 
     /** The weather controller answered. */

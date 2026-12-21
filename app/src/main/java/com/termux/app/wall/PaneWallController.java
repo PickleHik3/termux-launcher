@@ -481,7 +481,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             if (aiPageLaidOut()) {
                 WallPages.Page assistant = pages.assistant();
                 out.add(new PaneWallLayout.Cell(TrmxWall.aiPageId(pages), PageKind.ASSISTANT,
-                    assistant == null ? null : pages.displayName(assistant, null)));
+                    assistant == null ? null : PageNames.of(mWall.getContext(), pages, assistant)));
                 hasDisplay = true;
             }
             for (WallPages.Page page : pages.pages()) {
@@ -494,7 +494,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
                 // The Assistant page stands off the default order as a Display page does: the
                 // wallpaper's pan reads the pages' order.
                 hasDisplay |= kind == PageKind.DISPLAY || kind == PageKind.ASSISTANT;
-                out.add(new PaneWallLayout.Cell(page.id, kind, pages.displayName(page, null)));
+                out.add(new PaneWallLayout.Cell(page.id, kind, PageNames.of(mWall.getContext(), pages, page)));
             }
         }
         // A row with windows and a list without the Terminal page do not agree: the kinds alone.

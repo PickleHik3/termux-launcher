@@ -399,29 +399,15 @@ public final class WallPages {
             i < stops.size() - 1 ? stops.get(i + 1) : null);
     }
 
-    /**
-     * What a page is called: its own name, else "Home n" (n counts the Home pages on the wall),
-     * "Terminal", the bound app's name ({@code appName}, as the caller resolved it), or "Display".
-     */
-    @NonNull
-    public String displayName(@NonNull Page page, @Nullable String appName) {
-        if (page.name != null) return page.name;
-        switch (page.kind) {
-            case HOME: {
-                int n = 0;
-                for (Page p : pages()) {
-                    if (p.kind != PageKind.HOME) continue;
-                    n++;
-                    if (p.id == page.id) return "Home " + n;
-                }
-                return "Home";
-            }
-            case TERMINAL: return "Terminal";
-            case ASSISTANT: return "Assistant";
-            case LINUX: return appName != null ? appName : "Linux app";
-            case DISPLAY:
-            default: return page.binding != null && appName != null ? appName : "Display";
+    /** The place of a Home page among the Home pages on the wall, from 1; 0 when it is not one of them. */
+    public int homeNumber(@NonNull Page page) {
+        int n = 0;
+        for (Page p : pages()) {
+            if (p.kind != PageKind.HOME) continue;
+            n++;
+            if (p.id == page.id) return n;
         }
+        return 0;
     }
 
     // ---- edits ----------------------------------------------------------------------------

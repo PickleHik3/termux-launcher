@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_destination_performance">Batterie et vitesse</string>
+    <string name="settings_performance_presets_header">Préréglages</string>
+    <string name="settings_performance_glass_header">Verre</string>
+    <string name="settings_performance_motion_header">Mouvement</string>
+    <string name="settings_performance_terminal_header">Terminal</string>
+    <string name="settings_performance_glass_refraction_title">Réfraction du verre</string>
+    <string name="settings_performance_glass_refraction_on">Les bords du verre courbent et captent la lumière. Consomme plus pendant les balayages.</string>
+    <string name="settings_performance_glass_refraction_off">Le verre reste givré, avec des bords plats.</string>
+    <string name="settings_performance_live_blur_title">Flou en direct</string>
+    <string name="settings_performance_live_blur_on">Le verre floute tout ce qui est derrière, et les fonds Vidéo et Shader s’animent. Consomme plus de batterie et de mémoire.</string>
+    <string name="settings_performance_live_blur_off">Le verre ne floute que le fond d’écran. Les fonds Vidéo et Shader restent fixes.</string>
+    <string name="settings_performance_live_windows_title">Fenêtres en direct pendant le balayage</string>
+    <string name="settings_performance_live_windows_on">Les fenêtres voisines montrent leur sortie en direct pendant le balayage.</string>
+    <string name="settings_performance_live_windows_off">Les fenêtres voisines montrent une image fixe pendant le balayage.</string>
+    <string name="settings_performance_parallax_on">Le fond d’écran défile avec vos pages.</string>
+    <string name="settings_performance_parallax_off">Le fond d’écran reste fixe. Balayages plus fluides.</string>
+    <string name="settings_performance_cursor_trail_title">Traînée du curseur</string>
+    <string name="settings_performance_cursor_trail_on">Le curseur laisse une courte traînée en se déplaçant.</string>
+    <string name="settings_performance_cursor_trail_off">Le curseur se déplace sans traînée.</string>
+    <string name="settings_performance_terminal_effect_summary">Aucun consomme le moins. Les autres choix ajoutent un effet d’écran au terminal.</string>
+    <string name="settings_performance_set_by_preset">Défini par Mémoire réduite</string>
+    <string name="settings_performance_set_by_preset_value">Défini par Mémoire réduite · %1$s</string>
+    <string name="settings_performance_off_while_idle">Désactivé tant que Réduire l’activité au repos est activé</string>
+    <string name="settings_performance_needs_android_13">Nécessite Android 13</string>
+    <string name="settings_performance_needs_picked_wallpaper">Demande un fond d’écran choisi dans Apparence</string>
+    <string name="settings_performance_needs_refraction">Nécessite Réfraction du verre</string>
+    <string name="settings_performance_needs_wallpaper">Demande un fond d’écran</string>
+</resources>

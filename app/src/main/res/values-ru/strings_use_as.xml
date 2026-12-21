@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="use_as_title">Использовать как</string>
+    <string name="use_as_question">Как вы будете им пользоваться?</string>
+    <string name="use_as_home">Главный экран</string>
+    <string name="use_as_terminal_home">Главный экран с терминалом</string>
+    <string name="use_as_terminal">Только терминал</string>
+    <string name="settings_general_launcher_header">Лаунчер</string>
+</resources>

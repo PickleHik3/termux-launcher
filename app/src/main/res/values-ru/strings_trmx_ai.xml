@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_free_assistant_title">ИИ бесплатно</string>
+    <string name="trmx_free_assistant_summary">Получите бесплатный ключ, и ассистент будет отвечать из облака</string>
+    <string name="trmx_free_assistant_none">Сейчас предложить нечего</string>
+    <string name="trmx_free_assistant_service">Сервис</string>
+    <string name="trmx_free_assistant_heading_key">Ваш ключ</string>
+    <string name="trmx_free_assistant_get_key">Получить бесплатный ключ</string>
+    <string name="trmx_free_assistant_get_key_summary">Зарегистрируйтесь в %1$s через браузер и скопируйте ключ</string>
+    <string name="trmx_free_assistant_paste">Вставить ключ</string>
+    <string name="trmx_free_assistant_paste_title">Ваш ключ %1$s</string>
+    <string name="trmx_free_assistant_paste_hint">Вставьте ключ сюда</string>
+    <string name="trmx_free_assistant_save">Сохранить</string>
+    <string name="trmx_free_assistant_key_none">Ключа пока нет</string>
+    <string name="trmx_free_assistant_key_saved">Сохранён на телефоне</string>
+    <string name="trmx_free_assistant_saved">Ключ сохранён</string>
+    <string name="trmx_free_assistant_save_failed">Не удалось сохранить ключ. Повторите.</string>
+    <string name="trmx_free_assistant_test">Проверить</string>
+    <string name="trmx_free_assistant_test_summary">Задать сервису короткий вопрос</string>
+    <string name="trmx_free_assistant_test_needs_key">Сначала вставьте ключ</string>
+    <string name="trmx_free_assistant_testing">Спрашиваем…</string>
+    <string name="trmx_free_assistant_test_ok">Работает. Ответ за %1$d мс</string>
+    <string name="trmx_free_assistant_test_failed">Нет ответа. Повторите чуть позже.</string>
+    <string name="trmx_free_assistant_test_bad_key">%1$s не принимает этот ключ. Скопируйте его заново и вставьте сюда.</string>
+    <string name="trmx_free_assistant_test_limit">Бесплатный лимит %1$s пока исчерпан. Повторите позже.</string>
+    <string name="trmx_free_assistant_test_offline">%1$s недоступен. Проверьте подключение.</string>
+    <string name="trmx_free_assistant_replace_title">Сменить сервис ассистента?</string>
+    <string name="trmx_free_assistant_replace_message">Сейчас ассистент использует %1$s. При сохранении он перейдёт на %2$s, а старый ключ удалится.</string>
+    <string name="trmx_free_assistant_replace">Сменить</string>
+    <string name="trmx_free_assistant_privacy">Ваши вопросы отправляются в %1$s. Ключ остаётся на телефоне.</string>
+    <string name="trmx_ai_page_offer_title">Включить страницу ИИ?</string>
+    <string name="trmx_ai_page_offer_message">У ассистента будет своя страница, слева от первой страницы главного экрана.</string>
+    <string name="trmx_ai_page_offer_turn_on">Включить</string>
+    <string name="switcher_ai_page">ИИ</string>
+</resources>

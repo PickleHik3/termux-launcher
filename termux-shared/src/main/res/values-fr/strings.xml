@@ -1,7 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE resources [
+    <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
+    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
+]>
 <resources>
-    <string name="error_app_not_installed_or_disabled_warning">L\'application %1$s (%2$s) n\'est pas installée ou est désactivée.</string>
-    <string name="msg_directory_absolute_path">%1$s Chemin absolu du répertoire : \"%2$s\"</string>
-    <string name="error_get_package_context_failed_title">Impossible d\'obtenir le contexte du package</string>
-    <string name="error_get_package_context_failed_help_url_message">Consultez %1$s pour plus de détails.</string>
+    <string name="msg_directory_absolute_path">Chemin absolu du dossier %1$s : « %2$s »</string>
+    <string name="error_app_not_installed_or_disabled_warning">L’appli %1$s (%2$s) n’est pas installée ou est désactivée.</string>
+    <string name="error_get_package_context_failed_title">Impossible d’obtenir le contexte du paquet</string>
+    <string name="error_get_package_context_failed_message">Impossible d’obtenir le contexte du paquet « %1$s ». L’appli n’est peut-être pas installée, ou sa signature APK diffère de celle de cette appli.</string>
+    <string name="error_get_package_context_failed_help_url_message">Voir %1$s pour plus de détails.</string>
+    <string name="error_get_component_state_failed">Impossible d’obtenir l’état du composant %1$s/%2$s</string>
+    <string name="error_enable_component_failed">Impossible d’activer le composant %1$s/%2$s</string>
+    <string name="error_disable_component_failed">Impossible de désactiver le composant %1$s/%2$s</string>
+    <string name="error_failed_to_request_permissions">Échec de la demande d’autorisations avec le code %1$d : %2$s</string>
+    <string name="error_attempted_to_check_for_permissions_not_requested">Vérification d’autorisations absentes du manifeste de l’appli : %1$s</string>
+    <string name="error_attempted_to_ask_for_permissions_not_requested">Demande d’autorisations absentes du manifeste de l’appli : %1$s</string>
+    <string name="error_has_not_requested_legacy_external_storage">Le paquet « %1$s » cible targetSdkVersion %2$d et tourne sur le SDK Android %3$d, mais n’a pas mis `requestLegacyExternalStorage` à `true` dans son manifeste</string>
+    <string name="msg_requires_dump_and_package_usage_stats_permissions">Nécessite les autorisations `DUMP` et `PACKAGE_USAGE_STATS`</string>
+    <string name="error_display_over_other_apps_permission_not_granted">%1$s a besoin de l’autorisation « Superposition aux autres applis » pour démarrer des activités et services en arrière-plan sur Android &gt;= 10. Accordez-la dans Paramètres Android -&gt; Applis -&gt; %1$s -&gt; Paramètres avancés -&gt; Superposition. Son nom peut varier selon l’appareil ; chez Xiaomi, par exemple, « Afficher des fenêtres pop-up en arrière-plan ». Voir https://dontkillmyapp.com pour les problèmes propres à chaque appareil.</string>
+    <string name="error_allow_external_apps_ungranted">%1$s demande que la propriété `allow-external-apps` soit à `true` dans le fichier `%2$s`.</string>
+    <string name="title_report_text">Texte du rapport</string>
+    <string name="msg_report_truncated">**Rapport tronqué**\n\nLe rapport est trop long pour être affiché ici. Utilisez `Enregistrer dans un fichier` dans le menu (3 points en haut à droite) et ouvrez-le dans un éditeur de texte externe.\n\n##\n\n</string>
+    <string name="title_share_with">Partager avec</string>
+    <string name="title_open_url_with">Ouvrir l’URL avec</string>
+    <string name="msg_storage_permission_not_granted">L’autorisation de stockage n’est pas accordée.</string>
+    <string name="msg_file_saved_successfully">Fichier %1$s enregistré dans « %2$s »</string>
+    <string name="error_sending_sigkill_to_process">Envoi de SIGKILL au processus à la demande de l’utilisateur ou parce qu’Android arrête le service d’exécution</string>
+    <string name="error_executable_unset">Exécutable non défini « %1$s » pour la commande shell</string>
+    <string name="error_execution_cancelled">Exécution annulée car le service d’exécution s’arrête</string>
+    <string name="error_failed_to_execute_termux_session_command">Échec de la commande de session &TERMUX_APP_NAME; « %1$s »</string>
+    <string name="error_failed_to_execute_app_shell_command">Échec de la commande « %1$s » du shell de l’appli</string>
+    <string name="error_exception_received_while_executing_app_shell_command">Exception pendant la commande « %1$s » du shell de l’appli.\nException : %2$s</string>
+    <string name="msg_report_issue">Pour signaler ce problème, copiez son texte depuis le menu (3 points en haut à droite) et ouvrez une issue sur l’un des liens suivants. \n\nPour un rapport de plantage, précisez ce que vous faisiez quand il s’est produit et, si possible, comment le reproduire. \n\nPubliez-le dans le dépôt concerné. Les issues ouvertes avec des **captures d’écran (partielles)** au lieu du texte copié ou d’un fichier de ce rapport **seront probablement fermées**. Vous pouvez retirer les informations sur l’appareil que vous jugez privées ou sans rapport. \n\nSignalez les problèmes de cette appli dans son propre dépôt, github.com/PickleHik3/termux-launcher, et non dans ceux de Termux : c’est un fork non officiel, et le projet d’origine ne peut pas vous aider.</string>
+    <string name="msg_termux_app_required_by_app">L’appli %1$s a besoin de &TERMUX_APP_NAME; pour exécuter des commandes &TERMUX_APP_NAME;.</string>
+    <string name="error_termux_app_package_context_not_accessible">L’appli &TERMUX_APP_NAME; (contexte du paquet) n’est pas accessible.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Le dossier $PREFIX de l’appli &TERMUX_APP_NAME; n’est pas accessible à l’appli %1$s. L’appli &TERMUX_APP_NAME; n’est peut-être pas installée ou configurée, ou les applis &TERMUX_APP_NAME; et %1$s ont des signatures APK différentes car elles viennent de sources différentes. Il se peut aussi que le dossier $PREFIX de &TERMUX_APP_NAME;, « &TERMUX_PREFIX_DIR_PATH; », n’existe pas ou n’ait pas les droits de lecture, d’écriture et d’exécution.</string>
+    <string name="action_yes">Oui</string>
+    <string name="action_no">Non</string>
+    <string name="action_copy">Copier</string>
+    <string name="action_share">Partager</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_save_to_file">Enregistrer dans un fichier</string>
+    <string name="msg_storage_permission_granted_on_request">Autorisation de stockage accordée par l’utilisateur</string>
+    <string name="msg_storage_permission_not_granted_on_request">Autorisation de stockage refusée par l’utilisateur</string>
+    <string name="log_level_off">Désactivé</string>
+    <string name="log_level_normal">Normal</string>
+    <string name="log_level_debug">Débogage</string>
+    <string name="log_level_verbose">Détaillé</string>
+    <string name="log_level_unknown">*Inconnu*</string>
+    <string name="log_level_value">Niveau de journalisation logcat réglé sur « %1$s »</string>
+    <string name="a11y_special_key_latched_on">activée, verrouillée</string>
+    <string name="a11y_special_key_off">désactivé</string>
+    <string name="a11y_special_key_on">activé</string>
 </resources>

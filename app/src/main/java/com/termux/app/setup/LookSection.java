@@ -57,10 +57,9 @@ final class LookSection implements SetupSection {
             TextView cell = SetupUi.text(context, 13f, false, SetupUi.onSurface(page));
             cell.setText(lookName(context, id));
             cell.setGravity(Gravity.CENTER);
-            cell.setSingleLine(true);
+            cell.setPadding(SetupUi.dp(context, 4), 0, SetupUi.dp(context, 4), 0);
             cell.setMinHeight(SetupUi.dp(context, 56));
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(cell,
-                9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            com.termux.app.editmode.ChipFit.apply(cell, 9, 13);
             cell.setClickable(true);
             cell.setFocusable(true);
             cell.setOnClickListener(view -> {
