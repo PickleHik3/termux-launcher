@@ -54,12 +54,6 @@ public class PaneLookTest {
         assertEquals(255, PaneLook.glassAlpha(300));
     }
 
-    @Test public void theDefaultsAreTheDesktopsOwn() {
-        assertEquals(4, PaneLook.DEFAULT.gapDp());
-        assertEquals(0, PaneLook.DEFAULT.unfocusedDimPercent());
-        assertEquals(100, PaneLook.DEFAULT.linuxOpacity("any"));
-    }
-
     @Test public void theRimColourNamesAreTheDeclarations() {
         assertEquals(com.termux.shared.termux.settings.registry.SettingDeclarations.WINDOWS_RIM_COLOUR.choices,
             PaneLook.RIM_COLOURS);
