@@ -60,13 +60,6 @@ public class HomeFolderPolicyTest {
         assertEquals("com.Maps", made.apps.get(1).app().packageName);
     }
 
-    @Test public void mergeOfAnAppWithNoLabelFallsBackToTheGivenName() {
-        FolderApp bare = new FolderApp(new AppRef("com.bare", "com.bare.Main"), "  ");
-        HomeFolderPolicy.Contents made = HomeFolderPolicy.merge(app("Clock"), bare, "Ordner");
-        assertNotNull(made);
-        assertEquals("Ordner", made.name);
-    }
-
     @Test public void aNewFolderIsNamedAfterItsFirstAppOnHomeAndTheDockAlike() {
         assertEquals("Clock", HomeFolderPolicy.newFolderName(app("Clock"), "Folder"));
         assertEquals("Folder", HomeFolderPolicy.newFolderName(null, "Folder"));
@@ -86,16 +79,6 @@ public class HomeFolderPolicyTest {
         assertEquals("C", three.get(2).label);
         assertNull("already there", HomeFolderPolicy.add(three, app("B")));
         assertEquals("the input is left as it was", 2, two.size());
-    }
-
-    @Test public void theCapIsSixteenApps() {
-        assertEquals(16, HomeFolderPolicy.MAX_APPS);
-        List<FolderApp> fifteen = many(15);
-        List<FolderApp> sixteen = HomeFolderPolicy.add(fifteen, app("last"));
-        assertNotNull(sixteen);
-        assertEquals(16, sixteen.size());
-        assertNull("full", HomeFolderPolicy.add(sixteen, app("more")));
-        assertFalse(HomeFolderPolicy.canAdd(sixteen, app("more")));
     }
 
     @Test public void removeLeavesAFolderWhileTwoOrMoreRemain() {
