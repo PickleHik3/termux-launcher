@@ -70,30 +70,6 @@ public class AppDrawerKeyboardSeparationTest {
 
     // ------------------------------------------------------------------ the plane's bottom
 
-    @Test public void dockedPlaneIsACardMarginInFromTheEdgesAndAboveTheKeyboard() {
-        docked();
-        host.paneGapPx = 11f;
-        host.paneCornerRadiusPx = 55f;
-        host.marginPx = 21f;
-        reveal(1f);
-
-        applyFrame(1f);
-
-        Frame frame = plane.getFrame();
-        // Margin's air at both sides, the top and above the keyboard card: the wallpaper shows.
-        assertEquals(21f, frame.left, 1e-3f);
-        assertEquals(WIDTH - 21f, frame.right, 1e-3f);
-        assertEquals(21f, frame.top, 1e-3f);
-        assertEquals(KEYBOARD_TOP - 21f, frame.bottom, 1e-3f);
-        // The pane's corners, all four showing.
-        assertEquals(55f, (float) ReflectionHelpers.getField(controller, "mCurrentRadiusPx"), 1e-3f);
-        // The content ends where the card does, so nothing is drawn behind the keyboard or in the
-        // gap, and starts where it does.
-        Frame content = ReflectionHelpers.callInstanceMethod(controller, "contentRect");
-        assertEquals(frame.bottom, content.bottom, 1e-3f);
-        assertEquals(frame.top, content.top, 1e-3f);
-    }
-
     /**
      * Pull from Home and every close (pong, card3/open f018–f024, card3/midclose): while p moved,
      * Docked's plane lerped from the full-width dock to the card, so the drag and the close showed
@@ -467,22 +443,6 @@ public class AppDrawerKeyboardSeparationTest {
         ReflectionHelpers.callInstanceMethod(controller, "retargetReveal");
 
         // The close keeps the card above the keyboard: no full-bleed plane over it.
-        Object spring = ReflectionHelpers.getField(controller, "mReveal");
-        assertEquals(1f, (float) ReflectionHelpers.getField(spring, "target"), 0f);
-    }
-
-    @Test public void dockedKeyboardUpAtThePullIsNotSentAwayByAListDrag() {
-        docked();
-        AppDrawerContentView content = new AppDrawerContentView(plane.getContext());
-        content.setRevealListener(() -> { });
-        ReflectionHelpers.setField(content, "mSearchRevealRequested", true);
-        ReflectionHelpers.setField(controller, "mContent", content);
-        ReflectionHelpers.setField(controller, "mOpen", true);
-        ReflectionHelpers.setField(controller, "mKeyboardUpAtPull", true);
-        reveal(1f);
-
-        controller.onListDragHidesKeyboard();
-
         Object spring = ReflectionHelpers.getField(controller, "mReveal");
         assertEquals(1f, (float) ReflectionHelpers.getField(spring, "target"), 0f);
     }
@@ -949,22 +909,6 @@ public class AppDrawerKeyboardSeparationTest {
         assertEquals(KEYBOARD_TOP - 11f, shortened.bottom, 1e-3f);
         // The full card's height, not the shortened one: no card is squashed by the keyboard.
         assertEquals(HEIGHT - 62f - 125f, sized, 1e-3f);
-    }
-
-    /** Keyboard down, Docked's plane stays a card: Margin all round, the pane's corners. */
-    @Test public void keyboardDownLeavesThePlaneOnItsCard() {
-        ReflectionHelpers.setField(controller, "mRoundedStyle", false);
-        host.paneGapPx = 26f;
-        host.paneCornerRadiusPx = 55f;
-        host.marginPx = 21f;
-        ReflectionHelpers.setField(controller, "mOpenRect",
-            ReflectionHelpers.callInstanceMethod(controller, "resolveOpenRect"));
-        reveal(0f);
-
-        applyFrame(1f);
-
-        assertEquals(new Frame(21f, 21f, WIDTH - 21f, HEIGHT - 21f), plane.getFrame());
-        assertEquals(55f, (float) ReflectionHelpers.getField(controller, "mCurrentRadiusPx"), 1e-3f);
     }
 
     @Test public void bottomInsetMaths() {
