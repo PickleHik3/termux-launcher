@@ -110,7 +110,13 @@ jobs:
           # Discord caps an embed's description at 4096 characters, the links and note included.
           tail = f"\n\n**Download:** {editions}\n{note}"
           more = "\n\n…full notes on GitHub."
-          text = tidy(body)
+          # The post is the notes' Highlights list alone (docs/agents/releasing.md, "Release notes").
+          found = re.search(r"^##\s+Highlights\s*\n(.*?)(?=^#{1,2}\s|\Z)",
+                            re.sub(r"<!--.*?-->", "", body, flags=re.S), flags=re.S | re.M)
+          text = tidy(found.group(1)) if found else ""
+          if not text:
+              print(f"::warning::{tag}'s notes have no ## Highlights list; posting the links alone.")
+              text = "Full notes on GitHub."
           if len(text) + len(tail) > 4096:
               lines = text[:4096 - len(tail) - len(more)].rsplit("\n", 1)[0].rstrip().splitlines()
               # A heading left with nothing under it goes too.

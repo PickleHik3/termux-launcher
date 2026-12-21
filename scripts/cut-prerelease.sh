@@ -317,6 +317,19 @@ for b in "${EXTRA[@]}"; do merge_into "$PRE_WT" "$b" "branch '$b'"; done
 if ! grep -qE '^- ' "$PRE_WT/$NOTES" || grep -qE '^- Nothing yet' "$PRE_WT/$NOTES"; then
     die "$NOTES still has its placeholder lines; write the drop's notes first"
 fi
+highlights_problem=$(python3 - "$PRE_WT/$NOTES" <<'PY'
+import re, sys
+md = re.sub(r"<!--.*?-->", "", open(sys.argv[1]).read(), flags=re.S)
+found = re.search(r"^##\s+Highlights\s*\n(.*?)(?=^#{1,2}\s|\Z)", md, flags=re.S | re.M)
+lines = [l for l in (found.group(1) if found else "").splitlines() if l.startswith("- ")]
+features = [l for l in lines if l.strip() != "- Performance and bug fixes"]
+if not found or not lines:
+    print("has no ## Highlights list (the Discord post); write one")
+elif len(features) > 5:
+    print(f"lists {len(features)} highlights; keep at most five, then 'Performance and bug fixes'")
+PY
+)
+[ -z "$highlights_problem" ] || die "$NOTES $highlights_problem"
 if [[ " ${EDITIONS[*]} " == *" termux "* ]]; then
     set_version "$PRE_WT" "$VERSION" "release: v$VERSION"
     tag_head "$PRE_WT" "v$VERSION" "base: $BASE $(git rev-parse "$BASE^{commit}")"
