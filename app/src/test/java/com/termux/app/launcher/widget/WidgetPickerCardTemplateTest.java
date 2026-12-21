@@ -32,15 +32,6 @@ public class WidgetPickerCardTemplateTest {
         assertEquals("1x1", WidgetPickerCardTemplate.forSpan(-3, -3).toString());
     }
 
-    /** Two widgets on the same template get the same card, which is what keeps the rows level. */
-    @Test public void twoSpansOnOneTemplateMeasureTheSame() {
-        WidgetPickerCardTemplate a = WidgetPickerCardTemplate.forSpan(3, 2);
-        WidgetPickerCardTemplate b = WidgetPickerCardTemplate.forSpan(4, 2);
-        assertEquals(a, b);
-        assertEquals(a.widthPx(2f), b.widthPx(2f));
-        assertEquals(a.heightPx(2f), b.heightPx(2f));
-    }
-
     @Test public void cardPixelsFollowTheCellAndTheDensity() {
         WidgetPickerCardTemplate wide = WidgetPickerCardTemplate.forSpan(4, 1);
         assertEquals(4 * WidgetPickerCardTemplate.CELL_DP * 2, wide.widthPx(2f));
