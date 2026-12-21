@@ -2591,9 +2591,8 @@ public final class ClockFaceRenderer {
         mSnapshot = next;
     }
 
-    /** What the face shows, for a host's content description; null before the first snapshot. */
+    /** The clock as a screen reader says it: time, date and face; null before the first snapshot. */
     @Nullable
-    /** The clock as a screen reader says it: the time, the date and the face. */
     public String contentDescription(@NonNull Context context) {
         if (mSnapshot == null) return null;
         return context.getString(R.string.clock_face_a11y, mSnapshot.hh + ":" + mSnapshot.mm + ":" + mSnapshot.ss

@@ -119,4 +119,8 @@
     <string name="file_receiver_error_open">Could not open the file: %1$s</string>
     <string name="file_receiver_error_no_editor">This file does not exist:\n$HOME/bin/termux-file-editor\n\nCreate it as a script or a symlink. It is called with the received file as its only argument.</string>
     <string name="file_receiver_error_no_opener">This file does not exist:\n$HOME/bin/termux-url-opener\n\nCreate it as a script or a symlink. It is called with the shared link as its first argument.</string>
+    <string name="video_variant_cancelled">Cancelled.</string>
+    <string name="video_variant_none">No video is stored.</string>
+    <string name="video_variant_no_original">The original video is gone.</string>
+    <string name="video_variant_failed">Could not prepare the %1$d fps version.</string>
 </resources>

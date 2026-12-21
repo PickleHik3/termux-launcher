@@ -118,4 +118,8 @@
     <string name="file_receiver_error_open">Impossible d’ouvrir le fichier : %1$s</string>
     <string name="file_receiver_error_no_editor">Ce fichier n’existe pas :\n$HOME/bin/termux-file-editor\n\nCréez-le sous forme de script ou de lien symbolique. Il est appelé avec le fichier reçu comme seul argument.</string>
     <string name="file_receiver_error_no_opener">Ce fichier n’existe pas :\n$HOME/bin/termux-url-opener\n\nCréez-le sous forme de script ou de lien symbolique. Il est appelé avec le lien partagé comme premier argument.</string>
+    <string name="video_variant_cancelled">Annulé.</string>
+    <string name="video_variant_none">Aucune vidéo enregistrée.</string>
+    <string name="video_variant_no_original">La vidéo d’origine n’existe plus.</string>
+    <string name="video_variant_failed">Impossible de préparer la version à %1$d ips.</string>
 </resources>

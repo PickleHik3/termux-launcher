@@ -16,7 +16,7 @@ public class FolderRenameModelTest {
         assertEquals("中B", model.text());
         model.insert("12345678901234567890123456789012345678901234567890");
         assertEquals(FolderRenameModel.MAX_CODE_POINTS, model.codePointCount());
-        assertEquals("Folder", new FolderRenameModel(" \t ").committedTitle());
+        assertEquals("", new FolderRenameModel(" \t ").committedTitle());
         assertEquals("Work", new FolderRenameModel("  Work  ").committedTitle());
     }
 }

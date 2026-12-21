@@ -121,4 +121,8 @@
     <string name="file_receiver_error_open">Не удалось открыть файл: %1$s</string>
     <string name="file_receiver_error_no_editor">Этого файла нет:\n$HOME/bin/termux-file-editor\n\nСоздайте его как скрипт или символическую ссылку. Он вызывается с полученным файлом как единственным аргументом.</string>
     <string name="file_receiver_error_no_opener">Этого файла нет:\n$HOME/bin/termux-url-opener\n\nСоздайте его как скрипт или символическую ссылку. Он вызывается с полученной ссылкой как первым аргументом.</string>
+    <string name="video_variant_cancelled">Отменено.</string>
+    <string name="video_variant_none">Видео не сохранено.</string>
+    <string name="video_variant_no_original">Исходного видео больше нет.</string>
+    <string name="video_variant_failed">Не удалось подготовить версию %1$d кадр/с.</string>
 </resources>
