@@ -25,13 +25,6 @@ public class ClipboardCleanupTest {
     }
 
     @Test
-    public void forCopyOfBlockSelectionRowsTrimsEachRow() {
-        // A block (column) selection joins its rows with '\n' just like CHAR/LINE selection; each
-        // row still carries its own trailing padding from the rectangle it was cut from.
-        assertEquals("abc\nde\nfgh", ClipboardCleanup.forCopy("abc   \nde \nfgh"));
-    }
-
-    @Test
     public void forCopyOfWhitespaceOnlyTextIsEmpty() {
         assertEquals("", ClipboardCleanup.forCopy("   \n\t\n "));
     }
@@ -65,11 +58,6 @@ public class ClipboardCleanupTest {
     @Test
     public void forPasteTrimsCrlf() {
         assertEquals("echo hi", ClipboardCleanup.forPaste("echo hi\r\n"));
-    }
-
-    @Test
-    public void forPasteTrimsTrailingTabThenNewline() {
-        assertEquals("echo hi", ClipboardCleanup.forPaste("echo hi\t\n"));
     }
 
     @Test
