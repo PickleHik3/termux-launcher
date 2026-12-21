@@ -11,6 +11,8 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.system.Os;
 import android.text.TextUtils;
@@ -39,6 +41,7 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.net.URLConnection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -71,6 +74,8 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
 final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
+    /** How long the download may go without a connection, or without a byte, before it fails. */
+    private static final int DOWNLOAD_TIMEOUT_MS = 30_000;
     private static final String BOOTSTRAP_SECOND_STAGE_OLD_PATH = "etc/termux/bootstrap/termux-bootstrap-second-stage.sh";
     private static final String BOOTSTRAP_SECOND_STAGE_NEW_PATH = "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh";
 
@@ -89,12 +94,21 @@ final class TermuxInstaller {
     /**
      * Performs bootstrap setup if necessary.
      *
-     * @param whenSettled runs on the main thread once a started install has ended, installed or
-     *                    failed (after its progress dialog is gone); not run when no install starts
-     * @return whether an install started
+     * <p>
+     * An install already running is joined rather than started again: {@link BootstrapRun}.
+     *
+     * @param whenSettled runs on the main thread once the install has ended, installed or failed
+     *                    (after its progress dialog is gone); not run when there is no install
+     * @return whether an install is running
      */
     static boolean setupBootstrapIfNeeded(final Activity activity, final Runnable whenDone,
                                           @Nullable final Runnable whenSettled) {
+        // Before the prefix is looked at: it already has its login binary in the second stage.
+        if (sRun.isRunning()) {
+            Logger.logInfo(LOG_TAG, "A bootstrap install is already running; waiting for it.");
+            sRun.join(new Waiter(activity, whenDone, whenSettled));
+            return true;
+        }
         String bootstrapErrorMessage;
         Error filesDirectoryAccessibleError;
         // This will also call Context.getFilesDir(), which should ensure that termux files directory
@@ -153,155 +167,206 @@ final class TermuxInstaller {
         } else if (FileUtils.fileExists(TERMUX_PREFIX_DIR_PATH, false)) {
             Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" does not exist but another file exists at its destination.");
         }
-        final AlertDialog progress = showInstallProgress(activity);
-        new Thread() {
+        sRun.join(new Waiter(activity, whenDone, whenSettled));
+        final Context context = activity.getApplicationContext();
+        new Thread(() -> {
+            Failure failure = install(context);
+            new Handler(Looper.getMainLooper()).post(() -> onInstallEnded(failure));
+        }, "TermuxBootstrap").start();
+        return true;
+    }
 
-            @Override
-            public void run() {
-                try {
-                    Logger.logInfo(LOG_TAG, "Installing " + TermuxConstants.TERMUX_APP_NAME + " bootstrap packages.");
-                    Error error;
-                    // Delete prefix staging directory or any file at its destination
-                    error = FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true);
-                    if (error != null) {
-                        showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
-                        return;
-                    }
-                    // Delete prefix directory or any file at its destination
-                    error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
-                    if (error != null) {
-                        showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
-                        return;
-                    }
-                    // Create prefix staging directory if it does not already exist and set required permissions
-                    error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true);
-                    if (error != null) {
-                        showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
-                        return;
-                    }
-                    // Create prefix directory if it does not already exist and set required permissions
-                    error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true);
-                    if (error != null) {
-                        showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
-                        return;
-                    }
-                    Logger.logInfo(LOG_TAG, "Extracting bootstrap zip to prefix staging directory \"" + TERMUX_STAGING_PREFIX_DIR_PATH + "\".");
-                    final byte[] buffer = new byte[8096];
-                    final List<Pair<String, String>> symlinks = new ArrayList<>(50);
-                    final URL zipUrl = determineZipUrl();
-                    try (ZipInputStream zipInput = new ZipInputStream(zipUrl.openStream())) {
-                        ZipEntry zipEntry;
-                        while ((zipEntry = zipInput.getNextEntry()) != null) {
-                            if (zipEntry.getName().equals("SYMLINKS.txt")) {
-                                BufferedReader symlinksReader = new BufferedReader(new InputStreamReader(zipInput));
-                                String line;
-                                while ((line = symlinksReader.readLine()) != null) {
-                                    String[] parts = line.split("←");
-                                    if (parts.length != 2)
-                                        throw new RuntimeException("Malformed symlink line: " + line);
-                                    String oldPath = parts[0];
-                                    String newPath = TERMUX_STAGING_PREFIX_DIR_PATH + "/" + parts[1];
-                                    symlinks.add(Pair.create(oldPath, newPath));
-                                    error = ensureDirectoryExists(new File(newPath).getParentFile());
-                                    if (error != null) {
-                                        showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
-                                        return;
-                                    }
-                                }
-                            } else {
-                                String zipEntryName = zipEntry.getName();
-                                File targetFile = new File(TERMUX_STAGING_PREFIX_DIR_PATH, zipEntryName);
-                                boolean isDirectory = zipEntry.isDirectory();
-                                error = ensureDirectoryExists(isDirectory ? targetFile : targetFile.getParentFile());
-                                if (error != null) {
-                                    showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
-                                    return;
-                                }
-                                if (!isDirectory) {
-                                    try (FileOutputStream outStream = new FileOutputStream(targetFile)) {
-                                        int readBytes;
-                                        while ((readBytes = zipInput.read(buffer)) != -1) outStream.write(buffer, 0, readBytes);
-                                    }
-                                    if (zipEntryName.startsWith("bin/") || zipEntryName.startsWith("libexec") ||
-                                        zipEntryName.startsWith("lib/apt/apt-helper") || zipEntryName.startsWith("lib/apt/methods") ||
-                                        zipEntryName.equals(BOOTSTRAP_SECOND_STAGE_OLD_PATH) ||
-                                        zipEntryName.equals(BOOTSTRAP_SECOND_STAGE_NEW_PATH)) {
-                                        //noinspection OctalInteger
-                                        Os.chmod(targetFile.getAbsolutePath(), 0700);
-                                    }
-                                }
+    /** The install this process runs, and the activities waiting for it. Main thread. */
+    private static final BootstrapRun<Waiter> sRun = new BootstrapRun<>();
+
+    /** An activity that waits for the install, with the progress it shows meanwhile. */
+    private static final class Waiter {
+        final Activity activity;
+        final Runnable whenDone;
+        @Nullable final Runnable whenSettled;
+        final AlertDialog progress;
+
+        Waiter(Activity activity, Runnable whenDone, @Nullable Runnable whenSettled) {
+            this.activity = activity;
+            this.whenDone = whenDone;
+            this.whenSettled = whenSettled;
+            this.progress = showInstallProgress(activity);
+        }
+
+        boolean isGone() {
+            return activity.isFinishing() || activity.isDestroyed();
+        }
+    }
+
+    /** Why an install failed: the report's text, or the SELinux domain that forbids running it. */
+    private static final class Failure {
+        final String message;
+        @Nullable final String restrictedDomain;
+
+        Failure(String message, @Nullable String restrictedDomain) {
+            this.message = message;
+            this.restrictedDomain = restrictedDomain;
+        }
+
+        static Failure of(String message) {
+            return new Failure(message, null);
+        }
+    }
+
+    /** Tells the activities still here; with none left, the last one's {@code whenDone} still runs. */
+    private static void onInstallEnded(@Nullable Failure failure) {
+        List<Waiter> waited = sRun.finish();
+        List<Waiter> told = new ArrayList<>();
+        for (Waiter waiter : waited) if (!waiter.isGone()) told.add(waiter);
+        if (told.isEmpty()) told.add(waited.get(waited.size() - 1));
+        if (failure == null) {
+            for (Waiter waiter : told) waiter.whenDone.run();
+        } else {
+            Waiter last = told.get(told.size() - 1);
+            if (failure.restrictedDomain != null)
+                showExecRestrictedErrorDialog(last.activity, failure.restrictedDomain);
+            else
+                showBootstrapErrorDialog(last.activity, last.whenDone, failure.message);
+        }
+        for (Waiter waiter : waited) {
+            try {
+                waiter.progress.dismiss();
+            } catch (RuntimeException e) {
+                // Activity already dismissed - ignore.
+            }
+        }
+        for (Waiter waiter : told) if (waiter.whenSettled != null) waiter.whenSettled.run();
+    }
+
+    /** Downloads the bootstrap and puts it in place; null when it is installed. Off the main thread. */
+    @Nullable
+    private static Failure install(@NonNull Context context) {
+        try {
+            Logger.logInfo(LOG_TAG, "Installing " + TermuxConstants.TERMUX_APP_NAME + " bootstrap packages.");
+            Error error;
+            // Delete prefix staging directory or any file at its destination
+            error = FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true);
+            if (error != null) {
+                return Failure.of(Error.getErrorMarkdownString(error));
+            }
+            // Delete prefix directory or any file at its destination
+            error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
+            if (error != null) {
+                return Failure.of(Error.getErrorMarkdownString(error));
+            }
+            // Create prefix staging directory if it does not already exist and set required permissions
+            error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true);
+            if (error != null) {
+                return Failure.of(Error.getErrorMarkdownString(error));
+            }
+            // Create prefix directory if it does not already exist and set required permissions
+            error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true);
+            if (error != null) {
+                return Failure.of(Error.getErrorMarkdownString(error));
+            }
+            Logger.logInfo(LOG_TAG, "Extracting bootstrap zip to prefix staging directory \"" + TERMUX_STAGING_PREFIX_DIR_PATH + "\".");
+            final byte[] buffer = new byte[8096];
+            final List<Pair<String, String>> symlinks = new ArrayList<>(50);
+            // A stalled download has to end: every activity made meanwhile waits for this install.
+            final URLConnection connection = determineZipUrl().openConnection();
+            connection.setConnectTimeout(DOWNLOAD_TIMEOUT_MS);
+            connection.setReadTimeout(DOWNLOAD_TIMEOUT_MS);
+            try (ZipInputStream zipInput = new ZipInputStream(connection.getInputStream())) {
+                ZipEntry zipEntry;
+                while ((zipEntry = zipInput.getNextEntry()) != null) {
+                    if (zipEntry.getName().equals("SYMLINKS.txt")) {
+                        BufferedReader symlinksReader = new BufferedReader(new InputStreamReader(zipInput));
+                        String line;
+                        while ((line = symlinksReader.readLine()) != null) {
+                            String[] parts = line.split("←");
+                            if (parts.length != 2)
+                                throw new RuntimeException("Malformed symlink line: " + line);
+                            String oldPath = parts[0];
+                            String newPath = TERMUX_STAGING_PREFIX_DIR_PATH + "/" + parts[1];
+                            symlinks.add(Pair.create(oldPath, newPath));
+                            error = ensureDirectoryExists(new File(newPath).getParentFile());
+                            if (error != null) {
+                                return Failure.of(Error.getErrorMarkdownString(error));
+                            }
+                        }
+                    } else {
+                        String zipEntryName = zipEntry.getName();
+                        File targetFile = new File(TERMUX_STAGING_PREFIX_DIR_PATH, zipEntryName);
+                        boolean isDirectory = zipEntry.isDirectory();
+                        error = ensureDirectoryExists(isDirectory ? targetFile : targetFile.getParentFile());
+                        if (error != null) {
+                            return Failure.of(Error.getErrorMarkdownString(error));
+                        }
+                        if (!isDirectory) {
+                            try (FileOutputStream outStream = new FileOutputStream(targetFile)) {
+                                int readBytes;
+                                while ((readBytes = zipInput.read(buffer)) != -1) outStream.write(buffer, 0, readBytes);
+                            }
+                            if (zipEntryName.startsWith("bin/") || zipEntryName.startsWith("libexec") ||
+                                zipEntryName.startsWith("lib/apt/apt-helper") || zipEntryName.startsWith("lib/apt/methods") ||
+                                zipEntryName.equals(BOOTSTRAP_SECOND_STAGE_OLD_PATH) ||
+                                zipEntryName.equals(BOOTSTRAP_SECOND_STAGE_NEW_PATH)) {
+                                //noinspection OctalInteger
+                                Os.chmod(targetFile.getAbsolutePath(), 0700);
                             }
                         }
                     }
-                    if (symlinks.isEmpty())
-                        throw new RuntimeException("No SYMLINKS.txt encountered");
-                    for (Pair<String, String> symlink : symlinks) {
-                        Os.symlink(symlink.first, symlink.second);
-                    }
-                    Logger.logInfo(LOG_TAG, "Moving termux prefix staging to prefix directory.");
-                    if (!TERMUX_STAGING_PREFIX_DIR.renameTo(TERMUX_PREFIX_DIR)) {
-                        throw new RuntimeException("Moving termux prefix staging to prefix directory failed");
-                    }
-
-                    // Run Termux bootstrap second stage
-                    Logger.logInfo(LOG_TAG, "Running Termux bootstrap second stage.");
-                    String termuxBootstrapSecondStageFile = TERMUX_PREFIX_DIR_PATH + "/" + BOOTSTRAP_SECOND_STAGE_NEW_PATH;
-                    if (!FileUtils.fileExists(termuxBootstrapSecondStageFile, false)) {
-                        termuxBootstrapSecondStageFile = TERMUX_PREFIX_DIR_PATH + "/" + BOOTSTRAP_SECOND_STAGE_OLD_PATH;
-                    }
-                    if (FileUtils.fileExists(termuxBootstrapSecondStageFile, false)) {
-                        String termuxBashFile = TERMUX_PREFIX_DIR_PATH + "/bin/bash";
-                        ExecutionCommand executionCommand = new ExecutionCommand(-1,
-                                termuxBashFile, new String[]{termuxBootstrapSecondStageFile}, null,
-                                null, ExecutionCommand.Runner.APP_SHELL.getName(), false);
-                        executionCommand.commandLabel = "Termux Bootstrap Second Stage Command";
-                        executionCommand.backgroundCustomLogLevel = Logger.LOG_LEVEL_NORMAL;
-                        AppShell appShell = AppShell.execute(activity, executionCommand, null, new TermuxShellEnvironment(), null, true);
-                        if (appShell == null || !executionCommand.isSuccessful() || executionCommand.resultData.exitCode != 0) {
-                            // If the domain flipped while the bootstrap was being installed, the prefix is
-                            // intact and only unexecutable. Keep it: deleting it destroys the evidence and
-                            // makes every retry download the bootstrap again to fail the same way.
-                            String domain = getRestrictedSELinuxDomain();
-                            if (domain != null) {
-                                Logger.logError(LOG_TAG, "Keeping the termux prefix directory, the second stage could not be executed in the restricted SELinux domain \"" + domain + "\".");
-                                showExecRestrictedErrorDialog(activity, domain);
-                                return;
-                            }
-                            // Delete prefix directory as otherwise when app is restarted, the broken prefix directory would be used and logged into
-                            error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
-                            if (error != null)
-                                Logger.logErrorExtended(LOG_TAG, error.toString());
-
-                            showBootstrapErrorDialog(activity, whenDone, MarkdownUtils.getMarkdownCodeForString(executionCommand.toString(), true));
-                            return;
-                        }
-                    }
-
-                    Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
-                    // Recreate env file since termux prefix was wiped earlier
-                    TermuxShellEnvironment.writeEnvironmentToFile(activity);
-                    // The mirror waits for the bootstrap; a fresh install gets its file at once.
-                    try {
-                        com.termux.app.network.AndroidDnsMirror.get(activity).syncNow();
-                    } catch (RuntimeException e) {
-                        Logger.logStackTraceWithMessage(LOG_TAG, "DNS file after bootstrap", e);
-                    }
-                    activity.runOnUiThread(whenDone);
-                } catch (final Exception e) {
-                    showBootstrapErrorDialog(activity, whenDone, Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)));
-                } finally {
-                    activity.runOnUiThread(() -> {
-                        try {
-                            progress.dismiss();
-                        } catch (RuntimeException e) {
-                            // Activity already dismissed - ignore.
-                        }
-                        if (whenSettled != null) whenSettled.run();
-                    });
                 }
             }
-        }.start();
-        return true;
+            if (symlinks.isEmpty())
+                throw new RuntimeException("No SYMLINKS.txt encountered");
+            for (Pair<String, String> symlink : symlinks) {
+                Os.symlink(symlink.first, symlink.second);
+            }
+            Logger.logInfo(LOG_TAG, "Moving termux prefix staging to prefix directory.");
+            error = BootstrapRun.moveIntoPlace(TERMUX_STAGING_PREFIX_DIR, TERMUX_PREFIX_DIR);
+            if (error != null) return Failure.of(Error.getErrorMarkdownString(error));
+
+            // Run Termux bootstrap second stage
+            Logger.logInfo(LOG_TAG, "Running Termux bootstrap second stage.");
+            String termuxBootstrapSecondStageFile = TERMUX_PREFIX_DIR_PATH + "/" + BOOTSTRAP_SECOND_STAGE_NEW_PATH;
+            if (!FileUtils.fileExists(termuxBootstrapSecondStageFile, false)) {
+                termuxBootstrapSecondStageFile = TERMUX_PREFIX_DIR_PATH + "/" + BOOTSTRAP_SECOND_STAGE_OLD_PATH;
+            }
+            if (FileUtils.fileExists(termuxBootstrapSecondStageFile, false)) {
+                String termuxBashFile = TERMUX_PREFIX_DIR_PATH + "/bin/bash";
+                ExecutionCommand executionCommand = new ExecutionCommand(-1,
+                        termuxBashFile, new String[]{termuxBootstrapSecondStageFile}, null,
+                        null, ExecutionCommand.Runner.APP_SHELL.getName(), false);
+                executionCommand.commandLabel = "Termux Bootstrap Second Stage Command";
+                executionCommand.backgroundCustomLogLevel = Logger.LOG_LEVEL_NORMAL;
+                AppShell appShell = AppShell.execute(context, executionCommand, null, new TermuxShellEnvironment(), null, true);
+                if (appShell == null || !executionCommand.isSuccessful() || executionCommand.resultData.exitCode != 0) {
+                    // If the domain flipped while the bootstrap was being installed, the prefix is
+                    // intact and only unexecutable. Keep it: deleting it destroys the evidence and
+                    // makes every retry download the bootstrap again to fail the same way.
+                    String domain = getRestrictedSELinuxDomain();
+                    if (domain != null) {
+                        Logger.logError(LOG_TAG, "Keeping the termux prefix directory, the second stage could not be executed in the restricted SELinux domain \"" + domain + "\".");
+                        return new Failure("", domain);
+                    }
+                    // Delete prefix directory as otherwise when app is restarted, the broken prefix directory would be used and logged into
+                    error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
+                    if (error != null)
+                        Logger.logErrorExtended(LOG_TAG, error.toString());
+
+                    return Failure.of(MarkdownUtils.getMarkdownCodeForString(executionCommand.toString(), true));
+                }
+            }
+
+            Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
+            // Recreate env file since termux prefix was wiped earlier
+            TermuxShellEnvironment.writeEnvironmentToFile(context);
+            // The mirror waits for the bootstrap; a fresh install gets its file at once.
+            try {
+                com.termux.app.network.AndroidDnsMirror.get(context).syncNow();
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "DNS file after bootstrap", e);
+            }
+            return null;
+        } catch (Exception e) {
+            return Failure.of(Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)));
+        }
     }
 
     /**
@@ -410,7 +475,9 @@ final class TermuxInstaller {
                     activity.finish();
                 }).setPositiveButton(R.string.bootstrap_error_try_again, (dialog, which) -> {
                     dialog.dismiss();
-                    FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
+                    // An install begun since the failure owns the prefix now.
+                    if (!sRun.isRunning())
+                        FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
                     TermuxInstaller.setupBootstrapIfNeeded(activity, whenDone);
                 }).show();
             } catch (WindowManager.BadTokenException e1) {
