@@ -106,7 +106,7 @@ sh $"($env.PREFIX)/libexec/termux-launcher/environment" --env | lines | where ($
 
 An app opened from the app drawer, or with `launcherctl linux-app open`, starts from the launcher
 rather than a shell. It gets the variables for the display it opens on, plus the ones below. The
-per-app settings (**Linux apps › Per-app settings**) choose which of them apply.
+per-app settings (**Settings → Workspace → Per app**) choose which of them apply.
 
 ### Display and toolkits
 <!-- asked: how do i force wayland for my gtk app | my qt app opens on x11 instead of wayland | app display backend -->

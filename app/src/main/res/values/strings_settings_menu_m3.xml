@@ -91,7 +91,7 @@
     <string name="settings_keyboard_hardware_header">Hardware keyboard</string>
     <string name="settings_keyboard_layout_keys_header">Layouts and keys</string>
     <string name="settings_keyboard_docs_credits_header">Documentation and credits</string>
-    <string name="settings_keyboard_sub_layout_title">Layouts</string>
+    <string name="settings_keyboard_sub_layout_title">Layouts and keys</string>
     <string name="settings_keyboard_sub_layout_summary">Extra keys and documentation</string>
     <string name="settings_keyboard_sub_typing_title">Typing and feedback</string>
     <string name="settings_keyboard_sub_typing_summary">Touch accuracy, sound and key preview</string>
@@ -139,9 +139,9 @@
     <string name="settings_x11_sub_resolution_title">Resolution and scaling</string>
     <string name="settings_x11_sub_resolution_summary">Size in percent, filtering and density in dpi</string>
     <string name="settings_x11_sub_startup_title">Startup</string>
-    <string name="settings_x11_sub_startup_summary">Auto-start and shell connection</string>
+    <string name="settings_x11_sub_startup_summary">Auto-start, what opens first and the window manager</string>
     <string name="settings_x11_sub_troubleshooting_title">Fixes</string>
-    <string name="settings_x11_sub_troubleshooting_summary">Black screen or wrong colors</string>
+    <string name="settings_x11_sub_troubleshooting_summary">Black screen or wrong colours</string>
 
     <!-- Other destinations: group headings -->
     <string name="settings_terminal_compat_header">Compatibility</string>
@@ -189,7 +189,7 @@
     <string name="termux_ai_advanced_summary">Model parameters, overrides and memory</string>
 
     <!-- On-device AI: Runtime page -->
-    <string name="termux_ai_runtime_screen_title">Runtime</string>
+    <string name="termux_ai_runtime_screen_title">Runtime controls</string>
     <string name="termux_ai_controls_header">Controls</string>
     <string name="termux_ai_runtime_row_stop_title">Stop current run</string>
     <string name="termux_ai_runtime_row_stop_summary">Cancel the reply being written</string>

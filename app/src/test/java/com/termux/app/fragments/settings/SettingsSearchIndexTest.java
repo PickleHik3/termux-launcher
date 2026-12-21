@@ -71,7 +71,7 @@ public class SettingsSearchIndexTest {
         assertFirst(index, "keyboard behavior", PAGES + "X11DisplayInputPreferencesFragment",
             "x11_keyboard_over_display");
         assertFirst(index, "linux apps", PAGES + "X11DisplayPreferencesFragment", null);
-        assertFirst(index, "keyboard theme", PAGES + "KeyboardColorSchemeFragment", null);
+        assertFirst(index, "keyboard style", PAGES + "KeyboardColorSchemeFragment", null);
     }
 
     @Test

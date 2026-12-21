@@ -143,8 +143,8 @@ final class TrmxSettingRows {
         row.setPersistent(false);
         row.setTitle(item.titleRes);
         if (item.summaryRes != 0) row.setSummary(item.summaryRes);
-        // The pencil marks a row that leaves Settings for edit mode (#508).
-        row.setIcon(R.drawable.ic_ms_edit);
+        // The pencil at the row's end marks a row that leaves Settings for edit mode (#508);
+        // SettingsLayoutUtils puts it there by the card key.
         String card = item.page;
         row.setOnPreferenceClickListener(clicked -> {
             if (card != null) context.startActivity(com.termux.app.fragments.settings.termux

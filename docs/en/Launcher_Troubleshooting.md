@@ -339,7 +339,7 @@ More in [The Linux display](X11_Display.md).
 
 - **No Linux apps in the drawer at all.** Nothing is installed yet (use **Settings → Workspace → Set up Linux apps**). Check too that the
   distro was installed by `proot-distro` 5.x.
-- **One app is missing.** Look in **Settings → Workspace → Each app** first. Otherwise the app has no menu entry
+- **One app is missing.** Look in **Settings → Workspace → Per app** first. Otherwise the app has no menu entry
   of its own: command-line programs usually have none. Write the entry yourself; see
   [Writing an entry yourself](Linux_Apps_From_A_Distro.md#writing-an-entry-yourself).
 - **An app opens and closes again, or nothing happens.** Most often a fresh distro missing fonts;

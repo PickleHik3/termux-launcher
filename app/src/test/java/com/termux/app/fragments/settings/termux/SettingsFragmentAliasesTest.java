@@ -195,7 +195,7 @@ public class SettingsFragmentAliasesTest {
     public void linuxAppsIsTheOldDisplaySectionWithItsAppsOnTop() {
         PreferenceScreen linux = screen(launch(X11DisplayPreferencesFragment.class));
         assertNull("the drawer switch is on Apps now", linux.findPreference("x11_drawer_apps"));
-        assertNotNull(linux.findPreference("x11_window_manager"));
+        assertNull("the window manager is on Startup now", linux.findPreference("x11_window_manager"));
         assertNotNull(linux.findPreference("x11_sub_input"));
         assertNull("its rows are on this page now", linux.findPreference("x11_sub_linux_apps"));
         assertNotNull("the apps come first",

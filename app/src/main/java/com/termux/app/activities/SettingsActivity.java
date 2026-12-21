@@ -117,13 +117,25 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     /**
+     * Settings' one Linux apps page: Workspace, at its Linux apps section. The Display's own
+     * settings button opens it.
+     */
+    @NonNull
+    public static Intent linuxAppsIntent(@NonNull Context context) {
+        return createFragmentIntent(context,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment.Workspace.class,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.Group.WORKSPACE.titleRes, null,
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.linuxAppsHeadingKey());
+    }
+
+    /**
      * Opens the app drawer's settings from anywhere: the drawer's own nudge, Home and the Assistant
      * page all run this one action. A Context that is not an Activity needs a new task.
      */
     public static void openAppDrawerSettings(@NonNull Context context) {
         Intent intent = createFragmentIntent(context,
             com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment.class,
-            com.termux.R.string.settings_app_drawer_view_type_title);
+            com.termux.R.string.trmx_settings_drawer_title);
         if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             context.startActivity(intent);

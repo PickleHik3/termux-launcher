@@ -130,7 +130,7 @@ public final class SettingsTree {
 
         String dock = PAGES + "LauncherPreferencesFragment";
         section(Section.DOCK_DRAWER, dock, R.string.settings_section_dock_drawer, R.xml.launcher_preferences);
-        page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.settings_app_drawer_view_type_title,
+        page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.trmx_settings_drawer_title,
             R.xml.app_drawer_preferences);
 
         String terminal = PAGES + "TerminalPreferencesFragment";
@@ -433,6 +433,7 @@ public final class SettingsTree {
             case "StatusBarPreferencesFragment":
                 return key.equals("status_bar_notifications_link") ? "NotificationsPreferencesFragment" : null;
             case "X11DisplayPreferencesFragment":
+            case "X11DisplayLinuxAppsPreferencesFragment":
                 switch (key) {
                     case "touchMode": case "x11_android_keyboard": case "x11_keyboard_follows_text":
                     case "clipboardEnable": case "x11_paste_shortcut":
@@ -441,6 +442,8 @@ public final class SettingsTree {
                     case "displayResolutionCustom": case "displayFilteringMode": case "x11_display_dpi":
                         return "X11DisplayResolutionPreferencesFragment";
                     case "x11_display_autostart": case "x11_display_command": case "x11_set_display_env":
+                    case "x11_start_with": case "x11_start_with_command":
+                    case "x11_window_manager": case "x11_window_manager_hint":
                         return "X11DisplayStartupPreferencesFragment";
                     case "x11_legacy_drawing": case "x11_force_bgra":
                         return "X11DisplayTroubleshootingPreferencesFragment";

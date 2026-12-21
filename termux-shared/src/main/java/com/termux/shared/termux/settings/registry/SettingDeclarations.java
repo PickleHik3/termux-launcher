@@ -899,7 +899,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(
         "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
-        .described("Fold panes into tabs", "The other panes wait as tabs above the Dock.")
+        .described("Fold panes into tabs", "Shows one pane at a time, full size, with the others as pills above the Dock.")
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
             "fold the other windows when typing", "one pane at a time").notOffered();
 

@@ -60,7 +60,7 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
   (Standard or Fast, for builds that have it; see
   [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)).
 - **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **Desktops**,
-  **Each app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
+  **Per app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
   and **Fixes**. See [The Linux display](X11_Display.md), [Desktops](Desktops.md) and
   [The environment Linux apps get](Linux_Environment.md).
 - **Search**: **Search apps from the terminal**, **App search prefix**, **Open the only match** and **Glance in search**. See
@@ -78,7 +78,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 
 - **Keyboard**: **Trmx's**, **Your phone's** or **None**.
 - **Shortcuts**: **Leader** and **Shortcut keys**. See [Keyboard shortcuts](Keyboard_Shortcuts.md).
-- **Launcher keyboard**: **Keyboard layout**, **Your layout**, **Keyboard layouts**, **Height and
+- **Launcher keyboard**: **Keyboard layout**, **Edit layout**, **Layouts and keys**, **Height and
   key spacing** (opens edit mode), **Keyboard style**, **Key sound**, **Key preview** and **Vibrate
   on keypress**. See [Keyboard](Keyboard.md).
 - **Dock**: **Dock layout** opens edit mode on the Dock's Layout tab. See [The Dock](Dock.md).

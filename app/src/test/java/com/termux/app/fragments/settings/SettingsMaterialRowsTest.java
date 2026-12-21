@@ -3,6 +3,7 @@ package com.termux.app.fragments.settings;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -232,35 +233,56 @@ public class SettingsMaterialRowsTest {
 
     // ---- Leading icons ------------------------------------------------------------------------
 
-    private static void assertEveryRowHasAnIcon(PreferenceGroup group) {
+    private static void assertNoRowHasAGlyph(PreferenceGroup group) {
         for (int i = 0; i < group.getPreferenceCount(); i++) {
             Preference preference = group.getPreference(i);
             if (preference instanceof PreferenceGroup) {
-                assertEveryRowHasAnIcon((PreferenceGroup) preference);
+                assertNoRowHasAGlyph((PreferenceGroup) preference);
             } else {
-                assertNotNull(preference.getKey() + " leads with an icon", preference.getIcon());
+                assertNull(preference.getKey() + " starts at the edge, with no glyph", preference.getIcon());
             }
         }
     }
 
-    @Test public void everyRowOnAPageLeadsWithAnIcon() {
+    /** Glyphs lead the front page's rows only: below it every title starts at the same edge. */
+    @Test public void noRowBelowTheFrontPageLeadsWithAGlyph() {
         GeneralPreferencesFragment fragment = launch(GeneralPreferencesFragment.class);
-        assertEveryRowHasAnIcon(fragment.getPreferenceScreen());
+        assertNoRowHasAGlyph(fragment.getPreferenceScreen());
+
+        Preference declared = new Preference(RuntimeEnvironment.getApplication());
+        declared.setKey("app_launcher_set_home");
+        declared.setIcon(new ColorDrawable(Color.RED));
+        SettingsLayoutUtils.applyRowLayout(declared);
+        assertNull("even a glyph the row declares goes", declared.getIcon());
     }
 
-    @Test public void aRowKeepsTheIconItDeclares() {
-        Preference row = new Preference(RuntimeEnvironment.getApplication());
-        row.setKey("app_launcher_set_home");
+    @Test public void anAppInAListKeepsItsIcon() {
+        AppIconPreference app = new AppIconPreference(RuntimeEnvironment.getApplication());
+        app.setKey("x11_app:org.gnome.Calculator");
         ColorDrawable own = new ColorDrawable(Color.RED);
-        row.setIcon(own);
-        SettingsLayoutUtils.applyRowLayout(row);
-        assertSame(own, row.getIcon());
+        app.setIcon(own);
+        SettingsLayoutUtils.applyRowLayout(app);
+        assertSame(own, app.getIcon());
 
-        Preference plain = new Preference(RuntimeEnvironment.getApplication());
-        plain.setKey("app_launcher_set_home");
-        SettingsLayoutUtils.applyRowLayout(plain);
-        assertNotNull(plain.getIcon());
-        assertEquals(R.drawable.ic_ms_home, SettingsRowIcons.forPreference(plain));
+        Preference bare = new Preference(RuntimeEnvironment.getApplication());
+        bare.setKey("x11_app:org.xfce.mousepad");
+        SettingsLayoutUtils.applyRowLayout(bare);
+        assertNotNull("an app with no icon of its own wears the window glyph", bare.getIcon());
+    }
+
+    /** A row that leaves Settings for an editor ends with a pencil where the chevron goes. */
+    @Test public void aRowThatOpensAnEditorEndsWithAPencil() {
+        Preference card = new Preference(RuntimeEnvironment.getApplication());
+        card.setKey(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX + "GLOBAL");
+        SettingsLayoutUtils.applyRowLayout(card);
+        assertNull(card.getIcon());
+        assertEquals(R.layout.preference_widget_editor_door, card.getWidgetLayoutResource());
+
+        Preference link = new Preference(RuntimeEnvironment.getApplication());
+        link.setKey("some_page");
+        link.setFragment("com.termux.app.fragments.settings.termux.GeneralPreferencesFragment");
+        SettingsLayoutUtils.applyRowLayout(link);
+        assertEquals(R.layout.preference_widget_chevron, link.getWidgetLayoutResource());
     }
 
     @Test public void aRowWithNoKeyFallsBackToThePageItOpens() {

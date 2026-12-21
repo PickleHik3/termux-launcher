@@ -157,6 +157,15 @@ public final class TrmxSettingsTree {
     /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
     public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
 
+    /**
+     * The key of Workspace's Linux apps heading: where the Display's own settings button lands,
+     * Linux apps having one page in Settings.
+     */
+    @NonNull
+    public static String linuxAppsHeadingKey() {
+        return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
+    }
+
     /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
     @Nullable
     public static String hostedPage(@NonNull Group group) {
@@ -318,7 +327,7 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.TERMINAL_BELL.id, R.array.trmx_settings_bell_labels);
         link(PAGES + "TermuxFontsPreferencesFragment", R.string.trmx_settings_fonts_summary);
         link(PAGES + "TuiAppThemesPreferencesFragment", R.string.trmx_settings_tool_colours_summary);
-        link(PAGES + "TerminalClipboardPreferencesFragment", R.string.trmx_settings_clipboard_title,
+        link(PAGES + "TerminalClipboardPreferencesFragment", R.string.settings_terminal_sub_clipboard_title,
             R.string.trmx_settings_clipboard_summary);
         row(SettingDeclarations.TERMINAL_CORE.id, R.array.trmx_settings_terminal_core_labels,
             Need.TERMINAL_ENGINE);
@@ -327,13 +336,14 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.LINUX_DISPLAY_SERVER.id, R.array.trmx_settings_display_server_labels,
             Need.WAYLAND);
         link(PAGES + "DesktopsPreferencesFragment", R.string.trmx_settings_desktops_summary);
-        link(PAGES + "X11AppsPreferencesFragment", R.string.trmx_settings_linux_apps_title,
+        link(PAGES + "X11AppsPreferencesFragment", R.string.settings_x11_apps_title,
             R.string.trmx_settings_linux_apps_summary);
-        link(PAGES + "X11DisplayResolutionPreferencesFragment", 0);
+        link(PAGES + "X11DisplayResolutionPreferencesFragment", R.string.settings_x11_sub_resolution_summary);
         link(PAGES + "GraphicsAccelerationFragment", R.string.trmx_settings_graphics_summary);
-        link(PAGES + "X11DisplayStartupPreferencesFragment", 0);
+        link(PAGES + "X11DisplayStartupPreferencesFragment", R.string.settings_x11_sub_startup_summary);
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
-        link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
+        link(PAGES + "X11DisplayTroubleshootingPreferencesFragment",
+            R.string.settings_x11_sub_troubleshooting_summary);
         heading(R.string.trmx_settings_heading_search);
         row(SettingDeclarations.SEARCH_PREFIX_ENABLED.id);
         row(SearchPrefixSettingAdapter.ID);
@@ -358,13 +368,13 @@ public final class TrmxSettingsTree {
         link(BINDINGS_PAGE, R.string.trmx_settings_bindings_title, R.string.trmx_settings_bindings_summary);
         heading(R.string.trmx_settings_heading_launcher_keyboard);
         row(SettingDeclarations.KEYBOARD_LAYOUT.id, R.array.trmx_settings_keyboard_layout_labels);
-        link(PAGES + "KeyboardLayoutEditorFragment", R.string.trmx_settings_custom_layout_title,
+        link(PAGES + "KeyboardLayoutEditorFragment", R.string.settings_keyboard_layout_editor_title,
             R.string.trmx_settings_custom_layout_summary);
-        link(PAGES + "KeyboardLayoutPreferencesFragment", R.string.trmx_settings_layouts_title,
+        link(PAGES + "KeyboardLayoutPreferencesFragment", R.string.settings_keyboard_sub_layout_title,
             R.string.trmx_settings_layouts_summary);
         card("KEYBOARD", R.string.trmx_settings_keyboard_size_title,
             R.string.trmx_settings_keyboard_size_summary);
-        link(PAGES + "KeyboardColorSchemeFragment", R.string.trmx_settings_keyboard_style_title,
+        link(PAGES + "KeyboardColorSchemeFragment", R.string.keyboard_theme_title,
             R.string.trmx_settings_keyboard_style_summary);
         row(SettingDeclarations.KEYBOARD_KEY_SOUND.id);
         row(SettingDeclarations.KEYBOARD_KEY_POPUP.id);

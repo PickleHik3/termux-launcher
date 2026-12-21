@@ -1,6 +1,7 @@
 package com.termux.app.fragments.settings;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
@@ -87,10 +88,20 @@ public final class SettingsLayoutUtils {
     private static void applyItemLayout(@NonNull Preference preference, boolean rootRows) {
         preference.setIconSpaceReserved(false);
 
-        // Every row leads with an icon; a row that declares its own keeps it.
-        if (preference.getIcon() == null) {
-            int icon = SettingsRowIcons.forPreference(preference);
-            if (icon != 0) preference.setIcon(icon);
+        // Glyphs lead the rows of Settings' front page only. Below it a row has none, so every
+        // title starts at the same edge, except an app's own icon in a list of apps.
+        if (rootRows) {
+            if (preference.getIcon() == null) {
+                int icon = SettingsRowIcons.forPreference(preference);
+                if (icon != 0) preference.setIcon(icon);
+            }
+        } else if (keepsIcon(preference)) {
+            if (preference.getIcon() == null) {
+                int icon = SettingsRowIcons.forPreference(preference);
+                if (icon != 0) preference.setIcon(icon);
+            }
+        } else if (preference.getIcon() != null) {
+            preference.setIcon(null);
         }
 
         // Preferences that fully own their layout.
@@ -131,10 +142,37 @@ public final class SettingsLayoutUtils {
             return;
         }
 
-        if (usesChevron(preference)) {
+        if (opensEditor(preference)) {
+            // Leaves Settings for edit mode or an editor: a pencil where the chevron goes.
+            preference.setWidgetLayoutResource(R.layout.preference_widget_editor_door);
+        } else if (usesChevron(preference)) {
             preference.setWidgetLayoutResource(R.layout.preference_widget_chevron);
         }
     }
+
+    /** An app in a list of apps: its own icon, or the Linux app glyph when it has none. */
+    private static boolean keepsIcon(@NonNull Preference preference) {
+        if (preference instanceof AppIconPreference) return true;
+        String key = preference.getKey();
+        return key != null && key.startsWith(SettingsRowIcons.LINUX_APP_KEY_PREFIX);
+    }
+
+    /** Rows that leave Settings for edit mode or an on-screen editor. */
+    @VisibleForTesting
+    static boolean opensEditor(@NonNull Preference preference) {
+        String key = preference.getKey();
+        if (key == null) return false;
+        return EDITOR_DOOR_KEYS.contains(key)
+            || key.startsWith(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX)
+            || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX
+                + com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_ARRANGE_DOCK);
+    }
+
+    /** The "Edit on screen" rows of the older pages, which open the appearance editor. */
+    private static final Set<String> EDITOR_DOOR_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "home_layout_editor", "terminal_layout_editor", "status_layout_editor",
+        "terminal_text_layout_editor", "terminal_windows_layout_editor", "fonts_layout_editor",
+        "customize_keyboard_surface"));
 
     private static boolean usesCardLayout(@NonNull Preference preference) {
         return "tai_model_privacy_notice".equals(preference.getKey());
@@ -150,6 +188,12 @@ public final class SettingsLayoutUtils {
         if (preference instanceof TwoStatePreference) return false;
         if (ACTION_ROW_KEYS.contains(preference.getKey())) return false;
         String key = preference.getKey();
+        // A group page's action rows (Reset usage ranking, Tips) run something too.
+        if (key != null && (key.startsWith(
+                com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX)
+                || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.TIPS_KEY))) {
+            return false;
+        }
         if (key != null && key.startsWith(
                 com.termux.app.fragments.settings.termux.DesktopsPreferencesFragment.INSTALL_KEY_PREFIX)) {
             return false;
