@@ -2,6 +2,7 @@ package com.termux.app.launcher.data;
 
 import android.app.Application;
 import android.content.Intent;
+import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Test;
@@ -44,6 +45,28 @@ public class LauncherCategorySortServiceStartTest {
         assertFalse("a second start stopped the service under its run", shadow.isStoppedBySelf());
         assertFalse("a second start dropped the run's foreground", shadow.isForegroundStopped());
         assertTrue(LauncherCategorySortService.isRunning());
+    }
+
+    @Test
+    public void aRunEndingAfterTheServiceIsDestroyed_leavesTheDeadServiceAlone() throws Exception {
+        controller = Robolectric.buildService(LauncherCategorySortService.class).create();
+        LauncherCategorySortService service = controller.get();
+        service.onStartCommand(sortIntent(), 0, 1);
+        controller.destroy();
+        controller = null;
+        // Only the run's end, on the main thread, clears a cancel: the sign that it arrived.
+        LauncherCategorySortService.cancel();
+
+        long until = System.currentTimeMillis() + 20_000L;
+        while (LauncherCategorySortService.isCancelRequested() && System.currentTimeMillis() < until) {
+            shadowOf(Looper.getMainLooper()).idle();
+            Thread.sleep(20L);
+        }
+        assertFalse("the run's end never arrived", LauncherCategorySortService.isCancelRequested());
+
+        ShadowService shadow = shadowOf(service);
+        assertFalse("the run's end stopped a destroyed service's foreground", shadow.isForegroundStopped());
+        assertFalse("the run's end stopped a destroyed service", shadow.isStoppedBySelf());
     }
 
     private static Intent sortIntent() {

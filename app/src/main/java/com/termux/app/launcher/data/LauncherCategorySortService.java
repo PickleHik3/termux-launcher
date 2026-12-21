@@ -137,6 +137,8 @@ public final class LauncherCategorySortService extends Service {
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    /** Set on the main thread by {@link #onDestroy}; read there by {@link #finishRun}. */
+    private boolean mDestroyed;
     private long lastNotificationUpdateMs;
 
     /** The current run's state in one read. */
@@ -210,6 +212,9 @@ public final class LauncherCategorySortService extends Service {
      */
     private void finishRun() {
         update(s -> s.withRunning(false).withCancelRequested(false));
+        // The run outlived its service (destroyed under it): there is no foreground to drop and
+        // nothing to stop, and the outcome is already recorded for the settings row.
+        if (mDestroyed) return;
         // Order matters: drop the ongoing progress notification first, then post the result as
         // its own dismissible one — a user who left Settings mid-run learns how it ended without
         // going back in.
@@ -220,6 +225,7 @@ public final class LauncherCategorySortService extends Service {
 
     @Override
     public void onDestroy() {
+        mDestroyed = true;
         executor.shutdownNow();
         update(s -> s.withRunning(false));
         super.onDestroy();
