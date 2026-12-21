@@ -7,10 +7,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-
 import org.junit.Test;
 
-/** When a Layered photo's entrance plays, and that its end is the rest answer (ticket #472). */
+/** When a Layered photo's entrance plays, and that it runs from zero to exactly one (ticket #472). */
 public class LayeredEntranceRuleTest {
 
     private static boolean play(LayeredEntranceRule.Trigger t, boolean front, boolean played,

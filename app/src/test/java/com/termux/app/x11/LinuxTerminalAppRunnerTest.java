@@ -46,6 +46,12 @@ public class LinuxTerminalAppRunnerTest {
         return apps.get(0);
     }
 
+    @Test public void theTagIsStableAndCarriesTheAppsId() throws IOException {
+        LinuxAppCatalog.LinuxApp app = prefixTerminalApp();
+        assertEquals(LinuxTerminalAppRunner.tagFor(app), LinuxTerminalAppRunner.tagFor(app));
+        assertTrue(LinuxTerminalAppRunner.tagFor(app).endsWith(app.id));
+    }
+
     @Test public void openArgumentsRunTheAppsOwnCommandUnderItsOwnName() throws IOException, JSONException {
         LinuxAppCatalog.LinuxApp app = prefixTerminalApp();
         JSONObject arguments = LinuxTerminalAppRunner.openArguments(app);
