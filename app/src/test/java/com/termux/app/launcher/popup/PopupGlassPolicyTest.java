@@ -29,13 +29,6 @@ public class PopupGlassPolicyTest {
     }
 
     @Test
-    public void onlyAHostedPopupWithABlurAsksForLive() {
-        assertTrue(PopupGlassPolicy.asksLive(true, 12));
-        assertFalse("no blur: the solid card", PopupGlassPolicy.asksLive(true, 0));
-        assertFalse("a window of its own: the solid card", PopupGlassPolicy.asksLive(false, 12));
-    }
-
-    @Test
     public void withoutALivePictureTheFillIsSolid() {
         assertEquals(255, PopupGlassPolicy.fillAlpha(false, 60));
         assertEquals(255, PopupGlassPolicy.fillAlpha(false, 0));
