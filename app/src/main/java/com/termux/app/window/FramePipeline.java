@@ -513,6 +513,9 @@ public final class FramePipeline {
         // A step that asked again from inside the table gets the next frame; a draw step left for
         // this frame's pre-draw hook does not book another.
         if (((preDraw ? mDirty : mDirty & ~DRAW_STEPS) | mNextDirty) != 0 && !mDestroyed) bookFrame();
+        // The table unbooked the stepped holds' next tick with the rest: a frame another step
+        // drew (an armed step's) must not leave a hold to its backstop.
+        if (!mSteppedHolds.isEmpty() && !mDestroyed) bookHoldFrame();
     }
 
     private void runLate(int index, @NonNull Runnable step) {

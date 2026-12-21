@@ -306,7 +306,8 @@ public final class GlassService {
     private void arm() {
         if (mFrames != null) {
             mFrames.arm(FrameStep.GLASS_COMMIT,
-                mLiveHeld || mRegistry.frameCount() > 0 || mRegistry.anyClearBeneath());
+                mLiveHeld || mRegistry.frameCount() > 0
+                    || (mRegistry.liveOn() && mRegistry.anyClearBeneath()));
         }
     }
 
@@ -498,6 +499,7 @@ public final class GlassService {
     /** The Live policy's answer now (the switch, battery saver and what Live needs). */
     public void setLiveOn(boolean on) {
         mRegistry.setLiveOn(on);
+        arm();
         afterGrants();
         beneathMayMove();
     }
