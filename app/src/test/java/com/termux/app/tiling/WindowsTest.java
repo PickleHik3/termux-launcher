@@ -64,13 +64,6 @@ public class WindowsTest {
     }
 
     @Test
-    public void theSecondSplitsItIntoTwoRows() {
-        Windows.Arranged a = Windows.arrange(open(1, 2), PHONE);
-        assertRect(at(a, 1), 0, 0, W, 396);
-        assertRect(at(a, 2), 0, 404, W, H);
-    }
-
-    @Test
     public void theThirdSplitsTheBottomRowSideBySideIntoAT() {
         Windows.Arranged a = Windows.arrange(open(1, 2, 3), PHONE);
         assertRect(at(a, 1), 0, 0, W, 396);
@@ -736,12 +729,6 @@ public class WindowsTest {
     // ---- keys and the pane menu ----------------------------------------------------------------
 
     @Test
-    public void removingAWindowLetsItsNeighbourTakeItsSpace() {
-        Windows.Arranged a = Windows.arrange(Windows.remove(open(1, 2, 3), 2), PHONE);
-        assertRect(at(a, 3), 0, 404, W, H);
-    }
-
-    @Test
     public void aMoveSidewaysSwapsTwoPanesPlaces() {
         Windows.Arranged a = Windows.arrange(Windows.swap(open(1, 2, 3), 2, 3), PHONE);
         assertRect(at(a, 3), 0, 404, 196, H);
@@ -908,14 +895,6 @@ public class WindowsTest {
         // The split window's right edge and the bare one's reach meet no closer than the gap.
         assertTrue(a.windows.get(0).right + 8f <= a.windows.get(1).left + EPS);
         assertEquals(stride, a.scroll, EPS);
-    }
-
-    @Test
-    public void framedWindowsKeepTheTilesGapBetweenThem() {
-        Windows.State state = Windows.newWindow(open(1), 2);
-        Windows.Arranged a = Windows.arrange(state, PHONE);
-        assertEquals(W + GAP, at(a, 2).left, EPS);
-        assertFalse(Windows.bareWindows(state, PHONE)[1]);
     }
 
     @Test

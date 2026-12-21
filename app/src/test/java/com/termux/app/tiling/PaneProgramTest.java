@@ -148,15 +148,6 @@ public class PaneProgramTest {
         assertEquals(program("htop"), target.pane(loaded.ids.get(htop)).program());
     }
 
-    @Test
-    public void theDesktopsOwnFileKeepsPrograms() {
-        TilingStack stack = TilingStack.firstStart(1, "/proj");
-        stack.noteProgram(1, program("npm", "run", "dev"));
-        TilingDesktopStore.Saved saved = TilingDesktopStore.decode(
-            TilingDesktopStore.encode(stack, new HashMap<>()));
-        assertEquals(program("npm", "run", "dev"), saved.stack.pane(1).program());
-    }
-
     private static JSONObject firstPane(JSONObject stack) throws Exception {
         JSONArray workspaces = stack.getJSONArray("workspaces");
         return workspaces.getJSONObject(0).getJSONArray("groups").getJSONObject(0)

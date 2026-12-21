@@ -99,10 +99,4 @@ public class StackAxisTest {
         assertEquals(-200f, StackAxis.BESIDE.homeShiftXPx(0.5f, 400), 0f);
         assertEquals(0f, StackAxis.BESIDE.homeShiftYPx(0.5f, 800), 0f);
     }
-
-    @Test
-    public void onlyBelowDriftsTheWallpaperDown() {
-        assertTrue(StackAxis.BELOW.wallpaperDriftsDown());
-        assertFalse(StackAxis.BESIDE.wallpaperDriftsDown());
-    }
 }

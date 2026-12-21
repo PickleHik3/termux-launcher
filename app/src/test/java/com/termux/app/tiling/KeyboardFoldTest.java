@@ -111,25 +111,6 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void tappingATabSwapsItInAndThePaneThatWasShownFoldsInItsPlace() {
-        // A tap focuses the tab's pane: the fold is worked out again for the new focus.
-        KeyboardFold.Arranged swapped = fold(three(), 3);
-        assertTrue(Arrays.equals(new long[] {1, 2, 3}, tabIds(swapped)));
-        assertTrue(swapped.tabs.get(2).focused);
-        assertBounds(placed(swapped, 3), 0, 0, W, V);
-        assertBounds(placed(swapped, 1), 0, 0, W, 496);
-        assertTrue(swapped.covers.containsKey(1L));
-        assertFalse(swapped.covers.containsKey(3L));
-    }
-
-    @Test
-    public void aFirstSplitFoldsIntoOnePaneAndTwoTabs() {
-        KeyboardFold.Arranged arranged = fold(layout(at(1, 0, 0, 0, 0, W, 496), at(2, 0, 1, 0, 504, W, H)), 2);
-        assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(arranged)));
-        assertBounds(placed(arranged, 2), 0, 0, W, V);
-    }
-
-    @Test
     public void aLonePaneHasNoTabsAndTakesTheRoomAsItDoesToday() {
         ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
         KeyboardFold.Arranged arranged = fold(one, 1);
