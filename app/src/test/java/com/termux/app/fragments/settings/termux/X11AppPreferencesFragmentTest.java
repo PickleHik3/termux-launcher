@@ -139,7 +139,7 @@ public class X11AppPreferencesFragmentTest {
     }
 
     @Test
-    public void runThroughX11SitsUnderOpensIn() {
+    public void compatibilityModeSitsUnderDisplayServer() {
         store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
         X11AppPreferencesFragment page = launch(forApp());
         ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_VIA_X11);
@@ -157,11 +157,11 @@ public class X11AppPreferencesFragmentTest {
     }
 
     /**
-     * Opens in Single screen: Run through X11 has no effect there, but the row stays, names its
+     * Display server X11: Compatibility mode has no effect there, but the row stays, names its
      * value and when it applies, and can still be set back.
      */
     @Test
-    public void runThroughX11StaysWhileTheAppOpensOnTheSingleScreen() {
+    public void compatibilityModeStaysWhileTheAppRunsOnX11() {
         store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
         X11AppPreferencesFragment page = launch(forApp());
         ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_VIA_X11);
@@ -266,16 +266,16 @@ public class X11AppPreferencesFragmentTest {
     @Test
     public void theListNamesWhatDiffersForAnApp() {
         assertNull(X11AppsPreferencesFragment.tag(context, store, ID));
-        // An app sent to Single screen and nothing else said nothing on the list: its row read
+        // An app sent to X11 and nothing else said nothing on the list: its row read
         // like an untouched one, so a stray pick stayed hidden.
         store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.X11);
-        assertEquals("Opens in Single screen", tag());
+        assertEquals("Display server: X11", tag());
         store.setScale(ID, "2");
         store.setTouchMode(ID, "2");
-        assertEquals("in the page's order", "Opens in Single screen · Touch mode · Scale", tag());
-        // Run through X11 is kept but hidden on the page while the app opens in Single screen.
+        assertEquals("in the page's order", "Display server: X11 · Touch mode · Scale", tag());
+        // Compatibility mode is kept but left out of the list while the app runs on X11.
         store.setViaX11(ID, com.termux.app.wayland.LinuxAppX11Route.Stored.ON);
-        assertEquals("Opens in Single screen · Touch mode · Scale", tag());
+        assertEquals("Display server: X11 · Touch mode · Scale", tag());
     }
 
     @Test
@@ -289,7 +289,7 @@ public class X11AppPreferencesFragmentTest {
         store.setPasteShortcut(ID, com.termux.app.x11.X11AppSettings.PASTE_CTRL_SHIFT_V);
         store.setHiddenInDrawer(ID, true);
         try {
-            assertEquals("Opens in Windows · Run through X11 · Graphics · Touch mode · Scale · "
+            assertEquals("Display server: Wayland · Compatibility mode · Graphics · Touch mode · Scale · "
                 + "Opacity · Paste shortcut · Hidden from app drawer", tag());
         } finally {
             store.setHiddenInDrawer(ID, false);

@@ -503,8 +503,8 @@
     <string name="settings_x11_window_manager_hint">Openbox arranges the windows, and a whole desktop brings its own instead</string>
     <!-- Linux apps › Linux apps open in: which display Linux apps open under (builds with the Wayland host). -->
     <string name="settings_linux_display_title">Linux apps open in</string>
-    <string name="settings_linux_display_x11">Single screen</string>
-    <string name="settings_linux_display_wayland">Windows</string>
+    <string name="settings_linux_display_x11">X11</string>
+    <string name="settings_linux_display_wayland">Wayland</string>
     <!-- The main picker's entries: the choice, with the display's name beneath. -->
     <string name="settings_linux_display_x11_entry">Single screen\nX11 Display</string>
     <string name="settings_linux_display_wayland_entry">Windows\nWayland Display</string>
@@ -683,15 +683,15 @@
         <item quantity="other">%d selected</item>
     </plurals>
     <!-- A Per-app settings row names what differs for the app, joined by " · ". -->
-    <string name="settings_x11_apps_tag_opens_in">Opens in %1$s</string>
+    <string name="settings_x11_apps_tag_opens_in">Display server: %1$s</string>
     <string name="settings_x11_apps_tag_hidden">Hidden from app drawer</string>
     <string name="settings_x11_app_follow">Follow display setting</string>
     <string name="settings_x11_app_follow_named">%1$s (%2$s)</string>
-    <string name="settings_x11_app_display_title">Opens in</string>
+    <string name="settings_x11_app_display_title">Display server</string>
     <string name="settings_x11_app_display_default">Default</string>
-    <string name="settings_x11_app_via_x11_title">Run through X11</string>
+    <string name="settings_x11_app_via_x11_title">Compatibility mode</string>
     <string name="settings_x11_app_via_x11_summary">%1$s. For an app that does not draw or behaves oddly in its window.</string>
-    <string name="settings_x11_app_via_x11_summary_single_screen">%1$s. Used when the app opens in Windows.</string>
+    <string name="settings_x11_app_via_x11_summary_single_screen">%1$s. Used when the app runs on Wayland.</string>
     <string name="settings_x11_app_via_x11_automatic">Automatic</string>
     <string name="settings_x11_app_via_x11_on">On</string>
     <string name="settings_x11_app_via_x11_off">Off</string>

@@ -524,7 +524,7 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
 
     /**
      * What differs for the app, named the way its page names each row and in the page's order
-     * ("Opens in Single screen · Touch mode"); nothing when it all follows the display.
+     * ("Display server: X11 · Touch mode"); nothing when it all follows the display.
      */
     @VisibleForTesting
     @Nullable

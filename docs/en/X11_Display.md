@@ -351,7 +351,7 @@ land on the home screen, where a short graphics check runs and, on a phone where
 sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
 there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way
 to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
-and your pick stays. If you switch **Linux apps open in** and the new display needs more pieces, you are
+and your pick stays. If you switch **Display server** and the new display needs more pieces, you are
 offered **Set up Linux apps**, and its row says so until they are installed.
 
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
