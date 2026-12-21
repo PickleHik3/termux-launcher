@@ -70,6 +70,10 @@ def placeholders(s):
     return sorted(set(PLACEHOLDER.findall(s)))
 
 
+def stray_percent(s):
+    return PLACEHOLDER.search(s) and "%" in PLACEHOLDER.sub("", s)
+
+
 def problems_in(kind, english, translated, forms):
     if kind == "string":
         if placeholders(text(english)) != placeholders(text(translated)):
@@ -86,6 +90,8 @@ def problems_in(kind, english, translated, forms):
     elif len(translated) != len(english):
         yield f"{len(translated)} items, not {len(english)}"
     for item in [translated, *translated]:
+        if stray_percent(text(item)):
+            yield "a lone % in a formatted text needs to be %%"
         if re.search(r"(?<!\\)['\"]", item.text or ""):
             yield "a straight quote or apostrophe needs a backslash"
 
