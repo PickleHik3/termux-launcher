@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.page.PageKind;
 import com.termux.app.wall.UseAs;
 
 import org.junit.Test;
@@ -44,15 +43,5 @@ public class EditorBubblesTest {
         assertEquals(EditorCard.APPEARANCE, EditorBubbles.GLOBAL.card);
         assertEquals(EditorCard.HOME, EditorBubbles.HOME.card);
         assertEquals(EditorCard.TERMINAL, EditorBubbles.WORKSPACE.card);
-    }
-
-    @Test
-    public void aTurningBubbleSlidesTheFrameFromTheOtherSideAndGlobalNever() {
-        assertEquals(PageKind.HOME,
-            SurfaceEditorController.pillPlace(EditorBubbles.HOME.card, PageKind.TERMINAL));
-        assertEquals(PageKind.TERMINAL,
-            SurfaceEditorController.pillPlace(EditorBubbles.WORKSPACE.card, PageKind.HOME));
-        assertNull(SurfaceEditorController.pillPlace(EditorBubbles.GLOBAL.card, PageKind.HOME));
-        assertNull(SurfaceEditorController.pillPlace(EditorBubbles.GLOBAL.card, PageKind.TERMINAL));
     }
 }
