@@ -2,7 +2,7 @@
 <resources>
     <string name="tips_full_screen">Tela cheia · deslize de baixo para cima para ver a barra</string>
     <string name="tips_navigation">Arraste para percorrer · segure uma janela para movê-la</string>
-    <string name="tips_bar_hold">Segure a barra para ver tudo que está aberto.</string>
+    <string name="tips_button_hold">Segure um botão do Dock para ver o que ele faz.</string>
     <string name="tips_mark_slide">Deslize pelas marcas para ir de uma a outra.</string>
     <string name="tips_home_hold">Segure um ponto vazio do Início para o menu: editar o Início, adicionar um widget, trocar o papel de parede ou abrir um terminal flutuante.</string>
     <string name="tips_dismiss">Dispensar dica</string>

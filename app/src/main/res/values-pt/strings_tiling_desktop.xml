@@ -50,6 +50,7 @@
     <string name="window_tiled">De volta ao mosaico</string>
     <string name="window_moved_to_workspace">Movida para o Workspace %1$d</string>
     <string name="tiling_trackpad_on">Trackpad ligado</string>
+    <string name="tiling_trackpad_off">Trackpad desligado</string>
     <string name="tiling_auto_tile_on">Organização automática ligada</string>
     <string name="tiling_auto_tile_off">Organização automática desligada</string>
 </resources>

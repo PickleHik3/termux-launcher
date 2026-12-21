@@ -50,6 +50,7 @@
     <string name="window_tiled">Снова в раскладке</string>
     <string name="window_moved_to_workspace">Перемещено в Workspace %1$d</string>
     <string name="tiling_trackpad_on">Тачпад включён</string>
+    <string name="tiling_trackpad_off">Тачпад выключен</string>
     <string name="tiling_auto_tile_on">Автораскладка включена</string>
     <string name="tiling_auto_tile_off">Автораскладка выключена</string>
 </resources>

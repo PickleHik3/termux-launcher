@@ -1111,9 +1111,9 @@
     <string name="control_bar_tool_split">Nouvelle fenêtre ici</string>
     <string name="control_bar_tool_new_terminal">Nouveau terminal</string>
     <string name="control_bar_tool_window_menu">Menu de la fenêtre</string>
-    <string name="control_bar_tool_mouse_mode">Mode souris</string>
-    <string name="control_bar_tool_navigation">Mode navigation</string>
-    <string name="control_bar_tool_search">Palette de commandes</string>
+    <string name="control_bar_tool_mouse_mode">Pavé tactile</string>
+    <string name="control_bar_tool_navigation">Navigation</string>
+    <string name="control_bar_tool_search">Recherche</string>
     <string name="control_bar_tool_drawer">Tiroir</string>
     <string name="control_bar_reading_cpu">CPU</string>
     <string name="control_bar_reading_ram">Mémoire</string>
@@ -2817,7 +2817,7 @@
     <string name="help_key_pane">nouveau panneau</string>
     <string name="help_key_keyboard">Clavier</string>
     <string name="help_topic_dock_purpose">Le Dock est la barre au bas de chaque emplacement, avec vos applis. Sur un Workspace, il montre le numéro du Workspace, les repères de fenêtres et les éléments d’état, là ou dans une rangée sous la barre d’état d’Android.</string>
-    <string name="help_topic_dock_action">Appuyez sur un bouton ou une appli, ou maintenez le Dock pour la Vue d’ensemble.</string>
+    <string name="help_topic_dock_action">Appuyez sur un bouton ou une appli. Maintenez un bouton pour voir ce qu’il fait.</string>
     <string name="help_topic_dock_reveal">En mode d’édition, appuyez sur le Dock, puis sur son onglet Disposition, pour ajouter ou déplacer des éléments.</string>
     <string name="help_topic_az_purpose">L’index A–Z trouve une appli par sa première lettre.</string>
     <string name="help_topic_az_action">Glissez le long des lettres, puis relâchez sur l’appli voulue.</string>
@@ -2827,7 +2827,7 @@
     <string name="help_topic_stats_reveal">En mode d’édition, appuyez sur le Dock, puis sur son onglet Disposition, pour en ajouter un.</string>
     <string name="help_topic_corners_purpose">L’aide se trouve dans les Paramètres et dans la palette de commandes.</string>
     <string name="help_topic_corners_action">Ouvrez Paramètres, Système, À propos et aide, Aide, ou cherchez Aide dans la palette de commandes.</string>
-    <string name="help_topic_sessions_action">Maintenez le Dock pour ouvrir la Vue d’ensemble, avec tout d’un coup d’œil.</string>
+    <string name="help_topic_sessions_action">Appuyez sur le numéro du Workspace pour ouvrir la Vue d’ensemble, avec tout d’un coup d’œil.</string>
     <string name="help_topic_windows_purpose">Chaque fenêtre est un groupe de panneaux de la taille de l’écran, avec un repère dans la rangée du haut ou le Dock.</string>
     <string name="help_topic_windows_action">Appuyez sur un repère, ou glissez le long des repères, pour changer de fenêtre.</string>
     <string name="help_topic_windows_reveal">En mode d’édition, appuyez sur le Dock, puis sur son onglet Disposition, et ajoutez Fenêtres ouvertes.</string>
@@ -2878,7 +2878,7 @@
     <string name="help_group_display_section">Affichage Linux et dépannage</string>
     <string name="help_topic_places_title">Accueil et Workspaces</string>
     <string name="help_topic_places_summary">L’accueil contient vos applis et widgets ; les Workspaces en dessous contiennent vos terminaux et applis Linux.</string>
-    <string name="help_topic_places_action">Depuis l’accueil, balayez le Dock vers le haut, loin de vos applis, pour le Workspace du dessous. Sur un Workspace, faites glisser le numéro de la rangée du haut vers le haut ou le bas, ou balayez le Dock. Maintenez le Dock pour la Vue d’ensemble.</string>
+    <string name="help_topic_places_action">Depuis l’accueil, balayez le Dock vers le haut, loin de vos applis, pour le Workspace du dessous. Sur un Workspace, faites glisser le numéro de la rangée du haut vers le haut ou le bas, ou balayez le Dock. Appuyez sur le numéro pour la Vue d’ensemble.</string>
     <string name="help_topic_places_step1">Le Display et la page IA sont aussi des emplacements, une fois ajoutés.</string>
     <string name="help_topic_places_step2">Gardez un doigt immobile au bord d’un panneau pour passer au panneau ou Workspace suivant.</string>
     <string name="help_topic_places_back">Appuyez sur le bouton d’accueil pour revenir à l’accueil.</string>
@@ -2991,7 +2991,7 @@
     <string name="help_topic_float_aliases">flotter, flottant, ancrer le panneau, au-dessus</string>
     <string name="help_topic_windows_title">Fenêtres</string>
     <string name="help_topic_windows_step1">Maintenez un repère pour Renommer et Fermer.</string>
-    <string name="help_topic_windows_step2">Maintenez le Dock pour voir toutes les fenêtres dans la Vue d’ensemble.</string>
+    <string name="help_topic_windows_step2">Appuyez sur le numéro du Workspace pour voir toutes les fenêtres dans la Vue d’ensemble.</string>
     <string name="help_topic_windows_aliases">fenêtre, fenêtres, repère, repères, nouvelle fenêtre, renommer, fermer la fenêtre, onglet</string>
     <string name="help_topic_workspace_title">Workspaces</string>
     <string name="help_topic_workspace_summary">Un Workspace est une rangée numérotée de fenêtres sous l’accueil ; vous pouvez l’enregistrer et le rouvrir plus tard.</string>

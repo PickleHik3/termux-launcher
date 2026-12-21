@@ -1130,9 +1130,9 @@
     <string name="control_bar_tool_split">Новое окно здесь</string>
     <string name="control_bar_tool_new_terminal">Новый терминал</string>
     <string name="control_bar_tool_window_menu">Меню окна</string>
-    <string name="control_bar_tool_mouse_mode">Режим мыши</string>
-    <string name="control_bar_tool_navigation">Режим навигации</string>
-    <string name="control_bar_tool_search">Палитра команд</string>
+    <string name="control_bar_tool_mouse_mode">Тачпад</string>
+    <string name="control_bar_tool_navigation">Навигация</string>
+    <string name="control_bar_tool_search">Поиск</string>
     <string name="control_bar_tool_drawer">Меню приложений</string>
     <string name="control_bar_reading_cpu">CPU</string>
     <string name="control_bar_reading_ram">Память</string>
@@ -2855,7 +2855,7 @@
     <string name="help_key_pane">новая панель</string>
     <string name="help_key_keyboard">Клавиатура</string>
     <string name="help_topic_dock_purpose">Dock — это полоса внизу каждого места с вашими приложениями. В Workspace на нём видны номер Workspace, метки окон и индикаторы — там же или в верхнем ряду под строкой состояния Android.</string>
-    <string name="help_topic_dock_action">Нажмите кнопку или приложение либо удерживайте Dock, чтобы открыть Обзор.</string>
+    <string name="help_topic_dock_action">Нажмите кнопку или приложение. Удерживайте кнопку, чтобы узнать, что она делает.</string>
     <string name="help_topic_dock_reveal">В режиме правки нажмите Dock, затем вкладку «Раскладка», чтобы добавлять и перемещать элементы.</string>
     <string name="help_topic_az_purpose">Указатель A–Z выбирает приложение по первой букве.</string>
     <string name="help_topic_az_action">Ведите пальцем по буквам и отпустите на нужном приложении.</string>
@@ -2865,7 +2865,7 @@
     <string name="help_topic_stats_reveal">В режиме правки нажмите Dock, затем вкладку «Раскладка», чтобы добавить индикатор.</string>
     <string name="help_topic_corners_purpose">Справка есть в настройках и в палитре команд.</string>
     <string name="help_topic_corners_action">Откройте «Настройки», «Система», «О приложении», «Справка» или найдите «Справка» в палитре команд.</string>
-    <string name="help_topic_sessions_action">Удерживайте Dock, чтобы открыть Обзор и увидеть всё сразу.</string>
+    <string name="help_topic_sessions_action">Нажмите номер Workspace, чтобы открыть Обзор и увидеть всё сразу.</string>
     <string name="help_topic_windows_purpose">Каждое окно — группа панелей размером с экран, с меткой в верхнем ряду или на Dock.</string>
     <string name="help_topic_windows_action">Нажмите на метку или проведите по меткам, чтобы сменить окно.</string>
     <string name="help_topic_windows_reveal">В режиме правки нажмите Dock, затем вкладку «Раскладка» и добавьте «Открытые окна».</string>
@@ -2916,7 +2916,7 @@
     <string name="help_group_display_section">Дисплей Linux и восстановление</string>
     <string name="help_topic_places_title">Главный экран и Workspace</string>
     <string name="help_topic_places_summary">На главном экране — приложения и виджеты; в Workspace под ним — терминалы и приложения Linux.</string>
-    <string name="help_topic_places_action">На главном экране проведите вверх по Dock мимо приложений, чтобы попасть в Workspace ниже. В Workspace тяните номер в верхнем ряду вверх или вниз либо проведите по Dock. Удерживайте Dock, чтобы открыть Обзор.</string>
+    <string name="help_topic_places_action">На главном экране проведите вверх по Dock мимо приложений, чтобы попасть в Workspace ниже. В Workspace тяните номер в верхнем ряду вверх или вниз либо проведите по Dock. Нажмите номер, чтобы открыть Обзор.</string>
     <string name="help_topic_places_step1">Дисплей и страница ИИ — тоже места, когда вы их добавите.</string>
     <string name="help_topic_places_step2">Задержите палец на краю панели, чтобы перейти к следующей панели или Workspace.</string>
     <string name="help_topic_places_back">Нажмите кнопку «Домой», чтобы вернуться на главный экран.</string>
@@ -3029,7 +3029,7 @@
     <string name="help_topic_float_aliases">плавающая, плавать, закрепить панель, поверх</string>
     <string name="help_topic_windows_title">Окна</string>
     <string name="help_topic_windows_step1">Удерживайте метку, чтобы переименовать или закрыть окно.</string>
-    <string name="help_topic_windows_step2">Удерживайте Dock, чтобы увидеть все окна в Обзоре.</string>
+    <string name="help_topic_windows_step2">Нажмите номер Workspace, чтобы увидеть все окна в Обзоре.</string>
     <string name="help_topic_windows_aliases">окно, окна, метка, метки, новое окно, переименовать, закрыть окно, вкладка</string>
     <string name="help_topic_workspace_title">Workspaces</string>
     <string name="help_topic_workspace_summary">Workspace — пронумерованный ряд окон под главным экраном; его можно сохранить и открыть позже.</string>
