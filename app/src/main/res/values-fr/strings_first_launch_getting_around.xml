@@ -32,7 +32,7 @@
     <string name="fl_around_key_3">Maintenez le geste pour voir tous les raccourcis.</string>
     <string name="fl_around_overview_title">Vue d’ensemble</string>
     <string name="fl_around_overview_line">Tous les Workspaces et fenêtres à la fois</string>
-    <string name="fl_around_overview_1">Ouvrir : la touche Trmx, puis Tab. Maintenir le Dock fait de même.</string>
+    <string name="fl_around_overview_1">Ouvrir : la touche Trmx, puis Tab. Appuyer sur le numéro du Workspace fait de même.</string>
     <string name="fl_around_overview_2">Aller : appuyez sur une carte.</string>
     <string name="fl_around_overview_3">Déplacer : faites glisser une carte vers une autre rangée.</string>
     <string name="fl_around_overview_4">Nouveau Workspace : faites glisser une carte sur la rangée en pointillé.</string>

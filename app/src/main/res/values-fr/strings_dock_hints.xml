@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_hint_modifier">S’applique à la prochaine touche appuyée.</string>
+    <string name="dock_hint_key">Envoie cette touche à la fenêtre au premier plan.</string>
+    <string name="dock_hint_keys">Envoie ces touches à la fenêtre au premier plan, l’une après l’autre.</string>
+    <string name="dock_hint_text">Saisit ce texte.</string>
+    <string name="dock_hint_app">Ouvre cette appli.</string>
+    <string name="dock_hint_no_target">Fonctionne avec un terminal ou une appli Linux au premier plan.</string>
+    <string name="dock_hint_up">Balayez vers le haut pour %1$s.</string>
+    <string name="dock_hint_lock">Glissez ici pour garder activé</string>
+    <string name="dock_hint_repeat">Glissez ici pour répéter</string>
+    <string name="dock_hint_edit">Modifier le Dock</string>
+    <string name="dock_hint_locked">%1$s reste activé</string>
+    <string name="dock_hint_tool_keyboard">Affiche ou masque le clavier.</string>
+    <string name="dock_hint_tool_split">Ouvre une nouvelle fenêtre à côté de celle-ci.</string>
+    <string name="dock_hint_tool_new_terminal">Ouvre un nouveau terminal.</string>
+    <string name="dock_hint_tool_window_menu">Montre ce que vous pouvez faire avec la fenêtre au premier plan.</string>
+    <string name="dock_hint_tool_trackpad">Transforme l’écran en pavé tactile avec un pointeur de souris.</string>
+    <string name="dock_hint_tool_navigation">Glissez pour parcourir vos fenêtres. Balayez vivement le bouton pour passer à la suivante.</string>
+    <string name="dock_hint_tool_search">Trouve des applis, des fenêtres et des actions. Glissez vers le haut pour choisir une appli par sa première lettre.</string>
+    <string name="dock_hint_tool_drawer">Affiche toutes vos applis.</string>
+    <string name="dock_key_left">Flèche gauche</string>
+    <string name="dock_key_right">Flèche droite</string>
+    <string name="dock_key_up">Flèche haut</string>
+    <string name="dock_key_down">Flèche bas</string>
+    <string name="dock_key_page_up">Page précédente</string>
+    <string name="dock_key_page_down">Page suivante</string>
+    <string name="dock_key_backspace">Retour arrière</string>
+    <string name="dock_key_delete">Suppr</string>
+    <string name="dock_key_insert">Inser</string>
+    <string name="dock_said_navigation_on">Navigation activée</string>
+    <string name="dock_said_navigation_off">Navigation désactivée</string>
+</resources>

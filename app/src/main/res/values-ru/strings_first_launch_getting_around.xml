@@ -32,7 +32,7 @@
     <string name="fl_around_key_3">Задержите палец после свайпа, чтобы увидеть все сочетания.</string>
     <string name="fl_around_overview_title">Обзор</string>
     <string name="fl_around_overview_line">Все Workspace и окна сразу</string>
-    <string name="fl_around_overview_1">Открыть: клавиша Trmx, затем Tab. Или удерживайте Dock.</string>
+    <string name="fl_around_overview_1">Открыть: клавиша Trmx, затем Tab. Или нажмите номер Workspace.</string>
     <string name="fl_around_overview_2">Перейти: нажмите на карточку.</string>
     <string name="fl_around_overview_3">Переместить: перетащите карточку в другой ряд.</string>
     <string name="fl_around_overview_4">Новый Workspace: перетащите карточку в пунктирный ряд.</string>

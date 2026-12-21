@@ -32,7 +32,7 @@
     <string name="fl_around_key_3">Segure o deslize para ver todos os atalhos.</string>
     <string name="fl_around_overview_title">Visão geral</string>
     <string name="fl_around_overview_line">Todos os Workspaces e janelas de uma vez</string>
-    <string name="fl_around_overview_1">Abrir: a tecla Trmx e depois Tab. Segurar o Dock faz o mesmo.</string>
+    <string name="fl_around_overview_1">Abrir: a tecla Trmx e depois Tab. Tocar no número do Workspace faz o mesmo.</string>
     <string name="fl_around_overview_2">Ir: toque em um cartão.</string>
     <string name="fl_around_overview_3">Mover: arraste um cartão para outra fila.</string>
     <string name="fl_around_overview_4">Novo Workspace: arraste um cartão para a fila tracejada.</string>

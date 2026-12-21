@@ -1111,9 +1111,9 @@
     <string name="control_bar_tool_split">Nova janela aqui</string>
     <string name="control_bar_tool_new_terminal">Novo terminal</string>
     <string name="control_bar_tool_window_menu">Menu da janela</string>
-    <string name="control_bar_tool_mouse_mode">Modo mouse</string>
-    <string name="control_bar_tool_navigation">Modo de navegação</string>
-    <string name="control_bar_tool_search">Paleta de comandos</string>
+    <string name="control_bar_tool_mouse_mode">Trackpad</string>
+    <string name="control_bar_tool_navigation">Navegação</string>
+    <string name="control_bar_tool_search">Busca</string>
     <string name="control_bar_tool_drawer">Gaveta</string>
     <string name="control_bar_reading_cpu">CPU</string>
     <string name="control_bar_reading_ram">Memória</string>
@@ -2817,7 +2817,7 @@
     <string name="help_key_pane">novo painel</string>
     <string name="help_key_keyboard">Teclado</string>
     <string name="help_topic_dock_purpose">O Dock é a barra na parte de baixo de cada lugar, com seus apps. Em um Workspace, ele mostra o número do Workspace, as marcas das janelas e os itens de status, ali ou em uma linha superior abaixo da barra de status do Android.</string>
-    <string name="help_topic_dock_action">Toque em um botão ou app, ou segure o Dock para abrir a Visão geral.</string>
+    <string name="help_topic_dock_action">Toque em um botão ou app. Segure um botão para ver o que ele faz.</string>
     <string name="help_topic_dock_reveal">No modo de edição, toque no Dock e na aba Layout para adicionar ou mover itens.</string>
     <string name="help_topic_az_purpose">O índice A–Z escolhe um app pela primeira letra.</string>
     <string name="help_topic_az_action">Deslize pelas letras e solte no app que você quer.</string>
@@ -2827,7 +2827,7 @@
     <string name="help_topic_stats_reveal">No modo de edição, toque no Dock e na aba Layout para adicionar um.</string>
     <string name="help_topic_corners_purpose">A ajuda fica nas Configurações e na paleta de comandos.</string>
     <string name="help_topic_corners_action">Abra Configurações, Sistema, Sobre e ajuda, Ajuda, ou busque Ajuda na paleta de comandos.</string>
-    <string name="help_topic_sessions_action">Segure o Dock para abrir a Visão geral, com tudo de uma vez.</string>
+    <string name="help_topic_sessions_action">Toque no número do Workspace para abrir a Visão geral, com tudo de uma vez.</string>
     <string name="help_topic_windows_purpose">Cada janela é um grupo de painéis do tamanho da tela, com uma marca na linha superior ou no Dock.</string>
     <string name="help_topic_windows_action">Toque em uma marca, ou deslize por elas, para trocar de janela.</string>
     <string name="help_topic_windows_reveal">No modo de edição, toque no Dock, na aba Layout, e adicione Janelas abertas.</string>
@@ -2878,7 +2878,7 @@
     <string name="help_group_display_section">Display Linux e recuperação</string>
     <string name="help_topic_places_title">Início e Workspaces</string>
     <string name="help_topic_places_summary">O Início guarda seus apps e widgets; os Workspaces abaixo dele guardam seus terminais e apps Linux.</string>
-    <string name="help_topic_places_action">No Início, deslize para cima no Dock, longe dos apps, para o Workspace abaixo. Em um Workspace, arraste o número na linha superior para cima ou para baixo, ou deslize no Dock. Segure o Dock para a Visão geral.</string>
+    <string name="help_topic_places_action">No Início, deslize para cima no Dock, longe dos apps, para o Workspace abaixo. Em um Workspace, arraste o número na linha superior para cima ou para baixo, ou deslize no Dock. Toque no número para a Visão geral.</string>
     <string name="help_topic_places_step1">O Display e a página de IA também são lugares, depois que você os adiciona.</string>
     <string name="help_topic_places_step2">Pare o dedo na borda de um painel para passar ao próximo painel ou Workspace.</string>
     <string name="help_topic_places_back">Aperte o botão de início para voltar ao Início.</string>
@@ -2991,7 +2991,7 @@
     <string name="help_topic_float_aliases">flutuar, flutuante, encaixar painel, por cima</string>
     <string name="help_topic_windows_title">Janelas</string>
     <string name="help_topic_windows_step1">Segure uma marca para Renomear e Fechar.</string>
-    <string name="help_topic_windows_step2">Segure o Dock para ver todas as janelas na Visão geral.</string>
+    <string name="help_topic_windows_step2">Toque no número do Workspace para ver todas as janelas na Visão geral.</string>
     <string name="help_topic_windows_aliases">janela, janelas, marca, marcas, nova janela, renomear, fechar janela, aba</string>
     <string name="help_topic_workspace_title">Workspaces</string>
     <string name="help_topic_workspace_summary">Um Workspace é uma fila numerada de janelas abaixo do Início; você pode salvar um e abri-lo depois.</string>

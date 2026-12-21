@@ -50,6 +50,7 @@
     <string name="window_tiled">De retour dans la mosaïque</string>
     <string name="window_moved_to_workspace">Déplacée vers le Workspace %1$d</string>
     <string name="tiling_trackpad_on">Pavé tactile activé</string>
+    <string name="tiling_trackpad_off">Pavé tactile désactivé</string>
     <string name="tiling_auto_tile_on">Disposition auto activée</string>
     <string name="tiling_auto_tile_off">Disposition auto désactivée</string>
 </resources>
