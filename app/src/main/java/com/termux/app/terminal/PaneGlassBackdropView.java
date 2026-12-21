@@ -938,7 +938,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * does ({@link GlassPrograms#setFrostsWhileLive}): a widget's card, which takes either route.
      */
     public void setFrostsWhileLive(boolean frost) {
-        mPrograms.setFrostsWhileLive(frost);
+        // Asked at every wear: only a change of the flag or of Live blur redraws.
+        if (!mPrograms.setFrostsWhileLive(frost)) return;
         syncClarity();
         invalidate();
     }
