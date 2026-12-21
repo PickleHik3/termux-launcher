@@ -91,7 +91,7 @@ start.
 <!-- asked: how do I hide a Linux app I do not use from the drawer | I tapped the cog in the app window but it did not open settings | hide linux app -->
 
 A distro installs menu entries for helpers and viewers you may never open by hand.
-**Settings → Workspace → Each app** lists the Linux apps it found; hide one
+**Settings → Workspace → Per app** lists the Linux apps it found; hide one
 and it leaves the drawer. It is one app at a time, not a whole distro, and it holds across
 restarts. Your Android apps are not in this list. To reach one app's settings from its window, tap
 the pill at the right of its title bar, then the cog: Settings opens on that app's page. The

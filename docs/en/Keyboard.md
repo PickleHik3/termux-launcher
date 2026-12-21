@@ -72,8 +72,8 @@ Fn is the up-left swipe on the Alt key; there is no separate Fn key. While it is
 <!-- asked: how do I change the keyboard layout? | my custom layout file is not used | keyboard layout cycle -->
 
 **Settings → Keyboard & input → Keyboard layout** picks the letters (QWERTY, QWERTZ, AZERTY,
-Dvorak, Colemak or Custom), and **Your layout** edits the keys and their swipes.
-**Settings → Keyboard & input → Keyboard layouts** ("The layouts you switch between")
+Dvorak, Colemak or Custom), and **Edit layout** edits the keys and their swipes.
+**Settings → Keyboard & input → Layouts and keys** ("The layouts you switch between")
 picks which layouts the keyboard steps through, in order, up to 16. The first entry, **Launcher
 layout (layout.xml, else QWERTY)**, is your own `~/.termux/keyboard/layout.xml` when it exists and
 the bundled QWERTY otherwise. A swipe down on the space bar steps through the cycle. The palette

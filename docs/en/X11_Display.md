@@ -144,7 +144,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   terminal window or on Home; only the picture is put away.
 - **Options.** The **Linux apps** group of **Settings → Workspace** holds them. A running display
   picks a change up at once.
-  - **Set up Linux apps**, **Display server**, **Desktops**, **Each app**, **Graphics
+  - **Set up Linux apps**, **Display server**, **Desktops**, **Per app**, **Graphics
     acceleration**, **Environment**, and the pages below.
   - **Settings → Keyboard & input → Input**: **Touch**, **Use Android keyboard**, **Keyboard pops
     up** and **Share the clipboard**.

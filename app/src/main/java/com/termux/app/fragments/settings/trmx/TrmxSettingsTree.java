@@ -327,7 +327,7 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.TERMINAL_BELL.id, R.array.trmx_settings_bell_labels);
         link(PAGES + "TermuxFontsPreferencesFragment", R.string.trmx_settings_fonts_summary);
         link(PAGES + "TuiAppThemesPreferencesFragment", R.string.trmx_settings_tool_colours_summary);
-        link(PAGES + "TerminalClipboardPreferencesFragment", R.string.trmx_settings_clipboard_title,
+        link(PAGES + "TerminalClipboardPreferencesFragment", R.string.settings_terminal_sub_clipboard_title,
             R.string.trmx_settings_clipboard_summary);
         row(SettingDeclarations.TERMINAL_CORE.id, R.array.trmx_settings_terminal_core_labels,
             Need.TERMINAL_ENGINE);
@@ -336,7 +336,7 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.LINUX_DISPLAY_SERVER.id, R.array.trmx_settings_display_server_labels,
             Need.WAYLAND);
         link(PAGES + "DesktopsPreferencesFragment", R.string.trmx_settings_desktops_summary);
-        link(PAGES + "X11AppsPreferencesFragment", R.string.trmx_settings_linux_apps_title,
+        link(PAGES + "X11AppsPreferencesFragment", R.string.settings_x11_apps_title,
             R.string.trmx_settings_linux_apps_summary);
         link(PAGES + "X11DisplayResolutionPreferencesFragment", 0);
         link(PAGES + "GraphicsAccelerationFragment", R.string.trmx_settings_graphics_summary);
@@ -367,13 +367,13 @@ public final class TrmxSettingsTree {
         link(BINDINGS_PAGE, R.string.trmx_settings_bindings_title, R.string.trmx_settings_bindings_summary);
         heading(R.string.trmx_settings_heading_launcher_keyboard);
         row(SettingDeclarations.KEYBOARD_LAYOUT.id, R.array.trmx_settings_keyboard_layout_labels);
-        link(PAGES + "KeyboardLayoutEditorFragment", R.string.trmx_settings_custom_layout_title,
+        link(PAGES + "KeyboardLayoutEditorFragment", R.string.settings_keyboard_layout_editor_title,
             R.string.trmx_settings_custom_layout_summary);
-        link(PAGES + "KeyboardLayoutPreferencesFragment", R.string.trmx_settings_layouts_title,
+        link(PAGES + "KeyboardLayoutPreferencesFragment", R.string.settings_keyboard_sub_layout_title,
             R.string.trmx_settings_layouts_summary);
         card("KEYBOARD", R.string.trmx_settings_keyboard_size_title,
             R.string.trmx_settings_keyboard_size_summary);
-        link(PAGES + "KeyboardColorSchemeFragment", R.string.trmx_settings_keyboard_style_title,
+        link(PAGES + "KeyboardColorSchemeFragment", R.string.keyboard_theme_title,
             R.string.trmx_settings_keyboard_style_summary);
         row(SettingDeclarations.KEYBOARD_KEY_SOUND.id);
         row(SettingDeclarations.KEYBOARD_KEY_POPUP.id);

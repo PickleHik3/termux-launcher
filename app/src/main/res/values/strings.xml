@@ -669,8 +669,8 @@
     <string name="settings_environment_graphics_title">Graphics</string>
     <string name="settings_environment_graphics">Each app also gets the variables for the graphics it runs with, chosen in Graphics acceleration.</string>
     <string name="settings_environment_yours">Add a .conf file of NAME=value lines here. New shells read it after the launcher\'s values and yours win; an empty value turns a variable off.</string>
-    <string name="settings_x11_apps_title">Per-app settings</string>
-    <string name="settings_x11_apps_summary">Choose graphics, touch and scale for each app.</string>
+    <string name="settings_x11_apps_title">Per app</string>
+    <string name="settings_x11_apps_summary">Graphics, touch and scale for each app</string>
     <string name="settings_x11_apps_loading">Loading your Linux apps…</string>
     <string name="settings_x11_apps_empty">No Linux apps installed yet.</string>
     <string name="settings_x11_apps_search_hint">Search apps</string>

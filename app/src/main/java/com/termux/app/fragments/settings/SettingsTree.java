@@ -130,7 +130,7 @@ public final class SettingsTree {
 
         String dock = PAGES + "LauncherPreferencesFragment";
         section(Section.DOCK_DRAWER, dock, R.string.settings_section_dock_drawer, R.xml.launcher_preferences);
-        page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.settings_app_drawer_view_type_title,
+        page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.trmx_settings_drawer_title,
             R.xml.app_drawer_preferences);
 
         String terminal = PAGES + "TerminalPreferencesFragment";

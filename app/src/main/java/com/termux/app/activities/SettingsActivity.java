@@ -135,7 +135,7 @@ public class SettingsActivity extends AppCompatActivity implements
     public static void openAppDrawerSettings(@NonNull Context context) {
         Intent intent = createFragmentIntent(context,
             com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment.class,
-            com.termux.R.string.settings_app_drawer_view_type_title);
+            com.termux.R.string.trmx_settings_drawer_title);
         if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             context.startActivity(intent);

@@ -91,7 +91,7 @@
     <string name="settings_keyboard_hardware_header">Hardware keyboard</string>
     <string name="settings_keyboard_layout_keys_header">Layouts and keys</string>
     <string name="settings_keyboard_docs_credits_header">Documentation and credits</string>
-    <string name="settings_keyboard_sub_layout_title">Layouts</string>
+    <string name="settings_keyboard_sub_layout_title">Layouts and keys</string>
     <string name="settings_keyboard_sub_layout_summary">Extra keys and documentation</string>
     <string name="settings_keyboard_sub_typing_title">Typing and feedback</string>
     <string name="settings_keyboard_sub_typing_summary">Touch accuracy, sound and key preview</string>
@@ -189,7 +189,7 @@
     <string name="termux_ai_advanced_summary">Model parameters, overrides and memory</string>
 
     <!-- On-device AI: Runtime page -->
-    <string name="termux_ai_runtime_screen_title">Runtime</string>
+    <string name="termux_ai_runtime_screen_title">Runtime controls</string>
     <string name="termux_ai_controls_header">Controls</string>
     <string name="termux_ai_runtime_row_stop_title">Stop current run</string>
     <string name="termux_ai_runtime_row_stop_summary">Cancel the reply being written</string>
