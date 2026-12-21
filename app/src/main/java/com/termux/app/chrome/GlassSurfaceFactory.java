@@ -8,7 +8,6 @@ import android.graphics.drawable.LayerDrawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.DockGlassRendering;
 import com.termux.app.theme.SchemeTone;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -22,9 +21,6 @@ import java.util.List;
  * values their own controls supply.
  */
 public final class GlassSurfaceFactory {
-
-    /** The containing stroke's alpha, out of 255: barely there, or it reads as a drawn border. */
-    static final int RIM_ALPHA = 18;
 
     @NonNull private final ChromeRenderer.Surfaces mSurfaces;
     /** Who says how much veil a band needs; null in the tests that only drive the layer shapes. */
@@ -352,9 +348,9 @@ public final class GlassSurfaceFactory {
         // grain are independent physical layers: reducing tint should reveal more frost/texture,
         // not cross-fade back to sharp wallpaper.
         int baseAlpha = ChromePolicy.dockGlassBaseAlpha(clamped);
-        int topSheenAlpha = DockGlassRendering.topSheenAlpha(clamped);
-        int midSheenAlpha = DockGlassRendering.midSheenAlpha(clamped);
-        int bottomFootAlpha = DockGlassRendering.footAlpha(clamped, withFoot);
+        int topSheenAlpha = GlassLightModel.topSheenAlpha(clamped);
+        int midSheenAlpha = GlassLightModel.midSheenAlpha(clamped);
+        int bottomFootAlpha = GlassLightModel.footAlpha(clamped, withFoot);
         if (glassBand != null && mInk != null) {
             mInk.noteBandGlass(glassBand, clamped, withFoot, sliceStart, sliceEnd, base);
         }
@@ -365,7 +361,7 @@ public final class GlassSurfaceFactory {
         // Obsidian glass has no sheen and no foot: one white wash over the tint, flat.
         int[] sliceColors = look.obsidianTint
             ? new int[] {GlassLook.wash(), GlassLook.wash()}
-            : DockGlassRendering.lightModelSlice(accent, topSheenAlpha, midSheenAlpha,
+            : GlassLightModel.lightModelSlice(accent, topSheenAlpha, midSheenAlpha,
                 bottomFootAlpha, sliceStart, sliceEnd);
         GradientDrawable lightLayer = new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, sliceColors);
@@ -482,21 +478,6 @@ public final class GlassSurfaceFactory {
     }
 
     /**
-     * The one containing stroke every glass surface draws: barely there, or it reads as a drawn
-     * border over the glass rather than the edge of the material. Also the dock capsule's
-     * background, whose outline it supplies.
-     */
-    @NonNull
-    public GradientDrawable rim(float cornerRadiusPx) {
-        GradientDrawable rim = new GradientDrawable();
-        rim.setColor(Color.TRANSPARENT);
-        rim.setCornerRadius(cornerRadiusPx);
-        rim.setStroke(Math.max(1, Math.round(mSurfaces.dpToPx(1))),
-            SchemeTone.withAlpha(mSurfaces.outlineColor(), RIM_ALPHA / 255f));
-        return rim;
-    }
-
-    /**
      * Whether the frost {@code frost} stands for draws its own outline: it is on screen and its
      * {@link SharedFrameDrawable} runs the program, whose gathered light is then the edge, so the
      * tint over it lays no rim of its own. Asked of the frost itself, never of the look, so a
@@ -604,7 +585,7 @@ public final class GlassSurfaceFactory {
     /** A tiled grain layer whose strength is controlled only by the grain preference. */
     @NonNull
     public Drawable grainLayer(int grainPercent) {
-        return DockGlassRendering.createGrainLayer(mSurfaces.context().getResources(), grainPercent);
+        return GlassLightModel.createGrainLayer(mSurfaces.context().getResources(), grainPercent);
     }
 
 }

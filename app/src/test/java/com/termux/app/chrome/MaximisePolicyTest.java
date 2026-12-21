@@ -13,35 +13,27 @@ public class MaximisePolicyTest {
 
     private static PlaceLayout layout() {
         return new PlaceLayout(PlaceLayout.Edge.TOP, PlaceLayout.RowPlacement.values()[0], true,
-            PlaceLayout.Edge.BOTTOM, PlaceLayout.RowPlacement.values()[0],
+            PlaceLayout.Edge.BOTTOM,
             PlaceLayout.KeyboardMode.values()[0], PlaceLayout.KeyboardForm.values()[0], 4, 4);
     }
 
     @Test public void maximisedHidesTheRowTheAppsAndTheAzBar() {
-        PlaceLayout out = MaximisePolicy.layoutFor(layout(), false, false);
+        PlaceLayout out = MaximisePolicy.layoutFor(layout(), false);
         assertTrue(out.slot(Element.STATUS).hidden);
         assertTrue(out.slot(Element.APPS).hidden);
         assertTrue(out.slot(Element.AZ).hidden);
-        assertTrue("no keyboard, no extra keys", out.slot(Element.EXTRA_KEYS).hidden);
-    }
-
-    @Test public void theExtraKeysStayWhileTheKeyboardIsUp() {
-        PlaceLayout in = layout();
-        PlaceLayout out = MaximisePolicy.layoutFor(in, false, true);
-        assertTrue(out.slot(Element.STATUS).hidden);
-        assertTrue(out.slot(Element.EXTRA_KEYS).hidden == in.slot(Element.EXTRA_KEYS).hidden);
     }
 
     @Test public void theRowComesBackWhileTheBarsAreRevealed() {
         PlaceLayout in = layout();
-        PlaceLayout out = MaximisePolicy.layoutFor(in, true, false);
+        PlaceLayout out = MaximisePolicy.layoutFor(in, true);
         assertTrue(out.slot(Element.STATUS).hidden == in.slot(Element.STATUS).hidden);
         assertTrue(out.slot(Element.APPS).hidden);
     }
 
     @Test public void anAlreadyHiddenLayoutComesBackAsItIs() {
-        PlaceLayout once = MaximisePolicy.layoutFor(layout(), false, false);
-        assertSame(once, MaximisePolicy.layoutFor(once, false, false));
+        PlaceLayout once = MaximisePolicy.layoutFor(layout(), false);
+        assertSame(once, MaximisePolicy.layoutFor(once, false));
     }
 
     @Test public void theFullScreenSettingOwnsTheSystemBars() {

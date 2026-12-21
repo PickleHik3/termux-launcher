@@ -67,6 +67,60 @@ public final class MotionLog {
     private MotionLog() {
     }
 
+    /**
+     * A short name for one object in a {@code glass} line: {@code @} and 4 hex digits of its
+     * identity, so the frame a surface draws can be matched to the cache line that made it.
+     * Only called with {@link #enabled} on.
+     */
+    @NonNull
+    public static String tag(@Nullable Object object) {
+        if (object == null) return "-";
+        return "@" + Integer.toHexString(0x10000 | (System.identityHashCode(object) & 0xFFFF))
+            .substring(1);
+    }
+
+    /**
+     * A glass surface's name in a {@code glass} line: its view's id name, else its class, then
+     * {@link #tag}. Only called with {@link #enabled} on.
+     */
+    @NonNull
+    public static String surfaceName(@Nullable android.view.View view) {
+        if (view == null) return "-";
+        String name = view.getClass().getSimpleName();
+        int id = view.getId();
+        if (id != android.view.View.NO_ID) {
+            try {
+                name = view.getResources().getResourceEntryName(id);
+            } catch (RuntimeException ignored) {
+                // A generated id: the class names it.
+            }
+        }
+        return name + tag(view);
+    }
+
+    /**
+     * What the test harness reaches the stack through ({@code launcherctl motion-log places} and
+     * {@code go}): the activity sets it while it lives. Debugging only.
+     */
+    public interface Places {
+        /** The places as JSON: Home pages, Workspaces and their panes, the one in front. */
+        @NonNull org.json.JSONObject describe() throws org.json.JSONException;
+
+        /** Goes to {@code place} ({@code home:N} from 1, {@code workspace:N}); false when there is none. */
+        boolean go(@NonNull String place);
+    }
+
+    @Nullable private static volatile Places sPlaces;
+
+    public static void setPlaces(@Nullable Places places) {
+        sPlaces = places;
+    }
+
+    @Nullable
+    public static Places places() {
+        return sPlaces;
+    }
+
     /** Records {@code t=<uptime ms> <event> <kv>}; a no-op while the switch is off. */
     public static void log(@NonNull String event, @Nullable String kv) {
         if (!enabled) return;

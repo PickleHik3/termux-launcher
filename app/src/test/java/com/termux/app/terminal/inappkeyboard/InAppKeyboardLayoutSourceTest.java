@@ -42,7 +42,7 @@ public class InAppKeyboardLayoutSourceTest {
     public void setUp() {
         resources = ApplicationProvider.getApplicationContext().getResources();
         home = folder.getRoot();
-        options = InAppKeyboardLayoutSource.textLayoutOptions("");
+        options = InAppKeyboardLayoutSource.textLayoutOptions("", "");
     }
 
     private static boolean hasChar(KeyboardData data, char wanted) {

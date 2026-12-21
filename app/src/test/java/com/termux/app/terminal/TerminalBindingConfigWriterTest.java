@@ -315,15 +315,15 @@ public class TerminalBindingConfigWriterTest {
 
     @Test
     public void rebind_doesNotBringABuiltInDefaultBackWhenItTakesAChordAway() {
-        // Ctrl+Alt+M is the action sheet's default; the user gave it to Maximise. Moving Maximise
-        // must not hand Ctrl+Alt+M back to the action sheet behind the user's back.
-        List<String> original = Collections.singletonList("map ctrl+alt+m pane.maximise");
+        // Ctrl+Alt+W is Close pane's default; the user gave it to Maximise. Moving Maximise
+        // must not hand Ctrl+Alt+W back to Close pane behind the user's back.
+        List<String> original = Collections.singletonList("map ctrl+alt+w pane.maximise");
 
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.rebind(original,
             "ctrl+alt+shift+e", "pane.maximise", Collections.<String>emptyList(), null);
 
         assertTrue(edit.error, edit.ok());
-        assertEquals("unmap ctrl+alt+m", edit.lines.get(0));
+        assertEquals("unmap ctrl+alt+w", edit.lines.get(0));
         assertEquals("map ctrl+alt+shift+e pane.maximise", edit.lines.get(edit.index));
     }
 

@@ -1015,6 +1015,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     private void setPosition(float position) {
         mPosition = position;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && android.os.Trace.isEnabled())
+            android.os.Trace.setCounter("Stack.position", Math.round(position * 1000f));
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
         placePinned();
         placeHome();

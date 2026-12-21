@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.view.View;
 
@@ -13,6 +15,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
+import com.termux.app.window.WindowLayer;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,6 +53,20 @@ public final class GlassService {
         default int reparented(@NonNull java.util.List<android.view.View> cells,
                                @NonNull android.view.View from) {
             return 0;
+        }
+
+        /**
+         * Whether a recording of what is beneath {@code surface} would draw {@code view}'s place:
+         * the view, or a container holding it, draws before the surface. False when the view is
+         * not in what this core records.
+         */
+        default boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+            return false;
+        }
+
+        /** Whether the wall is anywhere but at rest: what is beneath the glass is not looked at then. */
+        default boolean moving() {
+            return false;
         }
     }
 
@@ -95,31 +112,87 @@ public final class GlassService {
     private boolean mLiveHeld;
 
     /**
-     * The ink text on raised glass wears where it stands: {@code themeInk} where it reads on the
-     * face that glass shows at {@code screenRect} (the wallpaper there under a fill of
-     * {@code tintRgb} at {@code opacity}, 0..1), else the nearest tone that does, held to the
-     * user's Contrast.
+     * What ink reads on raised glass: the window's legibility engine, behind the service as the
+     * picture is. Asked at rest, after a layout, never per frame.
      */
-    public interface InkSource {
-        int inkAt(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb, int themeInk);
+    public interface InkEngine {
+        /**
+         * {@code themeInk} where it reads on the face the glass shows at {@code screenRect} (the
+         * wallpaper there, under the launcher's ground when {@code overGround}, under a fill of
+         * {@code tintRgb} at {@code opacity}, 0..1), else the nearest tone that does, held to the
+         * user's Contrast; {@code themeInk} while nothing can be read there.
+         */
+        int ink(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb,
+                boolean overGround, int themeInk);
+
+        /** That face with no ground, opaque; transparent while nothing can be read there. */
+        int face(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb);
+
+        /**
+         * The alpha (0 to 255) the shell pane in {@code frame} wears its ground in where it
+         * stands: {@code lookAlpha} (the Windows Opacity's), lifted as far as its text needs to
+         * read there. {@code ground} is the ground's colour, {@code foreground} the palette's ink.
+         */
+        default int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+            return lookAlpha;
+        }
+
+        /** Moves when something an answer was measured on has moved, so panes are dressed again. */
+        default int generation() {
+            return 0;
+        }
     }
 
-    @Nullable private InkSource mInkSource;
+    @Nullable private InkEngine mInk;
+    @NonNull private final int[] mInkAt = new int[2];
 
-    /** Where popups in this window learn their ink ({@link InkSource}); null for none. */
-    public void setInkSource(@Nullable InkSource source) {
-        mInkSource = source;
+    /** The window's {@link InkEngine}; null leaves every surface its theme's inks. */
+    public void setInkEngine(@Nullable InkEngine engine) {
+        mInk = engine;
     }
 
-    /** The window's {@link InkSource}; null while none is set. */
-    @Nullable
-    public InkSource inkSource() {
-        return mInkSource;
+    /**
+     * The ink text in {@code themeInk} wears on {@code surface}'s raised glass where it stands now
+     * ({@link InkEngine#ink} over the surface's rect on screen); {@code themeInk} while the surface
+     * is not laid out or the window has no engine.
+     */
+    public int ink(@NonNull View surface, float opacity, int tintRgb, boolean overGround,
+                   int themeInk) {
+        if (mInk == null || !surface.isAttachedToWindow() || surface.getWidth() <= 0
+                || surface.getHeight() <= 0) return themeInk;
+        surface.getLocationOnScreen(mInkAt);
+        return mInk.ink(new android.graphics.Rect(mInkAt[0], mInkAt[1],
+            mInkAt[0] + surface.getWidth(), mInkAt[1] + surface.getHeight()), opacity, tintRgb,
+            overGround, themeInk);
+    }
+
+    /** {@link InkEngine#ink} at a rect on screen; {@code themeInk} with no engine. */
+    public int ink(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb,
+                   boolean overGround, int themeInk) {
+        return mInk == null ? themeInk : mInk.ink(screenRect, opacity, tintRgb, overGround, themeInk);
+    }
+
+    /** {@link InkEngine#paneGroundAlpha}; {@code lookAlpha} with no engine. */
+    public int paneGroundAlpha(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+        return mInk == null ? lookAlpha : mInk.paneGroundAlpha(frame, lookAlpha, ground, foreground);
+    }
+
+    /** {@link InkEngine#generation}; 0 with no engine. */
+    public int inkGeneration() {
+        return mInk == null ? 0 : mInk.generation();
+    }
+
+    /** {@link InkEngine#face} at a rect on screen; transparent with no engine. */
+    public int face(@NonNull android.graphics.Rect screenRect, float opacity, int tintRgb) {
+        return mInk == null ? android.graphics.Color.TRANSPARENT
+            : mInk.face(screenRect, opacity, tintRgb);
     }
 
     /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */
     public static void install(@NonNull View decor, @Nullable GlassService service) {
         decor.setTag(R.id.glass_service, service);
+        // A layout may put glass beneath glass, or take it away: looked at once the window rests.
+        if (service != null) decor.getViewTreeObserver().addOnGlobalLayoutListener(service::beneathMayMove);
     }
 
     /** The glass service of the window {@code view} is in; null before one is installed or off a window. */
@@ -127,6 +200,15 @@ public final class GlassService {
     public static GlassService of(@NonNull View view) {
         Object tag = view.getRootView().getTag(R.id.glass_service);
         return tag instanceof GlassService ? (GlassService) tag : null;
+    }
+
+    /** What this window's glass recordings leave out. */
+    @NonNull private final BackdropRecording mRecording = new BackdropRecording();
+
+    /** What this window's glass recordings leave out: its SurfaceViews and the views left out. */
+    @NonNull
+    public BackdropRecording recording() {
+        return mRecording;
     }
 
     /** {@code frames} runs the commit as its last step; null for a service without a window. */
@@ -146,6 +228,7 @@ public final class GlassService {
 
     public void setLiveCore(@Nullable LiveCore core) {
         mCore = core;
+        beneathMayMove();
     }
 
     public void setLiveSource(@Nullable LiveSource source) {
@@ -159,7 +242,7 @@ public final class GlassService {
      * when the source's picture is not a {@code type}.
      */
     @Nullable
-    public <P> P livePicture(@NonNull String element, float radiusPx, @NonNull Class<P> type) {
+    <P> P livePicture(@NonNull String element, float radiusPx, @NonNull Class<P> type) {
         GlassEntry entry = mRegistry.entry(element);
         if (entry == null) return null;
         LiveSource source = mLiveSource;
@@ -224,13 +307,106 @@ public final class GlassService {
         }
     }
 
+    /** Joins so far: each join's name is its seat and this number. */
+    private int mJoined;
+
+    /**
+     * {@code view} joins as a frame follower standing at {@code seat}: it stands on the stored
+     * wallpaper frame, never takes a Live slot, and {@code frame} is asked on every drawn frame
+     * whether its place or the wallpaper's pan moved. It stands behind the widgets of its layer
+     * ({@link #followerPriority}). Each call is a new place: the caller holds one handle at a time.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
+                            @NonNull GlassEntry.Frame frame) {
+        return join(view, seat, GlassKind.WALLPAPER, followerPriority(view, seat), frame, null);
+    }
+
+    /**
+     * {@code view} joins at {@code seat}, asking for {@code wants}: the kind it is granted now is
+     * {@link GlassHandle#kind}, and {@code redress} hears each move after. {@code frame}, when
+     * given, is asked on every drawn frame. The service names and places it: in the layer the view
+     * stands in, else its seat's ({@link #layerOf}); a Compositor glass on the ground, under the
+     * window, where the system draws it.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
+                            @NonNull GlassKind wants, @Nullable GlassEntry.Frame frame,
+                            @Nullable Redress redress) {
+        return join(view, seat, wants, seat.priority, frame, redress);
+    }
+
+    @NonNull
+    private GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
+                             @NonNull GlassKind wants, int priority,
+                             @Nullable GlassEntry.Frame frame, @Nullable Redress redress) {
+        String element = name(seat);
+        WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, seat);
+        register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
+        return new GlassHandle(this, element, view, seat, layer, priority, false, false);
+    }
+
+    /**
+     * {@code view} joins at {@code seat} with nothing registered yet: it says what it wants each
+     * time it is dressed ({@link GlassHandle#want}), and the service places it in the layer the
+     * view stands in then.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat) {
+        return new GlassHandle(this, name(seat), view, seat, layerOf(view, seat), seat.priority,
+            true, false);
+    }
+
+    /**
+     * As {@link #join(View, GlassSeat)}, standing in {@code layer} at every want whatever host
+     * draws the view: the Dock's cards are laid out among the pages but stand with the Dock.
+     */
+    @NonNull
+    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
+                            @NonNull WindowLayer layer) {
+        return new GlassHandle(this, name(seat), view, seat, layer, seat.priority, true, true);
+    }
+
+    @NonNull
+    private String name(@NonNull GlassSeat seat) {
+        return seat.name().toLowerCase(java.util.Locale.ROOT) + "#" + (++mJoined);
+    }
+
+    /**
+     * A place named by its caller, at the layer and budget place it gives ({@link GlassHandle#place}):
+     * a window's glass, named by its pane. The tiling desktop routes a pane before its glass joins
+     * (a pane the render builds anew registers on its route), so the route must name the pane, and
+     * no handle exists yet to key it by. Nothing is registered until it wants a kind.
+     */
+    @NonNull
+    public GlassHandle named(@NonNull String element, @NonNull View view, @NonNull WindowLayer layer,
+                             int priority) {
+        return new GlassHandle(this, element, view, null, layer, priority, true, false);
+    }
+
+    /** The layer {@code view} stands in; while it stands in none, {@code seat}'s. */
+    @NonNull
+    static WindowLayer layerOf(@NonNull View view, @NonNull GlassSeat seat) {
+        WindowLayer actual = com.termux.app.window.WindowLayers.layerOf(view);
+        return actual != null ? actual : seat.layer;
+    }
+
+    /**
+     * A frame follower's place in the commit within its layer: on the chrome with the Dock's own
+     * glass, else behind widgets and Floats, the worst, as it never takes a Live slot.
+     */
+    static int followerPriority(@NonNull View view, @NonNull GlassSeat seat) {
+        return layerOf(view, seat) == WindowLayer.CHROME ? GlassEntry.PRIORITY_DOCK
+            : GlassEntry.PRIORITY_WIDGET;
+    }
+
     /**
      * Registers {@code entry} and grants its kind; {@code redress} is told when a policy event
      * moves it. The kind now, or null when another view already holds the element (no twins).
      * Registering the same element and view again only takes the new {@code redress}.
      */
     @Nullable
-    public GlassKind register(@NonNull GlassEntry entry, @Nullable Redress redress) {
+    GlassKind register(@NonNull GlassEntry entry, @Nullable Redress redress) {
         GlassEntry held = mRegistry.entry(entry.element);
         if (held != null) {
             if (held.view != entry.view) return null;
@@ -238,6 +414,7 @@ public final class GlassService {
             mRegistry.register(entry, coveredNow(entry));
             arm();
             afterGrants();
+            beneathMayMove();
             // A surface this one displaced from a Live slot lets its picture go now, before the
             // newcomer takes one in the recorder: the registry is the only budget.
             redressMoved(entry.element);
@@ -253,7 +430,8 @@ public final class GlassService {
      * here from the views' places, never per frame; a surface that registers meanwhile is tested
      * as it comes.
      */
-    public void cover(@NonNull String element, @NonNull android.graphics.Rect windowRect) {
+    void cover(@NonNull String element, @NonNull android.graphics.Rect windowRect) {
+        beneathMayMove();
         if (mRegistry.entry(element) == null || windowRect.isEmpty()) {
             uncover(element);
             return;
@@ -270,7 +448,7 @@ public final class GlassService {
     }
 
     /** {@code element}'s sheet left its rest: every surface it covered may hold Live again. */
-    public void uncover(@NonNull String element) {
+    void uncover(@NonNull String element) {
         if (!element.equals(mCoverElement)) return;
         mCoverElement = null;
         mCover.setEmpty();
@@ -294,13 +472,13 @@ public final class GlassService {
 
     /** The kind {@code element} holds when {@code view} registered it; null otherwise. */
     @Nullable
-    public GlassKind grantedTo(@NonNull String element, @NonNull Object view) {
+    GlassKind grantedTo(@NonNull String element, @NonNull Object view) {
         GlassEntry held = mRegistry.entry(element);
         return held == null || held.view != view ? null : mRegistry.granted(element);
     }
 
     /** Takes {@code element}'s entry out; a Live slot it held goes to the best surface waiting. */
-    public void unregister(@NonNull String element) {
+    void unregister(@NonNull String element) {
         if (!mRegistry.unregister(element)) return;
         // The covering sheet going lets everything it covered back.
         if (element.equals(mCoverElement)) {
@@ -311,12 +489,95 @@ public final class GlassService {
         mRedress.remove(element);
         arm();
         afterGrants();
+        beneathMayMove();
     }
 
     /** The Live policy's answer now (the switch, battery saver and what Live needs). */
     public void setLiveOn(boolean on) {
         mRegistry.setLiveOn(on);
         afterGrants();
+        beneathMayMove();
+    }
+
+    /**
+     * Whether the ground beneath the glass stands still: no scene or video plays on the wallpaper.
+     * Only over a still ground does glass with nothing else beneath it take the parity route
+     * ({@link GlassRoutePolicy}). A policy event.
+     */
+    public void setGroundStill(boolean still) {
+        mRegistry.setGroundStill(still);
+        afterGrants();
+        beneathMayMove();
+    }
+
+    @Nullable private Handler mBeneathHandler;
+    @NonNull private final Runnable mBeneathCheck = this::checkBeneath;
+
+    /**
+     * Something that may move glass beneath glass happened (a layout, a surface registered or let
+     * go, a route or the Live policy told): what is beneath is looked at once the window has stood
+     * {@link GlassRoutePolicy#QUIET_MS} with nothing more. Main thread; cheap, so a layout may call
+     * it as often as it likes.
+     */
+    public void beneathMayMove() {
+        Handler handler = mBeneathHandler;
+        if (handler == null) mBeneathHandler = handler = new Handler(Looper.getMainLooper());
+        handler.removeCallbacks(mBeneathCheck);
+        handler.postDelayed(mBeneathCheck, GlassRoutePolicy.QUIET_MS);
+    }
+
+    /**
+     * At rest: every surface whose route follows what is beneath it is told whether only the ground
+     * is there, a policy event when any moved. Only while Live is on (routes matter to a Live grant
+     * alone) and never while the wall moves; a surface not shown or not laid out is not looked at,
+     * and keeps its own route.
+     */
+    @androidx.annotation.VisibleForTesting
+    void checkBeneath() {
+        LiveCore core = mCore;
+        if (core == null || !mRegistry.liveOn()) return;
+        if (core.moving()) {
+            beneathMayMove();
+            return;
+        }
+        HashSet<String> clear = new HashSet<>();
+        for (int i = 0; i < mRegistry.size(); i++) {
+            GlassRegistry.Routing routing = mRegistry.routingAt(i);
+            if (!routing.followsBeneath) continue;
+            View surface = mRegistry.entryAt(i).view;
+            if (!surface.isShown() || !surface.isLaidOut()) continue;
+            if (!glassBeneath(surface, routing.marginPx, core)) clear.add(mRegistry.entryAt(i).element);
+        }
+        mRegistry.setClearBeneath(clear);
+        afterGrants();
+    }
+
+    @NonNull private final int[] mBeneathAt = new int[2];
+
+    /**
+     * Whether a shown, laid-out glass surface other than {@code surface} stands where its blur
+     * reads ({@code marginPx} past its edges) and is drawn beneath it ({@link LiveCore#recordsBeneath}).
+     */
+    private boolean glassBeneath(@NonNull View surface, int marginPx, @NonNull LiveCore core) {
+        surface.getLocationInWindow(mWhere);
+        int left = mWhere[0];
+        int top = mWhere[1];
+        int right = left + surface.getWidth();
+        int bottom = top + surface.getHeight();
+        for (int j = 0; j < mRegistry.size(); j++) {
+            View other = mRegistry.entryAt(j).view;
+            if (other == surface || !other.isShown() || !other.isLaidOut()) continue;
+            if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
+            other.getLocationInWindow(mBeneathAt);
+            View window = surface.getRootView();
+            if (!GlassRoutePolicy.reads(left, top, right, bottom, marginPx, mBeneathAt[0],
+                    mBeneathAt[1], mBeneathAt[0] + other.getWidth(), mBeneathAt[1] + other.getHeight(),
+                    window.getWidth(), window.getHeight())) {
+                continue;
+            }
+            if (core.recordsBeneath(surface, other)) return true;
+        }
+        return false;
     }
 
     /** A memory trim let the blur frames go, or the window came back after one. */
@@ -332,12 +593,46 @@ public final class GlassService {
     }
 
     /**
+     * {@code owner}'s routes at rest, for places it holds: as {@link #setRoutes}, told at once so
+     * the set moves the grants in one policy event.
+     */
+    public void setPlaceRoutes(@NonNull String owner,
+                               @NonNull java.util.Map<GlassHandle, GlassRegistry.Routing> routes) {
+        java.util.Map<String, GlassRegistry.Routing> byElement = new java.util.HashMap<>();
+        for (java.util.Map.Entry<GlassHandle, GlassRegistry.Routing> route : routes.entrySet()) {
+            byElement.put(route.getKey().element(), route.getValue());
+        }
+        setRoutes(owner, byElement);
+    }
+
+    /** The kind granted to {@code view}'s entry; null when it holds none. A scan: for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    public GlassKind grantedOf(@NonNull View view) {
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (mRegistry.entryAt(i).view == view) return mRegistry.grantedAt(i);
+        }
+        return null;
+    }
+
+    /** {@code view}'s entry; null when it holds none. A scan: for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    public GlassEntry entryOf(@NonNull View view) {
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (mRegistry.entryAt(i).view == view) return mRegistry.entryAt(i);
+        }
+        return null;
+    }
+
+    /**
      * {@code owner}'s routes at rest (live window residency; each owner replaces only its own): a
      * policy event when a grant or a granted route moved; each surface whose route moved is dressed again in the next commit.
      */
     public void setRoutes(@NonNull String owner, @NonNull java.util.Map<String, GlassRegistry.Routing> routes) {
         mRegistry.setRoutes(owner, routes);
         afterGrants();
+        beneathMayMove();
     }
 
     /** The area, in px, hot effect-route surfaces may take together (a RAM tier's, at rest). */
@@ -359,12 +654,14 @@ public final class GlassService {
 
     /** The entry of {@code element}; null when it has none. */
     @Nullable
+    @androidx.annotation.VisibleForTesting
     public GlassEntry entry(@NonNull String element) {
         return mRegistry.entry(element);
     }
 
     /** The kind granted to {@code element}; null when it has no entry. */
     @Nullable
+    @androidx.annotation.VisibleForTesting
     public GlassKind granted(@NonNull String element) {
         return mRegistry.granted(element);
     }
@@ -404,6 +701,43 @@ public final class GlassService {
         return false;
     }
 
+    @NonNull private final int[] mAt = new int[2];
+
+    /**
+     * Whether glass that records what is beneath it stands over {@code view} now: a shown surface
+     * granted Live or a Snapshot, whose rect on screen meets the view's, and whose recording draws
+     * the view's place ({@link LiveCore#recordsBeneath}). A surface not laid out yet counts
+     * wherever it records the view: it is opening, and its rect is not known until its layout.
+     * Glass beneath the view (a pane's own slab) and glass elsewhere on screen do not count. Read
+     * before every drawn frame while a Linux window stands on its own layer, which a recording
+     * cannot draw (ADR 0058); no allocation.
+     */
+    public boolean recordsOver(@NonNull View view) {
+        LiveCore core = mCore;
+        // Not isShown: a Linux window on its layer keeps its view attached but INVISIBLE.
+        if (core == null || !view.isAttachedToWindow()) return false;
+        view.getLocationOnScreen(mWhere);
+        int left = mWhere[0];
+        int top = mWhere[1];
+        int right = left + view.getWidth();
+        int bottom = top + view.getHeight();
+        for (int i = 0; i < mRegistry.size(); i++) {
+            GlassKind kind = mRegistry.grantedAt(i);
+            if (kind != GlassKind.LIVE && kind != GlassKind.SNAPSHOT) continue;
+            View surface = mRegistry.entryAt(i).view;
+            if (surface == view || !surface.isShown()) continue;
+            if (surface.isLaidOut()) {
+                surface.getLocationOnScreen(mAt);
+                if (mAt[0] >= right || mAt[0] + surface.getWidth() <= left
+                    || mAt[1] >= bottom || mAt[1] + surface.getHeight() <= top) {
+                    continue;
+                }
+            }
+            if (core.recordsBeneath(surface, view)) return true;
+        }
+        return false;
+    }
+
     private static boolean isWithin(@NonNull View view, @NonNull View ancestor) {
         for (View at = view; at != null;
              at = at.getParent() instanceof View ? (View) at.getParent() : null) {
@@ -413,6 +747,7 @@ public final class GlassService {
     }
 
     /** How many surfaces are registered. */
+    @androidx.annotation.VisibleForTesting
     public int size() {
         return mRegistry.size();
     }

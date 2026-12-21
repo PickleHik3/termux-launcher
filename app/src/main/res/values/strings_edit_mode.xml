@@ -77,6 +77,7 @@
     <string name="edit_mode_look_prism">Prism</string>
     <string name="edit_mode_all_settings">All settings</string>
     <string name="edit_mode_readable_glass">Thicker glass behind text</string>
+    <string name="edit_mode_android_high_contrast">High contrast text is on in Android settings, so text keeps the most contrast and thicker glass.</string>
     <string name="edit_mode_pick_ask_one">Use %1$s everywhere? %2$s goes back to the Look.</string>
     <string name="edit_mode_pick_ask_many">Use %1$s everywhere? %2$s go back to the Look.</string>
     <string name="edit_mode_pick_cancel">Cancel</string>
@@ -140,6 +141,16 @@
     <string name="edit_mode_frequent_apps">Frequent apps in dock</string>
     <string name="edit_mode_apps_per_page_fewer">Fewer apps per page</string>
     <string name="edit_mode_apps_per_page_more">More apps per page</string>
+    <string name="edit_mode_dock_icons_smaller">Smaller icons</string>
+    <string name="edit_mode_dock_icons_bigger">Bigger icons</string>
+    <string name="edit_mode_dock_icon_spacing">Spacing</string>
+    <string name="edit_mode_dock_icon_spacing_less">Less space between icons</string>
+    <string name="edit_mode_dock_icon_spacing_more">More space between icons</string>
+    <string name="edit_mode_dock_icon_spacing_auto">Auto</string>
+    <!-- Off, an Apps item more than one line tall shows one row of bigger icons. -->
+    <string name="edit_mode_dock_app_rows">Rows of apps</string>
+    <!-- Under Rows of apps while the Apps item is one row tall, where the switch is greyed out. -->
+    <string name="edit_mode_dock_app_rows_hint">Needs Apps 2 or more rows tall</string>
     <string name="edit_mode_rail_side">Dock side in landscape</string>
     <string name="edit_mode_rail_left">Left</string>
     <string name="edit_mode_rail_right">Right</string>

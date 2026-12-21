@@ -50,14 +50,6 @@ and in the source files' own headers. The same texts are in the app's
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
-- **[Paper Design shaders](https://github.com/paper-design/shaders)** — Apache-2.0 — Paper Design
-  contributors; reached through **[Mirage](https://github.com/AndroidPoet/mirage)** — Apache-2.0 —
-  Copyright 2026 Ranbir Singh (AndroidPoet), whose AGSL port at commit
-  `9da9b00f678d57ce9989838ac513ffa88a11b038` (`MeshGradient.kt`, `Water.kt`, `FlutedGlass.kt`,
-  `core/Agsl.kt`) was adapted into the example wallpaper shaders `mesh-gradient.glsl`, `water.glsl`
-  and `fluted-glass.glsl` under `app/src/main/assets/shaders/examples/`. Mirage itself is not a
-  dependency. The shaders use fixed settings and a built-in picture, and each file's header states
-  the changes.
 - **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
   contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
   tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in

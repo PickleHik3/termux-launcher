@@ -163,8 +163,7 @@ public class LayeredPhotoPicturesTest {
         com.termux.ai.LayeredStore.writeChoices(dir, new com.termux.ai.LayeredStore.Choices(
             // Nothing stored in front (the stored subject is black), so no matte is wanted.
             com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, true, true, 1L, true,
-            com.termux.ai.LayeredStore.Clock.NEW_MAKE, false, true,
-            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList())
+            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList(), 0)
             // Layers made the current way: the load reads them as they are.
             .withEdges(com.termux.ai.LayeredLayers.EDGES));
         // An L in front: (60..140, 60..80) and (60..80, 60..140).
@@ -228,8 +227,7 @@ public class LayeredPhotoPicturesTest {
         writePng(new File(dir, com.termux.ai.LayeredStore.MATTE_FILE), matte);
         com.termux.ai.LayeredStore.writeChoices(dir, new com.termux.ai.LayeredStore.Choices(
             com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, false, true, 1L, true,
-            com.termux.ai.LayeredStore.Clock.NEW_MAKE, false, false,
-            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList())
+            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList(), 0)
             .withEdges(com.termux.ai.LayeredLayers.EDGES));
         return dir;
     }

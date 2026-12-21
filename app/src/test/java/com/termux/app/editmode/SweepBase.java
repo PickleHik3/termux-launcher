@@ -185,6 +185,9 @@ public abstract class SweepBase {
         String barReadings = "cpu,ram,battery,weather,media";
         String detail = EditSession.Bar.DETAIL_GLYPHS;
         int appsPerPage = 0;
+        int appIconSize = 100;
+        int appGap = EditSession.Bar.GAP_AUTO;
+        boolean appRows = true;
         String statusPlace = "dock";
         final Map<String, String> tools = new HashMap<>();
         /** Edit mode; a new one after {@link #rebuild}, as the rebuilt window makes its own. */
@@ -301,6 +304,12 @@ public abstract class SweepBase {
                 @Override public int appsPerPage() { return appsPerPage; }
                 @Override public void setAppsPerPage(int apps) { appsPerPage = apps; }
                 @Override public int appsPerPageCapacity() { return 6; }
+                @Override public int appIconSize() { return appIconSize; }
+                @Override public void setAppIconSize(int percent) { appIconSize = percent; }
+                @Override public int appGap() { return appGap; }
+                @Override public void setAppGap(int dp) { appGap = dp; }
+                @Override public boolean appRows() { return appRows; }
+                @Override public void setAppRows(boolean rows) { appRows = rows; }
                 @NonNull @Override public String statusPlace() { return statusPlace; }
                 @Override public void setStatusPlace(@NonNull String place) { statusPlace = place; }
             };
@@ -431,6 +440,9 @@ public abstract class SweepBase {
             m.put("bar.readings", barReadings);
             m.put("bar.detail", detail);
             m.put("bar.appsPerPage", String.valueOf(appsPerPage));
+            m.put("bar.appIconSize", String.valueOf(appIconSize));
+            m.put("bar.appGap", String.valueOf(appGap));
+            m.put("bar.appRows", String.valueOf(appRows));
             m.put("bar.statusPlace", statusPlace);
             for (Map.Entry<String, String> tool : tools.entrySet()) m.put("bar.tools." + tool.getKey(), tool.getValue());
             for (Map.Entry<String, Object> other : keyedOthers.entrySet()) {

@@ -480,7 +480,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     @Nullable private View mAzFxUnderlay;
     @Nullable private View mAzFxOverlay;
     @Nullable private View mAzLabelOverlay;
-    @Nullable private View mExtraKeysView;
     @Nullable private View mKeyboardView;
     /** The dock as one object: the glass and every row standing on it, hopping together. */
     @Nullable private View[] mDockLiftGroup;
@@ -512,10 +511,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mEngaged;
     private boolean mOpen;
     private boolean mDragging;
+    /** What waits for the drawer to be out of the way ({@link #closeThen}); run once it is shut. */
+    @NonNull private final java.util.List<Runnable> mAfterClose = new java.util.ArrayList<>();
     /** The plane's picture of what is beneath it; the settle logic freezes and retakes it. */
     @Nullable private com.termux.app.chrome.PanelBackdrop mBackdrop;
-    /** The card's name in the glass registry. */
-    private static final String DRAWER_GLASS = "drawer";
     @NonNull private AppDrawerCommitPolicy.Direction mDirection =
         AppDrawerCommitPolicy.Direction.OPENING;
     private float mDownRawY;
@@ -756,6 +755,28 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
+     * Springs shut, then runs {@code then} once the drawer is out of the way: what it does is seen
+     * on what the drawer covered (the App menu's Pin lands on the dock). Runs it now when the
+     * drawer is already shut, and as soon as it opens again if it never got there.
+     */
+    public void closeThen(@NonNull Runnable then) {
+        if (!mEngaged && !mOpen) {
+            then.run();
+            return;
+        }
+        mAfterClose.add(then);
+        close(false);
+    }
+
+    /** Runs what waited for the drawer to shut ({@link #closeThen}), each once. */
+    private void runAfterClose() {
+        if (mAfterClose.isEmpty()) return;
+        java.util.List<Runnable> due = new java.util.ArrayList<>(mAfterClose);
+        mAfterClose.clear();
+        for (Runnable each : due) each.run();
+    }
+
+    /**
      * Drops the drawer with no animation, for {@code onStop}, HOME and configuration changes, where
      * a settling spring would otherwise be resumed against geometry that no longer exists.
      */
@@ -775,6 +796,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     private void settle(boolean open, float velocityPxPerSec) {
         mOpen = open;
+        // Opened again before it shut: what waited for the close is not held back any longer.
+        if (open) runAfterClose();
         // Interactivity and the interceptor slot follow the decision, not the animation: a plane
         // still springing shut must already have stopped taking touches and already have handed the
         // in-app keyboard's single interceptor slot back, or a keystroke during the close would be
@@ -1103,8 +1126,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             : com.termux.app.glass.GlassService.of(host);
         mGlassCovering = covering && glass != null && plane != null;
         if (glass == null) return;
+        com.termux.app.chrome.PanelBackdrop backdrop = mBackdrop;
         if (!mGlassCovering) {
-            glass.uncover(DRAWER_GLASS);
+            if (backdrop != null) backdrop.uncover();
             return;
         }
         Frame frame = plane.getFrame();
@@ -1114,7 +1138,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mCoverWhere[1] + (int) Math.ceil(frame.top),
             mCoverWhere[0] + (int) Math.floor(frame.right),
             mCoverWhere[1] + (int) Math.floor(frame.bottom));
-        glass.cover(DRAWER_GLASS, mCoverRect);
+        if (backdrop != null) backdrop.cover(mCoverRect);
     }
 
     /** True for the length of one Snapshot's recording; see {@link #mSettledScene}. */
@@ -1864,13 +1888,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      *     away, and the band the recipe needs is the one they rest in.
      */
     private void captureBands(@NonNull Frame dockRect, boolean resting) {
-        mExtraKeysView = mHost.findView(R.id.terminal_toolbar_view_pager);
         // A keyboard that is down stands laid out below the screen and is cut by the stack's one
         // writer: it has no band to choreograph, and the drawer writes none of its properties.
         mKeyboardView = mHost.inAppKeyboardShown()
             ? mHost.findView(R.id.inapp_keyboard_container) : null;
-        Frame extraKeys = isBandVisible(mExtraKeysView)
-            ? (resting ? restingFrameOf(mExtraKeysView) : frameOf(mExtraKeysView)) : null;
+        mKeyboardBandGone = false;
         Frame keyboard = isBandVisible(mKeyboardView)
             ? (resting ? restingFrameOf(mKeyboardView) : frameOf(mKeyboardView)) : null;
         // Read at the pull only: a keyboard the search raises later is the drawer's, not this.
@@ -1888,23 +1910,37 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             card = new Frame(card.left, card.top - dy, card.right, card.bottom - dy);
         }
         mKeyboardCardFrame = card;
-        mHasBands = extraKeys != null || keyboard != null;
+        mHasBands = keyboard != null;
         if (!mHasBands) {
             mExtraKeysBand = null;
             mKeyboardBand = null;
             mCapturedGapPx = 0f;
             return;
         }
-        float pinTop = extraKeys != null ? extraKeys.top : keyboard.top;
+        float pinTop = keyboard.top;
         // The gap the rounded recipe must hold constant: the 4dp topMargin plus stack spacing,
         // measured rather than assumed, because the dock's height scale moves it.
         mCapturedGapPx = Math.max(0f, pinTop - dockRect.bottom);
-        mExtraKeysBand = extraKeys != null
-            ? new AppDrawerAccessoryChoreography.Band(extraKeys.top, extraKeys.height())
-            : new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
-        mKeyboardBand = keyboard != null
-            ? new AppDrawerAccessoryChoreography.Band(keyboard.top, keyboard.height())
-            : new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
+        // No key row stands over the keyboard any more: the recipe's row is an empty band on it.
+        mExtraKeysBand = new AppDrawerAccessoryChoreography.Band(pinTop, 0f);
+        mKeyboardBand = new AppDrawerAccessoryChoreography.Band(keyboard.top, keyboard.height());
+    }
+
+    /**
+     * Whether the keyboard the bands were captured with has gone down with the drawer open (Back,
+     * its hide key, a scroll): it has no band any more, as {@link #captureBands} has it for one
+     * down at the pull, until a capture measures one again.
+     */
+    private boolean mKeyboardBandGone;
+
+    /**
+     * The keyboard's band view, or null once that keyboard has gone down: it is the stack's
+     * writer's again, and the close moves none of it (pong 12-19: the close faded its empty glass
+     * back in and slid it down over Home as a dark block).
+     */
+    @Nullable
+    private View keyboardBandView() {
+        return mKeyboardBandGone ? null : mKeyboardView;
     }
 
     private static boolean isBandVisible(@Nullable View view) {
@@ -2095,14 +2131,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** {@code -1} on the preference means "follow the rounded-surface token", as the dock's does. */
     private float resolveOpenRadiusPx() {
-        TermuxAppSharedPreferences preferences = mHost.preferences();
-        int configured = preferences == null
-            ? -1 : preferences.getAppLauncherDrawerCornerRadius();
-        if (configured < 0)
-            configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
         // The drawer wears the Look's Corners.
-        if (com.termux.app.chrome.SheetLook.trmxLook(preferences) == null) return dp(configured);
-        return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
+        return dp(com.termux.app.chrome.SheetLook.sheets(mHost.preferences()).cornersDp);
     }
 
     /** The Dock rows, read once per open and handed to the grid. */
@@ -2130,7 +2160,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     public static float overlayOpacity(@Nullable TermuxAppSharedPreferences preferences) {
         if (preferences == null) return 0.5f;
-        return com.termux.app.chrome.SheetLook.drawer(preferences).tintAlpha();
+        return com.termux.app.chrome.SheetLook.drawer(preferences).opacityPercent / 100f;
     }
 
     private void prepareOverlay() {
@@ -2140,7 +2170,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
         // Global's glass at the sheets' opacity floor (ADR 0031), Trmx's drawer too.
-        com.termux.app.chrome.SheetLook.Look sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
+        com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN
@@ -2148,7 +2178,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
             ContextCompat.getColor(mHost.context(), R.color.termux_primary));
         // Under Trmx the drawer's base also carries Trmx's Tint colour at its amount.
-        int base = sheets.tinted(mHost.context(), com.termux.app.chrome.GlassLook.of(preferences),
+        int base = com.termux.app.chrome.SheetLook.tinted(sheets, mHost.context(), com.termux.app.chrome.GlassLook.of(preferences),
             InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()), accent);
         plane.applyGlassMaterial(base, accent, opacity, grain);
         glass.setVisibility(View.VISIBLE);
@@ -2457,7 +2487,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         boolean frosted = !opaque && frost != null && mHost.applyWallpaperFrost(frost);
         if (!(blur instanceof ImageView)) return;
         if (mBackdrop == null) {
-            mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur, DRAWER_GLASS);
+            mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur);
             mBackdrop.setScene(mSettledScene);
             // The scene dim is the host's background: beneath the glass on screen, but a recording
             // holds only the views beneath, so the picture wears the settled dim itself.
@@ -2541,6 +2571,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /** The owed keyboard goes down for real, as the hand or the scroll asked. */
     private void payKeyboardDown() {
+        mKeyboardBandGone = true;
         boolean byHand = mKeyboardDownByHand;
         mKeyboardDownOwed = false;
         mKeyboardDownByHand = false;
@@ -2568,7 +2599,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mKeyboardDownByHand = true;
             return true;
         }
-        if (mReveal.target <= 0f) return false;
+        if (mReveal.target <= 0f) {
+            // Not revealed, so the caller puts it down itself: its band goes with it.
+            mKeyboardBandGone = true;
+            return false;
+        }
         // A keyboard up before the pull is the drawer's to send from here, as under the bar's scroll.
         if (staysUpAtPull()) mStayingKeyboardTaken = true;
         mKeyboardDownByHand = true;
@@ -2740,7 +2775,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 : AppDrawerKeyboardSeparation.bandRevealFraction(keyboardStaysUp(), k),
             stackOffset, keyboardExit, lowering);
         // The drawer's own keyboard: its whole card, at full opacity, slid as one.
-        if (keyboardSlides) applyBand(mKeyboardView, keyboardSlidePx, 0f, 1f);
+        if (keyboardSlides) applyBand(keyboardBandView(), keyboardSlidePx, 0f, 1f);
         // After the bands: the hole follows the keyboard card where this frame has put it.
         if (scrimAroundKeyboard) applyKeyboardScrim(p);
         applyStatusBand(p);
@@ -2915,9 +2950,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mRoundedStyle, p, mExtraKeysBand, mKeyboardBand, mCapturedGapPx, planeBottomPx);
         // Byte-identical to `result` at reveal 0, so this is unconditional rather than branched.
         result = AppDrawerAccessoryChoreography.blendTowardIdentity(result, reveal);
-        applyBand(mExtraKeysView, result.extraKeysTranslationY + stackOffsetPx,
-            result.extraKeysClipTopPx, result.extraKeysAlpha);
-        applyBand(mKeyboardView, result.keyboardTranslationY + keyboardExitPx,
+        applyBand(keyboardBandView(), result.keyboardTranslationY + keyboardExitPx,
             result.keyboardClipTopPx, lowering
                 ? AppDrawerKeyboardLowering.keyboardAlpha(result.keyboardAlpha, p)
                 : result.keyboardAlpha);
@@ -3041,8 +3074,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             applyAlpha(mAccessorySurface, 1f);
             applyGroupTranslationY(mDockLiftGroup, 0f);
             applyGroupAlpha(mDockRowFadeGroup, 1f);
-            applyBand(mExtraKeysView, 0f, 0f, 1f);
-            applyBand(mKeyboardView, 0f, 0f, 1f);
+            if (mKeyboardBandGone && mKeyboardView != null) {
+                // Down and cut by the stack's writer: only what the drawer wrote goes back, its
+                // translation and the alpha its slide out ended on, never the writer's clip.
+                mKeyboardView.setTranslationY(0f);
+                applyAlpha(mKeyboardView, 1f);
+            } else {
+                applyBand(mKeyboardView, 0f, 0f, 1f);
+            }
+            mKeyboardBandGone = false;
             // Unconditional, unlike applyStatusBand's null guard: a bar that was captured and then
             // hidden mid-transition must still be handed back untransformed.
             applyBand(mStatusBarView, 0f, 0f, 1f);
@@ -3073,6 +3113,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mHost.flushPendingAccessoryGeometry();
             mHost.restoreSystemKeyboard();
         }
+        runAfterClose();
     }
 
     /**

@@ -101,7 +101,7 @@ public class StatusRowControllerTest {
     @NonNull
     private static PlaceLayout layout() {
         return new PlaceLayout(PlaceLayout.Edge.TOP, PlaceLayout.RowPlacement.BOTTOM, true,
-            PlaceLayout.Edge.BOTTOM, PlaceLayout.RowPlacement.BOTTOM,
+            PlaceLayout.Edge.BOTTOM,
             PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 4);
     }
 

@@ -359,6 +359,8 @@ public final class TerminalRenderer {
 
     /** How many rows the last frame had to record again, for tests and for a trace to read. */
     private int mRowsRecordedLastFrame;
+    // Trace only: rows recorded again although unchanged, their drawing dropped by the renderer.
+    private int mRowsLostLastFrame;
     /** How many rows the last frame re-recorded image draws for; zero when they were drawn inline. */
     private int mImageRowsRecordedLastFrame;
     private boolean mRowCacheBypassed;
@@ -928,9 +930,6 @@ public final class TerminalRenderer {
         final int backdrop = (color >>> 24) == 0 ? 0 : color | 0xFF000000;
         if (ContrastFloor.sameBackdrop(mContrastBackdrop, backdrop)) return;
         mContrastBackdrop = backdrop;
-        Trace.beginSection("Terminal.contrastInvalidate");
-        mRowCache.invalidate();
-        Trace.endSection();
     }
 
     public int getContrastBackdrop() {
@@ -947,9 +946,6 @@ public final class TerminalRenderer {
         if (mContrastFloor == text) return;
         mContrastFloor = text;
         mContrastMemo.setTextFloor(text);
-        Trace.beginSection("Terminal.contrastInvalidate");
-        mRowCache.invalidate();
-        Trace.endSection();
     }
 
     public double getContrastFloor() {
@@ -957,6 +953,10 @@ public final class TerminalRenderer {
     }
 
     private boolean mContrastHeldPale;
+    /** The contrast {@link #mRowNodes} were recorded with ({@link #recordAndReplayRows}). */
+    private int mRecordedContrastBackdrop;
+    private double mRecordedContrastFloor = Double.NaN;
+    private boolean mRecordedContrastHeldPale;
 
     /**
      * Whether text on the default background is held pale ({@link ContrastFloor#atLeastPale}):
@@ -967,9 +967,6 @@ public final class TerminalRenderer {
         if (mContrastHeldPale == heldPale) return;
         mContrastHeldPale = heldPale;
         mContrastMemo.setHeldPale(heldPale);
-        Trace.beginSection("Terminal.contrastInvalidate");
-        mRowCache.invalidate();
-        Trace.endSection();
     }
 
     public boolean isContrastHeldPale() {
@@ -1158,8 +1155,12 @@ public final class TerminalRenderer {
         final int[] palette = mEmulator.mColors.mCurrentColors;
         final int cursorShape = mEmulator.getCursorStyle();
         mEmulator.setCellSize((int) mFontWidth, (int) mFontLineSpacing);
+        Trace.beginSection("Terminal.urls");
         mUrlUnderlines.prepare(screen, topRow, endRow, columns, mEmulator.mRows, mUrlUnderlineColor != 0);
+        Trace.endSection();
+        Trace.beginSection("Terminal.kitty");
         mKittyLayer.collect(mEmulator, topRow, Math.max(0, endRow - topRow));
+        Trace.endSection();
         clearFrame(mEmulator, canvas, transparentBackground, transparentOverlayColor);
         // D2: a cursor standing anywhere inside a text sizing block covers the whole block, so the
         // block is resolved once per frame and every row it reaches is told about it. A focused
@@ -1295,11 +1296,21 @@ public final class TerminalRenderer {
         final int viewHeight = canvas.getHeight();
         final int visibleRows = endRow - topRow;
         if (viewWidth <= 0 || viewHeight <= 0 || visibleRows <= 0) return false;
+        Trace.beginSection("Terminal.nodes");
+        try {
         recordAndReplayRows((android.graphics.RecordingCanvas) canvas, mEmulator, screen, palette,
             topRow, endRow, columns, cursorRow, cursorCol, cursorVisible, cursorBlock, cursorShape,
             selectionY1, selectionY2, selectionX1, selectionX2, boldWithBright, reverseVideo,
             transparentBackground, transparentOverlayColor, horizontalOffset, extraRows, viewWidth,
             viewHeight, visibleRows);
+        } finally {
+            Trace.endSection();
+        }
+        if (Trace.isEnabled()) {
+            Trace.beginSection("Terminal.recorded " + mRowsRecordedLastFrame + "/" + visibleRows
+                + " lost " + mRowsLostLastFrame);
+            Trace.endSection();
+        }
         return true;
     }
 
@@ -1319,6 +1330,18 @@ public final class TerminalRenderer {
             mRowNodes = new TerminalRowNodes();
             mRowCache.invalidate();
         }
+        // The contrast the rows were recorded with: a change re-records them, here at the frame
+        // rather than when it is set, so one handed away and back before the pane next draws (a
+        // crossing to Home and back, out of sight) re-records nothing.
+        if (mRecordedContrastBackdrop != mContrastBackdrop || mRecordedContrastFloor != mContrastFloor
+            || mRecordedContrastHeldPale != mContrastHeldPale) {
+            mRecordedContrastBackdrop = mContrastBackdrop;
+            mRecordedContrastFloor = mContrastFloor;
+            mRecordedContrastHeldPale = mContrastHeldPale;
+            Trace.beginSection("Terminal.contrastInvalidate");
+            mRowCache.invalidate();
+            Trace.endSection();
+        }
         final TerminalRowNodes nodes = mRowNodes;
         mRowCache.beginFrame(mEmulator, mEmulator.mRows, columns, topRow, extraRows,
             horizontalOffset, transparentBackground, transparentOverlayColor, reverseVideo,
@@ -1331,6 +1354,7 @@ public final class TerminalRenderer {
         final long placementGeneration = mEmulator.getKittyPlacementGeneration();
         mImageGenerationSource = mEmulator;
         int recorded = 0;
+        mRowsLostLastFrame = 0;
         int imageRowsRecorded = 0;
         final CursorSpan span = mCursorSpan;
         final Selection selection = mSelection;
@@ -1424,6 +1448,7 @@ public final class TerminalRenderer {
                 images.discardDisplayList();
             }
             if (!changed && background.hasDisplayList() && glyphs.hasDisplayList()) continue;
+            if (!changed) mRowsLostLastFrame++;
             Canvas into = background.beginRecording(viewWidth, viewHeight);
             try {
                 drawRowBackgroundAndCursor(into, lineObject, palette, heightOffset, columns,
@@ -3476,6 +3501,23 @@ public final class TerminalRenderer {
         mTextPaint.setColor(color);
         canvas.drawRect(left, center - mStrikethroughThickness / 2f,
             right, center + mStrikethroughThickness / 2f, mTextPaint);
+    }
+
+    /**
+     * Draws the rows' text and background recordings into {@code canvas}, for a holder that keeps
+     * them in the window's render tree while the view itself is hidden: the renderer drops a
+     * recording no drawn node holds, and a hidden view's own node is not drawn. The caller draws
+     * them where nothing is painted. Image rows are left to go: their recordings hold pixels,
+     * which stay within the image store's budget only while drawn.
+     */
+    public void drawKeptRows(@NonNull Canvas canvas) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+            || mRowNodes == null) return;
+        TerminalRowNodes nodes = mRowNodes;
+        for (int slot = 0; slot < nodes.size(); slot++) {
+            if (nodes.background(slot).hasDisplayList()) canvas.drawRenderNode(nodes.background(slot));
+            if (nodes.glyphs(slot).hasDisplayList()) canvas.drawRenderNode(nodes.glyphs(slot));
+        }
     }
 
     /**

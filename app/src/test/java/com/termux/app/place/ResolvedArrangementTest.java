@@ -79,9 +79,6 @@ public class ResolvedArrangementTest {
                         assertEquals(cell, style == LayoutStyle.FLOATING, a.floating());
                         assertEquals(cell, design, a.design());
 
-                        // The extra keys are the Terminal's under every design and Style, and
-                        // Home never wears them.
-                        assertEquals(cell, !home, a.extraKeysShown());
                         // The pinned apps and the index stand on both halves.
                         assertTrue(cell, a.appsShown());
                         assertTrue(cell, a.azIndexShown());
@@ -127,7 +124,6 @@ public class ResolvedArrangementTest {
         assertEquals(terminal.layoutStyle(), standing.layoutStyle());
         assertEquals(terminal.design(), standing.design());
         assertEquals(terminal.home(), standing.home());
-        assertFalse("Home's layout leaves the extra keys out", standing.extraKeysShown());
         assertNotEquals(terminal, standing);
         assertPredicatesArePlaceChromePolicys("standing", standing);
     }
@@ -135,14 +131,14 @@ public class ResolvedArrangementTest {
     @Test
     public void aPredicateFollowsTheLayoutWhereAnElementWasMoved() {
         PlaceLayoutStore store = dressed(LayoutStyle.DOCKED, DockStyle.GLASS_TRAY);
-        store.setSlot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS,
-            store.slot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS).withEdge(Edge.RIGHT));
+        store.setSlot(PlaceOrientation.PORTRAIT, Element.APPS,
+            store.slot(PlaceOrientation.PORTRAIT, Element.APPS).withEdge(Edge.RIGHT));
         ResolvedArrangement a =
             ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.TERMINAL);
-        assertTrue(a.extraKeysShown());
-        assertTrue(a.extraKeysColumnShown());
-        assertFalse(a.extraKeysRowShown());
-        assertEquals(Edge.RIGHT, a.extraKeysEdge());
+        assertTrue(a.appsShown());
+        assertTrue(a.appsRailShown());
+        assertFalse(a.appsRowShown());
+        assertEquals(Edge.RIGHT, a.appsEdge());
         assertPredicatesArePlaceChromePolicys("column", a);
     }
 
@@ -162,10 +158,6 @@ public class ResolvedArrangementTest {
         assertEquals(cell, PlaceChromePolicy.azIndexShown(l), a.azIndexShown());
         assertEquals(cell, PlaceChromePolicy.azBarEdge(l), a.azBarEdge());
         assertEquals(cell, PlaceChromePolicy.azRowOnDock(l), a.azRowOnDock());
-        assertEquals(cell, PlaceChromePolicy.extraKeysShown(l), a.extraKeysShown());
-        assertEquals(cell, PlaceChromePolicy.extraKeysEdge(l), a.extraKeysEdge());
-        assertEquals(cell, PlaceChromePolicy.extraKeysRowShown(l), a.extraKeysRowShown());
-        assertEquals(cell, PlaceChromePolicy.extraKeysColumnShown(l), a.extraKeysColumnShown());
         assertEquals(cell, PlaceChromePolicy.dockShown(l), a.dockShown());
     }
 

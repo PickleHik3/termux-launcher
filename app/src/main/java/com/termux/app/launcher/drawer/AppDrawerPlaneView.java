@@ -15,7 +15,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.DockGlassRendering;
+import com.termux.app.chrome.GlassLightModel;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 
 /**
@@ -189,7 +189,7 @@ public final class AppDrawerPlaneView extends FrameLayout
      * theme and the wallpaper-derived accent can all have changed since the last one.
      */
     public void applyGlassMaterial(int baseColor, int accentColor, float opacity, int grainPercent) {
-        mGlassSurface = DockGlassRendering.createGlassSurface(getResources(), baseColor,
+        mGlassSurface = GlassLightModel.createGlassSurface(getResources(), baseColor,
             accentColor, opacity, grainPercent, true);
         invalidate();
     }

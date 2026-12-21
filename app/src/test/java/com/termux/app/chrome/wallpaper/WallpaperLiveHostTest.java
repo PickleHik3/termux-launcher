@@ -236,8 +236,9 @@ public class WallpaperLiveHostTest {
         assertTrue(host.editorShown());
         ShaderEditorPage editor = host.editor();
         assertTrue(editor.isNew());
-        // A new shader has nothing to delete and nothing in use to go back from.
+        // A new shader has nothing to delete or share and nothing in use to go back from.
         assertEquals(View.GONE, editor.deleteButton().getVisibility());
+        assertEquals(View.GONE, editor.shareButton().getVisibility());
         assertEquals(View.GONE, editor.backToPhotoButton().getVisibility());
         assertEquals(View.GONE, editor.errorStrip().getVisibility());
         assertEquals(View.GONE, editor.tooHeavyLine().getVisibility());
@@ -293,6 +294,32 @@ public class WallpaperLiveHostTest {
         assertEquals("Video arrives in the next build", r.error);
     }
 
+    @Test
+    public void aSceneAddedFromImportIsTriedAsItsTileWouldBe_orOpenedForItsPhoto() throws Exception {
+        String id = savedShader("Rain");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        java.lang.reflect.Method added = WallpaperLiveHost.class.getDeclaredMethod("onSceneAdded",
+            androidx.activity.result.ActivityResult.class);
+        added.setAccessible(true);
+        // A preview on the sheet, kept by Done and undone by Back, like a tile's tap: applied
+        // behind the sheet's back, closing it would put the old wallpaper back.
+        added.invoke(host, new androidx.activity.result.ActivityResult(android.app.Activity.RESULT_OK,
+            new android.content.Intent().putExtra(SceneImportActivity.RESULT_ID, id)));
+        await(() -> !steps.isEmpty());
+        assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
+        assertFalse(host.editorShown());
+
+        String over = savedShader("Ring");
+        added.invoke(host, new androidx.activity.result.ActivityResult(android.app.Activity.RESULT_OK,
+            new android.content.Intent().putExtra(SceneImportActivity.RESULT_ID, over)
+                .putExtra(SceneImportActivity.RESULT_NEEDS_PHOTO, true)));
+        assertTrue("drawn over a photo it has not got: its editor, for the Photo row", host.editorShown());
+        assertEquals(over, host.editor().id());
+        host.release();
+    }
+
     private String savedShader(String name) throws java.io.IOException {
         String id = ShaderStore.newId();
         ShaderStore.writeSource(mActivity, id, "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }");
@@ -311,6 +338,7 @@ public class WallpaperLiveHostTest {
         assertTrue(host.editorShown());
         assertEquals(id, host.editor().id());
         assertFalse(host.editor().isNew());
+        assertEquals("a saved shader can be shared", View.VISIBLE, host.editor().shareButton().getVisibility());
     }
 
     @Test

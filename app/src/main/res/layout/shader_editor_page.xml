@@ -11,11 +11,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Nested scrolling: in edit mode's Wallpaper card this sits in the panel's own scroll
+         view, which otherwise takes every vertical drag and the rows below Quality are out of reach. -->
     <ScrollView
         android:id="@+id/shader_editor_scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
+        android:nestedScrollingEnabled="true"
         android:overScrollMode="never">
 
         <!-- Focusable itself and first in line: when the page comes back from a system picker no
@@ -89,6 +92,71 @@
             <include
                 android:id="@+id/shader_knob_rate"
                 layout="@layout/preference_segmented_pill" />
+
+            <!-- Each shows only when it applies: Speed while the scene moves and reads its clock,
+                 the rest when the shader's text reads them (spec §4). -->
+            <include
+                android:id="@+id/shader_knob_speed"
+                layout="@layout/preference_settings_seekbar" />
+
+            <include
+                android:id="@+id/shader_knob_intensity"
+                layout="@layout/preference_settings_seekbar" />
+
+            <include
+                android:id="@+id/shader_knob_colors"
+                layout="@layout/shader_colors_row" />
+
+            <include
+                android:id="@+id/shader_knob_param0"
+                layout="@layout/preference_settings_seekbar" />
+
+            <include
+                android:id="@+id/shader_knob_param1"
+                layout="@layout/preference_settings_seekbar" />
+
+            <!-- Off by default: the scene rests between wakes (ADR 0066). -->
+            <LinearLayout
+                android:id="@+id/shader_keep_moving_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/settings_gutter"
+                android:paddingTop="8dp"
+                android:paddingEnd="@dimen/settings_gutter"
+                android:paddingBottom="8dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/shader_keep_moving_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/shader_keep_moving"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/shader_keep_moving_hint"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/shader_keep_moving_switch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
 
             <include
                 android:id="@+id/shader_photo_row"
@@ -194,6 +262,19 @@
                 android:maxLines="1"
                 android:minHeight="48dp"
                 android:text="@string/live_back_to_photo"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/shader_share"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/settings_gutter"
+                android:layout_marginEnd="@dimen/settings_gutter"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minHeight="48dp"
+                android:text="@string/shader_share"
                 android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton

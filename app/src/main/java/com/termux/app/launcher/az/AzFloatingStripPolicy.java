@@ -356,15 +356,26 @@ public final class AzFloatingStripPolicy {
      * dwell. {@link #EDGE_NONE} unless there is more than one page to reach.
      */
     public static int edgeAt(@Nullable Strip strip, float x, boolean hasOtherPages, float density) {
-        if (strip == null || strip.isEmpty() || !hasOtherPages) {
+        if (strip == null || strip.isEmpty()) {
+            return EDGE_NONE;
+        }
+        return edgeAt(strip.left, strip.right, x, hasOtherPages, density);
+    }
+
+    /**
+     * {@link #edgeAt(Strip, float, boolean, float)} for any row of icons spanning {@code left} to
+     * {@code right}: the Dock's Pinned apps row, when the letters ride it, pages the same way.
+     */
+    public static int edgeAt(float left, float right, float x, boolean hasOtherPages, float density) {
+        if (right <= left || !hasOtherPages) {
             return EDGE_NONE;
         }
         float zone = Math.max(EDGE_ZONE_MIN_DP * Math.max(0f, density),
-            strip.width() * EDGE_ZONE_RATIO);
-        if (x <= strip.left + zone) {
+            (right - left) * EDGE_ZONE_RATIO);
+        if (x <= left + zone) {
             return EDGE_LEFT;
         }
-        if (x >= strip.right - zone) {
+        if (x >= right - zone) {
             return EDGE_RIGHT;
         }
         return EDGE_NONE;

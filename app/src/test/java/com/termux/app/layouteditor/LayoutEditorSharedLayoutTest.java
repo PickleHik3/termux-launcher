@@ -57,7 +57,6 @@ public class LayoutEditorSharedLayoutTest {
         com.termux.app.place.KindFixtures.onHomePage(places);
         places.setStatusBarEdge(PORTRAIT, Edge.TOP);
         places.setAppsRow(PORTRAIT, RowPlacement.BOTTOM);
-        places.setExtraKeys(PORTRAIT, RowPlacement.BOTTOM);
     }
 
     private LayoutEditorPlan onHome() {

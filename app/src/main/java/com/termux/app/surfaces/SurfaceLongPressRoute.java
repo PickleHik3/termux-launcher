@@ -114,7 +114,7 @@ public final class SurfaceLongPressRoute {
     /** One surface on screen: what it opens, which of the dock's bars it is, and where. */
     public static final class Zone {
         @NonNull public final Target target;
-        /** The dock's bar ({@link Element#APPS}, {@link Element#AZ}, {@link Element#EXTRA_KEYS}),
+        /** The dock's bar ({@link Element#APPS} or {@link Element#AZ}),
          *  or null for the dock's frame between bars and for the other two targets. */
         @Nullable public final Element bar;
         @NonNull public final Box box;

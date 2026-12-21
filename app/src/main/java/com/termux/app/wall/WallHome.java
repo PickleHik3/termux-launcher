@@ -18,6 +18,14 @@ public interface WallHome {
     void show(int index);
 
     /**
+     * Turn Home to its {@code index}-th page with a swipe's slide: the page comes in from the side
+     * a swipe would bring it from (at once where motion is off).
+     */
+    default void turn(int index) {
+        show(index);
+    }
+
+    /**
      * Bind the one Home frame to the Home run of global Home-page indexes {@code first} to
      * {@code last}, both included; {@code last} below 0 for every Home page.
      */

@@ -37,6 +37,7 @@ public final class SceneThumbView extends View {
     @Nullable private String mSource;
     @Nullable private File mChannel0;
     @Nullable private File mChannel1;
+    @NonNull private ShaderKnobs mKnobs = ShaderKnobs.DEFAULT;
     @Nullable private Bitmap mBitmap;
     /** Moves with every new source or size, so a late render for an old one is dropped. */
     private int mGeneration;
@@ -55,28 +56,22 @@ public final class SceneThumbView extends View {
 
     /** The shader text to show the still of (null for blank), its iChannel0 image and its depth image. */
     public void setShader(@Nullable String source, @Nullable File channel0, @Nullable File channel1) {
+        setShader(source, channel0, channel1, ShaderKnobs.DEFAULT);
+    }
+
+    /** As above, drawn with the shader's knobs. */
+    public void setShader(@Nullable String source, @Nullable File channel0, @Nullable File channel1,
+                          @NonNull ShaderKnobs knobs) {
         if (java.util.Objects.equals(source, mSource) && java.util.Objects.equals(channel0, mChannel0)
-            && java.util.Objects.equals(channel1, mChannel1)) {
+            && java.util.Objects.equals(channel1, mChannel1) && knobs.equals(mKnobs)) {
             return;
         }
+        mKnobs = knobs;
         mSource = source;
         mChannel0 = channel0;
         mChannel1 = channel1;
         dropBitmap();
         requestRender();
-    }
-
-    /**
-     * The AGSL scenes' entry point, kept for the picker until wave C replaces it: there are no
-     * scene kinds any more, so it shows nothing.
-     */
-    public void setScene(@Nullable String kind, float speed, float density, int palette) {
-        setShader(null, null, null);
-    }
-
-    /** As {@link #setScene}: shows nothing. */
-    public void setChoice(@NonNull LiveWallpaperChoice choice) {
-        setShader(null, null, null);
     }
 
     /** The still's render scale for a view of {@code w} x {@code h}: the longer side at most {@link #MAX_RENDER_SIDE_PX}. */
@@ -102,13 +97,14 @@ public final class SceneThumbView extends View {
         final int rw = Math.max(1, Math.round(w * scale)), rh = Math.max(1, Math.round(h * scale));
         final File channel0 = mChannel0;
         final File channel1 = mChannel1;
+        final ShaderKnobs knobs = mKnobs;
         final int generation = mGeneration;
         final ShaderLook look = ShaderLook.resolve(getContext());
         mRendering = true;
         WORKER.execute(() -> {
             Bitmap still = null;
             try {
-                still = SceneStill.render(source, channel0, channel1, rw, rh, look);
+                still = SceneStill.render(source, channel0, channel1, null, null, rw, rh, look, knobs);
             } catch (RuntimeException e) {
                 Log.w(TAG, "thumbnail still failed", e);
             }

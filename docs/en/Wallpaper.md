@@ -2,7 +2,7 @@
 <!-- asked: how do i change my wallpaper | i cant find where to pick a new background | change wallpaper -->
 
 This page covers choosing a wallpaper, framing it, parallax, video and shader wallpapers, and Depth
-effects (a clock behind the subject of a photo). The wallpaper is changed on edit mode's
+effects (a widget behind the subject of a photo). The wallpaper is changed on edit mode's
 **Wallpaper** card: hold an empty spot on Home and tap **Wallpaper**, or select Wallpaper in
 [edit mode](Edit_Mode.md).
 
@@ -19,9 +19,18 @@ A picked photo, video or shader shows at once on the live screen and is kept onl
 puts the old wallpaper back. A video or shader that has played once stays your wallpaper after a
 restart.
 
-Bundled shaders are **Starfield**, **Aurora**, **Caustics** and **Water**. Starfield also shifts
-with your swipes. Video and shader wallpapers keep drawing while they are on screen, so they cost
-more battery than a photo.
+Bundled shaders are **Sea Lanterns**, **Slow Burn**, **Starfield** and **Storm District**. Slow
+Burn takes its colours from your theme. Starfield also shifts with your
+swipes. A shader moves for a few seconds when you unlock, slide pages, switch windows or touch Home,
+then rests; turn on **Keep moving** in its settings to play it all the time, which uses more
+battery. Its page also has Speed, Intensity, Colours and any sliders the shader offers. A video keeps playing while it
+is on screen, so it costs more battery than a photo.
+
+More shaders are in the **Gallery** at the end of the Shader row, and on the
+[gallery site](https://picklehik3.github.io/scenes/). Tap one to see it and **Add** it. A shader
+someone sends you as a `.tlscene` file opens the same way from Files or the share sheet, or with the
+shader editor's **Import file**; **Share** in a shader's editor sends yours. To put your own scene
+on the gallery, see its [guide](https://github.com/PickleHik3/PickleHik3.github.io/blob/main/CONTRIBUTING.md).
 
 Scripts can set a photo with `launcherctl wallpaper set FILE --home|--lock|--both`; see
 [launcherctl](LauncherCtl.md).
@@ -46,29 +55,33 @@ side the picture does not reach past does not move that way. Only a wallpaper se
 launcher moves.
 
 ## Depth effects
-<!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock -->
+<!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock | put a widget behind the subject -->
 
-**Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a clock
+**Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a widget
 between them, and the subject in front. It works on any photo you set through the launcher.
 
 Everything is on the Depth effects card:
 
-- **Fine tune** sets what stands in front. Slide between **Less in front** and **More in front**
-  and the picture shows the new cut as you slide. Tap the finger, then tap the picture to add a
-  thing to the subject or take it away; **Undo last tap** takes one back, and the arrow goes back
-  to what was found.
-- **Clock** puts the clock between the background and the subject; its switch turns it on or off,
-  and tapping the row opens its look: the face (eight to choose from), the colour and the date
-  under the time.
-- **The clock itself**: drag it anywhere on the picture (it lands on the middle when you let go
+- **Choose what is in front**: Depth effects starts with only the photo's main subject in front,
+  so floating specks and sparks stay behind. Open this to change it: what stands behind dims, and
+  a tap on the picture puts a thing in front or takes it out. **Undo** takes back one tap,
+  **Start over** goes back to the main subject, and **Done** (or Back) closes it.
+- **Behind the subject** puts one widget between the background and the subject: one of the
+  launcher's own, such as the Clock, or one from another app. With none there, it opens the list
+  of widgets to pick one. With one there, it opens the widget's card: **Widget settings**,
+  **Replace** and **Remove**. A widget from another app may show that app's own setup first.
+- **The widget itself**: drag it anywhere on the picture (it lands on the middle when you let go
   near it). Pull the bracket at its corner, or pinch it with two fingers, to make it bigger or
-  smaller. It is part of the wallpaper, not a widget, and takes no touches outside edit mode.
-- **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the clock
+  smaller. Behind the subject it is part of the wallpaper: it shows what the widget shows (the
+  launcher's own without their glass card) and takes no touches outside edit mode.
+- **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the widget
   less and the background least, all the same way. **Strength** sets how far. Off by default.
-- **Set lock screen** puts the layered picture on the lock screen too.
+- **Lock screen** puts the layered picture on the lock screen too.
 
-Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the layers
-you made, with your taps and clock, without making them again.
+The widget, Tilt and Lock screen stay as you set them when you make Depth effects for another
+photo. A clock set up behind the subject before this choice of widgets is now the Clock widget,
+with the same face, date line, size and place. Choosing the same photo again sets it plain. Turn on **Depth effects** to bring back the
+layers you made, with your taps, without making them again.
 
 ## Moving photos
 <!-- asked: how do i make my photo move | my picture does not move or animate | moving photo -->

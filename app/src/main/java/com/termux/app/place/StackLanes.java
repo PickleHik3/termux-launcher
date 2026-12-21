@@ -26,7 +26,7 @@ public final class StackLanes {
     public static final int TERMINAL = 2;
 
     /** The dock's rows, the elements whose hosts stand in the band. */
-    public static final Element[] ROWS = {Element.APPS, Element.AZ, Element.EXTRA_KEYS};
+    public static final Element[] ROWS = {Element.APPS, Element.AZ};
 
     /** Where a layout stands an element. */
     public enum Where {

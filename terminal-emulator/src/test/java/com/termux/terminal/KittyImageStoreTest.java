@@ -115,6 +115,23 @@ public class KittyImageStoreTest extends TestCase {
         assertEquals("removing the image releases its frame quota", 0, store.totalFrameBytes());
     }
 
+    public void testUnderMemoryPressureAnAnimationPausesOnTheFrameItShows() {
+        KittyImageStore store = new KittyImageStore(new KittyImageStore.FrameBudget());
+        store.reserve(1, 0, 2, 2, 16);
+        store.complete(1, null, 16);
+        KittyImageStore.Entry entry = store.get(1);
+        store.addFrame(entry, null, 24, 100);
+        store.addFrame(entry, null, 40, 100);
+        entry.animationState = KittyImageStore.ANIMATION_RUNNING;
+        entry.currentFrame = 2;
+        store.dropFramesKeepingShown(entry);
+        assertEquals("the frame on screen is now the still image", 40, entry.byteCount);
+        assertEquals(40, store.totalBytes());
+        assertEquals("the other frames are let go", 0, store.totalFrameBytes());
+        assertEquals(0, entry.currentFrame);
+        assertEquals(KittyImageStore.ANIMATION_STOPPED, entry.animationState);
+    }
+
     public void testAdvanceRunsLoopsAndStops() {
         KittyImageStore store = new KittyImageStore(new KittyImageStore.FrameBudget());
         KittyImageStore.Entry entry = animatedEntry(store, 2, 100);

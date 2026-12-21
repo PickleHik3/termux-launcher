@@ -123,7 +123,7 @@ public final class AzRail {
         float keysTop = layer.getHeight();
         int[] at = new int[2];
         View root = layer.getRootView();
-        for (int id : new int[] {R.id.inapp_keyboard_container, R.id.terminal_toolbar_host}) {
+        for (int id : new int[] {R.id.inapp_keyboard_container}) {
             View keys = root.findViewById(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationOnScreen(at);

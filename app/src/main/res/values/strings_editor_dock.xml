@@ -7,7 +7,6 @@
     <string name="editor_dock_bars_hint">Hold the handle to reorder</string>
     <string name="editor_dock_bar_apps">Apps</string>
     <string name="editor_dock_bar_az">A–Z</string>
-    <string name="editor_dock_bar_extra_keys">Extra keys</string>
     <string name="editor_dock_bar_handle">Reorder %1$s</string>
     <string name="editor_dock_bar_settings">%1$s settings</string>
     <string name="editor_dock_bar_show">Show %1$s</string>
@@ -44,7 +43,6 @@
     <string name="editor_dock_az_pull_tab">Pull tab</string>
     <string name="editor_dock_az_hint">Faint keeps the letters scrubbable at low opacity. Pull tab frees the strip for widgets; scrubbing the tab brings the letters up over Home.</string>
 
-    <string name="editor_dock_extra_keys_editor">Extra keys editor</string>
 
 
     <string name="editor_dock_option_search_field">Search bar</string>

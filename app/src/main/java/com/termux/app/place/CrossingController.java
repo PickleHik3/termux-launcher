@@ -141,17 +141,6 @@ public final class CrossingController {
         /** {@code page}'s arrangement, the crossing's held one while it runs. */
         ResolvedArrangement arrangementOf(@NonNull com.termux.app.wall.PageRef page);
 
-        /**
-         * The layout {@code side}'s rest with its keyboard {@code keyboardShown} reads its dock
-         * rows from: {@code halfLayout} (the half's layout now), unless that rest stands it
-         * otherwise (a maximised window keeps its extra keys only while the keyboard is up).
-         */
-        @NonNull
-        default PlaceLayout restRowsLayout(@NonNull com.termux.app.wall.PageRef side,
-                                           boolean keyboardShown, @NonNull PlaceLayout halfLayout) {
-            return halfLayout;
-        }
-
         /** {@code page}'s arrangement, the crossing's held one while it runs. */
         ResolvedArrangement arrangementOf(@NonNull com.termux.app.page.PageKind page);
 
@@ -205,9 +194,6 @@ public final class CrossingController {
         /** The stack dressed again for the half it now stands in. */
         void restyleStackForDress(boolean shapeDiffers);
 
-        /** The extra keys row restated for the place on screen, where it changed. */
-        void applyExtraKeysPlaceEligibility();
-
         /** The layout variant last applied to the chrome; set to null to apply the next again. */
         void setAppliedChromeVariant(@Nullable com.termux.app.place.LayoutVariant variant);
 
@@ -260,12 +246,6 @@ public final class CrossingController {
         default boolean homeKeyboardAlwaysOn() {
             return false;
         }
-
-        /** The toolbar's height as applied. */
-        int appliedToolbarHeightPx();
-
-        /** The extra keys row's height for the device's rows and scale. */
-        int measuredExtraKeysRowPx();
 
         /** The room the content is reserved as applied. */
         int appliedContentReservationPx();
@@ -469,10 +449,6 @@ public final class CrossingController {
         // Across the seam the dock's rows and the status bar are the halves' own: the stack is
         // given the other half's rows where none of them shows, and their reveal is the seam's.
         float dockReveal = syncSeamTravel(seam);
-        // The key rows the stack stands are drawn for the half it wears, from the frame it stands
-        // them: a toolbar brought up rises live, not dead until the settle. A comparison per frame;
-        // the rows are restated only on the frame the dress changes.
-        mHost.applyExtraKeysPlaceEligibility();
         Trace.beginSection("Travel.stack");
         int keyboardPx = mHost.travelKeyboardLaidOutPx();
         int dockPx = travelDockLaidOutPx(keyboardPx);
@@ -952,8 +928,6 @@ public final class CrossingController {
         com.termux.app.place.StackLayout.RestInput in =
             new com.termux.app.place.StackLayout.RestInput(rests, homePage);
         in.toolbarShown = home.dockShown();
-        in.extraKeysRowEnabled = home.extraKeysRowShown();
-        in.toolbarHeightPx = mHost.appliedToolbarHeightPx();
         in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
@@ -1086,10 +1060,9 @@ public final class CrossingController {
 
     /**
      * The same, for the place with its keyboard up or down as {@code keyboardShown} says. Stack
-     * layout answers it from the place's own rest: its own rows (its dock and extra-keys row, at
-     * the height the geometry pass gives that row) and Search field, whichever half is
-     * committed. Read off the half on screen, the Terminal's rest from Home came out an extra-keys
-     * row short, and its landing resized the grid a second time.
+     * layout answers it from the place's own rest: its own rows and Search field, whichever half
+     * is committed. Read off the half on screen, the Terminal's rest from Home came out a row
+     * short, and its landing resized the grid a second time.
      */
     public int travelRestReservationPx(@NonNull com.termux.app.page.PageKind place,
                                         boolean keyboardShown) {
@@ -1097,9 +1070,7 @@ public final class CrossingController {
         com.termux.app.dock.DockGeometry.Snapshot snapshot =
             mHost.dockSnapshot(mHost.arrangement().layout(), mHost.stackDressPage());
         com.termux.app.place.StackLayout.RestInput in =
-            new com.termux.app.place.StackLayout.RestInput(snapshot, side)
-                .ownRows(mHost.restRowsLayout(side, keyboardShown, snapshot.half(side).layout),
-                    mHost.measuredExtraKeysRowPx());
+            new com.termux.app.place.StackLayout.RestInput(snapshot, side).ownRows();
         in.statusBand = mHost::bottomStatusBandAtRestPx;
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();

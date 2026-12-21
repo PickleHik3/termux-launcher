@@ -9,9 +9,8 @@
 
 <resources>
     <string name="widget_add">Add widget</string>
-    <string name="widget_empty_hint">Long-press to add widgets</string>
     <!-- Home's long-press sheet (HomeActionsSheet). -->
-    <string name="home_actions_title">Termux Launcher</string>
+    <string name="home_actions_title">Trmx Launcher</string>
     <string name="home_actions_close">Close</string>
     <string name="home_actions_terminal">Terminal</string>
     <string name="terminal_actions_title">Terminal</string>
@@ -103,7 +102,6 @@
     <string name="editor_bar_status">Status bar</string>
     <string name="editor_bar_apps">Apps</string>
     <string name="editor_bar_az">A–Z</string>
-    <string name="editor_bar_extra_keys">Extra keys</string>
     <string name="editor_bar_keyboard">Keyboard</string>
     <string name="editor_bar_page_bar">Page bar</string>
     <string name="editor_grip_readout">%1$d%%</string>
@@ -238,150 +236,20 @@
     <string name="settings_icon_pack_title">Icon pack</string>
     <string name="settings_pinned_icon_pack_title">Pinned-app icon pack</string>
     <string name="settings_keyboard_look_header">Keyboard look</string>
-    <string name="home_pill_edit_keys">Edit keys</string>
-    <string name="settings_extra_keys_page">Page %1$d</string>
-    <string name="settings_extra_keys_key_size">Key size</string>
-    <string name="settings_extra_keys_key_size_note">How large the extra keys are.</string>
-    <string name="settings_extra_keys_key_size_note_target">How large the keys are when they go to %1$s.</string>
-    <string name="settings_extra_keys_target_global">Global</string>
-    <string name="settings_extra_keys_target_terminal">Terminal</string>
-    <string name="settings_extra_keys_target_display">Display</string>
-    <string name="settings_extra_keys_target_home">Home</string>
-    <string name="settings_extra_keys_target_assistant">Assistant</string>
-    <string name="settings_extra_keys_using_global_title">Follows Global</string>
-    <string name="settings_extra_keys_using_global_body">%1$s shows the Global keys. Give it its own to change them here only.</string>
-    <string name="settings_extra_keys_give_own">Give %1$s its own keys</string>
-    <string name="settings_extra_keys_home_off_title">Home shows no keys</string>
-    <string name="settings_extra_keys_home_off_body">Switch on a small pill of keys that floats on Home. You can move it.</string>
-    <string name="settings_extra_keys_home_show">Show keys on Home</string>
-    <string name="settings_extra_keys_home_hide">Hide keys on Home</string>
-    <string name="settings_extra_keys_use_global">Follow Global</string>
-    <string name="settings_extra_keys_chip_follows">%1$s · Follows Global</string>
-    <string name="settings_extra_keys_chip_own">%1$s · Own row</string>
-    <string name="settings_extra_keys_list_and">%1$s and %2$s</string>
-    <string name="settings_extra_keys_chip_off">%1$s · Off</string>
-    <string name="settings_edit_extra_keys_summary_global">Every page follows the Global row</string>
-    <string name="settings_edit_extra_keys_summary_own">Global row · %1$s have their own</string>
-    <string name="settings_edit_extra_keys_summary_own_one">Global row · %1$s has its own</string>
-    <string name="settings_extra_keys_target_reset">%1$s now follows Global</string>
-    <string name="settings_extra_keys_does_nothing_on">Does nothing on %1$s</string>
-    <string name="settings_extra_keys_key_size_value">%1$s×</string>
-    <string name="settings_extra_keys_add_row">Add row</string>
-    <string name="settings_extra_keys_row">Row %1$d</string>
-    <string name="settings_extra_keys_drag_handle">Drag to reorder</string>
     <string name="settings_extra_keys_preset_previous">Before the update</string>
     <string name="settings_extra_keys_preset_launcher">Launcher default</string>
     <string name="settings_extra_keys_preset_classic">Classic Termux</string>
     <string name="settings_extra_keys_preset_two_rows">Two rows</string>
     <string name="settings_extra_keys_preset_empty">Clear page</string>
-    <string name="settings_extra_keys_preset_replace_message">Replace the keys on page %1$d?</string>
-    <string name="settings_extra_keys_preset_replace">Replace</string>
     <string name="extra_keys_default_offer_title">New key row</string>
     <string name="extra_keys_default_offer_message">This update brings a new set of keys under the terminal. Your current row is kept in Settings, under Extra keys.</string>
     <string name="extra_keys_default_offer_switch">Switch</string>
     <string name="extra_keys_default_offer_keep">Keep mine</string>
     <string name="extra_keys_default_offer_switched">New key row in place</string>
-    <string name="settings_extra_keys_discard">Discard</string>
-    <string name="settings_extra_keys_discard_title">Discard changes?</string>
-    <string name="settings_extra_keys_discard_message">Your edits to the key row will be lost.</string>
-    <string name="settings_extra_keys_keep_editing">Keep editing</string>
-    <string name="settings_extra_keys_saved">Key row saved</string>
-    <string name="settings_extra_keys_sheet_tap">On tap</string>
-    <string name="settings_extra_keys_sheet_swipe_up">On swipe up (optional)</string>
-    <string name="settings_extra_keys_sheet_none">None</string>
-    <string name="settings_extra_keys_sheet_label">Display label</string>
-    <string name="settings_extra_keys_sheet_label_hint">Blank shows the name</string>
-    <string name="settings_extra_keys_sheet_swipe_label">Swipe-up label</string>
-    <string name="settings_extra_keys_sheet_swipe_label_hint">Small label above the key</string>
-    <string name="settings_extra_keys_sheet_clear_swipe_up">Remove swipe-up action</string>
-    <string name="settings_extra_keys_color">Colour</string>
     <string name="settings_extra_keys_color_title">Key colour</string>
-    <string name="settings_extra_keys_color_default">Default</string>
-    <string-array name="extra_keys_color_role_names">
-        <item>Primary</item>
-        <item>Secondary</item>
-        <item>Tertiary</item>
-        <item>Error</item>
-        <item>Primary container</item>
-        <item>Secondary container</item>
-        <item>Tertiary container</item>
-        <item>Error container</item>
-        <item>Surface variant</item>
-        <item>Black</item>
-        <item>White</item>
-    </string-array>
-    <string name="settings_extra_keys_sheet_remove">Remove key</string>
-    <string name="settings_extra_keys_sheet_done">Done</string>
     <string name="settings_extra_keys_action_macro_title">Macro: %1$s</string>
     <string name="settings_extra_keys_action_types_title">Types \"%1$s\"</string>
-    <string name="settings_extra_keys_action_picker_title">Choose a key</string>
-    <string name="settings_extra_keys_action_search_hint">Search keys or actions</string>
-    <string name="settings_extra_keys_action_send_chord">Send %1$s as keys</string>
-    <string name="settings_extra_keys_action_send_text">Send \"%1$s\" as text</string>
-    <string name="settings_extra_keys_action_macro_summary">Send as a macro (keys separated by spaces)</string>
-    <string name="settings_extra_keys_action_keys">Keys</string>
-    <string name="settings_extra_keys_action_no_match">No match</string>
-    <string name="settings_extra_keys_action_back">Back</string>
     <string name="settings_extra_keys_action_clear_search">Clear search</string>
-    <string name="settings_extra_keys_glyph_picker_title">Choose glyph</string>
-    <string name="settings_extra_keys_glyph_search_hint">Search glyphs</string>
-    <string name="settings_extra_keys_glyph_insert">Insert glyph</string>
-    <string name="settings_extra_keys_glyph_recent">Recent</string>
-    <string name="settings_extra_keys_glyph_preview_hint">Tap a glyph to preview it</string>
-    <string name="settings_extra_keys_glyph_category_arrows">Arrows</string>
-    <string name="settings_extra_keys_glyph_category_blocks">Blocks</string>
-    <string name="settings_extra_keys_glyph_category_shapes">Shapes</string>
-    <string name="settings_extra_keys_glyph_category_powerline">Powerline</string>
-    <string name="settings_extra_keys_glyph_category_technical">Technical</string>
-    <string name="settings_extra_keys_glyph_category_terminal_marks">Terminal marks</string>
-    <string name="settings_extra_keys_glyph_category_nerd_font">Nerd Font icons</string>
-    <string name="settings_extra_keys_glyph_more_results">%1$d more — search by name, e.g. \"keyboard\" or \"nf-md-folder\"</string>
-    <string name="settings_extra_keys_glyph_paste_hint">Nerd Font icons are bundled: search them above, or paste any icon straight into a key label.</string>
-    <string name="settings_extra_keys_reset">Reset</string>
-    <string name="settings_extra_keys_add_page_cd">Add page</string>
-    <string name="settings_extra_keys_page_options_cd">Page options</string>
-    <string name="settings_extra_keys_row_options_cd">Row options</string>
-    <string name="settings_extra_keys_add_key_cd">Add key</string>
-    <string name="settings_extra_keys_guide_title">What a key can be</string>
-    <string name="settings_extra_keys_guide_body">Key: one key, like ESC, CTRL or F7.\nText: typed as written.\nCombination: ctrl+f7 or alt+shift+tab, pressed together.\nMacro: keys separated by spaces, sent one after another. CTRL F7 holds Ctrl for the next key.\nTool: a launcher action, like the keyboard, mouse mode or a page.\nDisplay label: any text, or a glyph from the Ω button\'s search.\nSwipe up: a second key on the same cap.\nWhile a Linux display is showing, the row sends its keys to it.</string>
-    <string name="settings_extra_keys_hint">Tap to edit · Hold the handle to reorder</string>
-    <plurals name="settings_extra_keys_row_count">
-        <item quantity="one">%d row</item>
-        <item quantity="other">%d rows</item>
-    </plurals>
-    <string name="settings_extra_keys_save_changes">Save changes</string>
-    <string name="settings_extra_keys_undo">Undo</string>
-    <string name="settings_extra_keys_key_removed">Key removed</string>
-    <string name="settings_extra_keys_row_deleted">Row %1$d deleted</string>
-    <string name="settings_extra_keys_page_removed">Page %1$d removed</string>
-    <string name="settings_extra_keys_page_reset">Page %1$d changed</string>
-    <string name="settings_extra_keys_sheet_title">Edit key</string>
-    <string name="settings_extra_keys_sheet_label_note">Changes how the key looks, not what it does.</string>
-    <string name="settings_extra_keys_sheet_move">Move key</string>
-    <string name="settings_extra_keys_sheet_move_left">Move key left</string>
-    <string name="settings_extra_keys_sheet_move_right">Move key right</string>
-    <string name="settings_extra_keys_row_options_title">Row %1$d options</string>
-    <string name="settings_extra_keys_row_options_subtitle">Organise the rows on this page</string>
-    <string name="settings_extra_keys_row_move_up">Move row up</string>
-    <string name="settings_extra_keys_row_move_down">Move row down</string>
-    <string name="settings_extra_keys_row_delete">Delete row</string>
-    <string name="settings_extra_keys_page_options_title">Page options</string>
-    <string name="settings_extra_keys_page_move_left">Move page left</string>
-    <string name="settings_extra_keys_page_move_right">Move page right</string>
-    <string name="settings_extra_keys_page_remove">Remove page</string>
-    <string name="settings_extra_keys_picker_adding_to">Adding to Row %1$d</string>
-    <string name="settings_extra_keys_picker_confirm_add">Add to row: %1$s</string>
-    <string name="settings_extra_keys_picker_confirm_use">Use: %1$s</string>
-    <string name="settings_extra_keys_picker_confirm_none">Choose a key</string>
-    <string name="settings_extra_keys_picker_common">Common</string>
-    <string name="settings_extra_keys_picker_navigation">Navigation</string>
-    <string name="settings_extra_keys_picker_symbols">Symbols</string>
-    <string name="settings_extra_keys_picker_other">Other</string>
-    <string name="settings_extra_keys_picker_actions">App actions</string>
-    <string name="settings_edit_extra_keys_title">Extra keys</string>
-    <string name="settings_edit_extra_keys_summary">Keys and swipe actions</string>
-    <string name="settings_extra_keys_all_caps_title">Uppercase key labels</string>
-    <string name="settings_extra_keys_all_caps_summary">Show ESC, TAB and other labels in capitals</string>
     <string name="settings_use_as_title">Launcher mode</string>
     <string name="settings_use_as_dialog_title">How will you use it?</string>
     <string name="settings_use_as_terminal">Terminal</string>
@@ -417,7 +285,7 @@
         <item>swipe_up</item>
         <item>off</item>
     </string-array>
-    <string name="settings_use_as_still_home_title">Termux Launcher is still your home screen</string>
+    <string name="settings_use_as_still_home_title">Trmx Launcher is still your home screen</string>
     <string name="settings_use_as_still_home_message">Pressing Home keeps opening the terminal. You can choose another home app now, or keep it this way.</string>
     <string name="settings_use_as_choose_home">Choose another home app</string>
     <string name="settings_use_as_keep_home">Keep</string>
@@ -1242,12 +1110,9 @@
 
     <string name="action_toggle_soft_keyboard">Keyboard</string>
 
-    <string name="msg_enabling_terminal_toolbar">Enabling terminal toolbar</string>
-    <string name="msg_disabling_terminal_toolbar">Disabling terminal toolbar</string>
 
 
     <!-- Terminal Extra Keys -->
-    <string name="extra_keys_command_hint">Insert command…</string>
 
 
     <!-- Terminal Popup -->
@@ -2901,15 +2766,12 @@
     <string name="tool_keyboard_hide">Hide keyboard</string>
     <string name="tool_keyboard_clipboard">Clipboard history</string>
     <string name="tool_keyboard_toggle_enabled">Keyboard on/off</string>
-    <string name="tool_minimal_toggle">Minimal on/off</string>
-    <string name="tool_desc_minimal_toggle">Turn minimal mode on or off. Only the windows wear it; Home keeps its layout.</string>
     <string name="tool_voice_dictate">Dictate</string>
     <string name="tool_desc_voice_dictate">Start dictating, or stop. The text waits in the panel until you insert or copy it.</string>
     <string name="tool_desc_keyboard_clipboard">Open or close the list of things you copied.</string>
     <string name="tool_desc_keyboard_toggle_enabled">Turn the keyboard off so tapping the terminal leaves it closed, or turn it back on.</string>
     <string name="tool_keyboard_cycle_layout">Cycle keyboard layout</string>
     <string name="tool_keyboard_select_layout">Switch keyboard layout</string>
-    <string name="tool_terminal_toggle_toolbar">Toggle dock</string>
     <string name="tool_terminal_font_size_increase">Increase font size</string>
     <string name="tool_terminal_font_size_decrease">Decrease font size</string>
     <string name="tool_terminal_font_size_toggle_compact">Switch text size</string>
@@ -3062,7 +2924,6 @@
     <string name="tool_app_open_look_and_feel">Look and feel settings</string>
     <string name="tool_app_open_apps_bar">Apps bar settings</string>
     <string name="tool_app_command_palette">Command palette</string>
-    <string name="tool_app_page_switcher">Page switcher</string>
     <string name="tool_app_launch">Launch app</string>
     <string name="tool_app_open_app_drawer">App drawer</string>
     <string name="tool_terminal_action_sheet">Terminal actions</string>
@@ -3092,7 +2953,6 @@
     <string name="tool_desc_keyboard_hide">Close the on-screen keyboard.</string>
     <string name="tool_desc_keyboard_cycle_layout">Move to the next layout in the in-app keyboard\'s cycle.</string>
     <string name="tool_desc_keyboard_select_layout">Switch the in-app keyboard to a named layout.</string>
-    <string name="tool_desc_terminal_toggle_toolbar">Show or hide the dock.</string>
     <string name="tool_desc_terminal_font_size_increase">Make the terminal text larger.</string>
     <string name="tool_desc_terminal_font_size_toggle_compact">Switch this terminal between its text size and your smaller one.</string>
     <string name="tool_desc_terminal_font_size_decrease">Make the terminal text smaller.</string>
@@ -3145,7 +3005,6 @@
     <string name="tool_desc_app_open_look_and_feel">Open the look and feel settings.</string>
     <string name="tool_desc_app_open_apps_bar">Open the apps bar settings.</string>
     <string name="tool_desc_app_command_palette">Open the searchable command palette.</string>
-    <string name="tool_desc_app_page_switcher">Tap or slide along your pages and let go to switch</string>
     <string name="tool_desc_app_launch">Launch an installed app by package name or label.</string>
     <string name="terminal_key_chord_pending">Waiting for key: %1$s  ›  …</string>
     <string name="terminal_key_mode_active">Key mode: %1$s</string>
@@ -3430,7 +3289,7 @@
     <string name="weather_card_unavailable_place">Can\'t find %1$s. Check Settings → Status bar.</string>
 
     <!-- The extra-keys offer card's heading kicker. -->
-    <string name="extra_keys_default_offer_kicker">Termux Launcher</string>
+    <string name="extra_keys_default_offer_kicker">Trmx Launcher</string>
 
     <!-- Settings: About & help, open the Getting around card -->
     <string name="open_guide_title">Getting around</string>
@@ -4106,7 +3965,7 @@
     <string name="setup_card_accessibility_description">Optional: another way to lock the screen with a double-tap on the A–Z strip.</string>
     <string name="setup_card_accessibility_step">Enable the lock-screen service</string>
     <string name="setup_card_notifications_name">Notification permission</string>
-    <string name="setup_card_notifications_description">Allow Termux Launcher to show its own notifications, including terminal session controls.</string>
+    <string name="setup_card_notifications_description">Allow Trmx Launcher to show its own notifications, including terminal session controls.</string>
     <string name="setup_card_notifications_step">Allow app notifications</string>
     <string name="setup_card_access_name">Notification access</string>
     <string name="setup_card_access_description">Read notifications from other apps for pinned notification cards and app notification dots.</string>
@@ -4163,16 +4022,6 @@
     <string name="setup_card_home_name">Default launcher</string>
     <string name="setup_card_home_description">Set the default home app.</string>
     <string name="setup_card_home_step">Set default home app</string>
-    <string name="setup_card_page_switcher_name">Page switcher key</string>
-    <string name="setup_card_page_switcher_description">A key on the extra keys that switches pages: tap it, or slide along your pages and let go.</string>
-    <string name="setup_card_page_switcher_description_terminal">You can add a page switcher key to the extra keys in Settings.</string>
-    <string name="setup_card_page_switcher_step">Add the key to your extra keys</string>
-    <string name="setup_card_page_switcher_add">Add</string>
-    <string name="setup_card_page_switcher_not_now">Not now</string>
-    <string name="setup_card_page_indicator_name">Page indicator is now a key</string>
-    <string name="setup_card_page_indicator_description">The page indicator at the screen edge is gone. Switch pages from the page bar on Home, or add the Page switcher key to your extra keys to switch from anywhere.</string>
-    <string name="setup_card_page_indicator_step">Add the Page switcher key</string>
-    <string name="setup_card_page_indicator_open">Open extra keys</string>
     <string name="stats_hw_gpu">GPU</string>
     <string name="stats_hw_load">%1$d%%</string>
     <string name="stats_hw_mhz">%1$d MHz</string>

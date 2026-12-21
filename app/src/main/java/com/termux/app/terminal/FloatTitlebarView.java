@@ -78,6 +78,7 @@ public final class FloatTitlebarView extends FrameLayout {
         super(context);
         setWillNotDraw(false);
         mGlass = new PaneGlassBackdropView(context);
+        mGlass.wearAs(com.termux.app.look.Wearer.FLOAT);
         mGlass.setVisibility(GONE);
         addView(mGlass, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         PaneGlass.followLayout(mGlass);

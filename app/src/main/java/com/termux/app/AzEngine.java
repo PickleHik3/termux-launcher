@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.az.AzBarFrame;
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
+import com.termux.app.launcher.az.AzPinnedRow;
 import com.termux.app.launcher.az.AzScrubGesture;
 import com.termux.app.place.PlaceLayout;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -28,6 +29,10 @@ import java.util.List;
  * ({@link AzScrubGesture}, pure), lays out and hit-tests the fan ({@link AzFloatingStripPolicy},
  * {@link com.termux.app.launcher.az.AzStripMatches}), drives the three effect layers and pages the
  * fan at its edges. The activity lends what it alone knows through {@link Host}.
+ *
+ * <p>The fan has two homes. Letters riding the Dock's Pinned apps row ({@link Host#pinnedRow})
+ * fill that row with the letter's apps, as v1 did, and keep them there a while after the lift for a
+ * tap; letters standing alone fan a floating strip of their own beside the thumb.
  */
 public final class AzEngine {
 
@@ -53,9 +58,6 @@ public final class AzEngine {
         /** The suggestion bar: the app data the fan draws on and the focus the scrub hands it. */
         @Nullable SuggestionBarView suggestionBar();
 
-        /** The terminal's toolbar, read for its rectangle only; null for none. */
-        @Nullable View terminalToolbar();
-
         @Nullable LauncherAzGestureFxView underlay();
 
         @Nullable LauncherAzGestureFxView overlay();
@@ -67,6 +69,15 @@ public final class AzEngine {
 
         /** A double tap on the letters locks the screen, by the method the user chose. */
         void lockScreenFromAzDoubleTap();
+
+        /** Whether a scrub let go on an app opens nothing now (edit mode's miniature shows the letters). */
+        default boolean launchesHeld() { return false; }
+
+        /**
+         * The Dock's Pinned apps row when the letters ride it, so the fan fills the row; null when
+         * the letters stand alone and fan their own floating strip.
+         */
+        @Nullable default AzPinnedRow pinnedRow() { return null; }
     }
 
     @NonNull private final Activity mActivity;
@@ -83,7 +94,6 @@ public final class AzEngine {
     @Nullable private Runnable mAzOverflowRefreshRunnable;
     private final RectF mAzRowRawBounds = new RectF();
     private final RectF mAppsRowRawBounds = new RectF();
-    private final RectF mExtraKeysRawBounds = new RectF();
     private final RectF mAzFocusLetterRawBounds = new RectF();
     private final int[] mAzViewLocation = new int[2];
     /**
@@ -103,6 +113,23 @@ public final class AzEngine {
     private char mAzStripSyncedLetter = '\0';
     private int mAzStripSyncedPage = -1;
     private final AzScrubRowView.LetterVisualMetrics mAzLetterVisualMetrics = new AzScrubRowView.LetterVisualMetrics();
+    /** How long the letter's apps stay in the Pinned apps row after the lift, for a tap: v1's. */
+    static final long PINNED_ROW_KEEP_MS = 5000L;
+    /** The Pinned apps row this scrub fills, taken at the finger's down; null fans the strip. */
+    @Nullable private AzPinnedRow mAzPinnedRow;
+    /** {@link #mAzPinnedRow}'s rectangle on screen: the gesture's icon track while the letters ride it. */
+    private final RectF mAzPinnedRowRawBounds = new RectF();
+    /** The row that holds the letter's apps now, while the finger is down or in the keep after it. */
+    @Nullable private AzPinnedRow mAzPinnedRowShowing;
+    /** What the row was last filled with, so an unchanged page is not handed over again. */
+    private char mAzPinnedSyncedLetter = '\0';
+    private int mAzPinnedSyncedPage = -1;
+    private final Runnable mAzPinnedRowKeepEnd = this::clearAzPinnedRow;
+    /**
+     * Whether the Pinned apps row stands past the letters, towards the edge they are on (the A-Z
+     * row ordered above the apps): the finger then slides that way to reach it.
+     */
+    private boolean mAzPinnedRowOutward;
     /** The fan's state: the letter held, its ranked matches, the page showing, the focus. */
     @Nullable private com.termux.app.launcher.az.AzStripMatches mAzMatches;
     /** What a letter's scrub reports to; the activity wires it to the row it uses. */
@@ -175,11 +202,11 @@ public final class AzEngine {
             return;
         }
 
+        if (phase == AzScrubRowView.GesturePhase.DOWN) takeAzFanTarget();
         populateAzRowRawBounds();
         populateRawBounds(bar(), mAppsRowRawBounds);
-        populateRawBounds(mHost.terminalToolbar(), mExtraKeysRawBounds);
-        // The icon track: the apps row where the place has one, the floating strip where it does
-        // not. The strip's band is anchored to the letters, so it does not move as pages change
+        // The icon track: the Pinned apps row the letters ride, or the floating strip where they
+        // stand alone. The strip's band is anchored to the letters, so it does not move as pages change
         // and the gesture can be judged against the rectangle the last sample drew.
         AzScrubGesture.Geometry geometry = azGestureGeometry();
         // Every point the gesture sees is in the canonical frame — a bar along the bottom with the
@@ -214,6 +241,8 @@ public final class AzEngine {
         if (decision.pinnedSymbolReset) {
             bar().clearAzFocusedEntry();
             bar().clearAzPreview();
+            // The star asks for the pins: they come back to the row at once.
+            clearAzPinnedRow();
             resetAzGestureState(false);
             updateAzOverflowAffordance();
             return;
@@ -244,16 +273,22 @@ public final class AzEngine {
             bar().clearAzFocusedEntry();
         }
         if (decision.persistPreview) {
-            // No strip: the letter matched nothing, so nothing was laid out.
-            syncAzStandaloneStrip(decision.previewLetter, true);
+            if (mAzPinnedRow != null) {
+                syncAzPinnedRow(decision.previewLetter, true);
+            } else {
+                // No strip: the letter matched nothing, so nothing was laid out.
+                syncAzStandaloneStrip(decision.previewLetter, true);
+            }
         }
         updateAzOverflowAffordance();
 
         SuggestionBarView.AzDragFocusResult focusResult = null;
         if (decision.requestFocusResolve) {
-            focusResult = resolveAzStripFocus(rawX, rawY);
+            focusResult = mAzPinnedRow != null
+                ? resolveAzPinnedRowFocus(rawX, rawY)
+                : resolveAzStripFocus(rawX, rawY);
         }
-        if (labelOverlay() != null) {
+        if (labelOverlay() != null && mAzPinnedRow == null) {
             labelOverlay().setFloatingStripFocusedSlot(
                 focusResult == null ? -1 : azMatches().focusedSlot());
         }
@@ -264,11 +299,18 @@ public final class AzEngine {
         if (decision.releasing) {
             boolean launched = false;
             if (decision.mode == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
-                && focusResult != null && focusResult.hasFocusEntry()) {
+                && focusResult != null && focusResult.hasFocusEntry() && !mHost.launchesHeld()) {
                 if (labelOverlay() != null) {
                     labelOverlay().dismissFocusedAppPreviewForLaunch();
                 }
                 launched = bar().launchAzStripEntry(focusResult.entry);
+            }
+            if (launched) {
+                clearAzPinnedRow();
+            } else if (mAzPinnedRowShowing != null) {
+                // As v1's row did: the letter's apps stay for a tap, then the pins come back.
+                mAzGestureHandler.removeCallbacks(mAzPinnedRowKeepEnd);
+                mAzGestureHandler.postDelayed(mAzPinnedRowKeepEnd, PINNED_ROW_KEEP_MS);
             }
             resetAzGestureState(false);
             updateAzOverflowAffordance();
@@ -277,6 +319,99 @@ public final class AzEngine {
             }
         }
     }
+    /**
+     * Where this scrub's fan goes, decided once as the finger comes down: the Pinned apps row when
+     * the host lends one that is on screen, else the floating strip. A row still holding the last
+     * scrub's apps keeps them, since the new letter replaces them; anything else gets its pins back.
+     */
+    private void takeAzFanTarget() {
+        mAzGestureHandler.removeCallbacks(mAzPinnedRowKeepEnd);
+        AzPinnedRow row = mHost.pinnedRow();
+        mAzPinnedRow = row != null && row.boundsOnScreen(mAzPinnedRowRawBounds) ? row : null;
+        if (mAzPinnedRow == null) mAzPinnedRowRawBounds.setEmpty();
+        mAzPinnedRowOutward = false;
+        if (mAzPinnedRow != null) {
+            populateAzRowRawBounds();
+            if (!mAzRowRawBounds.isEmpty()) {
+                AzBarFrame frame = azBarFrame();
+                AzScrubGesture.Bounds track = frame.toCanonical(toAzBounds(mAzPinnedRowRawBounds));
+                AzScrubGesture.Bounds letters = frame.toCanonical(toAzBounds(mAzRowRawBounds));
+                // The canonical frame has the bar along the bottom: a track lower than the letters
+                // is past them, towards the edge.
+                mAzPinnedRowOutward = track.top + track.bottom > letters.top + letters.bottom;
+            }
+        }
+        if (row() != null) row().setPreviewTrackOutward(mAzPinnedRowOutward);
+        if (mAzPinnedRowShowing != null && mAzPinnedRowShowing != mAzPinnedRow) clearAzPinnedRow();
+        // A row that gave its pins back by itself holds nothing of the last scrub's any more.
+        if (mAzPinnedRowShowing != null && !mAzPinnedRowShowing.holdsApps()) {
+            mAzPinnedRowShowing = null;
+            mAzPinnedSyncedLetter = '\0';
+            mAzPinnedSyncedPage = -1;
+        }
+    }
+
+    /**
+     * Fills the Pinned apps row with the page of the letter's apps the fan is on; a letter with none
+     * gives the row its pins back.
+     *
+     * @param refreshMatches false to show another page of the letter already matched
+     */
+    private void syncAzPinnedRow(char letter, boolean refreshMatches) {
+        AzPinnedRow row = mAzPinnedRow;
+        if (row == null) return;
+        if (refreshMatches) azMatches().preview(letter, Math.max(1, row.capacity()));
+        char normalized = Character.toUpperCase(letter);
+        int page = azMatches().pageIndex();
+        // A touch sample per frame mostly lands on the letter the last one did: no hand-over then.
+        // The row may have given its pins back on its own since; then it is filled again.
+        if (mAzPinnedRowShowing == row && row.holdsApps() && normalized == mAzPinnedSyncedLetter
+            && page == mAzPinnedSyncedPage) {
+            return;
+        }
+        List<com.termux.app.launcher.model.LauncherAppEntry> pageApps = azMatches().visible();
+        if (pageApps.isEmpty()) {
+            clearAzPinnedRow();
+            return;
+        }
+        row.show(new ArrayList<>(pageApps));
+        mAzPinnedRowShowing = row;
+        mAzPinnedSyncedLetter = normalized;
+        mAzPinnedSyncedPage = page;
+        // The row's cells were just re-placed; its band is read again for the icon track.
+        if (!row.boundsOnScreen(mAzPinnedRowRawBounds)) mAzPinnedRowRawBounds.setEmpty();
+    }
+
+    /** Puts the pins back in the row the letter's apps were standing in, if any. */
+    private void clearAzPinnedRow() {
+        mAzGestureHandler.removeCallbacks(mAzPinnedRowKeepEnd);
+        AzPinnedRow showing = mAzPinnedRowShowing;
+        mAzPinnedRowShowing = null;
+        mAzPinnedSyncedLetter = '\0';
+        mAzPinnedSyncedPage = -1;
+        if (showing != null) showing.show(new ArrayList<>());
+    }
+
+    /** What the finger at a screen point is on over the Pinned apps row filled with the letter's apps. */
+    @NonNull
+    private SuggestionBarView.AzDragFocusResult resolveAzPinnedRowFocus(float screenX, float screenY) {
+        AzPinnedRow row = mAzPinnedRow;
+        List<com.termux.app.launcher.model.LauncherAppEntry> visible = azMatches().visible();
+        RectF icon = new RectF();
+        int slot = row == null || mAzPinnedRowShowing != row || !row.holdsApps()
+            ? -1 : row.slotAt(screenX, screenY, icon);
+        com.termux.app.launcher.model.LauncherAppEntry entry =
+            slot >= 0 && slot < visible.size() ? visible.get(slot) : null;
+        boolean paged = azMatches().pageCount() > 1;
+        int edge = AzFloatingStripPolicy.edgeAt(mAzPinnedRowRawBounds.left, mAzPinnedRowRawBounds.right,
+            screenX, paged, mActivity.getResources().getDisplayMetrics().density);
+        int barEdge = edge == AzFloatingStripPolicy.EDGE_LEFT ? SuggestionBarView.AZ_EDGE_LEFT
+            : edge == AzFloatingStripPolicy.EDGE_RIGHT ? SuggestionBarView.AZ_EDGE_RIGHT
+            : SuggestionBarView.AZ_EDGE_NONE;
+        return new SuggestionBarView.AzDragFocusResult(entry, entry == null ? null : icon, null, null,
+            null, barEdge, paged, paged);
+    }
+
     /**
      * Re-lays the standalone index's floating strip for what the letter matches now, hands the
      * rectangle to the view that draws it and to the suggestion bar that hit-tests it, and returns
@@ -424,7 +559,8 @@ public final class AzEngine {
      * ungated, because that is what the anchor arithmetic and the row-height thresholds used before
      * the gesture moved out of here.
      *
-     * The floating strip's band is the icon track: the fan is always the strip, never an apps row.
+     * The icon track is the Pinned apps row the letters ride, or the floating strip's band where
+     * they stand alone; both open away from the bar.
      */
     @NonNull
     private AzScrubGesture.Geometry azGestureGeometry() {
@@ -445,11 +581,13 @@ public final class AzEngine {
         return new AzScrubGesture.Geometry(azRowLeftRaw, azRowTopRaw, azRowHeightPx,
             0f,
             frame.toCanonical(toAzBounds(mAzRowRawBounds)),
-            frame.toCanonical(toAzBounds(mAzStripRawBounds)),
+            frame.toCanonical(toAzBounds(
+                mAzPinnedRow != null ? mAzPinnedRowRawBounds : mAzStripRawBounds)),
             AzScrubGesture.Bounds.EMPTY,
             mActivity.getResources().getDisplayMetrics().density,
-            // The strip always grows away from the bar.
-            AzScrubGesture.FAN_SIGN);
+            // The strip grows away from the bar; the row the letters ride is on whichever side the
+            // layout put it.
+            mAzPinnedRow != null && mAzPinnedRowOutward ? -AzScrubGesture.FAN_SIGN : AzScrubGesture.FAN_SIGN);
     }
     /**
      * The room the floating strip is allowed to take, in screen coordinates like the bar it is
@@ -508,7 +646,6 @@ public final class AzEngine {
         }
         populateAzRowRawBounds();
         populateRawBounds(bar(), mAppsRowRawBounds);
-        populateRawBounds(mHost.terminalToolbar(), mExtraKeysRawBounds);
         applyAzFxRowBounds();
         LauncherAzGestureFxView.InteractionMode interactionMode =
             mAzGesture.mode() == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
@@ -583,7 +720,6 @@ public final class AzEngine {
         }
         populateAzRowRawBounds();
         populateRawBounds(bar(), mAppsRowRawBounds);
-        populateRawBounds(mHost.terminalToolbar(), mExtraKeysRawBounds);
         applyAzFxRowBounds();
         // The page ticks are the row's own strip now, on whichever edge it stands; nothing here
         // draws them. What is left is where the FX layers position themselves.
@@ -595,8 +731,8 @@ public final class AzEngine {
      * above an apps row which is not there.
      */
     private void applyAzFxRowBounds() {
-        // The strip always floats away from the bar.
-        boolean outward = false;
+        // The strip always floats away from the bar; the Pinned apps row may stand past the letters.
+        boolean outward = mAzPinnedRow != null && mAzPinnedRowOutward;
         if (underlay() != null) {
             underlay().setRowBounds(mAppsRowRawBounds);
             underlay().setPreviewTrackOutward(outward);
@@ -606,7 +742,8 @@ public final class AzEngine {
             overlay().setPreviewTrackOutward(outward);
         }
         if (labelOverlay() != null) {
-            labelOverlay().setRowBounds(mAzStripRawBounds);
+            // The name reads over whichever band holds the apps.
+            labelOverlay().setRowBounds(mAzPinnedRow != null ? mAzPinnedRowRawBounds : mAzStripRawBounds);
             labelOverlay().setPreviewTrackOutward(outward);
         }
     }
@@ -725,6 +862,9 @@ public final class AzEngine {
     private SuggestionBarView.AzDragFocusResult resolveAzFocusAtLastPoint() {
         // Both surfaces are hit-tested on the screen; the gesture remembers its last point in the
         // canonical frame, so it comes back through the transform first.
+        if (mAzPinnedRow != null) {
+            return resolveAzPinnedRowFocus(azGestureScreenX(), azGestureScreenY());
+        }
         SuggestionBarView.AzDragFocusResult result = resolveAzStripFocus(
             azGestureScreenX(), azGestureScreenY());
         if (labelOverlay() != null) {
@@ -739,7 +879,11 @@ public final class AzEngine {
         }
         // A flipped page is a different set of icons in the same band: re-lay it and re-push the
         // artwork, without re-filtering a letter that has not changed.
-        syncAzStandaloneStrip(mAzGesture.lockedLetter(), false);
+        if (mAzPinnedRow != null) {
+            syncAzPinnedRow(mAzGesture.lockedLetter(), false);
+        } else {
+            syncAzStandaloneStrip(mAzGesture.lockedLetter(), false);
+        }
         return true;
     }
     private void postNextAzEdgePagingFrame() {
@@ -791,7 +935,13 @@ public final class AzEngine {
         mAzCurrentFocusResult = null;
         // The strip's artwork is only borrowed from the icon store for the length of a scrub.
         clearAzStandaloneStrip();
+        // A scrub cut short gives the row its pins back; a lift leaves them to the keep's timer.
+        if (clearPreview) clearAzPinnedRow();
+        mAzPinnedRow = null;
+        mAzPinnedRowRawBounds.setEmpty();
+        mAzPinnedRowOutward = false;
         if (row() != null) {
+            row().setPreviewTrackOutward(false);
             row().setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
             row().setLockedInlineLetter(null);
             // The row owns the letter tick again; nothing is holding it now.

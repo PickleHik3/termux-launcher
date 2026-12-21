@@ -36,7 +36,6 @@ public class BarPlaceOffersTest {
         slots.put(Element.STATUS, Slot.on(Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS));
         slots.put(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         return new PlaceLayout(slots, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
     }
 
@@ -52,7 +51,7 @@ public class BarPlaceOffersTest {
 
     @Test public void aBarOnTheBottomOffersTheOtherEdgesAndHideButNotItsOwn() {
         List<Offer> offers = BarPlaceOffers.of(state(LayoutKind.TERMINAL, StatusPlace.STRIP),
-            Bar.EXTRA_KEYS, true);
+            Bar.AZ_INDEX, true);
         assertNull(find(offers, Label.MOVE_HERE, Edge.BOTTOM));
         assertTrue(find(offers, Label.MOVE_HERE, Edge.TOP) != null);
         assertTrue(find(offers, Label.MOVE_HERE, Edge.LEFT) != null);
@@ -63,8 +62,7 @@ public class BarPlaceOffersTest {
     }
 
     @Test public void everyOfferIsOneThePolicyAllows() {
-        for (Bar bar : new Bar[] {Bar.STATUS_BAR, Bar.APPS_ROW, Bar.AZ_INDEX, Bar.EXTRA_KEYS,
-            Bar.KEYBOARD}) {
+        for (Bar bar : new Bar[] {Bar.STATUS_BAR, Bar.APPS_ROW, Bar.AZ_INDEX, Bar.KEYBOARD}) {
             for (Offer offer : BarPlaceOffers.of(state(LayoutKind.TERMINAL, StatusPlace.STRIP),
                 bar, true))
                 assertTrue(bar + " " + offer.label, offer.landing.allowed);
@@ -99,7 +97,7 @@ public class BarPlaceOffersTest {
 
     @Test public void aPutAwayBarOffersOnlyTheWayBackOnItsOwnEdge() {
         List<Offer> offers = BarPlaceOffers.of(state(LayoutKind.TERMINAL, StatusPlace.STRIP),
-            Bar.EXTRA_KEYS, false);
+            Bar.AZ_INDEX, false);
         assertEquals(1, offers.size());
         assertEquals(Label.BRING_BACK, offers.get(0).label);
         assertEquals(Edge.BOTTOM, offers.get(0).landing.edge);
@@ -162,9 +160,9 @@ public class BarPlaceOffersTest {
         Landing strip = BarLandingPolicy.land(state(LayoutKind.TERMINAL, StatusPlace.STRIP),
             Bar.STATUS_BAR, Hold.edge(Edge.BOTTOM, 0));
         assertNull(BarDrop.statusPlaceAfter(Bar.STATUS_BAR, strip, StatusPlace.STRIP));
-        Landing keys = BarLandingPolicy.land(state(LayoutKind.TERMINAL, StatusPlace.PANE),
-            Bar.EXTRA_KEYS, Hold.edge(Edge.TOP, 0));
-        assertNull(BarDrop.statusPlaceAfter(Bar.EXTRA_KEYS, keys, StatusPlace.PANE));
+        Landing letters = BarLandingPolicy.land(state(LayoutKind.TERMINAL, StatusPlace.PANE),
+            Bar.AZ_INDEX, Hold.edge(Edge.TOP, 0));
+        assertNull(BarDrop.statusPlaceAfter(Bar.AZ_INDEX, letters, StatusPlace.PANE));
     }
 
     @Test public void onHomeThePaneIsNotATarget() {

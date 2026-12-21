@@ -248,7 +248,7 @@ public final class ClaudeHooksInstaller {
      */
     @NonNull
     static String openCodePlugin(@NonNull String launcherctlPath) {
-        return "// Written by `launcherctl agent install-hooks`: tells the Termux Launcher which\n"
+        return "// Written by `launcherctl agent install-hooks`: tells Trmx Launcher which\n"
             + "// OpenCode conversation this pane is in, so a saved session can resume it.\n"
             + "// Safe to delete.\n"
             + "import { execFile } from \"node:child_process\"\n"

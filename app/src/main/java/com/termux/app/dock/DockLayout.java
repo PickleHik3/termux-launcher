@@ -46,7 +46,6 @@ public final class DockLayout {
     /** The dock's outer screen margin as if the capsule style were selected. */
     public final int capsuleHorizontalMarginPx;
     public final int capsuleContentInsetPx;
-    public final int capsuleExtraKeysInsetPx;
 
     // --- Vertical paddings ---
     public final int capsuleAppsTotalPaddingPx;
@@ -214,7 +213,6 @@ public final class DockLayout {
         this.horizontalInsetPx = b.horizontalInsetPx;
         this.capsuleHorizontalMarginPx = b.capsuleHorizontalMarginPx;
         this.capsuleContentInsetPx = b.capsuleContentInsetPx;
-        this.capsuleExtraKeysInsetPx = b.capsuleExtraKeysInsetPx;
         this.capsuleAppsTotalPaddingPx = b.capsuleAppsTotalPaddingPx;
         this.capsuleAppsTopPaddingPx = b.capsuleAppsTopPaddingPx;
         this.capsuleAppsBottomPaddingPx = b.capsuleAppsBottomPaddingPx;
@@ -300,18 +298,13 @@ public final class DockLayout {
         return DockLayoutPolicy.appsRowSideInsetPx(capsule ? capsuleContentInsetPx : horizontalInsetPx);
     }
 
-    /**
-     * The dock's stacked height for the given extra-keys toolbar height: its rows, the Prompt
-     * line's field band under the apps row.
-     */
-    public int combinedHeight(int toolbarHeightPx, boolean extraKeysRowEnabled) {
+    /** The dock's stacked height: its rows, the Prompt line's field band under the apps row. */
+    public int combinedHeight() {
         return AccessoryStackLayoutPolicy.computeCombinedHeight(
             appsBarHeightPx > 0,
             azRowHeightPx > 0,
-            extraKeysRowEnabled,
             appsBarHeightPx + promptFieldBandPx,
             azRowHeightPx,
-            toolbarHeightPx,
             indicatorBandHeightPx);
     }
 
@@ -341,7 +334,6 @@ public final class DockLayout {
         int horizontalInsetPx;
         int capsuleHorizontalMarginPx;
         int capsuleContentInsetPx;
-        int capsuleExtraKeysInsetPx;
         int capsuleAppsTotalPaddingPx;
         int capsuleAppsTopPaddingPx;
         int capsuleAppsBottomPaddingPx;

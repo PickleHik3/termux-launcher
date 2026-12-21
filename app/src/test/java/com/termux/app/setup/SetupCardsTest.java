@@ -29,13 +29,13 @@ public class SetupCardsTest {
 
     @Test
     public void everyoneGetsPermissionCards() {
-        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,pageSwitcher,pageIndicator,",
+        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,",
             ids(build(false, false, false, new SetupCards.Stored())));
     }
 
     @Test
     public void optionalCardsFollowTheirFacts() {
-        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,display,ai,home,pageSwitcher,pageIndicator,",
+        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,display,ai,home,",
             ids(build(true, true, true, new SetupCards.Stored())));
         assertTrue(ids(build(true, false, false, new SetupCards.Stored())).contains("display"));
         assertFalse(ids(build(true, false, false, new SetupCards.Stored())).contains("ai"));
@@ -59,7 +59,7 @@ public class SetupCardsTest {
         List<SetupCards.Card> cards = build(false, false, false, stored, SetupCards.SHIZUKU);
         assertEquals(SetupCards.State.DONE, cards.get(0).state);
         assertEquals(SetupCards.State.DISMISSED, cards.get(1).state);
-        assertEquals(5, SetupCards.openCount(cards));
+        assertEquals(3, SetupCards.openCount(cards));
     }
 
     @Test
@@ -121,8 +121,7 @@ public class SetupCardsTest {
         SetupCards.Facts facts = new SetupCards.Facts(false, true, false);
         SetupCards.Stored stored = new SetupCards.Stored();
         for (String id : new String[] {SetupCards.SHIZUKU, SetupCards.ACCESSIBILITY,
-            SetupCards.NOTIFICATIONS, SetupCards.NOTIFICATION_ACCESS, SetupCards.PINNED,
-            SetupCards.PAGE_INDICATOR})
+            SetupCards.NOTIFICATIONS, SetupCards.NOTIFICATION_ACCESS, SetupCards.PINNED})
             stored.setDismissed(id, true);
         List<SetupCards.Card> untouched = SetupCards.build(facts, stored,
             java.util.Collections.emptySet());
@@ -196,32 +195,6 @@ public class SetupCardsTest {
     }
 
     @Test
-    public void pageIndicatorNoteIsDueOnceForAnUpgraderThenNot() {
-        SetupCards.Stored stored = SetupCards.Stored.parse(
-            "{\"dismissed\":[],\"steps\":{},\"seen\":[\"shizuku\",\"accessibility\","
-                + "\"notifications\",\"notificationAccess\",\"pinned\",\"pageSwitcher\","
-                + "\"guide\"]}");
-        assertTrue(dueAtLaunch(stored, false, false, false));
-        stored.markSeen(build(false, false, false, stored));
-        assertFalse(dueAtLaunch(stored, false, false, false));
-    }
-
-    @Test
-    public void pageIndicatorNoteIsNotDueWhenTheKeyIsThereOrItWasActedOn() {
-        String seen = "{\"dismissed\":[],\"steps\":{},\"seen\":[\"shizuku\",\"accessibility\","
-                + "\"notifications\",\"notificationAccess\",\"pinned\",\"pageSwitcher\","
-                + "\"guide\"]}";
-        assertFalse(dueAtLaunch(SetupCards.Stored.parse(seen), false, false, false,
-            SetupCards.PAGE_INDICATOR));
-        SetupCards.Stored acted = SetupCards.Stored.parse(seen);
-        acted.completeStep(SetupCards.PAGE_INDICATOR, 0);
-        assertFalse(dueAtLaunch(acted, false, false, false));
-        SetupCards.Stored dismissed = SetupCards.Stored.parse(seen);
-        dismissed.setDismissed(SetupCards.PAGE_INDICATOR, true);
-        assertFalse(dueAtLaunch(dismissed, false, false, false));
-    }
-
-    @Test
     public void reopenStillWorksAndIsUnaffectedBySeen() {
         SetupCards.Stored stored = new SetupCards.Stored();
         stored.markSeen(build(false, false, false, stored));
@@ -230,62 +203,6 @@ public class SetupCardsTest {
         assertEquals(SetupCards.State.OPEN, build(false, false, false, stored).get(4).state);
         assertTrue(SetupCards.openCount(build(false, false, false, stored)) > 0);
         assertFalse(dueAtLaunch(stored, false, false, false));
-    }
-
-    private static SetupCards.Card pageSwitcher(List<SetupCards.Card> cards) {
-        for (SetupCards.Card card : cards)
-            if (SetupCards.PAGE_SWITCHER.equals(card.id)) return card;
-        throw new AssertionError("no page switcher card");
-    }
-
-    @Test
-    public void pageSwitcherCardExistsForBothFactsWithWordingAndButtonsByFacts() {
-        SetupCards.Card home = pageSwitcher(build(false, false, true, new SetupCards.Stored()));
-        SetupCards.Card terminal = pageSwitcher(build(false, false, false, new SetupCards.Stored()));
-        assertEquals(com.termux.R.string.setup_card_page_switcher_name, home.name);
-        assertEquals(home.name, terminal.name);
-        assertEquals(com.termux.R.string.setup_card_page_switcher_description, home.description);
-        assertEquals(com.termux.R.string.setup_card_page_switcher_description_terminal,
-            terminal.description);
-        assertTrue(home.offersAction);
-        assertFalse(terminal.offersAction);
-    }
-
-    @Test
-    public void pageSwitcherIsNotCompletableUnderTerminalOnly() {
-        assertFalse(SetupCards.isCompletable(SetupCards.PAGE_SWITCHER, true));
-        assertTrue(SetupCards.isCompletable(
-            pageSwitcher(build(false, false, true, new SetupCards.Stored())), false));
-        assertFalse(SetupCards.isCompletable(
-            pageSwitcher(build(false, false, false, new SetupCards.Stored())), false));
-    }
-
-    @Test
-    public void pageSwitcherBringsTheSheetOnceForAnUpdatingHomeUser() {
-        SetupCards.Stored stored = new SetupCards.Stored();
-        // An earlier user: every card then known was seeded as seen; the new id was not.
-        stored.markSeen(build(false, false, true, stored, SetupCards.SHIZUKU));
-        stored.seen.remove(SetupCards.PAGE_SWITCHER);
-        assertTrue(dueAtLaunch(stored, false, false, true));
-        stored.markSeen(build(false, false, true, stored));
-        assertFalse(dueAtLaunch(stored, false, false, true));
-        // Used as a terminal only it never brings the sheet by itself.
-        SetupCards.Stored terminal = new SetupCards.Stored();
-        terminal.markSeen(build(false, false, false, terminal));
-        terminal.seen.remove(SetupCards.PAGE_SWITCHER);
-        assertFalse(dueAtLaunch(terminal, false, false, false));
-    }
-
-    @Test
-    public void pageSwitcherIsDoneFromTheBarsOrAfterAdd() {
-        assertEquals(SetupCards.State.DONE, pageSwitcher(build(false, false, true,
-            new SetupCards.Stored(), SetupCards.PAGE_SWITCHER)).state);
-        SetupCards.Stored stored = new SetupCards.Stored();
-        stored.completeStep(SetupCards.PAGE_SWITCHER, 0);
-        assertEquals(SetupCards.State.DONE,
-            pageSwitcher(build(false, false, true, stored)).state);
-        assertEquals(SetupCards.State.OPEN,
-            pageSwitcher(build(false, false, true, new SetupCards.Stored())).state);
     }
 
     private static List<SetupCards.Card> withGraphics(MesaFirstSetup.CardState graphics,
@@ -323,8 +240,7 @@ public class SetupCardsTest {
         SetupCards.Stored stored = new SetupCards.Stored();
         List<SetupCards.Card> cards = withGraphics(MesaFirstSetup.CardState.WAITING, stored,
             SetupCards.SHIZUKU, SetupCards.ACCESSIBILITY, SetupCards.NOTIFICATIONS,
-            SetupCards.NOTIFICATION_ACCESS, SetupCards.PINNED, SetupCards.HOME,
-            SetupCards.PAGE_SWITCHER, SetupCards.PAGE_INDICATOR);
+            SetupCards.NOTIFICATION_ACCESS, SetupCards.PINNED, SetupCards.HOME);
         stored.startSeen();
         assertFalse(SetupCards.isDueForLaunch(true, cards, false, stored));
         assertFalse(SetupCards.isDue(true, cards));

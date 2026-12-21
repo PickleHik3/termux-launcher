@@ -281,9 +281,6 @@ public final class GlassStack {
             TermuxAppSharedPreferences.SurfaceProperty.OPACITY, pageId);
         float tint = linked ? dockAlpha
             : preferences.getInAppKeyboardBackgroundOpacity(pageId) / 100f;
-        // The keyboard's own Depth and Edge where it holds them (ADR 0017).
-        fancierLook = ElementGlass.refraction(preferences,
-            com.termux.shared.termux.settings.preferences.LookGrid.Element.KEYBOARD, pageId, fancierLook);
         return Spec.of(preferences.getInAppKeyboardBlurRadius(pageId), tint,
             preferences.getInAppKeyboardGrain(pageId), cornerRadiusPx, fancierLook)
             .withTintStrength(preferences.getInAppKeyboardTintStrength(pageId))
@@ -430,7 +427,7 @@ public final class GlassStack {
      *
      * <p>{@code LayerDrawable.setAlpha} hands the same alpha to every layer, which overwrote the
      * alpha each layer was built at: the grain, built faint on purpose
-     * ({@code DockGlassRendering.grainAlpha}, never over 60), came out at the stack's alpha and
+     * ({@code GlassLightModel.grainAlpha}, never over 60), came out at the stack's alpha and
      * several times too strong. This scales each layer's own alpha instead, so the grain keeps its
      * proportion to the tint at any opacity. A {@code ColorDrawable} already treats its alpha as a
      * modulator of its colour's own, so it is handed the stack alpha as is.</p>

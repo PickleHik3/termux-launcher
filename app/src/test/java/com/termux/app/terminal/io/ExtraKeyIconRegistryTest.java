@@ -43,8 +43,6 @@ public class ExtraKeyIconRegistryTest {
     }
 
     @Test public void launcherActionsWearTheirIconAndArgumentRowsKeepText() {
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.DOCK),
-            ExtraKeyActionLabels.defaultCapGlyph(LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_TOOLBAR));
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.EDIT),
             ExtraKeyActionLabels.defaultCapGlyph(LauncherToolRegistry.TOOL_PANE_RENAME_PROMPT));
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.KEYBOARD),

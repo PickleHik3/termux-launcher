@@ -60,6 +60,77 @@ public class GlassServiceTest {
     }
 
     @Test
+    public void aJoinedFrameFollowerStandsWhereItsWearerDoesAndNeverTakesLive() {
+        GlassEntry.Frame still = () -> {};
+        GlassHandle dock = glass.join(view(), GlassSeat.CHROME, still);
+        GlassHandle tile = glass.join(view(), GlassSeat.TILE, still);
+        GlassHandle sheet = glass.join(view(), GlassSeat.SHEETS, still);
+        assertEquals(WindowLayer.CHROME, glass.entry(dock.element()).layer);
+        assertEquals(WindowLayer.PAGES, glass.entry(tile.element()).layer);
+        assertEquals(WindowLayer.SHEETS, glass.entry(sheet.element()).layer);
+        register("widget", GlassEntry.PRIORITY_WIDGET);
+        // A tile's follower stands behind a widget of its layer: it draws first.
+        assertEquals(GlassEntry.PRIORITY_WIDGET, glass.entry(tile.element()).priority);
+
+        glass.setLiveOn(true);
+        frame();
+        assertEquals(GlassKind.LIVE, glass.granted("widget"));
+        assertEquals(GlassKind.WALLPAPER, dock.kind());
+        assertEquals(GlassKind.WALLPAPER, tile.kind());
+
+        dock.release();
+        dock.release();
+        assertNull(glass.entry(dock.element()));
+        assertEquals(GlassKind.WALLPAPER, dock.kind());
+        assertEquals(3, glass.size());
+    }
+
+    @Test
+    public void aPlaceJoinedAtALayerStandsThereWhateverHostDrawsIt() {
+        // A Dock card is laid out in the pages' host but stands with the Dock.
+        android.widget.FrameLayout pages = new android.widget.FrameLayout(
+            RuntimeEnvironment.getApplication());
+        pages.setId(com.termux.R.id.activity_termux_root_relative_layout);
+        View card = view();
+        pages.addView(card);
+        GlassHandle place = glass.join(card, GlassSeat.CHROME, WindowLayer.CHROME);
+        glass.setLiveOn(true);
+        place.want(GlassKind.LIVE, null);
+        assertEquals(WindowLayer.CHROME, glass.entry(place.element()).layer);
+    }
+
+    @Test
+    public void aDeclaredPlaceAsksAsItIsDressedAndLetsGoOfOnlyItsOwn() {
+        View bar = view();
+        GlassHandle place = glass.join(bar, GlassSeat.CHROME);
+        assertNull("nothing is registered until it wants a kind", place.granted());
+        glass.setLiveOn(true);
+        place.want(GlassKind.LIVE, null);
+        assertEquals(GlassKind.LIVE, place.granted());
+        assertEquals(WindowLayer.CHROME, glass.entry(place.element()).layer);
+        place.want(null, null);
+        assertNull(place.granted());
+
+        // A name another view holds is refused as a twin, and letting go leaves that view's entry.
+        register("terl-window-1", GlassEntry.PRIORITY_TILE);
+        GlassHandle twin = glass.named("terl-window-1", view(), WindowLayer.PAGES,
+            GlassEntry.PRIORITY_TILE);
+        twin.want(GlassKind.LIVE, null);
+        assertNull(twin.granted());
+        twin.release();
+        assertEquals(GlassKind.LIVE, glass.granted("terl-window-1"));
+    }
+
+    @Test
+    public void aCompositorGlassStandsOnTheGroundWhoeverWearsIt() {
+        glass.setCompositorOn(true);
+        GlassHandle bed = glass.join(view(), GlassSeat.CHROME,
+            GlassKind.COMPOSITOR, null, null);
+        assertEquals(GlassKind.COMPOSITOR, bed.kind());
+        assertEquals(WindowLayer.GROUND, glass.entry(bed.element()).layer);
+    }
+
+    @Test
     public void flippingLiveReDressesEverySurfaceInTheNextFrameBackToFront() {
         register("dock", GlassEntry.PRIORITY_DOCK);
         register("float", GlassEntry.PRIORITY_FLOAT);

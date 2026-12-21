@@ -75,8 +75,6 @@ public final class X11PaneFrame extends PaneContentFrame
     private static final int ACTION_HELP = 2;
     /** "Appearance", which opens the Appearance editor; package-private so a test can find it. */
     @androidx.annotation.VisibleForTesting static final int ACTION_APPEARANCE = 5;
-    /** Minimal mode on or off for the Display place; the glyph shows which. */
-    @androidx.annotation.VisibleForTesting static final int ACTION_MINIMAL = 6;
 
     /** What the page needs from the launcher. */
     public interface Host {
@@ -317,14 +315,6 @@ public final class X11PaneFrame extends PaneContentFrame
         mControls.setActions(PaneControlsView.Action.glyph(ACTION_POWER, CornerTabGlyphs.POWER,
                 () -> getContext().getString(mRunning ? R.string.pane_controls_turn_display_off
                     : R.string.pane_controls_turn_display_on)),
-            // Minimal mode gives the display the whole screen; the mark reads the state as it
-            // draws, so the same button is the way back.
-            PaneControlsView.Action.drawn(ACTION_MINIMAL, com.termux.app.chrome.MinimalModeGlyph
-                .mark(getContext(), () -> mHost != null && mHost.isMinimalMode()),
-                PaneControlsView.TINT_PRIMARY, () -> getContext().getString(
-                    mHost != null && mHost.isMinimalMode()
-                        ? R.string.pane_controls_leave_minimal_mode
-                        : R.string.pane_controls_enter_minimal_mode)),
             PaneControlsView.Action.glyph(ACTION_SETTINGS, CornerTabGlyphs.SETTINGS,
                 getContext().getString(R.string.pane_controls_open_settings)),
             PaneControlsView.Action.glyph(ACTION_APPEARANCE, CornerTabGlyphs.APPEARANCE,
@@ -338,7 +328,6 @@ public final class X11PaneFrame extends PaneContentFrame
             if (id == ACTION_HELP) { mHost.showHelpOverlay(); dismissControls(); }
             else if (id == ACTION_APPEARANCE) { dismissControls(); mHost.openSurfaceEditor(); }
             else if (id == ACTION_POWER) mHost.toggleDisplayPower();
-            else if (id == ACTION_MINIMAL) { dismissControls(); mHost.toggleMinimalMode(); }
             else if (id == ACTION_SETTINGS) mHost.openDisplaySettings();
         });
         // The scale rail comes out with the tab, along the leading edge, while a display runs.
@@ -938,10 +927,14 @@ public final class X11PaneFrame extends PaneContentFrame
         syncPageOnScreen();
     }
 
+    /** The window's recording rule the display registered with while attached; null while detached. */
+    @androidx.annotation.Nullable private com.termux.app.glass.BackdropRecording mRecording;
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (mDisplay != null) com.termux.app.chrome.BackdropRecording.register(mDisplay);
+        mRecording = com.termux.app.glass.BackdropRecording.of(this);
+        if (mDisplay != null && mRecording != null) mRecording.register(mDisplay);
         com.termux.app.install.InstallRun install = com.termux.app.install.InstallRun.get(getContext());
         mInstallWasRunning = install.isRunning();
         install.addListener(mInstallListener);
@@ -1791,7 +1784,8 @@ public final class X11PaneFrame extends PaneContentFrame
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        if (mDisplay != null) com.termux.app.chrome.BackdropRecording.unregister(mDisplay);
+        if (mDisplay != null && mRecording != null) mRecording.unregister(mDisplay);
+        mRecording = null;
         com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
         // A frame taken off the window lets go of the display rather than leave it frozen.

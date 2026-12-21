@@ -460,13 +460,6 @@ public final class TermuxPreferenceConstants {
 
         public static final float DEFAULT_APP_LAUNCHER_BAR_HEIGHT = 2.18f;
 
-        /**
-         * Defines the keys for where the Home pill rests: its centre as a fraction of the window's
-         * width and height. Absent means the default first spot.
-         */
-        public static final String KEY_HOME_PILL_X = "home_pill_x";
-        public static final String KEY_HOME_PILL_Y = "home_pill_y";
-
         public static final float MIN_APP_LAUNCHER_BAR_HEIGHT = 0.4f;
 
         public static final float MAX_APP_LAUNCHER_BAR_HEIGHT = 3.0f;
@@ -1256,6 +1249,13 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_IN_APP_KEYBOARD_EXTRA_KEYS = "__default__";
 
         /**
+         * Defines the key for the user's own edits to the in-app keyboard's keys (a key's tap and
+         * swipes, set from edit mode's key card), one {@code <key> <slot> <value>} line each.
+         * Empty: every key as its layout ships it.
+         */
+        public static final String KEY_IN_APP_KEYBOARD_KEY_EDITS = "in_app_keyboard_key_edits";
+
+        /**
          * Defines the key for the comma-joined ids of the text layouts the in-app keyboard
          * hot-swaps between, in cycle order. {@code main} is the launcher's own layout — the
          * user's {@code ~/.termux/keyboard/layout.xml} when it exists, the bundled QWERTY
@@ -1694,6 +1694,31 @@ public final class TermuxPreferenceConstants {
         public static final int MIN_TRMX_BAR_APPS_PER_PAGE = 0;
         public static final int MAX_TRMX_BAR_APPS_PER_PAGE = 12;
         public static final int DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE = 0;
+
+        /**
+         * How big the dock's app icons are, in percent of their own size: 100, the default, is
+         * today's look; the dock holds a bigger one to what its row fits.
+         */
+        public static final String KEY_TRMX_BAR_APP_ICON_SIZE = "terl_bar_app_icon_size";
+        public static final int MIN_TRMX_BAR_APP_ICON_SIZE = 70;
+        public static final int MAX_TRMX_BAR_APP_ICON_SIZE = 150;
+        public static final int DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE = 100;
+
+        /**
+         * The space between two of the dock's app icons, in dp: -1, the default and today's look,
+         * spreads them evenly over the dock; a number packs them that far apart, centred.
+         */
+        public static final String KEY_TRMX_BAR_APP_GAP = "terl_bar_app_gap";
+        public static final int MIN_TRMX_BAR_APP_GAP = -1;
+        public static final int MAX_TRMX_BAR_APP_GAP = 32;
+        public static final int DEFAULT_VALUE_TRMX_BAR_APP_GAP = -1;
+
+        /**
+         * Whether the Dock's Apps item, made more than one line tall, shows a row of apps a line
+         * (true, the default and today's look) or one row of bigger icons.
+         */
+        public static final String KEY_TRMX_BAR_APP_ROWS = "terl_bar_app_rows";
+        public static final boolean DEFAULT_VALUE_TRMX_BAR_APP_ROWS = true;
 
         /**
          * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
@@ -2373,35 +2398,22 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_WALLPAPER_LAYERED_PHOTO = "";
 
         /**
+         * Depth effects' look, the launcher's and not one photo's: what stands behind the subject
+         * and where, Tilt, its strength and Lock screen, as JSON. Absent until it is first seeded
+         * or set. Written and read only by {@code DepthLookStore}.
+         */
+        public static final String KEY_WALLPAPER_DEPTH_LOOK = "wallpaper_depth_look";
+
+        /**
          * Retired with the AGSL scenes: read once at start by {@code WallpaperMotion.Migration},
-         * which clears it and the four keys below.
-         * The live wallpaper scene the launcher drew behind everything: {@code aurora},
-         * {@code contour-waves}, {@code nebula}, {@code bloom}, {@code particles} or {@code coastal-sunset}; empty is none.
-         * An unknown value reads as none (see {@code LiveWallpaperChoice}).
+         * which clears it and the four keys below. Kept only as names, so an old install's values
+         * can be found and removed.
          */
         public static final String KEY_LIVE_WALLPAPER_SCENE = "live_wallpaper_scene";
-        public static final String DEFAULT_VALUE_LIVE_WALLPAPER_SCENE = "";
-
-        /** The live scene's speed, 0.25 to 2.0 times. */
         public static final String KEY_LIVE_WALLPAPER_SPEED = "live_wallpaper_speed";
-        public static final float DEFAULT_VALUE_LIVE_WALLPAPER_SPEED = 1f;
-        public static final float MIN_LIVE_WALLPAPER_SPEED = 0.25f;
-        public static final float MAX_LIVE_WALLPAPER_SPEED = 2f;
-
-        /** The live scene's frame rate in Hz: 15, 30 or 60. */
         public static final String KEY_LIVE_WALLPAPER_RATE_HZ = "live_wallpaper_rate_hz";
-        public static final int DEFAULT_VALUE_LIVE_WALLPAPER_RATE_HZ = 30;
-
-        /** The live scene's density, -1 (sparser) to 1 (denser); only some scenes have it. */
         public static final String KEY_LIVE_WALLPAPER_DENSITY = "live_wallpaper_density";
-        public static final float DEFAULT_VALUE_LIVE_WALLPAPER_DENSITY = 0f;
-        public static final float MIN_LIVE_WALLPAPER_DENSITY = -1f;
-        public static final float MAX_LIVE_WALLPAPER_DENSITY = 1f;
-
-        /** The live scene's palette, 0 to 2; only some scenes have it. */
         public static final String KEY_LIVE_WALLPAPER_PALETTE = "live_wallpaper_palette";
-        public static final int DEFAULT_VALUE_LIVE_WALLPAPER_PALETTE = 0;
-        public static final int MAX_LIVE_WALLPAPER_PALETTE = 2;
 
         /**
          * The launcher wears a picture of its own: the managed exact copy, set from the picker

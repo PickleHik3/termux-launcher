@@ -46,7 +46,7 @@ public final class ChromeShape {
 
     /** Which chrome piece a rect is. The split keyboard is two pieces. */
     public enum PieceId {
-        STATUS, APPS, AZ, EXTRA_KEYS, KEYBOARD, KEYBOARD_LEFT, KEYBOARD_RIGHT;
+        STATUS, APPS, AZ, KEYBOARD, KEYBOARD_LEFT, KEYBOARD_RIGHT;
 
         /** The dock-side element this piece is, or null for a keyboard piece. */
         @Nullable
@@ -55,7 +55,6 @@ public final class ChromeShape {
                 case STATUS: return Element.STATUS;
                 case APPS: return Element.APPS;
                 case AZ: return Element.AZ;
-                case EXTRA_KEYS: return Element.EXTRA_KEYS;
                 default: return null;
             }
         }
@@ -65,9 +64,8 @@ public final class ChromeShape {
             switch (element) {
                 case STATUS: return STATUS;
                 case APPS: return APPS;
-                case AZ: return AZ;
-                case EXTRA_KEYS:
-                default: return EXTRA_KEYS;
+                case AZ:
+                default: return AZ;
             }
         }
     }

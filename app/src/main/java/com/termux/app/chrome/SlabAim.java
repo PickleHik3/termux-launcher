@@ -7,9 +7,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.glass.GlassEntry;
-import com.termux.app.glass.GlassKind;
+import com.termux.app.glass.GlassHandle;
 import com.termux.app.glass.GlassService;
-import com.termux.app.window.WindowLayer;
+import com.termux.app.look.Wearer;
 
 /**
  * Keeps a slab that draws the stored wallpaper frame aimed where its page went (ADR 0029 section
@@ -33,28 +33,19 @@ public final class SlabAim implements GlassEntry.Frame {
     private float mLastParallax = Float.NaN;
     private float mLastParallaxY = Float.NaN;
     @Nullable private WallpaperParallax mParallax;
-    @Nullable private GlassService mGlass;
-    @Nullable private String mElement;
-    /** The element name and place the entry registers under; null names it after the slab. */
-    @Nullable private final String mFixedElement;
-    @NonNull private final WindowLayer mLayer;
-    private final int mPriority;
+    @Nullable private GlassHandle mHandle;
+    /** Whose glass the slab is: the service places it from this (ADR 0063). */
+    @NonNull private Wearer mWearer;
 
-    /** A pane slab: "slab@hash" on the pages layer, behind widgets and floats. */
+    /** A window's slab, tiled or floating: it stands where a tile's glass does. */
     public SlabAim(@NonNull View view) {
-        this(view, null, WindowLayer.PAGES, GlassEntry.PRIORITY_WIDGET);
+        this(view, Wearer.TILED_WINDOW);
     }
 
-    /**
-     * A surface that keeps its own element name, layer and priority: a bar's glass view, which
-     * draws its frost inside itself and registers once under its id's name.
-     */
-    public SlabAim(@NonNull View view, @Nullable String element, @NonNull WindowLayer layer,
-                   int priority) {
+    /** The slab of {@code wearer}'s glass: a bar's glass view is the Dock's. */
+    public SlabAim(@NonNull View view, @NonNull Wearer wearer) {
         mView = view;
-        mFixedElement = element;
-        mLayer = layer;
-        mPriority = priority;
+        mWearer = wearer;
     }
 
     /** The wallpaper pan the slab's frame follows; null for none. */
@@ -63,36 +54,40 @@ public final class SlabAim implements GlassEntry.Frame {
     }
 
     /**
-     * Registers the slab with its window's glass service as a Wallpaper surface on its layer. Safe to call twice; nothing when the window has no service (a preview, a card).
+     * Joins the window's glass service as its wearer's frame follower. Safe to call twice; nothing
+     * when the window has no service (a preview, a card).
      */
     public void attach() {
-        if (mGlass != null) return;
+        if (mHandle != null) return;
         GlassService glass = GlassService.of(mView);
         if (glass == null) return;
-        String element = mFixedElement != null ? mFixedElement
-            : "slab@" + Integer.toHexString(System.identityHashCode(mView));
-        // A pane slab's place in its layer is behind widgets and floats: the worst priority. It
-        // is Wallpaper, so it never takes a Live slot.
-        if (glass.register(new GlassEntry(element, mView, GlassKind.WALLPAPER,
-            mPriority, mLayer, this), null) == null) return;
-        mGlass = glass;
-        mElement = element;
+        mHandle = glass.join(mView, mWearer.seat(), this);
         // The first frame after attaching draws the slab where it stands now.
         mLastKept = -1;
     }
 
-    /** Lets the slab's entry go. */
-    public void detach() {
-        GlassService glass = mGlass;
-        String element = mElement;
-        mGlass = null;
-        mElement = null;
-        if (glass != null && element != null) glass.unregister(element);
+    /**
+     * The slab is {@code wearer}'s glass from now: a slab built for a window that turns out to be
+     * a Float's, a widget's or a sheet's. Joined already, it joins again in its new place.
+     */
+    public void wearAs(@NonNull Wearer wearer) {
+        if (wearer == mWearer) return;
+        mWearer = wearer;
+        if (mHandle == null) return;
+        detach();
+        attach();
     }
 
-    /** Whether the slab is registered with a service, so the activity need not push to it. */
+    /** Leaves the service. */
+    public void detach() {
+        GlassHandle handle = mHandle;
+        mHandle = null;
+        if (handle != null) handle.release();
+    }
+
+    /** Whether the slab has joined a service, so the activity need not push to it. */
     public boolean attached() {
-        return mGlass != null;
+        return mHandle != null;
     }
 
     @Override

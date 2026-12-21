@@ -10,11 +10,13 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.glass.GlassEntry;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetView;
 import com.termux.app.launcher.widget.builtin.WidgetLiveGlass;
+import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
+import com.termux.app.terminal.PaneSurfaceStyle;
 
 import java.util.function.Supplier;
 
@@ -28,7 +30,8 @@ import java.util.function.Supplier;
  *
  * <p>The seam is {@link GlassDoor}: the widget reaches the glass service through its page
  * ({@code GlassSource}), the pane through the page it stands on ({@link DeclaredSlabs}); the module
- * does not care which. Pure rules stay in {@link HomeCardDress} and {@link BuiltinWidgetGlass}.</p>
+ * does not care which. The card's own rules are the statics here; the widget's stay in
+ * {@link BuiltinWidgetGlass}.</p>
  *
  * <p>Main thread. Asked on a dress pass, when the view moves, shows or leaves; never per frame.</p>
  */
@@ -42,6 +45,28 @@ public final class HomeCardSkin {
 
         /** {@code slab} stopped wearing glass or left: its entry and picture go. */
         void drop(@NonNull PaneGlassBackdropView slab);
+    }
+
+    /** The look a Home card wears, from the wall's pane style; null with no style. */
+    @Nullable
+    public static LookGlassStyle look(@Nullable PaneSurfaceStyle wallStyle) {
+        return wallStyle == null ? null : wallStyle.lookGlass();
+    }
+
+    /**
+     * Whether a card that follows the page wears its glass now ({@link BuiltinWidgetGlass#glassWorn}
+     * with the page's switch, which the Look's spec carries: glass off is a solid Widgets cell).
+     */
+    public static boolean glassWorn(@Nullable PaneSurfaceStyle look, boolean frameReady,
+                                    @NonNull BuiltinWidgetGlass.SystemAsks asks) {
+        return BuiltinWidgetGlass.glassWorn(true, false, PaneGlass.isActive(look), frameReady,
+            asks.batterySaver, asks.outlineText, asks.highContrast);
+    }
+
+    /** The card's colour on the side {@code dark} asks for (the page's pale ink, or night). */
+    @ColorInt
+    public static int card(@NonNull Context context, boolean dark) {
+        return BuiltinWidgetStyle.cardOn(context, dark);
     }
 
     /** The door of a widget card: its page, which implements {@code GlassSource}. */
@@ -60,14 +85,14 @@ public final class HomeCardSkin {
         };
     }
 
-    /** The door of a page's own slab: declared through that page, as {@code kind}. */
+    /** The door of a page's own slab: declared through that page, sitting as a widget's card. */
     @NonNull
-    public static GlassDoor declaredDoor(@NonNull DeclaredSlabs slabs, @NonNull String kind) {
+    public static GlassDoor declaredDoor(@NonNull DeclaredSlabs slabs) {
         return new GlassDoor() {
             @Nullable @Override
             public LivePicture wear(@NonNull PaneGlassBackdropView slab, int blurDp,
                                     @Nullable Runnable redress) {
-                return slabs.wear(kind, GlassEntry.PRIORITY_WIDGET, slab, blurDp, redress);
+                return slabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
             }
 
             @Override public void drop(@NonNull PaneGlassBackdropView slab) {
@@ -82,7 +107,8 @@ public final class HomeCardSkin {
      */
     public static boolean frameWanted(boolean attached, boolean shown,
                                       @NonNull BuiltinWidgetGlass.SystemAsks asks) {
-        return attached && shown && HomeCardDress.holdsFrame(asks);
+        return attached && shown && BuiltinWidgetGlass.holdsFrame(true, false, asks.batterySaver,
+            asks.outlineText, asks.highContrast);
     }
 
     /**
@@ -221,7 +247,7 @@ public final class HomeCardSkin {
             ground = mBody.resolution.surface;
             if (slab != null) slab.setEvenOut(glassWorn ? mBody.evenOut : null);
             if (glassWorn) fill = mBody.fill;
-            else rim = HomeCardDress.edgeRimWanted(card, ink.widgetWallpaper(mRect));
+            else rim = BuiltinWidgetGlass.edgeRimWanted(card, ink.widgetWallpaper(mRect));
         }
         boolean moved = fill != mFill || rim != mEdgeRim;
         mFill = fill;

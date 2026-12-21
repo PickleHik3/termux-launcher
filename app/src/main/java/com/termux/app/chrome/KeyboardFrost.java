@@ -10,9 +10,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.glass.GlassEntry;
+import com.termux.app.glass.GlassHandle;
 import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassService;
-import com.termux.app.window.WindowLayer;
+import com.termux.app.look.Wearer;
 
 import java.util.function.BooleanSupplier;
 
@@ -34,9 +35,6 @@ import java.util.function.BooleanSupplier;
  * </ul>
  */
 public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redress {
-
-    /** The registry's element for the keyboard's frost. */
-    public static final String ELEMENT = "keyboard-frost";
 
     /** The compositor layer under the bed: {@link DisplayKeyboardBlur}, or a stand-in in a test. */
     public interface Layer {
@@ -71,6 +69,9 @@ public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redre
     private float mDensity = 1f;
     private float mCornerPx;
     @Nullable private GlassKind mGranted;
+    /** Its place in the glass service while shown, for the bed it was shown on. */
+    @Nullable private GlassHandle mHandle;
+    @Nullable private View mJoinedHost;
 
     public KeyboardFrost(@NonNull android.app.Activity activity, @NonNull GlassService glass) {
         mGlass = glass;
@@ -105,12 +106,16 @@ public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redre
         // Android's switch is read before the grant, so the first frame is granted as it stands.
         mLayer.want();
         updatePolicy();
-        GlassKind granted = mGlass.register(new GlassEntry(ELEMENT, host, GlassKind.COMPOSITOR,
-            GlassEntry.PRIORITY_DOCK, WindowLayer.GROUND, this), this);
-        if (granted == null) {
-            // A second view for the element: the registry refuses a twin; the bed stays see-through.
-            granted = GlassKind.WALLPAPER;
+        if (mHandle != null && mJoinedHost != host) {
+            // A new bed: the old one's place goes with it.
+            mHandle.release();
+            mHandle = null;
         }
+        if (mHandle == null) {
+            mHandle = mGlass.join(host, Wearer.DOCKED_KEYBOARD.seat(), GlassKind.COMPOSITOR, this, this);
+            mJoinedHost = host;
+        }
+        GlassKind granted = mHandle.kind();
         apply(granted);
         return granted;
     }
@@ -121,7 +126,9 @@ public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redre
         mDisplay = null;
         mGranted = null;
         mLayer.release();
-        mGlass.unregister(ELEMENT);
+        if (mHandle != null) mHandle.release();
+        mHandle = null;
+        mJoinedHost = null;
     }
 
     /** The kind granted while shown; null while released. */
@@ -146,8 +153,7 @@ public final class KeyboardFrost implements GlassEntry.Frame, GlassService.Redre
     private void onAvailabilityChanged() {
         if (mHost == null) return;
         updatePolicy();
-        GlassKind granted = mGlass.granted(ELEMENT);
-        if (granted != null) apply(granted);
+        if (mHandle != null) apply(mHandle.kind());
     }
 
     /** The service's Compositor input, from Android's switch, battery saver and the layer's health. */

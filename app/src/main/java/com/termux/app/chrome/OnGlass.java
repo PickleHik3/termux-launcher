@@ -102,12 +102,12 @@ public final class OnGlass {
          *
          * <p>Not a rectangle of its own, and not a white wash. It is a colour and an alpha, so the
          * place to spend it is the base layer a glass surface already draws:
-         * {@code DockGlassRendering.createGlassSurface} fills the band with {@code baseColor} at
+         * {@code GlassLightModel.createGlassSurface} fills the band with {@code baseColor} at
          * {@code 255 x opacity}, and raising that to {@code max(userAlpha, Color.alpha(veil))} —
          * with the band's own {@code baseColor} passed to {@link #resolve} as the veil colour — is
          * this veil, drawn by the layer that is already there. In light mode that base is
          * {@code termux_surface_panel_high} (#E1E7F2), not white, so the "a near-white sheen reads
-         * as frosted plastic" constraint in {@code DockGlassRendering.lightModelColorAt} holds.</p>
+         * as frosted plastic" constraint in {@code GlassLightModel.lightModelColorAt} holds.</p>
          *
          * <p>The tonal light model over that base — accent sheen, clear middle, black foot — keeps
          * working, with one rule: a contrast ratio is a per-pixel promise, so wherever ink sits the

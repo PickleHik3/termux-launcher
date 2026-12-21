@@ -1,5 +1,5 @@
 # Launcher Material flavor for yazi
-# Rendered by Termux Launcher - do not edit manually
+# Rendered by Trmx Launcher - do not edit manually
 
 [manager]
 cwd = "{{colors.primary.default.hex}}"

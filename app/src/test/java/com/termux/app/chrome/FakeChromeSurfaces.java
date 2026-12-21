@@ -42,7 +42,7 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     boolean blurHealthy = true;
     /** Fancier Glass as the Activity would answer it; null is the default mode. */
     @Nullable GlassRefraction.Look look;
-    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, true, 1f, 12);
+    @NonNull ChromeSpec spec = new ChromeSpec(true, false, 0, true, true, false, 1f, 12);
 
     /**
      * The chrome the apply itself asks for, which is how the Activity's apply behaves: it re-cuts
@@ -84,10 +84,35 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return views.get(viewId);
     }
 
+    /** The preferences the Activity would hold; none unless a test sets them. */
+    @Nullable TermuxAppSharedPreferences preferences;
+
     @Nullable
     @Override
     public TermuxAppSharedPreferences preferences() {
-        return null;
+        return preferences;
+    }
+
+    // ---- the chrome glass (ChromeGlassHost)
+    @Nullable com.termux.app.look.TrmxLookStore trmxLooks;
+    boolean dockedForm = true;
+    /** Each chrome card dressed, as the ground strip is told it: whether it is a hole. */
+    @NonNull final java.util.Map<View, Boolean> chromeCards = new java.util.HashMap<>();
+
+    @Nullable
+    @Override
+    public com.termux.app.look.TrmxLookStore trmxLooks() {
+        return trmxLooks;
+    }
+
+    @Override
+    public boolean dockedForm() {
+        return dockedForm;
+    }
+
+    @Override
+    public void onChromeCard(@NonNull View anchor, float radiusPx, boolean chromeHole) {
+        chromeCards.put(anchor, chromeHole);
     }
 
     /** The legibility control as the preferences would answer it; Default unless a test moves it. */
@@ -263,7 +288,8 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
 
     @Nullable
     @Override
-    public Bitmap preBlur(@NonNull Bitmap sourceBitmap, int blurRadiusDp) {
+    public Bitmap bakeFrame(@NonNull Bitmap sourceBitmap, int blurRadiusDp, int vibrancy,
+                            int frameTint, boolean hardware) {
         // No renderer here: the cache's own frame bookkeeping is what these tests drive.
         return blurRadiusDp <= 0 ? sourceBitmap : sourceBitmap.copy(Bitmap.Config.ARGB_8888, false);
     }

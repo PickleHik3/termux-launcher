@@ -55,7 +55,7 @@ public class TerminalActionDispatcherTest {
             "pane.new", "pane.split", "pane.close_focused", "pane.focus_left", "pane.focus_right",
             "pane.focus_up", "pane.focus_down", "pane.rename", "pane.rename_prompt",
             "session.rename", "session.rename_at_index", "session.activate_by_index",
-            "terminal.toggle_soft_keyboard", "terminal.toggle_toolbar", "terminal.font_size_increase",
+            "terminal.toggle_soft_keyboard", "terminal.font_size_increase",
             "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
             "terminal.select_url", "terminal.share_transcript",
             "clipboard.paste", "terminal.reset",
@@ -66,7 +66,7 @@ public class TerminalActionDispatcherTest {
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
             "keyboard.cycle_layout", "keyboard.select_layout",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate",
             "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read",
             // The Trmx desktop's.
             "pane.float", "pane.pin", "pane.move_left", "pane.width_increase", "workspace.auto_tile",
@@ -108,7 +108,7 @@ public class TerminalActionDispatcherTest {
             "window.new", "window.next", "window.previous", "window.select", "window.rename",
             "pane.new", "pane.split", "pane.close_focused", "pane.focus_left", "pane.focus_up",
             "pane.rename", "pane.rename_prompt", "session.rename", "session.activate_by_index",
-            "terminal.toggle_soft_keyboard", "terminal.toggle_toolbar", "terminal.font_size_increase",
+            "terminal.toggle_soft_keyboard", "terminal.font_size_increase",
             "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
             "terminal.select_url", "terminal.share_transcript",
             "clipboard.paste", "terminal.reset",
@@ -118,7 +118,7 @@ public class TerminalActionDispatcherTest {
             "app.open_settings", "app.open_look_and_feel", "app.open_apps_bar",
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate",
             "pane.split_vertical", "session.new", "window.close"};
         for (String name : tools) {
             JSONObject result = dispatcher.execute(name, new JSONObject());
@@ -518,12 +518,10 @@ public class TerminalActionDispatcherTest {
             {"app.open_apps_bar", "openAppsBar"},
             {"app.open_app_drawer", "openAppDrawer"},
             {"app.command_palette", "showCommandPalette"},
-            {"app.page_switcher", "showPageSwitcher"},
             {"appearance.set_wallpaper", "openWallpaperPicker"},
             {"appearance.surface_editor", "openSurfaceEditor"},
             {"extrakeys.edit", "showExtraKeysRowEditor"},
             {"overview.toggle", "toggleOverview"},
-            {"terminal.toggle_toolbar", "toggleTerminalToolbar"},
             {"window.new", "createNewWindow"},
         };
         for (String[] route : routes) {

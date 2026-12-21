@@ -20,7 +20,6 @@ import com.termux.app.AzScrubRowView;
 import com.termux.app.DockEdgeGlowView;
 import com.termux.app.DockPlankController;
 import com.termux.app.DockShelfView;
-import com.termux.app.chrome.GlassRefraction;
 import com.termux.app.DockSurfaceHostLayout;
 import com.termux.R;
 import com.termux.app.SuggestionBarView;
@@ -122,8 +121,6 @@ public final class DockController {
         /** The display cutouts the content root pads, px, as last applied. */
         int cutoutInsetLeft();
         int cutoutInsetRight();
-        /** The terminal toolbar's default height, px; 0 before it is measured. */
-        float terminalToolbarDefaultHeight();
         /** The pinned slots the width rule fits where the preference is unset. */
         int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics);
         /** The Home grid's margin, dp, the dock's side insets follow. */
@@ -224,12 +221,14 @@ public final class DockController {
 
         /** The chrome's renderer; null before it is made. */
         @Nullable ChromeRenderer chrome();
-        /** The dock's effect rebuilt once, as a key lens's frame does. */
-        void rebuildBackdropGlassEffectForLens();
         /** Whether the glass effects' parameters are valid. */
         boolean glassParamsValid();
-        /** The dock's glass program; null while none is up. */
-        @Nullable GlassRefraction.Program dockGlassProgram();
+        /** Whether the dock's glass refracts now. */
+        boolean dockGlassRefracts();
+        /** Lights the dock's glass at a point in its effect's coordinates ({@code GlassEffects#touch}). */
+        void lightDockGlass(float x, float y, float intensity);
+        /** Puts the dock's touch light out ({@code GlassEffects#clearTouch}). */
+        void unlightDockGlass();
         /** Whether a key's lens holds the dock's glass now. */
         boolean keyLensActive();
         /** The glass origin's offset, so the dock host's coordinates map to the effect's. */
@@ -298,10 +297,10 @@ public final class DockController {
 
     // ------------------------------------------------------------------ The host's dress page
     //
-    // While Home's card and the Terminal's extra-keys card stand apart, the glass host is Home's
+    // While Home's card and the Terminal's card stand apart, the glass host is Home's
     // card at every rest and across every crossing: its dress reads Home's rest, worked out from
     // the rest answer (RestCards.HostLook), and nothing the page in front says. Every reader of
-    // the host's dress asks here; the extra-keys card and the rest of the dock keep asking
+    // the host's dress asks here; the rest of the dock keeps asking
     // dockFloats and shownDockSurfaceSpec.
 
     /** What the host wears at Home's rest while the cards stand apart; null otherwise. */
@@ -334,18 +333,12 @@ public final class DockController {
         return mHost;
     }
 
-    /** The slab's glass, shape and shelf rules, which the extra-keys card is dressed by too. */
-    @NonNull
-    DockSurface surface() {
-        return mSurface;
-    }
-
     /**
-     * The slab the Terminal's extra-keys card wears: the Terminal's own design (none, where its
-     * layout shows no apps row), as the dock's capsule wears it at the Terminal's rest.
+     * The slab the Terminal's own card wears: the Terminal's own design (none, where its layout
+     * shows no apps row), as the dock's capsule wears it at the Terminal's rest.
      */
     @NonNull
-    DockSurfaceSpec keysCardSlabSpec() {
+    DockSurfaceSpec terminalCardSlabSpec() {
         return mDress.terminalSlabSpec();
     }
 
@@ -395,10 +388,9 @@ public final class DockController {
         return mSurface.dockSlabSpec();
     }
 
-    /** The dock's style's own glass on its program (GlassEffects.Host). */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-    public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
-        mSurface.applyDockSurfaceGlass(program);
+    /** The dock style's own glass, soft rim and shelf (GlassEffects.Host#slabSurface). */
+    public void slabSurface(@NonNull float[] out) {
+        mSurface.slabSurface(out);
     }
 
     /** The shelf under a floating slab, shown or put away for {@code state}. */
@@ -676,7 +668,6 @@ public final class DockController {
      */
     private static final int[] DOCK_PLANK_KEY_SURFACE_IDS = {
         R.id.inapp_keyboard_container,
-        R.id.terminal_toolbar_view_pager,
     };
 
     /**
@@ -749,7 +740,7 @@ public final class DockController {
      * Whether a touch lands on one of the key surfaces the plank carries rather than on the dock.
      *
      * <p>While the in-app keyboard is up the plank target is the whole accessory surface, and that
-     * surface holds the keyboard and the extra-keys row alongside the dock. Feeding those touches
+     * surface holds the keyboard alongside the dock. Feeding those touches
      * to the springs tilted and slid the entire plane on every keystroke, so the dock swayed while
      * you typed. The physics belong to pushing the dock, not to pressing a key.</p>
      */
@@ -818,7 +809,7 @@ public final class DockController {
     @Nullable
     private float[] dockTouchLightPoint(float rawX, float rawY) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !mHost.glassParamsValid()
-            || mHost.dockGlassProgram() == null || mHost.keyLensActive() || mHost.isAppDrawerEngaged()) return null;
+            || !mHost.dockGlassRefracts() || mHost.keyLensActive() || mHost.isAppDrawerEngaged()) return null;
         SuggestionBarView bar = mHost.dockRow();
         View container = mHost.hotView(R.id.accessory_stack_container);
         View surfaceHost = mHost.hotView(R.id.accessory_surface_host);
@@ -850,23 +841,11 @@ public final class DockController {
         mDockTouchFade = new com.termux.app.chrome.DockTouchFade(mHost.context(), mHost.decorView(),
             new com.termux.app.chrome.DockTouchFade.Sink() {
                 @Override public void light(float x, float y, float intensity) {
-                    com.termux.app.chrome.GlassRefraction.Program program = mHost.dockGlassProgram();
-                    if (program == null) return;
-                    // A key's lens took the glass meanwhile: no light, and no rebuild of its effect.
-                    if (mHost.keyLensActive()) {
-                        program.clearTouch();
-                        return;
-                    }
-                    program.setTouch(x, y, com.termux.app.chrome.GlassTouchLight.RADIUS_DP
-                        * mHost.density(), intensity);
-                    mHost.rebuildBackdropGlassEffectForLens();
+                    mHost.lightDockGlass(x, y, intensity);
                 }
 
                 @Override public void clear() {
-                    com.termux.app.chrome.GlassRefraction.Program program = mHost.dockGlassProgram();
-                    if (program == null) return;
-                    program.clearTouch();
-                    if (!mHost.keyLensActive()) mHost.rebuildBackdropGlassEffectForLens();
+                    mHost.unlightDockGlass();
                 }
             }, mHost::isGlassTouchLightAllowed);
         return mDockTouchFade;
@@ -885,11 +864,10 @@ public final class DockController {
         // slab (the plank tilts it), the host otherwise.
         // Under Docked the Terminal's own host is that slab (#304).
         boolean onHost = mHost.stackRenderer().terminalHostStands();
-        boolean onCard = !onHost && mHost.stackRenderer().keysCardStands();
         View specular = mHost.findViewById(onHost ? R.id.terminal_dock_specular_fx
-            : onCard ? R.id.extra_keys_card_specular_fx : R.id.accessory_specular_fx);
+            : R.id.accessory_specular_fx);
         View glow = mHost.findViewById(onHost ? R.id.terminal_dock_edge_glow_fx
-            : onCard ? R.id.extra_keys_card_edge_glow_fx : R.id.accessory_edge_glow_fx);
+            : R.id.accessory_edge_glow_fx);
         if (mDockPlankController == null || mDockPlankSpecular != specular
             || mDockPlankGlow != glow) {
             if (mDockPlankController != null)
@@ -910,15 +888,14 @@ public final class DockController {
         int accent = mHost.resolveDockAccentColor();
         // Under Docked the Terminal's own host is that slab (#304).
         boolean onHost = mHost.stackRenderer().terminalHostStands();
-        boolean onCard = !onHost && mHost.stackRenderer().keysCardStands();
         View specular = mHost.findViewById(onHost ? R.id.terminal_dock_specular_fx
-            : onCard ? R.id.extra_keys_card_specular_fx : R.id.accessory_specular_fx);
+            : R.id.accessory_specular_fx);
         View glow = mHost.findViewById(onHost ? R.id.terminal_dock_edge_glow_fx
-            : onCard ? R.id.extra_keys_card_edge_glow_fx : R.id.accessory_edge_glow_fx);
+            : R.id.accessory_edge_glow_fx);
         View surfaceHost = mHost.findViewById(onHost ? R.id.terminal_dock_host
-            : onCard ? R.id.extra_keys_card : R.id.accessory_surface_host);
+            : R.id.accessory_surface_host);
         int surfaceHeightPx = surfaceHost != null ? surfaceHost.getHeight() : 0;
-        boolean capsuleDock = onCard ? dockFloats() : hostFloats();
+        boolean capsuleDock = hostFloats();
         dressPlankLayers(specular, glow, capsuleDock
             ? resolveDockCapsuleCornerRadiusPx(surfaceHeightPx) : 0f, accent, materialAlpha);
         // Both styles tilt now: the capsule free-floating with a press dip, the edge-to-edge bar
@@ -932,7 +909,7 @@ public final class DockController {
     /**
      * Dresses a slab's reactive layers: the specular that rides the touch point and the accent
      * rim glow, at {@code materialAlpha}, the glow cut to {@code radiusPx}. The host's layers and
-     * the extra-keys card's ({@link KeysCardDress}) are dressed here.
+     * the Terminal's own host's are dressed here.
      */
     void dressPlankLayers(@Nullable View specular, @Nullable View glow, float radiusPx, int accent,
                           float materialAlpha) {

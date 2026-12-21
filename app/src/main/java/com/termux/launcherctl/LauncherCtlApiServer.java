@@ -2238,6 +2238,8 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/dns/sync", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/motion-log", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/motion-log/clear", new SimpleRateLimiter(30, 60_000));
+        rateLimiters.put("GET:/v1/motion-log/places", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/motion-log/go", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("GET:/v1/volume", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/volume", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/toast", new SimpleRateLimiter(60, 60_000));
@@ -2597,7 +2599,7 @@ public class LauncherCtlApiServer {
             "TOKEN_FILE=\"$LAUNCHERCTL_DIR/token\"\n" +
             "ENDPOINT_FILE=\"$LAUNCHERCTL_DIR/endpoint\"\n" +
             "if [ ! -r \"$TOKEN_FILE\" ] || [ ! -r \"$ENDPOINT_FILE\" ]; then\n" +
-            "  echo \"tai: missing $TOKEN_FILE or $ENDPOINT_FILE; start Termux Launcher first\" >&2\n" +
+            "  echo \"tai: missing $TOKEN_FILE or $ENDPOINT_FILE; start Trmx Launcher first\" >&2\n" +
             "  exit 1\n" +
             "fi\n" +
             "TOKEN=$(cat \"$TOKEN_FILE\")\n" +
@@ -3327,7 +3329,7 @@ public class LauncherCtlApiServer {
             "set -eu\n" +
             "print_help() {\n" +
             "  cat <<'EOF'\n" +
-            "launcherctl - Termux Launcher shell companion\n" +
+            "launcherctl - Trmx Launcher shell companion\n" +
             "\n" +
             "Usage:\n" +
             "  launcherctl launch <app name, package, or activity>\n" +
@@ -3360,7 +3362,7 @@ public class LauncherCtlApiServer {
             "  launcherctl vibrate [-d MS] [--force]\n" +
             "  launcherctl torch on|off\n" +
             "  launcherctl battery\n" +
-            "  launcherctl motion-log dump|clear\n" +
+            "  launcherctl motion-log dump|clear|places|go PLACE\n" +
             "  launcherctl look get|set|reset ...\n" +
             "  launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE\n" +
             "  launcherctl layout get <kind> | set <kind> FILE\n" +
@@ -3614,12 +3616,15 @@ public class LauncherCtlApiServer {
             "Usage:\n" +
             "  launcherctl motion-log dump\n" +
             "  launcherctl motion-log clear\n" +
+            "  launcherctl motion-log places\n" +
+            "  launcherctl motion-log go home:N|workspace:N\n" +
             "\n" +
             "With Settings > System > Diagnostics > Motion log on, the launcher notes page\n" +
             "changes and resizes, one line each with its uptime in milliseconds. dump prints the\n" +
             "last 2,000 lines, then a --- counters --- line and the counter table (every hold and\n" +
             "guard with its count, first and last time and last detail, kept past the 2,000);\n" +
-            "clear empties both.\n" +
+            "clear empties both. places lists the Home pages and Workspaces with their panes and\n" +
+            "the one in front; go moves to one, as a test harness sets up a crossing.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    look) cat <<'EOF'\n" +
@@ -3797,7 +3802,7 @@ public class LauncherCtlApiServer {
             "ENDPOINT_FILE=\"$LAUNCHERCTL_DIR/endpoint\"\n" +
             "need_server() {\n" +
             "  if [ ! -r \"$TOKEN_FILE\" ] || [ ! -r \"$ENDPOINT_FILE\" ]; then\n" +
-            "    echo \"launcherctl: missing $TOKEN_FILE or $ENDPOINT_FILE; start Termux Launcher first\" >&2\n" +
+            "    echo \"launcherctl: missing $TOKEN_FILE or $ENDPOINT_FILE; start Trmx Launcher first\" >&2\n" +
             "    exit 1\n" +
             "  fi\n" +
             "  TOKEN=$(cat \"$TOKEN_FILE\")\n" +
@@ -4434,7 +4439,10 @@ public class LauncherCtlApiServer {
             "        esac\n" +
             "        ;;\n" +
             "      clear) api POST /v1/motion-log/clear '{}' ;;\n" +
-            "      *) echo 'usage: launcherctl motion-log dump|clear' >&2; exit 2 ;;\n" +
+            "      places) api GET /v1/motion-log/places ;;\n" +
+            "      go) [ -n \"${3:-}\" ] || { echo 'usage: launcherctl motion-log go home:N|workspace:N' >&2; exit 2; }\n" +
+            "        api POST /v1/motion-log/go \"{\\\"place\\\":\\\"$3\\\"}\" ;;\n" +
+            "      *) echo 'usage: launcherctl motion-log dump|clear|places|go PLACE' >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
             "  pagebar-glass)\n" +

@@ -25,6 +25,7 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
+import com.termux.app.launcher.model.LauncherAppEntry;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1797,6 +1798,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mEditorStage;
     }
 
+    /** The glyph {@code act} wears on the Dock, as a drawable resource; 0 for none. */
+    @androidx.annotation.DrawableRes
+    public static int toolGlyphRes(@NonNull DockAct act) {
+        return DockActionFace.icon(act);
+    }
+
     /**
      * The icon the Dock draws for {@code act}: a bar tool's glyph (Search, Navigation, the Text
      * field's keyboard...) or the icon of any other launcher action that has one; null for an act
@@ -2361,6 +2368,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.each(ControlBarView::paneIconsChanged);
     }
 
+    /**
+     * Runs {@code change}, in which Home's page changes without travelling: the pages pill's thumb
+     * lands with it.
+     */
+    public void landPagesAtOnce(@NonNull Runnable change) {
+        mView.setThumbLandsAtOnce(true);
+        try {
+            change.run();
+        } finally {
+            mView.setThumbLandsAtOnce(false);
+        }
+    }
+
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
@@ -2381,8 +2401,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
-        // Home in front: no window's title line.
-        if (frontKindChanged) placeTitleLine();
         mKeyFront = front;
         syncKeyTarget();
         // The reel's stations (the places there are, the Display place among them) change on Home too,
@@ -2396,6 +2414,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mWatch != null && (wasFull != mFull.fullScreen() || wasNavigating != mNavigatingSeen)) {
                 mWatch.onFrontChanged();
             }
+            // Home in front: no window's title line.
+            if (frontKindChanged) placeTitleLine();
             return;
         }
         // The open menu's pane left the Workspace in front (moved, closed, or another place came
@@ -2406,6 +2426,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The front changed under the typed search: it ends, the tools return with the new rows.
         if (mView.searchShown()) {
             mView.setSearchResults(null, -1);
+            mAzMatches = null;
             if (mSearchEnded != null) mSearchEnded.run();
         }
         final ControlBarRows shown = rows;
@@ -2417,6 +2438,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         if (homeChanged && rows.home) refreshPinnedApps();
         if (mWatch != null) mWatch.onFrontChanged();
+        // Home in front: no window's title line. Placed once the new rows are set, so a row about
+        // to be laid out again is read after its layout (placeTitleLine).
+        if (frontKindChanged) placeTitleLine();
     }
 
     /** Runs work once the apps' catalogue has loaded (at once, later, when it already has). */
@@ -2452,8 +2476,82 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onSearchResult(int index) {
+        // The A-Z scrub's apps stand in the pins' place: a tap opens the one tapped.
+        if (mAzMatches != null) {
+            List<LauncherAppEntry> shown = mAzMatches;
+            LauncherAppEntry tapped = index >= 0 && index < shown.size() ? shown.get(index) : null;
+            if (tapped == null) return;
+            endAzMatches();
+            if (mAzMatchTap != null) mAzMatchTap.accept(tapped);
+            return;
+        }
         if (mSearchResultTap != null) mSearchResultTap.accept(index);
     }
+
+    /** The A-Z scrub's apps standing in the pins' place, in slot order; null while they are not. */
+    @Nullable private List<LauncherAppEntry> mAzMatches;
+    /** Opens an app tapped among {@link #mAzMatches}; set by the activity. */
+    @Nullable private java.util.function.Consumer<LauncherAppEntry> mAzMatchTap;
+
+    /**
+     * The Dock's Pinned apps row lent to the A-Z scrub when the letters ride it: the Dock in front
+     * shows both the A-Z and the App deck. Null when the letters stand alone (on a side of Home, or
+     * a Dock without Pinned apps), which fan their own strip.
+     *
+     * @param icons the art each app's tile wears in the deck
+     * @param tap   opens an app tapped while the letter's apps stand in the row
+     */
+    @Nullable
+    public com.termux.app.launcher.az.AzPinnedRow azPinnedRow(
+            @NonNull java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> icons,
+            @NonNull java.util.function.Consumer<LauncherAppEntry> tap) {
+        if (!mView.deckShown() || !mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ)) return null;
+        mAzTiles = icons;
+        mAzMatchTap = tap;
+        return mAzPinnedRow;
+    }
+
+    /** The art each of the A-Z scrub's apps wears in the deck; set with {@link #azPinnedRow}. */
+    @Nullable private java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> mAzTiles;
+
+    /** Puts the pins back if the A-Z scrub's apps stand in their place; matches of the terminal's search stay. */
+    private void endAzMatches() {
+        if (mAzMatches == null) return;
+        mAzMatches = null;
+        mView.setSearchResults(null, -1);
+    }
+
+    /** One for the bar, so a second scrub over the first one's apps replaces them without the pins between. */
+    @NonNull private final com.termux.app.launcher.az.AzPinnedRow mAzPinnedRow =
+        new com.termux.app.launcher.az.AzPinnedRow() {
+            @Override public boolean boundsOnScreen(@NonNull android.graphics.RectF out) {
+                return mView.deckBoundsOnScreen(out);
+            }
+
+            @Override public int capacity() {
+                return mView.searchCapacity();
+            }
+
+            @Override public void show(@NonNull List<LauncherAppEntry> apps) {
+                java.util.function.Function<LauncherAppEntry, ControlBarView.PinnedApp> icons = mAzTiles;
+                if (apps.isEmpty() || icons == null) {
+                    endAzMatches();
+                    return;
+                }
+                List<ControlBarView.PinnedApp> tiles = new ArrayList<>(apps.size());
+                for (LauncherAppEntry entry : apps) tiles.add(icons.apply(entry));
+                int shown = mView.setSearchResults(tiles, -1);
+                mAzMatches = shown > 0 ? new ArrayList<>(apps.subList(0, Math.min(shown, apps.size()))) : null;
+            }
+
+            @Override public int slotAt(float screenX, float screenY, @NonNull android.graphics.RectF iconOut) {
+                return mAzMatches == null ? -1 : mView.deckSlotAt(screenX, screenY, iconOut);
+            }
+
+            @Override public boolean holdsApps() {
+                return mAzMatches != null;
+            }
+        };
 
     /** Whether the bar in front has an apps area to show the terminal's app search matches in. */
     public boolean canShowSearchResults() {
@@ -2470,6 +2568,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * the pins back where the user was. Returns how many matches are drawn.
      */
     public int showSearchResults(@Nullable List<ControlBarView.PinnedApp> results, int focus) {
+        // The terminal's search takes the apps area: the A-Z scrub's apps, if standing, give way.
+        mAzMatches = null;
         if (results == null || results.isEmpty()) {
             mView.setSearchResults(null, -1);
             return 0;
@@ -2483,6 +2583,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 app.packageName, app.entry, null, false));
         }
         return mView.setSearchResults(own, focus);
+    }
+
+    /**
+     * The app or folder keyed {@code key} (a catalogue entry's stable id, or {@code folder:} and
+     * its id) is about to be pinned from elsewhere: when the pins next come with it, it grows into
+     * its place on the App deck as the others make room.
+     */
+    public void expectPinArrival(@NonNull String key) {
+        mView.expectArrival(key);
+        if (mTopBar != null) mTopBar.expectArrival(key);
     }
 
     /** Home's pinned apps or their icons changed. */
@@ -3037,6 +3147,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mDockLineToldNone;
     @NonNull private final int[] mTitleLineLayerAt = new int[2];
     private boolean mTitleLineSizePosted;
+    /** A read of the row waits for its layout; {@link #mTitleLineAfterLayout} while it runs. */
+    private boolean mTitleLinePosted;
+    private boolean mTitleLineAfterLayout;
     /** How much of the screen the line's windows cover where the row stands now: the line shows as much. */
     private float mTitleLineShare = 1f;
 
@@ -3099,6 +3212,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float density = layer.getResources().getDisplayMetrics().density;
         TitleLine.Place place;
         if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
+            if (bar.isLayoutRequested() && bar.isAttachedToWindow() && !mTitleLineAfterLayout) {
+                // The row is about to be laid out again (another front's rows): where it stands
+                // now is the old front's. Read it once the layout is done, or the old row's band
+                // is told and every bare shell is resized there and back.
+                if (!mTitleLinePosted) {
+                    mTitleLinePosted = true;
+                    bar.post(() -> {
+                        mTitleLinePosted = false;
+                        mTitleLineAfterLayout = true;
+                        try {
+                            placeTitleLine();
+                        } finally {
+                            mTitleLineAfterLayout = false;
+                        }
+                    });
+                }
+                return;
+            }
             place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
                 Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
         } else {
@@ -3141,6 +3272,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
             place.bottom + mTitleLineLayerAt[1]);
         if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
+        // Home's own row is not where a Workspace's line stands: the band told last stays the
+        // Workspaces', so the one their row gives on the way back is told whenever it differs.
+        if (mDockKind == DockLayoutKind.HOME && mTitleLineBand != null) return;
         mTitleLineBand = band;
         mTitleLineCorner = place.cornerPx;
         TitleLineListener listener = mTitleLineListener;
@@ -3249,6 +3383,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Apps a page of Home's deck holds (#501): 0 is as many as fit, and never more than fit. */
     public void setAppsPerPage(int apps) {
         mView.setAppsPerPage(apps);
+    }
+
+    /**
+     * The Pinned apps' Icon size in percent of the deck's own icon, and their Spacing in dp
+     * ({@link AppDeckLayout#GAP_AUTO}: spread evenly).
+     */
+    public void setAppIconLook(int sizePercent, int gapDp) {
+        mFeed.appIconLook.set(new DockFeed.AppIconLook(sizePercent / 100f, gapDp));
+    }
+
+    /** Rows of apps: a taller Apps item shows a row of apps a line, or one row of bigger icons. */
+    public void setAppRows(boolean rows) {
+        mView.setAppRows(rows);
     }
 
     /** Swipe on the Dock to move: a swipe on the Dock steps between places ({@link #setSwipeFollows} sets which way). */
@@ -3400,6 +3547,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The most apps a page of Home's deck holds on this screen; 0 before the deck was placed. */
     public int appsPerPageCapacity() {
         return mView.appsPerPageCapacity();
+    }
+
+    /** The largest Icon size, in percent, the deck's rows hold on this screen; 100 before it was placed. */
+    public int largestAppIconSize() {
+        // The least of the decks shown: the Dock's, and the top spot's when the pins stand there.
+        float largest = Float.MAX_VALUE;
+        if (mView.deckShown()) largest = mView.largestAppIconScale();
+        if (mTopBar != null && mTopBar.deckShown()) largest = Math.min(largest, mTopBar.largestAppIconScale());
+        if (largest == Float.MAX_VALUE) largest = mView.largestAppIconScale();
+        return (int) Math.floor(largest * 100f + 1e-3f);
     }
 
     /** {@code bar.reading} or {@code bar.reading_kind} changed: the slot is read again. */

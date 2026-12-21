@@ -32,7 +32,7 @@ public class HomeFloatGlassTest {
         store.pick(TrmxLooks.FROSTED, true);
         store.setOwn(TrmxSurface.WINDOWS, TrmxProperty.BLUR, 20);
         store.setOwn(TrmxSurface.WINDOWS, TrmxProperty.OPACITY, 40);
-        TrmxGlass.Worn windows = TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
+        TrmxGlass.Worn windows = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         assertEquals(windows.blurDp, HomeFloatGlass.blurDp(windows, 5));
         assertEquals(TrmxBlurStops.grainPercent(windows.blurDp), HomeFloatGlass.grainPercent(windows, 99));
         assertEquals(Math.round(40 * 255f / 100f), HomeFloatGlass.tintAlpha(windows));
@@ -42,7 +42,7 @@ public class HomeFloatGlassTest {
     public void underTrmxAFloatWearsGlassEvenAtBlurZeroAndSolid() {
         store.pick(TrmxLooks.SOLID, true);
         store.setOwn(TrmxSurface.WINDOWS, TrmxProperty.BLUR, 0);
-        TrmxGlass.Worn windows = TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
+        TrmxGlass.Worn windows = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         assertEquals(0, HomeFloatGlass.blurDp(windows, 18));
         // The terminal's own gate is off (no blur, no grain); Trmx still dresses the slab.
         assertTrue(HomeFloatGlass.wearsGlass(false, true, true));

@@ -728,10 +728,10 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         PageKind kind = mWall.kindOf(pageId);
         if (kind == null) return false;
         mTerminalPending = false;
-        if (kind == PageKind.HOME && mWall.currentPage() == PageKind.HOME
-            && !mWall.isMoving() && sameRun(mWall.currentPageId(), pageId)) {
+        if (turnsInRun(pageId)) {
             boolean changed = pageId != mWall.currentPageId();
-            bindHome(pageId);
+            // The frame turns as a swipe turns it, the wallpaper panning with the page.
+            bindHome(pageId, animate);
             mWall.follow(pageId);
             // A page change inside the run lands as a slide does: the front is recorded and the
             // host's settle refreshes what follows the current page (the glyph row).
@@ -761,12 +761,18 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * frame still shows it (W5: never one run's page while bound to another).
      */
     private void bindHome(int pageId) {
+        bindHome(pageId, false);
+    }
+
+    /** @param slide the frame turns to the page with a swipe's slide rather than at once */
+    private void bindHome(int pageId, boolean slide) {
         if (mWall.kindOf(pageId) != PageKind.HOME) return;
         mWall.takePicture(PageKind.HOME, pageId);
         bindRunOf(pageId);
         int index = homeIndexOf(pageId);
         if (index >= 0 && innerIndex(PageKind.HOME) != index) {
-            showInner(PageKind.HOME, index);
+            if (slide) mHome.turn(index);
+            else showInner(PageKind.HOME, index);
         }
         mWall.bind(PageKind.HOME, pageId);
     }
@@ -788,6 +794,15 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         // Every Home page in one run: the default order's run.
         if (first == 0 && last == homeCount() - 1) bindRun(0, -1);
         else bindRun(first, last);
+    }
+
+    /**
+     * Whether Home page {@code pageId} is reached by the Home frame turning inside the run the
+     * wall rests on, the wall itself standing still.
+     */
+    private boolean turnsInRun(int pageId) {
+        return mWall.kindOf(pageId) == PageKind.HOME && mWall.currentPage() == PageKind.HOME
+            && !mWall.isMoving() && sameRun(mWall.currentPageId(), pageId);
     }
 
     /** Whether two Home pages stand in one run of Home cells. */
@@ -945,7 +960,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * the frame leaves keeps its picture ({@link #bindHome} takes it).
      */
     private boolean goToHomeBound(int id, boolean animate) {
-        if (mWall.currentPageId() != id) {
+        // A page of the run in front is turned to by goToPage, the frame's own slide.
+        if (mWall.currentPageId() != id && !(animate && turnsInRun(id))) {
             mTerminalPending = false;
             bindHome(id);
         }

@@ -16,14 +16,14 @@ public class AccessoryStackLayoutPolicyTest {
 
     @Test
     public void combinedHeight_sumsAllVisibleSegments() {
-        int combined = AccessoryStackLayoutPolicy.computeCombinedHeight(120, 42, 20, 6);
-        assertEquals(188, combined);
+        int combined = AccessoryStackLayoutPolicy.computeCombinedHeight(120, 42, 6);
+        assertEquals(168, combined);
     }
 
     @Test
     public void combinedHeight_clampsNegativeValues() {
-        int combined = AccessoryStackLayoutPolicy.computeCombinedHeight(120, -5, 20, -2);
-        assertEquals(140, combined);
+        int combined = AccessoryStackLayoutPolicy.computeCombinedHeight(120, -5, -2);
+        assertEquals(120, combined);
     }
 
     @Test
@@ -34,36 +34,31 @@ public class AccessoryStackLayoutPolicyTest {
             0,       // none
             66,      // apps + strip
             20,      // A-Z
-            86,      // apps + strip + A-Z
-            40,      // extra keys
-            106,     // apps + strip + extra keys
-            60,      // A-Z + extra keys
-            126      // all three
+            86       // apps + strip + A-Z
         };
-        for (int mask = 0; mask < 8; mask++) {
+        for (int mask = 0; mask < 4; mask++) {
             assertEquals("mask=" + mask, expected[mask],
                 AccessoryStackLayoutPolicy.computeCombinedHeight(
                     (mask & 1) != 0,
                     (mask & 2) != 0,
-                    (mask & 4) != 0,
-                    60, 20, 40, 6));
+                    60, 20, 6));
         }
     }
 
     /**
      * The dock with the letters minimised, off or on another edge: the apps row's host is still
-     * its icons and the strip its ticks stand in, so the dock is exactly that over the keys. It
-     * used to come out one strip short, which left the rows off-centre in the glass.
+     * its icons and the strip its ticks stand in, so the dock is exactly that. It used to come
+     * out one strip short, which left the rows off-centre in the glass.
      */
     @Test
     public void theDockWithoutTheLettersStillCountsTheAppsRowsStrip() {
         int strip = 27;
         int combined = AccessoryStackLayoutPolicy.computeCombinedHeight(
-            true, false, true, 150, 0, 112, strip);
-        assertEquals(150 + strip + 112, combined);
+            true, false, 150, 0, strip);
+        assertEquals(150 + strip, combined);
         // And a dock with no apps row has no strip to count.
-        assertEquals(112, AccessoryStackLayoutPolicy.computeCombinedHeight(
-            false, false, true, 150, 0, 112, strip));
+        assertEquals(0, AccessoryStackLayoutPolicy.computeCombinedHeight(
+            false, false, 150, 0, strip));
     }
 
     @Test
@@ -135,7 +130,7 @@ public class AccessoryStackLayoutPolicyTest {
     }
 
     /**
-     * The Alphabets bar standing alone: no apps row above it, no extra keys below it. The stack is
+     * The Alphabets bar standing alone: no apps row above it, nothing below it. The stack is
      * the letter band with its crown and chin and nothing else — no inter-row gap is paid for a row that is
      * not there — so the glass drawn over that height ends flush on the chin the letters sit in.
      */
@@ -144,11 +139,7 @@ public class AccessoryStackLayoutPolicyTest {
         int alone = AccessoryStackLayoutPolicy.computeAzRowHeightPx(true, false, false, 3f);
         assertEquals(105, alone);
         assertEquals(alone, AccessoryStackLayoutPolicy.computeCombinedHeight(
-            false, true, false, 300, alone, 112, 9));
-        // With the extra keys back the letters drop the chin and the two rows are the whole stack.
-        int banded = AccessoryStackLayoutPolicy.computeAzRowHeightPx(true, false, true, 3f);
-        assertEquals(banded + 112, AccessoryStackLayoutPolicy.computeCombinedHeight(
-            false, true, true, 300, banded, 112, 9));
+            false, true, 300, alone, 9));
     }
 
     // ---------------------------------------------------------------- crown and chin, in order
@@ -163,52 +154,45 @@ public class AccessoryStackLayoutPolicyTest {
         // Updated for P9: dockRows became plankBands, and the status bar is only left out of it
         // when it is the band touching the canvas — the last of the stack, where it wears a sheet
         // of its own. That is the shipped bottom arrangement.
-        List<Element> shipped =
-            stack(Element.EXTRA_KEYS, Element.AZ, Element.APPS, Element.STATUS);
+        List<Element> shipped = stack(Element.AZ, Element.APPS, Element.STATUS);
         assertTrue(AccessoryStackLayoutPolicy.statusKeepsOwnGlass(shipped));
-        assertEquals(stack(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        assertEquals(stack(Element.AZ, Element.APPS),
             AccessoryStackLayoutPolicy.plankBands(shipped));
     }
 
     @Test
     public void aStatusBarOrderedBetweenTheRowsIsABandOfThePlank() {
-        // The developer's order, outermost first: letters on the rim, then the status bar, the
-        // keys and the apps row. The bar is not last, so it stands on the dock's sheet.
-        List<Element> between =
-            stack(Element.AZ, Element.STATUS, Element.EXTRA_KEYS, Element.APPS);
+        // Outermost first: letters on the rim, then the status bar and the apps row. The bar is
+        // not last, so it stands on the dock's sheet.
+        List<Element> between = stack(Element.AZ, Element.STATUS, Element.APPS);
         assertFalse(AccessoryStackLayoutPolicy.statusKeepsOwnGlass(between));
         assertEquals(between, AccessoryStackLayoutPolicy.plankBands(between));
     }
 
     @Test
     public void aStatusBarOnAnotherEdgeIsNotInTheBottomStackAtAll() {
-        List<Element> bottom = stack(Element.EXTRA_KEYS, Element.AZ, Element.APPS);
+        List<Element> bottom = stack(Element.AZ, Element.APPS);
         assertFalse(AccessoryStackLayoutPolicy.statusKeepsOwnGlass(bottom));
         assertEquals(bottom, AccessoryStackLayoutPolicy.plankBands(bottom));
     }
 
     @Test
-    public void theShippedOrderPutsARowOverAndUnderTheLetters() {
-        List<Element> shipped = stack(Element.EXTRA_KEYS, Element.AZ, Element.APPS, Element.STATUS);
+    public void theShippedOrderPutsTheAppsRowOverTheLetters() {
+        List<Element> shipped = stack(Element.AZ, Element.APPS, Element.STATUS);
         assertTrue(AccessoryStackLayoutPolicy.rowOverAz(shipped));
-        assertTrue(AccessoryStackLayoutPolicy.rowUnderAz(shipped));
-        // Which is the shipped A-Z row: the 19dp band, no crown and no chin.
-        assertEquals(57, AccessoryStackLayoutPolicy.computeAzRowHeightPx(true,
-            AccessoryStackLayoutPolicy.rowOverAz(shipped),
-            AccessoryStackLayoutPolicy.rowUnderAz(shipped), 3f));
+        assertFalse(AccessoryStackLayoutPolicy.rowUnderAz(shipped));
     }
 
     @Test
     public void aReorderedStackMovesTheCrownAndTheChinWithTheLetters() {
-        // The letters innermost, with the apps row and the keys under them: a crown, no chin.
-        List<Element> onTop = stack(Element.APPS, Element.EXTRA_KEYS, Element.AZ);
+        // The letters innermost, with the apps row under them: a crown, no chin.
+        List<Element> onTop = stack(Element.APPS, Element.AZ);
         assertFalse(AccessoryStackLayoutPolicy.rowOverAz(onTop));
         assertTrue(AccessoryStackLayoutPolicy.rowUnderAz(onTop));
 
-        // The letters on the rim, under both: a chin, no crown. A status bar touching the canvas
-        // does not count — it wears a sheet of its own rather than standing on the dock's.
-        List<Element> onTheRim = stack(Element.AZ, Element.EXTRA_KEYS, Element.APPS,
-            Element.STATUS);
+        // The letters on the rim, under the apps row: a chin, no crown. A status bar touching the
+        // canvas does not count — it wears a sheet of its own rather than standing on the dock's.
+        List<Element> onTheRim = stack(Element.AZ, Element.APPS, Element.STATUS);
         assertTrue(AccessoryStackLayoutPolicy.rowOverAz(onTheRim));
         assertFalse(AccessoryStackLayoutPolicy.rowUnderAz(onTheRim));
 
@@ -228,13 +212,8 @@ public class AccessoryStackLayoutPolicyTest {
 
     @Test
     public void lettersOffTheBottomEdgeAskForNeither() {
-        List<Element> noLetters = stack(Element.EXTRA_KEYS, Element.APPS);
+        List<Element> noLetters = stack(Element.APPS, Element.STATUS);
         assertFalse(AccessoryStackLayoutPolicy.rowOverAz(noLetters));
         assertFalse(AccessoryStackLayoutPolicy.rowUnderAz(noLetters));
-    }
-
-    @Test
-    public void terminalToolbarHeight_scalesWithRowsAndScale() {
-        assertEquals(228, AccessoryStackLayoutPolicy.computeTerminalToolbarHeightPx(38, 2, 3f));
     }
 }

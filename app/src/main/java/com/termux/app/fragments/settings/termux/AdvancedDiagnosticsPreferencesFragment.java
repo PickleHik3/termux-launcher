@@ -159,7 +159,7 @@ public final class AdvancedDiagnosticsPreferencesFragment extends MaterialPrefer
         click("privileged_backend_smoke_test", preference -> { runBackendTest(context); return true; });
         click("copy_diagnostics", preference -> {
             ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Termux Launcher diagnostics", buildDiagnostics(context)));
+            if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Trmx Launcher diagnostics", buildDiagnostics(context)));
             AppNotice.show(context, R.string.settings_diagnostics_copied, false);
             return true;
         });
@@ -218,7 +218,7 @@ public final class AdvancedDiagnosticsPreferencesFragment extends MaterialPrefer
     }
 
     private String buildDiagnostics(Context context) {
-        return "## Termux Launcher diagnostics\n\n" + TermuxUtils.getAppInfoMarkdownString(context,
+        return "## Trmx Launcher diagnostics\n\n" + TermuxUtils.getAppInfoMarkdownString(context,
             TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES) + "\n\n" + AndroidUtils.getDeviceInfoMarkdownString(context, true)
             + "\n\nPrivileged backend: " + PrivilegedBackendManager.getInstance().getStatusDescription();
     }

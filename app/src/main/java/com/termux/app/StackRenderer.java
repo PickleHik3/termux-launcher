@@ -100,8 +100,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         com.termux.app.dock.SideRowViews.id(Element.APPS,
             com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
         com.termux.app.dock.SideRowViews.id(Element.AZ,
-            com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
-        com.termux.app.dock.SideRowViews.id(Element.EXTRA_KEYS,
             com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST)};
 
     /** Where the plank's slab goes. */
@@ -165,9 +163,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
     private final DockPlankController.Slab mSlab = new DockPlankController.Slab();
     private int mPlankTarget = PLANK_NONE;
 
-    /** The extra-keys card's pose as last drawn: a move of it alone re-aims its glass. */
-    private float mDrawnKeysCardTx = Float.NaN;
-    private float mDrawnKeysCardTy = Float.NaN;
     /**
      * The Terminal's own host and whether it is the slab, looked up once per {@link #apply}
      * ({@link #terminalHostStands}) for every write of that frame.
@@ -176,13 +171,11 @@ public final class StackRenderer implements DockPlankController.SlabSink {
     private boolean mFrameTerminalHostStands;
     private static final int HOST_VIEW = RestCards.StackView.HOST.ordinal();
     private static final int TERMINAL_HOST_VIEW = RestCards.StackView.TERMINAL_HOST.ordinal();
-    private static final int KEYS_CARD_VIEW = RestCards.StackView.KEYS_CARD.ordinal();
 
     /**
      * A card view's own slot, after the scene's ({@link StackScene#V_COUNT}), by its
-     * {@link RestCards.StackView} ordinal: the Terminal's extra-keys card and its own host (#304).
+     * {@link RestCards.StackView} ordinal: the Terminal's own host (#304).
      */
-    private static final int SLOT_KEYS_CARD = StackScene.V_COUNT + KEYS_CARD_VIEW;
     private static final int SLOT_TERMINAL_HOST = StackScene.V_COUNT + TERMINAL_HOST_VIEW;
     private static final int FOOT_VIEW = RestCards.StackView.FOOT.ordinal();
     private static final int SLOT_FOOT = StackScene.V_COUNT + FOOT_VIEW;
@@ -344,7 +337,7 @@ public final class StackRenderer implements DockPlankController.SlabSink {
     }
 
     /**
-     * Whether Home's card and the Terminal's extra-keys card stand apart (SideCards), and how far
+     * Whether Home's card and the Terminal's card stand apart (SideCards), and how far
      * below the container's layout Home's side is drawn then ({@code SideCards#homeSideDropPx}).
      * Written by the pass at rest only. While apart the glass host is Home's card alone: it takes
      * no shift, slides with Home's lane, and stands the drop lower with Home's other layers and
@@ -680,7 +673,6 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             // The dock's and the keyboard's glass sample the wallpaper through this translation;
             // a transform alone redraws nothing, so they are re-aimed here.
             invalidateIfShown(R.id.accessory_blur_backdrop);
-            invalidateIfShown(R.id.extra_keys_card_blur_backdrop);
             invalidateIfShown(R.id.terminal_dock_blur_backdrop);
             invalidateIfShown(R.id.dock_foot_blur_backdrop);
             invalidateIfDressed(R.id.inapp_keyboard_view_host);
@@ -690,7 +682,7 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         // The host carries the card the scene poses on it: Home's, sliding with Home and standing
         // where Home's side stands, or one both ends draw alike, which keeps its rest. The plank
         // tilts the card the scene names (the Terminal's own while it stands).
-        final boolean keysTilt = mFrameTerminalHostStands || keysCardStands();
+        final boolean terminalTilt = mFrameTerminalHostStands;
         final float hostTx = mFrame.cardTx[HOST_VIEW];
         for (int i = 0; i < StackGeometry.LAYER_COUNT; i++) {
             int v = StackScene.V_LAYER0 + i;
@@ -705,7 +697,7 @@ public final class StackRenderer implements DockPlankController.SlabSink {
                 : mCoverSharedDropPx;
             if (host) cover = mFrame.cardCoverPx[HOST_VIEW];
             else if (!HomeKeyboardCover.coversLayer(i)) cover = 0f;
-            float layerTy = host ? mFrame.cardTy[HOST_VIEW] + (keysTilt ? 0f : plankTy(PLANK_HOST))
+            float layerTy = host ? mFrame.cardTy[HOST_VIEW] + (terminalTilt ? 0f : plankTy(PLANK_HOST))
                 : mFrame.ty[v] + drop + cover;
             layersMoved |= writeTy(v, layer, layerTy);
             if (cover > 0f && !Float.isNaN(mCoverKeyboardTopPx)) {
@@ -716,29 +708,14 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             }
             if (host) {
                 float txWas = layer.getTranslationX();
-                writePlank(v, layer, keysTilt ? PLANK_NONE : PLANK_HOST, hostTx);
+                writePlank(v, layer, terminalTilt ? PLANK_NONE : PLANK_HOST, hostTx);
                 if (layer.getTranslationX() != txWas) {
                     layersMoved = true;
                 }
             }
             layersMoved |= writeClip(v, layer);
         }
-        View keysCard = mViews.view(R.id.extra_keys_card);
-        if (keysCard != null) {
-            // The card rides its lane; its glass samples where the scene draws it, so a move of
-            // the card alone re-aims it.
-            boolean keysStands = keysCardStands();
-            boolean moved = writeTy(SLOT_KEYS_CARD, keysCard, keysStands ? plankTy(PLANK_HOST) : 0f);
-            writePlank(SLOT_KEYS_CARD, keysCard, keysStands ? PLANK_HOST : PLANK_NONE, 0f);
-            float tx = mFrame.cardTx[KEYS_CARD_VIEW];
-            float ty = mFrame.cardTy[KEYS_CARD_VIEW];
-            if (moved || tx != mDrawnKeysCardTx || ty != mDrawnKeysCardTy) {
-                mDrawnKeysCardTx = tx;
-                mDrawnKeysCardTy = ty;
-                invalidateIfShown(R.id.extra_keys_card_blur_backdrop);
-            }
-        }
-        writeTerminalHost(keysTilt);
+        writeTerminalHost(terminalTilt);
         writeFoot();
         writeAzEdges();
         // The dock's glass samples the wallpaper where it is drawn; a transform redraws nothing.
@@ -925,8 +902,7 @@ public final class StackRenderer implements DockPlankController.SlabSink {
 
     /**
      * The Terminal's Docked host (#304) as the scene poses the Terminal's card: the rows' layer's
-     * translation, the Terminal side's slide and its lift, as the extra-keys row host draws them,
-     * so the host travels with the Terminal's rows; the plank tilts it while it stands. Its glass
+     * translation, the Terminal side's slide and its lift, so the host travels with the Terminal's rows; the plank tilts it while it stands. Its glass
      * samples where the scene draws it ({@link #cardDrawnX}).
      */
     private void writeTerminalHost(boolean tilts) {
@@ -1003,9 +979,9 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         return mFrame.ty[StackScene.V_UNDER] - mColumnLiftPx;
     }
 
-    /** Whether the Terminal's own card (the extra-keys card or its host) is the dock's slab now. */
+    /** Whether the Terminal's own card (its host) is the dock's slab now. */
     public boolean terminalCardStands() {
-        return keysCardStands() || terminalHostStands();
+        return terminalHostStands();
     }
 
     /**
@@ -1023,21 +999,10 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             && host.getVisibility() == View.VISIBLE;
     }
 
-    /**
-     * Whether the Terminal's extra-keys card is the dock's slab now: the scene names it and it is
-     * not gone. The plank's tilt, its specular and its rim glow follow it.
-     */
-    public boolean keysCardStands() {
-        if (mFrame.slabView != KEYS_CARD_VIEW) return false;
-        View card = mViews.view(R.id.extra_keys_card);
-        return card != null && card.getVisibility() != View.GONE;
-    }
-
     @Nullable
     private View plankView(int target) {
         if (target == PLANK_HOST && terminalHostStands())
             return mViews.view(R.id.terminal_dock_host);
-        if (target == PLANK_HOST && keysCardStands()) return mViews.view(R.id.extra_keys_card);
         return target == PLANK_HOST ? mViews.view(R.id.accessory_surface_host)
             : target == PLANK_CONTAINER ? mViews.view(R.id.accessory_stack_container) : null;
     }

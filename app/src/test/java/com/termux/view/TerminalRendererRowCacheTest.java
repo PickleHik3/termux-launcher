@@ -142,6 +142,31 @@ public class TerminalRendererRowCacheTest {
     }
 
     /**
+     * A pane out of sight is handed another place's backdrop and then its own again before it
+     * next draws (a crossing to Home and back): its rows are still the ones it drew, so none is
+     * recorded again. A backdrop that did move re-records them all.
+     */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.Q)
+    public void aBackdropThatComesBackBeforeTheNextFrameRecordsNoRowAgain() {
+        enter("hello\r\nworld\r\n");
+        mRenderer.setContrastBackdrop(0xFF202020);
+        renderThroughNodes();
+        renderThroughNodes();
+        assertEquals("at rest no row is recorded", 0, mRenderer.rowsRecordedLastFrame());
+
+        mRenderer.setContrastBackdrop(0xFFE8E8E8);
+        mRenderer.setContrastBackdrop(0xFF202020);
+        renderThroughNodes();
+        assertEquals("back on the backdrop it drew on, no row is recorded", 0,
+            mRenderer.rowsRecordedLastFrame());
+
+        mRenderer.setContrastBackdrop(0xFFE8E8E8);
+        renderThroughNodes();
+        assertEquals("a backdrop that moved records every row", ROWS, mRenderer.rowsRecordedLastFrame());
+    }
+
+    /**
      * The whole point of the third row node: an animation's row keeps its glyph recording, and it
      * keeps its image recording too on every frame the image did not actually move. Before the
      * image generation existed this row was re-recorded on every frame the display drew, which on

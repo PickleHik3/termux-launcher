@@ -1489,13 +1489,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 "", animate, this::closeSubcard);
             return;
         }
-        if (mSubcardRow == Row.AZ_SHOW || mSubcardRow == Row.EXTRA_KEYS_EDITOR) {
-            boolean az = mSubcardRow == Row.AZ_SHOW;
-            sheet.showSubcard(parent,
-                az ? R.string.editor_dock_bar_az : R.string.editor_dock_bar_extra_keys,
-                az ? com.termux.app.surfaces.cards.DockCard.azRows()
-                    : com.termux.app.surfaces.cards.DockCard.extraKeysRows(),
-                "", animate, this::closeSubcard);
+        if (mSubcardRow == Row.AZ_SHOW) {
+            sheet.showSubcard(parent, R.string.editor_dock_bar_az,
+                com.termux.app.surfaces.cards.DockCard.azRows(), "", animate, this::closeSubcard);
             return;
         }
         sheet.showSubcard(parent, R.string.appearance_row_pane_borders,
@@ -2916,8 +2912,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case FOLDERS:
                     return indexOf(FOLDER_DENSITIES, AppearanceSettingsStore.getString(context,
                         HomeSettings.KEY_FOLDER_DENSITY, null), 1);
-                case PAGE_TRANSITION:
-                    return com.termux.app.launcher.home.HomeSettings.pageTransition(context).ordinal();
                 case NUMERALS:
                     return indexOf(NUMERALS, AppearanceSettingsStore.getString(context,
                         "app_launcher_builtin_widget_style", null), 0);
@@ -2950,7 +2944,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case FULL_SCREEN:
                     return AppearanceSettingsStore.getBoolean(context,
                         AppearanceSettingsStore.KEY_FULLSCREEN, false) ? 1 : 0;
-                case MINIMAL: return mHost.isMinimalMode() ? 1 : 0;
                 case SHINE: return Control.SHINE.clamp(prefs.getGlassShine());
                 default: return cardRowValue(row);
             }
@@ -3139,11 +3132,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case FOLDERS:
                     return strings(R.string.appearance_folders_compact,
                         R.string.appearance_folders_default, R.string.appearance_folders_roomy);
-                case PAGE_TRANSITION:
-                    return strings(R.string.settings_home_page_transition_slide,
-                        R.string.settings_home_page_transition_depth,
-                        R.string.settings_home_page_transition_fade,
-                        R.string.settings_home_page_transition_stack);
                 case NUMERALS:
                     return strings(R.string.appearance_numerals_sans, R.string.appearance_numerals_mono);
                 case FORM:
@@ -3256,7 +3244,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // Every link is one list row (overhaul §4); Font and Camera cutout are drawn by
             // their cards, which own what the tap opens.
             if (row.kind == EditorRows.Kind.LINK && row != Row.LINK_FONT
-                    && row != Row.CAMERA_CUTOUT && row != Row.EXTRA_KEYS_EDITOR
+                    && row != Row.CAMERA_CUTOUT
                     && !linkChip(card, row))
                 return linkRow(row).root;
             if (card == EditorCard.DOCK) {
@@ -3281,7 +3269,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             if (row == Row.ICON_PACK_PAGE)
                 return;
             if (row.kind == EditorRows.Kind.LINK && row != Row.LINK_FONT
-                    && row != Row.CAMERA_CUTOUT && row != Row.EXTRA_KEYS_EDITOR
+                    && row != Row.CAMERA_CUTOUT
                     && !linkChip(card, row))
                 return;
             if (row == Row.TINT_HUE) {
@@ -3591,13 +3579,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case FOLDERS:
                 writeHomeString(HomeSettings.KEY_FOLDER_DENSITY, FOLDER_DENSITIES[clamp(value, 0, 2)]);
                 break;
-            case PAGE_TRANSITION: {
-                com.termux.app.launcher.home.HomePageTransition[] effects =
-                    com.termux.app.launcher.home.HomePageTransition.values();
-                writeHomeString(HomeSettings.KEY_PAGE_TRANSITION,
-                    effects[clamp(value, 0, effects.length - 1)].value);
-                break;
-            }
             case NUMERALS:
                 AppearanceSettingsStore.putString(context, "app_launcher_builtin_widget_style",
                     NUMERALS[clamp(value, 0, 1)]);
@@ -3650,10 +3631,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 AppearanceSettingsStore.putBoolean(context, AppearanceSettingsStore.KEY_FULLSCREEN,
                     value != 0);
                 settingsWritten();
-                break;
-            case MINIMAL:
-                mHost.setMinimalMode(value != 0);
-                syncDirty();
                 break;
             case SHINE: writeGlassShine(value); break;
             default:
@@ -6296,34 +6273,31 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mPendingBarCard = smallBarOf(bar);
     }
 
-    /** The bar that opens its own small card (A-Z, Extra keys), or null for any other. */
+    /** The bar that opens its own small card (A-Z), or null for any other. */
     @Nullable
     private static Element smallBarOf(@Nullable Element bar) {
-        return bar == Element.AZ || bar == Element.EXTRA_KEYS ? bar : null;
+        return bar == Element.AZ ? bar : null;
     }
 
     /** The small card the next Dock card opens on, or null for the Dock card itself. */
     @Nullable private Element mPendingBarCard;
 
-    /** The A-Z or Extra keys small card in the Dock card's place (spec #326). */
+    /** The A-Z small card in the Dock card's place (spec #326). */
     private void openBarCard(@NonNull Element bar) {
         EditorCardSheet sheet = mSheet;
         if (sheet == null || mCard != EditorCard.DOCK || !sheet.isShown())
             return;
         mSubcardParent = mCard;
-        mSubcardRow = bar == Element.AZ ? Row.AZ_SHOW : Row.EXTRA_KEYS_EDITOR;
+        mSubcardRow = Row.AZ_SHOW;
         showSubcard(true);
     }
 
-    /** The bar a tap at a raw screen point landed on: the A–Z strip, the extra keys, or neither. */
+    /** The bar a tap at a raw screen point landed on: the A–Z strip, or neither. */
     @Nullable
     private Element dockBarAt(float rawX, float rawY) {
         if (dockViewHit(R.id.apps_bar_az_row, rawX, rawY)
             || dockViewHit(R.id.place_az_bar_host, rawX, rawY))
             return Element.AZ;
-        if (dockViewHit(R.id.place_extra_keys_host, rawX, rawY)
-            || dockViewHit(R.id.terminal_toolbar_view_pager, rawX, rawY))
-            return Element.EXTRA_KEYS;
         return null;
     }
 
@@ -6456,12 +6430,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         private void azWritten() {
             LayoutEditorController layout = mHost.layoutEditor();
             if (layout != null) layout.applyStoreWrite();
-        }
-
-        @Override public void openExtraKeysEditor() {
-            openSettingsPage(
-                com.termux.app.fragments.settings.termux.ExtraKeysEditorFragment.class,
-                R.string.settings_edit_extra_keys_title);
         }
 
         @Override public boolean option(
@@ -6793,9 +6761,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case FOLDERS:
                 return new int[] {EditorGlyphs.FOLDER_COMPACT, EditorGlyphs.FOLDER_DEFAULT,
                     EditorGlyphs.FOLDER_ROOMY};
-            case PAGE_TRANSITION:
-                return new int[] {EditorGlyphs.TRANSITION_SLIDE, EditorGlyphs.TRANSITION_DEPTH,
-                    EditorGlyphs.TRANSITION_FADE, EditorGlyphs.TRANSITION_STACK};
             case THEME:
                 // Black wears Dark's glyph until its own is drawn.
                 return new int[] {R.drawable.ic_ed_theme_system, R.drawable.ic_ed_theme_light,
@@ -6842,7 +6807,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case SHINE: return R.drawable.ic_ms_auto_awesome;
             case DEPTH: return R.drawable.ic_ms_layers;
             case FULL_SCREEN: return R.drawable.ic_ms_fullscreen;
-            case MINIMAL: return R.drawable.ic_ms_crop_free;
             case TOOL_COLOURS: return R.drawable.ic_ms_format_paint;
             default: return 0;
         }

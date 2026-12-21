@@ -29,15 +29,14 @@ import com.termux.app.place.RestCards;
  * edge (the joins, the screen's) a seam the program's rim rect is pushed past. Docked keeps its
  * own formulas: square corners but where the shape model rounds one, flush to the screen.
  *
- * <p>Like {@link KeysCardDress} (which stays the capsule's), it is Live glass only while it can be
- * seen: dressed at a rest where the Terminal stands in front, and as a Home to Terminal crossing
+ * <p>It is Live glass only while it can be seen: dressed at a rest where the Terminal stands in front, and as a Home to Terminal crossing
  * begins; released, with its picture dropped, at a rest where it is gone or parked off screen at
  * Home's rest, and while the stack stands down on a frame. Never per frame.
  */
 public final class TerminalHostDress {
 
-    /** What only the activity owns: the keys card's needs, and the stack's stand-down. */
-    public interface Source extends KeysCardDress.Source {
+    /** What only the activity owns: the card's glass, and the stack's stand-down. */
+    public interface Source extends CardGlassSource {
         /** The stack stands down on a pane's frame: the frame is the glass, the host wears none. */
         boolean standsDownOnFrame();
         /** The Terminal's Docked card at its rest; null while it does not stand. */
@@ -156,7 +155,7 @@ public final class TerminalHostDress {
         if (glow != null && glow.getVisibility() != View.VISIBLE) glow.setVisibility(View.VISIBLE);
         View edgeFx = mHost.findViewById(R.id.terminal_dock_top_edge_fx);
         if (edgeFx != null) {
-            CapsuleGlass.dressTopEdge(edgeFx, (mRimEdges & ChromeEdgeRule.TOP) != 0, barAlpha,
+            FloatingHostGlass.dressTopEdge(edgeFx, (mRimEdges & ChromeEdgeRule.TOP) != 0, barAlpha,
                 mSource.outlineColor());
         }
         dressShape(host, card);

@@ -38,6 +38,8 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.util.ReflectionHelpers;
 
+import juloo.keyboard2.KeyValue;
+
 /**
  * What the terminal sheet plane has to keep true now that the session browser and its prompts live
  * on it instead of on dialog windows.
@@ -446,6 +448,24 @@ public class TerminalSheetControllerTest {
         assertEquals(1, host.frostRequests);
         assertEquals("the host frosted the plane, so the live blur rests",
             View.GONE, host.blur.getVisibility());
+    }
+
+    /** The space bar's cursor swipe walks the caret through a sheet's field, as in every field. */
+    @Test
+    public void aCursorSwipeMovesTheCaretInASheetsField() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        TextView view = new TextView(host.context());
+        TerminalSheetController.TextField field =
+            new TerminalSheetController.TextField(view, "Name", null);
+        sheet.show("Rename", view, false, field, null);
+
+        sheet.interceptKeyValue(KeyValue.makeStringKey("ab"), false, false, false);
+        sheet.interceptKeyValue(
+            KeyValue.sliderKey(KeyValue.Slider.Cursor_left, 1), false, false, false);
+        sheet.interceptKeyValue(KeyValue.makeCharKey('x'), false, false, false);
+
+        assertEquals("axb", field.value());
     }
 
     @NonNull

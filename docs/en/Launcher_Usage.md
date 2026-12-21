@@ -1,4 +1,4 @@
-# Using Termux Launcher
+# Using Trmx Launcher
 <!-- asked: how do i get started with the launcher | i cant find the main launcher help | launcher overview -->
 
 This page moved. Its content is now on these pages:

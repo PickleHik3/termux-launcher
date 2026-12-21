@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.scene.LiveSceneFrame;
+import com.termux.app.glass.BackdropRecording;
 
 /**
  * The frosted wallpaper under a turning window switch's gap (#316): in the ground layer, under the
@@ -21,7 +22,7 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * frame, or the stored pre-blurred frame) through the glass's frost and tint, so the gap between the
  * leaving card and the arriving window reads as glass beside glass instead of the sharp wallpaper.
  * Gone at rest; shown only for a switch's duration. While shown it is left out of every recording
- * ({@link BackdropRecording#leaveOut}), so live glass over it keeps sampling the plain ground.
+ * ({@link com.termux.app.glass.BackdropRecording#leaveOut}), so live glass over it keeps sampling the plain ground.
  * Holds no pixels of its own and allocates nothing in {@link #onDraw}.
  */
 public final class GroundFrostView extends View implements LiveSceneFrame.Surface {
@@ -32,6 +33,8 @@ public final class GroundFrostView extends View implements LiveSceneFrame.Surfac
     @NonNull private final int[] mAt = new int[2];
     /** The stored frame drawn, or null while the scene's live frame is (or nothing is shown). */
     @Nullable private Bitmap mFrame;
+    /** The window's recording rule this view is left out of while shown; null while hidden. */
+    @Nullable private BackdropRecording mLeftOutOf;
     @NonNull private final Paint mTintPaint = new Paint();
     private boolean mScene;
     private float mParallaxPx;
@@ -77,14 +80,16 @@ public final class GroundFrostView extends View implements LiveSceneFrame.Surfac
     private void show(@NonNull ColorFilter frost, int tint) {
         mPaint.setColorFilter(frost);
         mTintPaint.setColor(tint);
-        BackdropRecording.leaveOut(this);
+        if (mLeftOutOf == null) mLeftOutOf = BackdropRecording.of(this);
+        if (mLeftOutOf != null) mLeftOutOf.leaveOut(this);
         if (getVisibility() != VISIBLE) setVisibility(VISIBLE);
         invalidate();
     }
 
     /** Back to the plain ground: gone, nothing held, recorded as before. Idempotent. */
     public void hide() {
-        BackdropRecording.keepIn(this);
+        if (mLeftOutOf != null) mLeftOutOf.keepIn(this);
+        mLeftOutOf = null;
         mFrame = null;
         mScene = false;
         mPaint.setColorFilter(null);

@@ -8,6 +8,7 @@ import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
@@ -42,6 +43,10 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
     private boolean mSavedClipToOutline;
     /** The gesture began outside the miniature: none of it is the shell's. */
     private boolean mOutsideContent;
+    /** Who hears the miniature's presses that do not travel; null lets every press through. */
+    @Nullable private MiniaturePresses mPresses;
+    /** The press held back from the children until it travels, in this view's px; null when none is. */
+    @Nullable private MotionEvent mHeldDown;
     private final ViewOutlineProvider mContentOutline = new ViewOutlineProvider() {
         @Override
         public void getOutline(View view, Outline outline) {
@@ -206,8 +211,37 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
         invalidate();
     }
 
+    /**
+     * Edit mode's ear on the miniature. The miniature is a picture to point at, not a desktop to
+     * use: while {@link MiniaturePresses#holds} a press on it reaches no view inside until it
+     * travels past the touch slop or a second finger lands, and is then handed over whole (its
+     * down first), so pages and Workspaces still turn under a swipe. A press let go before that is
+     * {@link MiniaturePresses#tapped}: no app opens, no button presses, no hold opens a menu.
+     */
+    public interface MiniaturePresses {
+        /** Whether presses on the miniature are held back now; false lets each through at once. */
+        boolean holds();
+
+        /** A press let go without travelling, at ({@code rawX}, {@code rawY}) on screen. */
+        void tapped(float rawX, float rawY);
+    }
+
+    /** Sets who hears the miniature's presses (see {@link MiniaturePresses}); null stops. */
+    public void setMiniaturePresses(@Nullable MiniaturePresses presses) {
+        if (presses == mPresses) return;
+        mPresses = presses;
+        dropHeldDown();
+    }
+
+    private void dropHeldDown() {
+        MotionEvent held = mHeldDown;
+        mHeldDown = null;
+        if (held != null) held.recycle();
+    }
+
     /** Puts the shell back at full size: no transform, the outline it had. Safe to call at any time. */
     public void clearContentTransform() {
+        dropHeldDown();
         if (mContent == null) return;
         mContent = null;
         mOutsideContent = false;
@@ -242,6 +276,49 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
             mOutsideContent = !mContentBounds.contains(event.getX(), event.getY());
         }
         if (mOutsideContent) return false;
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            dropHeldDown();
+            MiniaturePresses presses = mPresses;
+            if (presses != null && presses.holds()) {
+                mHeldDown = MotionEvent.obtain(event);
+                return true;
+            }
+        } else if (mHeldDown != null) {
+            MotionEvent down = mHeldDown;
+            switch (action) {
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = event.getX() - down.getX();
+                    float dy = event.getY() - down.getY();
+                    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if (dx * dx + dy * dy <= (float) slop * slop) return true;
+                    break;
+                }
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    break;
+                case MotionEvent.ACTION_UP: {
+                    float rawX = event.getRawX();
+                    float rawY = event.getRawY();
+                    dropHeldDown();
+                    MiniaturePresses presses = mPresses;
+                    if (presses != null) presses.tapped(rawX, rawY);
+                    return true;
+                }
+                case MotionEvent.ACTION_CANCEL:
+                    dropHeldDown();
+                    return true;
+                default:
+                    return true;
+            }
+            // Travelled, or a second finger: the gesture is the desktop's, from its first press.
+            mHeldDown = null;
+            dispatchMapped(down);
+            down.recycle();
+        }
+        return dispatchMapped(event);
+    }
+
+    private boolean dispatchMapped(@NonNull MotionEvent event) {
         MotionEvent mapped = MotionEvent.obtain(event);
         mapped.transform(mContentInverse);
         boolean handled = super.dispatchTouchEvent(mapped);

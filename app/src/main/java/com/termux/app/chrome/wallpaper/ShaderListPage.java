@@ -21,6 +21,7 @@ import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -54,6 +55,9 @@ public final class ShaderListPage {
         void onFromPhoto();
 
         void onBackToPhoto();
+
+        /** A gallery scene's tile was tapped: fetch it and open its card. */
+        default void onGetScene(@NonNull SceneGallery.Entry entry) {}
     }
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
@@ -62,15 +66,36 @@ public final class ShaderListPage {
         return t;
     });
 
+    /** The gallery's fetches: its own thread, so a slow network never holds the saved tiles. */
+    private static final ExecutorService NET = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ShaderGallery");
+        t.setDaemon(true);
+        return t;
+    });
+    /** The most gallery tiles the row shows: each holds a decoded poster while the page is open. */
+    static final int MAX_GALLERY_TILES = 12;
+    /** How long a fetched index serves the page before it is read again. */
+    private static final long INDEX_FRESH_MS = 10 * 60 * 1000L;
+    /** The last index read, and when: a few entries of text, kept so each showing does not refetch. */
+    @Nullable private static List<SceneGallery.Entry> sIndex;
+    private static long sIndexAt;
+
     /** One shader's source and texture, read for a tile. */
     private static final class Loaded {
         @NonNull final ShaderStore.Entry entry;
         @Nullable final String source;
         @Nullable final File texture;
         @Nullable final File depth;
+        @NonNull final com.termux.app.chrome.scene.ShaderKnobs knobs;
 
         Loaded(@NonNull ShaderStore.Entry entry, @Nullable String source, @Nullable File texture,
                @Nullable File depth) {
+            this(entry, source, texture, depth, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT);
+        }
+
+        Loaded(@NonNull ShaderStore.Entry entry, @Nullable String source, @Nullable File texture,
+               @Nullable File depth, @NonNull com.termux.app.chrome.scene.ShaderKnobs knobs) {
+            this.knobs = knobs;
             this.entry = entry;
             this.source = source;
             this.texture = texture;
@@ -101,6 +126,18 @@ public final class ShaderListPage {
     private final MaterialButton mBack;
     private final float mRatio;
     private final List<View> mTiles = new ArrayList<>();
+    /** The gallery's heading, tiles or offline line, at the row's end. */
+    private final List<View> mGalleryViews = new ArrayList<>();
+    /** The gallery's scenes once read; null while it is read, or when it could not be. */
+    @Nullable private List<SceneGallery.Entry> mGallery;
+    private boolean mGalleryFailed;
+    /** The generation whose saved shaders are on the row: before that, the gallery waits for {@link #show}. */
+    private int mShownGeneration = -1;
+    /**
+     * Posters decoded for the row's tiles, by slug: a rebuild of the row reuses them instead of
+     * decoding again. At most {@link #MAX_GALLERY_TILES}, each at tile size; gone with the page.
+     */
+    private final java.util.Map<String, android.graphics.Bitmap> mPosters = new java.util.HashMap<>();
     /** Moves with every bind, so a late read for an older one is dropped. */
     private int mGeneration;
     private boolean mReleased;
@@ -138,6 +175,9 @@ public final class ShaderListPage {
     public void release() {
         mReleased = true;
         mGeneration++;
+        // The posters are the gallery tiles' own; they go with the views.
+        mGalleryViews.clear();
+        mPosters.clear();
     }
 
     /** Working: the tiles and their pencils ignore taps until it is false again. */
@@ -251,17 +291,234 @@ public final class ShaderListPage {
                 String source = ShaderStore.readText(ShaderStore.sourceFile(app, e.id));
                 ShaderStore.Meta meta = ShaderStore.readMeta(app, e.id);
                 loaded.add(new Loaded(e, source, ShaderStore.textureFile(app, e.id, meta),
-                    ShaderStore.depthFile(app, e.id, meta)));
+                    ShaderStore.depthFile(app, e.id, meta), meta.knobs));
             }
             final List<Loaded> examples = new ArrayList<>();
+            File home = null;
             for (ShaderExamples.Example e : ShaderExamples.load(app)) {
-                examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source, null, null));
+                // A scene drawn over the photo shows the Home photo it would take.
+                if (e.overPhoto() && home == null) home = WallpaperSlots.homePhoto(app);
+                examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source,
+                    e.overPhoto() ? home : null, null));
             }
             mRoot.post(() -> {
                 if (mReleased || generation != mGeneration) return;
+                mShownGeneration = generation;
                 show(loaded, examples, stored);
             });
         });
+        loadGallery(generation, app);
+    }
+
+    /** Reads the gallery's index (or takes the last one while it is fresh) and adds its row. */
+    private void loadGallery(int generation, @NonNull Context app) {
+        NET.execute(() -> {
+            List<SceneGallery.Entry> index = null;
+            synchronized (ShaderListPage.class) {
+                if (sIndex != null && android.os.SystemClock.elapsedRealtime() - sIndexAt < INDEX_FRESH_MS) {
+                    index = sIndex;
+                }
+            }
+            if (index == null) {
+                try {
+                    byte[] bytes = SceneGallery.fetch(SceneGallery.INDEX_URL, SceneGallery.MAX_INDEX_BYTES);
+                    if (bytes != null) {
+                        List<String> bundled = new ArrayList<>();
+                        for (ShaderExamples.Example e : ShaderExamples.load(app)) bundled.add(e.slug);
+                        index = SceneGallery.parse(new String(bytes, java.nio.charset.StandardCharsets.UTF_8),
+                            SceneGallery.INDEX_URL, com.termux.BuildConfig.VERSION_NAME, bundled);
+                        synchronized (ShaderListPage.class) {
+                            sIndex = index;
+                            sIndexAt = android.os.SystemClock.elapsedRealtime();
+                        }
+                        prunePosters(app, index);
+                    }
+                } catch (IOException | RuntimeException e) {
+                    index = null;
+                }
+            }
+            final List<SceneGallery.Entry> got = index;
+            mRoot.post(() -> {
+                if (mReleased || generation != mGeneration) return;
+                // The same index the row already shows (the kept one): nothing to rebuild.
+                if (got != null && got == mGallery && !mGalleryViews.isEmpty()) return;
+                mGallery = got;
+                mGalleryFailed = got == null;
+                // Before the saved shaders are on the row, show() builds the gallery with them: one
+                // build, one decode per poster.
+                if (mShownGeneration != generation) return;
+                showGallery();
+                fitTiles();
+            });
+        });
+    }
+
+    /** Removes cached posters no scene of {@code index} uses: the cache holds only what the row shows. */
+    private static void prunePosters(@NonNull Context app, @NonNull List<SceneGallery.Entry> index) {
+        File[] files = new File(app.getCacheDir(), "gallery").listFiles();
+        if (files == null) return;
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        int n = 0;
+        for (SceneGallery.Entry e : index) {
+            if (n++ >= MAX_GALLERY_TILES) break;
+            keep.add(posterName(e));
+        }
+        long old = System.currentTimeMillis() - 60 * 60 * 1000L;
+        for (File f : files) {
+            String name = f.getName();
+            if (name.endsWith(".jpg") && !keep.contains(name)) f.delete();
+            // A downloaded scene is read whole when its card opens: an hour on, it is only weight.
+            else if (name.endsWith(com.termux.app.chrome.scene.ScenePackage.EXTENSION) && f.lastModified() < old) f.delete();
+        }
+    }
+
+    @NonNull
+    private static String posterName(@NonNull SceneGallery.Entry e) {
+        return e.slug + "-" + e.sha256.substring(0, 12) + ".jpg";
+    }
+
+    /**
+     * The row's end: a Gallery heading and a tile per scene it offers, or one line saying it cannot
+     * be reached. Nothing while it is read, or when it offers nothing.
+     */
+    private void showGallery() {
+        for (View v : mGalleryViews) {
+            mGrid.removeView(v);
+            mTiles.remove(v);
+        }
+        mGalleryViews.clear();
+        List<SceneGallery.Entry> scenes = mGallery;
+        if (!mGalleryFailed && (scenes == null || scenes.isEmpty())) return;
+        final DisplayMetrics dm = mContext.getResources().getDisplayMetrics();
+        int gap = Math.round(TILE_GAP_DP * dm.density);
+        TextView heading = rowText(R.string.shader_gallery_heading,
+            com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+            com.google.android.material.R.attr.colorOnSurface);
+        heading.setAccessibilityHeading(true);
+        // As the Examples heading: the tile before it already ends in the gap.
+        heading.setPaddingRelative(0, 0, gap, 0);
+        addGalleryView(heading);
+        if (mGalleryFailed || scenes == null) {
+            addGalleryView(rowText(R.string.shader_gallery_offline,
+                com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
+                com.google.android.material.R.attr.colorOnSurfaceVariant));
+            return;
+        }
+        LayoutInflater inflater = LayoutInflater.from(mContext);
+        java.util.Set<String> shown = new java.util.HashSet<>();
+        for (SceneGallery.Entry e : scenes) {
+            if (shown.size() >= MAX_GALLERY_TILES) break;
+            shown.add(e.slug);
+            View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
+            LiveAspectFrame frame = tile.findViewById(R.id.live_scene_frame);
+            frame.setRatio(mRatio);
+            frame.findViewById(R.id.live_scene_thumb).setVisibility(View.GONE);
+            android.widget.ImageView poster = new android.widget.ImageView(mContext);
+            poster.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            frame.addView(poster, 0, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            ((TextView) tile.findViewById(R.id.live_scene_name)).setText(e.name);
+            tile.setContentDescription(mContext.getString(R.string.shader_gallery_tile, e.name));
+            tile.setEnabled(!mBusy);
+            tile.setOnClickListener(v -> {
+                if (!mBusy) mListener.onGetScene(e);
+            });
+            tile.setPaddingRelative(0, 0, gap, 0);
+            addGalleryView(tile);
+            mTiles.add(tile);
+            android.graphics.Bitmap decoded = mPosters.get(e.slug);
+            if (decoded != null) poster.setImageBitmap(decoded);
+            else loadPoster(e, tile, poster);
+        }
+        mPosters.keySet().retainAll(shown);
+    }
+
+    @NonNull
+    private TextView rowText(int text, int appearance, int colorAttr) {
+        TextView t = new TextView(mContext);
+        t.setText(text);
+        t.setTextAppearance(appearance);
+        t.setTextColor(com.google.android.material.color.MaterialColors.getColor(mContext, colorAttr, 0));
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    private void addGalleryView(@NonNull View v) {
+        mGrid.addView(v, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mGalleryViews.add(v);
+    }
+
+    /**
+     * Fetches {@code e}'s poster into the cache once, then decodes it at the tile's width for
+     * {@code into}; a tile that has gone by then gets nothing.
+     */
+    private void loadPoster(@NonNull SceneGallery.Entry e, @NonNull View tile, @NonNull android.widget.ImageView into) {
+        if (e.poster == null) return;
+        final Context app = mContext.getApplicationContext();
+        final int width = Math.round(TILE_MAX_W_DP * mContext.getResources().getDisplayMetrics().density);
+        NET.execute(() -> {
+            android.graphics.Bitmap bitmap = null;
+            try {
+                File dir = new File(app.getCacheDir(), "gallery");
+                File file = new File(dir, posterName(e));
+                if (!file.isFile()) {
+                    byte[] bytes = SceneGallery.fetch(e.poster, SceneGallery.MAX_POSTER_BYTES);
+                    if (bytes == null || (!dir.isDirectory() && !dir.mkdirs())) return;
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                        out.write(bytes);
+                    }
+                }
+                bitmap = decodePoster(file, width, Math.round(width * mRatio));
+            } catch (IOException | RuntimeException ex) {
+                bitmap = null;
+            }
+            final android.graphics.Bitmap got = bitmap;
+            if (got == null) return;
+            into.post(() -> {
+                if (mReleased || !mGalleryViews.contains(tile)) return;
+                mPosters.put(e.slug, got);
+                into.setImageBitmap(got);
+            });
+        });
+    }
+
+    /**
+     * {@code file} at a tile's {@code width} x {@code height} (cropped to fill), in 16-bit colour:
+     * about 150 KB on a phone. Null when it is not a picture or is too large.
+     */
+    @Nullable
+    static android.graphics.Bitmap decodePoster(@NonNull File file, int width, int height) {
+        android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(file.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0
+            || (long) bounds.outWidth * bounds.outHeight > SceneImportActivity.MAX_POSTER_PIXELS) {
+            return null;
+        }
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+        o.inSampleSize = 1;
+        while (bounds.outWidth / (o.inSampleSize * 2) >= width
+            || bounds.outHeight / o.inSampleSize > 4 * width) {
+            o.inSampleSize *= 2;
+        }
+        android.graphics.Bitmap sampled = android.graphics.BitmapFactory.decodeFile(file.getPath(), o);
+        if (sampled == null || width <= 0 || height <= 0) return sampled;
+        // Cropped to the tile's shape, then scaled to it: the tile keeps no pixel it does not show.
+        float scale = Math.max(width / (float) sampled.getWidth(), height / (float) sampled.getHeight());
+        int cw = Math.min(sampled.getWidth(), Math.round(width / scale));
+        int ch = Math.min(sampled.getHeight(), Math.round(height / scale));
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(width, height,
+            android.graphics.Bitmap.Config.RGB_565);
+        android.graphics.Rect src = new android.graphics.Rect((sampled.getWidth() - cw) / 2,
+            (sampled.getHeight() - ch) / 2, (sampled.getWidth() + cw) / 2, (sampled.getHeight() + ch) / 2);
+        new android.graphics.Canvas(out).drawBitmap(sampled, src, new android.graphics.Rect(0, 0, width, height),
+            new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        sampled.recycle();
+        return out;
     }
 
     private void show(@NonNull List<Loaded> loaded, @NonNull List<Loaded> examples,
@@ -298,7 +555,7 @@ public final class ShaderListPage {
             final String id = l.entry.id;
             View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
             ((LiveAspectFrame) tile.findViewById(R.id.live_scene_frame)).setRatio(mRatio);
-            ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth);
+            ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth, l.knobs);
             TextView name = tile.findViewById(R.id.live_scene_name);
             name.setText(l.entry.name);
             boolean inUse = !example && LiveSceneLogic.inUse(stored, id);
@@ -336,6 +593,7 @@ public final class ShaderListPage {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             mTiles.add(tile);
         }
+        showGallery();
         fitTiles();
         applyWantedX();
     }
@@ -398,6 +656,14 @@ public final class ShaderListPage {
         List<Loaded> loaded = new ArrayList<>();
         for (String n : names) loaded.add(new Loaded(new ShaderStore.Entry(n, n), null, null, null));
         show(loaded, new ArrayList<>(), stored);
+    }
+
+    /** The gallery as read: {@code scenes}, or null with {@code failed} when it could not be; for tests. */
+    void galleryForTest(@Nullable List<SceneGallery.Entry> scenes, boolean failed) {
+        mGallery = scenes;
+        mGalleryFailed = failed;
+        showGallery();
+        fitTiles();
     }
 
     int rowScrollX() {

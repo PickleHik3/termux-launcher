@@ -17,8 +17,7 @@ import org.junit.Test;
 public class KeyboardOverlayPlaceTest {
 
     private static PlaceLayout layout(KeyboardMode mode) {
-        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM, mode, KeyboardForm.DOCKED, 4, 5);
+        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM, mode, KeyboardForm.DOCKED, 4, 5);
     }
 
     @Test

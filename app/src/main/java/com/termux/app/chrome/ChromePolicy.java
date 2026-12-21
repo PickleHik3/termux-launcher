@@ -3,7 +3,6 @@ package com.termux.app.chrome;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.DockGlassRendering;
 import com.termux.shared.termux.settings.preferences.FrostStops;
 import com.termux.shared.termux.settings.preferences.LookGrid;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -27,15 +26,15 @@ public final class ChromePolicy {
     public static final int DOCK_GLASS_BASE_MAX_ALPHA = 255;
 
     public static int dockGlassBaseAlpha(float opacity) {
-        return DockGlassRendering.baseAlpha(opacity);
+        return GlassLightModel.baseAlpha(opacity);
     }
 
     public static int dockGlassGrainAlpha(int grainPercent) {
-        return DockGlassRendering.grainAlpha(grainPercent);
+        return GlassLightModel.grainAlpha(grainPercent);
     }
 
     public static boolean dockBlurEnabled(int blurRadiusDp) {
-        return DockGlassRendering.blurEnabled(blurRadiusDp);
+        return GlassLightModel.blurEnabled(blurRadiusDp);
     }
 
     /**

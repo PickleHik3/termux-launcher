@@ -116,9 +116,9 @@ _Avoid_: block, freeze
 The window's first frame after a relaunch is a gate on the frame pipeline: the relaunch reveal holds it for the surface it carried, with frame-count and time backstops. The first-draw gate waits through the **First-layout helper**. _ADR 0028: the keyboard reveal gate and close correction are gone (37811b0142); the keyboard shows on the frame it is asked for, and the relaunch hold is the only draw the pipeline cancels._
 
 **Glass service**:
-The one registry every glass surface joins. An entry names its element (the look cells it reads), the view it draws in, the kind it wants and a budget priority (dock, then floats, then widgets); the service owns the granted kind, the layers, refresh, commit order and release. There are four kinds: **Wallpaper** (the stored pre-blurred frame), **Snapshot**, **Live**, and **Compositor** (the keyboard's frost over the X11 screen on the display window, falling back to Wallpaper). A surface keeps one picture for its life, and its kind changes only on a policy event (the Live blur switch, battery saver, a memory trim, a slot freeing).
+The one registry every glass surface joins. An entry names its element (the look cells it reads), the view it draws in, the kind it wants and a budget priority (dock, then floats, then widgets); the service owns the granted kind, the layers, refresh, commit order and release. There are four kinds: **Wallpaper** (the stored pre-blurred frame), **Snapshot**, **Live**, and **Compositor** (the keyboard's frost over the X11 screen on the display window; refused, it leaves the keyboard see-through over the Display, never wallpaper frost). A surface keeps one picture for its life, and its kind changes only on a policy event (the Live blur switch, battery saver, a memory trim, a slot freeing).
 _Avoid_: backdrop service (the 0021 name), blur manager
-_ADR 0029 (accepted, partly built): the registry, its four kinds, the Live core and the commit as the frame table's last step are built (`com.termux.app.glass`), and the commit walks the entries back to front by window layer. The dock, floats, widgets, pane slabs and the tab, the panels (drawer, palette, sheet, menus) and the keyboard's Compositor frost have joined: panels pay from the same eight Live slots, a slab is aimed in the commit and nobody pushes it, and the Compositor falls back to Wallpaper on a policy event or a failure. The bars have joined too (`BarGlassView`); the foot has not._
+_ADR 0029 (accepted, partly built): the registry, its four kinds, the Live core and the commit as the frame table's last step are built (`com.termux.app.glass`), and the commit walks the entries back to front by window layer. The dock, floats, widgets, pane slabs and the tab, the panels (drawer, palette, sheet, menus) and the keyboard's Compositor frost have joined: panels pay from the same eight Live slots, a slab is aimed in the commit and nobody pushes it, and a refused Compositor leaves the keyboard see-through. The bars have joined too (`BarGlassView`); the foot has not._
 
 **Global**:
 The look every glass surface wears until it holds an **own value**: one value for each look
@@ -260,3 +260,18 @@ _Avoid_: tint strength (the old meaning, a share of the Look's tint family)
 Look › Custom's saturation of what the glass shows, 0.7x to 1.5x: baked once into the shared frame
 the glass samples, never into the bare wallpaper. 1.0x in every Look.
 _Avoid_: saturation of the wallpaper
+
+**Wearer**:
+Where a piece of glass is worn, as far as deciding what it wears goes. There are nine:
+- the tiled window;
+- the Float;
+- the Home widget;
+- the Dock (with the top bar and the strip behind Android's status bar);
+- the docked keyboard;
+- the floating keyboard;
+- the sheet or popup (menus, cards and the Marks title capsule too);
+- the drawer;
+- edit mode.
+
+Each wearer stands in one tier (**Content layer**, **Base chrome** or **Raised**) and reads its values from one **surface**. Its answer is all of it: Opacity, Blur, grain, tint, corners and the fills that follow from them (an **Element on glass** standing on it, a bare window's cover). A wearer is finer than a surface: a Float and a tiled window are both the Windows surface, but one is Raised and the other is not. Decided 2026-12-18.
+_Avoid_: place (a Display or Workspace place), site, surface (the editor's holder of **own values**)

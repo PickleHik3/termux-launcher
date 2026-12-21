@@ -6,9 +6,7 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
 <resources>
-    <string name="extra_keys_command_hint">Wprowadź komendę…</string>
     <string name="msg_select_url_copied_to_clipboard">Adres URL skopiowany do schowka</string>
-    <string name="msg_disabling_terminal_toolbar">Pasek narzędzi został ukryty</string>
     <string name="error_termux_service_start_failed_general">Nie udało się uruchomić usługi TermuxService. Sprawdź komunikat wyjątku w logcat.</string>
     <string name="action_reset_terminal">Resetuj</string>
     <string name="termux_debugging_preferences_title">Debugowanie</string>
@@ -42,7 +40,6 @@
     <string name="title_max_terminals_reached">Osiągnięto maks. liczbę sesji</string>
     <string name="msg_generating_report">Tworzenie raportu</string>
     <string name="error_termux_service_start_failed_bg">Nie udało się uruchomić usługi TermuxService, gdy aplikacja działa w tle z powodu ograniczeń Androida.</string>
-    <string name="msg_enabling_terminal_toolbar">Pasek narzędzi jest widoczny</string>
     <string name="title_share_transcript_with">Wyślij zawartość do:</string>
     <string name="action_rename_session_confirm">Ustaw</string>
     <string name="bootstrap_error_try_again">Spróbuj ponownie</string>

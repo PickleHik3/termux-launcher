@@ -39,7 +39,9 @@ public class TaiSettingsDefaultModelTest {
     @Test
     public void systemPrompt_isEmptyByDefaultAndForTheLegacyBuiltIn() {
         assertEquals("", settings.getSystemPrompt("any-model"));
-        preferences.edit().putString(TaiSettings.KEY_SYSTEM_PROMPT_GENERAL, TaiSettings.LEGACY_DEFAULT_SYSTEM_PROMPT).commit();
+        // The old built-in prompt as installs stored it, word for word: a stored value, not text.
+        preferences.edit().putString(TaiSettings.KEY_SYSTEM_PROMPT_GENERAL, "You are TAI, Termux AI, a local "
+            + "assistant integrated with Termux Launcher. Prefer safe, reviewable actions.").commit();
         assertEquals("", settings.getSystemPrompt("any-model"));
         preferences.edit().putString(TaiSettings.KEY_SYSTEM_PROMPT_GENERAL, "Answer in French.").commit();
         assertEquals("Answer in French.", settings.getSystemPrompt("any-model"));

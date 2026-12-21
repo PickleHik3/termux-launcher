@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
 import android.view.View;
-import android.widget.TextView;
 
 import com.termux.R;
 
@@ -19,7 +18,7 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class WidgetPaneAccessibilityTest {
-    @Test public void emptyPaneShowsLongPressHintAndPickerCloseIsNamed() {
+    @Test public void emptyPaneShowsNoTextAndPickerCloseIsNamed() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         WidgetPaneView pane = new WidgetPaneView(activity); activity.setContentView(pane);
@@ -33,9 +32,9 @@ public class WidgetPaneAccessibilityTest {
                 @Override public void restoreWidgetSurfaceOrigin() { }
             });
         layout(pane);
-        TextView hint = pane.findViewById(R.id.widget_empty_message);
-        assertEquals(View.VISIBLE, ((View) hint.getParent()).getVisibility());
-        assertEquals(activity.getString(R.string.widget_empty_hint), hint.getText().toString());
+        // An empty page with widgets available is bare: no text asks for a long-press.
+        View emptyState = (View) pane.findViewById(R.id.widget_empty_message).getParent();
+        assertEquals(View.GONE, emptyState.getVisibility());
         // The empty grid stays hittable: its surface owns the long-press menu.
         assertEquals(View.VISIBLE, pane.findViewById(R.id.widget_grid).getVisibility());
         // The glyph row shows even with one page.
@@ -44,14 +43,15 @@ public class WidgetPaneAccessibilityTest {
         assertNotNull(findDescription(pane.picker(), "Close widget picker"));
     }
 
-    @Test public void populatedPageHidesHintAndSecondPageKeepsGlyphs() {
+    @Test public void populatedPageHidesEmptyStateAndSecondPageKeepsGlyphs() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         WidgetPaneView pane = new WidgetPaneView(activity); activity.setContentView(pane);
         LauncherWidgetRepository repository = WidgetTestFixtures.repository();
         repository.putRecord(new LauncherWidgetRecord(7, WidgetTestFixtures.PROVIDER, 0,
             LauncherWidgetRecord.State.PROVIDER_MISSING, null, null));
-        pane.render(repository, LauncherWidgetHostController.Capability.AVAILABLE, 0);
+        // Without widget support an empty page shows the notice, so only the record hides it here.
+        pane.render(repository, LauncherWidgetHostController.Capability.UNSUPPORTED, 0);
         layout(pane);
         View emptyState = (View) pane.findViewById(R.id.widget_empty_message).getParent();
         assertEquals(View.GONE, emptyState.getVisibility());
@@ -60,8 +60,6 @@ public class WidgetPaneAccessibilityTest {
         pane.render(repository, LauncherWidgetHostController.Capability.AVAILABLE, 1);
         layout(pane);
         assertEquals(View.VISIBLE, pane.findViewById(R.id.widget_page_dots).getVisibility());
-        // The appended page is empty, so the hint returns there.
-        assertEquals(View.VISIBLE, emptyState.getVisibility());
         assertEquals(1, pane.currentPage());
     }
 

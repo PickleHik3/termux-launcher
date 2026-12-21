@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 
-import com.termux.app.DockGlassRendering;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -89,9 +88,9 @@ public class GlassSurfaceFactoryTest {
         GradientDrawable upper = lightLayer(glass.surface(alpha, 0f, 0.6f, true, 0));
         GradientDrawable lower = lightLayer(glass.surface(alpha, 0.6f, 1f, true, 0));
 
-        assertArrayEquals(DockGlassRendering.lightModelSlice(surfaces.accentColor(), top, mid, foot,
+        assertArrayEquals(GlassLightModel.lightModelSlice(surfaces.accentColor(), top, mid, foot,
             0f, 0.6f), upper.getColors());
-        assertArrayEquals(DockGlassRendering.lightModelSlice(surfaces.accentColor(), top, mid, foot,
+        assertArrayEquals(GlassLightModel.lightModelSlice(surfaces.accentColor(), top, mid, foot,
             0.6f, 1f), lower.getColors());
     }
 

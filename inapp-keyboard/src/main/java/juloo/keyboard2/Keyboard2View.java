@@ -2096,6 +2096,15 @@ public class Keyboard2View extends View
     return false;
   }
 
+  /**
+   * The key whose cell holds ({@code tx}, {@code ty}) in this view's coordinates, or null; the
+   * key a host editing the layout names (edit mode's key card). The shown keyboard's own object.
+   */
+  public KeyboardData.Key keyAt(float tx, float ty)
+  {
+    return getKeyAtPosition(tx, ty);
+  }
+
   private KeyboardData.Key getKeyAtPosition(float tx, float ty)
   {
     return getKeyInRow(getRowAtPosition(ty), tx);

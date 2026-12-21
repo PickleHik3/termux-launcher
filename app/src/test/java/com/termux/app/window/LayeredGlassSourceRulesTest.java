@@ -30,8 +30,8 @@ import java.util.regex.Pattern;
  *   flag in {@code LiveBackdrop} or {@code LivePicture}, and {@code PanelBackdrop.setLayered};</li>
  *   <li>a picture made without the registry: a call to the recorder's {@code attach} outside the
  *   two files that sit behind the glass service ({@code PanelBackdrop}, {@code TermuxActivity}'s
- *   live source), and a {@code new PanelBackdrop(} that is not in a panel's controller or that
- *   names no registry element (its third argument).</li>
+ *   live source), and a {@code new PanelBackdrop(} that is not in a panel's controller (a panel
+ *   joins the glass service by its surface).</li>
  * </ul>
  */
 public class LayeredGlassSourceRulesTest {
@@ -113,8 +113,6 @@ public class LayeredGlassSourceRulesTest {
             while (panel.find()) {
                 if (!PANEL_OWNERS.contains(path)) {
                     found.add(path + ": new PanelBackdrop( outside a panel's controller");
-                } else if (args(code, panel.end() - 1).size() != 3) {
-                    found.add(path + ": new PanelBackdrop( without a registry element");
                 }
             }
         }
@@ -137,13 +135,13 @@ public class LayeredGlassSourceRulesTest {
             "class S { void f() { new PanelBackdrop(a, b); backdrop.setLayered(1f); } }");
         bad.put("app/y/C.java", "class C { void f() { new com.termux.app.chrome.PanelBackdrop(a, b, \"c\"); } }");
         List<String> found = offenders(bad);
-        assertTrue(found.toString(), found.size() >= 8);
+        assertTrue(found.toString(), found.size() >= 7);
         // Comments and literals are not code, and a call through the glass service is fine.
         Map<String, String> good = new TreeMap<>();
         good.put("app/x/A.java", "class A { // recorder.attach(v, 3f, true)\n String s = \"recordOne\"; }");
         good.put("app/chrome/PanelBackdrop.java", "class P { void f() { recorder.attach(v, r, RANK_CHROME); } }");
         good.put("app/terminal/TerminalSheetController.java",
-            "class S { void f() { new PanelBackdrop(a(b, c), b, \"sheet\"); } }");
+            "class S { void f() { new PanelBackdrop(a(b, c), b); } }");
         assertEquals(new ArrayList<String>(), offenders(good));
     }
 

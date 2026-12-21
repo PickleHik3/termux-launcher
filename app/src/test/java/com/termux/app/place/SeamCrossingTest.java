@@ -65,20 +65,18 @@ public class SeamCrossingTest {
             PlaceLayout.KeyboardForm.DOCKED, 4, 4);
     }
 
-    /** The shipped Terminal: the bar on top, apps, index and extra keys on the bottom. */
+    /** The shipped Terminal: the bar on top, apps and index on the bottom. */
     private static PlaceLayout window() {
         Map<Element, Slot> slots = new EnumMap<>(Element.class);
         slots.put(Element.STATUS, Slot.on(Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS));
         slots.put(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         return layout(slots);
     }
 
-    /** Home on the one layout: the window's, less the extra keys, the bar worn too (#90). */
+    /** Home on the one layout: the window's, the bar worn too (#90). */
     private static PlaceLayout home() {
-        return window().withSlot(Element.EXTRA_KEYS,
-            Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS).withHidden(true));
+        return window();
     }
 
     /** Home with a layout of its own that puts the bar away: the pinned apps and the index. */
@@ -127,8 +125,7 @@ public class SeamCrossingTest {
         @Override public boolean drawerTile(@NonNull LayoutVariant variant) { return false; }
         @Override public boolean shows(@NonNull com.termux.app.page.PageKind kind,
                                        @NonNull Element element) {
-            return kind != com.termux.app.page.PageKind.HOME
-                || element != Element.EXTRA_KEYS;
+            return true;
         }
         @NonNull @Override public WallShape shape() {
             // Linked: the preferences answer the Terminal's on either half.
@@ -321,8 +318,7 @@ public class SeamCrossingTest {
     }
 
     private static PlaceLayout homeOf(@NonNull PlaceLayout window) {
-        return window.withSlot(Element.EXTRA_KEYS,
-            window.slot(Element.EXTRA_KEYS).withHidden(true));
+        return window;
     }
 
     // ---- (b) Home's own layout on: the sizes and the shape linked to the shared layout (#84) ----
@@ -699,10 +695,9 @@ public class SeamCrossingTest {
 
     // ---- The rows the seam stands wear their own half's design ----
 
-    /** The Terminal with the extra keys alone along the bottom and the bar on top. */
-    private static PlaceLayout keysOnlyWindow() {
+    /** The Terminal with the pinned apps alone along the bottom and the bar on top. */
+    private static PlaceLayout appsOnlyWindow() {
         return window()
-            .withSlot(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS).withHidden(true))
             .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ).withHidden(true));
     }
 
@@ -737,7 +732,7 @@ public class SeamCrossingTest {
     }
 
     /**
-     * The developer's crossing: the Terminal with its keyboard up and the extra keys alone, Home
+     * The developer's crossing: the Terminal with its keyboard up and the pinned apps alone, Home
      * with the pinned apps and the index, keyboard down. Both stand rows, so no other rows are
      * stood on the way and the foot answers the live keyboard throughout.
      */
@@ -745,8 +740,8 @@ public class SeamCrossingTest {
         Stored stored = homeLayoutOn();
         return from == PageKind.HOME
             ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                keysOnlyWindow(), true)
-            : drive(stored, PageKind.TERMINAL, keysOnlyWindow(), true, PageKind.HOME,
+                appsOnlyWindow(), true)
+            : drive(stored, PageKind.TERMINAL, appsOnlyWindow(), true, PageKind.HOME,
                 home(), false);
     }
 
@@ -754,9 +749,7 @@ public class SeamCrossingTest {
     private static PlaceLayout rowlessWindow() {
         return window()
             .withSlot(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS).withHidden(true))
-            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ).withHidden(true))
-            .withSlot(Element.EXTRA_KEYS,
-                Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS).withHidden(true));
+            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ).withHidden(true));
     }
 
     /** The slide in: Home's rows rise over a window that stands none, keyboard down on Home. */

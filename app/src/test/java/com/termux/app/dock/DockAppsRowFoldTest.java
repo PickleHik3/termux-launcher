@@ -13,9 +13,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The pinned icons hold their size while the extra-keys row folds in over the keyboard (ADR 0009):
- * the keys are the Terminal's own, so they never make the apps row a shared one. The row is the
- * same band on Home and in a window, and the dock grows by the keys' row instead.
+ * When the pinned-apps row is a lone band on the dock's sheet, and the band that lone row is.
  */
 public class DockAppsRowFoldTest {
 
@@ -50,60 +48,18 @@ public class DockAppsRowFoldTest {
     }
 
     @Test
-    public void theExtraKeysNeverMakeTheRowShared() {
+    public void theRowAloneOnTheSheetIsAlone() {
         assertTrue(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.APPS)));
-        assertTrue(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.EXTRA_KEYS, Element.APPS)));
-        assertTrue(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.APPS, Element.EXTRA_KEYS)));
-        // A status bar outermost keeps its own glass and was never on the sheet.
-        assertTrue(DockLayoutPolicy.appsRowAloneOnDock(
-            stack(Element.EXTRA_KEYS, Element.APPS, Element.STATUS)));
+        // A status bar next to the canvas keeps its own glass and was never on the sheet.
+        assertTrue(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.APPS, Element.STATUS)));
     }
 
     @Test
     public void anyOtherBandStillShares() {
         assertFalse(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.AZ, Element.APPS)));
-        assertFalse(DockLayoutPolicy.appsRowAloneOnDock(
-            stack(Element.EXTRA_KEYS, Element.AZ, Element.APPS)));
-        assertFalse(DockLayoutPolicy.appsRowAloneOnDock(
-            stack(Element.STATUS, Element.EXTRA_KEYS, Element.APPS)));
-        assertFalse(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.EXTRA_KEYS)));
+        assertFalse(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.STATUS, Element.APPS)));
+        assertFalse(DockLayoutPolicy.appsRowAloneOnDock(stack(Element.AZ)));
         assertFalse(DockLayoutPolicy.appsRowAloneOnDock(stack()));
-    }
-
-    /**
-     * Home's dock and a window's, with and without the letters: the same icon and the same apps
-     * band on both halves, at every size, density and style, and the window's dock is Home's plus
-     * the keys' row and nothing else.
-     */
-    @Test
-    public void theIconsHoldTheirSizeAndTheDockGrowsByTheKeys() {
-        List<List<Element>> homes = Arrays.asList(
-            stack(Element.APPS), stack(Element.AZ, Element.APPS));
-        List<List<Element>> windows = Arrays.asList(
-            stack(Element.EXTRA_KEYS, Element.APPS),
-            stack(Element.EXTRA_KEYS, Element.AZ, Element.APPS));
-        for (float density : DENSITIES) {
-            int keysPx = DockLayoutPolicy.baseToolbarHeightPx(density);
-            for (boolean capsule : STYLES) {
-                for (float scale : sizes(capsule)) {
-                    for (int i = 0; i < homes.size(); i++) {
-                        String at = (capsule ? "Floating" : "Docked") + " scale " + scale
-                            + " density " + density + " " + windows.get(i);
-                        DockLayout home = layout(homes.get(i), capsule, scale, density);
-                        DockLayout window = layout(windows.get(i), capsule, scale, density);
-                        assertEquals(at, home.appsRowIconPx, window.appsRowIconPx);
-                        assertEquals(at, home.appsRowBandPx, window.appsRowBandPx);
-                        assertEquals(at, home.appsBarHeightPx, window.appsBarHeightPx);
-                        // The letters' crown and chin follow their own neighbours (Home's rim
-                        // chin); the apps row is what this pins.
-                        if (i == 0) {
-                            assertEquals(at, home.combinedHeight(0, false) + keysPx,
-                                window.combinedHeight(keysPx, true));
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /**
@@ -116,7 +72,7 @@ public class DockAppsRowFoldTest {
         float density = 2.625f;
         int[] docked = {118, 168, 212};
         int[] floating = {122, 162, 210};
-        List<Element> window = stack(Element.EXTRA_KEYS, Element.APPS);
+        List<Element> window = stack(Element.APPS);
         for (boolean capsule : STYLES) {
             float[] scales = sizes(capsule);
             for (int i = 0; i < scales.length; i++) {

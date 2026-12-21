@@ -82,7 +82,8 @@ public final class KeyboardPreviewFactory {
         // The layout the user types on, so every key can be painted.
         KeyboardData layout = InAppKeyboardLayoutSource.load(context,
             KeyboardLayoutFiles.defaultHome(), layoutId,
-            InAppKeyboardLayoutSource.textLayoutOptions(preferences.getInAppKeyboardExtraKeys()));
+            InAppKeyboardLayoutSource.textLayoutOptions(preferences.getInAppKeyboardExtraKeys(),
+                preferences.getInAppKeyboardKeyEdits()));
         if (layout != null)
             keyboard.setKeyboard(layout);
         // The height is the layout's, in the orientation the phone is being held in.

@@ -116,6 +116,7 @@ public final class ShaderEditorLogic {
         if (d.isNew || d.isExample || !inUse || savedSource == null || savedMeta == null) return true;
         return !d.source.equals(savedSource) || !d.name.equals(savedMeta.name)
             || d.quality != savedMeta.quality || d.rateHz != savedMeta.rateHz
+            || d.keepMoving != savedMeta.keepMoving || !d.knobs.equals(savedMeta.knobs)
             || !java.util.Objects.equals(d.texture, savedMeta.texture)
             || !java.util.Objects.equals(d.depth, savedMeta.depth);
     }
@@ -124,6 +125,7 @@ public final class ShaderEditorLogic {
     public static boolean edited(@NonNull ShaderEditorPage.Draft shown, @NonNull ShaderEditorPage.Draft now) {
         return !now.source.equals(shown.source) || !now.name.equals(shown.name)
             || now.quality != shown.quality || now.rateHz != shown.rateHz
+            || now.keepMoving != shown.keepMoving || !now.knobs.equals(shown.knobs)
             || !java.util.Objects.equals(now.texture, shown.texture)
             || !java.util.Objects.equals(now.depth, shown.depth);
     }
@@ -144,6 +146,40 @@ public final class ShaderEditorLogic {
     @Nullable
     public static String unsavedFileToDrop(@Nullable String name, @Nullable String savedName) {
         return name != null && !name.equals(savedName) ? name : null;
+    }
+
+    /** Which knob rows the shader's page shows (spec §4): only those that change what is drawn. */
+    public static final class KnobRows {
+        /** The clock moves (a frame rate, not Still) and the text reads it. */
+        public final boolean speed;
+        /** The text reads {@code tlIntensity}. */
+        public final boolean intensity;
+        /** The text reads one of {@code tlColor0..2}. */
+        public final boolean colors;
+        /** The shader's own knobs, as {@link com.termux.app.chrome.scene.ShaderParams#parse} gives them. */
+        @NonNull public final List<com.termux.app.chrome.scene.ShaderParams.Param> params;
+
+        KnobRows(boolean speed, boolean intensity, boolean colors,
+                 @NonNull List<com.termux.app.chrome.scene.ShaderParams.Param> params) {
+            this.speed = speed;
+            this.intensity = intensity;
+            this.colors = colors;
+            this.params = params;
+        }
+    }
+
+    @NonNull
+    public static KnobRows knobRows(@NonNull String source, int rateHz) {
+        // The prelude's own test: a name only in a comment is not read.
+        String code = com.termux.app.chrome.scene.ShaderPrelude.stripComments(source);
+        boolean clock = reads(code, "iTime") || reads(code, "time") || reads(code, "iTimeDelta");
+        return new KnobRows(rateHz != 0 && clock, reads(code, "tlIntensity"),
+            reads(code, "tlColor0") || reads(code, "tlColor1") || reads(code, "tlColor2"),
+            com.termux.app.chrome.scene.ShaderParams.parse(source));
+    }
+
+    private static boolean reads(@NonNull String source, @NonNull String name) {
+        return com.termux.app.chrome.scene.ShaderPrelude.mentions(source, name);
     }
 
     /** Whether "Too heavy at this quality" shows above the knobs. */

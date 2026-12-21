@@ -140,8 +140,8 @@ public final class StackEnd {
 
     /**
      * Copies {@code cards}' table: the cards it draws, and the other side's it parks. While the
-     * cards stand apart the glass host carries Home's card and the Terminal's own views (its host,
-     * the extra-keys card) the Terminal's; any other card is the stack's. Null clears it. At rest
+     * cards stand apart the glass host carries Home's card and the Terminal's own views (its host) the
+     * Terminal's; any other card is the stack's. Null clears it. At rest
      * only: it allocates nothing, but a crossing reads both ends as they were when it began.
      */
     public void readCards(@Nullable RestCards cards) {

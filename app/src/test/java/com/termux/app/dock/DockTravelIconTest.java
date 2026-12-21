@@ -30,11 +30,11 @@ public class DockTravelIconTest {
 
     /** A terminal window: the extra keys along the bottom, no pinned apps, no letters. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** Home: the pinned apps with the A-Z index along the bottom, no extra keys. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        true, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        true, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     private static boolean alone(PlaceLayout layout) {

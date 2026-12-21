@@ -35,8 +35,8 @@ public class DepthDraftTest {
     }
 
     private static DepthDraft.Values saved() {
-        return new DepthDraft.Values(true, "l1", null, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
-            new ArrayList<LayeredTaps.Tap>());
+        return new DepthDraft.Values(true, "l1", null, Float.NaN, new ArrayList<LayeredTaps.Tap>(),
+            DepthLook.FIRST.withLock(true));
     }
 
     @Test public void eachChangeIsOneStepAndUndoGoesBack() {
@@ -48,8 +48,8 @@ public class DepthDraftTest {
         assertTrue(mDraft.changed());
 
         assertTrue(mJournal.undo());
-        assertTrue(mDraft.now().tilt);
-        assertTrue(mDraft.now().lock);
+        assertTrue(mDraft.now().look.tilt);
+        assertTrue(mDraft.now().look.lock);
         assertTrue(mJournal.undo());
         assertEquals(saved, mDraft.now());
         assertFalse(mDraft.changed());
@@ -72,14 +72,14 @@ public class DepthDraftTest {
         WallpaperSteps steps = new WallpaperSteps();
         steps.attach(journal);
         DepthDraft next = new DepthDraft((now, was) -> mShown.add(now));
-        next.open(DepthDraft.Values.off());
+        next.open(DepthDraft.Values.off(DepthLook.FIRST));
         next.takeBack(carried, back -> steps.standing(steps.record(WallpaperSteps.Kind.OTHER, back)));
 
         assertEquals(edited, next.now());
         assertEquals(2, journal.size());
         assertTrue(journal.undo());
-        assertTrue(next.now().tilt);
-        assertTrue(next.now().lock);
+        assertTrue(next.now().look.tilt);
+        assertTrue(next.now().look.lock);
         assertEquals(EditJournal.RevertResult.DONE, journal.revert());
         assertEquals(saved, next.now());
         assertEquals(0, journal.size());
@@ -120,15 +120,14 @@ public class DepthDraftTest {
     @Test public void aDragIsOneStepWhenLetGo() {
         DepthDraft.Values saved = saved();
         mDraft.open(saved);
-        LayeredStore.Clock c = saved.clock;
+        BehindWidget w = saved.look.behind;
         for (float height : new float[] {0.3f, 0.4f, 0.5f}) {
-            mDraft.preview(mDraft.now().withClock(new LayeredStore.Clock(c.on, c.face, c.size, height, c.colour,
-                c.measured, c.date)));
+            mDraft.preview(mDraft.now().withBehind(w.withBox(w.across, height, w.width, w.shape)));
         }
         assertEquals(0, mJournal.size());
         mDraft.settle(mSteps);
         assertEquals(1, mJournal.size());
-        assertEquals(0.5f, mDraft.now().clock.height, 0f);
+        assertEquals(0.5f, mDraft.now().look.behind.height, 0f);
         assertTrue(mJournal.undo());
         assertEquals(saved, mDraft.now());
     }
@@ -172,49 +171,33 @@ public class DepthDraftTest {
 
     @Test public void restoresSavedDepthLevel() {
         LayeredStore.Choices choices = new LayeredStore.Choices(LayeredStore.Front.DEPTH, "", 0.35f, false, true,
-            1L, true, LayeredStore.Clock.NEW_MAKE, false, true, new ArrayList<LayeredTaps.Tap>());
-        DepthDraft.Values values = DepthDraft.Values.of(true, "l1", null, choices);
+            1L, true, new ArrayList<LayeredTaps.Tap>(), 0);
+        DepthDraft.Values values = DepthDraft.Values.of(true, "l1", null, choices, DepthLook.FIRST);
         assertEquals(0.35f, values.level, 0f);
-        assertFalse(values.defaultLevel());
-    }
-
-    @Test public void theDefaultLevelIsItsOwnValue() {
-        DepthDraft.Values saved = saved().withLevel(0.35f);
-        DepthDraft.Values reset = saved.withLevel(DepthDraft.Values.DEFAULT_LEVEL);
-        assertTrue(reset.defaultLevel());
-        assertFalse(saved.equals(reset));
-        assertFalse(Float.isNaN(reset.level));
     }
 
     @Test public void valuesAreForOnePhoto() {
         java.io.File a = new java.io.File("/tmp/a.jpg");
-        DepthDraft.Values forA = new DepthDraft.Values(true, "l1", a, Float.NaN, LayeredStore.Clock.NEW_MAKE,
-            false, true, new ArrayList<LayeredTaps.Tap>());
+        DepthDraft.Values forA = new DepthDraft.Values(true, "l1", a, Float.NaN, new ArrayList<LayeredTaps.Tap>(),
+            DepthLook.FIRST.withLock(true));
         assertFalse(forA.equals(saved()));
         assertEquals(a, forA.withTilt(true).photo);
     }
 
-    /** Parallax's strength is part of the draft: a change is a step, every other change keeps it. */
+    /** Tilt's strength is part of the draft: a change is a step, every other change keeps it. */
     @Test public void theStrengthIsPartOfTheDraft() {
         DepthDraft.Values saved = saved();
-        assertEquals("an old draft has the default strength",
-            com.termux.ai.LayeredStore.Choices.DEFAULT_PARALLAX, saved.strength, 0f);
+        assertEquals(DepthLook.DEFAULT_STRENGTH, saved.look.strength, 0f);
         DepthDraft.Values stronger = saved.withStrength(0.8f);
-        assertEquals(0.8f, stronger.strength, 0f);
+        assertEquals(0.8f, stronger.look.strength, 0f);
         assertNotEquals(saved, stronger);
         assertNotEquals(saved.hashCode(), stronger.hashCode());
         assertEquals(stronger, saved.withStrength(0.8f));
-        assertEquals("kept by a tilt change", 0.8f, stronger.withTilt(false).strength, 0f);
-        assertEquals("by the clock", 0.8f, stronger.withClock(stronger.clock.withSize(0.9f)).strength, 0f);
-        assertEquals("by the level", 0.8f, stronger.withLevel(0.3f).strength, 0f);
-        assertEquals("by the lock", 0.8f, stronger.withLock(false).strength, 0f);
-        assertEquals("by the switch", 0.8f, stronger.withOn(false).strength, 0f);
-        assertEquals("by the taps", 0.8f,
-            stronger.withTaps(new java.util.ArrayList<com.termux.ai.LayeredTaps.Tap>()).strength, 0f);
-        com.termux.ai.LayeredStore.Choices choices = new com.termux.ai.LayeredStore.Choices(
-            com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, false, true, 0L, false,
-            com.termux.ai.LayeredStore.Clock.NEW_MAKE).withParallax(0.25f);
-        assertEquals("a photo's draft starts at its saved strength", 0.25f,
-            DepthDraft.Values.of(true, "l1", null, choices).strength, 0f);
+        assertEquals("kept by a tilt change", 0.8f, stronger.withTilt(false).look.strength, 0f);
+        assertEquals("by the widget behind", 0.8f, stronger.withBehind(null).look.strength, 0f);
+        assertEquals("by the level", 0.8f, stronger.withLevel(0.3f).look.strength, 0f);
+        assertEquals("by the lock", 0.8f, stronger.withLock(false).look.strength, 0f);
+        assertEquals("by the switch", 0.8f, stronger.withOn(false).look.strength, 0f);
+        assertEquals("by the taps", 0.8f, stronger.withTaps(new ArrayList<LayeredTaps.Tap>()).look.strength, 0f);
     }
 }

@@ -6,8 +6,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.terminal.io.ExtraKeySetResolver;
-import com.termux.app.terminal.io.ExtraKeysTarget;
 import com.termux.app.wall.PaneWallPolicy;
 import com.termux.app.wall.WallPages;
 import com.termux.shared.termux.settings.preferences.LookGrid;
@@ -32,9 +30,6 @@ public class TerminalPageRestTest {
             String at = in.toString();
             assertEquals(at, !previewing && PlaceKeyboard.keyboardOnEnter(
                 PageKind.TERMINAL, remembered, minimal, alwaysOn), rest.keyboardUp);
-            assertEquals(at,
-                ExtraKeySetResolver.targetFor(PageKind.TERMINAL, false, false),
-                ExtraKeysTarget.forPage(rest.keys));
             assertEquals(at, PageKind.TERMINAL, rest.keys);
             assertEquals(at, !inApp, rest.systemIme);
             assertEquals(at, bar, rest.statusBar);

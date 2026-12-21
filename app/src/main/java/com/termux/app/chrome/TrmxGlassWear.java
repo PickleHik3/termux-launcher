@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.glass.GlassEntry;
+import com.termux.app.glass.GlassHandle;
 import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassService;
 import com.termux.app.window.WindowLayer;
@@ -23,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Trmx's glass in the glass service (ADR 0021, 0029, 0031 section 2, 0040): every surface that
@@ -32,10 +32,9 @@ import java.util.Locale;
  * it, windows and pages included, and blurs that, as v1's dock and panels do.
  *
  * <ul>
- *   <li>The control bar is the dock's entry ({@link #BAR_ELEMENT}): one element, the Live
- *   priority, the chrome layer. v1's dock stands down under Trmx and holds no entry.</li>
- *   <li>Every other Trmx glass is a panel in the sheets layer, at the dock's priority, as v1's
- *   drawer, palette and sheet are ({@link PanelBackdrop}), one element per view.</li>
+ *   <li>The chrome (the control bar, the keyboard, the sheets) joins the glass service as its
+ *   wearer ({@link GlassHandle}): the service names it and stands it in the layer its view stands
+ *   in, at the Dock's priority, one place per view. v1's dock stands down under Trmx.</li>
  *   <li>Every window's glass is an entry too ({@link #paneElement}), at the tiles' or the
  *   Floats' priority (live pane residency): granted Live, it draws by the route the desktop
  *   set at rest, the stored frame at the same strength on the parity route (no recorder, no
@@ -51,9 +50,6 @@ import java.util.Locale;
  * ({@link #invalidateStored}), so the bar follows a Home page change as the dock did.</p>
  */
 public final class TrmxGlassWear {
-
-    /** The control bar's element: the dock's ({@code TermuxActivity.DOCK_GLASS}). */
-    public static final String BAR_ELEMENT = "dock";
 
     /** Builds one view's glass for what it is granted. */
     public interface Builder {
@@ -91,28 +87,11 @@ public final class TrmxGlassWear {
     @NonNull private final Service mService;
     @NonNull private final HashMap<View, Worn> mWorn = new HashMap<>();
 
-    /** The glass service's owner of the bar's and the sheets' routes (their effect area). */
-    public static final String CHROME_OWNER = "terl-chrome";
-    /** The bar's and the sheets' routings as last told, by element. */
-    @NonNull private final HashMap<String, com.termux.app.glass.GlassRegistry.Routing> mChromeRoutes =
-        new HashMap<>();
 
     @NonNull private final Runnable mScenePresence = this::refreshStored;
 
     public TrmxGlassWear(@NonNull Service service) {
         mService = service;
-    }
-
-    /**
-     * The registry element of a Trmx glass on {@code anchor}: the dock's for the control bar
-     * itself, else one of the anchor's own (a sheet, the pill, the reading card), so two Trmx
-     * glasses never refuse each other as twins.
-     */
-    @NonNull
-    public static String element(boolean bar, @NonNull String surfaceKey, int anchorIdentity) {
-        if (bar) return BAR_ELEMENT;
-        return "terl-" + surfaceKey.toLowerCase(Locale.ROOT) + "-"
-            + Integer.toHexString(anchorIdentity);
     }
 
     /** The registry element of pane {@code paneId}'s glass. */
@@ -186,25 +165,69 @@ public final class TrmxGlassWear {
     /**
      * {@link #wear(View, String, WindowLayer, int, float, boolean, Builder)}; with {@code liveAllowed}
      * false the glass never asks for Live and wears the stored wallpaper frame, so nothing beneath
-     * it shows through (a floored sheet, {@code TrmxGlass.resolveFloored}).
+     * it shows through (a floored sheet, {@code Wearer.DRAWER}).
      */
     @NonNull
     public Drawable wear(@NonNull View anchor, @NonNull String element, @NonNull WindowLayer layer,
                          int priority, float blurRadiusPx, boolean samples, boolean liveAllowed,
                          @NonNull Builder builder) {
+        Worn worn = worn(anchor, element, null);
+        worn.layer = layer;
+        worn.priority = priority;
+        return dressNew(worn, blurRadiusPx, samples, liveAllowed, builder);
+    }
+
+    /**
+     * {@code anchor}'s glass as {@code wearer}'s: it joins the glass service as that wearer, which
+     * names it and places it in the layer it stands in and the budget its wearer has
+     * ({@link GlassService#join(View, com.termux.app.look.Wearer)}); otherwise as
+     * {@link #wear(View, String, WindowLayer, int, float, boolean, boolean, Builder)}. The chrome's
+     * door: the Dock, the keyboard and the sheets.
+     */
+    @NonNull
+    public Drawable wear(@NonNull View anchor, @NonNull com.termux.app.look.Wearer wearer,
+                         float blurRadiusPx, boolean samples, boolean liveAllowed,
+                         @NonNull Builder builder) {
+        Worn worn = worn(anchor, null, wearer);
+        // Where it stands while the view is in no layer host: the sheets' layer for theirs, else
+        // the chrome's, as the chrome named it.
+        worn.layer = wearer.surface == com.termux.app.look.TrmxSurface.SHEETS
+            ? WindowLayer.SHEETS : WindowLayer.CHROME;
+        worn.priority = GlassEntry.PRIORITY_DOCK;
+        return dressNew(worn, blurRadiusPx, samples, liveAllowed, builder);
+    }
+
+    /** {@code anchor}'s worn glass under that name or wearer; another one it wore is let go. */
+    @NonNull
+    private Worn worn(@NonNull View anchor, @Nullable String element,
+                      @Nullable com.termux.app.look.Wearer wearer) {
         // A glass standing on the scene's frame is dressed again as the scene comes and goes.
         com.termux.app.chrome.scene.LiveSceneFrame.setPresenceListener(mScenePresence);
         Worn worn = mWorn.get(anchor);
-        if (worn != null && !worn.element.equals(element)) {
+        // The same name, or a wearer of the same surface that stands where it stood (the keyboard
+        // turning Floating), is the same glass worn another way: it keeps its place and its Live
+        // picture, as it kept its surface's name, and never pops to the stored frame and back. A
+        // sheet worn as the floored drawer stands on the stored frame instead: it joins again, so
+        // it never keeps a Live slot it no longer draws.
+        boolean same = worn != null && java.util.Objects.equals(worn.element, element)
+            && (worn.wearer == null) == (wearer == null)
+            && (wearer == null || (worn.wearer.surface == wearer.surface
+                && worn.wearer.standsOnFrame() == wearer.standsOnFrame()));
+        if (worn != null && !same) {
             release(anchor);
             worn = null;
         }
         if (worn == null) {
-            worn = new Worn(anchor, element);
+            worn = new Worn(anchor, element, wearer);
             mWorn.put(anchor, worn);
         }
-        worn.layer = layer;
-        worn.priority = priority;
+        worn.wearer = wearer;
+        return worn;
+    }
+
+    @NonNull
+    private Drawable dressNew(@NonNull Worn worn, float blurRadiusPx, boolean samples,
+                              boolean liveAllowed, @NonNull Builder builder) {
         worn.blurRadiusPx = Math.max(0f, blurRadiusPx);
         worn.samples = samples;
         worn.liveAllowed = liveAllowed;
@@ -279,7 +302,7 @@ public final class TrmxGlassWear {
     @NonNull
     List<String> elements() {
         List<String> out = new ArrayList<>();
-        for (Worn w : mWorn.values()) out.add(w.element);
+        for (Worn w : mWorn.values()) out.add(w.name());
         return out;
     }
 
@@ -295,38 +318,36 @@ public final class TrmxGlassWear {
         LivePicture live = null;
         if (glass != null && wants != null && worn.anchor.isAttachedToWindow()) {
             Worn w = worn;
-            glass.declare(worn.element, Collections.singletonList(new GlassEntry(worn.element,
-                worn.anchor, wants, worn.priority, worn.layer, null,
-                kind -> onGranted(w))), false);
+            GlassHandle place = worn.place(glass);
+            place.want(wants, kind -> onGranted(w));
             // A twin (another view holds the element) is refused: it wears the stored frame.
-            GlassKind granted = glass.grantedTo(worn.element, worn.anchor);
+            GlassKind granted = place.granted();
             // Asked whatever the grant: granted Live it attaches; granted anything else it lets
             // go of a recording kept from a Live grant now lost, so the slot goes to the next
             // surface (review P1: a stale recording kept a newly granted surface off Live).
             if (granted != null) {
-                live = glass.livePicture(worn.element, worn.blurRadiusPx, LivePicture.class);
+                live = place.livePicture(worn.blurRadiusPx, LivePicture.class);
             }
             // Granted Live but refused a picture (the recorder full): asked again when room frees.
             // The parity route draws the stored frame by design, which is no refusal.
             worn.refused = granted == GlassKind.LIVE && live == null
-                && glass.route(worn.element) != com.termux.app.glass.GlassRoute.PARITY;
-            if (granted != null) cover(glass, worn);
-            routeChrome(glass, worn);
+                && place.route() != com.termux.app.glass.GlassRoute.PARITY;
+            if (granted != null) cover(place, worn);
+            routeChrome(place, worn);
         } else if (glass != null) {
+            GlassHandle place = worn.place(glass);
             if (worn.samples && worn.anchor.isAttachedToWindow()) {
                 // No Live to ask for: the stored frame stands. It is still the wallpaper drawn, so
                 // the element is a Wallpaper surface in its layer, as the slabs are (ADR 0029).
                 Worn w = worn;
-                glass.declare(worn.element, Collections.singletonList(new GlassEntry(worn.element,
-                    worn.anchor, GlassKind.WALLPAPER, worn.priority, worn.layer, null,
-                    kind -> onGranted(w))), false);
+                place.want(GlassKind.WALLPAPER, kind -> onGranted(w));
             } else {
                 // Nothing sampled (an opaque glass) or no view in the window: no entry.
-                glass.undeclare(worn.element);
+                place.want(null, null);
             }
             worn.covered.setEmpty();
             worn.refused = false;
-            unrouteChrome(glass, worn.element);
+            place.routing(null);
         }
         boolean wasLive = worn.live;
         Object wasHeld = worn.heldFrame;
@@ -358,42 +379,45 @@ public final class TrmxGlassWear {
      * the translations of its opening and closing left out; told once per change, never per frame.
      * The cover goes with the sheet's entry ({@link GlassService#unregister} uncovers).
      */
-    private void cover(@NonNull GlassService glass, @NonNull Worn worn) {
+    private void cover(@NonNull GlassHandle place, @NonNull Worn worn) {
         if (!covers(worn.layer)) return;
         restRectInWindow(worn.anchor, mCoverRect);
         if (mCoverRect.isEmpty() || mCoverRect.equals(worn.covered)) return;
         worn.covered.set(mCoverRect);
-        glass.cover(worn.element, mCoverRect);
+        place.cover(mCoverRect);
     }
 
     /**
      * The bar's or a sheet's glass counts its effect layer in the Live area budget (review P3-2):
      * the effect route, on screen, the surface and its blur margin each side, and its bend pass
-     * ({@link LiveBackdrop#bendAreaPx}). A window's glass is
-     * routed by the tiling desktop, which knows its ring, not here.
+     * ({@link LiveBackdrop#bendAreaPx}). The Dock, the keyboard and the bars take it only while
+     * something other than a still ground is beneath them ({@link com.termux.app.glass.GlassRoutePolicy});
+     * a sheet, over whatever the page holds, always. A window's glass is routed by the tiling
+     * desktop, which knows its ring, not here.
      */
-    private void routeChrome(@NonNull GlassService glass, @NonNull Worn worn) {
+    private void routeChrome(@NonNull GlassHandle place, @NonNull Worn worn) {
         if (worn.priority != GlassEntry.PRIORITY_DOCK) return;
         int margin = Math.round(worn.blurRadiusPx);
-        com.termux.app.glass.GlassRegistry.Routing routing = new com.termux.app.glass.GlassRegistry.Routing(
-            com.termux.app.glass.GlassRoute.EFFECT,
-            LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin)
-                + LiveBackdrop.bendAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight()), true);
-        if (routing.equals(mChromeRoutes.get(worn.element))) return;
-        mChromeRoutes.put(worn.element, routing);
-        glass.setRoutes(CHROME_OWNER, new HashMap<>(mChromeRoutes));
-    }
-
-    private void unrouteChrome(@NonNull GlassService glass, @NonNull String element) {
-        if (mChromeRoutes.remove(element) == null) return;
-        glass.setRoutes(CHROME_OWNER, new HashMap<>(mChromeRoutes));
+        long area = LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin)
+            + LiveBackdrop.bendAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight());
+        com.termux.app.glass.GlassRegistry.Routing routing = covers(worn.layer)
+            ? new com.termux.app.glass.GlassRegistry.Routing(com.termux.app.glass.GlassRoute.EFFECT, area, true)
+            : com.termux.app.glass.GlassRegistry.Routing.followingBeneath(
+                com.termux.app.glass.GlassRoute.EFFECT, area, true,
+                com.termux.app.glass.GlassRegistry.Routing.NO_GROUP, margin);
+        place.routing(routing);
     }
 
     /** The bar's and sheets' routings told the service; for tests. */
     @VisibleForTesting
     @NonNull
     java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> chromeRoutes() {
-        return java.util.Collections.unmodifiableMap(mChromeRoutes);
+        java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> out = new HashMap<>();
+        for (Worn w : mWorn.values()) {
+            com.termux.app.glass.GlassRegistry.Routing routing = w.place == null ? null : w.place.routing();
+            if (routing != null) out.put(w.name(), routing);
+        }
+        return java.util.Collections.unmodifiableMap(out);
     }
 
     /** Whether a Trmx glass in {@code layer} covers what is beneath it at rest: the sheets do. */
@@ -437,12 +461,9 @@ public final class TrmxGlassWear {
         }
         anchor.removeOnAttachStateChangeListener(worn);
         anchor.removeOnLayoutChangeListener(worn);
-        GlassService glass = mService.glass();
         // Letting the entry go uncovers what the sheet covered (GlassService#unregister).
-        if (glass != null) {
-            glass.undeclare(worn.element);
-            unrouteChrome(glass, worn.element);
-        }
+        if (worn.place != null) worn.place.release();
+        worn.place = null;
         worn.heldFrame = null;
         worn.covered.setEmpty();
         // Its picture went with its entry: a glass refused one may take the slot.
@@ -452,7 +473,13 @@ public final class TrmxGlassWear {
     /** One view's Trmx glass: its entry, how it was dressed, and the drawable it was handed. */
     private final class Worn implements View.OnAttachStateChangeListener, View.OnLayoutChangeListener {
         @NonNull final View anchor;
-        @NonNull final String element;
+        /** The name its caller gave it (a window's), or null for a wearer's, which the service names. */
+        @Nullable final String element;
+        /** Whose glass it is now; another of the same surface keeps the place it joined with. */
+        @Nullable com.termux.app.look.Wearer wearer;
+        /** Its place in the glass service, and the service it is in; null until first dressed in one. */
+        @Nullable GlassHandle place;
+        @Nullable GlassService placeService;
         @NonNull WindowLayer layer = WindowLayer.SHEETS;
         int priority = GlassEntry.PRIORITY_DOCK;
         float blurRadiusPx;
@@ -470,20 +497,47 @@ public final class TrmxGlassWear {
         /** The rest rectangle the service was told it covers; empty for none. */
         @NonNull final Rect covered = new Rect();
 
-        Worn(@NonNull View anchor, @NonNull String element) {
+        Worn(@NonNull View anchor, @Nullable String element,
+             @Nullable com.termux.app.look.Wearer wearer) {
+            this.wearer = wearer;
             this.anchor = anchor;
             this.element = element;
             anchor.addOnAttachStateChangeListener(this);
             anchor.addOnLayoutChangeListener(this);
         }
 
+        /**
+         * Its place in {@code glass}: joined as its wearer, or under its caller's name, at the
+         * layer and budget place it stands at now. A new service (the window's own was replaced)
+         * takes a new place and lets the old one go.
+         */
+        @NonNull
+        GlassHandle place(@NonNull GlassService glass) {
+            if (place != null && placeService != glass) {
+                place.release();
+                place = null;
+            }
+            if (place == null) {
+                place = wearer != null ? glass.join(anchor, wearer.seat())
+                    : glass.named(element, anchor, layer, priority);
+                placeService = glass;
+            }
+            place.place(layer, priority);
+            return place;
+        }
+
+        /** Its caller's name for it, else its wearer's; for tests. */
+        @NonNull
+        String name() {
+            return element != null ? element : wearer.name();
+        }
+
         /** The bar or a sheet took its size: its effect area is told again (a sheet has none when dressed). */
         @Override public void onLayoutChange(View v, int left, int top, int right, int bottom, int oldLeft,
                                              int oldTop, int oldRight, int oldBottom) {
             if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) return;
-            GlassService glass = mService.glass();
-            if (mWorn.get(anchor) == this && glass != null && glass.grantedTo(element, anchor) != null) {
-                routeChrome(glass, this);
+            if (mWorn.get(anchor) == this && place != null && place.granted() != null) {
+                routeChrome(place, this);
             }
         }
 
@@ -549,20 +603,15 @@ public final class TrmxGlassWear {
 
     /** A refraction program for a Live picture, or null where none can run (below Android 13). */
     @Nullable
-    private static GlassRefraction.Program refraction(float density) {
+    static GlassRefraction.Program refraction(float density) {
         if (!GlassRefraction.available() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return null;
         }
         try {
             // At the pass's scale: the look's dp become the smaller node's px.
-            GlassRefraction.Program program = GlassRefraction.Program.create(
-                density / REFRACTION_SCALE);
-            if (program == null) return null;
-            // The picture is the backdrop alone: it takes the glass's colour, as the dock's does.
-            program.setBackdropContent(true);
-            // The node's own pixels are the content: the aim is identity.
-            program.setAim(1f, 1f, 0f, 0f);
-            return program;
+            // The node's own pixels are the content: the picture, which takes the glass's colour
+            // as the dock's does.
+            return GlassRefraction.Program.overContent(density / REFRACTION_SCALE);
         } catch (Throwable t) {
             return null;
         }
@@ -643,8 +692,7 @@ public final class TrmxGlassWear {
             mProgram.setLook(mLook);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
-            mNode.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(
-                mProgram.shader(), "content"));
+            mNode.setRenderEffect(mProgram.effect());
         }
 
         @Override

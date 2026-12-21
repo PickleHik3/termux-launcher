@@ -30,6 +30,27 @@ public final class FrameCrossfade {
         mStartUptimeMs = SystemClock.uptimeMillis();
     }
 
+    /**
+     * Begins the fade as if it had already reached {@code progress} (0 to 1) on its curve: a fade
+     * that carries on from where a glide left the picture ({@link FrameGlide}), with no jump.
+     */
+    public void startAt(float progress) {
+        float p = Math.max(0f, Math.min(1f, progress));
+        if (p >= 1f) {
+            cancel();
+            return;
+        }
+        // The curve is monotonic: find the time it reaches p by halving.
+        float lo = 0f;
+        float hi = 1f;
+        for (int i = 0; i < 16; i++) {
+            float mid = (lo + hi) * 0.5f;
+            if (mInterpolator.getInterpolation(mid) < p) lo = mid;
+            else hi = mid;
+        }
+        mStartUptimeMs = SystemClock.uptimeMillis() - Math.round(lo * DURATION_MS);
+    }
+
     /** Cuts the fade short: the next {@link #progress()} answers 1, as if it had already finished. */
     public void cancel() {
         mStartUptimeMs = -1L;

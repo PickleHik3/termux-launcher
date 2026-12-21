@@ -18,12 +18,12 @@ public class BarDragGeometryTest {
     private static final float W = 400f;
     private static final float H = 800f;
 
-    /** Status on top (0..40); apps (700..750) and extra keys (750..800) on the bottom. */
+    /** Status on top (0..40); apps (700..750) and the letters (750..800) on the bottom. */
     private static BarDragGeometry.Frame frame() {
         BarDragGeometry.Frame frame = new BarDragGeometry.Frame(W, H);
         frame.addBand(Bar.STATUS_BAR, Edge.TOP, false, 0, 0, W, 40);
         frame.addBand(Bar.APPS_ROW, Edge.BOTTOM, false, 0, 700, W, 750);
-        frame.addBand(Bar.EXTRA_KEYS, Edge.BOTTOM, false, 0, 750, W, 800);
+        frame.addBand(Bar.AZ_INDEX, Edge.BOTTOM, false, 0, 750, W, 800);
         return frame;
     }
 
@@ -37,7 +37,7 @@ public class BarDragGeometryTest {
 
     @Test public void theGapIsCountedAmongTheOtherBandsFromTheScreenEdge() {
         BarDragGeometry.Frame frame = frame();
-        // Holding the status bar over the bottom stack: outer = extra keys (center 775).
+        // Holding the status bar over the bottom stack: outer = the letters (center 775).
         assertEquals(0, BarDragGeometry.holdAt(frame, Bar.STATUS_BAR, 200, 790).index);
         assertEquals(1, BarDragGeometry.holdAt(frame, Bar.STATUS_BAR, 200, 740).index);
         assertEquals(2, BarDragGeometry.holdAt(frame, Bar.STATUS_BAR, 200, 650).index);
@@ -45,9 +45,9 @@ public class BarDragGeometryTest {
 
     @Test public void theHeldBarDoesNotCountItself() {
         BarDragGeometry.Frame frame = frame();
-        // Extra keys held over its own stack: only apps remains (center 725).
-        assertEquals(0, BarDragGeometry.holdAt(frame, Bar.EXTRA_KEYS, 200, 790).index);
-        assertEquals(1, BarDragGeometry.holdAt(frame, Bar.EXTRA_KEYS, 200, 650).index);
+        // The letters held over their own stack: only apps remains (center 725).
+        assertEquals(0, BarDragGeometry.holdAt(frame, Bar.AZ_INDEX, 200, 790).index);
+        assertEquals(1, BarDragGeometry.holdAt(frame, Bar.AZ_INDEX, 200, 650).index);
     }
 
     @Test public void aSideEdgeCountsFromTheSide() {
@@ -61,11 +61,11 @@ public class BarDragGeometryTest {
         BarDragGeometry.Frame frame = new BarDragGeometry.Frame(W, H);
         frame.setKeyboard(0, 500, W, 700);
         frame.addBand(Bar.APPS_ROW, Edge.BOTTOM, false, 0, 450, W, 500);
-        frame.addBand(Bar.EXTRA_KEYS, Edge.BOTTOM, true, 0, 750, W, 800);
-        Hold under = BarDragGeometry.holdAt(frame, Bar.AZ_INDEX, 200, 780);
+        frame.addBand(Bar.AZ_INDEX, Edge.BOTTOM, true, 0, 750, W, 800);
+        Hold under = BarDragGeometry.holdAt(frame, Bar.STATUS_BAR, 200, 780);
         assertTrue(under.underKeyboard);
         assertEquals(0, under.index);
-        Hold underInner = BarDragGeometry.holdAt(frame, Bar.AZ_INDEX, 200, 720);
+        Hold underInner = BarDragGeometry.holdAt(frame, Bar.STATUS_BAR, 200, 720);
         assertTrue(underInner.underKeyboard);
         assertEquals(1, underInner.index);
         Hold over = BarDragGeometry.holdAt(frame, Bar.AZ_INDEX, 200, 520);

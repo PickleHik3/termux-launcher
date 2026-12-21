@@ -94,6 +94,9 @@ public final class LayoutModifier
       throw new IllegalStateException("Bundled keyboard row could not be parsed", error);
     }
 
+    // The user's own edits to keys come last, over the layout as it is composed.
+    if (options.keyEdits != null)
+      result = result.mapKeys(options.keyEdits);
     return result;
   }
 
@@ -161,6 +164,8 @@ public final class LayoutModifier
         {@code loc} slots and places the remainder at their preferred
         position. */
     public final Map<KeyValue, KeyboardData.PreferredPos> extraKeys;
+    /** Applied to every key of the composed layout, last; null for none. */
+    public final KeyboardData.MapKey keyEdits;
 
     public LayoutOptions(boolean addBottomRow, boolean addNumberRow,
         boolean numberRowSymbols)
@@ -173,11 +178,20 @@ public final class LayoutModifier
         boolean numberRowSymbols,
         Map<KeyValue, KeyboardData.PreferredPos> extraKeys)
     {
+      this(addBottomRow, addNumberRow, numberRowSymbols, extraKeys, null);
+    }
+
+    public LayoutOptions(boolean addBottomRow, boolean addNumberRow,
+        boolean numberRowSymbols,
+        Map<KeyValue, KeyboardData.PreferredPos> extraKeys,
+        KeyboardData.MapKey keyEdits)
+    {
       this.addBottomRow = addBottomRow;
       this.addNumberRow = addNumberRow;
       this.numberRowSymbols = numberRowSymbols;
       this.extraKeys = Collections.unmodifiableMap(
           Objects.requireNonNull(extraKeys, "extraKeys"));
+      this.keyEdits = keyEdits;
     }
 
     public static LayoutOptions fromConfig(Config config)

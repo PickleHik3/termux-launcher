@@ -1,13 +1,7 @@
 {
-  "home": {
-    "portrait": {
-      "dress.extra_keys": false
-    },
-    "landscape": {
-      "dress.extra_keys": false
-    }
-  },
   "absent": [
+    "home.portrait.dress.extra_keys",
+    "home.landscape.dress.extra_keys",
     "sizes.portrait.dock_height",
     "sizes.landscape.keyboard_height",
     "terminal.portrait.keyboard_form",

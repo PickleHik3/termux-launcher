@@ -62,19 +62,6 @@ public class StackLanesParityTest {
         }
     }
 
-    @Test public void theExtraKeysAreTheTerminalsAndStandTheBandTallerOnHome() {
-        for (boolean floating : BOOLS) for (boolean up : BOOLS) {
-            int home = rowsPx(PageRef.HOME, PageRef.HOME, up, floating);
-            int window = rowsPx(PageRef.HOME, PageRef.TERMINAL, up, floating);
-            assertTrue(f.name + ": the Terminal's rows (apps and extra keys) reach over Home's",
-                window > home);
-            assertEquals(f.name + ": from Home the slab starts below the extra keys' room",
-                window - home, StackLanes.slackPx(home, window));
-            assertEquals(f.name + ": from the Terminal the band is its own rest", 0,
-                StackLanes.slackPx(window, home));
-        }
-    }
-
     @Test public void theLanesAreTheSidesOwnWhateverLayoutACrossingComposes() {
         for (Element element : StackLanes.ROWS) {
             Side lane = StackLanes.laneSide(element, f.home, f.window);
@@ -85,9 +72,6 @@ public class StackLanesParityTest {
             assertEquals(f.name + " " + element, expected,
                 lane == null ? StackLanes.STACK : StackLanes.laneOf(lane));
         }
-        assertEquals(f.name + ": lanes by the two own layouts, from either front",
-            StackLanes.hasLanes(f.home, f.window, Side.HOME),
-            StackLanes.hasLanes(f.window, f.home, Side.TERMINAL));
     }
 
     @Test public void theContainerStandsTheUnionAtEveryFrameOfACrossingAndAtBothRests() {

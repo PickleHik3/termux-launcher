@@ -327,7 +327,7 @@ public class BackdropLayersTest {
     /** A local layer recorded from these views, at this extent, with the ground and scene as now. */
     private static boolean stale(boolean recordedSceneLive, boolean sceneLive) {
         return BackdropLayers.localStale(true, true, true, false, false, recordedSceneLive,
-            sceneLive, false);
+            sceneLive, false, true);
     }
 
     @Test
@@ -355,10 +355,16 @@ public class BackdropLayersTest {
 
     @Test
     public void localLayerKeepsItsOtherReasonsToBeRecordedAgain() {
-        assertTrue(BackdropLayers.localStale(false, true, true, false, false, true, true, false));
-        assertTrue(BackdropLayers.localStale(true, false, true, false, false, true, true, false));
-        assertTrue(BackdropLayers.localStale(true, true, false, false, false, true, true, false));
-        assertTrue(BackdropLayers.localStale(true, true, true, true, false, true, true, false));
-        assertTrue(BackdropLayers.localStale(true, true, true, false, false, true, true, true));
+        assertTrue(BackdropLayers.localStale(false, true, true, false, false, true, true, false, true));
+        assertTrue(BackdropLayers.localStale(true, false, true, false, false, true, true, false, true));
+        assertTrue(BackdropLayers.localStale(true, true, false, false, false, true, true, false, true));
+        assertTrue(BackdropLayers.localStale(true, true, true, true, false, true, true, false, true));
+        assertTrue(BackdropLayers.localStale(true, true, true, false, false, true, true, true, true));
+    }
+
+    @Test
+    public void localLayerRecordedWhileALinuxWindowWasOnItsLayerIsRecordedAgain() {
+        // Recorded with the window's layer left out (a hole); the window is back on its view.
+        assertTrue(BackdropLayers.localStale(true, true, true, false, false, false, false, false, false));
     }
 }

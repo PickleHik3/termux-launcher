@@ -64,10 +64,6 @@ public class HomePageGlassTest {
         return new View(RuntimeEnvironment.getApplication());
     }
 
-    private static String element(View slab) {
-        return "widget@" + Integer.toHexString(System.identityHashCode(slab));
-    }
-
     private HomePage put(int id) {
         HomePage page = new HomePage(id, new Host(), home);
         pages.put(id, page);
@@ -115,11 +111,11 @@ public class HomePageGlassTest {
         put(1);
         View a = slab();
         home.wearWidget(a, 12, null);
-        GlassKind before = glass.granted(element(a));
+        GlassKind before = glass.grantedOf(a);
         put(2);
         pages.remove(1);
-        assertNotNull(glass.entry(element(a)));
-        assertEquals(before, glass.granted(element(a)));
+        assertNotNull(glass.grantedOf(a));
+        assertEquals(before, glass.grantedOf(a));
         assertEquals(1, glass.size());
     }
 
@@ -178,22 +174,22 @@ public class HomePageGlassTest {
         View front = slab();
         home.wearWidget(front, 12, null);
         assertEquals("with nothing told aside the older slabs keep every slot",
-            com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
+            com.termux.app.glass.GlassKind.WALLPAPER, glass.grantedOf(front));
 
         home.setAside(aside::contains);
         aside.addAll(left);
         // The turn traded the cells: the page left is held aside now.
         home.reparented(left, front);
-        assertEquals(com.termux.app.glass.GlassKind.LIVE, glass.granted(element(front)));
+        assertEquals(com.termux.app.glass.GlassKind.LIVE, glass.grantedOf(front));
         int live = 0;
-        for (View slab : left) if (glass.granted(element(slab)) == com.termux.app.glass.GlassKind.LIVE) live++;
+        for (View slab : left) if (glass.grantedOf(slab) == com.termux.app.glass.GlassKind.LIVE) live++;
         assertEquals("the page held aside takes what the front leaves",
             com.termux.app.glass.GlassRegistry.LIVE_SLOTS - 1, live);
 
         // Turned back: nothing is aside, and the older slabs are granted first again.
         aside.clear();
         home.reparented(left, front);
-        assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
+        assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.grantedOf(front));
     }
 
     /**
@@ -219,9 +215,9 @@ public class HomePageGlassTest {
         home.reparented(left, front);
         // Mid-slide a slab asks again (its page showed): nothing is routed yet.
         home.wearWidget(front, 12, null);
-        assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
+        assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.grantedOf(front));
         assertEquals(1, waiting.size());
         waiting.get(0).run();
-        assertEquals(com.termux.app.glass.GlassKind.LIVE, glass.granted(element(front)));
+        assertEquals(com.termux.app.glass.GlassKind.LIVE, glass.grantedOf(front));
     }
 }

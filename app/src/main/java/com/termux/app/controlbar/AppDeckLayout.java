@@ -53,6 +53,20 @@ public final class AppDeckLayout {
     /** The rail's segments' share of the ink: the page in front, and the others. */
     public static final float RAIL_ACTIVE_INK = 0.95f;
     public static final float RAIL_INACTIVE_INK = 0.28f;
+    /**
+     * The Pinned apps item's Spacing when nothing is set: the icons spread evenly over the deck
+     * (today's look). A set spacing, in dp, packs them that far apart, centred.
+     */
+    public static final int GAP_AUTO = -1;
+    /** The smallest the Pinned apps item's Icon size goes, as a share of the deck's own icon. */
+    public static final float LEAST_ICON_SCALE = 0.7f;
+    /**
+     * The air between the deck's inner edge and its first and last icon on a full page today: its
+     * padding and half of what a 48 dp target leaves round the icon. A set spacing keeps at least
+     * this much.
+     */
+    public static final float EDGE_DP = PAD_DP
+        + (TARGET_DP - com.termux.app.launcher.icon.AppDeckGeometry.ICON_DIAMETER_DP) / 2f;
     /** A pressed icon's scale, and how long it takes to get there and back, in ms. */
     public static final float PRESS_SCALE = 0.94f;
     public static final long PRESS_IN_MS = 110L;
@@ -238,16 +252,36 @@ public final class AppDeckLayout {
          * the icons must not leave their line under it. Set before {@link #place}.
          */
         public boolean railHeld;
+        /**
+         * Whether a deck more than one line tall holds a row of icons a line (true, the default),
+         * or one row that grows with the band. Set before {@link #place}.
+         */
+        public boolean multiRow = true;
         public float radiusPx;
         /** How much the targets and icons grow (1 in a one-line apps row) and the density the icons are drawn at. */
         public float scale = 1f;
         public float iconDensity;
+        /**
+         * The Pinned apps item's Icon size, as a share of the deck's own icon (1 is today's), and
+         * its Spacing in dp at the one-line size, growing with the band as the icons do
+         * ({@link #GAP_AUTO}: the even spread). Set before {@link #place}.
+         */
+        public float iconScale = 1f;
+        public int gapDp = GAP_AUTO;
+        /** The largest Icon size this deck's rows hold, as {@link #iconScale}: never below 1. */
+        public float largestIconScale = 1f;
+        /** The density the targets and padding are measured at: the band's scale, not the icons'. */
+        public float layoutDensity;
         /** The plane's inside, between its padding, that the cells share. */
         private float innerPx;
         private float padPx;
         private float fallbackTargetPx;
         /** The height the rows share. */
         private float rowsPx;
+        /** The gap a set Spacing packs the icons at, in px; negative for the even spread. */
+        private float iconGapPx = -1f;
+        /** The first cell's left, the leading cells' included. */
+        private float slotsLeft;
 
         /**
          * Places the deck from {@code left} to {@code right} in the row from {@code rowTop} to
@@ -301,14 +335,15 @@ public final class AppDeckLayout {
         /**
          * As above in an item {@code lines} tall: it holds a row of icons a line, at the one-line
          * size, while every row keeps its least height above the rail's band; an item too short for
-         * two rows keeps one row at {@code scale}. {@code wanted} counts the apps of one row.
+         * two rows, or one with {@link #multiRow} off, keeps one row at {@code scale}. {@code wanted}
+         * counts the apps of one row.
          */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted,
                           int mostUsed, float scale, int lines) {
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
-            rows = oneLine ? 1 : rowsFor(lines, (deckBottom - deckTop) / density);
+            rows = oneLine || !multiRow ? 1 : rowsFor(lines, (deckBottom - deckTop) / density);
             // Rows keep the one-line icon; where two lines are a little short for two of them above
             // the rail, the icons give way, never past ROW_LEAST_SCALE.
             float rowsScale = rows <= 1 ? 1f : Math.min(1f, (((deckBottom - deckTop) / density - ROWS_RAIL_BAND_DP) / rows
@@ -320,15 +355,43 @@ public final class AppDeckLayout {
             deckRight = Math.max(left, pillCells > 0 ? pillLeft - gapPx : right);
             this.leading = Math.max(0, leading);
             this.scale = rows > 1 ? rowsScale : grownScale(scale, (deckRight - plateLeft) / density, this.leading);
-            iconDensity = density * this.scale;
-            padPx = PAD_DP * iconDensity;
+            layoutDensity = density * this.scale;
+            // Icon size: up to what a row holds above the rail's band with its air, never below
+            // today's icon (a row too short for it keeps the icon it always had).
+            float iconRoomDp = rows > 1
+                ? ((deckBottom - deckTop) / density - ROWS_RAIL_BAND_DP) / rows - ROW_AIR_DP
+                : (deckBottom - deckTop) / density - RAIL_BAND_DP - 2f * ROW_AIR_DP;
+            largestIconScale = Math.max(1f, iconRoomDp
+                / (com.termux.app.launcher.icon.AppDeckGeometry.ICON_DIAMETER_DP * this.scale));
+            float sized = Math.max(LEAST_ICON_SCALE, Math.min(largestIconScale,
+                iconScale > 0f ? iconScale : 1f));
+            iconDensity = layoutDensity * sized;
+            padPx = PAD_DP * layoutDensity;
             innerPx = Math.max(0f, deckRight - plateLeft - 2f * padPx);
-            // Counted in scaled dp, so a page holds the targets that fit at the grown size.
-            float innerDp = iconDensity > 0f ? innerPx / iconDensity : 0f;
-            int most = Math.max(0, perPage(innerDp) - this.leading);
+            int most;
+            if (gapDp >= 0) {
+                // A set spacing: the icons stand exactly that far apart, as many as fit while the
+                // first and last keep today's margin; a page's icons stand centred (spread).
+                // In the band's dp, as the icons and margins are: a taller band keeps the proportions.
+                iconGapPx = gapDp * layoutDensity;
+                float pitch = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(iconDensity) + iconGapPx;
+                float room = deckRight - plateLeft - 2f * EDGE_DP * layoutDensity;
+                int fit = room > 0f ? (int) Math.floor((room + iconGapPx + 1e-3f) / pitch) : 0;
+                most = Math.max(0, fit - this.leading);
+                capacity = most;
+                fallbackTargetPx = pitch;
+            } else {
+                iconGapPx = -1f;
+                // Targets never shrink below today's with the icon; a bigger icon takes wider ones.
+                // Counted in scaled dp, so a page holds the targets that fit at the grown size.
+                float targetDensity = layoutDensity * Math.max(1f, sized);
+                float innerDp = targetDensity > 0f ? innerPx / targetDensity : 0f;
+                most = Math.max(0, perPage(innerDp) - this.leading);
+                capacity = Math.max(0, capacity(innerDp) - this.leading);
+                fallbackTargetPx = targetDp(innerDp, wanted) * targetDensity;
+            }
             perRow = wanted <= 0 ? most : Math.min(wanted, most);
             perPage = perRow * rows;
-            capacity = Math.max(0, capacity(innerDp) - this.leading);
             pinned = Math.max(0, apps);
             trailing = oneLine ? 0 : Math.max(0, Math.min(mostUsed, perPage));
             pages = oneLine ? Math.min(1, pageCount(pinned, 0, perPage)) : pageCount(pinned, trailing, perPage);
@@ -339,7 +402,6 @@ public final class AppDeckLayout {
             rowsPx = Math.max(0f, deckBottom - deckTop - band);
             iconCentreY = rowsTop + rowsPx / 2f;
             railCentreY = deckBottom - band / 2f;
-            fallbackTargetPx = targetDp(innerDp, wanted) * iconDensity;
             radiusPx = RADIUS_DP * density;
             spread(pinned + trailing);
         }
@@ -423,14 +485,23 @@ public final class AppDeckLayout {
             rowsShown = perRow <= 0 || pages > 1 ? rows
                 : Math.max(1, Math.min(rows, (Math.max(1, shown) + perRow - 1) / perRow));
             rowPx = rowsPx / rowsShown;
-            targetPx = cells > 0 ? innerPx / (leading + cells) : fallbackTargetPx;
-            firstSlotLeft = plateLeft + padPx + leading * targetPx;
+            if (iconGapPx >= 0f) {
+                // Packed: every cell one icon and one gap wide, the icons and the gaps between
+                // them centred on the plane, so its half-gaps reach past the group's ends.
+                targetPx = fallbackTargetPx;
+                float group = (leading + Math.max(1, cells)) * targetPx - iconGapPx;
+                slotsLeft = plateLeft + (deckRight - plateLeft - group) / 2f - iconGapPx / 2f;
+            } else {
+                targetPx = cells > 0 ? innerPx / (leading + cells) : fallbackTargetPx;
+                slotsLeft = plateLeft + padPx;
+            }
+            firstSlotLeft = slotsLeft + leading * targetPx;
             deckLeft = leading > 0 ? firstSlotLeft : plateLeft;
         }
 
         /** Leading cell {@code index}'s left (the drawer is cell 0). */
         public float leadingLeft(int index) {
-            return plateLeft + padPx + index * targetPx;
+            return slotsLeft + index * targetPx;
         }
 
         /** Whether {@code other} stands exactly where this does, so nothing needs recording again. */
@@ -444,7 +515,8 @@ public final class AppDeckLayout {
                 && pages == other.pages && pinned == other.pinned && trailing == other.trailing
                 && railCentreY == other.railCentreY && rows == other.rows && perRow == other.perRow
                 && rowsShown == other.rowsShown && rowsTop == other.rowsTop && rowPx == other.rowPx
-                && radiusPx == other.radiusPx && iconDensity == other.iconDensity;
+                && radiusPx == other.radiusPx && iconDensity == other.iconDensity
+                && largestIconScale == other.largestIconScale;
         }
 
         /** Takes {@code other}'s place. */
@@ -479,6 +551,13 @@ public final class AppDeckLayout {
             radiusPx = other.radiusPx;
             scale = other.scale;
             iconDensity = other.iconDensity;
+            iconScale = other.iconScale;
+            gapDp = other.gapDp;
+            multiRow = other.multiRow;
+            largestIconScale = other.largestIconScale;
+            layoutDensity = other.layoutDensity;
+            iconGapPx = other.iconGapPx;
+            slotsLeft = other.slotsLeft;
         }
 
         /** The tools pill's vertical centre: its capsule spans the deck's top to bottom, rail band included. */

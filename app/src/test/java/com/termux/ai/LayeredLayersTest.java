@@ -104,8 +104,7 @@ public class LayeredLayersTest {
         LayeredImages.writeGray(new File(dir, LayeredStore.SUBJECT_FILE), front, 16, 16);
         LayeredImages.writeRgb(new File(dir, LayeredStore.BACKGROUND_FILE), photo, W, H);
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(LayeredStore.Front.SUBJECT, "", Float.NaN, false,
-            true, 1L, true, LayeredStore.Clock.NEW_MAKE.withOn(true), true, false,
-            Collections.<LayeredTaps.Tap>emptyList()));
+            true, 1L, true, Collections.<LayeredTaps.Tap>emptyList(), 0));
         assertTrue(LayeredStore.isMade(dir));
         return dir;
     }
@@ -148,8 +147,7 @@ public class LayeredLayersTest {
         LayeredStore.Choices after = LayeredStore.readChoices(dir);
         assertNotNull(after);
         assertEquals(LayeredLayers.EDGES, after.edges);
-        assertTrue("the clock is kept", after.clock.on);
-        assertTrue("tilt is kept", after.tilt);
+        assertTrue("still made", after.made);
         LayeredImages.Argb background = LayeredImages.decodeArgb(new File(dir, LayeredStore.BACKGROUND_FILE));
         assertNotEquals("the subject's place is filled", SUBJECT, background.pixels[32 * W + 32] | 0xFF000000);
         assertFalse(new File(dir, LayeredStore.MATTE_FILE + ".part").exists());

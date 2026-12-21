@@ -3,7 +3,7 @@ package com.termux.app.wall.pageswitch;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.dock.CapsuleGlass;
+import com.termux.app.dock.FloatingHostGlass;
 import com.termux.app.dock.UnderKeyboardBand;
 
 import org.junit.Test;
@@ -28,7 +28,7 @@ public class PageBarPopupFrameTest {
     /** What the activity answers under Floating: the stack's row gap and the card's rule. */
     private static final int GAP = UnderKeyboardBand.keyboardGapPx(D);
     private static final int BAR = PageBarPopupFrame.slabHeightPx(D);
-    private static final float FLOAT_RADIUS = CapsuleGlass.radiusPx(CORNERS, BAR);
+    private static final float FLOAT_RADIUS = FloatingHostGlass.radiusPx(CORNERS, BAR);
 
     @Test public void theRaisedBarIsOneGlyphAndEightDpAboveAndBelow() {
         assertEquals(8f, PageBarLayout.RAISED_PAD_DP, 0f);
@@ -51,7 +51,7 @@ public class PageBarPopupFrameTest {
             assertEquals(at, cardTop - f.gapPx, f.slabBottomPx(D), 1f);
             // Height and corners: the raised bar, a capsule under the default Corners.
             assertEquals(at, 32.5f * D, f.slabBottomPx(D) - f.slabTopPx(D), EPS);
-            assertEquals(at, CapsuleGlass.radiusPx(CORNERS, Math.round(32.5f * D)), f.radiusPx,
+            assertEquals(at, FloatingHostGlass.radiusPx(CORNERS, Math.round(32.5f * D)), f.radiusPx,
                 EPS);
             assertEquals(at, Math.round(32.5f * D) / 2f, f.radiusPx, EPS);
             assertEquals(at, Math.round(48f * D), f.viewHeightPx);
@@ -60,7 +60,7 @@ public class PageBarPopupFrameTest {
 
     @Test public void floatingWithSmallCornersKeepsThem() {
         PageBarPopupFrame f = new PageBarPopupFrame().set(D, LAYER, true, FLOAT_LEFT, FLOAT_RIGHT,
-            TOP_KEYBOARD_UP, GAP, CapsuleGlass.radiusPx(6f * D, BAR));
+            TOP_KEYBOARD_UP, GAP, FloatingHostGlass.radiusPx(6f * D, BAR));
         assertEquals(6f * D, f.radiusPx, EPS);
     }
 
@@ -120,7 +120,7 @@ public class PageBarPopupFrameTest {
         float auto = com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
             .resolveAutoCornerRadiusDp(null, true) * D;
         assertTrue(auto > 0f);
-        float cardRadius = CapsuleGlass.radiusPx(auto, BAR);
+        float cardRadius = FloatingHostGlass.radiusPx(auto, BAR);
         PageBarPopupFrame fresh = new PageBarPopupFrame().set(D, LAYER, true, FLOAT_LEFT,
             FLOAT_RIGHT, TOP_KEYBOARD_UP, GAP, cardRadius);
         assertEquals(cardRadius, fresh.radiusPx, EPS);
@@ -128,7 +128,7 @@ public class PageBarPopupFrameTest {
         assertTrue(fresh.radiusPx > 0f);
         // A stored radius is the card's too, and is capped at half the bar.
         PageBarPopupFrame stored = new PageBarPopupFrame().set(D, LAYER, true, FLOAT_LEFT,
-            FLOAT_RIGHT, TOP_KEYBOARD_UP, GAP, CapsuleGlass.radiusPx(10f * D, BAR));
+            FLOAT_RIGHT, TOP_KEYBOARD_UP, GAP, FloatingHostGlass.radiusPx(10f * D, BAR));
         assertEquals(10f * D, stored.radiusPx, EPS);
     }
 }

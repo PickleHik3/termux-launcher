@@ -12,6 +12,7 @@ import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
 
 import java.util.HashMap;
 
+import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.SymbolIcons;
 
 /**
@@ -88,11 +89,45 @@ public final class KeyboardSymbolIcons implements SymbolIcons {
 
     public KeyboardSymbolIcons(@NonNull Context context) {
         Context app = context.getApplicationContext();
-        mContext = app != null ? app : context;
+        // The app's theme: the Dock's glyphs fill with theme colours (colorOnSurfaceVariant), which
+        // the bare application context cannot resolve on a device. The keyboard tints every icon.
+        mContext = new android.view.ContextThemeWrapper(app != null ? app : context,
+            com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar);
+    }
+
+    /**
+     * The Dock's glyphs that tool keys wear, by their stand-in code point ({@link #DOCK_GLYPH_BASE}
+     * plus the index here): a key set from edit mode's key card looks like the Dock tile picked.
+     */
+    private static final java.util.ArrayList<Integer> DOCK_GLYPHS = new java.util.ArrayList<>();
+    /**
+     * The stand-in code points: a block of plane 16's private use area clear of the bar's own
+     * icons (ExtraKeyIcons, from U+10FF00), which no font here draws.
+     */
+    static final int DOCK_GLYPH_BASE = 0x10E000;
+    static final int DOCK_GLYPH_END = 0x10F000;
+
+    /** The stand-in label for the Dock glyph {@code res}. */
+    @NonNull
+    static String dockGlyphLabel(int res) {
+        synchronized (DOCK_GLYPHS) {
+            int index = DOCK_GLYPHS.indexOf(res);
+            if (index < 0) {
+                DOCK_GLYPHS.add(res);
+                index = DOCK_GLYPHS.size() - 1;
+            }
+            return new String(Character.toChars(DOCK_GLYPH_BASE + index));
+        }
     }
 
     /** The drawable resource for a one-code-point label, or 0 when the font keeps it. */
     static int drawableFor(int codePoint, boolean keyFont) {
+        if (!keyFont && codePoint >= DOCK_GLYPH_BASE && codePoint < DOCK_GLYPH_END) {
+            synchronized (DOCK_GLYPHS) {
+                int index = codePoint - DOCK_GLYPH_BASE;
+                return index < DOCK_GLYPHS.size() ? DOCK_GLYPHS.get(index) : 0;
+            }
+        }
         for (int[] row : keyFont ? KEY_FONT_ICONS : OTHER_ICONS) {
             if (row[0] == codePoint) return row[1];
         }
@@ -135,6 +170,12 @@ public final class KeyboardSymbolIcons implements SymbolIcons {
     /** The tool's icon label (a code point {@link #drawableFor} knows), else the symbol itself. */
     @NonNull
     static String resolveTool(@NonNull String toolId, @NonNull String symbol) {
+        // A tool key with no glyph of its own (the key card writes none) wears its Dock glyph.
+        if (KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL.equals(symbol)) {
+            int dock = com.termux.app.controlbar.ControlBar.toolGlyphRes(
+                com.termux.app.controlbar.dock.DockAct.action(KeyEdits.dockAction(toolId)));
+            if (dock != 0) return dockGlyphLabel(dock);
+        }
         String effective = ExtraKeyIcons.effectiveDisplay("tool:" + toolId, symbol);
         if (effective != null && !effective.equals(symbol)) return effective;
         if (symbol.codePointCount(0, symbol.length()) == 1) {

@@ -59,15 +59,6 @@ public final class Leader {
     }
 
     /**
-     * The leader in force: {@code stored} with the Trmx desktop on, and v1's Ctrl+Alt with it off,
-     * whatever is stored (the stored choice waits for the switch).
-     */
-    @NonNull
-    public static Leader effective(@NonNull Leader stored, boolean trmxDesktop) {
-        return trmxDesktop ? stored : CTRL_ALT;
-    }
-
-    /**
      * The inverse of {@link #physicalSequence}: a sequence typed under this leader as it is
      * stored, so a binding captured under a Custom leader stays leader-relative. A sequence the
      * leader does not start is returned unchanged.

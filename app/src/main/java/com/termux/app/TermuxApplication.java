@@ -113,6 +113,10 @@ public class TermuxApplication extends Application {
         com.termux.terminal.TerminalEmulator.setXtVersion(BuildConfig.VERSION_NAME);
         // Before any session: whether a crash keeps the Ghostty core off, and memory pressure for it.
         com.termux.app.terminal.GhosttyFailSafes.install(this);
+        // Before any session or pixel store: how much this phone lets the launcher hold (ADR 0065).
+        // The terminal sizes its image quota by the phone already, so it takes only the step-down.
+        com.termux.terminal.TerminalEmulator.setImageFrameQuotaScale(
+            com.termux.app.memory.MemoryBudget.of(this).stepDownFactor());
         // Fold the old per-surface glass values into Global plus overrides. Must run before anything
         // reads a surface value, because every one of those reads now resolves through the link.
         TermuxAppSharedPreferences surfacePreferences = TermuxAppSharedPreferences.build(context);
@@ -166,12 +170,16 @@ public class TermuxApplication extends Application {
                 surfacePreferences.getSharedPreferences(),
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
                 terminalId);
+            // Android's High contrast text, read before anything is dressed (#518).
+            com.termux.app.chrome.AndroidReading.refresh(context);
             // A build with a higher appearance reset number puts everything the Appearance editor
             // owns back to a new install's, once; the look steps below then run as on a new
             // install. After the wall and page steps, which it keeps; never throws.
             // An install coming from v1 starts its look and layout fresh, once (ADR 0037); the look
             // steps below then run as on a new install. After the wall's pages, which it reads.
             final boolean fromV1 = com.termux.app.upgrade.TrmxUpgrade.runOnce(context, freshInstall);
+            // A user's own keyboard layout file is the keyboard, once, v1 upgrade or not (#513).
+            com.termux.app.upgrade.TrmxUpgrade.keepOwnKeyboardOnce(context, freshInstall);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
                 context, surfacePreferences, freshInstall) || freshInstall || fromV1;
             // Every look value moves into the one grid (ADR 0017), once, before the glass
@@ -196,8 +204,6 @@ public class TermuxApplication extends Application {
                 new com.termux.shared.termux.settings.preferences.LookGrid.PrefsStore(
                     surfacePreferences.getSharedPreferences()));
         }
-        // Assistant keeps the key row it had built in, as its own row, once; before the load below.
-        com.termux.app.terminal.io.AssistantKeysMigration.runAtStartUp(context, surfacePreferences);
         // Init app wide SharedProperties loaded from termux.properties
         TermuxAppSharedProperties properties = TermuxAppSharedProperties.init(context);
         // Init app wide shell manager

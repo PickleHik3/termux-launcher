@@ -168,6 +168,27 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
          * pages ({@link BackdropLayers#strip}).
          */
         int evenGround();
+
+        /**
+         * The Workspaces' view, whose part beneath base chrome a chrome picture records at
+         * {@link #stackShare}; null for none.
+         */
+        @Nullable
+        default View stack() {
+            return null;
+        }
+
+        /** How far the stack stands from Home, 0..1: whole on a Workspace, none on Home. */
+        default float stackShare() {
+            return 1f;
+        }
+
+        /**
+         * Keeps {@code node}'s alpha at {@link #stackShare} from now on: a chrome picture's
+         * recording of the stack, so it follows a slide without being recorded again.
+         */
+        @RequiresApi(Build.VERSION_CODES.Q)
+        default void weigh(@NonNull RenderNode node) {}
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -258,6 +279,18 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     /** The glass service whose commit, the frame table's last step, runs this recorder. */
     @Nullable private com.termux.app.glass.GlassService mService;
 
+    /** What a recording leaves out while no service runs this recorder. */
+    @Nullable private com.termux.app.glass.BackdropRecording mOwnRecording;
+
+    /** What this window's recordings leave out: the service's, or the recorder's own without one. */
+    @NonNull
+    com.termux.app.glass.BackdropRecording recording() {
+        com.termux.app.glass.GlassService service = mService;
+        if (service != null) return service.recording();
+        if (mOwnRecording == null) mOwnRecording = new com.termux.app.glass.BackdropRecording();
+        return mOwnRecording;
+    }
+
     /**
      * Runs inside the glass service's commit: the commit is armed while a picture is held, so it
      * runs on every drawn frame and records what moved; null runs nothing.
@@ -308,6 +341,34 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         @Nullable
         android.graphics.Bitmap storedFrame(float blurRadiusPx, @NonNull Rect outScreenRect);
 
+        /**
+         * True when the stored frame for {@code blurRadiusPx} arrived to replace the one before it
+         * on the settle curve rather than outright ({@link WallpaperBlurCache#isCrossfadedRadius}).
+         */
+        default boolean crossfade(float blurRadiusPx) {
+            return false;
+        }
+
+        /**
+         * While the row slides between rests, the stored frame of the rest it heads for, drawn over
+         * {@link #storedFrame} at {@link #glideWeight} so glass lands on it with the row
+         * ({@link WallpaperBlurCache#glideFrame}); null for none.
+         */
+        @Nullable
+        default android.graphics.Bitmap glideFrame(float blurRadiusPx) {
+            return null;
+        }
+
+        /** How much of {@link #glideFrame} shows, 0 to 1. */
+        default float glideWeight(float blurRadiusPx) {
+            return 0f;
+        }
+
+        /** False under Reduce motion: a ground the glide leaves short of its frame changes outright. */
+        default boolean eases() {
+            return true;
+        }
+
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
 
@@ -326,6 +387,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     // Scratch for the backdrop layers; UI thread only.
     @Nullable private android.graphics.Bitmap mGroundBitmap;
+    /** Whether {@link #mGroundBitmap}, when it is a new frame, eases in over the one before it. */
+    private boolean mGroundCrossfade;
+    /** The frame a slide glides the ground toward this frame, and how much of it shows. */
+    @Nullable private android.graphics.Bitmap mGroundGlide;
+    private float mGroundGlideWeight;
     /** The ground strip's one colour the ground layer carries this frame; 0 for none. */
     private int mGroundTint;
     @NonNull private final Rect mFrameRect = new Rect();
@@ -808,7 +874,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             && picture.mRecordedMargin == margin
             && picture.mRecordedMatrix.equals(mMatrix)
             && sameViews(picture.mRecordedBeneath, mBeneath)
-            && picture.mRecordedSceneGen == sceneGeneration()) {
+            && picture.mRecordedSceneGen == sceneGeneration()
+            && picture.mRecordedSkipsGen == recording().generation()) {
             return;
         }
         int width = surface.getWidth() + 2 * margin;
@@ -824,6 +891,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         picture.mRecordedMargin = margin;
         picture.mRecordedReach = reach;
         picture.mRecordedSceneGen = sceneGeneration();
+        picture.mRecordedSkipsGen = recording().generation();
         picture.mRecordedParallax = parallaxPx();
         // The first whole recording: its holder swaps the stored frame for it in this frame.
         picture.recorded();
@@ -1031,6 +1099,40 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return true;
     }
 
+    /** The wall of pages is anywhere but at rest: a finger on it, or a slide under way. */
+    @Override
+    public boolean moving() {
+        ViewGroup wall = mWall;
+        return wall != null && ((Wall) wall).isMovingForBackdrop();
+    }
+
+    /**
+     * Whether recording {@code surface} draws {@code view}'s place: the view, or a container that
+     * holds it, is among the views {@link #recordBelow} draws beneath the surface. A surface in a
+     * window of its own (a popup menu) records the whole root ({@link #recordWindowBeneath}), so
+     * every view in it.
+     */
+    @Override
+    public boolean recordsBeneath(@NonNull View surface, @NonNull View view) {
+        if (!isWithin(view, mRoot)) return false;
+        if (surface.getRootView() != mRoot.getRootView()) return canDrawWindowBeneath(surface);
+        if (!collect(surface)) return false;
+        for (int i = 0; i < mBeneath.size(); i++) {
+            View below = mBeneath.get(i);
+            if (below != null && isWithin(view, below)) return true;
+        }
+        return false;
+    }
+
+    /** Whether {@code view} is {@code ancestor} or inside it. */
+    private static boolean isWithin(@NonNull View view, @NonNull View ancestor) {
+        for (View at = view; at != null;
+             at = at.getParent() instanceof View ? (View) at.getParent() : null) {
+            if (at == ancestor) return true;
+        }
+        return false;
+    }
+
     private boolean canDrawWindowBeneath(@NonNull View surface) {
         return mRoot instanceof Container && mRoot.isAttachedToWindow() && surface.isAttachedToWindow();
     }
@@ -1116,17 +1218,107 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         int clip = canvas.save();
         try {
             parent.clipChildForBackdrop(canvas, below);
+            if (!mInWeighed && inWeighedStack(below)) {
+                drawWeighed(parent, canvas, below);
+                return;
+            }
             drawBeneathClipped(parent, canvas, below);
         } finally {
             canvas.restoreToCount(clip);
         }
     }
 
+    /**
+     * Set while a chrome picture records ({@link #weighStackFor}): the Workspaces' view, the strip
+     * that knows how far it stands from Home, and the picture recording. Chrome stays while the
+     * stack moves, so a Workspace sliding away shows through it by how far the slide has still to
+     * go, not by the strip of it that happens to stand beneath (the developer, 2026-12-20: the Dock
+     * stayed dark through a slide's slow end after the rest of the screen was Home). The stack is
+     * recorded into its own node whose alpha the strip moves per frame, since the local layer is
+     * not recorded again while the stack slides.
+     */
+    @Nullable private View mWeighedStack;
+    @Nullable private WallGround mWeighedStrip;
+    @Nullable private LivePicture mWeighedPicture;
+    @NonNull private final Rect mWeighedBounds = new Rect();
+    /** Recording into a stack node ({@link #drawWeighed}): what lies inside is not weighed again. */
+    private boolean mInWeighed;
+
+    private void weighStackFor(@NonNull LivePicture picture) {
+        mWeighedStack = null;
+        mWeighedStrip = null;
+        mWeighedPicture = null;
+        picture.mStackNodesUsed = 0;
+        if (picture.mRank != RANK_CHROME) return;
+        for (View below : mBeneath) {
+            if (!(below instanceof WallGround)) continue;
+            WallGround strip = (WallGround) below;
+            View stack = strip.stack();
+            if (stack == null) return;
+            mWeighedStack = stack;
+            mWeighedStrip = strip;
+            mWeighedPicture = picture;
+            return;
+        }
+    }
+
+    private void stopWeighing() {
+        mWeighedStack = null;
+        mWeighedStrip = null;
+        mWeighedPicture = null;
+    }
+
+    /** Whether {@code below} is the weighed stack or inside it. */
+    private boolean inWeighedStack(@NonNull View below) {
+        View stack = mWeighedStack;
+        if (stack == null) return false;
+        for (View view = below; view != null; ) {
+            if (view == stack) return true;
+            ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
+    /**
+     * Draws {@code below}, inside the weighed stack, through a node of the picture's own that the
+     * strip keeps at its share; a canvas that cannot hold a node takes the share as it is now.
+     */
+    private void drawWeighed(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        WallGround strip = mWeighedStrip;
+        LivePicture picture = mWeighedPicture;
+        if (strip == null || picture == null) return;
+        float share = Math.max(0f, Math.min(1f, strip.stackShare()));
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !(canvas instanceof RecordingCanvas)) {
+            int weight = Math.round(255f * share);
+            if (weight <= 0) return;
+            if (weight < 255) canvas.saveLayerAlpha(null, weight);
+            drawBeneathClipped(parent, canvas, below);
+            return;
+        }
+        if (!canvas.getClipBounds(mWeighedBounds)) return;
+        RenderNode node = picture.nextStackNode();
+        node.setPosition(mWeighedBounds);
+        RecordingCanvas inner = node.beginRecording(mWeighedBounds.width(), mWeighedBounds.height());
+        // What lies inside is drawn whole into this node: weighed again, the share would compound.
+        mInWeighed = true;
+        try {
+            inner.translate(-mWeighedBounds.left, -mWeighedBounds.top);
+            drawBeneathClipped(parent, inner, below);
+        } finally {
+            mInWeighed = false;
+            node.endRecording();
+        }
+        node.setAlpha(share);
+        strip.weigh(node);
+        ((RecordingCanvas) canvas).drawRenderNode(node);
+    }
+
     private void drawBeneathClipped(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
         LiveSceneFrame.Frame frame = LiveSceneFrame.current();
         LiveGround.Draw how = LiveGround.choose(frame != null,
             below instanceof SceneLayerView, below instanceof WallpaperBackdropView);
-        if (how == LiveGround.Draw.SKIP || !BackdropRecording.mayRecord(below)) return;
+        if (how == LiveGround.Draw.SKIP || !recording().mayRecord(below)) return;
         if (how == LiveGround.Draw.SCENE_FRAME && frame != null) {
             if (!frame.bitmap.isRecycled() && below.getVisibility() == View.VISIBLE) {
                 mSceneDest.set(below.getLeft(), below.getTop(), below.getRight(), below.getBottom());
@@ -1135,13 +1327,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return;
         }
         if (below instanceof Container && below instanceof ViewGroup
-                && BackdropRecording.holdsSurface(below)) {
+                && recording().holdsSurface(below)) {
             descend(canvas, (ViewGroup) below);
             return;
         }
-        BackdropRecording.begin();
+        recording().begin();
         try {
-            if (below instanceof ViewGroup && BackdropRecording.holdsSurface(below)) {
+            if (below instanceof ViewGroup && recording().holdsSurface(below)) {
                 // A container that is not a Container (a Workspace pane's frame, the Terminal
                 // page) holding a SurfaceView: its display list would hold the surface's node, so
                 // it is drawn by the same descent the pages layer uses.
@@ -1150,14 +1342,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     canvas.translate(below.getLeft(), below.getTop());
                     Matrix own = below.getMatrix();
                     if (!own.isIdentity()) canvas.concat(own);
-                    BackdropRecording.drawWhole(canvas, below);
+                    recording().drawWhole(canvas, below);
                     canvas.restoreToCount(save);
                 }
                 return;
             }
             parent.drawChildForBackdrop(canvas, below);
         } finally {
-            BackdropRecording.end();
+            recording().end();
         }
     }
 
@@ -1445,7 +1637,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             if (below instanceof WallGround && ((WallGround) below).groundsDiffer()) return true;
         }
         View holder = wallHolder(wall);
-        return holder != null && paintsBeneath(mBeneath, holder, wall, mPaintsWall, mPaintsView);
+        return holder != null && paintsBeneath(mBeneath, holder, wall, mPaintsWall, mPaintsView,
+            recording());
     }
 
     /**
@@ -1890,7 +2083,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 RecordingCanvas canvas = node.beginRecording(
                     LivePicture.scaled(page.getWidth() + 2 * gutter, scale),
                     LivePicture.scaled(page.getHeight() + 2 * gutter, scale));
-                BackdropRecording.begin();
+                recording().begin();
                 try {
                     // The page as it is, in its own coordinates; where it stands is its pose's
                     // matrix, drawn when the layer is ({@link LivePicture#redrawPages}).
@@ -1898,9 +2091,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     canvas.translate(gutter, gutter);
                     // Never a SurfaceView inside the page, however deep (a Workspace pane's
                     // Display): its node would be drawn by the capture's own renderer.
-                    BackdropRecording.drawWhole(canvas, page);
+                    recording().drawWhole(canvas, page);
                 } finally {
-                    BackdropRecording.end();
+                    recording().end();
                     node.endRecording();
                 }
             }
@@ -1944,25 +2137,25 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         canvas.scale(1f / scale, 1f / scale);
         canvas.translate(-rect.left, -rect.top);
         if (!frozen) canvas.enableZ();
-        BackdropRecording.begin();
+        recording().begin();
         try {
             for (int i = 0; i < mPages.size(); i++) {
                 View page = mPages.get(i);
                 // A page holding a SurfaceView, however deep, is descended rather than drawn by
-                // its display list (BackdropRecording.drawWhole), frozen or not.
-                if (frozen || BackdropRecording.holdsSurface(page)) {
+                // its display list (BackdropRecording#drawWhole), frozen or not.
+                if (frozen || recording().holdsSurface(page)) {
                     int save = canvas.save();
                     canvas.translate(page.getLeft(), page.getTop());
                     Matrix own = page.getMatrix();
                     if (!own.isIdentity()) canvas.concat(own);
-                    BackdropRecording.drawWhole(canvas, page);
+                    recording().drawWhole(canvas, page);
                     canvas.restoreToCount(save);
                 } else {
                     ((Container) wall).drawChildForBackdrop(canvas, page);
                 }
             }
         } finally {
-            BackdropRecording.end();
+            recording().end();
         }
         if (!frozen) canvas.disableZ();
         if (mWallPathIndex < 0) {
@@ -2047,11 +2240,27 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 LiveSceneFrame.noteBlurRadius(Math.round(picture.radiusPx()
                     / surface.getResources().getDisplayMetrics().density));
                 picture.followScene();
+                if (MotionLog.enabled) picture.traceGround("scene", null, null, 0f, false);
             } else {
                 android.graphics.Bitmap frame = mGroundSource == null ? null
                     : mGroundSource.storedFrame(picture.radiusPx(), mFrameRect);
                 groundReady = frame != null && !frame.isRecycled() && !mFrameRect.isEmpty();
                 mGroundBitmap = groundReady ? frame : null;
+                mGroundGlide = groundReady ? mGroundSource.glideFrame(picture.radiusPx()) : null;
+                mGroundGlideWeight = mGroundGlide == null ? 0f
+                    : mGroundSource.glideWeight(picture.radiusPx());
+                // Asked only for a new frame, or a glide let go short of its frame: nothing eases
+                // into the one already recorded, nor into the frame a slide already glided in.
+                android.graphics.Bitmap glided = picture.storedGlideFrame();
+                boolean glideLost = glided != null && mGroundGlide == null;
+                mGroundCrossfade = groundReady && frame != glided
+                    && ((frame != picture.storedGroundFrame()
+                        && mGroundSource.crossfade(picture.radiusPx()))
+                        || (glideLost && mGroundSource.eases()));
+                if (MotionLog.enabled) {
+                    picture.traceGround(groundReady ? "stored" : "stored-none", frame, mGroundGlide,
+                        mGroundGlideWeight, mGroundCrossfade);
+                }
             }
             // A ground strip lies under the pages. One colour over the whole window (Home's tint)
             // goes into the ground layer, so the pages may stay frozen above it; seams that travel,
@@ -2064,7 +2273,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             mGroundTint = tintInGround ? even : 0;
             boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
                 BackdropLayers.Move.SHIFT, frozenReady, lies == BackdropLayers.Strip.UNDER_PAGES
-                    || paintsBeneath(mBeneath, holder, wall, mPaintsWall, mPaintsView));
+                    || paintsBeneath(mBeneath, holder, wall, mPaintsWall, mPaintsView,
+                        recording()));
             boolean fixed = false;
             mLocal.clear();
             int next = 0;
@@ -2112,7 +2322,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
                     && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
                 picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
-                !onPage && !mLocal.isEmpty() && displaced);
+                !onPage && !mLocal.isEmpty() && displaced,
+                picture.mLocalSkipsGen == recording().generation());
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -2143,7 +2354,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                         canvas.translate(margin, margin + reach);
                         canvas.concat(mInverse);
                         if (mLocalGround) drawGround(canvas);
-                        drawLocal(canvas);
+                        weighStackFor(picture);
+                        try {
+                            drawLocal(canvas);
+                        } finally {
+                            stopWeighing();
+                        }
+                        picture.emptyStackNodes(picture.mStackNodesUsed);
                     } finally {
                         node.endRecording();
                     }
@@ -2153,6 +2370,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
                 picture.mLocalSceneLive = mPlanSceneLive;
+                picture.mLocalSkipsGen = recording().generation();
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
@@ -2182,7 +2400,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 if (frame == null) return false;
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
-                picture.groundStored(frame, mGroundRect, mGroundTint);
+                picture.groundStored(frame, mGroundRect, mGroundTint, mGroundCrossfade,
+                    mGroundGlide, mGroundGlideWeight);
                 // The parallax carries the wallpaper left under the surface, the stack's pan up.
                 mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }
@@ -2320,14 +2539,15 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @VisibleForTesting
     static boolean paintsBeneath(@NonNull List<View> beneath, @NonNull View holder,
                                  @NonNull View wall, @NonNull RectF wallRect,
-                                 @NonNull RectF viewRect) {
+                                 @NonNull RectF viewRect,
+                                 @NonNull com.termux.app.glass.BackdropRecording recording) {
         int at = beneath.indexOf(holder);
         boolean wallPlaced = false;
         for (int i = 0; i < at; i++) {
             View view = beneath.get(i);
             if (view == null || view instanceof WallpaperBackdropView
                     || view instanceof SceneLayerView || view instanceof WallGround
-                    || !BackdropRecording.mayRecord(view) || view.getAlpha() <= 0f) {
+                    || !recording.mayRecord(view) || view.getAlpha() <= 0f) {
                 continue;
             }
             if (!wallPlaced) {

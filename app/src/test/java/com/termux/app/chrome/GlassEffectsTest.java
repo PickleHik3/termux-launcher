@@ -33,7 +33,7 @@ public class GlassEffectsTest {
         @Nullable @Override public View dockBackdrop() { backdropReads++; return null; }
         @Nullable @Override public GlassRefraction.Look fancierLook() { return null; }
         @Override public float dockCover() { return 0f; }
-        @Override public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
+        @Override public void slabSurface(@NonNull float[] out) {
             surfaceGlassWrites++;
         }
         @Override public boolean keyLensActive() { return false; }
@@ -47,7 +47,7 @@ public class GlassEffectsTest {
         GlassEffects effects = new GlassEffects(host);
         assertNull(effects.buildDockAndRemember(0f, 0f, 0f, 100f, 50f, 8f));
         assertFalse(effects.paramsValid());
-        assertNull(effects.dockProgram());
+        org.junit.Assert.assertFalse(effects.refracts());
         assertEquals(0, host.surfaceGlassWrites);
     }
 

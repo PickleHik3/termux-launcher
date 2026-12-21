@@ -1425,7 +1425,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             }
         }
         int[] at = new int[2];
-        for (int id : new int[] {R.id.inapp_keyboard_container, R.id.terminal_toolbar_host}) {
+        for (int id : new int[] {R.id.inapp_keyboard_container}) {
             View keys = root.findViewById(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationOnScreen(at);

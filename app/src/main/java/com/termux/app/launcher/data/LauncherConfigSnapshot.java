@@ -45,6 +45,34 @@ public final class LauncherConfigSnapshot {
         this.appIconOverrides = appIconOverrides;
     }
 
+    /**
+     * Every icon this config chooses: the app-wide overrides and each pinned or foldered app's own.
+     * Two snapshots with the same signature draw every icon alike, so a change that keeps it (a
+     * pin, a folder, a rename) leaves the rendered icons as they are.
+     */
+    @NonNull
+    public String iconSignature() {
+        StringBuilder out = new StringBuilder(appIconOverridesJson);
+        for (PinnedItem item : dockItems) appendIcons(out, item);
+        for (PinnedFolderItem folder : folders.values()) appendIcons(out, folder);
+        return out.toString();
+    }
+
+    private static void appendIcons(@NonNull StringBuilder out, @NonNull PinnedItem item) {
+        if (item instanceof com.termux.app.launcher.model.PinnedAppItem) {
+            com.termux.app.launcher.model.PinnedAppItem app =
+                (com.termux.app.launcher.model.PinnedAppItem) item;
+            PinnedIconOverride icon = app.iconOverride;
+            if (icon == null) return;
+            out.append('|').append(app.appRef.stableId()).append('=').append(icon.sourceType)
+                .append(':').append(icon.iconPackPackage).append('/').append(icon.drawableName);
+        } else if (item instanceof PinnedFolderItem) {
+            for (com.termux.app.launcher.model.PinnedAppItem app : ((PinnedFolderItem) item).apps) {
+                appendIcons(out, app);
+            }
+        }
+    }
+
     @Nullable
     public PinnedFolderItem folder(@NonNull String id) {
         return folders.get(id);

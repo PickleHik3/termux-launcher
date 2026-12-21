@@ -773,6 +773,47 @@ public class TilingDesktopTest {
         assertEquals("at rest on the split window, none of it", 0f, share[0], 0.001f);
     }
 
+    /**
+     * Home's top row is its own shape and tells its title line higher up; a Workspace's bare shell
+     * keeps the grid its Workspace's row gives it (the row never resizes the shell, 2026-12-16), so
+     * a crossing to Home and back resizes no shell.
+     */
+    @Test public void homesTopRowLeavesAWorkspaceShellsGridAsItWas() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        android.graphics.Rect workspaceLine = new android.graphics.Rect(0, 60, 1000, 100);
+        desktop.setTitleLineBand(workspaceLine, 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame bare = frame(desktop, 1);
+        assertTrue("the bare window wears the line", bare.inLine());
+        int grid = bare.textTopInsetPx();
+        assertTrue("its grid starts below the line", grid > 60);
+
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        // Home's shorter row: its line would stand higher up.
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 20, 1000, 60), 0f, false);
+        idle();
+        assertEquals("over Home the Workspace's shell keeps its grid", grid, frame(desktop, 1).textTopInsetPx());
+
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.setTitleLineBand(workspaceLine, 0f, false);
+        idle();
+        assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
+    }
+
     @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(new PaneLook.Source() {
@@ -3299,6 +3340,28 @@ public class TilingDesktopTest {
         TerminalSession parked = host.live.get(desktop.handleOf(4));
         assertNotNull("its shell keeps running", parked);
         assertTrue("and stays the desktop's", desktop.claimsShell(parked));
+    }
+
+    /**
+     * A step's slide shows only the two places it runs between: the place it makes a neighbour
+     * gets its views when the slide settles, so building them never lands in the step's frame.
+     */
+    @Test public void aStepBuildsItsNewNeighbourWhenTheSlideSettles() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int number = 2; number <= 4; number++) stack.openIn(Place.workspace(number), PaneSpec.shell(null), false);
+        stack.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        TilingDesktop desktop = start();
+        host.motion = true;
+        assertNull("Workspace 3 is two places down", host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
+
+        desktop.run(TilingInput.Command.DOWN);
+        assertNull("while the slide runs, the new neighbour has no views",
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
+        assertNotNull("the place it lands on has", host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+
+        idle();
+        assertNotNull("settled, the neighbour has its views", host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
     }
 
     // --- a held mark's pane menu (#425) ---
@@ -6766,9 +6829,10 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
-        service.register(new com.termux.app.glass.GlassEntry(
-            com.termux.app.chrome.TrmxGlassWear.paneElement(2), frame(desktop, 2),
-            com.termux.app.glass.GlassKind.LIVE, com.termux.app.glass.GlassEntry.PRIORITY_FLOAT), null);
+        // The Float's window glass, as its pane's wear names it.
+        service.named(com.termux.app.chrome.TrmxGlassWear.paneElement(2), frame(desktop, 2),
+            com.termux.app.window.WindowLayer.PAGES, com.termux.app.glass.GlassEntry.PRIORITY_FLOAT)
+            .want(com.termux.app.glass.GlassKind.LIVE, null);
         assertTrue("the Float in front holds its area", service.effectAreaPx() > 0L);
         return desktop;
     }

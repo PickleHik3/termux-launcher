@@ -232,11 +232,10 @@ public class DockRailFitTest {
             .status(88, 120)
             .apps(210, 174)
             .az(57, 147)
-            .extraKeys(120, 201)
             .build();
     }
 
-    /** The pins on {@code apps}, the letters on {@code az}, the status bar on top, the keys below. */
+    /** The pins on {@code apps}, the letters on {@code az}, the status bar on top. */
     private static PlaceLayout layout(Edge apps, int appsOrder, Edge az, int azOrder) {
         Map<Element, Slot> slots = new EnumMap<>(Element.class);
         for (Element element : Element.values())

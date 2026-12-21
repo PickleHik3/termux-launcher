@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.TrmxLookStore;
-import com.termux.app.look.TrmxSurface;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -75,9 +74,9 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public boolean frameSinglePane() { return mPreferences.isTrmxWindowsFrameSinglePane(); }
 
-    /** A tiled window's glass: the windows beside the content ({@code TrmxGlass.resolve}). */
+    /** A tiled window's glass: the windows beside the content ({@code Wearer.TILED_WINDOW}). */
     @Override public int glassOpacity() {
-        return com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks).opacityPercent;
+        return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).opacityPercent;
     }
 
     /** Builds a pane's glass over the shared blurred wallpaper; the activity gives it. */
@@ -110,10 +109,10 @@ public final class PaneLookSettings implements PaneLook.Source {
     }
 
     @Override public int glassBlurDp() {
-        return com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks).blurDp;
+        return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).blurDp;
     }
 
-    @Override public int floatGlassBlurDp() { return com.termux.app.look.TrmxGlass.floatBlurDp(mLooks); }
+    @Override public int floatGlassBlurDp() { return mLooks.wear(com.termux.app.look.Wearer.FLOAT).blurDp; }
 
     @Nullable @Override
     public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull android.view.View anchor,
@@ -135,31 +134,21 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mGroundTint == null ? background : mGroundTint.shell(background);
     }
 
-    /** The contrast floor of a shell pane's ground; the activity gives it ({@link PaneInkFloor}). */
-    public interface InkFloor {
-        int groundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground, int foreground);
-    }
+    @Nullable private com.termux.app.glass.GlassService mGlassService;
 
-    @Nullable private InkFloor mInkFloor;
-
-    public void setInkFloor(@Nullable InkFloor floor) {
-        mInkFloor = floor;
-    }
-
-    @Nullable private java.util.function.IntSupplier mFloorGeneration;
-
-    /** What the floor was measured on moving ({@link PaneLook.Source#floorGeneration}); the activity gives it. */
-    public void setFloorGeneration(@Nullable java.util.function.IntSupplier generation) {
-        mFloorGeneration = generation;
+    /** The window's glass service, whose ink engine answers how far a pane's ground is lifted. */
+    public void setGlassService(@Nullable com.termux.app.glass.GlassService glass) {
+        mGlassService = glass;
     }
 
     @Override public int floorGeneration() {
-        return mFloorGeneration == null ? 0 : mFloorGeneration.getAsInt();
+        return mGlassService == null ? 0 : mGlassService.inkGeneration();
     }
 
     @Override public int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
                                           int foreground) {
-        return mInkFloor == null ? lookAlpha : mInkFloor.groundAlpha(frame, lookAlpha, ground, foreground);
+        return mGlassService == null ? lookAlpha
+            : mGlassService.paneGroundAlpha(frame, lookAlpha, ground, foreground);
     }
 
     @Override public int groundColour(int surface) {
@@ -168,7 +157,7 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @NonNull @Override
     public String tintKey() {
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks);
+        com.termux.app.look.TrmxGlass.Worn worn = mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return com.termux.app.chrome.TrmxGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
     }
 

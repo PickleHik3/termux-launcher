@@ -18,7 +18,6 @@
     <string name="title_rename_session">Установить имя сеанса</string>
     <string name="action_rename_session_confirm">Набор</string>
     <string name="action_toggle_soft_keyboard">Клавиатура</string>
-    <string name="msg_enabling_terminal_toolbar">Включение панели инструментов терминала</string>
     <string name="title_share_transcript_with">Отправить расшифровку по адресу:</string>
     <string name="title_share_selected_text">Терминальный текст</string>
     <string name="title_share_selected_text_with">Отправить выделенный текст на:</string>
@@ -46,8 +45,6 @@
     <string name="bootstrap_error_body">&TERMUX_APP_NAME; не удалось установить загрузочные пакеты.</string>
     <string name="bootstrap_error_abort">Прервать</string>
     <string name="bootstrap_error_try_again">Попробуйте еще раз</string>
-    <string name="msg_disabling_terminal_toolbar">Отключение панели инструментов терминала</string>
-    <string name="extra_keys_command_hint">Вставить команду…</string>
     <string name="action_select_url">Выберите URL</string>
     <string name="title_select_url_dialog">Нажмите URL, чтобы скопировать или нажмите и удерживайте, чтобы открыть</string>
     <string name="title_select_url_none_found">URL-адрес не найден в терминале.</string>

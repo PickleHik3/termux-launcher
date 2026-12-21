@@ -6,18 +6,22 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.ClipboardText;
-import com.termux.app.terminal.FocuslessKeyIntake;
 import com.termux.app.terminal.inappkeyboard.FieldEditor;
+import com.termux.app.terminal.inappkeyboard.FieldIntake;
+import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 
 import java.util.List;
 
+import juloo.keyboard2.KeyValue;
+
 /**
- * The {@link FocuslessKeyIntake} of a find session.
+ * The keys of a find session, through its {@link FieldIntake}.
  *
  * <p>The controller decides what a key means; {@link TerminalFindModel} decides what it does and
  * the host paints the result.</p>
  */
-public final class TerminalFindController extends FocuslessKeyIntake {
+public final class TerminalFindController
+    implements TerminalKeyEventHandler.KeyValueInterceptor {
 
     public interface Host {
         /** Repaint the bar and the transcript overlay for the model's new state. */
@@ -28,12 +32,14 @@ public final class TerminalFindController extends FocuslessKeyIntake {
     }
 
     public TerminalFindController() {
-        super();
+        this(() -> null);
     }
 
     public TerminalFindController(@NonNull ClipboardText clipboardSource) {
-        super(clipboardSource);
+        keys = new FieldIntake(new Keys(), clipboardSource);
     }
+
+    @NonNull private final FieldIntake keys;
 
     @Nullable private Host host;
     @Nullable private TerminalFindModel model;
@@ -44,7 +50,7 @@ public final class TerminalFindController extends FocuslessKeyIntake {
         this.host = host;
         this.model = new TerminalFindModel(snapshot);
         active = true;
-        resetFieldEdits();
+        keys.reset();
         host.onFindChanged(model);
         return true;
     }
@@ -64,26 +70,7 @@ public final class TerminalFindController extends FocuslessKeyIntake {
         }
     };
 
-    @Nullable
-    @Override
-    protected FieldEditor.Field editableField() {
-        TerminalFindModel current = model;
-        return current != null && current.mode() == TerminalFindModel.Mode.TYPING ? queryField : null;
-    }
-
-    /**
-     * Find's own chords: every chord once the query is committed (the copy mode's commands), and
-     * Ctrl+V while typing, which starts a block selection on what is matched.
-     */
-    @Override
-    protected boolean ownsChord(@NonNull String text, boolean ctrl, boolean alt) {
-        TerminalFindModel current = model;
-        if (current == null) return false;
-        if (current.mode() != TerminalFindModel.Mode.TYPING) return true;
-        return ctrl && !alt && (text.equals("v") || text.equals("V"));
-    }
-
-    @Override public boolean isActive() { return active; }
+    public boolean isActive() { return active; }
 
     @Nullable public TerminalFindModel model() { return model; }
 
@@ -116,58 +103,82 @@ public final class TerminalFindController extends FocuslessKeyIntake {
         }
     }
 
-    // ----------------------------------------------------------------------------- IME channel
+    // ------------------------------------------------------------------------------------ keys
 
     @Override
-    public boolean handleCodePoint(int codePoint, boolean ctrlDown) {
-        if (!active) return false;
-        if (codePoint == '\n' || codePoint == '\r') {
-            settle(commit());
-            return true;
-        }
-        if (codePoint == '\b') {
-            settle(backspace());
-            return true;
-        }
-        if (codePoint == 0x1b) {
-            settle(escape());
-            return true;
-        }
-        if (codePoint >= ' ') onText(new String(Character.toChars(codePoint)), ctrlDown, false);
-        return true;
+    public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
+                                     boolean shift) {
+        return keys.interceptKeyValue(value, ctrl, alt, shift);
     }
 
-    // ------------------------------------------------------------------------------------ intake
+    public boolean handleKeyDown(int keyCode, @NonNull KeyEvent event) {
+        return keys.handleKeyDown(keyCode, event);
+    }
 
-    @Override
-    protected void onText(@NonNull String text, boolean ctrl, boolean alt) {
-        TerminalFindModel current = model;
-        if (current == null || text.isEmpty()) return;
-        if (current.mode() == TerminalFindModel.Mode.TYPING) {
-            // Ctrl+V is the one stroke that leaves the query: it starts a block selection on what
-            // is already matched, which is the whole point of typing a query first.
-            if (ctrl && (text.charAt(0) == 'v' || text.charAt(0) == 'V')) {
-                settle(current.commitQuery());
-                settle(current.command('v', true));
+    public boolean handleCodePoint(int codePoint, boolean ctrlDown) {
+        return keys.handleCodePoint(codePoint, ctrlDown);
+    }
+
+    /** What find's keys mean; {@link TerminalFindModel} decides what they do. */
+    private final class Keys implements FieldIntake.Editor {
+
+        @Override public boolean isActive() { return active; }
+
+        /** The query while it is typed; once committed there is no text to edit. */
+        @Nullable
+        @Override
+        public FieldEditor.Field editableField() {
+            TerminalFindModel current = model;
+            return current != null && current.mode() == TerminalFindModel.Mode.TYPING
+                ? queryField : null;
+        }
+
+        /**
+         * Find's own chords: every chord once the query is committed (the copy mode's commands),
+         * and Ctrl+V while typing, which starts a block selection on what is matched.
+         */
+        @Override
+        public boolean ownsChord(@NonNull String text, boolean ctrl, boolean alt) {
+            TerminalFindModel current = model;
+            if (current == null) return false;
+            if (current.mode() != TerminalFindModel.Mode.TYPING) return true;
+            return ctrl && !alt && (text.equals("v") || text.equals("V"));
+        }
+
+        @Override
+        public void onText(@NonNull String text, boolean ctrl, boolean alt) {
+            TerminalFindModel current = model;
+            if (current == null || text.isEmpty()) return;
+            if (current.mode() == TerminalFindModel.Mode.TYPING) {
+                // Ctrl+V is the one stroke that leaves the query: it starts a block selection on
+                // what is already matched, which is the whole point of typing a query first.
+                if (ctrl && (text.charAt(0) == 'v' || text.charAt(0) == 'V')) {
+                    settle(current.commitQuery());
+                    settle(current.command('v', true));
+                    return;
+                }
+                settle(current.typeText(text));
                 return;
             }
-            if (ctrl || alt) return;
-            settle(current.typeText(text));
-            return;
+            settle(current.command(text.charAt(0), ctrl));
         }
-        settle(current.command(text.charAt(0), ctrl));
-    }
 
-    @Override protected void onBackspace() { settle(backspace()); }
-    @Override protected void onCommit() { settle(commit()); }
+        @Override public void onBackspace() { settle(backspace()); }
+        @Override public void onCommit() { settle(commit()); }
 
-    /** A slider only nudges the copy-mode cursor; while the query is typed it has nothing to move. */
-    @Override
-    protected void onCursor(int delta) {
-        TerminalFindModel current = model;
-        if (current == null) return;
-        if (current.mode() == TerminalFindModel.Mode.TYPING) return;
-        settle(current.command(delta < 0 ? 'h' : 'l', false));
+        /** A slider only nudges the copy-mode cursor; while typing it has nothing to move. */
+        @Override
+        public void onCursor(int delta) {
+            TerminalFindModel current = model;
+            if (current == null) return;
+            if (current.mode() == TerminalFindModel.Mode.TYPING) return;
+            settle(current.command(delta < 0 ? 'h' : 'l', false));
+        }
+
+        @Override
+        public boolean onKeyCode(int keyCode) {
+            return handleKeyCode(keyCode);
+        }
     }
 
     private TerminalFindModel.Result backspace() {
@@ -189,8 +200,7 @@ public final class TerminalFindController extends FocuslessKeyIntake {
      * Named keys, which every channel shares. Arrows walk matches while the query is being typed —
      * n and N are still characters there — and move the copy-mode cursor once it is committed.
      */
-    @Override
-    protected boolean handleKeyCode(int keyCode) {
+    private boolean handleKeyCode(int keyCode) {
         TerminalFindModel current = model;
         if (current == null) return false;
         boolean typing = current.mode() == TerminalFindModel.Mode.TYPING;

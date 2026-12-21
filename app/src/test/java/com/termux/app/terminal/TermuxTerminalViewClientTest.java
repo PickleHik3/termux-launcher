@@ -59,12 +59,11 @@ public class TermuxTerminalViewClientTest {
         assertTrue(client.readControlKey());
         assertFalse(client.readFnKey());
 
-        // Volume up latches the Fn key, which only the code point route reads: fn+k is the
-        // writing mode toggle, and it consumes the character rather than writing it.
+        // Volume up latches the Fn key, which only the code point route reads: under it a
+        // character is the Fn layer's, consumed rather than written.
         assertTrue(client.onKeyDown(KeyEvent.KEYCODE_VOLUME_UP,
             new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP), null));
         assertTrue(client.onCodePoint('k', false, null));
-        assertEquals(1, host.toolbarToggles);
         // Alt and shift have no virtual key, so they stay unlatched.
         assertFalse(client.readAltKey());
         assertFalse(client.readShiftKey());

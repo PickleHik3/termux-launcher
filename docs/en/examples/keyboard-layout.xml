@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
-  Full Termux Launcher layout guide:
+  Full Trmx Launcher layout guide:
   https://picklehik3.github.io/termux-launcher-site/docs/#wiki/keyboard-layout
 
   Launcher action ids and arguments:
   https://picklehik3.github.io/termux-launcher-site/docs/#wiki/action-reference
 -->
-<keyboard bottom_row="false" name="QWERTY (Termux Launcher)" script="latin">
+<keyboard bottom_row="false" name="QWERTY (Trmx Launcher)" script="latin">
   <row>
     <key c="q" ne="1" se="loc esc"/>
     <key c="w" nw="~" ne="2" sw="\@"/>

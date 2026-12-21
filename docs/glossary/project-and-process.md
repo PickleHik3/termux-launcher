@@ -13,7 +13,8 @@ _Avoid_: benchmark (that is `tai benchmark`), target (a target is a goal not yet
 **Budget**:
 A limit the code enforces on what a store may keep, as a constant beside the store with a test that
 asserts it: `KittyImageStore.FrameBudget`, `LauncherIconStore`, `DockIconCache`,
-`WallpaperBlurCache`. Anything that holds pixels has one. See `docs/agents/performance.md`.
+`WallpaperBlurCache`. Anything that holds pixels has one, sized on the phone's **Memory tier**. See
+`docs/agents/performance.md`.
 _Avoid_: cap, quota (in prose; `frameQuotaForThisDevice` is the code's name for a budget's size)
 
 **Companion apps**:
@@ -59,6 +60,19 @@ protocol between them is `tlpriv1` (`LaneRequest`), a contract changed on both s
 allowlist guards against accidents, not against code already running as that uid. See
 `docs/agents/privileged-lane.md`.
 _Avoid_: root mode, shell mode
+
+**Memory step**:
+How far the launcher lets go when memory runs short: FAR (what is neither on screen nor one gesture
+away), NEIGHBOURS (the neighbours too; animated terminal images pause), FRONT_ONLY (all but what is on
+screen). On Android 14 and later the launcher judges it from the phone's free memory at quiet
+moments; before that Android's running levels name it. ADR 0065.
+_Avoid_: trim level (Android's number, which a step is handed over as)
+
+**Memory tier**:
+How much a phone lets the launcher hold: LOW, MID or HIGH by its RAM, one lower for three days
+after the launcher was killed for low memory. Every **Budget** is its figure on the tier
+(`MemoryBudget`, ADR 0065).
+_Avoid_: device class, RAM class
 
 **Nightly**:
 A build of `dev` between releases, with `versionName` `X.Y.Z+dev.<sha>`: the release it follows,

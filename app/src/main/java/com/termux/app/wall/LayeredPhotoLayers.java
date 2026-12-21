@@ -6,7 +6,7 @@ import com.termux.app.page.PageKind;
 
 /**
  * Where each layer of a Layered photo sits on top of the wallpaper's pan: the layer policy, pure
- * and tested. A Layered photo has three layers, the background, the wallpaper clock and the
+ * and tested. A Layered photo has three layers, the background, the widget behind the subject and the
  * subject. {@link WallCanvas} keeps owning the pan; the answer here is added to it, in the pan's
  * own direction, and is zero on the home view. Slide depth, Wallpaper tilt and the unlock
  * entrance all read this one policy, and views and the renderer only apply its answer.
@@ -19,8 +19,8 @@ import com.termux.app.page.PageKind;
  * has ({@link #holdInto}).
  *
  * <p>Parallax (Wallpaper tilt) moves the three layers as one rig: each by the same tilt in the
- * same direction, weighted by how near it stands ({@link #NEAR_BACKGROUND}, {@link #NEAR_CLOCK},
- * {@link #NEAR_SUBJECT}), so the subject leads, the clock follows between, and the background
+ * same direction, weighted by how near it stands ({@link #NEAR_BACKGROUND}, {@link #NEAR_BEHIND},
+ * {@link #NEAR_SUBJECT}), so the subject leads, the widget behind follows between, and the background
  * moves least. The strength the user chose scales the whole rig; where the canvas has too little
  * room, {@link #holdInto} scales the rig as one, so no layer stops while the others go on. The
  * motion's weight (how it lags and settles) is {@link LayeredTiltMotion}'s; this policy places
@@ -33,12 +33,12 @@ import com.termux.app.page.PageKind;
  */
 public final class LayeredPhotoLayers {
 
-    /** What every layer sits at when nothing moves: no offset and the clock fully shown. */
+    /** What every layer sits at when nothing moves: no offset and the widget behind fully shown. */
     public static final LayeredPhotoLayers REST = new LayeredPhotoLayers(0f, 0f, 0f, 0f, 0f, 0f, 1f);
 
     /**
      * Slide depth: the subject's extra offset as a share of the pan, which is zero on the home
-     * view and negative left of it. The background and the clock get none, so on a slide the clock
+     * view and negative left of it. The background and the widget behind get none, so on a slide the widget
      * moves at the background's rate.
      */
     static final float SLIDE_DEPTH = 0.08f;
@@ -51,15 +51,15 @@ public final class LayeredPhotoLayers {
     static final float TILT_TRAVEL_FRACTION = 0.015f;
     /** How near each layer stands, 0..1: the background moves least... */
     static final float NEAR_BACKGROUND = 0.3f;
-    /** ...the clock between... */
-    static final float NEAR_CLOCK = 0.6f;
+    /** ...the widget behind the subject between... */
+    static final float NEAR_BEHIND = 0.6f;
     /** ...and the subject the full travel. */
     static final float NEAR_SUBJECT = 1f;
     /** The strength a policy question without one is asked at: the full travel. */
     public static final float FULL_STRENGTH = 1f;
 
-    /** The entrance's start: how far down, as a share of the height, the clock waits behind the subject. */
-    static final float ENTRANCE_CLOCK_DROP_FRACTION = 0.08f;
+    /** The entrance's start: how far down, as a share of the height, the widget behind waits behind the subject. */
+    static final float ENTRANCE_BEHIND_DROP_FRACTION = 0.08f;
     /** The entrance's start: how far, as a share of the width, subject and background are parted. */
     static final float ENTRANCE_PART_FRACTION = 0.01f;
 
@@ -70,22 +70,22 @@ public final class LayeredPhotoLayers {
 
     public final float backgroundX;
     public final float backgroundY;
-    public final float clockX;
-    public final float clockY;
+    public final float behindX;
+    public final float behindY;
     public final float subjectX;
     public final float subjectY;
-    /** The wallpaper clock's alpha, 0..1. */
-    public final float clockAlpha;
+    /** The widget behind the subject's alpha, 0..1. */
+    public final float behindAlpha;
 
-    private LayeredPhotoLayers(float backgroundX, float backgroundY, float clockX, float clockY,
-                               float subjectX, float subjectY, float clockAlpha) {
+    private LayeredPhotoLayers(float backgroundX, float backgroundY, float behindX, float behindY,
+                               float subjectX, float subjectY, float behindAlpha) {
         this.backgroundX = backgroundX;
         this.backgroundY = backgroundY;
-        this.clockX = clockX;
-        this.clockY = clockY;
+        this.behindX = behindX;
+        this.behindY = behindY;
         this.subjectX = subjectX;
         this.subjectY = subjectY;
-        this.clockAlpha = clockAlpha;
+        this.behindAlpha = behindAlpha;
     }
 
     /**
@@ -119,21 +119,21 @@ public final class LayeredPhotoLayers {
         answerInto(panPx, kind, tiltX, tiltY, strength, entranceProgress, animationsOn,
             screenWidthPx, screenHeightPx, out);
         return new LayeredPhotoLayers(out[OUT_BACKGROUND_X], out[OUT_BACKGROUND_Y],
-            out[OUT_CLOCK_X], out[OUT_CLOCK_Y], out[OUT_SUBJECT_X], out[OUT_SUBJECT_Y],
-            out[OUT_CLOCK_ALPHA]);
+            out[OUT_BEHIND_X], out[OUT_BEHIND_Y], out[OUT_SUBJECT_X], out[OUT_SUBJECT_Y],
+            out[OUT_BEHIND_ALPHA]);
     }
 
     /** {@link #answerInto}'s slots: the background's offset... */
     public static final int OUT_BACKGROUND_X = 0;
     public static final int OUT_BACKGROUND_Y = 1;
-    /** ...the clock's... */
-    public static final int OUT_CLOCK_X = 2;
-    public static final int OUT_CLOCK_Y = 3;
+    /** ...the widget behind's... */
+    public static final int OUT_BEHIND_X = 2;
+    public static final int OUT_BEHIND_Y = 3;
     /** ...the subject's... */
     public static final int OUT_SUBJECT_X = 4;
     public static final int OUT_SUBJECT_Y = 5;
-    /** ...the clock's alpha... */
-    public static final int OUT_CLOCK_ALPHA = 6;
+    /** ...the widget behind's alpha... */
+    public static final int OUT_BEHIND_ALPHA = 6;
     /**
      * ...and the rig's tilt, px: how far a layer of nearness 1 is moved by parallax, which every
      * layer's offset holds its nearness's share of. {@link #holdInto} scales it as one.
@@ -187,11 +187,11 @@ public final class LayeredPhotoLayers {
         out[OUT_BACKGROUND_Y] = hold(NEAR_BACKGROUND * rigY, maxY);
         out[OUT_SUBJECT_X] = hold(slide + NEAR_SUBJECT * rigX + partX, maxX);
         out[OUT_SUBJECT_Y] = hold(NEAR_SUBJECT * rigY, maxY);
-        // The clock rides the background's slide and drops in on the entrance; parallax moves it
+        // The widget behind rides the background's slide and drops in on the entrance; parallax moves it
         // by its own nearness.
-        out[OUT_CLOCK_X] = hold(-partX + NEAR_CLOCK * rigX, maxX);
-        out[OUT_CLOCK_Y] = hold(NEAR_CLOCK * rigY + ENTRANCE_CLOCK_DROP_FRACTION * height * left, maxY);
-        out[OUT_CLOCK_ALPHA] = eased;
+        out[OUT_BEHIND_X] = hold(-partX + NEAR_BEHIND * rigX, maxX);
+        out[OUT_BEHIND_Y] = hold(NEAR_BEHIND * rigY + ENTRANCE_BEHIND_DROP_FRACTION * height * left, maxY);
+        out[OUT_BEHIND_ALPHA] = eased;
         out[OUT_RIG_X] = rigX + 0f;
         out[OUT_RIG_Y] = rigY + 0f;
     }
@@ -220,7 +220,7 @@ public final class LayeredPhotoLayers {
         // background by its tilt and the entrance's parting.
         out[WallCanvas.LEFT] = Math.min(MAX_X_FRACTION, Math.max(
             SLIDE_DEPTH * left + tilt, tiltBackground + ENTRANCE_PART_FRACTION));
-        // Up and down only tilt moves a picture; the clock's entrance drop moves no picture.
+        // Up and down only tilt moves a picture; the widget behind's entrance drop moves no picture.
         float vertical = Math.min(MAX_Y_FRACTION, Math.max(tilt, tiltBackground));
         out[WallCanvas.TOP] = vertical;
         out[WallCanvas.BOTTOM] = vertical;
@@ -231,7 +231,7 @@ public final class LayeredPhotoLayers {
      * room the canvas has past the screen on each side now, in px, so no layer's edge enters the
      * screen: an x offset moves a layer left (it needs room on the right), a y offset moves it down
      * (it needs room above). The parallax rig is held as one: where a layer would run out of room,
-     * the rig's tilt is scaled down for every layer, the clock with them, so the layers stop
+     * the rig's tilt is scaled down for every layer, the widget behind with them, so the layers stop
      * together; what does not come from the tilt (a slide, the entrance) is held layer by layer.
      * A side with no room does not move that way.
      *
@@ -266,8 +266,8 @@ public final class LayeredPhotoLayers {
         out[OUT_BACKGROUND_Y] = within(restBackgroundY + NEAR_BACKGROUND * heldRigY, bottom, top);
         out[OUT_SUBJECT_X] = within(restSubjectX + NEAR_SUBJECT * heldRigX, left, right);
         out[OUT_SUBJECT_Y] = within(restSubjectY + NEAR_SUBJECT * heldRigY, bottom, top);
-        out[OUT_CLOCK_X] = out[OUT_CLOCK_X] - NEAR_CLOCK * (rigX - heldRigX) + 0f;
-        out[OUT_CLOCK_Y] = out[OUT_CLOCK_Y] - NEAR_CLOCK * (rigY - heldRigY) + 0f;
+        out[OUT_BEHIND_X] = out[OUT_BEHIND_X] - NEAR_BEHIND * (rigX - heldRigX) + 0f;
+        out[OUT_BEHIND_Y] = out[OUT_BEHIND_Y] - NEAR_BEHIND * (rigY - heldRigY) + 0f;
         out[OUT_RIG_X] = heldRigX + 0f;
         out[OUT_RIG_Y] = heldRigY + 0f;
     }
@@ -313,11 +313,11 @@ public final class LayeredPhotoLayers {
     public static void writeRest(@NonNull float[] out) {
         out[OUT_BACKGROUND_X] = 0f;
         out[OUT_BACKGROUND_Y] = 0f;
-        out[OUT_CLOCK_X] = 0f;
-        out[OUT_CLOCK_Y] = 0f;
+        out[OUT_BEHIND_X] = 0f;
+        out[OUT_BEHIND_Y] = 0f;
         out[OUT_SUBJECT_X] = 0f;
         out[OUT_SUBJECT_Y] = 0f;
-        out[OUT_CLOCK_ALPHA] = 1f;
+        out[OUT_BEHIND_ALPHA] = 1f;
         out[OUT_RIG_X] = 0f;
         out[OUT_RIG_Y] = 0f;
     }
@@ -325,9 +325,9 @@ public final class LayeredPhotoLayers {
     /** True when {@code out} holds {@link #REST}'s numbers: nothing is off its rest. */
     public static boolean isRest(@NonNull float[] out) {
         return out[OUT_BACKGROUND_X] == 0f && out[OUT_BACKGROUND_Y] == 0f
-            && out[OUT_CLOCK_X] == 0f && out[OUT_CLOCK_Y] == 0f
+            && out[OUT_BEHIND_X] == 0f && out[OUT_BEHIND_Y] == 0f
             && out[OUT_SUBJECT_X] == 0f && out[OUT_SUBJECT_Y] == 0f
-            && out[OUT_CLOCK_ALPHA] == 1f;
+            && out[OUT_BEHIND_ALPHA] == 1f;
     }
 
     /** Smoothstep: 0 at 0 and exactly 1 at 1, rising throughout. */

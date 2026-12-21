@@ -147,6 +147,9 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.BAR_SHOW_WEATHER.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_MEDIA.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_APP_ICON_SIZE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_APP_GAP.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_APP_ROWS.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
@@ -244,9 +247,10 @@ public final class TrmxUpgradeFates {
         carry(m, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS);
 
         carry(m,
-            // The keyboard: on or off, layouts, extra keys, font, typing, voice input.
+            // The keyboard: on or off, layouts, extra keys, key edits, font, typing, voice input.
             TERMUX_APP.KEY_IN_APP_KEYBOARD_ENABLED, TERMUX_APP.KEY_IN_APP_KEYBOARD_ACTIVE_LAYOUT,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_LAYOUTS, TERMUX_APP.KEY_IN_APP_KEYBOARD_EXTRA_KEYS,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_EDITS,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_FONT_PATH, TERMUX_APP.KEY_IN_APP_KEYBOARD_TAP_CORRECTION,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_BOTTOM_PADDING, TERMUX_APP.KEY_KEYBOARD_TURNED_OFF,
             TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_ENGINE, TERMUX_APP.KEY_IN_APP_KEYBOARD_VOICE_LANGUAGE,
@@ -316,6 +320,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_WALLPAPER_APP_ONLY, TERMUX_APP.KEY_WALLPAPER_APP_ONLY_SEED,
             TERMUX_APP.KEY_WALLPAPER_APP_ONLY_SEED_STAMP, TERMUX_APP.KEY_WALLPAPER_LOCK_CHOICE,
             TERMUX_APP.KEY_WALLPAPER_MOTION, TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO,
+            TERMUX_APP.KEY_WALLPAPER_DEPTH_LOOK,
             TERMUX_APP.KEY_MANAGED_WALLPAPER_LOCK_ID,
             TERMUX_APP.KEY_MANAGED_WALLPAPER_SYSTEM_ID, TERMUX_APP.KEY_LIVE_WALLPAPER_DENSITY,
             TERMUX_APP.KEY_LIVE_WALLPAPER_PALETTE, TERMUX_APP.KEY_LIVE_WALLPAPER_RATE_HZ,
@@ -342,11 +347,10 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_WIDGETS_ON_GLASS, TERMUX_APP.KEY_WALLPAPER_BACKDROP_OPACITY,
             TERMUX_APP.KEY_APP_LAUNCHER_BUILTIN_WIDGET_STYLE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_CORNER_RADIUS, TERMUX_APP.KEY_COMPACT_FONTSIZE,
-            // The layout: the dock's rows, height and rail, the Home pill, the session in front.
+            // The layout: the dock's rows, height and rail, the session in front.
             TERMUX_APP.KEY_APP_LAUNCHER_APPS_ROW_ENABLED, TERMUX_APP.KEY_APP_LAUNCHER_AZ_ROW_ENABLED,
             TERMUX_APP.KEY_APP_LAUNCHER_EXTRA_KEYS_ROW_ENABLED, TERMUX_APP.KEY_APP_LAUNCHER_BAR_HEIGHT,
-            TERMUX_APP.KEY_APP_LAUNCHER_DOCK_RAIL_SIDE, TERMUX_APP.KEY_HOME_PILL_X,
-            TERMUX_APP.KEY_HOME_PILL_Y, TERMUX_APP.KEY_CURRENT_SESSION);
+            TERMUX_APP.KEY_APP_LAUNCHER_DOCK_RAIL_SIDE, TERMUX_APP.KEY_CURRENT_SESSION);
 
         put(m, Fate.DROP,
             // The dock's A-Z strip and app row, and their ticks.

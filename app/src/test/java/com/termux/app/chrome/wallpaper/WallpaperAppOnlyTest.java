@@ -52,7 +52,7 @@ import java.util.List;
  * backdrop (with the phone's wallpaper kept out of the window) and Fancier Glass; a copy that is
  * gone counts for nothing. The slot plan keeps a Same as Home lock following a Home set to the
  * phone, yet copies the picture when Same as Home is applied to Lock. The Overview shows one card,
- * "Termux Launcher", with an unticked round "Also set as phone wallpaper" under it: unticked, Done
+ * "Trmx Launcher", with an unticked round "Also set as phone wallpaper" under it: unticked, Done
  * sets the launcher's picture only; ticked, it goes to the phone as before, and the tick is
  * remembered. As the home app the page keeps its Home and Lock pair. At 360 x 640 dp and 1.3x
  * text, native graphics, so the row's text has real metrics.
@@ -283,7 +283,7 @@ public class WallpaperAppOnlyTest {
         assertTrue(page.launcherOnly());
         TextView label = page.cardLabel(WallpaperSlots.Slot.HOME);
         assertNotNull("the launcher's card is bound", label);
-        assertEquals("Termux Launcher", label.getText().toString());
+        assertEquals("Trmx Launcher", label.getText().toString());
         assertNull("no Lock card", page.card(WallpaperSlots.Slot.LOCK));
         assertEquals(View.GONE, page.sameAsHomeTile().getVisibility());
 

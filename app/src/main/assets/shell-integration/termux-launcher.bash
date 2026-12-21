@@ -1,9 +1,9 @@
-# Termux Launcher OSC 133 and OSC 7 shell integration for bash.
+# Trmx Launcher OSC 133 and OSC 7 shell integration for bash.
 #
 # Enable it by adding this line to ~/.bashrc:
 #   source ~/.termux/shell-integration/termux-launcher.bash
 #
-# This file is managed by Termux Launcher and may be replaced on app updates.
+# This file is managed by Trmx Launcher and may be replaced on app updates.
 
 [[ $- == *i* ]] || return 0
 [[ ${TERMUX_LAUNCHER_BASH_INTEGRATION_LOADED-} == 1 ]] && return 0

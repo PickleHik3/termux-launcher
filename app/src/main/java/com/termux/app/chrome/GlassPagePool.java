@@ -1,6 +1,5 @@
 package com.termux.app.chrome;
 
-import android.app.ActivityManager;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
@@ -10,7 +9,7 @@ import androidx.annotation.NonNull;
  * phone's RAM (ADR 0029). A surface holds its pages in a layer of its own, but the layers of all
  * surfaces in the window together never pass {@link Tier#poolBytes}; a surface the pool has no
  * room for that frame keeps the picture it last held. Pure apart from {@link #read}, which
- * reads the RAM once per process.
+ * settles the tier from the RAM {@link LiveBlurSwitch} reads once per process.
  */
 final class GlassPagePool {
 
@@ -63,14 +62,16 @@ final class GlassPagePool {
         return sTier;
     }
 
-    /** Reads the phone's RAM and low-RAM flag, once per process, and settles the tier. */
+    /**
+     * Settles the tier from the phone's RAM and low-RAM flag as {@link LiveBlurSwitch} reads them
+     * (the one read per process), once.
+     */
     static synchronized void read(@NonNull Context context) {
         if (sRead) return;
-        ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-        if (am == null) return;
-        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(info);
-        sTier = tier(info.totalMem, am.isLowRamDevice());
+        // A memory step-down (ADR 0065) takes the smaller tier until it lapses.
+        boolean steppedDown = com.termux.app.memory.MemoryBudget.of(context).stepDownFactor() < 1f;
+        sTier = steppedDown ? EIGHTH
+            : tier(LiveBlurSwitch.totalMem(context), LiveBlurSwitch.lowRam(context));
         sRead = true;
     }
 

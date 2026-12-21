@@ -164,9 +164,8 @@ public final class DockLayoutPolicy {
         public final float railIconDp;
         /**
          * The row shares its container with nothing else — the only dock row on the bottom edge, or
-         * the only bar on its plank off the dock, which a rail always is. The extra keys beside it
-         * do not count ({@link #appsRowAloneOnDock}), so the row is the same band on Home and in
-         * a window while the keys fold in and out. It swaps the dock's own
+         * the only bar on its plank off the dock, which a rail always is
+         * ({@link #appsRowAloneOnDock}). It swaps the dock's own
          * paddings for {@link #LONE_ROW_AIR_DP}, and lets the icon fill the preset's whole
          * baseline rather than a share of it ({@link #iconPxForScale}).
          */
@@ -427,7 +426,6 @@ public final class DockLayoutPolicy {
         // Inner padding between the capsule border and the row content. Trimmed slightly from the
         // 16dp redline so the rows (and the 2-row extra keys) sit a touch closer to the edges.
         out.capsuleContentInsetPx = out.capsuleHorizontalMarginPx + Math.round(density * 14f);
-        out.capsuleExtraKeysInsetPx = out.capsuleContentInsetPx + Math.round(density * 2f);
 
         // Vertical paddings. Exactly preserves the previous top (6dp + 7dp*progress) plus a 1dp
         // bottom budget; without a preference store the padding sits at the full-progress value.
@@ -631,19 +629,13 @@ public final class DockLayoutPolicy {
     /**
      * Whether the pinned-apps row lying along the bottom stands alone on the dock's sheet, read
      * off the resolved bottom stack ({@code EdgeStackPolicy.stack(layout, BOTTOM)}): no band
-     * beside it on the sheet but the extra keys.
-     *
-     * <p>The extra keys do not count. They are the Terminal's own and fold in and out with the
-     * swipe (ADR 0009), so counting them made the row a shared one on one half and a lone one on
-     * the other, and its icons shrank as the keys folded in. The row keeps the band it has
-     * without them — the same icon and the same air — and the dock grows by the keys' row
-     * instead.
+     * beside it on the sheet.
      */
     public static boolean appsRowAloneOnDock(List<Element> bottomStack) {
         boolean apps = false;
         for (Element band : AccessoryStackLayoutPolicy.plankBands(bottomStack)) {
             if (band == Element.APPS) apps = true;
-            else if (band != Element.EXTRA_KEYS) return false;
+            else return false;
         }
         return apps;
     }

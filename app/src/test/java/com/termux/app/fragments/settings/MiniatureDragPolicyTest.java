@@ -40,7 +40,7 @@ public class MiniatureDragPolicyTest {
     }
 
     private static PlaceLayout layout(RowPlacement appsRow, boolean azShown) {
-        return new PlaceLayout(Edge.TOP, appsRow, azShown, Edge.BOTTOM, RowPlacement.BOTTOM,
+        return new PlaceLayout(Edge.TOP, appsRow, azShown, Edge.BOTTOM,
             KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
     }
 
@@ -58,7 +58,7 @@ public class MiniatureDragPolicyTest {
     @Test
     public void theDocksRowsAreOfferedTheSideUnderTheKeyboardAndTheStatusBarIsNot() {
         PlaceLayout layout = layout(RowPlacement.BOTTOM);
-        for (Bar bar : new Bar[] {Bar.APPS_ROW, Bar.AZ_INDEX, Bar.EXTRA_KEYS}) {
+        for (Bar bar : new Bar[] {Bar.APPS_ROW, Bar.AZ_INDEX}) {
             Targets offered = targets(bar, PlaceOrientation.PORTRAIT, layout);
             assertEquals(bar + ": nothing stands under it yet, so one gap", 1,
                 offered.gapsUnderKeyboard());
@@ -100,7 +100,7 @@ public class MiniatureDragPolicyTest {
 
     @Test
     public void aRowStandsOnAnyEdgeInEitherOrientationAndMayHide() {
-        for (Bar bar : new Bar[]{Bar.APPS_ROW, Bar.EXTRA_KEYS}) {
+        for (Bar bar : new Bar[]{Bar.APPS_ROW}) {
             for (RowPlacement appsRow : RowPlacement.values()) {
                 for (PlaceOrientation orientation : PlaceOrientation.values()) {
                     Targets offered = targets(bar, orientation, layout(appsRow));
@@ -114,20 +114,20 @@ public class MiniatureDragPolicyTest {
 
     @Test
     public void anEdgeOffersOneMoreGapThanItHasBandsTheLiftedBarIsNot() {
-        // The default arrangement: the status bar along the top, and the extra keys, the A-Z index
-        // and the pinned apps stacked along the bottom.
+        // The status bar along the top, and the A-Z index and the pinned apps stacked along the
+        // bottom.
         PlaceLayout layout = layout(RowPlacement.BOTTOM);
 
-        Targets keys = targets(Bar.EXTRA_KEYS, PlaceOrientation.PORTRAIT, layout);
-        assertEquals("lifting the keys leaves two bands down there, so three gaps",
-            3, keys.gapsOn(Edge.BOTTOM));
-        assertEquals("the status bar is the top's only band", 2, keys.gapsOn(Edge.TOP));
-        assertEquals("both sides are bare", 1, keys.gapsOn(Edge.LEFT));
-        assertEquals(1, keys.gapsOn(Edge.RIGHT));
+        Targets letters = targets(Bar.AZ_INDEX, PlaceOrientation.PORTRAIT, layout);
+        assertEquals("lifting the letters leaves one band down there, so two gaps",
+            2, letters.gapsOn(Edge.BOTTOM));
+        assertEquals("the status bar is the top's only band", 2, letters.gapsOn(Edge.TOP));
+        assertEquals("both sides are bare", 1, letters.gapsOn(Edge.LEFT));
+        assertEquals(1, letters.gapsOn(Edge.RIGHT));
 
         Targets status = targets(Bar.STATUS_BAR, PlaceOrientation.PORTRAIT, layout);
-        assertEquals("three bands down there and the status bar is none of them",
-            4, status.gapsOn(Edge.BOTTOM));
+        assertEquals("two bands down there and the status bar is neither of them",
+            3, status.gapsOn(Edge.BOTTOM));
         assertEquals("its own edge holds only itself", 1, status.gapsOn(Edge.TOP));
         assertTrue(status.offers(Edge.LEFT));
     }
@@ -177,60 +177,6 @@ public class MiniatureDragPolicyTest {
             layout(RowPlacement.HIDDEN, false));
         assertEquals(EVERY_EDGE, edges(hidden));
         assertTrue(hidden.tray);
-    }
-
-    // ---- How much width the canvas keeps --------------------------------------------------------
-
-    private static PlaceLayout sideStack(Edge statusEdge, RowPlacement appsRow, boolean azShown,
-                                         Edge azEdge, RowPlacement extraKeys) {
-        return new PlaceLayout(statusEdge, appsRow, azShown, azEdge, extraKeys,
-            KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
-    }
-
-    @Test
-    public void aCanvasWithNothingDownItsSidesKeepsTheWholeWidth() {
-        assertEquals(1f, MiniatureDragPolicy.canvasWidthFraction(layout(RowPlacement.BOTTOM)),
-            0.0001f);
-        assertFalse(MiniatureDragPolicy.warnsNarrowCanvas(layout(RowPlacement.BOTTOM),
-            PlaceOrientation.PORTRAIT));
-    }
-
-    @Test
-    public void oneColumnDownEachSideIsStillRoomEnoughToSayNothing() {
-        // Two rows standing as columns take 15% of what is beside them each: 72% of the width is
-        // left, which is above the line the old portrait refusal is replaced by.
-        PlaceLayout two = sideStack(Edge.TOP, RowPlacement.LEFT, false, Edge.BOTTOM,
-            RowPlacement.RIGHT);
-        assertEquals(0.7225f, MiniatureDragPolicy.canvasWidthFraction(two), 0.0001f);
-        assertFalse(MiniatureDragPolicy.warnsNarrowCanvas(two, PlaceOrientation.PORTRAIT));
-    }
-
-    @Test
-    public void aPortraitCanvasUnderThreeFifthsOfTheWidthIsWorthALine() {
-        // The status bar, the pinned apps, the extra keys and the A-Z index all standing down the
-        // left: 59% of the width left, and the editor says so.
-        PlaceLayout four = sideStack(Edge.LEFT, RowPlacement.LEFT, true, Edge.LEFT,
-            RowPlacement.LEFT);
-        assertTrue(MiniatureDragPolicy.canvasWidthFraction(four)
-            < MiniatureDragPolicy.NARROW_CANVAS_FRACTION);
-        assertTrue(MiniatureDragPolicy.warnsNarrowCanvas(four, PlaceOrientation.PORTRAIT));
-        assertFalse("landscape has the width to spare",
-            MiniatureDragPolicy.warnsNarrowCanvas(four, PlaceOrientation.LANDSCAPE));
-
-        // One band fewer and it is not worth a line.
-        PlaceLayout three = sideStack(Edge.LEFT, RowPlacement.LEFT, false, Edge.BOTTOM,
-            RowPlacement.LEFT);
-        assertFalse(MiniatureDragPolicy.warnsNarrowCanvas(three, PlaceOrientation.PORTRAIT));
-    }
-
-    @Test
-    public void aBandCostsTheSameWhicheverSideItStandsOn() {
-        PlaceLayout left = sideStack(Edge.TOP, RowPlacement.LEFT, false, Edge.BOTTOM,
-            RowPlacement.HIDDEN);
-        PlaceLayout right = sideStack(Edge.TOP, RowPlacement.RIGHT, false, Edge.BOTTOM,
-            RowPlacement.HIDDEN);
-        assertEquals(MiniatureDragPolicy.canvasWidthFraction(left),
-            MiniatureDragPolicy.canvasWidthFraction(right), 0.0001f);
     }
 
     // ---- Hit-testing ---------------------------------------------------------------------------

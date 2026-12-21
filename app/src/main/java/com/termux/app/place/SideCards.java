@@ -15,29 +15,13 @@ import com.termux.app.page.PageKind;
  * <p>The two cards always stand "apart" between Home and the Terminal (#305): the Terminal's
  * card, if it has one, travels with the Terminal, and Home's card (the Peek card or the apps
  * row's) travels with Home; nothing shares the glass host. Every layout, Dock design and Style
- * is the same here. Under Floating with the keys alone the Terminal's card is the extra-keys band
- * ({@link #keysAlone}); otherwise it is a second back host cut by its Style's dock formula
+ * is the same here. The Terminal's card is a second back host cut by its Style's dock formula
  * ({@code RestCards.StackView#TERMINAL_HOST}), the same card the one host wore at that rest, and
  * a Terminal with no card at its rest shows none.
  */
 public final class SideCards {
 
     private SideCards() {}
-
-    /**
-     * Whether the Terminal's extra-keys row is its only row over the keyboard: Floating then
-     * carries its card in the keys row's own host ({@code RestCards.StackView#KEYS_CARD}). With
-     * the apps row or A-Z beside the keys (#305) the card spans those rows too and stands on the
-     * Terminal's own back host under either Style.
-     */
-    public static boolean keysAlone(@NonNull PlaceLayout terminal) {
-        if (!PlaceChromePolicy.extraKeysRowShown(terminal)
-            || StackLanes.where(terminal, Element.EXTRA_KEYS) != StackLanes.Where.BOTTOM_OVER)
-            return false;
-        for (Element element : EdgeStackPolicy.overKeyboard(terminal))
-            if (element == Element.APPS || element == Element.AZ) return false;
-        return true;
-    }
 
     /**
      * The container's bottom margin at a rest: the Terminal's own while the cards stand apart (at
@@ -73,7 +57,7 @@ public final class SideCards {
      * padding the container no longer pads at the Terminal's own rest
      * ({@code BottomInsets#stackPaddingPx} of that rest, {@code RestCards#stackPaddingPx}: the
      * lower half of its flush padding while its keyboard is down, none while the Docked dock
-     * wears the foot and the keyboard column's margin holds that padding), so the Terminal's lane rows, its extra-keys card and its
+     * wears the foot and the keyboard column's margin holds that padding), so the Terminal's lane rows, its host and its
      * keyboard column are drawn where the padding stood them. 0 otherwise. Like
      * {@link #homeSideDropPx}, a number of one side's rest, read from the Terminal's rest whichever
      * page is in front: nothing in the layout carries it (the keyboard column, which Home's rows

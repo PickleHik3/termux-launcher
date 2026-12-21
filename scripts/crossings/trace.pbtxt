@@ -1,0 +1,32 @@
+# The crossing matrix's one system trace (pong-crossings.sh --perfetto): frames, scheduling, the
+# launcher's own sections, memory and GPU memory polled, over the whole run; stopped by the runner.
+buffers { size_kb: 262144 fill_policy: RING_BUFFER }
+data_sources {
+  config {
+    name: "linux.ftrace"
+    ftrace_config {
+      ftrace_events: "sched/sched_switch"
+      ftrace_events: "sched/sched_wakeup"
+      ftrace_events: "power/cpu_frequency"
+      ftrace_events: "gpu_mem/gpu_mem_total"
+      atrace_categories: "gfx"
+      atrace_categories: "view"
+      atrace_categories: "wm"
+      atrace_categories: "input"
+      atrace_categories: "dalvik"
+      atrace_apps: "com.termux"
+      symbolize_ksyms: false
+    }
+  }
+}
+data_sources { config { name: "android.surfaceflinger.frametimeline" } }
+data_sources { config { name: "android.packages_list" } }
+data_sources { config { name: "android.gpu.memory" } }
+data_sources {
+  config {
+    name: "linux.process_stats"
+    process_stats_config { scan_all_processes_on_start: true proc_stats_poll_ms: 250 }
+  }
+}
+data_sources { config { name: "android.log" android_log_config { log_ids: LID_DEFAULT } } }
+duration_ms: 1800000

@@ -66,9 +66,11 @@ public class HiddenBarDraftTest {
     public void aChipBringsTheBarBack() {
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL,
             PlaceOrientation.PORTRAIT);
-        plan.drop(MiniatureDragPolicy.Bar.of(Element.EXTRA_KEYS), null);
-        assertTrue(plan.shownLayout().slot(Element.EXTRA_KEYS).hidden);
-        plan.restore(LayoutEditorPlan.TrayItem.EXTRA_KEYS);
-        assertFalse(plan.shownLayout().slot(Element.EXTRA_KEYS).hidden);
+        plan.restore(LayoutEditorPlan.TrayItem.PINNED_APPS);
+        assertFalse(plan.shownLayout().slot(Element.APPS).hidden);
+        plan.drop(MiniatureDragPolicy.Bar.of(Element.APPS), null);
+        assertTrue(plan.shownLayout().slot(Element.APPS).hidden);
+        plan.restore(LayoutEditorPlan.TrayItem.PINNED_APPS);
+        assertFalse(plan.shownLayout().slot(Element.APPS).hidden);
     }
 }

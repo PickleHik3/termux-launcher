@@ -53,18 +53,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void liveIsGrantedAtRegistrationWithinEightSlots() {
-        for (int i = 0; i < GlassRegistry.LIVE_SLOTS; i++) {
-            registry.register(live("widget" + i, GlassEntry.PRIORITY_WIDGET));
-        }
-        registry.register(live("widget8", GlassEntry.PRIORITY_WIDGET));
-        assertEquals(GlassKind.LIVE, registry.granted("widget7"));
-        // No worse surface to give way: Wallpaper until a slot frees.
-        assertEquals(GlassKind.WALLPAPER, registry.granted("widget8"));
-        assertEquals(GlassRegistry.LIVE_SLOTS, registry.liveCount());
-    }
-
-    @Test
     public void aBetterSurfaceTakesTheNewestWorstSlot() {
         for (int i = 0; i < GlassRegistry.LIVE_SLOTS; i++) {
             registry.register(live("widget" + i, GlassEntry.PRIORITY_WIDGET));
@@ -329,19 +317,6 @@ public class GlassRegistryTest {
         assertTrue("the surface lets its layers go", registry.takeChanged(0));
         registry.setRoutes(routes("tile", parity()));
         assertFalse("the same routes again are no event", registry.anyChanged());
-    }
-
-    @Test
-    public void shortMemoryLeavesParityTilesLiveAndTakesTheEffectSurfaces() {
-        registry.setRoutes(routes("tile", parity(), "float", effect(100L, true)));
-        registry.register(live("tile", GlassEntry.PRIORITY_TILE));
-        registry.register(live("float", GlassEntry.PRIORITY_FLOAT));
-        registry.setMemoryShort(true);
-        assertEquals(GlassKind.LIVE, registry.granted("tile"));
-        assertEquals(GlassKind.WALLPAPER, registry.granted("float"));
-        registry.setLiveOn(false);
-        assertEquals("Live off: every window draws the stored frame", GlassKind.WALLPAPER,
-            registry.granted("tile"));
     }
 
     @Test

@@ -13,21 +13,19 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Depth effects as edit mode changes them: the switch, how much stays in front, the taps that
- * choose the subject, the wallpaper clock, Move with the phone and Also on the lock screen. Nothing
- * is written while edit mode is open; each change previews and is one Undo step
+ * Depth effects as edit mode changes them: the switch, the front of the photo (how much stands in
+ * front, the taps that choose it) and Depth effects' look ({@link DepthLook}: the widget behind the
+ * subject, Tilt and its strength, Lock screen), which is the launcher's and carries to the next photo.
+ * Nothing is written while edit mode is open; each change previews and is one Undo step
  * ({@link WallpaperSteps}), and Done writes what {@link #now} holds. Pure; main thread.
  *
- * <p>A drag (the clock's height, the In front slider) previews as it moves ({@link #preview}) and
- * becomes one step when the finger lifts ({@link #settle}).</p>
+ * <p>A drag (the widget's place and size, Tilt's strength) previews as it moves ({@link #preview}) and becomes one
+ * step when the finger lifts ({@link #settle}).</p>
  */
 public final class DepthDraft {
 
-    /** One look of Depth effects; immutable. */
+    /** One state of Depth effects; immutable. */
     public static final class Values {
-        /** {@link #level} for "the default the depth map gives"; no real level is negative. */
-        public static final float DEFAULT_LEVEL = -1f;
-
         /** Depth effects is on for the photo. */
         public final boolean on;
         /** The Layered photo these values are for; empty while none is made. */
@@ -39,90 +37,74 @@ public final class DepthDraft {
         @Nullable public final File photo;
         /**
          * Where a depth cut is taken (0..1). NaN: none stored (a subject-model front, or an older
-         * make); {@link #DEFAULT_LEVEL}: the reset arrow asked for the level a make takes from the
-         * depth map, which is only known where the map is read.
+         * make whose cut is the one the depth map gives).
          */
         public final float level;
-        @NonNull public final LayeredStore.Clock clock;
-        /** Parallax: the layers move with the phone. */
-        public final boolean tilt;
-        /** How far they move, 0..1 ({@link LayeredStore.Choices#parallax}). */
-        public final float strength;
-        public final boolean lock;
         /** The taps that put things in front or take them out, oldest first. */
         @NonNull public final List<LayeredTaps.Tap> taps;
+        /** Depth effects' look: the launcher's, whichever photo these values are for. */
+        @NonNull public final DepthLook look;
 
         public Values(boolean on, @NonNull String id, @Nullable File photo, float level,
-                      @NonNull LayeredStore.Clock clock, boolean tilt, boolean lock,
-                      @NonNull List<LayeredTaps.Tap> taps) {
-            this(on, id, photo, level, clock, tilt, LayeredStore.Choices.DEFAULT_PARALLAX, lock, taps);
-        }
-
-        public Values(boolean on, @NonNull String id, @Nullable File photo, float level,
-                      @NonNull LayeredStore.Clock clock, boolean tilt, float strength, boolean lock,
-                      @NonNull List<LayeredTaps.Tap> taps) {
+                      @NonNull List<LayeredTaps.Tap> taps, @NonNull DepthLook look) {
             this.on = on;
             this.id = id;
             this.photo = photo;
             this.level = level;
-            this.clock = clock;
-            this.tilt = tilt;
-            this.strength = Float.isNaN(strength) ? LayeredStore.Choices.DEFAULT_PARALLAX
-                : Math.max(0f, Math.min(1f, strength));
-            this.lock = lock;
             this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
+            this.look = look;
         }
 
-        /** True when {@link #level} asks for the default cut. */
-        public boolean defaultLevel() {
-            return level == DEFAULT_LEVEL;
-        }
-
-        /** Off, with no Layered photo and a made photo's defaults. */
+        /** Off, with no Layered photo, wearing {@code look}. */
         @NonNull
-        public static Values off() {
-            return new Values(false, "", null, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, false,
-                Collections.<LayeredTaps.Tap>emptyList());
+        public static Values off(@NonNull DepthLook look) {
+            return new Values(false, "", null, Float.NaN, Collections.<LayeredTaps.Tap>emptyList(), look);
         }
 
-        /** As Layered photo {@code id}'s {@code choices} hold it, switched {@code on}, made from {@code photo}. */
+        /**
+         * Layered photo {@code id}, made from {@code photo}, switched {@code on}: its front as its
+         * {@code choices} hold it, wearing {@code look}.
+         */
         @NonNull
         public static Values of(boolean on, @NonNull String id, @Nullable File photo,
-                                @Nullable LayeredStore.Choices choices) {
+                                @Nullable LayeredStore.Choices choices, @NonNull DepthLook look) {
             if (choices == null) {
-                return new Values(on, id, photo, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, false,
-                    Collections.<LayeredTaps.Tap>emptyList());
+                return new Values(on, id, photo, Float.NaN, Collections.<LayeredTaps.Tap>emptyList(), look);
             }
-            return new Values(on, id, photo, choices.level, choices.clock, choices.tilt, choices.parallax,
-                choices.lock, choices.taps);
+            return new Values(on, id, photo, choices.level, choices.taps, look);
         }
 
         @NonNull public Values withOn(boolean value) {
-            return new Values(value, id, photo, level, clock, tilt, strength, lock, taps);
+            return new Values(value, id, photo, level, taps, look);
         }
 
         @NonNull public Values withLevel(float value) {
-            return new Values(on, id, photo, value, clock, tilt, strength, lock, taps);
-        }
-
-        @NonNull public Values withClock(@NonNull LayeredStore.Clock value) {
-            return new Values(on, id, photo, level, value, tilt, strength, lock, taps);
-        }
-
-        @NonNull public Values withTilt(boolean value) {
-            return new Values(on, id, photo, level, clock, value, strength, lock, taps);
-        }
-
-        @NonNull public Values withStrength(float value) {
-            return new Values(on, id, photo, level, clock, tilt, value, lock, taps);
-        }
-
-        @NonNull public Values withLock(boolean value) {
-            return new Values(on, id, photo, level, clock, tilt, strength, value, taps);
+            return new Values(on, id, photo, value, taps, look);
         }
 
         @NonNull public Values withTaps(@NonNull List<LayeredTaps.Tap> value) {
-            return new Values(on, id, photo, level, clock, tilt, strength, lock, value);
+            return new Values(on, id, photo, level, value, look);
+        }
+
+        @NonNull public Values withLook(@NonNull DepthLook value) {
+            return new Values(on, id, photo, level, taps, value);
+        }
+
+        /** These values with {@code value} behind the subject, or nothing with null. */
+        @NonNull public Values withBehind(@Nullable BehindWidget value) {
+            return withLook(look.withBehind(value));
+        }
+
+        @NonNull public Values withTilt(boolean value) {
+            return withLook(look.withTilt(value));
+        }
+
+        @NonNull public Values withStrength(float value) {
+            return withLook(look.withStrength(value));
+        }
+
+        @NonNull public Values withLock(boolean value) {
+            return withLook(look.withLock(value));
         }
 
         @Override
@@ -130,8 +112,7 @@ public final class DepthDraft {
             if (!(o instanceof Values)) return false;
             Values v = (Values) o;
             return on == v.on && id.equals(v.id) && java.util.Objects.equals(photo, v.photo)
-                && Float.compare(level, v.level) == 0 && clock.equals(v.clock) && tilt == v.tilt
-                && Float.compare(strength, v.strength) == 0 && lock == v.lock && taps.equals(v.taps);
+                && Float.compare(level, v.level) == 0 && taps.equals(v.taps) && look.equals(v.look);
         }
 
         @Override
@@ -139,11 +120,8 @@ public final class DepthDraft {
             int h = (on ? 1 : 0) * 31 + id.hashCode();
             h = h * 31 + java.util.Objects.hashCode(photo);
             h = h * 31 + Float.floatToIntBits(level);
-            h = h * 31 + clock.hashCode();
-            h = h * 31 + (tilt ? 1 : 0);
-            h = h * 31 + Float.floatToIntBits(strength);
-            h = h * 31 + (lock ? 1 : 0);
-            return h * 31 + taps.hashCode();
+            h = h * 31 + taps.hashCode();
+            return h * 31 + look.hashCode();
         }
     }
 

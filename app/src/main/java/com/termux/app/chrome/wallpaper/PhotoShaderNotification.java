@@ -449,7 +449,7 @@ public final class PhotoShaderNotification {
         boolean depthOk = depth != null && depth.isFile();
         if (!hasMeta || (meta.texture != null && !textureOk) || (meta.depth != null && !depthOk)) {
             ShaderStore.writeMeta(app, id, new ShaderStore.Meta(meta.name, meta.quality, meta.rateHz,
-                textureOk ? meta.texture : null, depthOk ? meta.depth : null));
+                textureOk ? meta.texture : null, depthOk ? meta.depth : null, meta.keepMoving, meta.knobs));
         }
         // The source this replaces is kept for Undo; with none, an older kept one goes.
         boolean hadSource = ShaderStore.sourceFile(app, id).isFile();

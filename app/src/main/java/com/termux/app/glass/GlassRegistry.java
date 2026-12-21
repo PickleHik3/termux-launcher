@@ -66,26 +66,68 @@ public final class GlassRegistry {
          * what the place in front leaves; {@link #NO_GROUP} for none.
          */
         public final int group;
+        /**
+         * The route follows what is beneath the surface ({@link GlassRoutePolicy}): {@link #route}
+         * only while anything but a still ground is there, the parity route otherwise.
+         */
+        public final boolean followsBeneath;
+        /** How far past its edges the surface's blur reads what is beneath, in px. */
+        public final int marginPx;
+        /**
+         * The route follows the ground alone: the parity route while it is still, {@link #route}
+         * while it moves. For a surface nothing is ever drawn beneath but the ground, so it needs
+         * no look, shown or not (a widget's card: Floats and the Dock are drawn over it).
+         */
+        public final boolean followsGround;
 
         public Routing(@NonNull GlassRoute route, long areaPx, boolean hot) {
             this(route, areaPx, hot, NO_GROUP);
         }
 
         public Routing(@NonNull GlassRoute route, long areaPx, boolean hot, int group) {
+            this(route, areaPx, hot, group, false, 0);
+        }
+
+        public Routing(@NonNull GlassRoute route, long areaPx, boolean hot, int group,
+                       boolean followsBeneath, int marginPx) {
+            this(route, areaPx, hot, group, followsBeneath, marginPx, false);
+        }
+
+        private Routing(@NonNull GlassRoute route, long areaPx, boolean hot, int group,
+                        boolean followsBeneath, int marginPx, boolean followsGround) {
+            this.followsGround = followsGround;
             this.route = route;
             this.areaPx = Math.max(0L, areaPx);
             this.hot = hot;
             this.group = hot ? NO_GROUP : group;
+            this.followsBeneath = followsBeneath;
+            this.marginPx = Math.max(0, marginPx);
+        }
+
+        /** {@code route} as {@link #route}, following what is beneath it with a blur of {@code marginPx}. */
+        @NonNull
+        public static Routing followingBeneath(@NonNull GlassRoute route, long areaPx, boolean hot,
+                                               int group, int marginPx) {
+            return new Routing(route, areaPx, hot, group, true, marginPx);
+        }
+
+        /** {@code route} as {@link #route} while the ground moves, the parity route while it is still. */
+        @NonNull
+        public static Routing followingGround(@NonNull GlassRoute route, long areaPx, boolean hot, int group) {
+            return new Routing(route, areaPx, hot, group, false, 0, true);
         }
 
         @Override public boolean equals(Object o) {
             if (!(o instanceof Routing)) return false;
             Routing r = (Routing) o;
-            return route == r.route && areaPx == r.areaPx && hot == r.hot && group == r.group;
+            return route == r.route && areaPx == r.areaPx && hot == r.hot && group == r.group
+                && followsBeneath == r.followsBeneath && marginPx == r.marginPx
+                && followsGround == r.followsGround;
         }
 
         @Override public int hashCode() {
-            return ((route.hashCode() * 31 + Long.hashCode(areaPx)) * 31 + (hot ? 1 : 0)) * 31 + group;
+            return (((((route.hashCode() * 31 + Long.hashCode(areaPx)) * 31 + (hot ? 1 : 0)) * 31
+                + group) * 31 + (followsBeneath ? 1 : 0)) * 31 + marginPx) * 31 + (followsGround ? 1 : 0);
         }
     }
 
@@ -101,6 +143,11 @@ public final class GlassRegistry {
         boolean covered;
         /** The route its Live grant draws by, as last granted. */
         @NonNull GlassRoute grantedRoute = GlassRoute.EFFECT;
+        /**
+         * Only a still ground was beneath it when last looked ({@link #setClearBeneath}); false
+         * until then, so a surface never looked at keeps its own route.
+         */
+        boolean clearBeneath;
 
         Slot(@NonNull GlassEntry entry, long order) {
             this.entry = entry;
@@ -116,6 +163,8 @@ public final class GlassRegistry {
     private boolean mLiveOn;
     private boolean mMemoryShort;
     private boolean mCompositorOn;
+    /** The ground beneath every glass stands still: no scene or video plays on it. */
+    private boolean mGroundStill;
     /**
      * Owner to its routings (element to routing), kept for elements not registered yet too (set
      * before they come). Each owner replaces only its own.
@@ -187,6 +236,37 @@ public final class GlassRegistry {
         if (on == mCompositorOn) return;
         mCompositorOn = on;
         regrant();
+    }
+
+    /** The Live policy's answer, as last told. */
+    public boolean liveOn() {
+        return mLiveOn;
+    }
+
+    /**
+     * Whether the ground beneath the glass stands still (no scene or video plays on it): only then
+     * can a surface that follows what is beneath it take the parity route. A policy event.
+     */
+    public void setGroundStill(boolean still) {
+        if (still == mGroundStill) return;
+        mGroundStill = still;
+        regrant();
+    }
+
+    /**
+     * Makes {@code elements} the surfaces found at rest with only the ground beneath them, every
+     * other one not: a policy event when any moved.
+     */
+    public void setClearBeneath(@NonNull java.util.Collection<String> elements) {
+        boolean moved = false;
+        for (int i = 0; i < mSlots.size(); i++) {
+            Slot slot = mSlots.get(i);
+            boolean clear = elements.contains(slot.entry.element);
+            if (clear == slot.clearBeneath) continue;
+            slot.clearBeneath = clear;
+            moved = true;
+        }
+        if (moved) regrant();
     }
 
     /**
@@ -356,6 +436,21 @@ public final class GlassRegistry {
         return UNROUTED;
     }
 
+    /** The route {@code slot} draws by when Live: its owner's, or what is beneath it decides. */
+    @NonNull
+    private GlassRoute route(@NonNull Slot slot) {
+        Routing routing = routing(slot);
+        if (routing.followsGround) return GlassRoutePolicy.route(routing.route, mGroundStill, true);
+        if (!routing.followsBeneath) return routing.route;
+        return GlassRoutePolicy.route(routing.route, mGroundStill, slot.clearBeneath);
+    }
+
+    /** The routing of the entry at {@code index} in commit order: its owner's, or the default. */
+    @NonNull
+    public Routing routingAt(int index) {
+        return routing(mSlots.get(index));
+    }
+
     // ---- Grants ------------------------------------------------------------------------------
 
     /** What {@code slot} wants under the policy now, before the slot budget. */
@@ -366,7 +461,7 @@ public final class GlassRegistry {
                 // A parity surface costs only the stored frame, so short memory does not move it.
                 // A covering sheet hides it, but its picture is the stored frame either way: no
                 // bytes to give back, so it is not dressed again for the same picture.
-                if (routing(slot).route == GlassRoute.PARITY) {
+                if (route(slot) == GlassRoute.PARITY) {
                     return mLiveOn ? GlassKind.LIVE : GlassKind.WALLPAPER;
                 }
                 return mLiveOn && !mMemoryShort && !slot.covered
@@ -397,7 +492,7 @@ public final class GlassRegistry {
                 Routing routing = routing(slot);
                 if (routing.hot != hotPass) continue;
                 GlassKind kind = grantable(slot);
-                GlassRoute route = routing.route;
+                GlassRoute route = route(slot);
                 if (kind == GlassKind.LIVE && route == GlassRoute.EFFECT) {
                     boolean fits;
                     if (hotPass) {

@@ -92,6 +92,17 @@ final class DockFeed {
         }
     }
 
+    /** The Pinned apps' Icon size, as a share of the deck's own icon, and their Spacing in dp. */
+    static final class AppIconLook {
+        final float scale;
+        final int gapDp;
+
+        AppIconLook(float scale, int gapDp) {
+            this.scale = scale;
+            this.gapDp = gapDp;
+        }
+    }
+
     /** Whether the reading slot is on, and which view holds a reading to show it. */
     static final class Reading {
         final boolean slotShown;
@@ -120,6 +131,8 @@ final class DockFeed {
     final Slot<Inks> inks;
     final Slot<Integer> tint;
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);
+    /** The Dock's deck and the top spot's, when Pinned apps stand in the top row, wear one look. */
+    final Slot<AppIconLook> appIconLook = slot((view, look) -> view.setAppIconLook(look.scale, look.gapDp));
     final Slot<ControlBarView.PaneIcons> paneIcons = slot(ControlBarView::setPaneIcons);
     final Slot<ControlBarRows> rows = slot(ControlBarView::setRows);
     final Slot<DockNotes> notes = slot(ControlBarView::setDockNotes);
