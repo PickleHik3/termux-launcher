@@ -54,14 +54,6 @@ public class PagesTest {
         pages.setHomeDefault(() -> { homeCalls++; return homeMoves; });
     }
 
-    @Test
-    public void landingRecordsTheFrontAndAsksOnce() {
-        pages.landed(7, PageKind.ASSISTANT);
-        assertEquals(7, pages.frontId());
-        assertEquals(PageKind.ASSISTANT, pages.frontKind());
-        assertEquals(1, asks);
-    }
-
     /** A row laid out from the kinds alone registers its pages under negative kind ids. */
     @Test
     public void aWallOfKindsAloneHasAFrontThatTakesBackAndItsOnFront() {

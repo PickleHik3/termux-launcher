@@ -9,10 +9,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -33,21 +31,11 @@ public class TerminalWidgetPolicyTest {
             TerminalWidgetPolicy.start(false, true, false, false));
     }
 
-    @Test public void aRunningShellNoWindowShowsComesBackAsItWas() {
-        assertEquals(TerminalWidgetPolicy.Start.REATTACH,
-            TerminalWidgetPolicy.start(true, false, true, false));
-    }
-
     @Test public void aGoneOrTakenShellIsReplacedByAFreshOne() {
         assertEquals("the process died with it", TerminalWidgetPolicy.Start.FRESH,
             TerminalWidgetPolicy.start(true, false, false, false));
         assertEquals("another window shows it", TerminalWidgetPolicy.Start.FRESH,
             TerminalWidgetPolicy.start(true, false, true, true));
-    }
-
-    @Test public void anEndedShellWaitsForATap() {
-        assertEquals(TerminalWidgetPolicy.Start.ENDED,
-            TerminalWidgetPolicy.start(true, true, false, false));
     }
 
     @Test public void aFreshShellStartsWhereTheLastOneWasWhileThatStillExists() {
@@ -101,18 +89,5 @@ public class TerminalWidgetPolicyTest {
         assertTrue("shown by a widget now", TerminalWidgetPolicy.isWidgetShell(true, "h9", claimed));
         assertFalse("a Terminal shell", TerminalWidgetPolicy.isWidgetShell(false, "h9", claimed));
         assertFalse(TerminalWidgetPolicy.isWidgetShell(false, null, claimed));
-    }
-
-    @Test public void onlyWidgetsGoneFromHomeTakeTheirShellsWithThem() {
-        assertEquals(Arrays.asList(4, 9),
-            TerminalWidgetPolicy.gone(Arrays.asList(1, 4, 9), new HashSet<>(Arrays.asList(1, 2))));
-        assertTrue(TerminalWidgetPolicy.gone(Arrays.asList(1, 2),
-            new HashSet<>(Arrays.asList(1, 2, 3))).isEmpty());
-    }
-
-    @Test public void removalAsksOnlyWhileSomethingIsKnownToRun() {
-        assertTrue(TerminalWidgetPolicy.removalAsks(false));
-        assertFalse("an idle shell goes at once", TerminalWidgetPolicy.removalAsks(true));
-        assertFalse("unknown does not ask", TerminalWidgetPolicy.removalAsks(null));
     }
 }

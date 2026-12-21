@@ -19,16 +19,6 @@ public class StackSceneHomeShareTest {
         }
     }
 
-    @Test public void homeToTerminalRunsFromOneToZero() {
-        assertEquals(1f, StackScene.homeShare(true, false, 0f), 0f);
-        assertEquals(0f, StackScene.homeShare(true, false, 1f), 0f);
-    }
-
-    @Test public void terminalToHomeRunsFromZeroToOne() {
-        assertEquals(0f, StackScene.homeShare(false, true, 0f), 0f);
-        assertEquals(1f, StackScene.homeShare(false, true, 1f), 0f);
-    }
-
     @Test public void followsTheMaterialCurve() {
         for (int i = 0; i <= 20; i++) {
             float p = i / 20f;

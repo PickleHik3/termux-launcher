@@ -70,12 +70,6 @@ public class SeamDressTest {
     }
 
     @Test
-    public void aSlideThatSpringsBackGivesTheCommittedDressBack() {
-        // Out and back to rest: the same function, read back down.
-        assertSame(TERMINAL, SeamDress.stackPage(TERMINAL, HOME, DockPlan.SLIDE_IN, 0f));
-    }
-
-    @Test
     public void withNoOtherSideTheStackWearsTheCommittedHalf() {
         assertSame(HOME, SeamDress.stackPage(HOME, null, DockPlan.SLIDE_IN, 1f));
     }

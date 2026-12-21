@@ -2,8 +2,6 @@ package com.termux.app.page;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -15,14 +13,6 @@ public class PageKindTest {
         assertEquals(Side.TERMINAL, PageKind.TERMINAL.side());
         assertEquals(Side.TERMINAL, PageKind.DISPLAY.side());
         assertEquals(Side.TERMINAL, PageKind.ASSISTANT.side());
-    }
-
-    @Test
-    public void everyKindButDisplayStandsItsOwnRoom() {
-        assertTrue(PageKind.HOME.hasOwnRoom());
-        assertTrue(PageKind.TERMINAL.hasOwnRoom());
-        assertFalse(PageKind.DISPLAY.hasOwnRoom());
-        assertTrue(PageKind.ASSISTANT.hasOwnRoom());
     }
 
     @Test

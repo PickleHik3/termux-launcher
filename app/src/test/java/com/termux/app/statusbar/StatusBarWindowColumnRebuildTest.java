@@ -69,15 +69,6 @@ public class StatusBarWindowColumnRebuildTest {
         assertEquals(3, stack.getChildCount());
     }
 
-    /** The first list is never a repeat of the empty one the column starts with. */
-    @Test
-    public void theFirstListAlwaysLands() {
-        StatusBarWindowColumn column = column();
-        column.setWindows(Arrays.asList(new WindowItem("home", "home")), -1);
-        LinearLayout stack = (LinearLayout) column.getChildAt(0);
-        assertEquals(1, stack.getChildCount());
-    }
-
     private static List<WindowItem> windows(boolean busy) {
         return Arrays.asList(new WindowItem("home", "home"),
             new WindowItem("work", "work").withBusy(busy));

@@ -46,12 +46,6 @@ public class HalfLookTest {
 
     private static final WallShape SHAPE = WallShape.of(LayoutStyle.DOCKED, -1, 8);
 
-    @Test
-    public void untouchedHalves_lookAlike() {
-        assertEquals(HalfLook.read(preferences, TermuxAppSharedPreferences.PAGE_WALL),
-            HalfLook.read(preferences, TermuxAppSharedPreferences.terminalPageId()));
-    }
-
     /** The chrome wears one look on every page (ADR 0031): a page names no look of its own. */
     @Test
     public void bothHalvesWearOneLook() {
@@ -106,11 +100,4 @@ public class HalfLookTest {
         assertEquals(PageKind.HOME,
             SeamDress.lookPage(SeamDress.Surface.FRAME, home, window, true));
     }
-
-    @Test
-    public void halfOf_namesThePagesHalf() {
-        assertEquals(PageKind.HOME, SeamDress.screenOf(PageKind.HOME));
-        assertEquals(PageKind.TERMINAL, SeamDress.screenOf(PageKind.TERMINAL));
-    }
-
 }

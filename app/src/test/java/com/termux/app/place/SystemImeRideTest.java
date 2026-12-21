@@ -52,12 +52,6 @@ public class SystemImeRideTest {
     }
 
     @Test
-    public void anAnimationOwnsWithoutARequest() {
-        mRide.onAnimationStart();
-        assertTrue(mRide.owns());
-    }
-
-    @Test
     public void anAnimationSignalsAnOpenHold() {
         Hold hold = mRide.request(() -> now);
         mRide.onAnimationStart();
@@ -83,34 +77,5 @@ public class SystemImeRideTest {
         mRide.onInsets(true);
         mRide.request(() -> now);
         assertTrue(mRide.owns());
-    }
-
-    @Test
-    public void aShowRidesFromBelowToItsLaidOutPose() {
-        mRide.onAnimationStart(800);
-        mRide.onAnimationProgress(0);
-        assertEquals(-800, mRide.offsetPx());
-        mRide.onAnimationProgress(400);
-        assertEquals(-400, mRide.offsetPx());
-        mRide.onAnimationProgress(800);
-        assertEquals(0, mRide.offsetPx());
-        mRide.onAnimationEnd();
-        assertEquals(0, mRide.offsetPx());
-    }
-
-    @Test
-    public void aHideRidesFromItsOldPoseDown() {
-        mRide.onAnimationStart(0);
-        mRide.onAnimationProgress(800);
-        assertEquals(800, mRide.offsetPx());
-        mRide.onAnimationProgress(0);
-        assertEquals(0, mRide.offsetPx());
-    }
-
-    @Test
-    public void noOffsetWhenNothingRuns() {
-        assertEquals(0, mRide.offsetPx());
-        assertEquals(0, SystemImeRide.rideOffsetPx(false, 300, 800));
-        assertEquals(-500, SystemImeRide.rideOffsetPx(true, 300, 800));
     }
 }

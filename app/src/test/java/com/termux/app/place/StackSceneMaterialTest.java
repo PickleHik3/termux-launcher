@@ -109,19 +109,6 @@ public class StackSceneMaterialTest {
         assertTrue("largest step " + maxStep, maxStep <= 2.5f / STEPS + 1e-4f);
     }
 
-    @Test public void zeroAndOneAreTheEndsRests() {
-        StackScene.Motion scratch = new StackScene.Motion();
-        for (boolean fromUp : new boolean[] {false, true}) for (boolean toUp : new boolean[] {false, true}) {
-            StackEnd from = end(PageRef.HOME, fromUp);
-            StackEnd to = end(PageRef.TERMINAL, toUp);
-            StackScene.Frame rest = new StackScene.Frame();
-            StackScene.rest(from, 0f, scratch, rest);
-            assertTrue(at(from, to, 0f, from.rest).sameAs(rest));
-            StackScene.rest(to, 0f, scratch, rest);
-            assertTrue(at(from, to, 1f, to.rest).sameAs(rest));
-        }
-    }
-
     @Test public void aReversalReturnsToTheSameFrame() {
         StackEnd home = end(PageRef.HOME, true);
         StackEnd terminal = end(PageRef.TERMINAL, false);

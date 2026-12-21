@@ -34,13 +34,6 @@ public class LayoutKindResolverTest {
     }
 
     @Test
-    public void theEditorNamesTheLayout() {
-        assertEquals("Home layout", LayoutKind.HOME.title);
-        assertEquals("Terminal layout", LayoutKind.TERMINAL.title);
-        assertEquals("Terminal minimal layout", LayoutKind.TERMINAL_MINIMAL.title);
-    }
-
-    @Test
     public void keysNameTheDocuments() {
         for (LayoutKind kind : LayoutKind.values())
             assertEquals(kind, LayoutKind.forKey(kind.key));

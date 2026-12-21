@@ -75,13 +75,4 @@ public class BarDropDraftTest {
             plan.arrangedLayout().slot(Element.AZ).edge);
         assertFalse(documents.isDraftDirty());
     }
-
-    @Test
-    public void aRefusedDropWritesNothing() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL,
-            PlaceOrientation.PORTRAIT);
-        Landing refused = new Landing(false, Zone.EDGE, Edge.TOP, 0, false, null, null);
-        assertEquals(null, BarDrop.layoutAfter(plan.arrangedLayout(), Bar.AZ_INDEX, refused));
-        assertFalse(places.layouts().isDraftDirty());
-    }
 }

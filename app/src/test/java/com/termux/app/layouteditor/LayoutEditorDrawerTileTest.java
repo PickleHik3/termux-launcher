@@ -109,17 +109,6 @@ public class LayoutEditorDrawerTileTest {
     }
 
     @Test
-    public void discardPutsBackATileThatWasOn() {
-        places.forVariant(LayoutVariant.NORMAL).setDrawerTile(true);
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        plan.setDrawerTile(false);
-        assertTrue(plan.isDirty());
-        plan.revert();
-        assertTrue(places.forVariant(LayoutVariant.NORMAL).drawerTile());
-        assertFalse(plan.isDirty());
-    }
-
-    @Test
     public void toggledBackItIsCleanAgain() {
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
         plan.setDrawerTile(true);

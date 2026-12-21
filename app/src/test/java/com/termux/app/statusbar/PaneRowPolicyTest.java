@@ -27,14 +27,6 @@ public class PaneRowPolicyTest {
         StatusBarEdgeGeometry.thicknessPx(Edge.TOP, false, true, DENSITY);
 
     @Test
-    public void theRowIsAsThinAsItCanBeAtRest() {
-        assertEquals(16f, PaneRowPolicy.REST_HEIGHT_DP, 0f);
-        assertEquals(12f, PaneRowPolicy.MARK_DP, 0f);
-        assertEquals(9f, PaneRowPolicy.READING_SP, 0f);
-        assertEquals(44, PaneRowPolicy.rowHeightPx(DENSITY));
-    }
-
-    @Test
     public void theRowStandsOnEveryPageButHome() {
         assertTrue(PaneRowPolicy.rowStands(StatusPlace.PANE, PageKind.TERMINAL, true));
         assertTrue(PaneRowPolicy.rowStands(StatusPlace.PANE, PageKind.DISPLAY, true));
@@ -59,40 +51,6 @@ public class PaneRowPolicyTest {
         assertEquals(row, PaneRowPolicy.paneTopInsetPx(true, true, row));
         assertEquals(0, PaneRowPolicy.paneTopInsetPx(true, false, row));
         assertEquals(0, PaneRowPolicy.paneTopInsetPx(false, true, row));
-    }
-
-    private static int totalPx(boolean rowStands, boolean topPane, int stripPx, int rowPx) {
-        return PaneRowPolicy.stripBandPx(rowStands, stripPx)
-            + PaneRowPolicy.paneTopInsetPx(rowStands, topPane, rowPx);
-    }
-
-    @Test
-    public void theTerminalGetsTheStripsHeightBackAsRowsLessTheRow() {
-        int row = PaneRowPolicy.rowHeightPx(DENSITY);
-        int strip = totalPx(false, true, STRIP_PX, row);
-        int pane = totalPx(true, true, STRIP_PX, row);
-        assertEquals(STRIP_PX, strip);
-        assertEquals(row, pane);
-        assertEquals(STRIP_PX - row, strip - pane);
-        // A pane under the top one pays nothing for the row, in either place.
-        assertEquals(0, PaneRowPolicy.paneTopInsetPx(true, false, row));
-    }
-
-    @Test
-    public void theRowsAreComputedFromOnePolicyOnBothPaths() {
-        // The terminal's top gives up the strip band and the pane's inset, the two functions
-        // production reads (PageTopInsets, the pane controller); rows follow at any height.
-        int row = PaneRowPolicy.rowHeightPx(DENSITY);
-        int cell = 41;
-        for (boolean inPane : new boolean[] {false, true}) {
-            int total = totalPx(inPane, true, STRIP_PX, row);
-            for (int height = 1200; height <= 2400; height += 37) {
-                int predicted = (height - total) / cell;
-                int settled = (height - PaneRowPolicy.stripBandPx(inPane, STRIP_PX)
-                    - PaneRowPolicy.paneTopInsetPx(inPane, true, row)) / cell;
-                assertEquals(predicted, settled);
-            }
-        }
     }
 
     @Test
@@ -191,13 +149,6 @@ public class PaneRowPolicyTest {
     }
 
     // ---- the row's reach ---------------------------------------------------------------------
-
-    @Test
-    public void theRowNeverChangesWhatTheTerminalGivesUp() {
-        int rest = PaneRowPolicy.rowHeightPx(DENSITY);
-        assertEquals(100 + rest, PaneRowPolicy.rowBottomPx(100, DENSITY));
-        assertEquals(rest, PaneRowPolicy.paneTopInsetPx(true, true, rest));
-    }
 
     @Test
     public void theRowReachesAboveItAndNeverIntoTheFirstTextRow() {

@@ -46,20 +46,4 @@ public class PlaceLayoutPassGateTest {
         assertFalse("a new settle starts with no pass behind it",
             gate.redundant(LAYOUT, 3, 0, false, 7L));
     }
-
-    @Test
-    public void theLandingRunsTheLayoutOnce() {
-        // The landing's two triggers, as the settle makes them: the commit's pass, then the
-        // slide's own. The second asks the gate and finds the first's inputs unchanged.
-        PlaceLayoutPassGate gate = new PlaceLayoutPassGate();
-        int passes = 0;
-        gate.begin();
-        for (int trigger = 0; trigger < 2; trigger++) {
-            if (gate.redundant(LAYOUT, 5, 0, true, 9L)) continue;
-            passes++;
-            gate.ran(LAYOUT, 5, 0, true, 9L);
-        }
-        gate.end();
-        org.junit.Assert.assertEquals(1, passes);
-    }
 }

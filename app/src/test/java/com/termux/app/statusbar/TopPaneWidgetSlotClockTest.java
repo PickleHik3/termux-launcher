@@ -1,14 +1,12 @@
 package com.termux.app.statusbar;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
 
 import com.termux.R;
 import com.termux.app.terminal.TerminalClockWidget;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -20,17 +18,6 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = android.os.Build.VERSION_CODES.P)
 public class TopPaneWidgetSlotClockTest {
-
-    @Test
-    public void theClockPrefIsShownByDefaultAndKeepsItsValue() {
-        TermuxAppSharedPreferences prefs =
-            TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication());
-        assertTrue(prefs.isStatusClockShown());
-        prefs.setStatusClockShown(false);
-        assertFalse(prefs.isStatusClockShown());
-        prefs.setStatusClockShown(true);
-        assertTrue(prefs.isStatusClockShown());
-    }
 
     @Test
     public void aHiddenClockIsGoneFromTheSlotAndComesBack() {

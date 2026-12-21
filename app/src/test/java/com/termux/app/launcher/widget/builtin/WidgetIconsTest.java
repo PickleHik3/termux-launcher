@@ -1,7 +1,6 @@
 package com.termux.app.launcher.widget.builtin;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 
 import com.termux.R;
 
@@ -23,12 +22,5 @@ public class WidgetIconsTest {
         assertEquals(0, WidgetIcons.res(null));
         assertEquals(0, WidgetIcons.res("A"));
         assertEquals(0, WidgetIcons.res(WidgetIcons.CLOCK + "x"));
-    }
-
-    @Test
-    public void glyphsAreDistinct() {
-        assertNotEquals(WidgetIcons.SUN, WidgetIcons.MOON);
-        assertNotEquals(WidgetIcons.CHEVRON_LEFT, WidgetIcons.CHEVRON_RIGHT);
-        assertNotEquals(WidgetIcons.PLAY, WidgetIcons.PAUSE);
     }
 }

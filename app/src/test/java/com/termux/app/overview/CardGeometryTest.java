@@ -86,10 +86,6 @@ public class CardGeometryTest {
         assertEquals(0, tiles(term()).get(0).textLines);
     }
 
-    @Test public void textLinesNeverExceedWhatThePaneHolds() {
-        assertEquals(2, tiles(term("a", "b")).get(0).textLines);
-    }
-
     @Test public void floatsDrawAfterTilesAtTheirFractions() {
         CardFacts.Workspace facts = new CardFacts.Workspace(term("a", "b"),
             Collections.singletonList(

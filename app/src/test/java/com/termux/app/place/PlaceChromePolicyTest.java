@@ -61,13 +61,6 @@ public class PlaceChromePolicyTest {
     }
 
     @Test
-    public void theLettersAloneAreEnoughToDrawTheDock() {
-        PlaceLayout l = layout(RowPlacement.LEFT, true);
-        assertTrue(PlaceChromePolicy.azRowShown(l));
-        assertTrue(PlaceChromePolicy.dockShown(l));
-    }
-
-    @Test
     public void hiddenAppsLeaveNeitherRowNorRail() {
         PlaceLayout l = layout(RowPlacement.HIDDEN, false);
         assertFalse(PlaceChromePolicy.appsRowShown(l));

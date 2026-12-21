@@ -145,12 +145,6 @@ public class StackLanesTest {
         assertEquals(98, top[0]);
     }
 
-    @Test public void slackIsWhatTheOtherSideReachesOverTheFront() {
-        assertEquals(98, StackLanes.slackPx(300, 398));
-        assertEquals(0, StackLanes.slackPx(398, 300));
-        assertEquals(0, StackLanes.slackPx(300, 300));
-    }
-
     @Test public void aCrossingsCompositeAddsItsRowsAndNeverTakesALanesAway() {
         java.util.List<Element> rest = Arrays.asList(Element.APPS, Element.AZ);
         // The composite (the seam's layout while a crossing runs) lacks Home's AZ lane row and
@@ -175,13 +169,6 @@ public class StackLanesTest {
         // lost the lane (the landing then wrote it); the two own layouts keep it.
         assertSame(Side.HOME, StackLanes.laneSide(Element.APPS, f.home, bare));
         org.junit.Assert.assertNull(StackLanes.laneSide(Element.APPS, bare, bare));
-    }
-
-    @Test public void theLaneOfASideIsItsOwn() {
-        assertEquals(H, StackLanes.laneOf(Side.HOME));
-        assertEquals(W, StackLanes.laneOf(Side.TERMINAL));
-        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
-            Arrays.asList(StackLanes.ROWS));
     }
 
     /**

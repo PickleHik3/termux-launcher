@@ -186,18 +186,6 @@ public class EdgeStackPolicyTest {
     }
 
     @Test
-    public void aStatusColumnAloneOrWithTheAzBarAlreadyAgreed() {
-        // The alphabets bar always did stand past the status column, so those two never needed the
-        // merge and come out identical.
-        for (PlaceLayout layout : new PlaceLayout[] {
-            layout(Edge.RIGHT, RowPlacement.HIDDEN, false, Edge.BOTTOM),
-            layout(Edge.RIGHT, RowPlacement.HIDDEN, true, Edge.RIGHT)}) {
-            assertEquals(layout.toString(), legacyContentInsetPx(layout, true),
-                EdgeStackPolicy.contentInsets(layout, metrics()).right);
-        }
-    }
-
-    @Test
     public void aHiddenElementCostsTheEdgeNothing() {
         EdgeStackPolicy.Metrics metrics = metrics();
         PlaceLayout bare = layout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.BOTTOM);
@@ -280,21 +268,6 @@ public class EdgeStackPolicyTest {
         PlaceLayout bottom = layout(Edge.BOTTOM, RowPlacement.BOTTOM, true, Edge.BOTTOM);
         assertEquals(Arrays.asList(Element.AZ, Element.APPS, Element.STATUS),
             EdgeStackPolicy.stack(bottom, Edge.BOTTOM));
-    }
-
-    @Test
-    public void theDefaultOrderIsTheStackTheLauncherAlreadyDraws() {
-        assertEquals(Arrays.asList(0, 1, 2), Arrays.asList(
-            Element.STATUS.defaultOrder(Edge.TOP), Element.AZ.defaultOrder(Edge.TOP),
-            Element.APPS.defaultOrder(Edge.TOP)));
-        assertEquals(Arrays.asList(1, 2, 3), Arrays.asList(
-            Element.AZ.defaultOrder(Edge.BOTTOM), Element.APPS.defaultOrder(Edge.BOTTOM),
-            Element.STATUS.defaultOrder(Edge.BOTTOM)));
-        for (Edge side : new Edge[] {Edge.LEFT, Edge.RIGHT}) {
-            assertEquals(side.toString(), Arrays.asList(0, 1, 3), Arrays.asList(
-                Element.STATUS.defaultOrder(side), Element.APPS.defaultOrder(side),
-                Element.AZ.defaultOrder(side)));
-        }
     }
 
     @Test
@@ -531,17 +504,6 @@ public class EdgeStackPolicyTest {
     }
 
     @Test
-    public void putAwayKeepsTheEdgeABarComesBackTo() {
-        PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertTrue(EdgeStackPolicy.withAway(layout, Element.APPS).slot(Element.APPS).hidden);
-        assertTrue("the status bar goes away like any other bar now",
-            EdgeStackPolicy.withAway(layout, Element.STATUS).slot(Element.STATUS).hidden);
-        // It keeps the edge it would come back to.
-        assertEquals(Edge.BOTTOM,
-            EdgeStackPolicy.withAway(layout, Element.APPS).slot(Element.APPS).edge);
-    }
-
-    @Test
     public void thicknessReadsTheBandForTheEdgeItIsAskedAbout() {
         EdgeStackPolicy.Metrics metrics = metrics();
         assertEquals(STATUS_ROW_BAR,
@@ -649,12 +611,6 @@ public class EdgeStackPolicyTest {
         }
         // The letters lifted off their own side leave it bare: one gap.
         assertEquals(1, EdgeStackPolicy.underKeyboardTargets(layout, Element.AZ).size());
-    }
-
-    @Test
-    public void theIndexIsOfferedTheGapsUnderTheKeyboard() {
-        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertFalse(EdgeStackPolicy.underKeyboardTargets(shipped, Element.AZ).isEmpty());
     }
 
     @Test

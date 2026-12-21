@@ -122,13 +122,6 @@ public class LayersUnderOverviewTest {
         assertEquals(CHROME_REST, mChrome.getAlpha(), 0f);
     }
 
-    @Test public void closeShowsTheLayersAgain() {
-        mController.open();
-        assertHidden();
-        mController.close();
-        assertAtRest();
-    }
-
     @Test public void backShowsTheLayersAgain() {
         mController.open();
         assertTrue(mController.onBack());

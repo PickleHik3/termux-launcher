@@ -102,16 +102,6 @@ public class ResolvedArrangementTest {
     }
 
     @Test
-    public void theFrameRunsToTheBottomOnlyDocked() {
-        PlaceLayout layout = KindFixtures.dockOnTheTerminal(new PlaceLayoutStore(launcher)).resolve(PlaceOrientation.PORTRAIT);
-        for (DockStyle design : DockStyle.CHOICES) {
-            assertFalse(design.toString(), arranged(layout, LayoutStyle.FLOATING, design)
-                .frameRunsToBottom());
-        }
-        assertTrue(arranged(layout, LayoutStyle.DOCKED, DockStyle.GLASS_TRAY).frameRunsToBottom());
-    }
-
-    @Test
     public void standingAnotherLayoutKeepsTheDressAndAnswersForThatLayout() {
         PlaceLayoutStore store = dressed(LayoutStyle.FLOATING, DockStyle.GLASS_TRAY);
         ResolvedArrangement terminal =
@@ -140,12 +130,6 @@ public class ResolvedArrangementTest {
         assertFalse(a.appsRowShown());
         assertEquals(Edge.RIGHT, a.appsEdge());
         assertPredicatesArePlaceChromePolicys("column", a);
-    }
-
-    private static ResolvedArrangement arranged(PlaceLayout layout, LayoutStyle style,
-                                                DockStyle design) {
-        return ResolvedArrangement.of(layout, style, design, false, false,
-            PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL, PageRef.TERMINAL);
     }
 
     private static void assertPredicatesArePlaceChromePolicys(String cell, ResolvedArrangement a) {

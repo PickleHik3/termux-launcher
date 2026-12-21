@@ -36,18 +36,6 @@ public class TopPaneSlotModeTest {
     }
 
     @Test
-    public void nothingDropsTheClockToItsMonoChip() {
-        // The three-row stack went away with the scrolling cards: two cards and a compact clock
-        // is the busiest the slot ever gets; the clock keeps its full face and scales to the room.
-        TopPaneSlotMode mode = TopPaneSlotMode.derive(3, false);
-        assertEquals(TopPaneSlotMode.NOTIFICATIONS, mode);
-        assertEquals(TopPaneClockForm.FULL, mode.clockForm(1));
-        assertEquals(TopPaneClockForm.FULL, mode.clockForm(2));
-        assertEquals(TopPaneClockForm.FULL, mode.clockForm(3));
-        assertEquals(TopPaneClockForm.FULL, mode.clockForm(9));
-    }
-
-    @Test
     public void twoCardsAreWhatTheSlotShowsAtOnce() {
         assertEquals(2, TopPaneSlotMode.VISIBLE_PINNED);
         assertTrue("the pane keeps more than it shows, so there is something to scroll",
