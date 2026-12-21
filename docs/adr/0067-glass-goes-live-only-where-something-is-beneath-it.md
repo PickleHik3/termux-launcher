@@ -52,10 +52,12 @@ We decided:
    is looked at again: the moment other glass comes where its blur reads (a window dragged,
    opening, closing or growing towards it), it goes live, just after that frame. Without this the
    window joined the Dock's blur only 400 ms after the gesture ended. The move back to the stored
-   frame stays the look at rest, and nothing changes while the wall moves. The look costs nothing at
-   rest (no frames are drawn) and allocates nothing; it runs only while some surface is stored for
-   want of anything beneath it. A widget's card is never promoted: nothing but the ground is ever
-   beneath it (decision 6).
+   frame stays the look at rest, and nothing changes while the wall or the ground moves. The look
+   runs on the frames the window draws anyway (a still screen draws none; a terminal's output or
+   the clock's tick does), allocates nothing, and runs only while some surface is stored for want
+   of anything beneath it; glass in a layer above the surface is passed over before the costlier
+   Z walk. A widget's card is never promoted: nothing but the ground is ever beneath it
+   (decision 6).
 
 The stored route glides with a slide as the live one does (`FrameGlide`, 2026-12-20), so a Home
 swipe looks the same on either route.

@@ -29,7 +29,8 @@ import java.util.Set;
 /**
  * With Live blur on over a still wallpaper, glass that follows what is beneath it draws the stored
  * frame (the parity route, no Live slot) while only the wallpaper is there, and goes live as soon
- * as other glass stands where its blur reads or a scene plays; looked at only at rest.
+ * as other glass stands where its blur reads or a scene plays: coming in is seen at the next frame,
+ * leaving at rest.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, qualifiers = "w800dp-h800dp-mdpi")

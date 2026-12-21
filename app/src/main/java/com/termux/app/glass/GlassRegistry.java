@@ -243,6 +243,11 @@ public final class GlassRegistry {
         return mLiveOn;
     }
 
+    /** Whether the ground beneath the glass stands still ({@link #setGroundStill}). */
+    public boolean groundStill() {
+        return mGroundStill;
+    }
+
     /**
      * Whether the ground beneath the glass stands still (no scene or video plays on it): only then
      * can a surface that follows what is beneath it take the parity route. A policy event.

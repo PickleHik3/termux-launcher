@@ -548,7 +548,7 @@ public final class GlassService {
             if (!routing.followsBeneath) continue;
             View surface = mRegistry.entryAt(i).view;
             if (!surface.isShown() || !surface.isLaidOut()) continue;
-            if (!glassBeneath(surface, routing.marginPx, core)) clear.add(mRegistry.entryAt(i).element);
+            if (!glassBeneath(surface, routing.marginPx, core, null)) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
         afterGrants();
@@ -560,8 +560,8 @@ public final class GlassService {
      * Before each frame the window draws: whether other glass has come where the blur of a surface
      * on the stored frame reads (a window dragged, opening or growing towards it). If so, that
      * surface goes live just after this frame ({@link #promoteEntering}) instead of once the window
-     * rests. Nothing at rest (no frames), nothing allocated, and only while some surface is on the
-     * stored frame for want of anything beneath it.
+     * rests. Only on frames the window draws, nothing allocated, and only while some surface is on the
+     * stored frame for want of anything beneath it, Live is on and the ground still.
      *
      * @return true: the frame draws
      */
@@ -581,12 +581,13 @@ public final class GlassService {
      */
     private int entering() {
         LiveCore core = mCore;
-        if (core == null || !mRegistry.liveOn() || core.moving()) return -1;
+        // A moving ground keeps every route its own: nothing to promote.
+        if (core == null || !mRegistry.liveOn() || !mRegistry.groundStill() || core.moving()) return -1;
         for (int i = 0; i < mRegistry.size(); i++) {
             if (!mRegistry.clearBeneathAt(i)) continue;
-            View surface = mRegistry.entryAt(i).view;
-            if (!surface.isShown() || !surface.isLaidOut()) continue;
-            if (glassBeneath(surface, mRegistry.routingAt(i).marginPx, core)) return i;
+            GlassEntry entry = mRegistry.entryAt(i);
+            if (!entry.view.isShown() || !entry.view.isLaidOut()) continue;
+            if (glassBeneath(entry.view, mRegistry.routingAt(i).marginPx, core, entry.layer)) return i;
         }
         return -1;
     }
@@ -604,7 +605,7 @@ public final class GlassService {
             if (!mRegistry.clearBeneathAt(i)) continue;
             View surface = mRegistry.entryAt(i).view;
             boolean entered = surface.isShown() && surface.isLaidOut()
-                && glassBeneath(surface, mRegistry.routingAt(i).marginPx, core);
+                && glassBeneath(surface, mRegistry.routingAt(i).marginPx, core, mRegistry.entryAt(i).layer);
             if (!entered) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
@@ -617,8 +618,11 @@ public final class GlassService {
     /**
      * Whether a shown, laid-out glass surface other than {@code surface} stands where its blur
      * reads ({@code marginPx} past its edges) and is drawn beneath it ({@link LiveCore#recordsBeneath}).
+     * Given {@code layer}, the surface's own, glass in a layer above it is passed over before the
+     * Z walk: drawn over it, never beneath (the drawer or the palette over the Dock, every frame).
      */
-    private boolean glassBeneath(@NonNull View surface, int marginPx, @NonNull LiveCore core) {
+    private boolean glassBeneath(@NonNull View surface, int marginPx, @NonNull LiveCore core,
+                                 @Nullable WindowLayer layer) {
         surface.getLocationInWindow(mWhere);
         int left = mWhere[0];
         int top = mWhere[1];
@@ -627,6 +631,7 @@ public final class GlassService {
         for (int j = 0; j < mRegistry.size(); j++) {
             View other = mRegistry.entryAt(j).view;
             if (other == surface || !other.isShown() || !other.isLaidOut()) continue;
+            if (layer != null && mRegistry.entryAt(j).layer.ordinal() > layer.ordinal()) continue;
             if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
             other.getLocationInWindow(mBeneathAt);
             View window = surface.getRootView();
