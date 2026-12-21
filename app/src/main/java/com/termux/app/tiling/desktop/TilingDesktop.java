@@ -5106,7 +5106,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                         }
                     }
                     if (shell == null) shell = mHost.createShell(pane.workingDirectory());
-                    if (shell == null) continue;
+                    if (shell == null) {
+                        frame.setNotReady(mFailedSetup.get());
+                        continue;
+                    }
                     mShells.put(id, shell.mHandle);
                     changed = true;
                 }

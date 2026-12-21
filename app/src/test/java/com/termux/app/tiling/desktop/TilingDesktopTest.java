@@ -6544,7 +6544,9 @@ public class TilingDesktopTest {
         boolean setupFailed;
         int explained;
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
+        boolean refuseShells;
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
+            if (refuseShells) return null;
             TerminalSession shell = newShell();
             created.add(shell);
             cwds.add(cwd);
@@ -7661,6 +7663,19 @@ public class TilingDesktopTest {
         idle();
         assertNull(notReady(desktop.view()));
         assertEquals(1, host.created.size());
+    }
+
+    /** A shell the host refuses (a failsafe one is up, the setup still failed) leaves the notice, no blank pane. */
+    @Test
+    public void aRefusedShellLeavesTheNoticeInItsPane() {
+        host.setupFailed = true;
+        host.refuseShells = true;
+        TilingDesktop desktop = start();
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        desktop.showTerminal();
+        idle();
+        assertNotNull(notReady(desktop.view()));
+        assertEquals(0, host.created.size());
     }
 
     @Nullable private static View notReady(@NonNull View view) {

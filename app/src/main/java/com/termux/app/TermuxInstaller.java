@@ -78,13 +78,6 @@ final class TermuxInstaller {
     private static final String BOOTSTRAP_SECOND_STAGE_OLD_PATH = "etc/termux/bootstrap/termux-bootstrap-second-stage.sh";
     private static final String BOOTSTRAP_SECOND_STAGE_NEW_PATH = "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh";
 
-    /**
-     * Performs bootstrap setup if necessary.
-     */
-    static void setupBootstrapIfNeeded(final Activity activity, final Runnable whenDone) {
-        setupBootstrapIfNeeded(activity, whenDone, null);
-    }
-
     /** Whether the prefix holds a bootstrap: its login binary is in place. Reads one file's status. */
     static boolean isBootstrapInstalled() {
         return new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/login").isFile();
@@ -125,7 +118,7 @@ final class TermuxInstaller {
             bootstrapErrorMessage = activity.getString(R.string.bootstrap_error_not_primary_user_message, MarkdownUtils.getMarkdownCodeForString(TERMUX_PREFIX_DIR_PATH, false));
             Logger.logError(LOG_TAG, "isFilesDirectoryAccessible: " + isFilesDirectoryAccessible);
             Logger.logError(LOG_TAG, bootstrapErrorMessage);
-            fail(activity, BootstrapRecovery.Failure.unsupported(bootstrapErrorMessage), whenDone);
+            fail(activity, BootstrapRecovery.Failure.unsupported(bootstrapErrorMessage), whenDone, whenSettled);
             return false;
         }
         // Android assigns the SELinux domain from the highest target sdk version in the app's
@@ -136,7 +129,7 @@ final class TermuxInstaller {
         String restrictedDomain = getRestrictedSELinuxDomain();
         if (restrictedDomain != null) {
             Logger.logError(LOG_TAG, "isFilesDirectoryAccessible: " + isFilesDirectoryAccessible);
-            fail(activity, execRestricted(activity, restrictedDomain), whenDone);
+            fail(activity, execRestricted(activity, restrictedDomain), whenDone, whenSettled);
             return false;
         }
         if (!isFilesDirectoryAccessible) {
@@ -145,7 +138,7 @@ final class TermuxInstaller {
             if (PackageUtils.isAppInstalledOnExternalStorage(activity) && !TermuxConstants.TERMUX_FILES_DIR_PATH.equals(activity.getFilesDir().getAbsolutePath().replaceAll("^/data/user/0/", "/data/data/"))) {
                 bootstrapErrorMessage += "\n\n" + activity.getString(R.string.bootstrap_error_installed_on_portable_sd, MarkdownUtils.getMarkdownCodeForString(TERMUX_PREFIX_DIR_PATH, false));
             }
-            fail(activity, BootstrapRecovery.Failure.at(BootstrapRecovery.Step.PREPARE, bootstrapErrorMessage), whenDone);
+            fail(activity, BootstrapRecovery.Failure.at(BootstrapRecovery.Step.PREPARE, bootstrapErrorMessage), whenDone, whenSettled);
             return false;
         }
         // If prefix directory exists, even if its a symlink to a valid directory and symlink is not broken/dangling
@@ -199,10 +192,10 @@ final class TermuxInstaller {
         }
     }
 
-    /** Why the last install failed, until another is asked for ({@link #retry}). Main thread. */
+    /** Why the last install failed, until another is asked for ({@link #forgetFailure}). Main thread. */
     @Nullable private static BootstrapRecovery.Failure sFailure;
 
-    /** Whether the terminal's setup failed and waits for {@link #retry}. */
+    /** Whether the terminal's setup failed and waits to be asked again. */
     static boolean hasFailed() {
         return sFailure != null;
     }
@@ -224,14 +217,14 @@ final class TermuxInstaller {
 
     /** Keeps {@code failure}, reports it and explains it. Main thread. */
     private static void fail(@NonNull Activity activity, @NonNull BootstrapRecovery.Failure failure,
-                             @NonNull Runnable whenDone) {
+                             @NonNull Runnable whenDone, @Nullable Runnable whenSettled) {
         sFailure = failure;
         Logger.logErrorExtended(LOG_TAG, "Bootstrap Error:\n" + failure.text);
         sendBootstrapCrashReportNotification(activity, failure.text);
         try {
             explainFailure(activity, () -> {
                 forgetFailure();
-                setupBootstrapIfNeeded(activity, whenDone, null);
+                setupBootstrapIfNeeded(activity, whenDone, whenSettled);
             });
         } catch (WindowManager.BadTokenException e) {
             // The activity is gone; the failure is explained when a terminal is next asked for.
@@ -248,7 +241,7 @@ final class TermuxInstaller {
             for (Waiter waiter : told) waiter.whenDone.run();
         } else {
             Waiter last = told.get(told.size() - 1);
-            fail(last.activity, failure, last.whenDone);
+            fail(last.activity, failure, last.whenDone, last.whenSettled);
         }
         for (Waiter waiter : waited) {
             try {

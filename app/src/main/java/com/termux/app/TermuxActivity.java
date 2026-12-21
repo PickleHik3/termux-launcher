@@ -13490,7 +13490,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mBootstrapInstalling = true;
         } else {
             // A failed setup starts nothing, so a later return Home may look again.
-            if (TermuxInstaller.hasFailed()) mEmptySessionRecoveryInProgress = false;
+            if (TermuxInstaller.hasFailed()) {
+                mEmptySessionRecoveryInProgress = false;
+                if (asksForFailsafe(intent) && !mIsActivityRecreated) {
+                    mFailsafeRequest.note(true);
+                    openTrmxTerminal();
+                }
+            }
             onBootstrapSettled();
         }
     }
@@ -38863,8 +38869,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean shellsReady() {
+            // A failsafe shell needs no setup, so one asked for after a failed one starts at once.
             return mTermuxService != null
-                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
+                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty()
+                    || TermuxInstaller.hasFailed() && mFailsafeRequest.isAsked());
         }
 
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) {
