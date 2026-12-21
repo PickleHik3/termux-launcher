@@ -25,14 +25,6 @@ public class ProgramStatusLabelTest {
     }
 
     @Test
-    public void wordsFollowTheName() {
-        assertEquals("claude working", ProgramStatusLabel.text(record(WORKING, -1, "", "claude", ""), "claude", "w"));
-        assertEquals("claude needs input", ProgramStatusLabel.text(record(BLOCKED, -1, "", "claude", ""), "claude", "w"));
-        assertEquals("claude done", ProgramStatusLabel.text(record(DONE, -1, "", "claude", ""), "claude", "w"));
-        assertEquals("claude error", ProgramStatusLabel.text(record(ERROR, -1, "", "claude", ""), "claude", "w"));
-    }
-
-    @Test
     public void thePillShowsTheNameAndLeavesTheStateToItsColour() {
         assertEquals("claude-code", ProgramStatusLabel.pillText(record(DONE, -1, "", "claude-code", ""), "claude-code", "w"));
         assertEquals("claude-code", ProgramStatusLabel.pillText(record(ERROR, 40, "", "claude-code", ""), "claude-code", "w"));

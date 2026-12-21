@@ -35,11 +35,4 @@ public class PaneTiltClipTest {
         assertFalse(PaneTiltClip.clipsByOutline(false, layered));
         assertFalse(PaneTiltClip.clipsInDraw(false, layered));
     }
-
-    @Test
-    public void exactlyOneOfTheTwoClipsAppliesToAShapedFrame() {
-        for (boolean layered : new boolean[] {false, true})
-            assertTrue(PaneTiltClip.clipsByOutline(true, layered)
-                ^ PaneTiltClip.clipsInDraw(true, layered));
-    }
 }

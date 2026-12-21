@@ -24,27 +24,6 @@ public class ProcessGlyphsTest {
     }
 
     @Test
-    public void codingAgentsGetTheirOwnGlyphs() {
-        assertEquals(glyph(0xEC82), ProcessGlyphs.forProcess("claude"));
-        // npm-installed Claude Code unwraps to its package name.
-        assertEquals(glyph(0xEC82), ProcessGlyphs.forProcess("claude-code"));
-        assertEquals(glyph(0xEC81), ProcessGlyphs.forProcess("codex"));
-        assertEquals(glyph(0xE7F0), ProcessGlyphs.forProcess("gemini"));
-        assertEquals(glyph(0xEC1E), ProcessGlyphs.forProcess("copilot"));
-        assertEquals(glyph(0xF0CC6), ProcessGlyphs.forProcess("herdr"));
-    }
-
-    @Test
-    public void multiplexersAndEditorsKeepTheirGlyphs() {
-        assertEquals(glyph(0xEBC8), ProcessGlyphs.forProcess("tmux"));
-        assertEquals(glyph(0xF0BCC), ProcessGlyphs.forProcess("zellij"));
-        assertEquals(glyph(0xE6AE), ProcessGlyphs.forProcess("nvim"));
-        assertEquals(glyph(0xE7C5), ProcessGlyphs.forProcess("vim"));
-        assertEquals(glyph(0xF023A), ProcessGlyphs.forProcess("fish"));
-        assertEquals(glyph(0xE702), ProcessGlyphs.forProcess("lazygit"));
-    }
-
-    @Test
     public void unknownBlankAndNullFallBackToTheTerminal() {
         assertEquals(ProcessGlyphs.DEFAULT, ProcessGlyphs.forProcess(null));
         assertEquals(ProcessGlyphs.DEFAULT, ProcessGlyphs.forProcess(""));

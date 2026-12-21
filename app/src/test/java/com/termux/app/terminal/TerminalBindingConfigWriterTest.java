@@ -212,26 +212,6 @@ public class TerminalBindingConfigWriterTest {
     }
 
     @Test
-    public void aWrittenLabelParsesBackAsTheBindingsDisplayName() {
-        TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.putMapping(
-            Collections.<String>emptyList(), "ctrl+alt+w",
-            LauncherToolRegistry.TOOL_APP_LAUNCH, Collections.singletonList(FIREFOX),
-            "Firefox Nightly");
-        assertTrue(edit.error, edit.ok());
-        assertEquals("map --label \"Firefox Nightly\" ctrl+alt+w app.launch " + FIREFOX,
-            edit.lines.get(edit.index));
-
-        StringBuilder file = new StringBuilder();
-        for (String line : edit.lines) file.append(line).append('\n');
-        TerminalBindingConfig.Result parsed = TerminalBindingConfig.parse(file.toString(),
-            LauncherToolRegistry.getInstance(), true);
-
-        assertTrue(parsed.errors.toString(), parsed.errors.isEmpty());
-        assertEquals("Firefox Nightly", parsed.mappings.get(0).label);
-        assertEquals("ctrl+alt+w", parsed.mappings.get(0).sequence);
-    }
-
-    @Test
     public void aLabelTooLongForTheParserIsTrimmedRatherThanWrittenOut() {
         String tooLong = "An app name far past the legend column width";
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.putMapping(

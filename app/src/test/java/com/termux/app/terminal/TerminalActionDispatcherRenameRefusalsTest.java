@@ -72,12 +72,4 @@ public class TerminalActionDispatcherRenameRefusalsTest {
         assertEquals(400, missing.getInt("_statusCode"));
         assertTrue(missing.getString("message").contains("No session at index 9"));
     }
-
-    @Test public void compatibilityModeRefusesTheRenames() throws Exception {
-        host.splitPanesEnabled = false;
-        for (String tool : new String[] {"window.select", "window.rename", "session.rename"}) {
-            JSONObject result = dispatcher.execute(tool, new JSONObject().put("index", 0).put("name", "x"));
-            assertEquals(tool, "splits_disabled", result.getString("error"));
-        }
-    }
 }

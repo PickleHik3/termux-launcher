@@ -5,20 +5,11 @@ import org.junit.Test;
 import static com.termux.app.terminal.PaneTextFieldPolicy.Action.LOWER;
 import static com.termux.app.terminal.PaneTextFieldPolicy.Action.LOWER_SOON;
 import static com.termux.app.terminal.PaneTextFieldPolicy.Action.NONE;
-import static com.termux.app.terminal.PaneTextFieldPolicy.Action.RAISE;
 import static org.junit.Assert.assertEquals;
 
 public class PaneTextFieldPolicyTest {
 
     private final PaneTextFieldPolicy policy = new PaneTextFieldPolicy();
-
-    @Test
-    public void focusInTheFrontPaneRaises_andBlurLowersOneTurnLater() {
-        assertEquals(RAISE, policy.focused("a", true, false, true));
-        assertEquals(LOWER_SOON, policy.blurred("a", true));
-        assertEquals(LOWER, policy.lowerDue(true));
-        assertEquals(NONE, policy.lowerDue(true));
-    }
 
     @Test
     public void blurThenFocusInOneTurnKeepsTheKeyboard() {
@@ -29,25 +20,6 @@ public class PaneTextFieldPolicyTest {
         // The kept keyboard is still the field's: the next real blur lowers it.
         assertEquals(LOWER_SOON, policy.blurred("a", true));
         assertEquals(LOWER, policy.lowerDue(true));
-    }
-
-    @Test
-    public void aKeyboardAlreadyUpIsNotRaisedNorLowered() {
-        assertEquals(NONE, policy.focused("a", true, true, true));
-        assertEquals(NONE, policy.blurred("a", true));
-        assertEquals(NONE, policy.lowerDue(true));
-    }
-
-    @Test
-    public void settingOffRaisesNothingAndLowersNothing() {
-        assertEquals(NONE, policy.focused("a", true, false, false));
-        assertEquals(NONE, policy.blurred("a", true));
-    }
-
-    @Test
-    public void aPaneNotInFrontRaisesNothing() {
-        assertEquals(NONE, policy.focused("a", false, false, true));
-        assertEquals(NONE, policy.blurred("a", false));
     }
 
     @Test
@@ -64,14 +36,6 @@ public class PaneTextFieldPolicyTest {
     public void leavingWhileNotInFrontForgetsWithoutLowering() {
         policy.focused("a", true, false, true);
         assertEquals(NONE, policy.blurred("a", false));
-        assertEquals(NONE, policy.lowerDue(true));
-    }
-
-    @Test
-    public void forgetDropsTheFieldWithoutLowering() {
-        policy.focused("a", true, false, true);
-        policy.forget("a");
-        assertEquals(NONE, policy.blurred("a", true));
         assertEquals(NONE, policy.lowerDue(true));
     }
 

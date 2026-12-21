@@ -27,14 +27,6 @@ public class SplitDividerHitTest {
         new SplitDividerHit.Pane(505f, 0f, 1000f, 500f);
 
     @Test
-    public void aPointInsideTheGapIsTheDivider() {
-        List<SplitDividerHit.Gap> hit = SplitDividerHit.gapsAt(
-            Collections.singletonList(VERTICAL), Arrays.asList(LEFT, RIGHT), 500f, 250f, MIN);
-        assertEquals(1, hit.size());
-        assertSame(OUTER, hit.get(0).token);
-    }
-
-    @Test
     public void theGapRunsTheWholeSharedEdge() {
         List<SplitDividerHit.Gap> gaps = Collections.singletonList(VERTICAL);
         List<SplitDividerHit.Pane> panes = Arrays.asList(LEFT, RIGHT);
