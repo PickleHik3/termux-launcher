@@ -55,6 +55,13 @@ public class TaiCliScriptTest {
     }
 
     @Test
+    public void usageFromSpeakToLayeredMatchesResourceCopy() throws Exception {
+        String java = LauncherCtlApiServer.taiCliScript(PREFIX);
+        assertEquals(section(resourceScript(), "  tai speak [--voice", "  tai doctor"),
+            section(java, "  tai speak [--voice", "  tai doctor"));
+    }
+
+    @Test
     public void subjectCommandMatchesResourceCopyAndTakesModelAndAuto() throws Exception {
         String file = section(resourceScript(), "  subject)", "  doctor)");
         String java = section(LauncherCtlApiServer.taiCliScript(PREFIX), "  subject)", "  doctor)");
