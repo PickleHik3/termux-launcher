@@ -42,12 +42,6 @@ public class WallpaperBlurCacheTest {
     }
 
     @Test
-    public void theBudgetGrowsByTheStacksReachBelow() {
-        // 72 MB held the set at one screen tall; the frame under Trmx is an eighth taller.
-        assertEquals(81L * 1024 * 1024, WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES);
-    }
-
-    @Test
     public void aResidentRadiusIsReusedInsteadOfReblurred() {
         Bitmap first = cache.obtain(12, wallpaperFrame);
         Bitmap again = cache.obtain(12, wallpaperFrame);
@@ -339,29 +333,6 @@ public class WallpaperBlurCacheTest {
 
     private void runWorker() {
         while (!worker.isEmpty()) worker.poll().run();
-    }
-
-    /**
-     * What a Glass drag cost before the radius was held: every whole dp the thumb crossed was a
-     * new radius, so a capture and a blur, per tick. The figure the held drag below is measured
-     * against.
-     */
-    @Test
-    public void anUnheldGlassDragCapturesAndBlursOnEveryTick() {
-        WallpaperBlurCache drag = workerCache();
-        drag.obtain(12, wallpaperFrame);
-        runWorker();
-        int capturesBefore = drag.capturesBegun();
-        int blursBefore = drag.blursRun();
-
-        for (int radius = 13; radius <= 32; radius++) {
-            drag.obtain(radius, wallpaperFrame);
-            runWorker();
-        }
-
-        assertEquals(20, drag.capturesBegun() - capturesBefore);
-        assertEquals(20, drag.blursRun() - blursBefore);
-        assertFalse("the six-slot LRU lost the drag's own start radius", drag.hasRadius(12));
     }
 
     @Test

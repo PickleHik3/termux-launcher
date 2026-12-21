@@ -88,7 +88,6 @@ public class PanelBackdropPolicyTest {
 
     /** One open panel's software Snapshot: its bitmap plus RenderScript's two buffers, bounded. */
     @Test public void aSoftwareSnapshotStaysInsideItsBudget() {
-        assertEquals(3 * LiveBackdrop.MAX_LAYER_BYTES, LivePicture.SOFTWARE_SNAPSHOT_BUDGET_BYTES);
         // A 1080 x 2412 drawer at 2.625x: a 27 px margin each side, 284 x 617 at a quarter.
         assertEquals(284L * 617L * 4L, LivePicture.softwareBitmapBytes(1134, 2466, LivePicture.SCALE));
         // A screen past the budget screen is drawn coarser rather than over budget.

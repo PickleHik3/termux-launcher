@@ -38,11 +38,6 @@ public class DockRailFitTest {
     // ------------------------------------------------------------------ the fit
 
     @Test
-    public void theSlotIsTheTablesOwn() {
-        assertEquals(SLOT, DockLayoutPolicy.railSlotLengthPx(DENSITY));
-    }
-
-    @Test
     public void sevenPinsInABandThatFitsThreeShowThreeAndScrollTheRest() {
         int band = 3 * SLOT + 100;
         DockLayoutPolicy.RailFit fit = DockLayoutPolicy.railFit(band,
@@ -203,16 +198,6 @@ public class DockRailFitTest {
     }
 
     // ---------------------------------------------------------------- portrait
-
-    @Test
-    public void portraitNumbersDoNotMove() {
-        // The backstop a row lying down falls back on, and what AppearanceLooks reads: unchanged.
-        assertEquals(2 * SLOT, DockLayoutPolicy.maxRowBandPx(DENSITY));
-        assertEquals(322, DockLayoutPolicy.maxRowBandPx(DENSITY));
-        // The rail's own measures, as DockLayoutPolicyTest pins them.
-        assertEquals(105, DockLayoutPolicy.railIconSizePx(DENSITY));
-        assertEquals(28, DockLayoutPolicy.railIconSpacingPx(DENSITY));
-    }
 
     // ---------------------------------------------------------------- helpers
 

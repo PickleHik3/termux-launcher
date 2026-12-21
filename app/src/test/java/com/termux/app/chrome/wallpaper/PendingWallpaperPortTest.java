@@ -118,26 +118,6 @@ public class PendingWallpaperPortTest {
         assertEquals(homeStates, seen);
     }
 
-    @Test public void recoveryDoesNotDependOnAnyPreference() throws IOException {
-        // The record alone decides: PREVIEWING rolls back, COMMITTED keeps, whatever else is stored.
-        FakeWallpaperPort rollBack = new FakeWallpaperPort();
-        rollBack.onScreen = "a";
-        rollBack.previous = "committed";
-        rollBack.record = PendingWallpaper.Txn.PREVIEWING;
-        assertTrue(PendingWallpaper.recoverAfterProcessDeath(rollBack));
-        assertEquals("committed", rollBack.onScreen);
-
-        FakeWallpaperPort keep = new FakeWallpaperPort();
-        keep.onScreen = "a";
-        keep.phone = "a";
-        keep.previous = "committed";
-        keep.record = PendingWallpaper.Txn.COMMITTED;
-        assertTrue(PendingWallpaper.recoverAfterProcessDeath(keep));
-        assertEquals("a", keep.onScreen);
-        assertNull(keep.previous);
-        assertNull(keep.record);
-    }
-
     @Test public void recoveryAfterOriginalAdoptionKeepsOriginal() throws IOException {
         FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);

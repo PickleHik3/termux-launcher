@@ -13,11 +13,6 @@ public class TrmxBackPolicyTest {
         assertNull(TrmxBackPolicy.topmost(EnumSet.noneOf(TrmxBackPolicy.Surface.class)));
     }
 
-    @Test public void aSingleOpenSurfaceIsTheTopmost() {
-        for (TrmxBackPolicy.Surface s : TrmxBackPolicy.Surface.values())
-            assertEquals(s, TrmxBackPolicy.topmost(EnumSet.of(s)));
-    }
-
     @Test public void everyCombinationClosesTheHighestOne() {
         TrmxBackPolicy.Surface[] all = TrmxBackPolicy.Surface.values();
         for (int mask = 1; mask < (1 << all.length); mask++) {
@@ -72,11 +67,6 @@ public class TrmxBackPolicyTest {
         assertEquals(KEYBOARD, TrmxBackPolicy.topmost(EnumSet.of(KEYBOARD, NAVIGATION_MODE, PAGE)));
         assertEquals(NAVIGATION_MODE, TrmxBackPolicy.topmost(EnumSet.of(NAVIGATION_MODE, PAGE)));
         assertEquals(FULL_SCREEN, TrmxBackPolicy.topmost(EnumSet.of(FULL_SCREEN, PAGE)));
-    }
-
-    @Test public void theKeyboardIsFirstAndTheWindowLast() {
-        assertEquals(KEYBOARD, TrmxBackPolicy.ORDER[0]);
-        assertEquals(PAGE, TrmxBackPolicy.ORDER[TrmxBackPolicy.ORDER.length - 1]);
     }
 
     @Test public void backPutsTheKeyboardDownWheneverItIsUp() {

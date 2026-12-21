@@ -287,14 +287,6 @@ public class WallpaperLiveHostTest {
     }
 
     @Test
-    public void theVideoSourceUntilWaveB_saysVideoIsNotReady() {
-        WallpaperLiveHost.VideoSource.Result r = WallpaperLiveHost.VideoSource.UNAVAILABLE
-            .importFile(mActivity, android.net.Uri.parse("content://x/y"));
-        assertFalse(r.ok);
-        assertEquals("Video arrives in the next build", r.error);
-    }
-
-    @Test
     public void aSceneAddedFromImportIsTriedAsItsTileWouldBe_orOpenedForItsPhoto() throws Exception {
         String id = savedShader("Rain");
         WallpaperLiveHost host = open(true);

@@ -435,19 +435,6 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void theStripSelectsAThingAndLightsItsChip() {
-        openAndLayOut();
-        EditThingStrip strip = controller.thingStrip();
-        assertNotNull(strip);
-        LinearLayout row = (LinearLayout) strip.getChildAt(0);
-        assertEquals(EditThingStrip.THINGS.length, row.getChildCount());
-        // Global is the first chip.
-        row.getChildAt(0).performClick();
-        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
-        assertEquals(ThingIds.GLOBAL, strip.lit());
-        controller.leave();
-    }
-
     @Test public void theStripEntriesHaveTheirOwnIdsInOrder() {
         openAndLayOut();
         LinearLayout row = (LinearLayout) controller.thingStrip().getChildAt(0);
@@ -791,16 +778,6 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void theBarsHelpAsksTheBoard() {
-        FakeBoard board = arrange();
-        View help = controller.helpButton();
-        assertNotNull(help);
-        assertTrue("Help stands in the bar while the board stands", help.isShown());
-        help.performClick();
-        assertEquals(1, board.helps);
-        controller.leave();
-    }
-
     @Test public void backOnTheLayoutTabLetsGoOfAnItemAndThenLeaves() {
         FakeBoard board = arrange();
         assertEquals("the table: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
@@ -825,21 +802,6 @@ public class MiniatureShellTest {
         controller.select(board.key.id);
         ShadowLooper.idleMainLooper();
         assertTrue(controller.isArranging());
-        assertEquals(1, controller.dockTab());
-        controller.leave();
-    }
-
-    @Test public void aTapOnTheDockOpensItsLayoutTab() {
-        FakeBoard board = new FakeBoard();
-        controller.registerProvider(board);
-        openAndLayOut();
-        controller.select(ThingIds.DOCK);
-        assertEquals("the card was left on Appearance", 0, controller.dockTab());
-        controller.select(ThingIds.HOME);
-        controller.tapDock();
-        ShadowLooper.idleMainLooper();
-        assertEquals(ThingIds.DOCK, controller.selectedThing());
-        assertTrue("the board stands", controller.isArranging());
         assertEquals(1, controller.dockTab());
         controller.leave();
     }

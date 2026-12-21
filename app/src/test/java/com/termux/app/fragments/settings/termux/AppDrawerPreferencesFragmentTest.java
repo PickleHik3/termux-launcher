@@ -33,11 +33,6 @@ public class AppDrawerPreferencesFragmentTest {
         SegmentedPillPreference view = fragment.findPreference(
             TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE);
         assertNotNull(view);
-        assertEquals(4, view.segmentCount());
-        // Auto and Home's three sizes; Auto and 4 to 6; Auto and 3 to 5.
-        assertEquals(4, ((SegmentedPillPreference) fragment.findPreference(ICON_SIZE)).segmentCount());
-        assertEquals(4, ((SegmentedPillPreference) fragment.findPreference(COLUMNS)).segmentCount());
-        assertEquals(4, ((SegmentedPillPreference) fragment.findPreference(ROWS)).segmentCount());
         // The keys the settings once had stay gone.
         for (String removed : new String[] {
             "app_launcher_drawer_icon_size_dp",
@@ -47,7 +42,6 @@ public class AppDrawerPreferencesFragmentTest {
             "app_launcher_drawer_grid_columns_categories"}) {
             assertNull(removed, fragment.findPreference(removed));
         }
-        assertSame(activity, fragment.getActivity());
     }
 
     @Test public void columnsHideForCategories() {

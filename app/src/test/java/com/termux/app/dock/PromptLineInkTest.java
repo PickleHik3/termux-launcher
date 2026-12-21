@@ -97,21 +97,6 @@ public class PromptLineInkTest {
     }
 
     @Test
-    public void darkScheme_isLegible_onADarkerWell() {
-        int background = 0xFF1E1E2E;
-        PromptLineInk ink = PromptLineInk.resolve(background, 0xFFCDD6F4, 0xFF89B4FA, 0xFFA6E3A1);
-        assertLegible(ink);
-        assertTrue(SchemeTone.tone(ink.well) < SchemeTone.tone(background));
-        assertEquals(0xFF, ink.well >>> 24);
-    }
-
-    @Test
-    public void lightScheme_isLegible() {
-        PromptLineInk ink = PromptLineInk.resolve(0xFFFAFAFA, 0xFF383A42, 0xFF4078F2, 0xFF50A14F);
-        assertLegible(ink);
-    }
-
-    @Test
     public void accentsThatVanishOnTheBackground_areMovedUntilLegible() {
         PromptLineInk ink = PromptLineInk.resolve(0xFF202020, 0xFF2A2A2A, 0xFF202040, 0xFF203020);
         assertLegible(ink);

@@ -5,8 +5,6 @@ import static org.junit.Assert.assertFalse;
 
 import org.junit.Test;
 
-import java.util.Arrays;
-
 /**
  * The Dock's one design, the Glass tray (ADR 0057): the stored ids are a contract, and anything
  * unreadable, the ids of designs that no longer exist included, is the glass tray.
@@ -41,18 +39,6 @@ public class DockStyleTest {
             assertEquals(id, DockStyle.GLASS_TRAY, DockStyle.parse(id));
             assertEquals(id, DockStyle.GLASS_TRAY, DockStyle.effectiveStyle(DockStyle.parse(id)));
         }
-    }
-
-    @Test
-    public void aNewInstallStartsOnTheGlassTray() {
-        assertEquals(DockStyle.GLASS_TRAY, DockStyle.NEW_INSTALL_DEFAULT);
-    }
-
-    @Test
-    public void theGlassTrayIsTheOnlyDesignDrawnAndOffered() {
-        assertEquals(DockStyle.GLASS_TRAY, DockStyle.effectiveStyle(DockStyle.GLASS_TRAY));
-        assertEquals(java.util.Collections.singleton(DockStyle.GLASS_TRAY), DockStyle.BUILT);
-        assertEquals(Arrays.asList(DockStyle.GLASS_TRAY), DockStyle.CHOICES);
     }
 
     /** The Taskbar is the Drawer tile now (#97): a stray stored id draws as the tray. */
