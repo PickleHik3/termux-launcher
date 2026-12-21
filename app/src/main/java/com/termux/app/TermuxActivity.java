@@ -6629,9 +6629,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     void showTerminalActionHint(@NonNull String toolName) {
         LauncherToolRegistry.ToolMetadata tool = LauncherToolRegistry.getInstance().getTool(toolName);
         if (tool == null || tool.titleRes == 0 || tool.selfEvident) return;
-        // These two said on or off themselves as they switched; their name would replace it.
-        if (LauncherToolRegistry.TOOL_KEYBOARD_TOGGLE_ENABLED.equals(toolName)
-            || LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE.equals(toolName)) return;
+        if (LauncherToolRegistry.saysItsState(toolName)) return;
         // A toggle's name says nothing about where it left things; the hint runs after the
         // action, so the state it reads is the one the tap produced.
         if (LauncherToolRegistry.TOOL_MOUSE_TOGGLE.equals(toolName)) {

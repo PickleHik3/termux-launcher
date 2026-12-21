@@ -672,7 +672,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Several actions change nothing visible on their own - a rename prompt on a pane already
         // named, a layout cycle between two similar layouts - and without the read-out the stroke
         // and a dead key look the same.
-        if (handled)
+        if (handled && !com.termux.launcherctl.LauncherToolRegistry.saysItsState(match.toolName))
             AppNotice.readout(mContext, mContext.getString(R.string.terminal_key_binding_ran,
                 TerminalKeyBindingResolver.displaySequence(match.stroke),
                 bindingDisplayName(match)));
