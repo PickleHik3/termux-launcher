@@ -5,9 +5,8 @@ import androidx.annotation.NonNull;
 import java.util.Collection;
 
 /**
- * When the drawer offers "Suggest categories", once ever: a default this phone has not taken yet
- * (the AI category on an existing install), or one category holding more than a fifth of the apps,
- * which is the sign the shipped categories do not fit how this person's apps group.
+ * When the drawer offers "Suggest categories", once ever: one category holding more than a fifth of
+ * the apps, the sign the shipped categories do not fit how this person's apps group.
  */
 public final class AppDrawerSuggestNudgePolicy {
 
@@ -20,9 +19,8 @@ public final class AppDrawerSuggestNudgePolicy {
      * @param counts the number of apps in each category a suggestion may change, Other included;
      *     not the Suggestions or Recently added views, and not the Linux groups
      */
-    static boolean shouldOffer(@NonNull Collection<Integer> counts, boolean defaultWaiting, boolean offeredBefore) {
+    static boolean shouldOffer(@NonNull Collection<Integer> counts, boolean offeredBefore) {
         if (offeredBefore) return false;
-        if (defaultWaiting) return true;
         int total = 0;
         int largest = 0;
         for (int count : counts) {

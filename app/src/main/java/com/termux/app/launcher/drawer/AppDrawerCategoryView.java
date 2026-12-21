@@ -436,6 +436,7 @@ public final class AppDrawerCategoryView extends ViewGroup
             abortToOverview();
         } else if (selectedBucket != null && expansion.detailBound()) {
             detailAdapter.submit(selectedBucket.entries());
+            bindDetailTitle(selectedBucket);
             bindDetailCount(selectedBucket);
             int anchorPosition = detailAdapter.positionOfStableId(firstAppId);
             detailLayout.scrollToPositionWithOffset(Math.max(0, anchorPosition), firstAppOffset);
@@ -448,6 +449,14 @@ public final class AppDrawerCategoryView extends ViewGroup
         applyEmptyState();
         overview.setVisibility(buckets.isEmpty() ? GONE : VISIBLE);
         requestLayout();
+    }
+
+    /** The open category's name: also rebound when it is renamed while open. */
+    private void bindDetailTitle(@NonNull AppDrawerCategoryBucket bucket) {
+        String label = bucket.category.label(getResources());
+        detailHeader.setText(label);
+        detailHeader.setContentDescription(getResources().getString(R.string.app_drawer_category_collapse, label));
+        collapseChevron.setContentDescription(detailHeader.getContentDescription());
     }
 
     @Override
@@ -464,11 +473,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         morph.setFrames(sourceFrame, destination, radius, radius);
         morph.setVisibility(VISIBLE);
         morph.setClickable(true); // consumes transition-body touches without parent interception.
-        detailHeader.setText(bucket.category.label(getResources()));
-        detailHeader.setContentDescription(getResources().getString(
-            R.string.app_drawer_category_collapse,
-            bucket.category.label(getResources())));
-        collapseChevron.setContentDescription(detailHeader.getContentDescription());
+        bindDetailTitle(bucket);
         bindDetailCount(bucket);
         detailHeader.setVisibility(VISIBLE);
         collapseChevron.setVisibility(VISIBLE);

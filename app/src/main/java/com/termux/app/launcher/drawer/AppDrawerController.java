@@ -424,6 +424,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         new com.termux.app.controlbar.KeyboardMoveChannel(0f);
     private final AppDrawerSearchController mSearch;
     private final AppDrawerCategoryNudgePolicy mCategoryNudge = new AppDrawerCategoryNudgePolicy();
+    /** Held here: the review store keeps only a weak reference to it. */
+    private final Runnable mReviewReady = this::offerCategoryReview;
     /** Read per open: the Android-keyboard search, through the content's own text field. */
     private boolean mTextFieldSearch;
     /** True from the host being asked to focus the field until it is asked to let it go. */
@@ -810,7 +812,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (open) {
             mHost.onDrawerOpenSettled(true, true);
             requestSearchKeyboardOnOpenIfEnabled();
-            LauncherCategoryReviewStore.setReadyListener(this::offerCategoryReview);
+            LauncherCategoryReviewStore.setReadyListener(mReviewReady);
             nudgeCategorizationIfPending();
         } else {
             LauncherCategoryReviewStore.setReadyListener(null);
@@ -1237,13 +1239,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         Context context = mHost.context();
         LauncherCategoryPendingApps.countWaitingAsync(context,
             LauncherAppDataProvider.getInstance(context).getAllApps(), waiting -> {
-                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED) {
-                    mCategoryNudge.reset();
-                    return;
-                }
+                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED) mCategoryNudge.reset();
                 if (!mOpen || !presentsCategories()) return;
-                if (!mCategoryNudge.onDrawerOpened(waiting)) {
-                    offerCategorySuggestions();
+                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED || !mCategoryNudge.onDrawerOpened(waiting)) {
+                    if (!offerAiCategory()) offerCategorySuggestions();
                     return;
                 }
                 AppNotice.shell(context,
@@ -1258,6 +1257,28 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * Once ever, when the categories do not fit this drawer's apps (one crowded category) or a new
      * default waits (AI on an existing install): "Get categories that fit your apps".
      */
+    /**
+     * An install from before the AI category, with apps that would go in it: "Add an AI category?
+     * N apps would move", once ever. The tap names them before anything moves.
+     *
+     * @return true when the notice was shown
+     */
+    private boolean offerAiCategory() {
+        AppDrawerContentView content = mContent;
+        if (content == null) return false;
+        java.util.List<com.termux.app.launcher.model.LauncherAppEntry> apps = content.appsForOfferedAi();
+        if (apps == null || apps.isEmpty()) return false;
+        content.markAiOffered();
+        Context context = mHost.context();
+        AppNotice.shell(context,
+            context.getResources().getQuantityString(R.plurals.app_drawer_category_ai_notice, apps.size(), apps.size()),
+            context.getString(R.string.app_drawer_category_ai_notice_hint), null, false, () -> {
+                AppDrawerContentView current = mContent;
+                if (current != null) current.confirmAiCategory(apps);
+            });
+        return true;
+    }
+
     private void offerCategorySuggestions() {
         AppDrawerContentView content = mContent;
         if (content == null || !content.wantsCategorySuggestions()) return;

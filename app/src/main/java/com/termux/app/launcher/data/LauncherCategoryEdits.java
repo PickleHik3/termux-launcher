@@ -59,7 +59,11 @@ public final class LauncherCategoryEdits {
     }
 
     public void rename(@NonNull String slug, @NonNull String title) {
-        list.write(list.current().renamed(slug, title));
+        // A built-in given back its shipped name is the built-in again, shipped words and all.
+        com.termux.app.launcher.drawer.AppDrawerCategory category = list.current().fromSlug(slug);
+        boolean shipped = category != null && category.isBuiltIn()
+            && category.labelRes != 0 && context.getString(category.labelRes).equalsIgnoreCase(title.trim());
+        list.write(list.current().renamed(slug, shipped ? null : title));
     }
 
     /**

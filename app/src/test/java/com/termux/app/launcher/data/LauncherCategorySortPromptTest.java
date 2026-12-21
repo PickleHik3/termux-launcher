@@ -309,4 +309,14 @@ public class LauncherCategorySortPromptTest {
             "[suggestions]\ncom.example.chat\n", known);
         assertTrue(result.isEmpty());
     }
+
+    @Test public void aRenamedBuiltInIsOfferedByItsNewNameNotItsShippedWords() {
+        AppDrawerCategoryList renamed = LIST.renamed("utilities", "Tinkering");
+
+        String prompt = LauncherCategorySortPrompt.pasteablePrompt(renamed,
+            java.util.Collections.singletonList(new LauncherCategorySortPrompt.AppEntry("com.termux", "Termux")));
+
+        assertTrue(prompt.contains("Tinkering"));
+        assertFalse(prompt.contains(LauncherCategorySortPrompt.description(LIST, AppDrawerCategory.UTILITIES)));
+    }
 }

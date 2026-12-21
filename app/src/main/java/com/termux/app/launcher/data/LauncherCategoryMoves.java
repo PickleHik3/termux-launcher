@@ -3,6 +3,8 @@ package com.termux.app.launcher.data;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.drawer.AppDrawerCategory;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -101,6 +103,9 @@ public final class LauncherCategoryMoves {
             if (now == null || answer.getValue() == null) continue;
             if (dragged.contains(packageName.toLowerCase(Locale.US))) continue;
             if (now.equals(answer.getValue())) continue;
+            // "Other" is where no rule placed an app, never a place to pin it: a file line would
+            // hold it there against every later rule and sort.
+            if (AppDrawerCategory.OTHER.slug.equals(answer.getValue())) continue;
             String label = labelByPackage.get(packageName);
             moves.add(new Move(packageName, label == null ? packageName : label, now, answer.getValue()));
         }

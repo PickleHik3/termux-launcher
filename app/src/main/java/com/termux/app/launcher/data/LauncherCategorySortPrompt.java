@@ -86,10 +86,14 @@ public final class LauncherCategorySortPrompt {
         return Collections.unmodifiableList(slugs);
     }
 
-    /** What a model reads about one category: the built-in's benchmarked words, or the user's. */
+    /**
+     * What a model reads about one category: the built-in's benchmarked words, or the user's. A
+     * built-in the person renamed is read by its new name, like one they made: the shipped words
+     * would keep filing it as what it was.
+     */
     @Nullable
     static String description(@NonNull AppDrawerCategoryList list, @NonNull AppDrawerCategory category) {
-        if (category.isBuiltIn()) {
+        if (category.isBuiltIn() && category.title == null) {
             if (category.equals(AppDrawerCategory.PRODUCTIVITY) && list.contains(AppDrawerCategory.AI))
                 return PRODUCTIVITY_BESIDE_AI;
             return DESCRIPTION_BY_SLUG.get(category.slug);

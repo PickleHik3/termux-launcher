@@ -64,4 +64,9 @@ public class LauncherCategoryMovesTest {
         assertEquals(review.moves, read.moves);
         assertNull(LauncherCategoryMoves.decode("{not json"));
     }
+
+    @Test public void anAnswerOfOtherIsNoMove() {
+        assertTrue(LauncherCategoryMoves.plan(map("com.example.tool", "utilities"),
+            map("com.example.tool", "other"), map(), Collections.emptySet()).isEmpty());
+    }
 }

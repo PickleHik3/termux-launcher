@@ -166,9 +166,10 @@ final class AppDrawerCategoryEditing {
                 }
                 host.reclassify();
                 if (resort.isEmpty()) return;
+                // With no model to ask, the drawer's own rules have already placed the apps.
                 CategorySortNow.propose(app, intent -> intent
                     .putExtra(LauncherCategorySortService.EXTRA_RESORT, resort.toArray(new String[0]))
-                    .putExtra(LauncherCategorySortService.EXTRA_DELETED, category.slug));
+                    .putExtra(LauncherCategorySortService.EXTRA_DELETED, category.slug), started -> {});
             });
         });
     }
@@ -210,6 +211,22 @@ final class AppDrawerCategoryEditing {
         if (dialog.getWindow() != null)
             dialog.getWindow().setSoftInputMode(
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+    }
+
+    /** Takes the AI category or turns it down for good; the apps that move are named first. */
+    void offerAi(@NonNull List<LauncherAppEntry> apps) {
+        List<String> names = new ArrayList<>();
+        for (LauncherAppEntry app : apps) names.add(String.valueOf(app.label));
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.app_drawer_category_ai_title)
+            .setMessage(context.getString(R.string.app_drawer_category_ai_body, String.join(", ", names)))
+            .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> {
+                list.write(list.current().adopting(AppDrawerCategory.AI.slug));
+                host.reclassify();
+            })
+            .setNegativeButton(R.string.app_drawer_category_ai_decline, (d, which) ->
+                list.write(list.current().declining(AppDrawerCategory.AI.slug)))
+            .show();
     }
 
     /** Shows the moves waiting for review, if any. */

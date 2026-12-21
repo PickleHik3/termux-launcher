@@ -113,6 +113,15 @@ public class AppDrawerCategoryDetailViewTest {
         return (view.getTop() + view.getBottom()) / 2;
     }
 
+    @Test public void aCategoryRenamedWhileOpenShowsItsNewName() {
+        AppDrawerCategoryView view = expanded(8, 640);
+
+        view.submitBuckets(java.util.Collections.singletonList(AppDrawerCategoryTileAdapterTest.bucket(
+            AppDrawerCategory.SOCIAL.titled("Chats"), 8)));
+
+        assertEquals("Chats", view.getDetailHeader().getText().toString());
+    }
+
     @Test public void singleAppCategoryCountsWithoutThePlural() {
         AppDrawerCategoryView view = expanded(1, 640);
         assertEquals("1 APP", view.getDetailCount().getText().toString());

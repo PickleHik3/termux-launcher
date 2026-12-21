@@ -197,7 +197,9 @@ public final class LauncherCategorySuggestions {
                             JSONObject part = into.optJSONObject(j);
                             String name = part == null ? into.optString(j, "").trim()
                                 : part.optString("name", "").trim();
-                            if (name.isEmpty() || addedNames.contains(name.toLowerCase(Locale.ROOT))) continue;
+                            // A part named like a category the phone has is a move, not a new category.
+                            if (name.isEmpty() || addedNames.contains(name.toLowerCase(Locale.ROOT))
+                                || list.resolveName(name) != null) continue;
                             parts.add(new Part(name, part == null ? null : text(part, "description")));
                         }
                     }

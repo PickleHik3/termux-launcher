@@ -26,7 +26,8 @@ public final class LauncherCategoryReviewStore {
 
     static final String PREFS_KEY_REVIEW_V1 = "app_launcher_category_review_v1";
 
-    @Nullable private static Runnable sReadyListener;
+    /** Weak: the drawer that listens holds its own listener, and a dead activity is not kept. */
+    @Nullable private static java.lang.ref.WeakReference<Runnable> sReadyListener;
 
     private final Context context;
     private final SharedPreferences preferences;
@@ -59,7 +60,8 @@ public final class LauncherCategoryReviewStore {
         }
         preferences.edit().putString(PREFS_KEY_REVIEW_V1, LauncherCategoryMoves.encode(review)).apply();
         new Handler(Looper.getMainLooper()).post(() -> {
-            Runnable listener = sReadyListener;
+            java.lang.ref.WeakReference<Runnable> held = sReadyListener;
+            Runnable listener = held == null ? null : held.get();
             if (listener != null) listener.run();
         });
     }
@@ -74,7 +76,12 @@ public final class LauncherCategoryReviewStore {
      */
     @WorkerThread
     public void apply(@NonNull List<Move> accepted) throws IOException {
-        apply(LauncherCategoryFile.defaultFile(), accepted);
+        // A category deleted since the moves were proposed takes no apps: its section would bring
+        // it back.
+        com.termux.app.launcher.drawer.AppDrawerCategoryList list = new LauncherCategoryListStore(context).current();
+        List<Move> standing = new java.util.ArrayList<>();
+        for (Move move : accepted) if (list.fromSlug(move.toSlug) != null) standing.add(move);
+        apply(LauncherCategoryFile.defaultFile(), standing);
         clear();
         LauncherAppDataProvider.getInstance(context).invalidate();
     }
@@ -92,6 +99,6 @@ public final class LauncherCategoryReviewStore {
 
     /** Who to tell, on the main thread, when moves arrive; null to stop. One listener at a time. */
     public static void setReadyListener(@Nullable Runnable listener) {
-        sReadyListener = listener;
+        sReadyListener = listener == null ? null : new java.lang.ref.WeakReference<>(listener);
     }
 }

@@ -157,13 +157,36 @@ public final class AppDrawerCategoryList {
      * What a hand-written name means: a slug, or a name typed the way it reads ("Kuwait services"
      * for {@code kuwait_services}), or the title a category shows. Null when it names none.
      */
+    /**
+     * The shipped English names whose words are not their id ("Work & School" is productivity), so
+     * a section typed under the name the drawer shows finds the category it names.
+     */
+    private static final java.util.Map<String, String> SHOWN_LABEL_SLUGS;
+
+    static {
+        java.util.Map<String, String> shown = new java.util.HashMap<>();
+        shown.put("communication_social", "social");
+        shown.put("work_school", "productivity");
+        shown.put("media_entertainment", "entertainment");
+        shown.put("health_fitness", "health");
+        shown.put("photo_creativity", "photo_video");
+        shown.put("travel_local", "travel");
+        shown.put("news_reading", "information_reading");
+        SHOWN_LABEL_SLUGS = java.util.Collections.unmodifiableMap(shown);
+    }
+
     @Nullable
     public AppDrawerCategory resolveName(@Nullable String name) {
+        // (Matches, in order: the id, the name's words as an id, a built-in's shown English name,
+        // then a title ignoring case.)
         if (name == null || name.trim().isEmpty()) return null;
         AppDrawerCategory exact = fromSlug(name);
         if (exact != null) return exact;
-        AppDrawerCategory bySlug = fromSlug(slugFor(name));
+        String words = slugFor(name);
+        AppDrawerCategory bySlug = fromSlug(words);
         if (bySlug != null) return bySlug;
+        String shown = SHOWN_LABEL_SLUGS.get(words);
+        if (shown != null && fromSlug(shown) != null) return fromSlug(shown);
         for (AppDrawerCategory category : categories)
             if (category.title != null && category.title.equalsIgnoreCase(name.trim())) return category;
         return null;

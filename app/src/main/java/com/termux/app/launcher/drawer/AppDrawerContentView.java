@@ -883,7 +883,34 @@ public final class AppDrawerContentView extends FrameLayout
         List<Integer> counts = new ArrayList<>();
         for (AppDrawerCategoryBucket bucket : mCategoryBuckets)
             if (list.offeredToModel().contains(bucket.category)) counts.add(bucket.entries().size());
-        return AppDrawerSuggestNudgePolicy.shouldOffer(counts, !list.pending().isEmpty(), false);
+        return AppDrawerSuggestNudgePolicy.shouldOffer(counts, false);
+    }
+
+    /**
+     * The apps the AI category would take if this phone added it (an install from before it), or
+     * null when it is not on offer: the phone has it, turned it down, or was already asked.
+     */
+    @Nullable
+    public List<LauncherAppEntry> appsForOfferedAi() {
+        AppDrawerCategoryList list = mCategoryList.current();
+        if (!list.pending().contains(AppDrawerCategory.AI.slug) || mCategoryList.aiOffered()) return null;
+        AppDrawerCategoryList withAi = list.adopting(AppDrawerCategory.AI.slug);
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            loadCuratedMap(getResources()), mCategoryAssignments, () -> withAi);
+        List<LauncherAppEntry> apps = new ArrayList<>();
+        for (LauncherAppEntry entry : com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext()).getAllApps())
+            if (AppDrawerCategory.AI.equals(classifier.taxonomy(entry, android.os.Build.VERSION.SDK_INT))) apps.add(entry);
+        return apps;
+    }
+
+    /** The drawer offered the AI category: it does not again. */
+    public void markAiOffered() {
+        mCategoryList.markAiOffered();
+    }
+
+    /** "Add an AI category?", naming the apps that would move into it. */
+    public void confirmAiCategory(@NonNull List<LauncherAppEntry> apps) {
+        mCategoryEditing.offerAi(apps);
     }
 
     /** The drawer offered "Suggest categories": it does not again. */

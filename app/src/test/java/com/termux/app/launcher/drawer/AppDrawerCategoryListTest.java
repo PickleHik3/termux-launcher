@@ -123,4 +123,12 @@ public class AppDrawerCategoryListTest {
         assertFalse(offered.contains(AppDrawerCategory.DESKTOPS));
         assertFalse(offered.contains(AppDrawerCategory.SUGGESTIONS));
     }
+
+    @Test public void aSectionTypedUnderTheNameTheDrawerShowsFindsThatCategory() {
+        AppDrawerCategoryList list = AppDrawerCategoryList.defaults();
+
+        assertEquals(AppDrawerCategory.PRODUCTIVITY, list.resolveName("Work & School"));
+        assertEquals(AppDrawerCategory.SOCIAL, list.resolveName("communication & social"));
+        assertEquals(AppDrawerCategory.INFORMATION_READING, list.resolveName("News & Reading"));
+    }
 }

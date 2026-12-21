@@ -30,7 +30,11 @@ import com.termux.app.launcher.data.LauncherCategoryEdits;
 import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategoryOrderStore;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
+import com.termux.app.launcher.data.LauncherCategoryMoves;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
+import com.termux.app.launcher.data.LauncherCategoryReviewStore;
+import com.termux.app.launcher.data.LauncherCategorySortPrompt;
+import com.termux.app.launcher.drawer.AppDrawerCategoryMovesDialog;
 import com.termux.app.launcher.data.LauncherCategorySortPlan;
 import com.termux.app.launcher.data.LauncherCategorySortService;
 import com.termux.app.launcher.data.LauncherCategorySuggestions;
@@ -189,11 +193,89 @@ final class CategorySuggestDialogs {
 
     private static void askByPaste(@NonNull Context context) {
         IO.execute(() -> {
-            Snapshot snapshot = snapshot(context);
+            Snapshot snapshot;
+            try {
+                snapshot = snapshot(context);
+            } catch (RuntimeException e) {
+                MAIN.post(() -> failed(context, e));
+                return;
+            }
             MAIN.post(() -> {
                 if (!CategorySortDialogs.isContextAlive(context)) return;
                 copy(context, snapshot.prompt, false);
-                showPasteBack(context, snapshot);
+                showPasteBack(context, snapshot.prompt, R.string.app_drawer_category_suggest_title, reply ->
+                    showReview(context, snapshot.list, LauncherCategorySuggestions.parse(reply, snapshot.list)));
+            });
+        });
+    }
+
+    private static void failed(@NonNull Context context, @NonNull Exception e) {
+        if (!CategorySortDialogs.isContextAlive(context)) return;
+        AppNotice.show(context, context.getString(R.string.app_drawer_category_suggest_failed,
+            e.getMessage() == null ? "" : e.getMessage()), true);
+    }
+
+    /** What a re-sort by the AI chat is asked about and measured against, read off the main thread. */
+    private static final class Resort {
+        final AppDrawerCategoryList list;
+        final List<LauncherCategorySortPrompt.AppEntry> apps;
+        final Map<String, String> now;
+        final Map<String, String> labels;
+        final java.util.Set<String> dragged;
+
+        Resort(@NonNull AppDrawerCategoryList list, @NonNull List<LauncherCategorySortPrompt.AppEntry> apps,
+               @NonNull Map<String, String> now, @NonNull Map<String, String> labels,
+               @NonNull java.util.Set<String> dragged) {
+            this.list = list;
+            this.apps = apps;
+            this.now = now;
+            this.labels = labels;
+            this.dragged = dragged;
+        }
+    }
+
+    /**
+     * The categories changed and no model can run: the AI chat sorts the apps not placed by hand
+     * again, and what its answer would move is shown as moves to review, here.
+     */
+    private static void resortByPaste(@NonNull Context context) {
+        IO.execute(() -> {
+            Resort resort;
+            try {
+                AppDrawerCategoryList list = new LauncherCategoryListStore(context).current();
+                List<LauncherAppEntry> catalogue = LauncherAppDataProvider.getInstance(context).getAllAppsBlocking();
+                Map<String, String> labels = LauncherCategoryCatalogue.labelByPackage(catalogue);
+                Map<String, String> now = LauncherCategoryPendingApps.categoryNow(context, catalogue);
+                java.util.Set<String> dragged = new LauncherCategoryOverrideStore(context).packages();
+                List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
+                for (Map.Entry<String, String> app : now.entrySet()) {
+                    if (dragged.contains(app.getKey().toLowerCase(Locale.US))) continue;
+                    String label = labels.get(app.getKey());
+                    apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), label == null ? app.getKey() : label));
+                }
+                resort = new Resort(list, apps, now, labels, dragged);
+            } catch (RuntimeException e) {
+                MAIN.post(() -> failed(context, e));
+                return;
+            }
+            MAIN.post(() -> {
+                if (!CategorySortDialogs.isContextAlive(context) || resort.apps.isEmpty()) return;
+                String prompt = LauncherCategorySortPrompt.pasteablePrompt(resort.list, resort.apps);
+                copy(context, prompt, false);
+                showPasteBack(context, prompt, R.string.app_drawer_category_suggest_resort_title, reply -> {
+                    java.util.Set<String> asked = new java.util.HashSet<>();
+                    for (LauncherCategorySortPrompt.AppEntry app : resort.apps) asked.add(app.packageName);
+                    Map<String, String> answers = LauncherCategorySortPrompt.parsePastedReply(resort.list, reply, asked);
+                    List<LauncherCategoryMoves.Move> moves = LauncherCategoryMoves.plan(resort.now, answers,
+                        resort.labels, resort.dragged);
+                    if (moves.isEmpty()) {
+                        AppNotice.show(context, R.string.app_drawer_category_review_none, false);
+                        return;
+                    }
+                    new LauncherCategoryReviewStore(context).offer(
+                        new LauncherCategoryMoves.Review(LauncherCategoryMoves.Reason.LIST, null, moves));
+                    AppDrawerCategoryMovesDialog.showPending(context, null);
+                });
             });
         });
     }
@@ -203,7 +285,8 @@ final class CategorySuggestDialogs {
         if (toast) AppNotice.show(context, R.string.settings_app_drawer_category_sort_paste_copied, false);
     }
 
-    private static void showPasteBack(@NonNull Context context, @NonNull Snapshot snapshot) {
+    private static void showPasteBack(@NonNull Context context, @NonNull String prompt, @androidx.annotation.StringRes int title,
+                                      @NonNull java.util.function.Consumer<String> onReply) {
         float density = context.getResources().getDisplayMetrics().density;
         TextInputLayout inputLayout = new TextInputLayout(context);
         inputLayout.setHint(context.getString(R.string.settings_app_drawer_category_sort_paste_input_hint));
@@ -222,18 +305,17 @@ final class CategorySuggestDialogs {
         layout.addView(inputLayout, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.app_drawer_category_suggest_title)
+            .setTitle(title)
             .setMessage(R.string.settings_app_drawer_category_sort_paste_dialog_body)
             .setView(layout)
             .setPositiveButton(R.string.settings_app_drawer_category_sort_paste_apply, (d, which) ->
-                showReview(context, snapshot.list,
-                    LauncherCategorySuggestions.parse(String.valueOf(input.getText()), snapshot.list)))
+                onReply.accept(String.valueOf(input.getText())))
             .setNeutralButton(R.string.settings_app_drawer_category_sort_paste_copy_again, null)
             .setNegativeButton(android.R.string.cancel, null)
             .create();
         dialog.show();
         View copyButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-        if (copyButton != null) copyButton.setOnClickListener(v -> copy(context, snapshot.prompt, true));
+        if (copyButton != null) copyButton.setOnClickListener(v -> copy(context, prompt, true));
     }
 
     /**
@@ -299,9 +381,12 @@ final class CategorySuggestDialogs {
                     AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_failed, ""), false);
                     return;
                 }
-                AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_sorting), false);
                 CategorySortNow.propose(app,
-                    intent -> intent.putExtra(LauncherCategorySortService.EXTRA_RESORT_ALL, true));
+                    intent -> intent.putExtra(LauncherCategorySortService.EXTRA_RESORT_ALL, true),
+                    started -> {
+                        if (started) AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_sorting), false);
+                        else if (CategorySortDialogs.isContextAlive(context)) resortByPaste(context);
+                    });
             });
         });
     }

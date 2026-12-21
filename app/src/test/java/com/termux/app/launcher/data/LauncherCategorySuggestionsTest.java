@@ -99,4 +99,15 @@ public class LauncherCategorySuggestionsTest {
         assertNotNull(applied.list.fromSlug("travel"));
         assertTrue(applied.mergedInto.isEmpty());
     }
+
+    @Test public void aSplitPartNamedLikeACategoryThePhoneHasIsDropped() {
+        String reply = "{\"changes\": [{\"type\": \"split\", \"id\": \"entertainment\", \"into\": ["
+            + "{\"name\": \"Games\"}, {\"name\": \"Music\"}, {\"name\": \"Video\"}]}]}";
+
+        List<Change> changes = LauncherCategorySuggestions.parse(reply, LIST);
+
+        assertEquals(1, changes.size());
+        assertEquals(2, changes.get(0).parts.size());
+        assertEquals("Music", changes.get(0).parts.get(0).name);
+    }
 }
