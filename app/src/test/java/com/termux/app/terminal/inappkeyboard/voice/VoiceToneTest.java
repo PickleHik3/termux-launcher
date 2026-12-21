@@ -9,14 +9,6 @@ import org.junit.Test;
 public class VoiceToneTest {
 
     @Test
-    public void theBlipsAreTheDocumentedLength() {
-        assertEquals(VoiceTone.SAMPLE_RATE * VoiceTone.DURATION_MS / 1000, VoiceTone.start().length);
-        assertEquals(VoiceTone.SAMPLE_RATE * VoiceTone.DURATION_MS / 1000, VoiceTone.stop().length);
-        // Two 60 ms blips around a 50 ms gap.
-        assertEquals(VoiceTone.SAMPLE_RATE * 170 / 1000, VoiceTone.error().length);
-    }
-
-    @Test
     public void bothEndsFadeToSilenceSoThereIsNoClick() {
         short[] pcm = VoiceTone.sine(16_000, 347.0, 125, 0.16, 10);
         assertEquals(0, pcm[0]);

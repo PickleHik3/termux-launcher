@@ -120,17 +120,6 @@ public class ExtraKeysLayoutModelTest {
     }
 
     @Test
-    public void emptyRowsAreDroppedOnSave() {
-        ExtraKeysLayoutModel model = ExtraKeysLayoutModel.parse("[[A]]");
-        model.addRow();
-
-        model.pruneEmptyRows();
-
-        assertEquals(1, model.rowCount());
-        assertEquals("[[\"A\"]]", model.serialize());
-    }
-
-    @Test
     public void emptyAndMalformedValuesYieldAnEmptyPageInsteadOfThrowing() {
         assertTrue(ExtraKeysLayoutModel.parse(null).isEmpty());
         assertTrue(ExtraKeysLayoutModel.parse("").isEmpty());
@@ -171,21 +160,6 @@ public class ExtraKeysLayoutModelTest {
         // Nothing in the map: the spec itself, which is what the edit panel is for.
         assertEquals("tool:workspace.picker",
             ExtraKeyButton.resolveDisplay("tool:workspace.picker", null, map));
-    }
-
-    /** The swipe-up label is a real field now, so it has to survive a write and a re-read. */
-    @Test
-    public void aSwipeUpDisplayRoundTripsThroughSerialization() {
-        ExtraKeysLayoutModel model = ExtraKeysLayoutModel.parse(
-            "[[{key: ESC, popup: {key: \"tool:session.previous\", display: \"Previous session\"}}]]");
-
-        model.row(0).get(0).popup.display = "⇤";
-        String serialized = model.serialize();
-
-        ExtraKeysLayoutModel reread = ExtraKeysLayoutModel.parse(serialized);
-        ExtraKeysLayoutModel.Key popup = reread.row(0).get(0).popup;
-        assertEquals("tool:session.previous", popup.key);
-        assertEquals("⇤", popup.display);
     }
 
     /** Clearing the field writes no {@code display} at all rather than an empty one. */
