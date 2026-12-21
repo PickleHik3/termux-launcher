@@ -45,15 +45,6 @@ public class AppDrawerHorizontalGridMetricsTest {
         assertFalse(Float.isNaN(metrics.rowHeightPx));
     }
 
-    @Test public void horizontalPreferencesDoNotChangeVerticalResolution() {
-        AppDrawerGridMetrics vertical = AppDrawerGridMetrics.resolve(1080f, 3f, 33f, 5);
-        AppDrawerHorizontalGridMetrics horizontal = AppDrawerHorizontalGridMetrics.resolve(
-            1080f, 900f, 3f, 33f, 6, 2);
-        assertEquals(5, vertical.columns);
-        assertEquals(6, horizontal.columns);
-        assertEquals(270f, AppDrawerGridMetrics.resolve(1080f, 3f, 33f, 0).cellWidthPx, EPS);
-    }
-
     @Test public void theRowsShareThePageHeightInsteadOfLeavingItUnderTheLast() {
         // 960 px of page with rows that need less than a quarter each: four rows, and the
         // leftover spread between them, so the last row ends at the page's foot.

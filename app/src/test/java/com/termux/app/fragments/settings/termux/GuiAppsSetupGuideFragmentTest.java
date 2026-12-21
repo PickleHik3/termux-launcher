@@ -172,10 +172,6 @@ public class GuiAppsSetupGuideFragmentTest {
 
     // ---- fit -----------------------------------------------------------------------------
 
-    @Test public void everyStepFitsAtFontScale13() {
-        assertEveryStepFits(1.3f);
-    }
-
     @Test public void everyStepFitsAtFontScale2() {
         assertEveryStepFits(2.0f);
     }

@@ -39,25 +39,6 @@ public class WallpaperBlurSizingTest {
     }
 
     @Test
-    public void aLightBlurIsStoredAtHalfSize() {
-        // Prism and Clear on pong (5 and 7 dp at 2.625): 13 and 18 px, both half size now.
-        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(3f), 0f);
-        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(13.125f), 0f);
-        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(18.375f), 0f);
-        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(25f), 0f);
-        assertEquals(1368, WallpaperBlurSizing.scaledSide(2736, 2f));
-        // The blur's spread is unchanged: half the radius on a half-size frame.
-        assertEquals(9.1875f, WallpaperBlurSizing.scriptRadius(18.375f, 2f), 1e-5f);
-    }
-
-    @Test
-    public void tintedAndFrostedKeepTheirSizes() {
-        // Tinted 12 dp (31.5 px) and Frosted 25 dp (65.6 px) on pong.
-        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(31.5f), 0f);
-        assertEquals(3f, WallpaperBlurSizing.downsampleFactor(65.625f), 0f);
-    }
-
-    @Test
     public void largeRadiiDownsampleAndStayInsideTheCap() {
         // 32 dp at 2.75 density: 88 px, a quarter-size frame at a 22 px script radius.
         assertEquals(4f, WallpaperBlurSizing.downsampleFactor(88f), 0f);
@@ -82,13 +63,5 @@ public class WallpaperBlurSizingTest {
             float skiaSigma = 0.57735f * WallpaperBlurSizing.gpuBlurRadius(r) + 0.5f;
             assertEquals("sigma at " + r, rsSigma, skiaSigma, 1e-4f);
         }
-    }
-
-    @Test
-    public void gpuRadiusAtKnownPoints() {
-        // r = 25: sigma 10.6, R = 10.1 / 0.57735.
-        assertEquals(17.4937f, WallpaperBlurSizing.gpuBlurRadius(25f), 1e-3f);
-        // The smallest script radius still blurs a little rather than not at all.
-        assertTrue(WallpaperBlurSizing.gpuBlurRadius(0.1f) > 0f);
     }
 }

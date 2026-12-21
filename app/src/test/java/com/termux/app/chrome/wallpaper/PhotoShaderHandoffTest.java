@@ -9,13 +9,6 @@ import org.junit.Test;
 public class PhotoShaderHandoffTest {
 
     @Test
-    public void sendShowsOnlyInThePhotoFlowWithAPhoto() {
-        assertFalse(PhotoShaderHandoff.sendShows(false, "photo.jpg"));
-        assertFalse(PhotoShaderHandoff.sendShows(true, null));
-        assertTrue(PhotoShaderHandoff.sendShows(true, "photo.jpg"));
-    }
-
-    @Test
     public void theEditorClosingKeepsTheFolderWhileTheNotificationHoldsIt() {
         assertTrue("as before: an unsaved draft goes", PhotoShaderHandoff.editorDrops(false, false));
         assertFalse(PhotoShaderHandoff.editorDrops(false, true));

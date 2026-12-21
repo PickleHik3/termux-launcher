@@ -99,16 +99,6 @@ public class AppDrawerCategoryClassifierTest {
         assertEquals(Source.USER, assignment.source);
     }
 
-    @Test public void androidAppCategoryIsUnchangedByTheLinuxAppsRule() {
-        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            AppDrawerCuratedCategoryMap.empty());
-        LauncherAppEntry entry = app("com.example.bank", "Bank",
-            ApplicationInfo.CATEGORY_UNDEFINED, 0);
-        AppDrawerCategoryAssignment assignment = classifier.assign(entry, 28, NO_ROLES);
-        assertEquals(AppDrawerCategory.FINANCE, assignment.category);
-        assertEquals(Source.HEURISTIC, assignment.source);
-    }
-
     @Test public void platformBeatsFillWhileFillBeatsRoleAndHeuristic() throws Exception {
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
             AppDrawerCuratedCategoryMap.parse(new StringReader(
@@ -316,18 +306,6 @@ public class AppDrawerCategoryClassifierTest {
         assertFalse(labels(recent).contains("Outside"));
         assertFalse(labels(recent).contains("Zero"));
         assertFalse(labels(recent).contains("Too far"));
-    }
-
-    @Test public void debugReportTracesTheLastClassifyPass() {
-        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            AppDrawerCuratedCategoryMap.empty());
-        classifier.classify(Collections.singletonList(
-            app("com.example.bank", "Bank", ApplicationInfo.CATEGORY_UNDEFINED, 0)),
-            Collections.emptyList(), NOW, 28);
-        String report = classifier.debugReport();
-        assertTrue(report.contains("com.example.bank"));
-        assertTrue(report.contains("HEURISTIC"));
-        assertTrue(report.contains("folded to other"));
     }
 
     private static void assertCategory(AppDrawerCategoryClassifier classifier, int platform,

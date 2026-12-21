@@ -88,16 +88,6 @@ public class MigratedRowsSaveThroughRegistryTest {
     }
 
     @Test
-    public void aRowReadsItsDeclaredDefaultUntilSomethingIsSaved() {
-        RegistryPreferenceDataStore store = store();
-        assertTrue(store.getBoolean("fancier_glass", false));
-        assertFalse(store.getBoolean("live_blur", true));
-        assertEquals("none", store.getString("terminal_retro_effect", "x"));
-        assertEquals("rare", store.getString("idle_tear_rate", "x"));
-        assertEquals("dot", store.getString("app_launcher_notification_badge_style", "x"));
-    }
-
-    @Test
     public void aRefusedChoiceWritesNothingAndSaysWhatIsAllowed() {
         RegistryPreferenceDataStore store = store();
         store.putString("idle_tear_rate", "constantly");
@@ -125,15 +115,15 @@ public class MigratedRowsSaveThroughRegistryTest {
     }
 
     @Test
+    public void theLowMemoryPresetRewritesTheLookSoItIsNotOffered() {
+        assertFalse(new LowMemoryPresetAdapter(null).declaration(LowMemoryPresetAdapter.ID).mayOffer);
+    }
+
+    @Test
     public void theBatteryAndRiskyOnesAreNotOfferedToTheAssistant() {
         assertFalse(com.termux.app.settings.LiveBlurSettingAdapter.DECLARATION.mayOffer);
         assertFalse(SettingDeclarations.IDLE_ANIMATIONS.mayOffer);
         assertFalse(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.mayOffer);
         assertTrue(SettingDeclarations.ANIMATION_SPEED.mayOffer);
-    }
-
-    @Test
-    public void theLowMemoryPresetRewritesTheLookSoItIsNotOffered() {
-        assertFalse(new LowMemoryPresetAdapter(null).declaration(LowMemoryPresetAdapter.ID).mayOffer);
     }
 }

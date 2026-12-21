@@ -1833,6 +1833,16 @@ public final class TermuxPreferenceConstants {
          */
         public static final java.util.List<String> TRMX_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
             java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
+
+        /**
+         * How the Dock's navigation item looks ({@code dock.navigation_look}): four arrows, or one
+         * line. Either leans the way a swipe on the Dock takes you.
+         */
+        public static final String KEY_TRMX_DOCK_NAVIGATION_LOOK = "terl_dock_navigation_look";
+        public static final String TRMX_DOCK_NAVIGATION_ARROWS = "arrows";
+        public static final String TRMX_DOCK_NAVIGATION_LINE = "line";
+        public static final String DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK = TRMX_DOCK_NAVIGATION_ARROWS;
+
         public static final String TRMX_WORKSPACES_PLACE_BELOW = "below";
         public static final String TRMX_WORKSPACES_PLACE_BESIDE = "beside";
         public static final String DEFAULT_VALUE_TRMX_WORKSPACES_PLACE = TRMX_WORKSPACES_PLACE_BELOW;

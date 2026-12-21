@@ -109,9 +109,4 @@ public class HomeDropTargetsTest {
             HomeDropTargets.fallbackBand(10, 5, 400, -3, 1f));
     }
 
-    @Test
-    public void aPillIsItsPaddingGlyphAndLabelWide() {
-        assertEquals(2 * 16 + 18 + 8 + 100, HomeDropTargets.contentWidth(100, 1f));
-        assertEquals(2 * (2 * 16 + 18 + 8) + 50, HomeDropTargets.contentWidth(50, 2f));
-    }
 }

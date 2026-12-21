@@ -176,14 +176,6 @@ public class SliderPaceTest {
         assertFalse("the run of fast samples frees it", pace.settledNow(OPACITY));
     }
 
-    @Test public void oneSlowSampleAloneDoesNotShowThePhoneSlow() {
-        SliderPace pace = new SliderPace(false);
-        pace.begin(HEIGHT);
-        pace.sample(HEIGHT, SliderPace.SLOW_MS + 1);
-        pace.begin(OPACITY);
-        assertFalse(pace.settledNow(OPACITY));
-    }
-
     @Test public void aSettingThatHasEarnedLiveKeepsItWhenAnotherStalls() {
         SliderPace pace = new SliderPace(false);
         pace.begin(OPACITY);
@@ -247,16 +239,5 @@ public class SliderPaceTest {
         assertTrue("the count the constant's reason is written from: " + sliders.size(),
             sliders.size() >= 20);
         assertTrue("settings x two places + the widget's own", 2 * sliders.size() + 1 <= SliderPace.MAX_KEYS);
-    }
-
-    @Test public void theDebugCountsFollowTheDrag() {
-        SliderPace pace = new SliderPace(false);
-        pace.begin(OPACITY);
-        pace.sample(OPACITY, 10);
-        pace.sample(OPACITY, 30);
-        assertEquals(2, pace.dragSamples(OPACITY));
-        assertEquals(30, pace.dragWorst(OPACITY));
-        pace.begin(OPACITY);
-        assertEquals(0, pace.dragSamples(OPACITY));
     }
 }

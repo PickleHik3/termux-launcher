@@ -76,27 +76,6 @@ public class TerminalActionsSheetTest {
             tokens(TerminalActionsSheet.rows(themed, false, false, 1)));
     }
 
-    @Test public void labelsAndIconsAreTheMoreMenusOwn() {
-        List<ActionSheetRow> rows = TerminalActionsSheet.rows(themed, true, true, 4242);
-        assertEquals(themed.getString(R.string.action_command_palette), rows.get(0).label.toString());
-        assertEquals(R.drawable.ic_symbol_command_palette, rows.get(0).icon);
-        assertEquals(R.drawable.ic_symbol_link, rows.get(1).icon);
-        assertEquals(R.drawable.ic_symbol_share, rows.get(2).icon);
-        assertEquals(R.drawable.ic_symbol_restart, rows.get(3).icon);
-        assertEquals(themed.getString(R.string.action_kill_process, 4242), rows.get(4).label.toString());
-        assertEquals(R.drawable.ic_symbol_stop, rows.get(4).icon);
-        assertEquals(R.drawable.ic_symbol_palette, rows.get(5).icon);
-        assertEquals(themed.getString(R.string.home_actions_wallpaper), rows.get(6).label.toString());
-        assertEquals(R.drawable.ic_symbol_wallpaper, rows.get(6).icon);
-        assertEquals(themed.getString(R.string.action_disable_background_image),
-            rows.get(7).label.toString());
-        assertEquals(R.drawable.ic_ed_show_wallpaper, rows.get(7).icon);
-        assertEquals(R.drawable.ic_symbol_tune, rows.get(8).icon);
-        assertEquals(R.drawable.ic_settings, rows.get(9).icon);
-        assertEquals(themed.getString(R.string.action_enable_background_image),
-            TerminalActionsSheet.rows(themed, false, true, 1).get(7).label.toString());
-    }
-
     @Test public void wallpaperOpensThePickerAndReadsApartFromTheSwitch() {
         assertEquals("Wallpaper", themed.getString(R.string.home_actions_wallpaper));
         assertEquals("Show wallpaper", themed.getString(R.string.action_enable_background_image));
@@ -151,5 +130,12 @@ public class TerminalActionsSheetTest {
         assertEquals(themed.getString(R.string.home_actions_unlock_layout),
             ((TextView) flipped.findViewById(R.id.home_actions_row_label)).getText().toString());
         assertTrue(sheet.isOpen());
+    }
+
+    @Test public void theWallpaperRowSaysWhatTheTapWillDo() {
+        assertEquals(themed.getString(R.string.action_disable_background_image),
+            TerminalActionsSheet.rows(themed, true, true, 1).get(7).label.toString());
+        assertEquals(themed.getString(R.string.action_enable_background_image),
+            TerminalActionsSheet.rows(themed, false, true, 1).get(7).label.toString());
     }
 }

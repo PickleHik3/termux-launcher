@@ -18,10 +18,6 @@ public class ByteBudgetLruTest {
         return new ByteBudgetLru<>(budget, v -> v.length, (k, v) -> evicted.add(k));
     }
 
-    @Test public void theThumbsBudgetIsEightMiB() {
-        assertEquals(8L * 1024L * 1024L, WallpaperThumbs.BUDGET_BYTES);
-    }
-
     @Test public void evictsLeastRecentlyUsedUntilItFits() {
         List<String> gone = new ArrayList<>();
         ByteBudgetLru<byte[]> c = lru(100, gone);

@@ -16429,6 +16429,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void setClockFace(@NonNull String face) {
                         mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_CLOCK_FACE, face);
                     }
+                    @Nullable @Override public String navigationLook() {
+                        return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_NAVIGATION_LOOK);
+                    }
+                    @Override public void setNavigationLook(@NonNull String look) {
+                        mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_NAVIGATION_LOOK, look);
+                    }
                     @Nullable @Override public View lookRows() {
                         return mEditMode.dockLookRows();
                     }
@@ -17219,6 +17225,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case WORKSPACES_PLACE: return mPreferences.getTrmxWorkspacesPlace();
                     case FOLD_TABS: return mPreferences.isTrmxWindowsFoldTabs() ? 1 : 0;
                     case DOCK_CLOCK_FACE: return mPreferences.getTrmxDockClockFace();
+                    case DOCK_NAVIGATION_LOOK: return mPreferences.getTrmxDockNavigationLook();
                     case UNFOCUSED_DIM: return mPreferences.getTrmxWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTrmxWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -17298,6 +17305,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
                     case DOCK_CLOCK_FACE:
                         mPreferences.setTrmxDockClockFace((String) value);
+                        applyBarReadingDetail();
+                        break;
+                    case DOCK_NAVIGATION_LOOK:
+                        mPreferences.setTrmxDockNavigationLook((String) value);
                         applyBarReadingDetail();
                         break;
                     case UNFOCUSED_DIM: mPreferences.setTrmxWindowsUnfocusedDim((Integer) value); break;
@@ -37068,6 +37079,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK.equals(key)
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
             }
@@ -37422,10 +37434,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
     }
 
-    /** Hands the bar the face its clock item wears. */
+    /** Hands the bar the face its clock item wears and the look of its navigation item. */
     private void applyBarReadingDetail() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setClockFace(mPreferences.getTrmxDockClockFace());
+        mControlBar.setNavigationLook(mPreferences.getTrmxDockNavigationLook());
     }
 
     /** Home's pages start under the top status bar while it stands. */

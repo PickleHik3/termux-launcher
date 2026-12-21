@@ -134,6 +134,13 @@ the handle's; the top row's keys keep theirs. Not on Home, nor on a floating key
 `KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
 _Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
 
+**Navigation item** (its look and its lean, 2026-12-22):
+The **Dock**'s button for **navigation mode**, drawn as four arrows or, by its card's Look, as one
+line whose ends are as round as the Dock's pieces. It leans towards where the user is heading: as
+its own flick goes, and as any swipe on the Dock that moves between places, windows or pages goes,
+also when that is the other way from the finger. A swipe with nowhere to go lets it come back.
+_Avoid_: joystick, d-pad, four-arrow widget
+
 **Peek card** (2026-12-03):
 With the keyboard down on a **Workspace**, the keyboard's top border peeking from the screen's
 bottom, above Android's home gesture: the keyboard's glass with the same **keyboard handle** in the

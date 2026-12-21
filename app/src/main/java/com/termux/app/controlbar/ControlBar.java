@@ -720,6 +720,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // What the views read before anything is written: the Dock's own defaults.
         mFeed.displayOpen.keep(true);
         mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
+        mFeed.navigationLook.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK);
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
         mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
@@ -3378,6 +3379,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.clockFace.set(face);
     }
 
+    /** How the navigation item looks: four arrows, or a line. */
+    public void setNavigationLook(@NonNull String look) {
+        mFeed.navigationLook.set(look);
+    }
+
     @NonNull private final java.util.Set<ReadingKind> mReadingsOff = java.util.EnumSet.noneOf(ReadingKind.class);
 
     /** Apps a page of Home's deck holds (#501): 0 is as many as fit, and never more than fit. */
@@ -3746,8 +3752,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
-        if (mSwitcher != null) mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
+    public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        return mSwitcher != null && mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
     }
 
     // ---- the quick reply ------------------------------------------------------------------------

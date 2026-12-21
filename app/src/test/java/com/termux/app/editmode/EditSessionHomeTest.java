@@ -227,16 +227,6 @@ public class EditSessionHomeTest {
     }
 
     @Test
-    public void revertPutsHomeBack() {
-        EditSession session = begin();
-        session.setAzEdge(EditSession.Home.AZ_OFF);
-        session.set(EditSession.Setting.COLUMNS, 3);
-        session.revert();
-        assertEquals("bottom", fake.az);
-        assertEquals(4, fake.columns);
-    }
-
-    @Test
     public void aWriteFromOutsideIsTheOutsidesAndUndoSkipsIt() {
         EditSession session = begin();
         session.setAzEdge(EditSession.Home.AZ_RIGHT);

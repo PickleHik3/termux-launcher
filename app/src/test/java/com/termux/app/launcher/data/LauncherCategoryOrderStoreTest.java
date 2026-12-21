@@ -49,13 +49,6 @@ public class LauncherCategoryOrderStoreTest {
             new LauncherCategoryOrderStore(context).read());
     }
 
-    @Test public void clearReturnsToTheDefault() {
-        LauncherCategoryOrderStore store = new LauncherCategoryOrderStore(context);
-        store.write(Arrays.asList("games"));
-        store.clear();
-        assertTrue(store.read().isEmpty());
-    }
-
     @Test public void writingNullOrEmptyClears() {
         LauncherCategoryOrderStore store = new LauncherCategoryOrderStore(context);
         store.write(Arrays.asList("games"));

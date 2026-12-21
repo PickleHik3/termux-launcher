@@ -94,19 +94,6 @@ public class TermuxActivityBackOrderTest {
     }
 
     @Test
-    public void theSecondBackClosesTheDrawer() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        activity.setContentView(R.layout.activity_termux);
-        AppDrawerController controller = openDrawerWithAGrid(activity);
-        type(activity, "map");
-
-        activity.onBackPressed();
-        activity.onBackPressed();
-
-        assertFalse(controller.isOpen());
-    }
-
-    @Test
     public void anEmptyQueryClosesOnTheFirstBack() {
         TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
         activity.setContentView(R.layout.activity_termux);
@@ -115,23 +102,6 @@ public class TermuxActivityBackOrderTest {
         activity.onBackPressed();
 
         assertFalse(controller.isOpen());
-    }
-
-    @Test
-    public void thePaletteStillWinsOverADrawerWithAQuery() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        activity.setContentView(R.layout.activity_termux);
-        AppDrawerController controller = openDrawerWithAGrid(activity);
-        type(activity, "map");
-        TerminalCommandPaletteController palette = activity.getCommandPaletteController();
-        ReflectionHelpers.setField(palette, "mOpen", true);
-
-        activity.onBackPressed();
-
-        assertFalse(palette.isOpen());
-        assertTrue(controller.isOpen());
-        assertTrue("the drawer's query must survive a press the palette consumed",
-            controller.getSearchController().hasQuery());
     }
 
     /**

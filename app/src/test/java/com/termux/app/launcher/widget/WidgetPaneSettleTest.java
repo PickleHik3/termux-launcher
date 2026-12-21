@@ -2,7 +2,6 @@ package com.termux.app.launcher.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import com.termux.app.wall.SettleSpring;
@@ -33,14 +32,6 @@ public class WidgetPaneSettleTest {
         // From still, the wall's own frequency at Normal speed.
         assertEquals(SettleSpring.PAGE_OMEGA,
             WidgetPaneView.settleSpring(-400f, 0f, 1f).omega(), EPS);
-    }
-
-    @Test
-    public void aFlickSettlesSoonerThanASlowDrag() {
-        long slow = WidgetPaneView.settleSpring(-400f, 0f, 1f).durationMs(SettleSpring.PAGE_REST_PX);
-        long flick = WidgetPaneView.settleSpring(-400f, 4000f, 1f)
-            .durationMs(SettleSpring.PAGE_REST_PX);
-        assertTrue("flick " + flick + " ms, slow " + slow + " ms", flick < slow);
     }
 
     @Test

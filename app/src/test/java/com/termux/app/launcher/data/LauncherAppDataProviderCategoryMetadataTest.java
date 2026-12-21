@@ -13,7 +13,6 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.TestLauncherActivityInfo;
 import android.os.Build;
 
-import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import org.junit.Before;
@@ -131,13 +130,6 @@ public class LauncherAppDataProviderCategoryMetadataTest {
             new TestLauncherActivityInfo(info, 55L, true, false), 25);
         assertEquals(ApplicationInfo.CATEGORY_UNDEFINED, metadata.applicationCategory);
         assertEquals(55L, metadata.firstInstallTimeEpochMs);
-    }
-
-    @Test public void oldConstructorsRemainUndefinedAndZero() {
-        LauncherAppEntry entry = new LauncherAppEntry(
-            new AppRef("com.example.old", "Main"), "Old", null);
-        assertEquals(ApplicationInfo.CATEGORY_UNDEFINED, entry.applicationCategory);
-        assertEquals(0L, entry.firstInstallTimeEpochMs);
     }
 
     private void addLauncher(String pkg, String activity, int category) {

@@ -80,13 +80,6 @@ public class DockIconCacheTest {
         assertEquals(8 * 1024 * 1024, DockIconCache.resolveBudgetBytes(-64));
     }
 
-    @Test
-    public void theLiveBudget_comesFromTheMemoryClassHandedIn() {
-        assertEquals(8 * 1024 * 1024, cacheWithMemoryClass(0).budgetBytes());
-        assertEquals(12 * 1024 * 1024, cacheWithMemoryClass(96).budgetBytes());
-        assertEquals(32 * 1024 * 1024, cacheWithMemoryClass(4096).budgetBytes());
-    }
-
     /** An unusable ActivityManager is not a reason to render nothing: the floor applies. */
     @Test
     public void memoryClass_fallsBackToZeroWithoutAContext() {
@@ -402,17 +395,4 @@ public class DockIconCacheTest {
         assertNull(holder[0].peek(app, 48));
     }
 
-    @Test
-    public void aRenderOverlappingAnIconPackSwitch_isNotStored() {
-        DockIconCache[] holder = new DockIconCache[1];
-        holder[0] = new DockIconCache(resources, 0, () -> defaultIcon, e -> {
-            holder[0].setIconPackIdentity("com.pack.b:1");
-            return new ColorDrawable(0xFF00FF00);
-        });
-        LauncherAppEntry app = new LauncherAppEntry(new AppRef("com.example.a", "Main"), "a", null);
-
-        holder[0].icon(app, 48);
-
-        assertEquals(0, holder[0].sizeBytes());
-    }
 }

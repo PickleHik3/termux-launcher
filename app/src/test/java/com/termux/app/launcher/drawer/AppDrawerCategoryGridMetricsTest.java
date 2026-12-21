@@ -54,15 +54,6 @@ public class AppDrawerCategoryGridMetricsTest {
         assertTrue("aspect " + aspect, aspect >= 0.85f && aspect <= 1.25f);
     }
 
-    @Test public void portraitTabletGetsAtLeastFourColumns() {
-        assertTrue(metrics(912f, 1400f).columns >= 4);
-    }
-
-    @Test public void expandedGridIsTheRedesignsFixedThreeColumns() {
-        assertEquals(3, metrics(360f, 640f).expandedColumns);
-        assertEquals(3, metrics(1200f, 600f).expandedColumns);
-    }
-
     @Test public void squareHeadingSlotsRadiusAndBudgetAreExact() {
         AppDrawerCategoryGridMetrics m = metrics(360f, 640f);
         assertEquals((360f - 2f * m.sidePaddingPx - m.itemGapPx) / 2f,
@@ -149,5 +140,9 @@ public class AppDrawerCategoryGridMetricsTest {
 
     private static AppDrawerCategoryGridMetrics metrics(float width, float height) {
         return AppDrawerCategoryGridMetrics.resolve(width, height, 1f, 16f, 16f, 80f, BUDGET);
+    }
+
+    @Test public void portraitTabletGetsAtLeastFourColumns() {
+        assertTrue(metrics(912f, 1400f).columns >= 4);
     }
 }

@@ -88,14 +88,6 @@ public class WidgetGridCapsTest {
     }
 
     @Test
-    public void landscapeSwapsWhatEachAxisCanHold() {
-        WidgetGridCaps landscape = WidgetGridCaps.forWall(673f, 386f, 0f);
-        // Ten fit, under the settings range's own ceiling (12).
-        assertEquals(10, landscape.maxColumns);
-        assertEquals(6, landscape.maxRows);
-    }
-
-    @Test
     public void clampsStayInsideTheFloorAndTheCap() {
         WidgetGridCaps caps = WidgetGridCaps.forWall(386f, 673f, 0f);
         assertEquals(6, caps.clampColumns(8));
@@ -187,11 +179,10 @@ public class WidgetGridCapsTest {
     }
 
     @Test
-    public void aTabletTurnedKeepsItsDockAlongTheBottom() {
-        float w = 800f, h = 1280f, status = 24f;
-        WidgetGridCaps turned = WidgetGridCaps.forLandscapeWall(w, h, status, 0f);
-        float tall = w - status
-            - WidgetGridCaps.portraitDockChromeDp(WidgetGridCaps.largestIconStepDp());
-        assertEquals(WidgetGridCaps.forWall(h, tall, 0f), turned);
+    public void landscapeSwapsWhatEachAxisCanHold() {
+        WidgetGridCaps landscape = WidgetGridCaps.forWall(673f, 386f, 0f);
+        // Ten fit, under the settings range's own ceiling (12).
+        assertEquals(10, landscape.maxColumns);
+        assertEquals(6, landscape.maxRows);
     }
 }

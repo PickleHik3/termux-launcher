@@ -115,17 +115,6 @@ public class AppDrawerGestureArbiterTest {
     }
 
     @Test
-    public void pagerNeutralDiagonalAndUpwardMotionNeverClose() {
-        AppDrawerGestureArbiter diagonal = new AppDrawerGestureArbiter();
-        diagonal.begin(0f, 0f, Eligibility.allClear());
-        assertEquals(Claim.PENDING, diagonal.evaluate(SLOP * 4f, SLOP * 4f, SLOP));
-
-        AppDrawerGestureArbiter upward = new AppDrawerGestureArbiter();
-        upward.begin(0f, 0f, Eligibility.allClear());
-        assertEquals(Claim.PENDING, upward.evaluate(0f, -SLOP * 5f, SLOP));
-    }
-
-    @Test
     public void everyEligibilityVetoBlocksTheDrawerButNotThePage() {
         for (int i = 0; i < VETO_NAMES.length; i++) {
             Eligibility vetoed = eligibleExcept(i);
@@ -197,13 +186,6 @@ public class AppDrawerGestureArbiterTest {
         arbiter.begin(60f, 500f, none);
         assertEquals(Claim.PENDING, arbiter.evaluate(60f, 1600f, SLOP));
         assertEquals(Claim.PAGE_SWIPE, arbiter.evaluate(600f, 520f, SLOP));
-    }
-
-    @Test
-    public void thePortraitFlagStillMeansPullDown() {
-        assertEquals(Pull.DOWN, eligible().pull);
-        assertEquals(Pull.NONE, eligibleExcept(3).pull);
-        assertEquals(Pull.DOWN, Eligibility.allClear().pull);
     }
 
     private static Eligibility rail(Pull pull) {

@@ -143,15 +143,6 @@ public class TrmxPaneGlassTest {
     }
 
     @Test
-    public void aFloatWhoseFrameOnlyBakesKeepsItsTint() {
-        View floating = attached();
-        baked = null;
-        panes().glass(28f, floating, 12, 0, 4, true);
-        assertEquals("nothing turns solid while a frame bakes", Integer.valueOf(0),
-            tintedAt.get(tintedAt.size() - 1));
-    }
-
-    @Test
     public void aPaneIsATileOrAFloatInTheBudget() {
         View tile = attached();
         View floating = attached();

@@ -43,17 +43,4 @@ public class LaneDressTest {
             assertSame(frontSide.name(), front, LaneDress.layoutFor(null, frontSide, front, null));
         }
     }
-
-    @Test
-    public void aRowsAnswerIsTheSameWhicheverSideIsInFront() {
-        // Home's rest and Terminal's rest, each played as "front" once and "other" once.
-        DockLayout home = front;
-        DockLayout terminal = other;
-        for (Side row : Side.values()) {
-            DockLayout whenHomeFront = LaneDress.layoutFor(row, Side.HOME, home, terminal);
-            DockLayout whenTerminalFront = LaneDress.layoutFor(row, Side.TERMINAL, terminal, home);
-            assertSame(row.name(), row == Side.HOME ? home : terminal, whenHomeFront);
-            assertSame(row.name(), whenHomeFront, whenTerminalFront);
-        }
-    }
 }

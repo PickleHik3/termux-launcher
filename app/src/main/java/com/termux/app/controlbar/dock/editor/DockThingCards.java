@@ -15,6 +15,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.controlbar.BarReadingSwitches;
+import com.termux.app.controlbar.ControlBarTool;
+import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
@@ -26,6 +28,7 @@ import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
 import com.termux.app.editmode.EditCardTabs;
 import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
  * The cards of the Dock's things in edit mode, built into a holder from the Dock editor's model: an
@@ -65,7 +68,10 @@ final class DockThingCards {
             ImageButton removeGlyph = glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
                 controller::removeSelected);
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
-            else DockEditorCards.build(Card.BUTTON, holder, controller, apps);
+            else {
+                DockEditorCards.build(Card.BUTTON, holder, controller, apps);
+                if (isNavigation(item)) navigationLook(context, holder, editMode);
+            }
             if (arranging) {
                 // The picked item's card stands alone in the sheet; Close lets it go and the table is back.
                 ImageButton closeGlyph = glyph(context, R.drawable.ic_rl_close, R.string.dock_board_close, close);
@@ -80,6 +86,38 @@ final class DockThingCards {
         LinearLayout column = DockEditorLook.card(context, holder,
             context.getResources().getQuantityString(R.plurals.dock_editor_selected, count, count));
         head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
+    }
+
+    /** Whether {@code item} is the navigation button, which draws its glyph itself. */
+    private static boolean isNavigation(@NonNull DockItem item) {
+        com.termux.app.controlbar.dock.DockButton button = item.button();
+        return button != null && button.label() == null
+            && button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+            && ControlBarToolOrder.tool(button.tap().value()) == ControlBarTool.NAVIGATION;
+    }
+
+    /** The navigation button's Look, first under its title: the four arrows, or a line. */
+    private static void navigationLook(@NonNull Context context, @NonNull ViewGroup holder,
+                                       @NonNull DockThings.EditMode editMode) {
+        String chosen = editMode.navigationLook();
+        LinearLayout column = firstColumn(holder);
+        if (chosen == null || column == null || column.getChildCount() == 0) return;
+        LinearLayout look = new LinearLayout(context);
+        look.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout segment = DockEditorLook.row(context, look, context.getString(R.string.dock_navigation_look), true);
+        navigationChoice(context, segment, R.string.dock_navigation_arrows,
+            TERMUX_APP.TRMX_DOCK_NAVIGATION_ARROWS, chosen, editMode);
+        navigationChoice(context, segment, R.string.dock_navigation_line,
+            TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE, chosen, editMode);
+        column.addView(look, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private static void navigationChoice(@NonNull Context context, @NonNull LinearLayout segment, int words,
+                                         @NonNull String look, @NonNull String chosen,
+                                         @NonNull DockThings.EditMode editMode) {
+        DockEditorLook.chip(context, segment, context.getString(words), look.equals(chosen),
+            v -> editMode.setNavigationLook(look));
     }
 
     /** A selected group's line: its name, its size in cells, Edit (its items one by one) and Delete (the plate, not the items). */

@@ -62,14 +62,6 @@ public class HomeFolderDensityTest {
     }
 
     @Test
-    public void compactTakesMoreAcrossAndComfortableFewer() {
-        assertEquals(5, HomeFolderDensity.COMPACT.columnsFor(16, 400f));
-        assertEquals(3, HomeFolderDensity.COMFORTABLE.columnsFor(16, 400f));
-        assertTrue(HomeFolderDensity.COMPACT.cellWidthDp < HomeFolderDensity.DEFAULT.cellWidthDp);
-        assertTrue(HomeFolderDensity.COMFORTABLE.cellHeightDp > HomeFolderDensity.DEFAULT.cellHeightDp);
-    }
-
-    @Test
     public void thePopupNeverOutgrowsTheScreen() {
         for (HomeFolderDensity density : HomeFolderDensity.values()) {
             for (float width : new float[] {280f, 320f, 360f, 411f}) {

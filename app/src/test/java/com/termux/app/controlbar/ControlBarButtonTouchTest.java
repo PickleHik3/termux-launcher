@@ -128,6 +128,19 @@ public class ControlBarButtonTouchTest {
         touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
     }
 
+    /** A swipe on a button that the system takes away (its back gesture, say) leaves the navigation glyph at rest. */
+    @Test public void aSwipeTakenAwayFromAButtonLetsTheNavigationGlyphGo() {
+        bar.setSwipeNavigates(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.action("navigation")), 1));
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        touch(MotionEvent.ACTION_MOVE, c.centerX() + 20f, c.centerY());
+        assertEquals(JoystickSteps.Dir.LEFT, view.navHeading());
+        touch(MotionEvent.ACTION_CANCEL, c.centerX() + 20f, c.centerY());
+        assertEquals(JoystickSteps.Dir.NONE, view.navHeading());
+    }
+
     @Test
     public void aKeySequenceSendsItsKeysInTurnOnTapAndOnSwipeUp() {
         showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.keys(Arrays.asList("ctrl+b", "d")))

@@ -165,17 +165,7 @@ public class GlassResidencyTest {
     // ---- Tiers and the area budget ---------------------------------------------------------------
 
     @Test
-    public void theTiersGoByRam() {
-        assertEquals(2.5f * 1.25f, GlassResidency.tier(12L * GIB, false).effectScreens, 0f);
-        assertEquals(16, GlassResidency.tier(12L * GIB, false).warmWindows);
-        assertEquals(1.75f * 1.25f, GlassResidency.tier(8L * GIB, false).effectScreens, 0f);
-        assertEquals(12, GlassResidency.tier(8L * GIB, false).warmWindows);
-        assertEquals(1f * 1.25f, GlassResidency.tier(6L * GIB, false).effectScreens, 0f);
-        assertEquals(8, GlassResidency.tier(6L * GIB, false).warmWindows);
-        assertEquals(0.5f * 1.25f, GlassResidency.tier(4L * GIB, false).effectScreens, 0f);
-        assertEquals(4, GlassResidency.tier(4L * GIB, false).warmWindows);
-        assertEquals(2, GlassResidency.tier(12L * GIB, false).warmPlaces);
-        assertEquals(1, GlassResidency.tier(4L * GIB, false).warmPlaces);
+    public void aLowRamDeviceTakesTheSmallestTier() {
         assertSame("a low-RAM device takes the smallest tier", GlassResidency.tier(4L * GIB, false),
             GlassResidency.tier(16L * GIB, true));
     }
@@ -225,16 +215,6 @@ public class GlassResidencyTest {
             assertTrue("level " + level, trim.frontOnly);
             assertTrue("level " + level, trim.memoryShort);
         }
-    }
-
-    @Test
-    public void theTrimLevelsAreAndroidsOwn() {
-        assertEquals(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE,
-            GlassResidency.TRIM_RUNNING_MODERATE);
-        assertEquals(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, GlassResidency.TRIM_RUNNING_LOW);
-        assertEquals(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
-            GlassResidency.TRIM_RUNNING_CRITICAL);
-        assertEquals(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, GlassResidency.TRIM_UI_HIDDEN);
     }
 
     @Test

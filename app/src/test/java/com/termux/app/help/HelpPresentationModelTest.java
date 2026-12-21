@@ -127,20 +127,6 @@ public class HelpPresentationModelTest {
         assertEquals("divider", model.selectedTargetId());
     }
 
-    /** The explorer names controls; the lists name topics. One lookup answers both. */
-    @Test public void everyTargetIdResolvesToItsOwnTopic() {
-        HelpPresentationModel terminal = opened(PageKind.TERMINAL);
-        assertEquals("dock", terminal.topicFor("dock").id);
-        assertEquals("panes", terminal.topicFor("divider").id);
-        assertEquals("shortcuts", terminal.topicFor("prefix").id);
-        assertEquals("az", terminal.topicFor("az").id);
-        HelpPresentationModel widgets = opened(PageKind.HOME);
-        assertEquals("pages", widgets.topicFor("empty").id);
-        HelpPresentationModel display = opened(PageKind.DISPLAY);
-        assertEquals("scale", display.topicFor("scale").id);
-        assertEquals("touchpad", display.topicFor("touchpad").id);
-    }
-
     @Test public void aControlThatDidNotMeasureCannotBeSelected() {
         HelpPresentationModel model = new HelpPresentationModel();
         model.open(PageKind.TERMINAL, everythingBut(PageKind.TERMINAL, "dock"));

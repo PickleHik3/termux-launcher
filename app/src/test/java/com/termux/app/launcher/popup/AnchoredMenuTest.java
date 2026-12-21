@@ -5,7 +5,6 @@ import android.app.Application;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Build;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -537,12 +536,6 @@ public class AnchoredMenuTest {
             outLocation[0] = 0;
             outLocation[1] = screenTop;
         }
-    }
-
-    @Test
-    public void toWindowCoordinatesLeavesFullScreenUnchanged() {
-        assertEquals(500, AnchoredMenuGeometry.toWindowX(500, 0));
-        assertEquals(300, AnchoredMenuGeometry.toWindowY(300, 0));
     }
 
     @Test

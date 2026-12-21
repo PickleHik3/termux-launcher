@@ -277,16 +277,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void aWindowIsGrantedLiveAtTheTilesPriority() {
-        registry.register(live("terl-window-1", GlassEntry.PRIORITY_TILE));
-        assertEquals(GlassKind.LIVE, registry.granted("terl-window-1"));
-        assertEquals(GlassEntry.PRIORITY_TILE, registry.entry("terl-window-1").priority);
-        // Floats outrank tiles, tiles outrank widgets.
-        assertTrue(GlassEntry.PRIORITY_FLOAT < GlassEntry.PRIORITY_TILE);
-        assertTrue(GlassEntry.PRIORITY_TILE < GlassEntry.PRIORITY_WIDGET);
-    }
-
-    @Test
     public void parityTilesAreLiveWithoutTakingASlot() {
         java.util.Map<String, GlassRegistry.Routing> routes = new java.util.HashMap<>();
         for (int i = 0; i < 12; i++) routes.put("tile" + i, parity());

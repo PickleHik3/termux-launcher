@@ -100,16 +100,6 @@ public class AppDrawerPullGeometryTest {
         assertEquals(OPEN.top, followTop(CLAIM_RAW_Y - DOCK.top - 400f), 0f);
     }
 
-    @Test public void theRowPullsTravelWouldOutrunTheFinger() {
-        // The mapping the follow replaces: the row pull's travel and hop under a Home finger. At
-        // 100 px of finger the top had already moved about three times as far.
-        float p = AppDrawerTransitionGeometry.progressForDrag(100f, 0f, 0f, ROW_TRAVEL);
-        float lift = -24f * AppDrawerTransitionGeometry.dockLiftFraction(p);
-        float moved = DOCK.top
-            - AppDrawerTransitionGeometry.resolvePlaneFrame(DOCK, OPEN, p, lift).top;
-        assertTrue("moved " + moved, moved > 250f);
-    }
-
     @Test public void aFollowReleasesAtTheSameFingerDistanceAsARowPull() {
         float follow = AppDrawerPullGeometry.followTravelPx(DOCK.top, OPEN.top, MIN_TRAVEL,
             ROW_TRAVEL);

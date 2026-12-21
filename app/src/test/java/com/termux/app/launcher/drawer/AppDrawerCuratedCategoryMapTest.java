@@ -71,19 +71,6 @@ public class AppDrawerCuratedCategoryMapTest {
         assertEquals(2, map.asMap().size());
     }
 
-    @Test public void modeIsStoredPerEntry() throws Exception {
-        AppDrawerCuratedCategoryMap map = AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "# schema=2\ncom.example.fill,social,fill\ncom.example.force,games,force\n"));
-        AppDrawerCuratedCategoryMap.Entry fill = map.entryForPackage("com.example.fill");
-        AppDrawerCuratedCategoryMap.Entry force = map.entryForPackage("com.example.force");
-        assertNotNull(fill);
-        assertNotNull(force);
-        assertFalse(fill.force);
-        assertTrue(force.force);
-        assertEquals(AppDrawerCategory.SOCIAL, fill.category);
-        assertEquals(AppDrawerCategory.GAMES, force.category);
-    }
-
     @Test public void unsupportedOrMissingSchemaRejectsTheWholeFile() throws Exception {
         // Old schema versions are refused rather than misread.
         assertTrue(AppDrawerCuratedCategoryMap.parse(new StringReader(

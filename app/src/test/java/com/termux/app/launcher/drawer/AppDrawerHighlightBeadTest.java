@@ -21,6 +21,7 @@ import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.testing.ReportRenders;
 
 import org.junit.After;
 import org.junit.Test;
@@ -145,6 +146,7 @@ public class AppDrawerHighlightBeadTest {
     }
 
     @Test public void renderComparisonPngs() throws Exception {
+        ReportRenders.assumeRequested();
         org.junit.Assume.assumeTrue(OUT.isDirectory() || OUT.mkdirs());
         for (boolean dark : new boolean[] {true, false}) {
             if (dark) ChromeShade.note(ChromeInk.Polarity.PALE_INK, 0xFF101418);

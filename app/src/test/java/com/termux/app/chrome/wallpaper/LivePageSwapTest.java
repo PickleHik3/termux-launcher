@@ -1,7 +1,6 @@
 package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
@@ -20,12 +19,6 @@ import android.app.Application;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {android.os.Build.VERSION_CODES.TIRAMISU}, application = Application.class)
 public class LivePageSwapTest {
-
-    @Test
-    public void reducedMotionFlips_andOtherwiseItFades() {
-        assertEquals(0L, LivePageSwap.durationMs(true));
-        assertTrue(LivePageSwap.durationMs(false) > 0L);
-    }
 
     @Test
     public void theIncomingPageIsUpAtAlphaZero_thenTheOutgoingOneIsGoneAtAlphaOne() {

@@ -42,6 +42,7 @@ public class ControlBarViewTest {
         new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL),
         new ControlBarFront.Pane(3, PaneKind.SHELL));
     private boolean azRaises = true;
+    private boolean stepsOn = true;
     private ControlBarView view;
     private Activity activity;
 
@@ -64,8 +65,9 @@ public class ControlBarViewTest {
             @Override public void onFoldTab(long paneId) { heard.add("fold " + paneId); }
             @Override public void onPlaceHeld() { heard.add("place held"); }
             @Override public void onBarHeld() { heard.add("bar held"); }
-            @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
                 heard.add("flick " + dir);
+                return stepsOn;
             }
             @Override public void onOverviewAsked() { heard.add("overview"); }
             @Override public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
@@ -306,6 +308,30 @@ public class ControlBarViewTest {
         view.setSwipeFollows(false);
         swipe(free, 26f, free + 60f, 28f);
         assertEquals(Arrays.asList("flick RIGHT"), heard);
+    }
+
+    /**
+     * The navigation glyph points where the user is heading, not where the finger goes: a swipe that
+     * follows the finger points the other way from the first of it, and one with nowhere to go ends
+     * with the glyph at rest.
+     */
+    @Test public void theNavigationGlyphPointsWhereASwipeIsHeading() {
+        view.setSwipeNavigates(true);
+        float free = markX(2) + 60f;
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, free, 26f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, free + 18f, 26f, 0));
+        assertEquals("before it steps", JoystickSteps.Dir.LEFT, view.navHeading());
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, free + 18f, 26f, 0));
+        assertEquals(JoystickSteps.Dir.NONE, view.navHeading());
+        swipe(free, 26f, free, -60f);
+        assertEquals(JoystickSteps.Dir.DOWN, view.navHeading());
+        view.setSwipeFollows(false);
+        swipe(free, 26f, free + 60f, 28f);
+        assertEquals(JoystickSteps.Dir.RIGHT, view.navHeading());
+        stepsOn = false;
+        swipe(free, 26f, free - 60f, 28f);
+        assertEquals("nowhere to go", JoystickSteps.Dir.NONE, view.navHeading());
     }
 
     /** A swipe from the last mark outward reaches no mark, and still goes one pane along. */
