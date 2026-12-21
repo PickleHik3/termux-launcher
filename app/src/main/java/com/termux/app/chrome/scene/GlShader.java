@@ -55,6 +55,9 @@ final class GlShader {
     /** Location per {@link ShaderPrelude#UNIFORMS} index; -1 when the program lacks it. */
     @NonNull private final int[] mLoc = new int[ShaderPrelude.UNIFORMS.length];
 
+    /** Location of each own knob ({@link ShaderParams#parse} order); -1 when the program lacks it. */
+    @NonNull private final int[] mParamLoc = new int[ShaderParams.MAX];
+
     /** Location of {@code uTexMatrix}; -1 for a user shader. */
     private int mTexMatrixLoc = -1;
     private int mTargetLoc = -1;
@@ -62,6 +65,7 @@ final class GlShader {
     private GlShader(int program, @NonNull ShaderPrelude.Built built) {
         this.program = program;
         this.built = built;
+        java.util.Arrays.fill(mParamLoc, -1);
     }
 
     /** The video passthrough program (spec decision 2); throws {@link IllegalStateException} when the GPU rejects it. */
@@ -128,7 +132,16 @@ final class GlShader {
         }
         GlShader shader = new GlShader(program, built);
         shader.readUniforms();
+        shader.readParams(ShaderParams.parse(userSource));
         return shader;
+    }
+
+    /** The own knobs' locations: a float uniform of that name the program kept. */
+    private void readParams(@NonNull List<ShaderParams.Param> params) {
+        for (int i = 0; i < params.size() && i < mParamLoc.length; i++) {
+            int loc = GLES20.glGetUniformLocation(program, params.get(i).name);
+            mParamLoc[i] = loc;
+        }
     }
 
     /** {@code built} null: our own shader, its log is not mapped. */
@@ -226,6 +239,10 @@ final class GlShader {
         for (int c = 0; c < 3; c++) {
             int loc = l[ShaderPrelude.TL_COLOR0 + c];
             if (loc >= 0) GLES20.glUniform3fv(loc, 1, in.colors, c * 3);
+        }
+        if (l[ShaderPrelude.TL_INTENSITY] >= 0) GLES20.glUniform1f(l[ShaderPrelude.TL_INTENSITY], in.intensity);
+        for (int i = 0; i < mParamLoc.length; i++) {
+            if (mParamLoc[i] >= 0) GLES20.glUniform1f(mParamLoc[i], in.params[i]);
         }
     }
 

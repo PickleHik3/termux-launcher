@@ -20,8 +20,7 @@ import org.junit.Test;
  * of the screen and the bands standing on it and nothing else.
  *
  * <p>The 1300×600 landscape screen the round was measured on is the case at the centre of this
- * file: a status bar, a dock, an A–Z row, an extra-keys row and a keyboard sharing 600px with a
- * terminal reading four lines.
+ * file: a status bar, a dock, an A–Z row and a keyboard sharing 600px with a terminal.
  */
 public class CanvasBudgetPolicyTest {
 
@@ -44,18 +43,17 @@ public class CanvasBudgetPolicyTest {
             .status(px(statusExpanded ? 96f : 32f, density), px(76f, density))
             .apps(px(56f, density), px(64f, density))
             .az(px(20f, density), px(30f, density))
-            .extraKeys(px(40f, density), px(50f, density))
             .build();
     }
 
-    private static PlaceLayout layout(Edge status, RowPlacement apps, RowPlacement keys) {
-        return new PlaceLayout(status, apps, true, Edge.BOTTOM, keys, KeyboardMode.RESIZE,
+    private static PlaceLayout layout(Edge status, RowPlacement apps) {
+        return new PlaceLayout(status, apps, true, Edge.BOTTOM, KeyboardMode.RESIZE,
             KeyboardForm.DOCKED, 4, 5);
     }
 
     /** The arrangement the review was taken on: everything along the top and bottom. */
     private static PlaceLayout stackedLayout() {
-        return layout(Edge.TOP, RowPlacement.BOTTOM, RowPlacement.BOTTOM);
+        return layout(Edge.TOP, RowPlacement.BOTTOM);
     }
 
     // ------------------------------------------------------------------ the floor
@@ -102,7 +100,7 @@ public class CanvasBudgetPolicyTest {
         CanvasBudgetPolicy.Budget budget = CanvasBudgetPolicy.compute(LANDSCAPE_HEIGHT_180,
             PlaceOrientation.LANDSCAPE, keyboard, stackedLayout(), metrics(D180, true), D180);
         int top = px(96f, D180);
-        int bottom = px(56f, D180) + px(20f, D180) + px(40f, D180);
+        int bottom = px(56f, D180) + px(20f, D180);
         // Everything asked for adds up to more screen than there is once the canvas has its floor,
         // and the keyboard is what hands the difference back.
         assertEquals(top, budget.topPx);
@@ -118,7 +116,7 @@ public class CanvasBudgetPolicyTest {
 
     @Test
     public void aCompactBarInLandscapeIsRoomTheKeyboardKeeps() {
-        int keyboard = 250;
+        int keyboard = 280;
         CanvasBudgetPolicy.Budget expanded = CanvasBudgetPolicy.compute(LANDSCAPE_HEIGHT_180,
             PlaceOrientation.LANDSCAPE, keyboard, stackedLayout(), metrics(D180, true), D180);
         CanvasBudgetPolicy.Budget compact = CanvasBudgetPolicy.compute(LANDSCAPE_HEIGHT_180,
@@ -136,7 +134,7 @@ public class CanvasBudgetPolicyTest {
         CanvasBudgetPolicy.Budget budget = CanvasBudgetPolicy.compute(LANDSCAPE_HEIGHT_180,
             PlaceOrientation.LANDSCAPE, 0, stackedLayout(), metrics(D180, true), D180);
         assertEquals(px(96f, D180), budget.topPx);
-        assertEquals(px(56f, D180) + px(20f, D180) + px(40f, D180), budget.bottomPx);
+        assertEquals(px(56f, D180) + px(20f, D180), budget.bottomPx);
         assertEquals(0, budget.keyboardPx);
         assertTrue("well clear of the floor", budget.canvasPx > budget.floorPx);
         assertTrue(budget.fits());
@@ -161,7 +159,7 @@ public class CanvasBudgetPolicyTest {
         assertEquals(budget.floorPx - budget.canvasPx, budget.shortfallPx);
         // The bottom stack gave what it could; the top stack — the bar the wall's pager rides —
         // gave nothing.
-        int bottomAsked = px(56f, D260) + px(20f, D260) + px(40f, D260);
+        int bottomAsked = px(56f, D260) + px(20f, D260);
         assertEquals(px(96f, D260), budget.topPx);
         assertTrue(budget.bottomPx < bottomAsked);
         assertTrue(budget.bottomPx
@@ -177,7 +175,7 @@ public class CanvasBudgetPolicyTest {
                     density);
                 assertEquals("top @" + density, px(96f, density), budget.topPx);
                 assertEquals("bottom @" + density,
-                    px(56f, density) + px(20f, density) + px(40f, density), budget.bottomPx);
+                    px(56f, density) + px(20f, density), budget.bottomPx);
                 assertEquals("keyboard @" + density, keyboard, budget.keyboardPx);
                 assertTrue("fits @" + density, budget.fits());
             }
@@ -209,7 +207,7 @@ public class CanvasBudgetPolicyTest {
         // The same bar, moved from the top edge to the left one: it is a column there, so the
         // vertical budget stops counting it and the canvas grows by exactly what it took.
         PlaceLayout onTop = stackedLayout();
-        PlaceLayout onSide = layout(Edge.LEFT, RowPlacement.BOTTOM, RowPlacement.BOTTOM);
+        PlaceLayout onSide = layout(Edge.LEFT, RowPlacement.BOTTOM);
         CanvasBudgetPolicy.Budget top = CanvasBudgetPolicy.compute(LANDSCAPE_HEIGHT_180,
             PlaceOrientation.LANDSCAPE, 0, onTop, metrics(D180, true), D180);
         CanvasBudgetPolicy.Budget side = CanvasBudgetPolicy.compute(LANDSCAPE_HEIGHT_180,

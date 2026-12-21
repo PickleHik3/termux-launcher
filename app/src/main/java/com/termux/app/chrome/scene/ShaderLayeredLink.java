@@ -18,13 +18,13 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * The link from a shader's photo to the Layered photo it was taken from: what gives the shader a
- * subject mask (iChannel2) and the launcher a wallpaper clock and a front to draw over its output.
+ * subject mask (iChannel2) and the launcher the widget behind the subject and a front to draw over its output.
  *
  * <p>Picking a Layered photo as a shader's photo copies the photo and its depth map into the
  * shader's folder, as a gallery pick does, and writes {@code layered.json} beside them:
  * {@code {"photo": the copied photo's file name, "layered": the Layered photo's id}}. The link holds
  * only while {@code photo} is the shader's current photo, so choosing another photo ends it without
- * anything else to clean up. The mask and the clock are read from the Layered photo's own folder,
+ * anything else to clean up. The mask is read from the Layered photo's own folder,
  * so a Layered photo that is gone leaves a plain photo shader.</p>
  */
 public final class ShaderLayeredLink {

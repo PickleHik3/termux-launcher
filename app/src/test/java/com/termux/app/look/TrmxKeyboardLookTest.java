@@ -19,31 +19,31 @@ public class TrmxKeyboardLookTest {
     public void theKeyboardWearsItsOwnValues() {
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 4);
-        assertEquals(80, look.opacityPercent());
+        assertEquals(80, look.worn().opacityPercent);
         // Readable first: a thinner own tint is held to the floor.
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 12);
-        assertEquals(TrmxGlass.READABLE_OPACITY_FLOOR_PERCENT, look.opacityPercent());
+        assertEquals(TrmxGlass.READABLE_OPACITY_FLOOR_PERCENT, look.worn().opacityPercent);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
         // 4 dp is kept on its nearest stop, 5 dp.
-        assertEquals(5, look.blurDp());
+        assertEquals(5, look.worn().blurDp);
     }
 
     @Test
     public void theGrainMovesWithTheKeyboardsBlurStop() {
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 36);
-        assertEquals(TrmxBlurStops.grainPercent(36), look.grainPercent());
+        assertEquals(TrmxBlurStops.grainPercent(36), look.worn().grainPercent);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 0);
-        assertEquals(0, look.grainPercent());
+        assertEquals(0, look.worn().grainPercent);
         store.followGlobal(TrmxSurface.KEYBOARD, TrmxProperty.BLUR);
-        assertEquals(TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), look.grainPercent());
+        assertEquals(TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), look.worn().grainPercent);
     }
 
     @Test
     public void underPrismTheKeyboardWearsItsTransparencyEvenItsOwnThinTint() {
         store.pick(TrmxLooks.PRISM, true);
-        assertEquals(TrmxLooks.PRISM_OPACITY, look.opacityPercent());
+        assertEquals(TrmxLooks.PRISM_OPACITY, look.worn().opacityPercent);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 14);
-        assertEquals(14, look.opacityPercent());
+        assertEquals(14, look.worn().opacityPercent);
     }
 
     /**
@@ -58,18 +58,18 @@ public class TrmxKeyboardLookTest {
         for (String id : new String[] {TrmxLooks.PRISM, TrmxLooks.CLEAR}) {
             plain.pick(id, true);
             floating[0] = true;
-            assertEquals(id, TrmxGlass.RAISED_BLUR_DP, keys.blurDp());
-            assertEquals(id, TrmxBlurStops.grainPercent(plain.global(TrmxProperty.BLUR)), keys.grainPercent());
+            assertEquals(id, TrmxGlass.RAISED_BLUR_DP, keys.worn().blurDp);
+            assertEquals(id, TrmxBlurStops.grainPercent(TrmxGlass.RAISED_BLUR_DP), keys.worn().grainPercent);
             floating[0] = false;
-            assertEquals(id, plain.global(TrmxProperty.BLUR), keys.blurDp());
+            assertEquals(id, plain.global(TrmxProperty.BLUR), keys.worn().blurDp);
         }
     }
 
     @Test
     public void withNoOwnValueTheKeyboardWearsGlobal() {
         assertEquals(Math.max(TrmxGlass.READABLE_OPACITY_FLOOR_PERCENT, store.global(TrmxProperty.OPACITY)),
-            look.opacityPercent());
-        assertEquals(store.global(TrmxProperty.BLUR), look.blurDp());
+            look.worn().opacityPercent);
+        assertEquals(store.global(TrmxProperty.BLUR), look.worn().blurDp);
     }
 
     @Test
@@ -117,12 +117,12 @@ public class TrmxKeyboardLookTest {
         store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, 36);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 5);
-        assertEquals(55, sheet.opacityPercent());
-        assertEquals(store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR), sheet.blurDp());
-        assertEquals(TrmxBlurStops.grainPercent(36), sheet.grainPercent());
+        assertEquals(55, sheet.worn().opacityPercent);
+        assertEquals(store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR), sheet.worn().blurDp);
+        assertEquals(TrmxBlurStops.grainPercent(36), sheet.worn().grainPercent);
         // Floating: the Keyboard look again.
         docked[0] = false;
-        assertEquals(80, sheet.opacityPercent());
-        assertEquals(5, sheet.blurDp());
+        assertEquals(80, sheet.worn().opacityPercent);
+        assertEquals(5, sheet.worn().blurDp);
     }
 }

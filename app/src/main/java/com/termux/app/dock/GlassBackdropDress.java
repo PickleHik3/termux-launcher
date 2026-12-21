@@ -22,8 +22,8 @@ import com.termux.app.chrome.SharedFrameDrawable;
 import com.termux.app.chrome.SurfaceDirtyLedger;
 
 /**
- * The backdrop half both cards that wear the dock slab's glass share ({@link KeysCardDress},
- * {@link TerminalHostDress}): the Live picture, the program's effect, the ledger record, the
+ * The backdrop half the cards that wear the dock slab's glass share ({@link TerminalHostDress},
+ * {@link FootDress}): the Live picture, the program's effect, the ledger record, the
  * ground overlay and the layout watch. What differs per card is parameterised: the ledger key,
  * the backdrop's id, whether the slab's shelf is under it, and through {@link Owner} the glass
  * radius, the seams, the shape and the shelf. Docked and Floating stay distinct through those
@@ -53,7 +53,7 @@ final class GlassBackdropDress {
 
     @NonNull private final DockController mDock;
     @NonNull private final DockController.Host mHost;
-    @NonNull private final KeysCardDress.Source mSource;
+    @NonNull private final CardGlassSource mSource;
     @NonNull private final Owner mOwner;
     @NonNull private final SurfaceDirtyLedger.Backdrop mKey;
     /** The card's own effect and its remembered params (the host's are the dock's). */
@@ -71,7 +71,7 @@ final class GlassBackdropDress {
     @NonNull private final float[] mCap = new float[4];
     @NonNull private final Rect mFrameRect = new Rect();
 
-    GlassBackdropDress(@NonNull DockController dock, @NonNull KeysCardDress.Source source,
+    GlassBackdropDress(@NonNull DockController dock, @NonNull CardGlassSource source,
                        @NonNull Owner owner, @NonNull SurfaceDirtyLedger.Backdrop key,
                        int backdropId, boolean slabShelf) {
         mDock = dock;
@@ -92,8 +92,8 @@ final class GlassBackdropDress {
             @Override public float dockCover() {
                 return mCover;
             }
-            @Override public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
-                DockSurface.applySlabGlass(program, mDock.keysCardSlabSpec(), slabShelf);
+            @Override public void slabSurface(@NonNull float[] out) {
+                DockSurface.slabSurface(mDock.terminalCardSlabSpec(), slabShelf, out);
             }
             @Override public boolean keyLensActive() {
                 return false;
@@ -146,16 +146,16 @@ final class GlassBackdropDress {
             return;
         }
         boolean managed = mSource.managedSource();
-        int hOver = CapsuleGlass.horizontalOverscanPx(
+        int hOver = FloatingHostGlass.horizontalOverscanPx(
             mHost.dpToPx(Math.max(0, state.blurRadiusDp)), mHost.density());
         // The foot under the gesture pill is the surface's own bottom: the backdrop reaches past it.
-        int seamOver = CapsuleGlass.seamOverscanPx(mSource.footPx(), hOver);
+        int seamOver = FloatingHostGlass.seamOverscanPx(mSource.footPx(), hOver);
         int width = surface.getWidth();
         int height = surface.getHeight();
-        CapsuleGlass.applyOverscan(backdrop, width, height, hOver, seamOver);
+        FloatingHostGlass.applyOverscan(backdrop, width, height, hOver, seamOver);
         // The laid-out origin: the lane's slide and the rows' lift are the anchor's, not the key.
         GlassAnchor.layoutOriginOnScreen(surface, mOrigin, mRoot);
-        Rect target = CapsuleGlass.targetRect(mOrigin, width, height, hOver, seamOver);
+        Rect target = FloatingHostGlass.targetRect(mOrigin, width, height, hOver, seamOver);
         SharedFrameDrawable installed = SharedFrameDrawable.of(backdrop.getDrawable());
         SurfaceDirtyLedger ledger = mHost.chrome().ledger();
         float cover = mDock.dockGlassCover();
@@ -195,7 +195,7 @@ final class GlassBackdropDress {
             float reach = GlassRefraction.seamReachPx(GlassStack.lookFor(mSource.fancierLook()),
                 mHost.density(), radius);
             if (!mOwner.cutRect(mCap, hOver, reach))
-                CapsuleGlass.capRect(mCap, hOver, width, height, seamOver, reach, mOwner.seams());
+                FloatingHostGlass.capRect(mCap, hOver, width, height, seamOver, reach, mOwner.seams());
             RenderEffect glass = mEffects.buildDockAndRemember(0f, mCap[0], mCap[1], mCap[2],
                 mCap[3], radius);
             backdrop.setRenderEffect(glass);

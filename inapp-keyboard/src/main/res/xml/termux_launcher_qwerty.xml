@@ -17,7 +17,7 @@
   A user layout at ~/.termux/keyboard/layout.xml replaces this file wholesale. The same content
   ships as an editable starting point in ~/.termux/launcher/examples/keyboard-layout.xml.
 -->
-<keyboard bottom_row="false" name="QWERTY (Termux Launcher)" script="latin">
+<keyboard bottom_row="false" name="QWERTY (Trmx Launcher)" script="latin">
   <row>
     <key c="q" ne="1" se="loc esc"/>
     <key c="w" nw="~" ne="2" sw="\@"/>

@@ -22,6 +22,7 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
@@ -136,72 +137,25 @@ public class LayeredStoreTest {
     }
 
     @Test
-    public void anOldChoicesFileReadsAsClockOff() {
-        // The schema-1 file a build before the wallpaper clock wrote.
-        Choices old = Choices.parse("{\"version\":1,\"front\":\"subject\",\"model\":\"ormbg\",\"empty\":false,"
-            + "\"made\":true,\"createdAt\":5,\"hard\":true}");
-        assertNotNull(old);
-        assertFalse(old.clock.on);
-        assertEquals(LayeredStore.Clock.OFF, old.clock);
-    }
-
-    @Test
-    public void theClockRoundTripsWithTheChoices() {
-        LayeredStore.Clock clock = new LayeredStore.Clock(true, "slab", 0.5f, 0.3f, 0xFFFFE082, 0xFF101010, true);
-        Choices made = new Choices(Front.DEPTH, "", 0.4f, false, true, 9L, true).withClock(clock);
-        Choices back = Choices.parse(made.toJson());
-        assertNotNull(back);
-        assertEquals(clock, back.clock);
-        assertEquals(clock, back.madeNow().clock);
-        // A colour from the photo stores no colour.
-        LayeredStore.Clock auto = new LayeredStore.Clock(true, "lcd", 2f, Float.NaN, 0, 0, false);
-        assertTrue(auto.fromPhoto());
-        assertEquals(1f, auto.size, 0f);
-        assertEquals(LayeredStore.Clock.DEFAULT_HEIGHT, auto.height, 0f);
-        assertEquals(auto, Choices.parse(made.withClock(auto).toJson()).clock);
-    }
-
-    @Test
-    public void writingTheClockKeepsTheRestOfTheChoices() throws Exception {
-        File dir = folder("clk1");
-        Choices made = new Choices(Front.SUBJECT, "u2net", Float.NaN, false, true, 7L, true);
-        LayeredStore.writeChoices(dir, made);
-        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.NEW_MAKE));
-        Choices back = LayeredStore.readChoices(dir);
-        assertNotNull(back);
-        assertEquals(LayeredStore.Clock.NEW_MAKE, back.clock);
-        assertEquals("u2net", back.model);
-        assertTrue(back.made);
-        assertEquals(7L, back.createdAtMs);
-        assertFalse(LayeredStore.writeClock(folder("clk2"), LayeredStore.Clock.NEW_MAKE));
-    }
-
-    @Test
-    public void tiltIsOffForAnOldFileAndRoundTripsWithTheChoices() throws Exception {
-        Choices made = new Choices(Front.SUBJECT, "u2net", Float.NaN, false, true, 7L, true);
-        org.json.JSONObject oldFile = new org.json.JSONObject(made.withTilt(true).toJson());
-        oldFile.remove("tilt");
-        assertFalse(Choices.parse(oldFile.toString()).tilt);
-        assertFalse(made.tilt);
-        Choices on = made.withTilt(true);
-        assertTrue(Choices.parse(on.toJson()).tilt);
-        assertTrue(on.madeNow().tilt);
-        assertTrue(on.withClock(LayeredStore.Clock.NEW_MAKE).tilt);
-        File dir = folder("tilt1");
-        LayeredStore.writeChoices(dir, made);
-        assertTrue(LayeredStore.writeTilt(dir, true));
-        Choices back = LayeredStore.readChoices(dir);
-        assertTrue(back.tilt);
-        assertEquals("u2net", back.model);
-        assertFalse(LayeredStore.writeTilt(folder("tilt2"), true));
-    }
-
-    /** A new make changes the lock screen only when the user turns it on (decided 2026-12-10). */
-    @Test public void aNewMakeLeavesTheLockScreenAlone() {
-        LayeredStore.Choices made = new LayeredStore.Choices(LayeredStore.Front.SUBJECT, "m", Float.NaN, false,
-            true, 0L, false, LayeredStore.Clock.NEW_MAKE);
-        assertFalse("Also on the lock screen starts off", made.lock);
-        assertFalse("Move with the phone starts off", made.tilt);
+    public void theChoicesKeepOnlyThePhotosFrontAndAnOldFileStillShowsItsLook() throws Exception {
+        // The look (clock, tilt, strength, lock) is the launcher's now: the choices never write it.
+        String json = new Choices(Front.SUBJECT, "u2net", Float.NaN, false, true, 7L, true).toJson();
+        for (String key : new String[] {"clock", "tilt", "parallax", "lock"}) {
+            assertFalse(key, new org.json.JSONObject(json).has(key));
+        }
+        // A file from before still reads as choices, and its old look stays readable for the seed.
+        File dir = folder("old1");
+        String old = "{\"version\":1,\"front\":\"subject\",\"model\":\"ormbg\",\"made\":true,"
+            + "\"createdAt\":5,\"hard\":true,\"tilt\":true,\"clock\":{\"on\":true,\"face\":\"slab\"}}";
+        Files.write(new File(dir, LayeredStore.CHOICES_FILE).toPath(), old.getBytes(StandardCharsets.UTF_8));
+        Choices read = LayeredStore.readChoices(dir);
+        assertNotNull(read);
+        assertEquals("ormbg", read.model);
+        org.json.JSONObject raw = LayeredStore.readChoicesJson(dir);
+        assertNotNull(raw);
+        assertTrue(raw.getBoolean("tilt"));
+        assertEquals("slab", raw.getJSONObject("clock").getString("face"));
+        assertNull(LayeredStore.readChoicesJson(folder("none")));
     }
 
     /** A made Layered photo of {@code photo}'s bytes whose choices were last written at {@code at}. */
@@ -261,53 +215,23 @@ public class LayeredStoreTest {
     }
 
     @Test
-    public void parallaxStrengthEdgesAndTheClocksPlaceAcrossSurviveARoundTrip() {
-        Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L, true,
-            LayeredStore.Clock.NEW_MAKE.withPlace(0.2f, 0.3f), true, false,
-            java.util.Collections.<LayeredTaps.Tap>emptyList())
-            .withParallax(0.75f).withEdges(LayeredLayers.EDGES);
-        Choices back = Choices.parse(made.toJson());
-        assertEquals(made.clock, back.clock);
-        assertTrue(back.tilt);
-        assertEquals(0.75f, back.parallax, 1e-6f);
-        assertEquals(LayeredLayers.EDGES, back.edges);
-        assertEquals(0.2f, back.clock.across, 1e-6f);
-        assertEquals(0.3f, back.clock.height, 1e-6f);
-    }
-
-    @Test
-    public void choicesSavedBeforeParallaxStrengthReadTheDefaultsAndNoEdges() {
-        Choices old = Choices.parse("{\"version\":1,\"made\":true,\"front\":\"subject\",\"tilt\":true,"
-            + "\"clock\":{\"on\":true,\"size\":0.6,\"height\":0.2}}");
-        assertEquals(Choices.DEFAULT_PARALLAX, old.parallax, 1e-6f);
-        assertEquals(0, old.edges);
-        assertEquals("a clock saved before it moved across stands in the middle",
-            LayeredStore.Clock.DEFAULT_ACROSS, old.clock.across, 1e-6f);
-    }
-
-    @Test
-    public void parallaxStrengthIsHeldToNothingThroughFull() {
-        Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L);
-        assertEquals(1f, made.withParallax(3f).parallax, 1e-6f);
-        assertEquals(0f, made.withParallax(-1f).parallax, 1e-6f);
-        assertEquals(Choices.DEFAULT_PARALLAX, made.withParallax(Float.NaN).parallax, 1e-6f);
-        assertEquals("every change keeps the strength", 0.9f,
-            made.withParallax(0.9f).withTilt(true).withLock(true).madeNow().parallax, 1e-6f);
+    public void edgesSurviveARoundTripAndAnOldFileHasNone() {
+        Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L, true)
+            .withEdges(LayeredLayers.EDGES);
+        assertEquals(LayeredLayers.EDGES, Choices.parse(made.toJson()).edges);
+        assertEquals(0, Choices.parse("{\"version\":1,\"made\":true,\"front\":\"subject\"}").edges);
     }
 
     @Test
     public void aChangedFrontKeepsEveryOtherChoice() {
         Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L, true,
-            LayeredStore.Clock.NEW_MAKE.withOn(true), true, true,
-            java.util.Collections.<LayeredTaps.Tap>emptyList())
-            .withParallax(0.3f).withEdges(LayeredLayers.EDGES);
+            java.util.Collections.<LayeredTaps.Tap>emptyList(), LayeredLayers.EDGES);
         Choices cut = made.withFront(Front.DEPTH, 0.4f, false, java.util.Collections.<LayeredTaps.Tap>emptyList());
         assertEquals(Front.DEPTH, cut.front);
         assertEquals(0.4f, cut.level, 1e-6f);
-        assertEquals(0.3f, cut.parallax, 1e-6f);
-        assertTrue(cut.tilt);
-        assertTrue(cut.lock);
-        assertTrue(cut.clock.on);
+        assertEquals("ormbg", cut.model);
+        assertTrue(cut.made);
+        assertEquals(1L, cut.createdAtMs);
         assertEquals(LayeredLayers.EDGES, cut.edges);
     }
 }

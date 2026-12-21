@@ -57,6 +57,9 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     public MultiBackendTaiRuntime(@NonNull Context context) {
         this(context, new TaiResidency());
         processInstance = this;
+        // The launcher's process reads when a model was resident, to tell a kill the model caused.
+        final Context app = context.getApplicationContext();
+        residency().watchModels(resident -> TaiResidentLog.record(app, resident, System.currentTimeMillis()));
     }
 
     /**

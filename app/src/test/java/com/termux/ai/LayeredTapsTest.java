@@ -99,7 +99,7 @@ public class LayeredTapsTest {
     @Test
     public void tapsAreSavedInTheChoicesAndAnOldFileReadsAsNone() {
         LayeredStore.Choices choices = new LayeredStore.Choices(LayeredStore.Front.SUBJECT, "ormbg", Float.NaN,
-            false, true, 7L, true, LayeredStore.Clock.NEW_MAKE);
+            false, true, 7L, true);
         assertTrue(choices.taps.isEmpty());
         assertFalse(choices.toJson().contains("taps"));
         List<Tap> taps = Arrays.asList(new Tap(1, 0.25f, 0.75f, true), new Tap(3, 0.5f, 0.5f, false));
@@ -107,8 +107,6 @@ public class LayeredTapsTest {
         LayeredStore.Choices back = LayeredStore.Choices.parse(withTaps.toJson());
         assertNotNull(back);
         assertEquals(taps, back.taps);
-        assertEquals("the clock is kept", LayeredStore.Clock.NEW_MAKE, back.clock);
-        assertEquals("a clock change keeps the taps", taps, back.withClock(LayeredStore.Clock.OFF).taps);
         assertEquals(taps, back.madeNow().taps);
         String old = "{\"version\":1,\"front\":\"subject\",\"model\":\"ormbg\",\"empty\":false,\"made\":true,"
             + "\"createdAt\":5,\"hard\":true}";
@@ -177,7 +175,7 @@ public class LayeredTapsTest {
         Files.write(new File(dir, LayeredStore.BACKGROUND_FILE).toPath(), new byte[] {1});
         io.put(new File(dir, LayeredStore.SUBJECT_FILE), row(0, 1), 4, 1);
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(LayeredStore.Front.SUBJECT, "ormbg", Float.NaN,
-            false, true, 7L, true, LayeredStore.Clock.NEW_MAKE));
+            false, true, 7L, true));
         return dir;
     }
 
@@ -197,7 +195,6 @@ public class LayeredTapsTest {
         assertNotNull(saved);
         assertEquals(taps, saved.taps);
         assertTrue(saved.made);
-        assertEquals(LayeredStore.Clock.NEW_MAKE, saved.clock);
         assertFalse("an object no tap names is dropped", new File(dir, LayeredTaps.fileName(5)).exists());
         assertTrue(new File(dir, LayeredTaps.fileName(1)).exists());
 

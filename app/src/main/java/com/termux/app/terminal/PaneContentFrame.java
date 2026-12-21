@@ -336,15 +336,21 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mRetroEffect.setDim(dimmed ? 1f : 0f);
     }
 
+    /** The window's glass recording rule, while attached: a recording never draws a SurfaceView. */
+    @androidx.annotation.Nullable private com.termux.app.glass.BackdropRecording mRecording;
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        // Found once here: drawChild reads it for every child of every recorded frame.
+        mRecording = com.termux.app.glass.BackdropRecording.of(this);
         refreshAmbient();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        mRecording = null;
         refreshAmbient();
     }
 
@@ -915,7 +921,8 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
 
     private boolean drawChildUncovered(Canvas canvas, View child, long drawingTime) {
         // A backdrop recording never holds a SurfaceView (the display's): it would move the real surface.
-        if (com.termux.app.chrome.BackdropRecording.skips(child)) return false;
+        com.termux.app.glass.BackdropRecording recording = mRecording;
+        if (recording != null && recording.skips(child)) return false;
         if (child == mContent) drawBezel(canvas);
         if (child != mContent || !drawPaddingFillBand(canvas))
             return super.drawChild(canvas, child, drawingTime);

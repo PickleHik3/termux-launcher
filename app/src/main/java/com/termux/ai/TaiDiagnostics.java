@@ -75,7 +75,7 @@ public final class TaiDiagnostics {
     @NonNull
     static String compose(long nowMs, @NonNull String events, @NonNull String history, @Nullable String crashMarker) {
         StringBuilder text = new StringBuilder();
-        text.append("Termux Launcher on-device AI diagnostics, ")
+        text.append("Trmx Launcher on-device AI diagnostics, ")
             .append(TaiEventLog.formatLine(nowMs, "generated", null, null, null, 0, 0L, 0L, null).split(" ")[0]).append('\n');
         text.append("\n== events.log.1 + events.log ==\n");
         text.append(events.isEmpty() ? "(no events logged)\n" : events);

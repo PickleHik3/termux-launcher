@@ -31,7 +31,7 @@ public final class GlobalCard {
             .pair(1, Row.OPACITY, Row.FROST)
             .tier(1, Row.TINT)
             .choice(3, Row.THEME)
-            .choice(3, Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION)
+            .choice(3, Row.HOME_ICON_SIZE, Row.CONTRAST)
             .chips(3, Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN)
             .tier(3, Row.TINT_HUE)
             .links(3, Row.TOOL_COLOURS)

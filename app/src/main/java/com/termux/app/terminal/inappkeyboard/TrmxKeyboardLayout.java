@@ -13,13 +13,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Trmx's launcher layouts (ADR 0042) stand in for the bundled launcher layout while the Trmx
- * desktop switch is on: the same keys with the Trmx key on Ctrl's north-east corner, the clipboard
- * key on Alt's and the switch-keyboard key on Alt's south-west, in the layout Settings chose
- * ({@code keyboard.layout}: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or Custom). Custom is the
- * user's own {@code layout.xml}; until there is one it shows the layout that was chosen before.
- * With the switch off the keyboard is today's. Every place that loads a bundled layout asks
- * {@link #forTrmx} as it loads, so the switch and the choice are read then.
+ * Trmx's launcher layouts (ADR 0042) stand in for the bundled launcher layout, which is kept only
+ * as the id that names "the launcher layout": the Trmx key on Ctrl's north-east corner, the
+ * clipboard key on Alt's and the switch-keyboard key on Alt's south-west, in the layout Settings
+ * chose ({@code keyboard.layout}: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or Custom). Custom is
+ * the user's own {@code layout.xml}; until there is one it shows the layout that was chosen
+ * before. Every place that loads a bundled layout asks {@link #forTrmx} as it loads, so the
+ * choice is read then.
  */
 public final class TrmxKeyboardLayout {
 
@@ -35,7 +35,7 @@ public final class TrmxKeyboardLayout {
     public static final List<String> CHOICES =
         Collections.unmodifiableList(Arrays.asList(QWERTY, "qwertz", "azerty", "dvorak", "colemak", CUSTOM));
 
-    /** Today's launcher layout. */
+    /** The id that names the launcher layout; never shown itself. */
     public static final int LAUNCHER = juloo.keyboard2.R.xml.termux_launcher_qwerty;
     /** The launcher layout under Trmx (QWERTY). */
     public static final int TRMX = juloo.keyboard2.R.xml.trmx_launcher_qwerty;
@@ -66,21 +66,15 @@ public final class TrmxKeyboardLayout {
         return resFor(CUSTOM.equals(chosen) ? normalize(base) : chosen);
     }
 
-    /** {@code resId}, or Trmx's QWERTY in place of the launcher layout when {@code trmx}. */
-    public static int forTrmx(int resId, boolean trmx) {
-        return forTrmx(resId, trmx, QWERTY, QWERTY);
-    }
-
     /** {@code resId}, or Trmx's layout for {@code choice} in place of the launcher layout. */
-    public static int forTrmx(int resId, boolean trmx, @Nullable String choice,
-                              @Nullable String base) {
-        return trmx && resId == LAUNCHER ? resFor(choice, base) : resId;
+    public static int forTrmx(int resId, @Nullable String choice, @Nullable String base) {
+        return resId == LAUNCHER ? resFor(choice, base) : resId;
     }
 
     /** {@link #forTrmx} with the choice as stored now; {@code resId} as is when unreadable. */
     public static int forTrmx(int resId, @Nullable Context context) {
         if (resId != LAUNCHER || context == null) return resId;
-        return forTrmx(resId, true, choice(context), base(context));
+        return forTrmx(resId, choice(context), base(context));
     }
 
     /** The stored {@code keyboard.layout}; QWERTY when unset or unreadable. */

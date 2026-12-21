@@ -32,10 +32,10 @@ public final class MarksLineController {
         int marksAccent();
         /** Where a Linux app's icon and the program glyphs' face come from; null for none. */
         @Nullable com.termux.app.wall.pageswitch.PageMarkIcons pageMarkIcons();
-        /** Global's tint, alpha included, as it lies over what is beneath. */
-        int globalGlassTint();
-        /** Global's glass at {@code cornerRadiusPx} for {@code anchor}, over the stored wallpaper frame; null for none. */
-        @Nullable android.graphics.drawable.Drawable globalGlass(float cornerRadiusPx,
+        /** The title capsule's tint (a popup's glass), alpha included, as it lies over what is beneath. */
+        int titleGlassTint();
+        /** A popup's glass at {@code cornerRadiusPx} for {@code anchor}, over the stored wallpaper frame; null for none. */
+        @Nullable android.graphics.drawable.Drawable titleGlass(float cornerRadiusPx,
                                                                  @NonNull View anchor);
         /** Where a held window mark's controls go; null and no mark opens them. */
         @Nullable default MarksLineView.WindowControls windowControls() {
@@ -46,18 +46,18 @@ public final class MarksLineController {
     /** The title capsule's glass, asked of the host at each touch-down. */
     @NonNull private final MarksLineView.TitleGlass mTitleGlass = new MarksLineView.TitleGlass() {
         @Override public int tint() {
-            return mHost.globalGlassTint();
+            return mHost.titleGlassTint();
         }
 
         @Nullable @Override
         public android.graphics.drawable.Drawable ground(float cornerRadiusPx, @NonNull View anchor) {
-            return mHost.globalGlass(cornerRadiusPx, anchor);
+            return mHost.titleGlass(cornerRadiusPx, anchor);
         }
     };
 
     @NonNull private final Host mHost;
 
-    /** Global's glass for a title capsule, as the line's is: the window chips' controls wear it too. */
+    /** A popup's glass for a title capsule: the window chips' controls wear it too. */
     @NonNull
     public MarksLineView.TitleGlass titleGlass() {
         return mTitleGlass;

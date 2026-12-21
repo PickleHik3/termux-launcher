@@ -22,9 +22,8 @@ import juloo.keyboard2.KeyboardData;
 import juloo.keyboard2.LayoutModifier;
 
 /**
- * Trmx's launcher layout stands in for today's only while the Trmx desktop switch is on: Ctrl's
- * north-east corner is the Trmx key, the clipboard is on Alt's, switch-keyboard on Alt's
- * south-west. With the switch off the keyboard is today's.
+ * Trmx's launcher layout stands in for the launcher layout: Ctrl's north-east corner is the Trmx
+ * key, the clipboard is on Alt's, switch-keyboard on Alt's south-west.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -39,65 +38,32 @@ public class TrmxKeyboardLayoutTest {
             InAppKeyboardExtraKeys.resolve(InAppKeyboardExtraKeys.defaultStoredValue()));
     }
 
-    private KeyboardData.Row bottomRow(boolean trmx) {
+    private KeyboardData.Row bottomRow() {
         KeyboardData data = InAppKeyboardLayoutSource.load(resources, home.getRoot(), null,
-            defaults(), trmx);
+            defaults());
         assertNotNull(data);
         return data.rows.get(data.rows.size() - 1);
     }
 
     @Test
-    public void onlyTheLauncherLayoutIsSwappedAndOnlyUnderTrmx() {
-        assertEquals(TrmxKeyboardLayout.TRMX,
-            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, true));
-        assertEquals(TrmxKeyboardLayout.LAUNCHER,
-            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, false));
-        assertEquals(juloo.keyboard2.R.xml.latn_colemak,
-            TrmxKeyboardLayout.forTrmx(juloo.keyboard2.R.xml.latn_colemak, true));
+    public void onlyTheLauncherLayoutIsSwapped() {
+        assertEquals(TrmxKeyboardLayout.TRMX, TrmxKeyboardLayout.forTrmx(
+            TrmxKeyboardLayout.LAUNCHER, TrmxKeyboardLayout.QWERTY, null));
+        assertEquals(juloo.keyboard2.R.xml.latn_colemak, TrmxKeyboardLayout.forTrmx(
+            juloo.keyboard2.R.xml.latn_colemak, TrmxKeyboardLayout.QWERTY, null));
     }
 
     @Test
-    public void underTrmxCtrlCarriesTheTrmxKeyAndAltTheClipboard() {
-        KeyboardData.Row row = bottomRow(true);
+    public void ctrlCarriesTheTrmxKeyAndAltTheClipboard() {
+        KeyboardData.Row row = bottomRow();
         assertEquals(KeyValue.getKeyByName("terl"), row.keys.get(0).getKeyValue(2));
         assertEquals(KeyValue.getKeyByName("switch_clipboard"), row.keys.get(1).getKeyValue(2));
     }
 
     @Test
-    public void withTheSwitchOffTheKeyboardIsTodays() {
-        KeyboardData.Row row = bottomRow(false);
-        assertEquals(KeyValue.getKeyByName("switch_clipboard"), row.keys.get(0).getKeyValue(2));
-        for (KeyboardData.Key key : row.keys)
-            for (int slot = 0; slot < 9; slot++)
-                assertTrue(!KeyValue.isTrmxKey(key.getKeyValue(slot)));
-    }
-
-    /**
-     * Trmx's layout is today's but for what the spec's Keys section changes: Ctrl and Alt's
-     * corners, the space bar (typing gestures only) and the edit keys on A, X, C and V.
-     */
-    @Test
-    public void theTwoLayoutsDifferOnlyWhereTheSpecSays() {
-        KeyboardData trmx = KeyboardData.load(resources, TrmxKeyboardLayout.TRMX);
-        KeyboardData today = KeyboardData.load(resources, TrmxKeyboardLayout.LAUNCHER);
-        assertEquals(today.rows.size(), trmx.rows.size());
-        java.util.Set<String> changed = new java.util.HashSet<>(
-            Arrays.asList("ctrl", "alt", "space", "a", "x", "c", "v"));
-        for (int r = 0; r < today.rows.size(); r++) {
-            assertEquals(today.rows.get(r).keys.size(), trmx.rows.get(r).keys.size());
-            for (int k = 0; k < today.rows.get(r).keys.size(); k++) {
-                KeyboardData.Key key = today.rows.get(r).keys.get(k);
-                if (changed.contains(name(key))) continue;
-                assertTrue("row " + r + " key " + k, Arrays.equals(key.keys,
-                    trmx.rows.get(r).keys.get(k).keys));
-            }
-        }
-    }
-
-    @Test
     public void theSpaceBarKeepsTypingGesturesAndTheEditKeysAreOn() {
         KeyboardData trmx = InAppKeyboardLayoutSource.load(resources, home.getRoot(), null,
-            defaults(), true);
+            defaults());
         KeyboardData.Key space = trmx.rows.get(trmx.rows.size() - 1).keys.get(2);
         // Corners 1-4 are the diagonals.
         for (int slot = 1; slot <= 4; slot++)
@@ -155,15 +121,13 @@ public class TrmxKeyboardLayoutTest {
     @Test
     public void theChoiceDecidesTheLayoutAndCustomShowsItsBase() {
         assertEquals(TrmxKeyboardLayout.resFor("dvorak"),
-            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, true, "dvorak", "azerty"));
+            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, "dvorak", "azerty"));
         assertEquals(TrmxKeyboardLayout.resFor("azerty"),
-            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, true, "custom", "azerty"));
+            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, "custom", "azerty"));
         assertEquals(TrmxKeyboardLayout.TRMX,
-            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, true, "nonsense", null));
-        assertEquals(TrmxKeyboardLayout.LAUNCHER,
-            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, false, "dvorak", "azerty"));
+            TrmxKeyboardLayout.forTrmx(TrmxKeyboardLayout.LAUNCHER, "nonsense", null));
         assertEquals(juloo.keyboard2.R.xml.latn_dvorak, TrmxKeyboardLayout.forTrmx(
-            juloo.keyboard2.R.xml.latn_dvorak, true, "colemak", null));
+            juloo.keyboard2.R.xml.latn_dvorak, "colemak", null));
     }
 
     @Test
@@ -173,10 +137,10 @@ public class TrmxKeyboardLayoutTest {
         java.nio.file.Files.write(file.toPath(), ("<keyboard script=\"latin\"><row>"
             + "<key c=\"q\"/></row></keyboard>").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         KeyboardData custom = InAppKeyboardLayoutSource.load(resources, home.getRoot(), "main",
-            defaults(), true, "custom", "dvorak");
+            defaults(), "custom", "dvorak");
         assertEquals("q", name(custom.rows.get(0).keys.get(0)));
         KeyboardData chosen = InAppKeyboardLayoutSource.load(resources, home.getRoot(), "main",
-            defaults(), true, "dvorak", "qwerty");
+            defaults(), "dvorak", "qwerty");
         assertEquals("p", name(chosen.rows.get(0).keys.get(1)));
     }
 

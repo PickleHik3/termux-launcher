@@ -68,4 +68,14 @@ public class SettingAliasesTest {
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("slide", registry.get("motion.page_transition"));
     }
+
+    /** Slide only since #513: a config naming Depth, Fade or Stack applies, as Slide. */
+    @Test
+    public void anOldTrmxConfWithARetiredPageEffectAppliesAsSlide() {
+        for (String effect : new String[] {"depth", "fade", "stack"}) {
+            SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = " + effect, registry);
+            assertTrue(effect + " " + applied.errors, applied.ok);
+            assertEquals(effect, "slide", registry.get("motion.page_transition"));
+        }
+    }
 }

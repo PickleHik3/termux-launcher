@@ -6,18 +6,21 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.ClipboardText;
-import com.termux.app.terminal.CommandPaletteSoftKeyDecision;
-import com.termux.app.terminal.FocuslessKeyIntake;
 import com.termux.app.terminal.inappkeyboard.FieldEditor;
+import com.termux.app.terminal.inappkeyboard.FieldIntake;
+import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
+
+import juloo.keyboard2.KeyValue;
 
 /**
- * The {@link FocuslessKeyIntake} of an inline rename.
+ * The keys of an inline rename, through its {@link FieldIntake}.
  *
  * <p>The host owns installing and restoring the in-app keyboard's interceptor slot; this class only
  * decides what a value means. Every terminating path funnels through one {@code finish}, so the
  * interceptor can never leak past the end of a rename.
  */
-public final class InlineRenameController extends FocuslessKeyIntake {
+public final class InlineRenameController
+    implements TerminalKeyEventHandler.KeyValueInterceptor {
 
     public interface Host {
         /** Redraw the editor for the new draft. */
@@ -32,19 +35,21 @@ public final class InlineRenameController extends FocuslessKeyIntake {
     private boolean active;
 
     public InlineRenameController() {
-        super();
+        this(() -> null);
     }
 
     public InlineRenameController(@NonNull ClipboardText clipboardSource) {
-        super(clipboardSource);
+        keys = new FieldIntake(new Keys(), clipboardSource);
     }
+
+    @NonNull private final FieldIntake keys;
 
     public boolean begin(@Nullable String initial, int maxCodePoints, @NonNull Host host) {
         if (active) cancel();
         this.host = host;
         this.model = new InlineRenameModel(initial, maxCodePoints);
         active = true;
-        resetFieldEdits();
+        keys.reset();
         host.onDraftChanged(model);
         return true;
     }
@@ -56,9 +61,7 @@ public final class InlineRenameController extends FocuslessKeyIntake {
         @Override public void insertFieldText(@NonNull String text) { insert(text); }
     };
 
-    @Nullable @Override protected FieldEditor.Field editableField() { return field; }
-
-    @Override public boolean isActive() { return active; }
+    public boolean isActive() { return active; }
 
     @Nullable public InlineRenameModel model() { return model; }
 
@@ -87,32 +90,31 @@ public final class InlineRenameController extends FocuslessKeyIntake {
     }
 
     @Override
+    public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
+                                     boolean shift) {
+        return keys.interceptKeyValue(value, ctrl, alt, shift);
+    }
+
+    public boolean handleKeyDown(int keyCode, @NonNull KeyEvent event) {
+        return keys.handleKeyDown(keyCode, event);
+    }
+
     public boolean handleCodePoint(int codePoint, boolean ctrlDown) {
-        CommandPaletteSoftKeyDecision.Action action =
-            CommandPaletteSoftKeyDecision.decide(active, false, codePoint, ctrlDown);
-        switch (action) {
-            case IGNORE: return false;
-            case APPEND: insert(new String(Character.toChars(codePoint))); return true;
-            case COMMIT: commit(); return true;
-            case BACKSPACE: backspace(); return true;
-            case COLLAPSE: cancel(); return true;
-            case SWALLOW:
-            default: return true;
-        }
+        return keys.handleCodePoint(codePoint, ctrlDown);
     }
 
-    /** Chords are not text: a key struck with Ctrl or Alt held is swallowed rather than inserted. */
-    @Override
-    protected void onText(@NonNull String text, boolean ctrl, boolean alt) {
-        if (!ctrl && !alt) insert(text);
+    /** What the rename's keys do to the draft. */
+    private final class Keys implements FieldIntake.Editor {
+        @Override public boolean isActive() { return active; }
+        @Nullable @Override public FieldEditor.Field editableField() { return field; }
+        @Override public void onText(@NonNull String text, boolean ctrl, boolean alt) { insert(text); }
+        @Override public void onBackspace() { backspace(); }
+        @Override public void onCommit() { commit(); }
+        @Override public void onCursor(int delta) { move(delta); }
+        @Override public boolean onKeyCode(int keyCode) { return handleKeyCode(keyCode); }
     }
 
-    @Override protected void onBackspace() { backspace(); }
-    @Override protected void onCommit() { commit(); }
-    @Override protected void onCursor(int delta) { move(delta); }
-
-    @Override
-    protected boolean handleKeyCode(int keyCode) {
+    private boolean handleKeyCode(int keyCode) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_LEFT: move(-1); return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT: move(1); return true;

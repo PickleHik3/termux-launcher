@@ -4263,6 +4263,7 @@ public final class AppDrawerContentView extends FrameLayout
         com.termux.app.terminal.PaneGlassBackdropView glass = mSwitchGlass;
         if (glass == null) {
             glass = new com.termux.app.terminal.PaneGlassBackdropView(getContext());
+            glass.wearAs(com.termux.app.look.Wearer.DRAWER);
             glass.setClipToOutline(true);
             glass.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, android.graphics.Outline out) {
@@ -4304,6 +4305,7 @@ public final class AppDrawerContentView extends FrameLayout
         com.termux.app.terminal.PaneGlassBackdropView glass = mSearchGlass;
         if (glass == null) {
             glass = new com.termux.app.terminal.PaneGlassBackdropView(getContext());
+            glass.wearAs(com.termux.app.look.Wearer.DRAWER);
             glass.setClipToOutline(true);
             glass.setOutlineProvider(mSearchGlassOutline);
             com.termux.app.terminal.PaneGlass.followLayout(glass);

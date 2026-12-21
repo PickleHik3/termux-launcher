@@ -91,10 +91,6 @@ public final class StatusBarLensView extends View {
      */
     private static final double TONE_TARGET = OnGlass.TARGET_LARGE_TEXT * 1.04d;
 
-    /** The colour each place's switch key wears in the extra-keys row; absent until the row says. */
-    private final int[] mRowAccents = new int[PageKind.values().length];
-    private final boolean[] mHasRowAccent = new boolean[PageKind.values().length];
-
     /** The opaque colour the bar is standing on, as the chrome measured it; null until it has. */
     @Nullable private Integer mBandSurface;
     /** Each place's colour toned onto {@link #mBandSurface}; rebuilt when the band moves. */
@@ -247,39 +243,6 @@ public final class StatusBarLensView extends View {
     }
 
     /**
-     * The colours the extra-keys row is painting its place switches in, so the bar shows a place in
-     * the colour its key shows it in. A place the row has no switch for keeps {@link #accentFor}.
-     *
-     * <p>The row is the authority because the colours are the user's: a switch takes its role's
-     * colour, and a role can be changed in the extra-keys editor. So this arrives again every time
-     * the row restates its keys rather than being read once from the theme.
-     */
-    public void setPlaceAccents(@Nullable java.util.Map<PageKind, Integer> accents) {
-        boolean changed = false;
-        for (PageKind page : PageKind.values()) {
-            Integer given = accents == null ? null : accents.get(page);
-            boolean has = given != null;
-            int color = has ? given : 0;
-            if (mHasRowAccent[page.ordinal()] == has && mRowAccents[page.ordinal()] == color)
-                continue;
-            mHasRowAccent[page.ordinal()] = has;
-            mRowAccents[page.ordinal()] = color;
-            changed = true;
-        }
-        if (!changed) return;
-        mTonedAccentsValid = false;
-        invalidate();
-    }
-
-    /** The place's colour: the row's, when the row stands a switch for it. */
-    @ColorInt
-    @androidx.annotation.VisibleForTesting
-    int accent(@NonNull PageKind page) {
-        return mHasRowAccent[page.ordinal()]
-            ? mRowAccents[page.ordinal()] : accentFor(getContext(), page);
-    }
-
-    /**
      * The place's colour moved along its own tone axis until it reads on the band — once per band,
      * not once per mark per frame: the search behind it walks a hundred HCT tones and the lens
      * redraws continuously while the wall is dragged.
@@ -287,11 +250,11 @@ public final class StatusBarLensView extends View {
     @ColorInt
     private int tonedAccent(@NonNull PageKind page) {
         Integer surface = mBandSurface;
-        if (surface == null) return accent(page);
+        if (surface == null) return accentFor(getContext(), page);
         if (!mTonedAccentsValid) {
             for (PageKind candidate : PageKind.values()) {
                 mTonedAccents[candidate.ordinal()] = OnGlass.resolveBare(surface,
-                    accent(candidate), TONE_TARGET).ink;
+                    accentFor(getContext(), candidate), TONE_TARGET).ink;
             }
             mTonedAccentsValid = true;
         }

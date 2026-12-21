@@ -74,8 +74,6 @@ public class AppearanceResetTest {
         SURVIVORS.put("layout.portrait.voice_pill_x", 0.25f);
         SURVIVORS.put("layout.portrait.voice_pill_y", 0.75f);
         SURVIVORS.put("layout.portrait.keyboard_float_x", 0.4f);
-        SURVIVORS.put(TERMUX_APP.KEY_HOME_PILL_X, 0.3f);
-        SURVIVORS.put(TERMUX_APP.KEY_HOME_PILL_Y, 0.6f);
         SURVIVORS.put("status_widget_weather_location", "Lisbon");
         SURVIVORS.put("status_widget_weather_location_coords", "38.7,-9.1");
         SURVIVORS.put("current_session", "a-session");
@@ -195,11 +193,10 @@ public class AppearanceResetTest {
             .putString("layout.home.portrait.status_bar", "bottom")
             .commit();
 
-        // The layouts file: Home's keys on, a taller dock, another design, a widget grid.
+        // The layouts file: a taller dock, another design, a widget grid.
         LayoutStore documents = LayoutStore.shared(app);
         documents.replaceAll(documents.current()
             .withKind(LayoutKind.HOME, documents.current().kind(LayoutKind.HOME)
-                .with(PlaceOrientation.PORTRAIT, LayoutsJson.dressField(com.termux.app.place.Element.EXTRA_KEYS), true)
                 .withWide(LayoutsJson.DOCK_DESIGN, "lens_beads")
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_COLUMNS, 5)
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_ROWS, 7))
@@ -258,9 +255,6 @@ public class AppearanceResetTest {
         }
         assertEquals("the sizes, dock height among them", fresh.layouts.sizes(), layouts.sizes());
         assertNotEquals(before, layouts);
-        assertFalse("Home's keys are off again", Boolean.TRUE.equals(layouts.kind(LayoutKind.HOME)
-            .orientation(PlaceOrientation.PORTRAIT)
-            .get(LayoutsJson.dressField(com.termux.app.place.Element.EXTRA_KEYS))));
 
         // The font: no family; the metered-download answer stays.
         Map<String, ?> fonts = app.getSharedPreferences(com.termux.app.fonts.FontSettings.PREFS_NAME,
@@ -336,7 +330,6 @@ public class AppearanceResetTest {
         assertTrue(AppearanceReset.inScope("place.dress.home.portrait.extra_keys"));
         assertFalse(AppearanceReset.inScope("place.migrated"));
         assertFalse(AppearanceReset.inScope("layout.portrait.voice_pill_x"));
-        assertFalse(AppearanceReset.inScope(TERMUX_APP.KEY_HOME_PILL_X));
         assertFalse(AppearanceReset.inScope(GlassResetNudge.KEY));
         assertFalse(AppearanceReset.inScope(AppearanceReset.KEY_SEEN));
     }

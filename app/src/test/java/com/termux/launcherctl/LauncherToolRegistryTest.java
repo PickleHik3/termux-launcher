@@ -57,30 +57,15 @@ public class LauncherToolRegistryTest {
             assertNotNull(name, tool.category);
             assertTrue(name, tool.hasUiMetadata());
         }
-        // The action set of action-set-2026-12-08.md: the Workspace, window and pane actions the
-        // classic wall and Trmx share, plus the launcher's own, are listed with the switch off;
-        // the Trmx-only pane actions join them with it on. No retired id is in either list.
-        LauncherToolRegistry.setTrmxDesktop(false);
-        assertEquals(69, registry.getUiTools().size());
-        assertEquals(136, registry.getUiTools(true).size());
+        // The action set of action-set-2026-12-08.md. No retired id is listed.
+        assertEquals(133, registry.getUiTools().size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
         assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);
-        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true))
-            assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
-            assertFalse(tool.name, LauncherToolRegistry.isTrmxOnlyTool(tool.name));
+            assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
             for (LauncherToolRegistry.ToolMetadata tool : group)
-                assertFalse(tool.name, LauncherToolRegistry.isTrmxOnlyTool(tool.name));
-        LauncherToolRegistry.setTrmxDesktop(true);
-        try {
-            assertEquals(136, registry.getUiTools().size());
-            for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
-                for (LauncherToolRegistry.ToolMetadata tool : group)
-                    assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
-        } finally {
-            LauncherToolRegistry.setTrmxDesktop(false);
-        }
+                assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
     }
 
     @Test
@@ -126,37 +111,7 @@ public class LauncherToolRegistryTest {
     }
 
     @Test
-    public void conditionalBindings_coverTheModeDependentStrokes() {
-        // Ctrl+Alt+V pastes with split panes off and is free with them on.
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_OFF,
-            registry.getTool("clipboard.paste").defaultBindings.get(0).condition);
-        assertEquals("ctrl+alt+v", registry.getTool("clipboard.paste").defaultBindings.get(0).stroke);
-        // The desktop terminal paste stroke, unconditional, so a hardware keyboard pastes.
-        assertEquals("ctrl+shift+v", registry.getTool("clipboard.paste").defaultBindings.get(1).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
-            registry.getTool("clipboard.paste").defaultBindings.get(1).condition);
-        // Ctrl+Alt+C opens a window with split panes on and a pane with them off.
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            registry.getTool("window.new").defaultBindings.get(0).condition);
-        boolean paneOnC = false;
-        for (LauncherToolRegistry.Binding binding : registry.getTool("pane.new").defaultBindings)
-            paneOnC |= "ctrl+alt+c".equals(binding.stroke)
-                && binding.condition == LauncherToolRegistry.BindingCondition.SPLITS_OFF;
-        assertTrue(paneOnC);
-        // Ctrl+Alt+R renames the pane either way.
-        LauncherToolRegistry.ToolMetadata paneRename = registry.getTool("pane.rename_prompt");
-        assertEquals(1, paneRename.defaultBindings.size());
-        assertEquals("ctrl+alt+r", paneRename.defaultBindings.get(0).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
-            paneRename.defaultBindings.get(0).condition);
-    }
-
-    @Test
-    public void commandPaletteIsBoundAndPromptVariantsExist() {
-        assertEquals("ctrl+alt+shift+p",
-            registry.getTool("app.command_palette").defaultBindings.get(0).stroke);
-        assertEquals("ctrl+alt+space>p",
-            registry.getTool("app.command_palette").defaultBindings.get(1).stroke);
+    public void renamePromptVariantsExist() {
         assertNotNull(registry.getTool("pane.rename_prompt"));
         // The argument-taking variant remains, for callers that know the name.
         assertNotNull(registry.getTool("pane.rename").schema.optJSONArray("required"));
@@ -167,11 +122,9 @@ public class LauncherToolRegistryTest {
     public void uiProjectionCarriesBindingConditions() throws Exception {
         JSONObject ui = registry.getTool("clipboard.paste").toUiJson();
         JSONArray bindings = ui.getJSONArray("defaultBindings");
-        assertEquals(2, bindings.length());
-        assertEquals("ctrl+alt+v", bindings.getJSONObject(0).getString("stroke"));
-        assertEquals("splits-off", bindings.getJSONObject(0).getString("condition"));
-        assertEquals("ctrl+shift+v", bindings.getJSONObject(1).getString("stroke"));
-        assertEquals("always", bindings.getJSONObject(1).getString("condition"));
+        assertEquals(1, bindings.length());
+        assertEquals("ctrl+shift+v", bindings.getJSONObject(0).getString("stroke"));
+        assertEquals("always", bindings.getJSONObject(0).getString("condition"));
     }
 
     @Test
@@ -293,7 +246,7 @@ public class LauncherToolRegistryTest {
 
     @Test
     public void terminalViewActions_areRegistered() {
-        String[] viewActions = {"terminal.toggle_soft_keyboard", "terminal.toggle_toolbar",
+        String[] viewActions = {"terminal.toggle_soft_keyboard",
             "terminal.font_size_increase", "terminal.font_size_decrease",
             "terminal.font_size_toggle_compact", "terminal.select_url",
             "terminal.hints", "terminal.search_scrollback",
@@ -585,32 +538,14 @@ public class LauncherToolRegistryTest {
     }
 
     @Test
-    public void terminalActions_carryDefaultBindings() {
-        assertEquals(1, registry.getTool("pane.split").defaultBindings.size());
-        assertEquals("ctrl+alt+enter", registry.getTool("pane.split").defaultBindings.get(0).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            registry.getTool("pane.split").defaultBindings.get(0).condition);
-        // terminal.state has no keybind today.
-        assertTrue(registry.getTool("terminal.state").defaultBindings.isEmpty());
-        // The Workspace steps keep the classic letter plus the prefixed arrow, in both modes.
-        assertEquals(2, registry.getTool("workspace.next").defaultBindings.size());
-        assertEquals("ctrl+alt+n", registry.getTool("workspace.next").defaultBindings.get(0).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
-            registry.getTool("workspace.next").defaultBindings.get(0).condition);
-        assertEquals("ctrl+alt+down", registry.getTool("workspace.next").defaultBindings.get(1).stroke);
-        // The three navigation levels, each on its own chord: Alt+Arrow between panes (never
-        // Ctrl+Arrow, which is word motion in every line editor), prefixed arrows across windows
-        // and Workspaces.
-        for (String focus : new String[]{"pane.focus_left", "pane.focus_right", "pane.focus_up", "pane.focus_down"})
-            for (LauncherToolRegistry.Binding binding : registry.getTool(focus).defaultBindings)
-                assertTrue(binding.stroke, binding.stroke.startsWith("alt+")
-                    && !binding.stroke.contains("ctrl"));
-        assertTrue(registry.getTool("window.select").defaultBindings.isEmpty());
-        assertTrue(registry.getTool("session.activate_by_index").defaultBindings.isEmpty());
-        // No default binding anywhere names a keyboard gesture any more.
+    public void theRegistryKeepsNoLeaderChordOfItsOwn() {
+        // The leader's chords are Trmx's table (TrmxDefaultBindings); the registry keeps only
+        // strokes outside the leader, Ctrl+Shift+V paste.
         for (LauncherToolRegistry.ToolMetadata tool : registry.getTools())
             for (LauncherToolRegistry.Binding binding : tool.defaultBindings)
-                assertFalse(binding.stroke, binding.stroke.contains("kbd:"));
+                assertFalse(tool.name + " " + binding.stroke, binding.stroke.startsWith("ctrl+alt+")
+                    || binding.stroke.contains("kbd:"));
+        assertEquals("ctrl+shift+v", registry.getTool("clipboard.paste").defaultBindings.get(0).stroke);
     }
 
     @Test

@@ -8,7 +8,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.ai.LayeredMaker;
 import com.termux.ai.LayeredTaps;
 import com.termux.ai.LayeredTaps.Tap;
 
@@ -89,31 +88,7 @@ public class LayeredTapDraftTest {
         assertEquals(LayeredTaps.MAX_TAPS, draft.taps().size());
     }
 
-    // ---- When the tool shows (LayeredMaking) ----
-
-    @Test
-    public void aMadeSubjectFrontShowsTheTapToolAndADepthCutShowsTheSliderInstead() {
-        LayeredMaking.Shown tapping = LayeredMaking.of(null, new LayeredMaking.Made(false, false, true), true, 0L, false);
-        assertEquals(LayeredMaking.Kind.READY, tapping.kind);
-        assertTrue(tapping.tapTool);
-        assertFalse(tapping.slider);
-        assertTrue(tapping.showFront);
-
-        LayeredMaking.Shown emptyFront = LayeredMaking.of(null, new LayeredMaking.Made(false, true, true), true, 0L,
-            false);
-        assertTrue("an empty front can still gain an object", emptyFront.tapTool);
-        assertTrue(emptyFront.showFront);
-
-        LayeredMaking.Shown cut = LayeredMaking.of(null, new LayeredMaking.Made(true, false, false), true, 0L, false);
-        assertFalse(cut.tapTool);
-        assertTrue(cut.slider);
-
-        LayeredMaking.Shown running = LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.RUNNING, "objects",
-            40, 70, "", "", false), null, true, 0L, false);
-        assertEquals(LayeredMaking.Step.OBJECTS, running.step);
-        assertFalse(running.tapTool);
-        assertTrue("the front is found before the objects step", running.showFront);
-    }
+    // ---- A tap's plain reasons ----
 
     @Test
     public void aFailedTapStatesAPlainReason() {

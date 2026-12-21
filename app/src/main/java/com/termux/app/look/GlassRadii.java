@@ -30,12 +30,7 @@ public final class GlassRadii {
         Set<Integer> out = new HashSet<>();
         out.add(0);
         if (look != null) {
-            for (TrmxSurface surface : TrmxSurface.values())
-                for (TrmxGlass.Stand stand : TrmxGlass.Stand.values())
-                    out.add(TrmxGlass.resolve(surface, stand, look).blurDp);
-            out.add(TrmxGlass.resolveFloored(look).blurDp);
-            out.add(TrmxGlass.resolveEditor(look).blurDp);
-            out.add(TrmxGlass.global(look).blurDp);
+            for (Wearer wearer : Wearer.values()) out.add(look.wear(wearer).blurDp);
         }
         for (int level : extra) if (level >= 0) out.add(level);
         return out;

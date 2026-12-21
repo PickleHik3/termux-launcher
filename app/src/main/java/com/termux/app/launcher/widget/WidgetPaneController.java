@@ -649,6 +649,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public void onCalendarPermissionChanged() { builtins.services().onCalendarPermissionChanged(); }
     /** The built-in widgets' services, for the activity to reach a widget's sources. */
     @NonNull public BuiltinWidgetHost builtins() { return builtins; }
+
+    /** Home's grid as it is laid out now: the cells a box of pixels takes. */
+    @NonNull public WidgetGridMetrics gridMetrics() { return pane.grid().metrics(); }
     public void onStop() {
         hold = null;
         hideDropTargets();
@@ -723,6 +726,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** Turn Home to page {@code page} (clamped), without the swipe's slide. */
     public void showHomePage(int page) {
         setCurrentPage(page);
+    }
+
+    /** Turn Home to page {@code page} (clamped), sliding it in as a committed swipe does. */
+    public void turnToHomePage(int page) {
+        int before = currentPage;
+        setCurrentPage(page);
+        if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
     }
 
     /**
@@ -955,7 +965,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * Add to Home: {@link #addApp}, then Home turns to the page the icon landed on, the icon
-     * pulses once, and a notice names the page with an Undo that takes the icon (and the page it
+     * grows into its place, and a notice names the page with an Undo that takes the icon (and the page it
      * made) off again. Returns the page, or -1 when it could not be written.
      */
     public int addAppShowing(@NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
@@ -977,14 +987,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         render();
         int id = placed.appWidgetId;
         WidgetCellView cell = pane.grid().cellForId(id);
-        if (cell != null && !host.reducedMotion()) {
-            cell.animate().cancel();
-            cell.setScaleX(1f);
-            cell.setScaleY(1f);
-            cell.animate().scaleX(ADDED_PULSE).scaleY(ADDED_PULSE).setDuration(ADDED_PULSE_MS)
-                .withEndAction(() -> cell.animate().scaleX(1f).scaleY(1f)
-                    .setDuration(ADDED_PULSE_MS).start()).start();
-        }
+        if (cell != null) arrive(cell);
         if (undone != null) {
             offerAppMoveUndo(id, placed.page, undone);
             return placed.page;
@@ -1051,9 +1054,42 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             });
     }
 
-    /** How far, and how long, the icon Add to Home placed swells before it settles. */
-    private static final float ADDED_PULSE = 1.25f;
-    private static final long ADDED_PULSE_MS = 220L;
+    /**
+     * A new icon on Home grows into its place and overshoots a little before it settles, as the
+     * dock's new pin does ({@link com.termux.app.launcher.icon.NewIconBounce}); with reduced motion
+     * it fades in where it stands.
+     */
+    private void arrive(@NonNull WidgetCellView cell) {
+        cell.animate().cancel();
+        boolean grows = !host.reducedMotion();
+        float size = grows ? 0f : 1f;
+        cell.setScaleX(size);
+        cell.setScaleY(size);
+        cell.setAlpha(0f);
+        cell.animate().scaleX(1f).scaleY(1f).alpha(1f)
+            .setDuration(com.termux.app.launcher.icon.NewIconBounce.GROW_MS)
+            .setInterpolator(grows ? new android.view.animation.OvershootInterpolator(
+                com.termux.app.launcher.icon.NewIconBounce.TENSION)
+                : new android.view.animation.LinearInterpolator())
+            // Cancelled (Home rebuilt, a drag lifted it): the icon is never left small or faint.
+            .withEndAction(() -> settle(cell))
+            .setListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationCancel(android.animation.Animator animation) {
+                    settle(cell);
+                }
+            })
+            .start();
+    }
+
+    private static void settle(@NonNull WidgetCellView cell) {
+        // The view's animator keeps what was set on it: hand back Android's own curve, or every
+        // later move of this icon (an edit-mode shift, a drag's return) would bounce too.
+        cell.animate().setListener(null)
+            .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        cell.setScaleX(1f);
+        cell.setScaleY(1f);
+        cell.setAlpha(1f);
+    }
 
     /** The Undo of Add to Home: the icon goes again, and a page it made goes with it. */
 
@@ -4205,6 +4241,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!overlay.carry(picture, bitmap.getWidth(), bitmap.getHeight(),
                 carriedLocation[0] - rawX, carriedLocation[1] - rawY, rawX, rawY)) return;
         carriedCell = cell;
+        // An icon lifted while it is still growing in stands at rest, hidden, under the finger.
+        cell.animate().cancel();
         cell.setAlpha(0f);
     }
 
@@ -5983,10 +6021,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             catalog.cancel();
         }
 
-        @Override public boolean fits(@NonNull WidgetProviderItem item, @Nullable String replacing) {
-            return widgetFits(item, replacing);
-        }
-
         @NonNull @Override public WidgetPickerAdapter.PreviewLoader previews() {
             return catalog;
         }
@@ -6082,10 +6116,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (own >= 0) return own;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = lookPreferences();
         return com.termux.app.chrome.SheetLook.widgets(com.termux.app.chrome.SheetLook.trmxLook(prefs),
-            com.termux.app.chrome.LookGlassSpec.read(prefs,
-                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot.WIDGETS,
-                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.PAGE_WALL))
-            .opacityPercent;
+            prefs != null && prefs.isUseSystemWallpaperEnabled()).opacityPercent;
     }
 
     /**

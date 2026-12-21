@@ -16,7 +16,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -132,7 +131,14 @@ public final class DockLayoutStore {
      */
     static final String FORMAT_KEY = "format";
     static final String FORMAT = "4";
-    private static final WeakHashMap<SharedPreferences, DockLayoutStore> SHARED = new WeakHashMap<>();
+    /**
+     * The one store and the file it reads. One slot, not a map keyed weakly on the file: the store
+     * holds its file, so such a key was never let go, and every Application a test process built
+     * stayed alive with each of its windows. The app has one file, so this is the same store.
+     */
+    private static final Object SHARED_LOCK = new Object();
+    @Nullable private static SharedPreferences sSharedFile;
+    @Nullable private static DockLayoutStore sShared;
 
     @NonNull private final Storage mStorage;
     @NonNull private final DockShippedLayouts.Source mShipped;
@@ -285,13 +291,12 @@ public final class DockLayoutStore {
     public static DockLayoutStore shared(@NonNull Context context) {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         SharedPreferences file = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        synchronized (SHARED) {
-            DockLayoutStore store = SHARED.get(file);
-            if (store == null) {
-                store = new DockLayoutStore(new PrefsStorage(file), DockShippedLayouts.device(app), DEVICE_MAIN);
-                SHARED.put(file, store);
+        synchronized (SHARED_LOCK) {
+            if (sShared == null || sSharedFile != file) {
+                sShared = new DockLayoutStore(new PrefsStorage(file), DockShippedLayouts.device(app), DEVICE_MAIN);
+                sSharedFile = file;
             }
-            return store;
+            return sShared;
         }
     }
 

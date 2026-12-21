@@ -18,7 +18,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.chrome.BackdropRecording;
+import com.termux.app.glass.BackdropRecording;
 
 /**
  * One Linux window's move between its {@link TextureView} and its own layer
@@ -84,6 +84,8 @@ final class LinuxPresenter implements SurfaceHolder.Callback, View.OnAttachState
     @Nullable private SurfaceTexture listened;
     /** A layer whose TextureView shows again: removed once the frame drawing the TextureView over its hole is committed. */
     @Nullable private SurfaceView retiring;
+    /** The window's glass recording rule its layers register with; found with the first layer. */
+    @Nullable private BackdropRecording recording;
     /** The promotion gave no frame in time, or the host lost the layer: the window stays on its view. */
     private boolean failed;
 
@@ -162,7 +164,9 @@ final class LinuxPresenter implements SurfaceHolder.Callback, View.OnAttachState
         // Below the TextureView: its hole is covered until the layer has a frame.
         parent.addView(s, parent.indexOfChild(t), new FrameLayout.LayoutParams((FrameLayout.LayoutParams) t.getLayoutParams()));
         // A glass recording must never draw the layer by reference (it would move the real surface).
-        BackdropRecording.register(s);
+        // The window's rule is kept: the layer is unregistered after it leaves its parent.
+        if (recording == null) recording = BackdropRecording.of(parent);
+        if (recording != null) recording.register(s);
         host.cornerMask(id, true);
         t.addOnAttachStateChangeListener(this);
         main.postDelayed(promoteBackstop, LinuxLayerPolicy.PROMOTE_BACKSTOP_MS);
@@ -287,7 +291,11 @@ final class LinuxPresenter implements SurfaceHolder.Callback, View.OnAttachState
         layer = null;
         if (t != null) {
             t.removeOnAttachStateChangeListener(this);
-            if (t.getVisibility() != View.VISIBLE) t.setVisibility(View.VISIBLE);
+            if (t.getVisibility() != View.VISIBLE) {
+                t.setVisibility(View.VISIBLE);
+                // Glass recorded while the window was on its layer holds a hole there: record again.
+                if (recording != null) recording.changed();
+            }
         }
         if (s != null) {
             s.getHolder().removeCallback(this);
@@ -324,7 +332,7 @@ final class LinuxPresenter implements SurfaceHolder.Callback, View.OnAttachState
         retiring = null;
         if (s == null) return false;
         if (s.getParent() instanceof ViewGroup) ((ViewGroup) s.getParent()).removeView(s);
-        BackdropRecording.unregister(s);
+        if (recording != null) recording.unregister(s);
         // The SurfaceView is gone, so the host's layer under it shows nothing more: let it go.
         host.setLayer(id, null, 0);
         return true;

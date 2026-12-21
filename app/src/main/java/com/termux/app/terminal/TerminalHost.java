@@ -46,15 +46,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The one modifier state every extra-keys page shares; the terminal reads CTRL, ALT, SHIFT and FN from it. */
     @NonNull ExtraKeyModifiers extraKeyModifiers();
 
-    /** The toolbar's text input, or null while the toolbar is not inflated. */
-    @Nullable EditText toolbarTextInput();
-
-    /** Whether a terminal toolbar pager exists at all; false in layouts that have none. */
-    boolean hasTerminalToolbar();
-
-    /** Whether the toolbar pager is showing the terminal page rather than a keys page. */
-    boolean isTerminalViewSelected();
-
     /** Mirrors the terminal view key logging toggle onto the activity root view. */
     void setRootViewLoggingEnabled(boolean enabled);
 
@@ -64,9 +55,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * the rules of is a mode people leave rather than use.
      */
     void showTerminalModeHint(@Nullable TerminalModeHintCard.Mode mode);
-
-    /** Shows or hides the terminal toolbar, as the fn+q/fn+k writing mode keys do. */
-    void toggleTerminalToolbar();
 
     /** Asks the flush dock to re-measure after anything that changes terminal geometry. */
     void requestFlushDockGeometryUpdate();
@@ -604,9 +592,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     void openAppDrawer();
 
     void showCommandPalette();
-
-    /** Opens the page switcher above the key row, as a tap on its key would. */
-    void showPageSwitcher();
 
     void showExtraKeysRowEditor();
 

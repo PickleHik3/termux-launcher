@@ -27,7 +27,6 @@ public class BarDropTest {
         slots.put(Element.STATUS, Slot.on(Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS));
         slots.put(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         return new PlaceLayout(slots, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
     }
 
@@ -43,8 +42,9 @@ public class BarDropTest {
     }
 
     @Test public void aBarDroppedInItsOwnStackIsReordered() {
-        PlaceLayout next = BarDrop.layoutAfter(shipped(), Bar.EXTRA_KEYS, edge(Edge.BOTTOM, 0));
-        assertEquals(Element.EXTRA_KEYS, EdgeStackPolicy.stack(next, Edge.BOTTOM).get(0));
+        assertEquals(Element.AZ, EdgeStackPolicy.stack(shipped(), Edge.BOTTOM).get(0));
+        PlaceLayout next = BarDrop.layoutAfter(shipped(), Bar.APPS_ROW, edge(Edge.BOTTOM, 0));
+        assertEquals(Element.APPS, EdgeStackPolicy.stack(next, Edge.BOTTOM).get(0));
     }
 
     @Test public void aRefusedLandingWritesNothing() {

@@ -89,8 +89,6 @@ public class LayoutEditorHomeLayoutTest {
         List<LayoutEditorPlan.TrayItem> tray = plan.trayItems();
         assertEquals(Arrays.asList(LayoutEditorPlan.TrayItem.PINNED_APPS,
             LayoutEditorPlan.TrayItem.AZ_INDEX, LayoutEditorPlan.TrayItem.KEYBOARD), tray);
-        assertEquals(LayoutEditorPlan.Drop.NONE,
-            plan.restore(LayoutEditorPlan.TrayItem.EXTRA_KEYS));
 
         // The bar is Home's to put away and bring back.
         plan.drop(Bar.STATUS_BAR, null);
@@ -104,23 +102,22 @@ public class LayoutEditorHomeLayoutTest {
     @Test
     public void aWindowsTrayStillOffersTheFullSet() {
         places.setStatusBarEdge(PORTRAIT, Edge.TOP);
-        places.setExtraKeys(PORTRAIT, RowPlacement.BOTTOM);
+        places.setAppsRow(PORTRAIT, RowPlacement.BOTTOM);
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
         plan.drop(Bar.STATUS_BAR, null);
-        plan.drop(Bar.EXTRA_KEYS, null);
+        plan.drop(Bar.APPS_ROW, null);
         assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.STATUS_BAR));
-        assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.EXTRA_KEYS));
+        assertTrue(plan.trayItems().contains(LayoutEditorPlan.TrayItem.PINNED_APPS));
         assertEquals(LayoutEditorPlan.Drop.LIVE,
             plan.restore(LayoutEditorPlan.TrayItem.STATUS_BAR));
         assertFalse(plan.shownLayout().slot(Element.STATUS).hidden);
     }
 
     @Test
-    public void theExtraKeysStandNowhereOnTheHomeLayout_theBarWhereItIsPlaced() {
+    public void theBarStandsWhereItIsPlacedOnTheHomeLayout() {
         PlaceLayoutStore home = places.forVariant(com.termux.app.place.KindFixtures.HOME_PAGE);
         assertTrue(LayoutChooserModel.applyDrop(home, PORTRAIT, Bar.STATUS_BAR, Edge.BOTTOM));
         assertEquals(Edge.BOTTOM, home.resolve(PORTRAIT).slot(Element.STATUS).edge);
-        assertFalse(LayoutChooserModel.applyDrop(home, PORTRAIT, Bar.EXTRA_KEYS, Edge.BOTTOM));
         assertTrue(LayoutChooserModel.applyDrop(home, PORTRAIT, Bar.APPS_ROW, Edge.TOP));
         assertEquals(Edge.TOP, home.resolve(PORTRAIT).slot(Element.APPS).edge);
         assertTrue("a window's layout still takes them",

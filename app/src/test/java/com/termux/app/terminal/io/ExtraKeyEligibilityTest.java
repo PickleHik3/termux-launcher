@@ -26,18 +26,11 @@ public class ExtraKeyEligibilityTest {
 
     @Test
     public void thePickerListsNoRetiredId() {
-        for (boolean trmx : new boolean[] {true, false}) {
-            LauncherToolRegistry.setTrmxDesktop(trmx);
-            try {
-                for (List<LauncherToolRegistry.ToolMetadata> group
-                    : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
-                    for (LauncherToolRegistry.ToolMetadata tool : group)
-                        assertFalse(tool.name + " is retired",
-                            com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
-                }
-            } finally {
-                LauncherToolRegistry.setTrmxDesktop(false);
-            }
+        for (List<LauncherToolRegistry.ToolMetadata> group
+            : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
+            for (LauncherToolRegistry.ToolMetadata tool : group)
+                assertFalse(tool.name + " is retired",
+                    com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         }
     }
 
@@ -58,24 +51,6 @@ public class ExtraKeyEligibilityTest {
         assertBand(Band.MULTIPLEX, false, true, false);
         assertBand(Band.SESSION_OVERLAY, true, true, false);
         assertBand(Band.LAUNCHER, true, true, true);
-    }
-
-    /**
-     * A crossing from Home to the Terminal that stands the Terminal's rows draws them for the
-     * Terminal from that frame: every key is as live, and every place switch as far in front, as
-     * at the settle on the Terminal, so the toolbar rises in the look it lands in. At rest, and
-     * before the stack stands the other half's rows, it is the resting place's.
-     */
-    @Test
-    public void aRisingRowIsDressedForThePlaceItLandsOn() throws Exception {
-        PageKind rising = ExtraKeyEligibility.rowPlace(PageKind.HOME,
-            PageKind.TERMINAL);
-        PageKind landed = ExtraKeyEligibility.rowPlace(PageKind.TERMINAL, null);
-        assertSame(landed, rising);
-        for (String key : everyKeyValue())
-            assertEquals(key, ExtraKeyEligibility.isUsable(key, landed),
-                ExtraKeyEligibility.isUsable(key, rising));
-        assertSame(PageKind.HOME, ExtraKeyEligibility.rowPlace(PageKind.HOME, null));
     }
 
     @Test
@@ -135,26 +110,6 @@ public class ExtraKeyEligibilityTest {
         }) {
             for (PageKind place : PageKind.values())
                 assertTrue(tool + " on " + place, ExtraKeyEligibility.isUsable(key(tool), place));
-        }
-    }
-
-    @Test
-    public void thePageSwitcherKeyWorksOnEveryBar() {
-        String switcher = key(LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER);
-        assertSame(Band.LAUNCHER, ExtraKeyEligibility.bandOf(switcher));
-        for (PageKind place : PageKind.values())
-            assertTrue(place.toString(), ExtraKeyEligibility.isUsable(switcher, place));
-    }
-
-    @Test
-    public void noShippedDefaultRowHoldsThePageSwitcherKey() throws Exception {
-        for (Field field : TermuxPropertyConstants.class.getDeclaredFields()) {
-            if (!field.getName().startsWith("DEFAULT_IVALUE_") || field.getType() != String.class)
-                continue;
-            field.setAccessible(true);
-            String value = (String) field.get(null);
-            assertFalse(field.getName(), value != null
-                && value.contains(LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER));
         }
     }
 

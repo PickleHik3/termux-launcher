@@ -47,44 +47,6 @@ public final class LookGlassSpec {
             clamp(tintPercent, 0, 100), cornerRadiusDp(storedCornersDp));
     }
 
-    /** The Terminal's Look as stored now; the shipped Global when there is no store to read. */
-    public static LookGlassSpec read(@Nullable TermuxAppSharedPreferences preferences) {
-        return read(preferences, TermuxAppSharedPreferences.terminalPageId());
-    }
-
-    /** One half's Look as stored now (ADR 0013); the shipped Global when there is no store. */
-    public static LookGlassSpec read(@Nullable TermuxAppSharedPreferences preferences,
-                                     int pageId) {
-        if (preferences == null) {
-            return of(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_BLUR,
-                TERMUX_APP.DEFAULT_SURFACE_GLOBAL_OPACITY, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_GRAIN,
-                TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT,
-                TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS);
-        }
-        return of(preferences.isUseSystemWallpaperEnabled(),
-            preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR, pageId),
-            preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY, pageId),
-            preferences.getSurfaceGlobalValue(SurfaceProperty.GRAIN, pageId),
-            preferences.getSurfaceGlobalValue(SurfaceProperty.TINT, pageId),
-            preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
-    }
-
-    /**
-     * One element's glass on one page as stored now (ADR 0017): its own cells where it holds them,
-     * Global where it follows; the shipped Global when there is no store.
-     */
-    public static LookGlassSpec read(@Nullable TermuxAppSharedPreferences preferences,
-                                     @NonNull TermuxAppSharedPreferences.SurfaceSlot slot,
-                                     int pageId) {
-        if (preferences == null) return read(null, pageId);
-        return of(preferences.isUseSystemWallpaperEnabled(),
-            preferences.getSurfaceValue(slot, SurfaceProperty.BLUR, pageId),
-            preferences.getSurfaceValue(slot, SurfaceProperty.OPACITY, pageId),
-            preferences.getSurfaceValue(slot, SurfaceProperty.GRAIN, pageId),
-            preferences.getSurfaceValue(slot, SurfaceProperty.TINT, pageId),
-            preferences.getSurfaceValue(slot, SurfaceProperty.CORNER_RADIUS, pageId));
-    }
-
     /**
      * Global's Corners in dp. The -1 sentinel follows the rounded-surface token, as the chrome's
      * own Corners do: a widget is a card, never the Docked straight edge.

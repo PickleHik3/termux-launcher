@@ -19,14 +19,12 @@ public class MinimalModeTest {
 
     /** The portrait shape that shipped: everything along the bottom, the bar along the top. */
     private static PlaceLayout portrait() {
-        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            RowPlacement.BOTTOM, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
+        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
     }
 
     /** A landscape shape: the apps in a rail on the left, the extra keys along the bottom. */
     private static PlaceLayout landscape() {
-        return new PlaceLayout(Edge.TOP, RowPlacement.LEFT, true, Edge.TOP,
-            RowPlacement.BOTTOM, KeyboardMode.OVERLAY, KeyboardForm.DOCKED, 6, 3);
+        return new PlaceLayout(Edge.TOP, RowPlacement.LEFT, true, Edge.TOP, KeyboardMode.OVERLAY, KeyboardForm.DOCKED, 6, 3);
     }
 
     @Test

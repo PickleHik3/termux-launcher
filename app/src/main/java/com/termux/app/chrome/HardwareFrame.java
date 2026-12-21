@@ -22,8 +22,9 @@ import java.util.WeakHashMap;
  * canvas, so whoever reads pixels asks {@link #readable} for the copy kept here, an eighth of the
  * frame each way, and maps its rect with {@link #mapToReadable}.</p>
  *
- * <p>The full-size software frame is not kept: the cache recycles it once its twin and copy
- * exist, so a frame's pixels move from the heap to graphics memory rather than doubling.</p>
+ * <p>The full-size software frame is not kept: on the GPU route there never is one (the frame
+ * bake renders into graphics memory and reads back only the copy, then {@link #register}s it), and
+ * on the software route {@link FrameBake} recycles it once its twin and copy exist.</p>
  */
 public final class HardwareFrame {
 
@@ -65,8 +66,15 @@ public final class HardwareFrame {
         return twin;
     }
 
+    /**
+     * Any thread: files {@code sample} as the sampling copy of {@code frame}, a {@code HARDWARE}
+     * frame made on the GPU ({@link WallpaperGpuBlur}) rather than by {@link #publish}.
+     */
+    static void register(@NonNull Bitmap frame, @NonNull Bitmap sample) {
+        sSamples.put(frame, sample);
+    }
+
     /** One side of the sampling copy for a frame side of {@code size} pixels; at least 1. */
-    @VisibleForTesting
     static int sampleSize(int size) {
         return Math.max(1, (size + SAMPLE_DIVISOR / 2) / SAMPLE_DIVISOR);
     }

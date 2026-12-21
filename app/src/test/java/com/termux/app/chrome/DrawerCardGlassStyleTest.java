@@ -6,7 +6,6 @@ import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxLooks;
-import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
@@ -14,21 +13,19 @@ import org.junit.Test;
 public class DrawerCardGlassStyleTest {
 
     private final TrmxLookStore trmx = new StoredTrmxLookStore(new MemoryLookStore());
-    private final ElementGlass v1 = SheetGlass.of(new LookGrid(new LookGrid.MemoryStore()));
 
     @Test
     public void underTrmxTheSwitchWearsTheCardsOpacity() {
         trmx.pick(TrmxLooks.SOLID, true);
-        SheetLook.Look sheets = SheetLook.sheets(trmx, null);
+        com.termux.app.look.TrmxGlass.Worn sheets = SheetLook.sheets(trmx);
         assertEquals(sheets.opacityPercent / 100f, DrawerCardGlassStyle.opacityOf(sheets), 0f);
         trmx.pick(TrmxLooks.CLEAR, true);
-        SheetLook.Look clear = SheetLook.sheets(trmx, null);
+        com.termux.app.look.TrmxGlass.Worn clear = SheetLook.sheets(trmx);
         assertEquals(clear.opacityPercent / 100f, DrawerCardGlassStyle.opacityOf(clear), 0f);
     }
 
     @Test
-    public void withTrmxOffTheSwitchWearsV1sSheetOpacity() {
-        assertEquals(v1.tintAlpha(), DrawerCardGlassStyle.opacityOf(SheetLook.sheets(null, v1)), 0f);
+    public void withNoLookTheSwitchWearsHalf() {
         assertEquals(0.5f, DrawerCardGlassStyle.opacityOf(null), 0f);
     }
 }

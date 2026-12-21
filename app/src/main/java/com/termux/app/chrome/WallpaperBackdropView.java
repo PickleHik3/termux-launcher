@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Picture;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.AttributeSet;
@@ -16,10 +17,9 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
 import com.termux.app.chrome.wallpaper.SubjectPaint;
-import com.termux.app.chrome.wallpaper.WallpaperClockArt;
-import com.termux.app.chrome.wallpaper.WallpaperClockScene;
+import com.termux.app.chrome.wallpaper.BehindScene;
 import com.termux.app.things.ResizeBracket;
-import com.termux.app.wall.WallpaperClockPolicy;
+import com.termux.app.wall.BehindBox;
 
 /**
  * The wallpaper the launcher draws for itself, behind every surface.
@@ -100,16 +100,16 @@ public final class WallpaperBackdropView extends View {
     /** The frame {@link #mSubjectPaint} was built for, so a new frame rebuilds it. */
     @Nullable private Bitmap mSubjectPaintFrame;
 
-    /** The Layered photo's wallpaper clock, or null for none (ticket 471). */
-    @Nullable private WallpaperClockScene mClock;
-    /** Draws {@link #mClock}; made on first use, kept for the view's life. */
-    @Nullable private WallpaperClockArt mClockArt;
-    /** {@link WallpaperClockScene#boxesInto}'s answer in this view's coordinates. Reused. */
-    @NonNull private final float[] mClockBoxes = new float[WallpaperClockPolicy.OUT_SIZE];
-    /** The layer policy's clock offset (x added to the pan, y down the screen) and alpha. */
-    private float mClockX, mClockY;
-    private float mClockAlpha = 1f;
-    private boolean mClockIs24 = true;
+    /** Where the widget behind the subject stands, or null for none (ADR 0064). */
+    @Nullable private BehindScene mBehind;
+    /** The widget's newest picture ({@code BehindLayer}), or null while there is none. */
+    @Nullable private Picture mBehindPicture;
+    /** {@link BehindScene#boxInto}'s answer in this view's coordinates. Reused. */
+    @NonNull private final RectF mBehindBox = new RectF();
+    @NonNull private final float[] mBehindBoxScratch = new float[BehindBox.BOX_SIZE];
+    /** The layer policy's offset for what stands behind (x added to the pan, y down the screen) and its alpha. */
+    private float mBehindX, mBehindY;
+    private float mBehindAlpha = 1f;
 
     public WallpaperBackdropView(@NonNull Context context) {
         super(context);
@@ -197,7 +197,7 @@ public final class WallpaperBackdropView extends View {
 
     /**
      * Draws {@code live} as the subject's matte, over the pictures held now, until new pictures
-     * arrive; null goes back to theirs. The slider in Depth effects, seen as it moves.
+     * arrive; null goes back to theirs. A front Depth effects cut or tapped, seen at once.
      */
     public void setLiveMatte(@Nullable LayeredPhotoPictures.LiveMatte live) {
         if (mLive == live) return;
@@ -242,77 +242,63 @@ public final class WallpaperBackdropView extends View {
     }
 
     /**
-     * The wallpaper clock to draw between the background and the subject, or null for none. It is
-     * placed in the frame's coordinates ({@link WallpaperClockScene#boxesInto}), so it pans with
-     * the background; with no subject's pictures it draws on top of the photo.
+     * The widget to draw between the background and the subject, or null for none: where it stands
+     * ({@code scene}) and its newest picture. It is placed in the frame's coordinates
+     * ({@link BehindScene#boxInto}), so it pans with the background; with no subject's pictures it
+     * draws on top of the photo.
      */
-    public void setWallpaperClock(@Nullable WallpaperClockScene clock) {
-        if (clock == mClock || (clock != null && clock.sameAs(mClock))) return;
-        mClock = clock;
-        mClockX = mClockY = 0f;
-        mClockAlpha = 1f;
-        if (clock != null) {
-            if (mClockArt == null) mClockArt = new WallpaperClockArt(getContext());
-            mClockArt.configure(clock.clock, clock.ink, clock.ground, mClockIs24);
-            rebuildClockBoxes();
+    public void setBehind(@Nullable BehindScene scene, @Nullable Picture picture) {
+        boolean samePlace = scene == mBehind || (scene != null && scene.sameAs(mBehind));
+        if (samePlace && picture == mBehindPicture) return;
+        if (!samePlace) {
+            mBehind = scene;
+            mBehindX = mBehindY = 0f;
+            mBehindAlpha = 1f;
+            rebuildBehindBox();
         }
+        mBehindPicture = picture;
         if (mFrame != null) invalidate();
     }
 
-    /** The clock this view draws, or null. */
+    /** Where what stands behind the subject is placed now, or null. */
     @Nullable
-    public WallpaperClockScene wallpaperClock() {
-        return mClock;
+    public BehindScene behindScene() {
+        return mBehind;
     }
 
-    /**
-     * The time the clock shows and the hour format it follows. Asks for a draw only when the
-     * minute or the format changed: the one draw a minute the clock costs at rest.
-     */
-    public void setClockTime(long wallMs, boolean is24) {
-        mClockIs24 = is24;
-        WallpaperClockScene clock = mClock;
-        WallpaperClockArt art = mClockArt;
-        if (clock == null || art == null) return;
-        boolean changed = art.configure(clock.clock, clock.ink, clock.ground, is24);
-        changed |= art.setTime(wallMs);
-        if (changed && mFrame != null) invalidate();
+    /** Where the layer policy puts what stands behind: x added to the pan, y down the screen, and its alpha. */
+    public void setBehindPlacement(float behindX, float behindY, float behindAlpha) {
+        if (behindX == mBehindX && behindY == mBehindY && behindAlpha == mBehindAlpha) return;
+        mBehindX = behindX;
+        mBehindY = behindY;
+        mBehindAlpha = behindAlpha;
+        if (mFrame != null && mBehind != null) invalidate();
     }
 
-    /** Where the layer policy puts the clock: x added to the pan, y down the screen, and its alpha. */
-    public void setClockPlacement(float clockX, float clockY, float clockAlpha) {
-        if (clockX == mClockX && clockY == mClockY && clockAlpha == mClockAlpha) return;
-        mClockX = clockX;
-        mClockY = clockY;
-        mClockAlpha = clockAlpha;
-        if (mFrame != null && mClock != null) invalidate();
-    }
-
-    /** The clock's boxes as this view draws them, for the parity test. */
+    /** The widget's box as this view draws it, for the parity test. */
     @androidx.annotation.VisibleForTesting
     @NonNull
-    float[] clockBoxes() {
-        return mClockBoxes;
+    RectF behindBox() {
+        return mBehindBox;
     }
 
-    /** Places the clock's boxes over {@link #mDest}; on a new frame, rect or clock, never per draw. */
-    private void rebuildClockBoxes() {
-        WallpaperClockScene clock = mClock;
-        WallpaperClockArt art = mClockArt;
-        if (clock == null || art == null || mDest.isEmpty() || clock.frameWidth <= 0
-            || clock.frameHeight <= 0) {
-            return;
+    /** Places the widget's box over {@link #mDest}; on a new frame, rect or place, never per draw. */
+    private void rebuildBehindBox() {
+        BehindScene scene = mBehind;
+        if (scene == null || mDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) {
+            mBehindBox.setEmpty();
+        } else {
+            scene.boxInto(mDest.left, mDest.top, (float) mDest.width() / scene.frameWidth,
+                (float) mDest.height() / scene.frameHeight, mBehindBoxScratch);
+            mBehindBox.set(mBehindBoxScratch[BehindBox.LEFT], mBehindBoxScratch[BehindBox.TOP],
+                mBehindBoxScratch[BehindBox.RIGHT], mBehindBoxScratch[BehindBox.BOTTOM]);
         }
-        clock.boxesInto(mDest.left, mDest.top, (float) mDest.width() / clock.frameWidth,
-            (float) mDest.height() / clock.frameHeight, mClockBoxes);
-        art.setBoxes(mClockBoxes);
-        placeClockRing();
+        placeBehindRing();
     }
 
-    /** True while the clock is set, timed and boxed, and not faded out. */
-    private boolean clockShown() {
-        WallpaperClockArt art = mClockArt;
-        return mClock != null && art != null && art.ready() && mClockAlpha > 0f;
+    /** True while a widget stands behind, has a picture and a box, and is not faded out. */
+    private boolean behindShown() {
+        return mBehind != null && mBehindPicture != null && !mBehindBox.isEmpty() && mBehindAlpha > 0f;
     }
 
     /** True while any layer is off its rest. */
@@ -398,7 +384,7 @@ public final class WallpaperBackdropView extends View {
         GlassAnchor.layoutOriginOnScreen(this, mLocation, mRootScratch);
         destFor(mFrameRect, mLocation[0], mLocation[1], mDest);
         rebuildSubjectPaint();
-        rebuildClockBoxes();
+        rebuildBehindBox();
     }
 
     /**
@@ -503,10 +489,10 @@ public final class WallpaperBackdropView extends View {
         drawSubjectOutline(canvas);
         canvas.restoreToCount(save);
         if (Color.alpha(mDimColor) > 0) canvas.drawRect(mDest, mDimPaint);
-        drawClockRing(canvas, offsetPx, offsetYPx);
+        drawBehindRing(canvas, offsetPx, offsetYPx);
     }
 
-    // ---- Edit mode: the clock as a thing, taps on the picture -----------------------------------
+    // ---- Edit mode: what stands behind as a thing, taps on the picture -----------------------------------
 
     /** The line round the subject edit mode draws while Depth effects is selected; null while not. */
     @Nullable private Bitmap mOutline;
@@ -537,6 +523,29 @@ public final class WallpaperBackdropView extends View {
         return mOutline;
     }
 
+    /** Choose front is open: what stands behind the subject is drawn dimmed, the subject at full. */
+    private boolean mBackShaded;
+    @Nullable private Paint mShadePaint;
+
+    /** How dark Choose front lays what stands behind: about half, so it still reads as the photo. */
+    static final int SHADE_ALPHA = 0x8C;
+
+    /**
+     * Dims what stands behind the subject (the photo and the widget there), or stops: the layers are
+     * drawn apart while it is on, the subject over the shade. With no subject's pictures (nothing
+     * is in front) the whole photo dims.
+     */
+    public void setBackShaded(boolean shaded) {
+        if (mBackShaded == shaded) return;
+        mBackShaded = shaded;
+        invalidate();
+    }
+
+    /** Whether Choose front's shade is on. */
+    public boolean backShaded() {
+        return mBackShaded;
+    }
+
     private void drawSubjectOutline(@NonNull Canvas canvas) {
         Bitmap outline = mOutline;
         if (outline == null || outline.isRecycled() || !canvas.isHardwareAccelerated()) return;
@@ -546,75 +555,78 @@ public final class WallpaperBackdropView extends View {
         canvas.restoreToCount(save);
     }
 
-    /** Edit mode's ring around the wallpaper clock while it is selected; null while it is not. */
-    @Nullable private android.graphics.drawable.Drawable mClockRing;
-    @NonNull private final Rect mClockRingBounds = new Rect();
+    /** Edit mode's ring around what stands behind while it is selected; null while it is not. */
+    @Nullable private android.graphics.drawable.Drawable mBehindRing;
+    @NonNull private final Rect mBehindRingBounds = new Rect();
     /** The ring's corner radius, px: where its resize bracket stands in from the corner. */
-    private float mClockRingRadius;
+    private float mBehindRingRadius;
     /** The resize bracket's paint, its two arms (x0, y0, x1, y1 twice) and its corner, in view px before any offset. */
-    @Nullable private Paint mClockBracketPaint;
-    @NonNull private final float[] mClockBracket = new float[8];
-    @NonNull private final float[] mClockBracketVertex = new float[2];
-    @NonNull private final RectF mClockRingF = new RectF();
-
-    /** Rings the wallpaper clock (edit mode selected it), or takes the ring off with null. */
-    public void setClockRing(@Nullable android.graphics.drawable.Drawable ring) {
-        setClockRing(ring, 0f, 0);
-    }
+    @Nullable private Paint mBehindBracketPaint;
+    @NonNull private final float[] mBehindBracket = new float[8];
+    @NonNull private final float[] mBehindBracketVertex = new float[2];
 
     /**
-     * Rings the wallpaper clock with {@code ring}, whose corners are {@code radiusPx} round, and a
+     * Rings what stands behind with {@code ring}, whose corners are {@code radiusPx} round, and a
      * resize bracket at its bottom corner (left in a right-to-left layout) in {@code bracketColour}:
      * {@link ResizeBracket}'s look, the one the Dock's selected item wears. A colour of 0 draws no
      * bracket; a null ring takes both off.
      */
-    public void setClockRing(@Nullable android.graphics.drawable.Drawable ring, float radiusPx,
-                             @androidx.annotation.ColorInt int bracketColour) {
+    public void setBehindRing(@Nullable android.graphics.drawable.Drawable ring, float radiusPx,
+                              @androidx.annotation.ColorInt int bracketColour) {
         boolean bracket = ring != null && bracketColour != 0;
-        if (ring == mClockRing && radiusPx == mClockRingRadius
-            && (bracket ? mClockBracketPaint != null && mClockBracketPaint.getColor() == bracketColour
-                : mClockBracketPaint == null)) {
+        if (ring == mBehindRing && radiusPx == mBehindRingRadius
+            && (bracket ? mBehindBracketPaint != null && mBehindBracketPaint.getColor() == bracketColour
+                : mBehindBracketPaint == null)) {
             return;
         }
-        mClockRing = ring;
-        mClockRingRadius = radiusPx;
+        mBehindRing = ring;
+        mBehindRingRadius = radiusPx;
         if (bracket) {
-            if (mClockBracketPaint == null) {
-                mClockBracketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                mClockBracketPaint.setStyle(Paint.Style.STROKE);
-                mClockBracketPaint.setStrokeCap(Paint.Cap.ROUND);
+            if (mBehindBracketPaint == null) {
+                mBehindBracketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                mBehindBracketPaint.setStyle(Paint.Style.STROKE);
+                mBehindBracketPaint.setStrokeCap(Paint.Cap.ROUND);
             }
-            mClockBracketPaint.setStrokeWidth(ResizeBracket.STROKE_DP * getResources().getDisplayMetrics().density);
-            mClockBracketPaint.setColor(bracketColour);
+            mBehindBracketPaint.setStrokeWidth(ResizeBracket.STROKE_DP * getResources().getDisplayMetrics().density);
+            mBehindBracketPaint.setColor(bracketColour);
         } else {
-            mClockBracketPaint = null;
+            mBehindBracketPaint = null;
         }
-        placeClockRing();
+        placeBehindRing();
         invalidate();
     }
 
     /**
-     * The clock's box, time and date together, in screen pixels as drawn now, unrounded, into
-     * {@code out}; false when no clock is drawn. As {@link #clockBoxOnScreen(Rect)}.
+     * The widget's box in screen pixels as drawn now (pan and layer offset included), unrounded,
+     * into {@code out}; false when nothing stands behind.
      */
-    public boolean clockBoxOnScreen(@NonNull RectF out) {
-        if (!clockShown() || mDest.isEmpty() || !clockBoxInView(out)) return false;
-        out.offset(clockToScreenX(), clockToScreenY());
+    public boolean behindBoxOnScreen(@NonNull RectF out) {
+        if (!behindShown() || mDest.isEmpty()) return false;
+        out.set(mBehindBox);
+        out.offset(behindToScreenX(), behindToScreenY());
+        return true;
+    }
+
+    /** {@link #behindBoxOnScreen(RectF)}, rounded. */
+    public boolean behindBoxOnScreen(@NonNull Rect out) {
+        if (!behindShown() || mDest.isEmpty()) return false;
+        out.set(Math.round(mBehindBox.left), Math.round(mBehindBox.top), Math.round(mBehindBox.right),
+            Math.round(mBehindBox.bottom));
+        out.offset(Math.round(behindToScreenX()), Math.round(behindToScreenY()));
         return true;
     }
 
     /**
-     * The home view the clock is placed in ({@link WallpaperClockScene#homeInto}), in screen
-     * pixels as the clock is drawn now (its layer offset included), into {@code out}; false while
-     * no clock is placed.
+     * The home view the widget is placed in ({@link BehindScene#homeInto}), in screen pixels as it
+     * is drawn now (its layer offset included), into {@code out}; false while nothing is placed.
      */
-    public boolean clockHomeOnScreen(@NonNull RectF out) {
-        WallpaperClockScene clock = mClock;
-        if (clock == null || mDest.isEmpty() || clock.frameWidth <= 0 || clock.frameHeight <= 0) return false;
-        clock.homeInto(mDest.left, mDest.top, (float) mDest.width() / clock.frameWidth,
-            (float) mDest.height() / clock.frameHeight, mHomeScratch);
+    public boolean behindHomeOnScreen(@NonNull RectF out) {
+        BehindScene scene = mBehind;
+        if (scene == null || mDest.isEmpty() || scene.frameWidth <= 0 || scene.frameHeight <= 0) return false;
+        scene.homeInto(mDest.left, mDest.top, (float) mDest.width() / scene.frameWidth,
+            (float) mDest.height() / scene.frameHeight, mHomeScratch);
         out.set(mHomeScratch[0], mHomeScratch[1], mHomeScratch[2], mHomeScratch[3]);
-        out.offset(clockToScreenX(), clockToScreenY());
+        out.offset(behindToScreenX(), behindToScreenY());
         return true;
     }
 
@@ -624,43 +636,33 @@ public final class WallpaperBackdropView extends View {
      * The resize bracket's corner on screen, as drawn now, into {@code vertex} (x, y), and the
      * ring it stands on into {@code ring}; false while no bracket is drawn.
      */
-    public boolean clockBracketOnScreen(@NonNull RectF ring, @NonNull float[] vertex) {
-        if (mClockBracketPaint == null || mClockRing == null || mClockRingBounds.isEmpty() || !clockShown()) {
+    public boolean behindBracketOnScreen(@NonNull RectF ring, @NonNull float[] vertex) {
+        if (mBehindBracketPaint == null || mBehindRing == null || mBehindRingBounds.isEmpty() || !behindShown()) {
             return false;
         }
-        float dx = clockToScreenX();
-        float dy = clockToScreenY();
-        ring.set(mClockRingF);
+        float dx = behindToScreenX();
+        float dy = behindToScreenY();
+        ring.set(mBehindBox);
         ring.offset(dx, dy);
-        vertex[0] = mClockBracketVertex[0] + dx;
-        vertex[1] = mClockBracketVertex[1] + dy;
+        vertex[0] = mBehindBracketVertex[0] + dx;
+        vertex[1] = mBehindBracketVertex[1] + dy;
         return true;
     }
 
     /** Whether the resize bracket stands at the ring's bottom left: a right-to-left layout. */
-    public boolean clockBracketRtl() {
+    public boolean behindBracketRtl() {
         return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
     }
 
-    /** From this view's own px, before any offset, to the screen's, as the clock is drawn now. */
-    private float clockToScreenX() {
+    /** From this view's own px, before any offset, to the screen's, as what stands behind is drawn now. */
+    private float behindToScreenX() {
         float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
-        return mLocation[0] - offsetPx - mClockX;
+        return mLocation[0] - offsetPx - mBehindX;
     }
 
-    private float clockToScreenY() {
+    private float behindToScreenY() {
         float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
-        return mLocation[1] - offsetYPx + mClockY;
-    }
-
-    /**
-     * The wallpaper clock's box, time and date together, in screen pixels as drawn now (pan and
-     * layer offset included); false when no clock is drawn.
-     */
-    public boolean clockBoxOnScreen(@NonNull Rect out) {
-        if (!clockShown() || mDest.isEmpty() || !clockBoxInView(out)) return false;
-        out.offset(Math.round(clockToScreenX()), Math.round(clockToScreenY()));
-        return true;
+        return mLocation[1] - offsetYPx + mBehindY;
     }
 
     /**
@@ -679,80 +681,52 @@ public final class WallpaperBackdropView extends View {
         return true;
     }
 
-    /** The clock's boxes, time and date, in this view's coordinates before any offset. */
-    private boolean clockBoxInView(@NonNull Rect out) {
-        if (!clockBoxInView(mClockRingF)) return false;
-        out.set(Math.round(mClockRingF.left), Math.round(mClockRingF.top), Math.round(mClockRingF.right),
-            Math.round(mClockRingF.bottom));
-        return true;
-    }
-
-    /** {@link #clockBoxInView(Rect)}, unrounded. */
-    private boolean clockBoxInView(@NonNull RectF out) {
-        WallpaperClockScene clock = mClock;
-        if (clock == null) return false;
-        float[] b = mClockBoxes;
-        float left = b[WallpaperClockPolicy.CLOCK_LEFT];
-        float top = b[WallpaperClockPolicy.CLOCK_TOP];
-        float right = b[WallpaperClockPolicy.CLOCK_RIGHT];
-        float bottom = b[WallpaperClockPolicy.CLOCK_BOTTOM];
-        if (clock.clock.date) {
-            left = Math.min(left, b[WallpaperClockPolicy.DATE_LEFT]);
-            right = Math.max(right, b[WallpaperClockPolicy.DATE_RIGHT]);
-            bottom = Math.max(bottom, b[WallpaperClockPolicy.DATE_BOTTOM]);
-        }
-        if (right <= left || bottom <= top) return false;
-        out.set(left, top, right, bottom);
-        return true;
-    }
-
-    /**
-     * Sets the ring's bounds and the bracket's arms from the clock's boxes; on a new ring, clock or
-     * rect, never per draw.
-     */
-    private void placeClockRing() {
-        if (mClockRing == null) return;
-        if (!clockBoxInView(mClockRingBounds)) mClockRingBounds.setEmpty();
-        mClockRing.setBounds(mClockRingBounds);
-        if (mClockBracketPaint == null || mClockRingBounds.isEmpty()) return;
-        clockBoxInView(mClockRingF);
+    /** Sets the ring's bounds and the bracket's arms from the box; on a new ring, place or rect, never per draw. */
+    private void placeBehindRing() {
+        if (mBehindRing == null) return;
+        mBehindRingBounds.set(Math.round(mBehindBox.left), Math.round(mBehindBox.top),
+            Math.round(mBehindBox.right), Math.round(mBehindBox.bottom));
+        mBehindRing.setBounds(mBehindRingBounds);
+        if (mBehindBracketPaint == null || mBehindRingBounds.isEmpty()) return;
         float density = getResources().getDisplayMetrics().density;
         float arm = ResizeBracket.ARM_DP * density;
-        boolean rtl = clockBracketRtl();
-        ResizeBracket.vertex(mClockRingF, mClockRingRadius, ResizeBracket.CORNER_SHARE,
-            ResizeBracket.INSET_DP * density, arm, rtl, mClockBracketVertex);
-        float x = mClockBracketVertex[0];
-        float y = mClockBracketVertex[1];
-        mClockBracket[0] = x;
-        mClockBracket[1] = y;
-        mClockBracket[2] = x + (rtl ? arm : -arm);
-        mClockBracket[3] = y;
-        mClockBracket[4] = x;
-        mClockBracket[5] = y;
-        mClockBracket[6] = x;
-        mClockBracket[7] = y - arm;
+        boolean rtl = behindBracketRtl();
+        ResizeBracket.vertex(mBehindBox, mBehindRingRadius, ResizeBracket.CORNER_SHARE,
+            ResizeBracket.INSET_DP * density, arm, rtl, mBehindBracketVertex);
+        float x = mBehindBracketVertex[0];
+        float y = mBehindBracketVertex[1];
+        mBehindBracket[0] = x;
+        mBehindBracket[1] = y;
+        mBehindBracket[2] = x + (rtl ? arm : -arm);
+        mBehindBracket[3] = y;
+        mBehindBracket[4] = x;
+        mBehindBracket[5] = y;
+        mBehindBracket[6] = x;
+        mBehindBracket[7] = y - arm;
     }
 
-    private void drawClockRing(@NonNull Canvas canvas, float offsetPx, float offsetYPx) {
-        android.graphics.drawable.Drawable ring = mClockRing;
-        if (ring == null || mClockRingBounds.isEmpty() || !clockShown()) return;
+    private void drawBehindRing(@NonNull Canvas canvas, float offsetPx, float offsetYPx) {
+        android.graphics.drawable.Drawable ring = mBehindRing;
+        if (ring == null || mBehindRingBounds.isEmpty() || !behindShown()) return;
         int save = canvas.save();
-        canvas.translate(-offsetPx - mClockX, -offsetYPx + mClockY);
+        canvas.translate(-offsetPx - mBehindX, -offsetYPx + mBehindY);
         ring.draw(canvas);
-        Paint bracket = mClockBracketPaint;
-        if (bracket != null) canvas.drawLines(mClockBracket, bracket);
+        Paint bracket = mBehindBracketPaint;
+        if (bracket != null) canvas.drawLines(mBehindBracket, bracket);
         canvas.restoreToCount(save);
     }
 
     /**
      * The one condition for the layered path, on a canvas that can draw it (a software picture of
-     * the page gets the plain frame): the wallpaper clock is shown, or a Layered photo's pictures
-     * made for this frame have a layer off its rest. At rest with no clock the layers add up to
+     * the page gets the plain frame): a widget stands behind the subject, or a Layered photo's pictures
+     * made for this frame have a layer off its rest. At rest with nothing behind the layers add up to
      * the frame, so the frame alone is drawn.
      */
     private boolean drawsLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
         if (!canvas.isHardwareAccelerated()) return false;
-        if (clockShown()) return true;
+        if (behindShown()) return true;
+        // Choose front's shade goes between the layers, or over the whole photo when nothing is in front.
+        if (mBackShaded) return true;
         return subjectDrawn(frame) && layersMoved();
     }
 
@@ -763,8 +737,8 @@ public final class WallpaperBackdropView extends View {
 
     /**
      * The background (the frame, the patch over the subject's place) at its offset, what sits
-     * between the layers, then the subject at its own. With no subject's pictures the clock is
-     * the top layer.
+     * between the layers, then the subject at its own. With no subject's pictures what stands
+     * behind is the top layer.
      */
     private void drawLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
         LayeredPhotoPictures layers = subjectDrawn(frame) ? mLayers : null;
@@ -777,6 +751,13 @@ public final class WallpaperBackdropView extends View {
         }
         canvas.restoreToCount(save);
         drawBetweenLayers(canvas);
+        if (mBackShaded) {
+            if (mShadePaint == null) {
+                mShadePaint = new Paint();
+                mShadePaint.setColor(Color.argb(SHADE_ALPHA, 0, 0, 0));
+            }
+            canvas.drawPaint(mShadePaint);
+        }
         if (layers == null || mSubjectRect.isEmpty()) return;
         save = canvas.save();
         canvas.translate(-mSubjectX, mSubjectY);
@@ -785,18 +766,20 @@ public final class WallpaperBackdropView extends View {
     }
 
     /**
-     * Between the background and the subject, in the frame's coordinates with the pan applied:
-     * the wallpaper clock, at the policy's clock offset. Its alpha is 1 at rest; the unlock
-     * entrance (a later ticket) is what fades it, and pays for its layer only then.
+     * Between the background and the subject, in the frame's coordinates with the pan applied: the
+     * widget's picture in its box, at the policy's offset for it. Its alpha is 1 at rest; the
+     * unlock entrance is what fades it, and pays for its layer only then.
      */
     private void drawBetweenLayers(@NonNull Canvas canvas) {
-        WallpaperClockArt art = mClockArt;
-        if (!clockShown() || art == null) return;
-        int save = mClockAlpha < 1f
-            ? canvas.saveLayerAlpha(null, Math.round(255f * mClockAlpha))
+        Picture picture = mBehindPicture;
+        if (!behindShown() || picture == null) return;
+        if (!com.termux.app.chrome.wallpaper.BehindLayer.drawsOn(canvas, picture)) return;
+        int save = mBehindAlpha < 1f
+            ? canvas.saveLayerAlpha(mBehindBox.left - mBehindX, mBehindBox.top + mBehindY,
+                mBehindBox.right - mBehindX, mBehindBox.bottom + mBehindY, Math.round(255f * mBehindAlpha))
             : canvas.save();
-        canvas.translate(-mClockX, mClockY);
-        art.draw(canvas);
+        canvas.translate(-mBehindX, mBehindY);
+        canvas.drawPicture(picture, mBehindBox);
         canvas.restoreToCount(save);
     }
 

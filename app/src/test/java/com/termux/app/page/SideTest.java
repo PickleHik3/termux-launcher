@@ -9,8 +9,8 @@ import org.junit.Test;
 
 /**
  * The two sides of the seam and the rows each owns (ADR 0030 section 2): Home owns the apps row,
- * the A-Z row, the search field and its own extra-keys bar; the Terminal owns its extra keys, the
- * minimal-layout tab and the window chips. Both own an extra-keys bar of their own.
+ * the A-Z row and the search field; the Terminal owns the extra keys, the minimal-layout tab and
+ * the window chips.
  */
 public class SideTest {
 
@@ -18,13 +18,11 @@ public class SideTest {
         assertTrue(Side.HOME.owns(Side.Row.APPS));
         assertTrue(Side.HOME.owns(Side.Row.AZ));
         assertTrue(Side.HOME.owns(Side.Row.SEARCH));
-        assertTrue(Side.HOME.owns(Side.Row.EXTRA_KEYS));
         assertFalse(Side.HOME.owns(Side.Row.MINIMAL_TAB));
         assertFalse(Side.HOME.owns(Side.Row.WINDOW_CHIPS));
     }
 
     @Test public void theTerminalOwnsItsRows() {
-        assertTrue(Side.TERMINAL.owns(Side.Row.EXTRA_KEYS));
         assertTrue(Side.TERMINAL.owns(Side.Row.MINIMAL_TAB));
         assertTrue(Side.TERMINAL.owns(Side.Row.WINDOW_CHIPS));
         assertFalse(Side.TERMINAL.owns(Side.Row.APPS));
@@ -32,10 +30,10 @@ public class SideTest {
         assertFalse(Side.TERMINAL.owns(Side.Row.SEARCH));
     }
 
-    @Test public void everyRowHasASideAndOnlyTheExtraKeysHaveTwo() {
+    @Test public void everyRowHasOneSide() {
         for (Side.Row row : Side.Row.values()) {
             int owners = (Side.HOME.owns(row) ? 1 : 0) + (Side.TERMINAL.owns(row) ? 1 : 0);
-            assertEquals(row.name(), row == Side.Row.EXTRA_KEYS ? 2 : 1, owners);
+            assertEquals(row.name(), 1, owners);
         }
     }
 

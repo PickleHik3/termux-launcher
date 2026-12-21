@@ -19,7 +19,12 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
 import com.termux.R;
 import com.termux.ai.TaiDepth;
+import com.google.android.material.slider.LabelFormatter;
+import com.google.android.material.slider.Slider;
 import com.termux.app.chrome.scene.ShaderErrors;
+import com.termux.app.chrome.scene.ShaderKnobs;
+import com.termux.app.chrome.scene.ShaderLook;
+import com.termux.app.chrome.scene.ShaderParams;
 import com.termux.app.chrome.scene.ShaderSafety;
 import com.termux.app.chrome.scene.ShaderStore;
 
@@ -58,11 +63,17 @@ public final class ShaderEditorPage {
         public final boolean isNew;
         /** Opened from a bundled example: Apply saves a copy under {@link #id}, a fresh one. */
         public final boolean isExample;
+        /** Keep moving (ADR 0066): carried from the saved settings so an edit keeps it. */
+        public final boolean keepMoving;
+        /** Speed, Intensity, Colours and the own knobs' values. */
+        @NonNull public final ShaderKnobs knobs;
 
         Draft(@NonNull String id, @NonNull String name, @NonNull String source,
               @NonNull ShaderSafety.Quality quality, int rateHz, @Nullable String texture,
               @Nullable String savedTexture, @Nullable String depth, @Nullable String savedDepth,
-              boolean isNew, boolean isExample) {
+              boolean isNew, boolean isExample, boolean keepMoving, @NonNull ShaderKnobs knobs) {
+            this.keepMoving = keepMoving;
+            this.knobs = knobs;
             this.isExample = isExample;
             this.id = id;
             this.name = name;
@@ -80,7 +91,7 @@ public final class ShaderEditorPage {
         @NonNull
         Draft withName(@NonNull String other) {
             return new Draft(id, other, source, quality, rateHz, texture, savedTexture, depth, savedDepth, isNew,
-                isExample);
+                isExample, keepMoving, knobs);
         }
     }
 
@@ -109,8 +120,17 @@ public final class ShaderEditorPage {
         /** Delete, confirmed. */
         void onDelete(@NonNull String id);
 
+        /** Share, with the draft as it is now, as a file another phone can add. */
+        default void onShare(@NonNull Draft draft) {}
+
         /** Send to AI, with the draft as it is now (it has a photo). */
         default void onSendToAi(@NonNull Draft draft) {}
+
+        /** A dialog's field is about to raise the system keyboard (the Colours field). */
+        default void onSystemImeRequested() {}
+
+        /** That dialog went: the system keyboard is let go. */
+        default void onSystemImeReleased() {}
     }
 
     private final Context mContext;
@@ -132,11 +152,23 @@ public final class ShaderEditorPage {
     private final ImageRowView mPhotoRow;
     private final ImageRowView mDepthRow;
     private final View mAlsoRow;
+    private final View mKeepMovingRow;
+    private final MaterialSwitch mKeepMovingSwitch;
+    private final View mSpeedRow;
+    private final Slider mSpeed;
+    private final View mIntensityRow;
+    private final Slider mIntensity;
+    private final View mColorsRow;
+    private final TextView mColorsSummary;
+    private final View[] mSwatches = new View[3];
+    private final View[] mParamRows = new View[ShaderParams.MAX];
+    private final Slider[] mParamSliders = new Slider[ShaderParams.MAX];
     private final MaterialSwitch mAlso;
     private final View mProgress;
     private final MaterialButton mApply;
     private final MaterialButton mBack;
     private final MaterialButton mDelete;
+    private final MaterialButton mShare;
     private final MaterialButton mPaste;
     private final MaterialButton mImport;
 
@@ -146,6 +178,14 @@ public final class ShaderEditorPage {
     private boolean mIsExample;
     @NonNull private ShaderSafety.Quality mQualityValue = ShaderSafety.Quality.HALF;
     private int mRateValue = 30;
+    /** Keep moving, as its switch shows: opened from the saved shader, carried into the draft. */
+    private boolean mKeepMoving;
+    /** Speed, Intensity, Colours and the own knobs, as the rows show them. */
+    @NonNull private ShaderKnobs mKnobs = ShaderKnobs.DEFAULT;
+    /** The own knobs the open text declares, as their rows show them. */
+    @NonNull private List<ShaderParams.Param> mParams = java.util.Collections.emptyList();
+    /** Re-reads which knob rows apply, a moment after the text stops changing. */
+    private final Runnable mReadKnobs = this::showKnobs;
     @Nullable private String mTexture;
     @Nullable private String mSavedTexture;
     @Nullable private String mDepth;
@@ -190,12 +230,30 @@ public final class ShaderEditorPage {
         mPhotoRow = new ImageRowView(context, mRoot.findViewById(R.id.shader_photo_row), this::onPhotoAction);
         mDepthRow = new ImageRowView(context, mRoot.findViewById(R.id.shader_depth_row), this::onDepthAction);
         mAlsoRow = mRoot.findViewById(R.id.live_also_row);
+        mKeepMovingRow = mRoot.findViewById(R.id.shader_keep_moving_row);
+        mKeepMovingSwitch = mRoot.findViewById(R.id.shader_keep_moving_switch);
+        mSpeedRow = mRoot.findViewById(R.id.shader_knob_speed);
+        mSpeed = slider(mSpeedRow, context.getString(R.string.shader_knob_speed), ShaderKnobs.SPEED_MIN,
+            ShaderKnobs.SPEED_MAX, SPEED_STEP);
+        mSpeed.setValue(ShaderKnobs.SPEED_DEFAULT);
+        mIntensityRow = mRoot.findViewById(R.id.shader_knob_intensity);
+        mIntensity = slider(mIntensityRow, context.getString(R.string.shader_knob_intensity), 0f, 1f, INTENSITY_STEP);
+        mIntensity.setValue(ShaderKnobs.INTENSITY_DEFAULT);
+        mColorsRow = mRoot.findViewById(R.id.shader_knob_colors);
+        mColorsSummary = mColorsRow.findViewById(R.id.shader_colors_summary);
+        mSwatches[0] = mColorsRow.findViewById(R.id.shader_color0);
+        mSwatches[1] = mColorsRow.findViewById(R.id.shader_color1);
+        mSwatches[2] = mColorsRow.findViewById(R.id.shader_color2);
+        mParamRows[0] = mRoot.findViewById(R.id.shader_knob_param0);
+        mParamRows[1] = mRoot.findViewById(R.id.shader_knob_param1);
+        for (int i = 0; i < ShaderParams.MAX; i++) mParamSliders[i] = slider(mParamRows[i], "", 0f, 1f, 0f);
         mAlso = mRoot.findViewById(R.id.live_also_switch);
         mDescription = mRoot.findViewById(R.id.shader_description);
         mProgress = mRoot.findViewById(R.id.shader_progress);
         mApply = mRoot.findViewById(R.id.shader_apply);
         mBack = mRoot.findViewById(R.id.live_back_to_photo);
         mDelete = mRoot.findViewById(R.id.shader_delete);
+        mShare = mRoot.findViewById(R.id.shader_share);
         mPaste = mRoot.findViewById(R.id.shader_paste);
         mImport = mRoot.findViewById(R.id.shader_import);
 
@@ -209,6 +267,17 @@ public final class ShaderEditorPage {
                 if (!mBinding) updateApply();
             }
         };
+        mCode.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+
+            @Override public void afterTextChanged(android.text.Editable s) {
+                if (mBinding) return;
+                mRoot.removeCallbacks(mReadKnobs);
+                mRoot.postDelayed(mReadKnobs, KNOBS_READ_DELAY_MS);
+            }
+        });
         mCode.addTextChangedListener(watcher);
         mName.addTextChangedListener(watcher);
 
@@ -263,6 +332,8 @@ public final class ShaderEditorPage {
             View b = group.findViewById(checkedId);
             if (b != null && b.getTag() instanceof Integer) {
                 mRateValue = (Integer) b.getTag();
+                showKeepMoving();
+                showKnobs();
                 updateApply();
             }
         });
@@ -273,6 +344,41 @@ public final class ShaderEditorPage {
         mApply.setOnClickListener(v -> apply());
         mBack.setOnClickListener(v -> mActions.onBackToPhoto());
         mDelete.setOnClickListener(v -> confirmDelete());
+        mShare.setOnClickListener(v -> mActions.onShare(draft()));
+
+        mKeepMovingSwitch.setOnCheckedChangeListener((CompoundButton button, boolean on) -> {
+            if (mBinding) return;
+            mKeepMoving = on;
+            updateApply();
+        });
+        ((TextView) mRoot.findViewById(R.id.shader_keep_moving_title)).setLabelFor(R.id.shader_keep_moving_switch);
+        mKeepMovingRow.setOnClickListener(v -> mKeepMovingSwitch.toggle());
+
+        mSpeed.addOnChangeListener((s, v, fromUser) -> {
+            if (mBinding || !fromUser) return;
+            mKnobs = mKnobs.withSpeed(v);
+            showKnobValues();
+            updateApply();
+        });
+        mIntensity.addOnChangeListener((s, v, fromUser) -> {
+            if (mBinding || !fromUser) return;
+            mKnobs = mKnobs.withIntensity(v);
+            showKnobValues();
+            updateApply();
+        });
+        for (int i = 0; i < ShaderParams.MAX; i++) {
+            final int index = i;
+            mParamSliders[i].addOnChangeListener((s, v, fromUser) -> {
+                if (mBinding || !fromUser || index >= mParams.size()) return;
+                mKnobs = mKnobs.withParam(mParams.get(index).name, v);
+                showKnobValues();
+                updateApply();
+            });
+        }
+        for (int i = 0; i < mSwatches.length; i++) {
+            final int index = i;
+            mSwatches[i].setOnClickListener(v -> editColor(index));
+        }
 
         mAlso.setOnCheckedChangeListener((CompoundButton button, boolean on) -> {
             if (mBinding) return;
@@ -324,6 +430,8 @@ public final class ShaderEditorPage {
             mDescription.setText(example ? R.string.shader_example_note : R.string.shader_description);
             mQualityValue = m.quality;
             mRateValue = m.rateHz;
+            mKeepMoving = m.keepMoving;
+            mKnobs = m.knobs;
             cancelRun();
             mTexture = example ? null : m.texture;
             mSavedTexture = mIsNew ? null : m.texture;
@@ -336,11 +444,16 @@ public final class ShaderEditorPage {
             mInUse = inUse;
             checkByTag(mQuality, mQualityValue);
             checkByTag(mRate, Integer.valueOf(mRateValue));
+            mKeepMovingSwitch.setChecked(mKeepMoving);
+            showKeepMoving();
+            mRoot.removeCallbacks(mReadKnobs);
+            showKnobs();
             bindImages();
             showErrors(null);
             mAlso.setChecked(alsoPhone);
             mBack.setVisibility(motionInUse ? View.VISIBLE : View.GONE);
             mDelete.setVisibility(mIsNew ? View.GONE : View.VISIBLE);
+            mShare.setVisibility(mIsNew ? View.GONE : View.VISIBLE);
             setPhotoFlow(false);
             mScroll.scrollTo(0, 0);
         } finally {
@@ -421,7 +534,7 @@ public final class ShaderEditorPage {
     public Draft draft() {
         String name = ShaderEditorLogic.nameOrDefault(textOf(mName), mContext.getString(R.string.shader_default_name));
         return new Draft(mId, name, textOf(mCode), mQualityValue, mRateValue, mTexture, mSavedTexture, mDepth,
-            mSavedDepth, mIsNew, mIsExample);
+            mSavedDepth, mIsNew, mIsExample, mKeepMoving, mKnobs);
     }
 
     @NonNull
@@ -626,6 +739,7 @@ public final class ShaderEditorPage {
     /** The host is released: as {@link #onClosed}, for good. */
     void release() {
         mReleased = true;
+        mRoot.removeCallbacks(mReadKnobs);
         onClosed();
     }
 
@@ -658,9 +772,182 @@ public final class ShaderEditorPage {
         updateApply();
         mBack.setEnabled(!busy);
         mDelete.setEnabled(!busy);
+        mShare.setEnabled(!busy);
         mAlso.setEnabled(!busy);
         mPaste.setEnabled(!busy);
         mImport.setEnabled(!busy);
+    }
+
+    private static final float SPEED_STEP = 0.25f;
+    private static final float INTENSITY_STEP = 0.05f;
+    private static final long KNOBS_READ_DELAY_MS = 300L;
+
+    /** A slider row's title and its slider, set to its range; the row's own summary is not used. */
+    @NonNull
+    private static Slider slider(@NonNull View row, @NonNull String title, float from, float to, float step) {
+        ((TextView) row.findViewById(android.R.id.title)).setText(title);
+        row.findViewById(android.R.id.summary).setVisibility(View.GONE);
+        Slider slider = row.findViewById(R.id.seekbar);
+        slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
+        slider.setValueFrom(from);
+        slider.setValueTo(to);
+        slider.setStepSize(step);
+        slider.setValue(from);
+        slider.setContentDescription(title);
+        return slider;
+    }
+
+    /** {@code v} on the slider's grid from {@code from}, inside {@code from..to}. */
+    private static float onGrid(float v, float from, float to, float step) {
+        float snapped = step > 0f ? from + Math.round((v - from) / step) * step : v;
+        return Math.max(from, Math.min(to, snapped));
+    }
+
+    /** Which knob rows apply to the text and rate as they are now, with the values they hold. */
+    private void showKnobs() {
+        if (mReleased) return;
+        ShaderEditorLogic.KnobRows rows = ShaderEditorLogic.knobRows(textOf(mCode), mRateValue);
+        mParams = rows.params;
+        boolean binding = mBinding;
+        mBinding = true;
+        try {
+            mSpeedRow.setVisibility(rows.speed ? View.VISIBLE : View.GONE);
+            mSpeed.setValue(onGrid(mKnobs.speed, ShaderKnobs.SPEED_MIN, ShaderKnobs.SPEED_MAX, SPEED_STEP));
+            mIntensityRow.setVisibility(rows.intensity ? View.VISIBLE : View.GONE);
+            mIntensity.setValue(onGrid(mKnobs.intensity, 0f, 1f, INTENSITY_STEP));
+            mColorsRow.setVisibility(rows.colors ? View.VISIBLE : View.GONE);
+            for (int i = 0; i < ShaderParams.MAX; i++) {
+                ShaderParams.Param p = i < mParams.size() ? mParams.get(i) : null;
+                mParamRows[i].setVisibility(p == null ? View.GONE : View.VISIBLE);
+                if (p == null) continue;
+                ((TextView) mParamRows[i].findViewById(android.R.id.title)).setText(p.label);
+                Slider s = mParamSliders[i];
+                s.setContentDescription(p.label);
+                // The range is checked when the slider draws, so the order here does not matter.
+                s.setValueFrom(p.min);
+                s.setValueTo(p.max);
+                s.setValue(p.clamp(mKnobs.param(p.name, p.def)));
+            }
+        } finally {
+            mBinding = binding;
+        }
+        showKnobValues();
+    }
+
+    /** The values beside the sliders and the Colours row's swatches. */
+    private void showKnobValues() {
+        java.text.DecimalFormat number = new java.text.DecimalFormat("0.##");
+        ((TextView) mSpeedRow.findViewById(R.id.seekbar_value)).setText(
+            mContext.getString(R.string.shader_knob_speed_value, number.format(mSpeed.getValue())));
+        ((TextView) mIntensityRow.findViewById(R.id.seekbar_value)).setText(
+            mContext.getString(R.string.shader_knob_intensity_value, Math.round(mIntensity.getValue() * 100f)));
+        for (int i = 0; i < ShaderParams.MAX; i++) {
+            ((TextView) mParamRows[i].findViewById(R.id.seekbar_value)).setText(
+                number.format(mParamSliders[i].getValue()));
+        }
+        mColorsSummary.setText(mKnobs.followsLook() ? R.string.shader_colors_look : R.string.shader_colors_own);
+        int[] colors = shownColors();
+        int size = mContext.getResources().getDimensionPixelSize(R.dimen.settings_touch_target);
+        int inset = size / 6;
+        for (int i = 0; i < mSwatches.length; i++) {
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(0xff000000 | colors[i]);
+            dot.setStroke(Math.max(1, size / 32), resolveColor(com.google.android.material.R.attr.colorOutlineVariant));
+            mSwatches[i].setBackground(new android.graphics.drawable.InsetDrawable(dot, inset));
+        }
+    }
+
+    /** The three colours as drawn: the Look's while the shader follows it, else the user's own (RGB). */
+    @NonNull
+    private int[] shownColors() {
+        if (!mKnobs.followsLook()) return new int[] {mKnobs.color(0), mKnobs.color(1), mKnobs.color(2)};
+        ShaderLook look = ShaderLook.resolve(mContext);
+        return new int[] {look.accent & 0xffffff, look.surface & 0xffffff, look.onSurface & 0xffffff};
+    }
+
+    private int resolveColor(int attr) {
+        android.util.TypedValue v = new android.util.TypedValue();
+        return mContext.getTheme().resolveAttribute(attr, v, true) ? v.data : 0xff808080;
+    }
+
+    /**
+     * One colour's field, prefilled with what it shows. OK takes a colour it can read and makes all
+     * three the user's own; Follow the Look (while they are) gives them back to the Look.
+     */
+    private void editColor(int index) {
+        if (mBusy || mReleased) return;
+        int[] shown = shownColors();
+        int[] names = {R.string.shader_color_accent, R.string.shader_color_surface, R.string.shader_color_on_surface};
+        android.widget.EditText input = new android.widget.EditText(mContext);
+        input.setTypeface(android.graphics.Typeface.MONOSPACE);
+        input.setSingleLine(true);
+        input.setHint(R.string.shader_color_hint);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(7)});
+        input.setText(ShaderKnobs.hex(shown[index]).toUpperCase(java.util.Locale.ROOT));
+        input.setSelection(input.length());
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(mContext);
+        int pad = Math.round(24 * mContext.getResources().getDisplayMetrics().density);
+        holder.setPadding(pad, pad / 3, pad, 0);
+        holder.addView(input);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(mContext)
+            .setTitle(names[index])
+            .setView(holder)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener(d -> {
+                mDialog = null;
+                mActions.onSystemImeReleased();
+            });
+        if (!mKnobs.followsLook()) {
+            builder.setNeutralButton(R.string.shader_colors_look, (d, w) -> {
+                mKnobs = mKnobs.withColors(null);
+                showKnobValues();
+                updateApply();
+            });
+        }
+        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        java.util.function.BooleanSupplier commit = () -> {
+            Integer rgb = ShaderKnobs.parseHex(input.getText().toString());
+            if (rgb == null) {
+                input.selectAll();
+                return false;
+            }
+            int[] next = shown.clone();
+            next[index] = rgb;
+            mKnobs = mKnobs.withColors(next);
+            showKnobValues();
+            updateApply();
+            return true;
+        };
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return false;
+            if (commit.getAsBoolean()) dialog.dismiss();
+            return true;
+        });
+        // OK is wired after show, so a colour it cannot read leaves the dialog up.
+        dialog.setOnShowListener(d -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+            .setOnClickListener(v -> {
+                if (commit.getAsBoolean()) dialog.dismiss();
+            }));
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        }
+        input.requestFocus();
+        mDialog = dialog;
+        mActions.onSystemImeRequested();
+        dialog.show();
+    }
+
+    /** Keep moving means nothing at Still: the row goes while the frame rate is Still. */
+    private void showKeepMoving() {
+        mKeepMovingRow.setVisibility(mRateValue == 0 ? View.GONE : View.VISIBLE);
     }
 
     /** Apply is on when there is something to apply and the page is not working. */
@@ -735,6 +1022,11 @@ public final class ShaderEditorPage {
     @NonNull
     View deleteButton() {
         return mDelete;
+    }
+
+    @NonNull
+    View shareButton() {
+        return mShare;
     }
 
     @NonNull

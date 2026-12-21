@@ -55,7 +55,7 @@ public class LayeredRecutCommitTest {
         LayeredImages.writeGray(new File(dir, LayeredStore.SUBJECT_FILE), LayeredRecut.cut(depth, W, H, level), W, H);
         LayeredImages.writeRgb(new File(dir, LayeredStore.BACKGROUND_FILE), photo, W, H);
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(front, "", level, false, true, 1L, true,
-            LayeredStore.Clock.NEW_MAKE, true, false, Collections.<LayeredTaps.Tap>emptyList()));
+            Collections.<LayeredTaps.Tap>emptyList(), 0));
         assertTrue(LayeredStore.isMade(dir));
         return dir;
     }
@@ -79,8 +79,6 @@ public class LayeredRecutCommitTest {
         assertNotNull(after);
         assertEquals(0.3f, after.level, 1e-4f);
         assertEquals(LayeredStore.Front.DEPTH, after.front);
-        assertTrue("tilt is kept", after.tilt);
-        assertFalse("the lock option is kept", after.lock);
         assertTrue("still made", LayeredStore.isMade(dir));
         assertFalse(new File(dir, LayeredStore.SUBJECT_FILE + ".part").exists());
         assertFalse(new File(dir, LayeredStore.BACKGROUND_FILE + ".part").exists());

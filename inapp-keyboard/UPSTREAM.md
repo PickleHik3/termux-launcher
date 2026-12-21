@@ -195,6 +195,15 @@ fails when the catalogue has gone stale.
   the match, with flags left out, because the same key carries different
   rendering flags depending on how a layout file spells it. A layout that does
   not carry the named key answers false, which is a normal answer.
+- Key edits (local addition, 2026-12-19): `LayoutModifier.LayoutOptions.keyEdits`, a
+  `KeyboardData.MapKey` that `modify` applies to every key last, over the layout as composed,
+  and `Keyboard2View.keyAt`, the key under a point. `KeyboardData.Key.origin` (with
+  `withOrigin`) remembers what an edited key's centre was; every copy of a key carries it, so the
+  split halves still say which key they are. The launcher keeps the user's own edits to
+  keys (any key's tap or swipes, set from edit mode's key card) outside the layout files and
+  lays them over whichever layout shows, so this module only needs the hook and the lookup.
+  `KeyValue.LAUNCHER_TOOL_DEFAULT_SYMBOL` names the symbol a `tool:` key with none gets, so the
+  launcher can tell such a key apart and draw the Dock's glyph for its tool.
 - Function-key palette slot (local addition): `Theme.Palette.functionKeyBackground` /
   `functionLabelColor`, the matching `Theme.colorKeyFunction` / `functionLabelColor` /
   `functionSubLabelColor` / `functionSecondaryLabelColor` / `functionGreyedLabelColor` fields,
@@ -371,6 +380,9 @@ fails when the catalogue has gone stale.
   out; the app's `TrmxKeyboardLayout.resFor` picks one from Settings' `keyboard.layout` while the switch is on
   (`TrmxKeyboardLayoutTest.everyTrmxLayoutHasTheSpecsCorners` checks the corners). On a refresh, re-derive the letter
   rows from the upstream file and keep the corners.
+
+- The launcher's own layout is named "QWERTY (Trmx Launcher)" (2026-12-20, #513), in
+  `termux_launcher_qwerty.xml` and its `inapp_layout_entries` item; it was "QWERTY (Termux Launcher)".
 
 ## Refresh procedure
 

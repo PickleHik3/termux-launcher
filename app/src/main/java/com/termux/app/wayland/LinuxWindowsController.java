@@ -34,6 +34,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.glass.GlassService;
 import com.termux.app.page.PageHost;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.PaneAttention;
@@ -1366,6 +1367,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 && w.kind() == LinuxWindowMenuItems.Kind.APP
                 && !WaylandDesktopServer.isRootfulTitle(w.title);
             out.alone = aloneOnScreen(w);
+            GlassService glass = GlassService.of(v);
+            out.underGlass = glass != null && glass.recordsOver(v);
             out.opaque = w.opaque;
             out.clearCornerPx = w.clearCorner;
             out.plainTransform = v.getScaleX() == 1f && v.getScaleY() == 1f

@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Edit mode: Depth effects on the wallpaper photo, and the wallpaper clock as a thing. -->
+    <!-- Edit mode: Depth effects on the wallpaper photo, and the widget behind its subject as a thing. -->
     <string name="depth_effects">Depth effects</string>
     <string name="depth_effects_download_text">Needs a one-time download of %1$s.</string>
     <string name="depth_effects_needs_photo">Choose a photo wallpaper to use this.</string>
     <string name="depth_effects_step">%1$d of %2$d</string>
-    <string name="depth_effects_fine_tune">Fine tune</string>
-    <string name="depth_effects_pick">Choose by tapping the picture</string>
-    <string name="depth_effects_about">Put the clock behind the subject of your photo.</string>
+    <string name="depth_effects_choose_front">Choose what is in front</string>
+    <string name="depth_effects_undo">Undo</string>
+    <string name="depth_effects_start_over">Start over</string>
+    <string name="depth_effects_done">Done</string>
+    <string name="depth_effects_about">Put a widget behind the subject of your photo.</string>
     <string name="depth_effects_make">Make</string>
     <string name="depth_effects_taps_unavailable">Tapping cannot change what is in front of this photo.</string>
     <string name="depth_effects_can_leave">You can leave. A notice says when it is ready.</string>
-    <string name="wallpaper_clock">Clock</string>
-    <string name="wallpaper_clock_face">Face</string>
-    <string name="wallpaper_clock_colour">Colour</string>
+    <string name="depth_effects_behind">Behind the subject</string>
+    <string name="depth_effects_behind_none">None</string>
+    <string name="depth_effects_behind_widget">Widget</string>
+    <string name="depth_effects_behind_settings">Widget settings</string>
+    <string name="depth_effects_behind_replace">Replace</string>
+    <string name="depth_effects_behind_remove">Remove</string>
 </resources>

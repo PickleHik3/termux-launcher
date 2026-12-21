@@ -60,7 +60,8 @@ public final class LiveGlassEffect {
         }
         GlassRefraction.Program program = mProgram;
         if (program == null) {
-            program = GlassRefraction.Program.create(mDensity);
+            // The content is the live picture: it takes the glass's colour as a stored frame does.
+            program = GlassRefraction.Program.overContent(mDensity);
             if (program == null) {
                 mFailed = true;
                 return null;
@@ -68,10 +69,7 @@ public final class LiveGlassEffect {
             mProgram = program;
             // Nothing is bound as the clearer picture under an effect: the term stays at zero.
             program.setClarityInput(null, 1f, 1f);
-            // The content is the live picture: it takes the glass's colour as a stored frame does.
-            program.setBackdropContent(true);
         }
-        program.setAim(1f, 1f, 0f, 0f);
         program.setLocal(null);
         // In the node's px: the outline stands margin in. Every sample is kept inside the node,
         // and a turn's shift is held to the margin past the outline.
@@ -80,7 +78,7 @@ public final class LiveGlassEffect {
         program.setShiftReach(heldReachPx(margin));
         program.setLook(look);
         program.setPose(pose);
-        mEffect = RenderEffect.createRuntimeShaderEffect(program.shader(), "content");
+        mEffect = program.effect();
         mKeyLook = look;
         writeKey(mKey, width, height, margin, radiusPx, pose.tiltX, pose.tiltY, pose.scale);
         return mEffect;

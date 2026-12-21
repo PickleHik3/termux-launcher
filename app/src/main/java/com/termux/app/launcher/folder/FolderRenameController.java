@@ -7,13 +7,16 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.terminal.ClipboardText;
-import com.termux.app.terminal.CommandPaletteSoftKeyDecision;
 import com.termux.app.terminal.inappkeyboard.FieldEditor;
+import com.termux.app.terminal.inappkeyboard.FieldIntake;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 
 import juloo.keyboard2.KeyValue;
 
-/** Three-channel rename intake. The host owns interceptor installation/restoration. */
+/**
+ * A folder's rename, typed through its {@link FieldIntake}. The host installs and restores the
+ * interceptor.
+ */
 public final class FolderRenameController implements TerminalKeyEventHandler.KeyValueInterceptor {
     public interface Host {
         @NonNull LauncherConfigRepository.MutationResult commit(long revision,
@@ -35,10 +38,10 @@ public final class FolderRenameController implements TerminalKeyEventHandler.Key
     }
 
     public FolderRenameController(@NonNull ClipboardText clipboardSource) {
-        this.fieldEditor = new FieldEditor(clipboardSource);
+        this.keys = new FieldIntake(new Keys(), clipboardSource);
     }
 
-    private final FieldEditor fieldEditor;
+    @NonNull private final FieldIntake keys;
 
     /** The draft, as the in-app keyboard's editing keys see it. */
     private final FieldEditor.Field field = new FieldEditor.Field() {
@@ -61,7 +64,7 @@ public final class FolderRenameController implements TerminalKeyEventHandler.Key
         this.host = host;
         this.model = new FolderRenameModel(title);
         active = true;
-        fieldEditor.reset();
+        keys.reset();
         host.onDraftChanged(model);
         return true;
     }
@@ -100,65 +103,26 @@ public final class FolderRenameController implements TerminalKeyEventHandler.Key
     @Override
     public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                      boolean shift) {
-        if (!active) return false;
-        // Edits, chords and tool keys follow the one field rule; what is left is the draft's.
-        if (fieldEditor.handle(field, value, ctrl, alt, shift)) return true;
-        switch (value.getKind()) {
-            case Char:
-                if (!ctrl && !alt) insert(String.valueOf(value.getChar()));
-                break;
-            case String:
-                if (!ctrl && !alt) insert(value.getString());
-                break;
-            case Editing:
-                switch (value.getEditing()) {
-                    case SPACE_BAR: insert(" "); break;
-                    case BACKSPACE: backspace(); break;
-                    default: break;
-                }
-                break;
-            case Keyevent:
-                handleKeyCode(value.getKeyevent());
-                break;
-            case Event:
-                if (value.getEvent() == KeyValue.Event.ACTION) commit();
-                break;
-            case Slider:
-                switch (value.getSlider()) {
-                    case Cursor_left: move(-Math.max(1, value.getSliderRepeat())); break;
-                    case Cursor_right: move(Math.max(1, value.getSliderRepeat())); break;
-                    default: break;
-                }
-                break;
-            default:
-                break;
-        }
-        return true;
+        return keys.interceptKeyValue(value, ctrl, alt, shift);
     }
 
     public boolean handleKeyDown(int keyCode, @NonNull KeyEvent event) {
-        if (!active) return false;
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (handleKeyCode(keyCode)) return true;
-        if (!event.isCtrlPressed() && !event.isAltPressed()) {
-            int unicode = event.getUnicodeChar();
-            if (unicode >= ' ') insert(new String(Character.toChars(unicode)));
-        }
-        return true;
+        return keys.handleKeyDown(keyCode, event);
     }
 
     public boolean handleCodePoint(int codePoint, boolean ctrlDown) {
-        CommandPaletteSoftKeyDecision.Action action =
-            CommandPaletteSoftKeyDecision.decide(active, false, codePoint, ctrlDown);
-        switch (action) {
-            case IGNORE: return false;
-            case APPEND: insert(new String(Character.toChars(codePoint))); return true;
-            case COMMIT: commit(); return true;
-            case BACKSPACE: backspace(); return true;
-            case COLLAPSE: cancel(); return true;
-            case SWALLOW:
-            default: return true;
-        }
+        return keys.handleCodePoint(codePoint, ctrlDown);
+    }
+
+    /** What the rename's keys do to the draft. */
+    private final class Keys implements FieldIntake.Editor {
+        @Override public boolean isActive() { return active; }
+        @Nullable @Override public FieldEditor.Field editableField() { return field; }
+        @Override public void onText(@NonNull String text, boolean ctrl, boolean alt) { insert(text); }
+        @Override public void onBackspace() { backspace(); }
+        @Override public void onCommit() { commit(); }
+        @Override public void onCursor(int delta) { move(delta); }
+        @Override public boolean onKeyCode(int keyCode) { return handleKeyCode(keyCode); }
     }
 
     private boolean handleKeyCode(int keyCode) {

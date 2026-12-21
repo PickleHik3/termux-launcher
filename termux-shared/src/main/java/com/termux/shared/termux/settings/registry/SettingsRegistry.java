@@ -172,6 +172,18 @@ public final class SettingsRegistry {
         return normal == null ? outside(declaration) : vetoed(declaration, normal);
     }
 
+    /**
+     * The value {@link #set} would store for {@code value}: a retired choice name as the choice it
+     * now means (Depth as Slide), a number as written. Null for an unknown id, a value outside
+     * the range or choices, and a setting whose adapter reads values its own way.
+     */
+    @Nullable
+    public String canonical(@Nullable String id, @Nullable String value) {
+        SettingDeclaration declaration = declaration(id);
+        if (declaration == null || adapterOf(declaration) != null) return null;
+        return normalized(declaration, value);
+    }
+
     /** Whether {@code id}'s value is its own to put back on what it follows. */
     public boolean canFollow(@Nullable String id) {
         SettingDeclaration declaration = declaration(id);

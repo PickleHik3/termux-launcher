@@ -6,15 +6,17 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.ClipboardText;
-import com.termux.app.terminal.CommandPaletteSoftKeyDecision;
-import com.termux.app.terminal.FocuslessKeyIntake;
 import com.termux.app.terminal.inappkeyboard.FieldEditor;
+import com.termux.app.terminal.inappkeyboard.FieldIntake;
+import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
+
+import juloo.keyboard2.KeyValue;
 
 import java.util.Collections;
 import java.util.List;
 
 /**
- * The {@link FocuslessKeyIntake} of the dictation card's editor: what each key does to the
+ * The keys of the dictation card's editor: what each key does to the
  * {@link VoiceEditModel}. The card's text is never focused and holds no {@code InputConnection};
  * the in-app keyboard reaches this through its interceptor slot, a hardware keyboard and a system
  * IME through the activity's overlay channel.
@@ -24,7 +26,8 @@ import java.util.List;
  * going away with its text (×, a swipe). All of them funnel through one {@code finish}, so
  * {@link Host#onEditEnded} runs exactly once per edit and the slot can never outlive it.
  */
-public final class VoiceEditController extends FocuslessKeyIntake {
+public final class VoiceEditController
+    implements TerminalKeyEventHandler.KeyValueInterceptor {
 
     public interface Host {
         /** Redraw the text for the new draft and caret. */
@@ -46,12 +49,14 @@ public final class VoiceEditController extends FocuslessKeyIntake {
     private boolean active;
 
     public VoiceEditController() {
-        super();
+        this(() -> null);
     }
 
     public VoiceEditController(@NonNull ClipboardText clipboardSource) {
-        super(clipboardSource);
+        keys = new FieldIntake(new Keys(), clipboardSource);
     }
+
+    @NonNull private final FieldIntake keys;
 
     /** Opens the editor on {@code text}, the caret at UTF-16 {@code caretUtf16}; an edit already open ends first, kept. */
     public void begin(@NonNull String text, int caretUtf16, @NonNull Host host) {
@@ -65,7 +70,7 @@ public final class VoiceEditController extends FocuslessKeyIntake {
         this.host = host;
         this.model = new VoiceEditModel(text, caretUtf16, marks);
         active = true;
-        resetFieldEdits();
+        keys.reset();
         host.onDraftChanged(model);
     }
 
@@ -82,9 +87,7 @@ public final class VoiceEditController extends FocuslessKeyIntake {
         @Override public void insertFieldText(@NonNull String text) { insert(text); }
     };
 
-    @Nullable @Override protected FieldEditor.Field editableField() { return field; }
-
-    @Override public boolean isActive() { return active; }
+    public boolean isActive() { return active; }
 
     @Nullable public VoiceEditModel model() { return model; }
 
@@ -119,30 +122,34 @@ public final class VoiceEditController extends FocuslessKeyIntake {
     }
 
     @Override
+    public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
+                                     boolean shift) {
+        return keys.interceptKeyValue(value, ctrl, alt, shift);
+    }
+
+    public boolean handleKeyDown(int keyCode, @NonNull KeyEvent event) {
+        return keys.handleKeyDown(keyCode, event);
+    }
+
     public boolean handleCodePoint(int codePoint, boolean ctrlDown) {
-        switch (CommandPaletteSoftKeyDecision.decide(active, false, codePoint, ctrlDown)) {
-            case IGNORE: return false;
-            case APPEND: insert(new String(Character.toChars(codePoint))); return true;
-            case COMMIT:
-            case COLLAPSE: end(); return true;
-            case BACKSPACE: backspace(); return true;
-            case SWALLOW:
-            default: return true;
+        return keys.handleCodePoint(codePoint, ctrlDown);
+    }
+
+    /** What the editor's keys do to the draft. Enter ends the edit, as Esc does. */
+    private final class Keys implements FieldIntake.Editor {
+        @Override public boolean isActive() { return active; }
+        @Nullable @Override public FieldEditor.Field editableField() { return field; }
+        @Override public void onText(@NonNull String text, boolean ctrl, boolean alt) { insert(text); }
+        @Override public void onBackspace() { backspace(); }
+        @Override public void onCommit() { end(); }
+        @Override public void onCursor(int delta) { move(delta); }
+        @Override public void onLine(int delta) {
+            for (int i = Math.abs(delta); i > 0; i--) line(delta < 0 ? -1 : 1);
         }
+        @Override public boolean onKeyCode(int keyCode) { return handleKeyCode(keyCode); }
     }
 
-    /** Chords are not text: a key struck with Ctrl or Alt held is swallowed rather than inserted. */
-    @Override
-    protected void onText(@NonNull String text, boolean ctrl, boolean alt) {
-        if (!ctrl && !alt) insert(text);
-    }
-
-    @Override protected void onBackspace() { backspace(); }
-    @Override protected void onCommit() { end(); }
-    @Override protected void onCursor(int delta) { move(delta); }
-
-    @Override
-    protected boolean handleKeyCode(int keyCode) {
+    private boolean handleKeyCode(int keyCode) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_LEFT: move(-1); return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT: move(1); return true;

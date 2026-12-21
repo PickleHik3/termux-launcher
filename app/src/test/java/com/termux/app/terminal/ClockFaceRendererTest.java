@@ -160,10 +160,10 @@ public class ClockFaceRendererTest {
     }
 
     /**
-     * The wallpaper clock at wallpaper size: on a tablet in landscape the clock's box is about
-     * 1200dp wide. The widget's ceiling stops every face short of that box (on a phone, whose box
-     * is about 300dp, it does not bind); the wallpaper's large-type variant fills it, stays inside
-     * it, and draws.
+     * A Clock widget behind a depth photo's subject: on a tablet in landscape its box can be about
+     * 1200dp wide. A card's ceiling stops every face short of that box (on a phone, whose box is
+     * about 300dp, it does not bind); the ceiling behind the subject fills it, stays inside it, and
+     * draws.
      */
     @Test
     public void atWallpaperSizeTheLargeTypeVariantFillsTheBox() {
@@ -171,7 +171,8 @@ public class ClockFaceRendererTest {
         float density = context.getResources().getDisplayMetrics().density;
         // A tablet in landscape: a home view about 1280dp wide, the clock at its largest size.
         float width = 1200f * density;
-        float height = width * com.termux.app.wall.WallpaperClockPolicy.BOX_ASPECT;
+        // The Clock's box shape behind the subject without a date line (DepthLook's moved clock).
+        float height = width * 0.42f;
         ClockFaceRenderer.Palette palette = new ClockFaceRenderer.Palette(Color.WHITE,
             Color.WHITE, Color.WHITE, Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK,
             Color.GRAY, Color.WHITE);

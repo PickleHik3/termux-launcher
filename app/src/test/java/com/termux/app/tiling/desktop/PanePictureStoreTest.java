@@ -110,6 +110,8 @@ public class PanePictureStoreTest {
         assertEquals("running low keeps the front and its neighbours", 3, s.count());
         assertNull(s.get(1));
         assertNull(s.get(5));
+        s.trim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, 2);
+        assertEquals("running critical keeps the front alone", 1, s.count());
         s.trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND, 2);
         assertEquals(0, s.count());
         assertEquals(0, s.bytes());

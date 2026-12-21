@@ -28,11 +28,13 @@ public class WallHomeSeamTest {
         int page;
         int press = 1;
         int shown = -1;
+        int turned = -1;
         int runFirst = -9, runLast = -9;
 
         @Override public int count() { return pages; }
         @Override public int index() { return page; }
         @Override public void show(int index) { shown = index; page = index; }
+        @Override public void turn(int index) { turned = index; page = index; }
         @Override public void bindRun(int first, int last) { runFirst = first; runLast = last; }
         @Override public int pressPage() { return press; }
         @Override public float shiftFraction() { return 0f; }
@@ -45,17 +47,21 @@ public class WallHomeSeamTest {
     private PaneWallController controller;
 
     @Before public void build() {
+        controller = controllerOver(pages);
+    }
+
+    private PaneWallController controllerOver(WallPages wallPages) {
         FreshVelocityTrackers.drainPool();
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         home = new FakeHome();
         PaneWallLayout layout = new PaneWallLayout(activity);
         FrameLayout terminal = new FrameLayout(activity);
         layout.addView(terminal);
-        controller = new PaneWallController(layout,
+        PaneWallController controller = new PaneWallController(layout,
             new WallFacts() {
                 @Override public boolean reducedMotion() { return true; }
                 @Override public boolean hasWindow() { return true; }
-                @Override public WallPages wallPages() { return pages; }
+                @Override public WallPages wallPages() { return wallPages; }
             });
         controller.setHome(home);
         controller.attachTerminalPage(terminal);
@@ -67,12 +73,26 @@ public class WallHomeSeamTest {
             View.MeasureSpec.makeMeasureSpec(1500, View.MeasureSpec.EXACTLY));
         layout.layout(0, 0, 1080, 1500);
         controller.refreshPages();
+        return controller;
     }
 
     @Test public void theHomePressLandsOnTheSeamsPressPage() {
         home.shown = -1;
         controller.goHome(false);
         assertEquals(1, home.shown);
+    }
+
+    @Test public void aPageOfTheRunInFrontIsSlidInAsASwipeTurnsItOrShownAtOnceWithoutMotion() {
+        controller = controllerOver(WallPagesMigration.seed("home", 0, "home", 2));
+        controller.goToHomePageAt(0, false);
+        home.shown = -1;
+
+        controller.goToHomePageAt(1, true);
+        assertEquals("slid in", 1, home.turned);
+        assertEquals("not cut to", -1, home.shown);
+
+        controller.goToHomePageAt(0, false);
+        assertEquals("cut to, with no motion", 0, home.shown);
     }
 
     @Test public void theWallBindsItsRunThroughTheSeam() {

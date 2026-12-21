@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "author": "Termux Launcher",
+  "licence": "GPL-3.0-only",
+  "keepMovingDefault": false,
+  "quality": "half",
+  "name": "Slow Burn",
+  "tagline": "Wax in your theme's colours rises from the heat, cools and sinks back.",
+  "rate": 30
+}

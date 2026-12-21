@@ -367,8 +367,8 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         mModel = model();
         TextBudget budget = TextBudget.standard();
         view.apply(mModel, factsFor(mModel, budget), Collections.<List<CardFacts>>emptyList(), false);
-        // A sheet (spec, "Look"): over the pages and the chrome, so the status row, the keyboard
-        // and the Home pill never draw over it.
+        // A sheet (spec, "Look"): over the pages and the chrome, so the status row and the
+        // keyboard never draw over it.
         boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
             new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));

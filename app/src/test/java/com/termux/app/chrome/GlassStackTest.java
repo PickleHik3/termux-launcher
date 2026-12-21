@@ -4,7 +4,6 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import com.termux.app.DockGlassRendering;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -343,7 +342,7 @@ public class GlassStackTest {
         assertTrue(stack.getDrawable(0) instanceof android.graphics.drawable.ColorDrawable);
         assertTrue("grain is a tiled bitmap",
             stack.getDrawable(1) instanceof android.graphics.drawable.BitmapDrawable);
-        assertEquals(DockGlassRendering.grainAlpha(14), stack.getDrawable(1).getAlpha());
+        assertEquals(GlassLightModel.grainAlpha(14), stack.getDrawable(1).getAlpha());
         assertTrue(stack.getDrawable(2) instanceof GradientRimDrawable);
     }
 

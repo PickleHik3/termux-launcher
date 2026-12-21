@@ -1,7 +1,7 @@
 # Permissions and Shizuku
 <!-- asked: how do I see all launcher permissions? | I do not understand why the launcher needs so many permissions -->
 
-This page lists every permission Termux Launcher asks for and what it uses each one for, then
+This page lists every permission Trmx Launcher asks for and what it uses each one for, then
 explains Shizuku, the optional service that lets the launcher read system information Android
 normally hides. Both live under **Settings → System → Permissions & services**.
 
@@ -66,7 +66,7 @@ that app. Root is not required: Shizuku can start through Wireless debugging.
 1. Install the Shizuku app.
 2. Start its service through Wireless debugging or root. Follow the
    [official Shizuku setup guide](https://shizuku.rikka.app/guide/setup/).
-3. In Termux Launcher, open **Settings → System → Permissions & services → Shizuku**.
+3. In Trmx Launcher, open **Settings → System → Permissions & services → Shizuku**.
 4. Tap **Request Shizuku permission** and approve the Shizuku dialog.
 
 ## The Shizuku page
@@ -111,7 +111,7 @@ A Wireless debugging start does not survive a reboot. Start Shizuku again, then 
 ### Permission is denied or the prompt does not appear
 <!-- asked: how do I fix Shizuku permission denied? | the Shizuku prompt never shows on my screen | request Shizuku permission -->
 
-Open the Shizuku app and check Termux Launcher's authorisation. Grant it there, or reset an earlier
+Open the Shizuku app and check Trmx Launcher's authorisation. Grant it there, or reset an earlier
 denial, then tap **Request Shizuku permission** again. Check that **Enable privileged features** and
 **Prefer Shizuku backend** are on.
 
@@ -125,7 +125,7 @@ leave it open for a few seconds. If it does not recover, check that the page say
 ### btop says the lane isn't there
 <!-- asked: how do I enable privileged lane for btop? | btop cannot run because the lane is missing | allow catalog tools shell -->
 
-Shizuku must be running and Termux Launcher granted in it, and **Allow catalog tools to run as shell
+Shizuku must be running and Trmx Launcher granted in it, and **Allow catalog tools to run as shell
 via Shizuku** must be on. **Lane status** names what is missing.
 
 ### btop lists only its own processes

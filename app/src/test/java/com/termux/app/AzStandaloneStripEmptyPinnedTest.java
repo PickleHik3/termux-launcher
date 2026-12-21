@@ -148,7 +148,6 @@ public class AzStandaloneStripEmptyPinnedTest {
         slots.put(Element.STATUS, Slot.on(PlaceLayout.Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, apps);
         slots.put(Element.AZ, new Slot(false, PlaceLayout.Edge.BOTTOM, 0));
-        slots.put(Element.EXTRA_KEYS, Slot.hiddenFrom(PlaceLayout.Edge.BOTTOM, 1));
         return new PlaceLayout(slots, PlaceLayout.KeyboardMode.RESIZE,
             PlaceLayout.KeyboardForm.DOCKED, 4, 4);
     }

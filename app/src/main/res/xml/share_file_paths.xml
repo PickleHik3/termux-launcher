@@ -2,4 +2,6 @@
 <!-- Files the launcher shares through the share sheet (ShareFileProvider). -->
 <paths>
     <files-path name="tai" path="tai/" />
+    <!-- A shader wallpaper being shared (SceneExport). -->
+    <cache-path name="scenes" path="scenes/" />
 </paths>

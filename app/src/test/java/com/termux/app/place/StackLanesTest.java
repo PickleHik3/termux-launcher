@@ -26,11 +26,17 @@ public class StackLanesTest {
     private static final int H = StackLanes.HOME;
     private static final int W = StackLanes.TERMINAL;
 
-    @Test public void theExtraKeysAreTheTerminalsLaneAndTheSharedAppsRowIsTheStacks() {
+    /** TL16's Terminal with the A-Z index along the bottom too: a row Home does not show. */
+    private static PlaceLayout withLetters(PlaceLayout layout) {
+        return layout.withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
+    }
+
+    @Test public void aRowOnlyTheTerminalShowsIsItsLaneAndTheSharedAppsRowIsTheStacks() {
         LayoutFixtures.Fixture f = LayoutFixtures.TL16;
-        assertEquals(S, StackLanes.laneOf(Element.APPS, f.home, f.window));
-        assertEquals(W, StackLanes.laneOf(Element.EXTRA_KEYS, f.home, f.window));
-        assertEquals(S, StackLanes.laneOf(Element.STATUS, f.home, f.window));
+        PlaceLayout window = withLetters(f.window);
+        assertEquals(S, StackLanes.laneOf(Element.APPS, f.home, window));
+        assertEquals(W, StackLanes.laneOf(Element.AZ, f.home, window));
+        assertEquals(S, StackLanes.laneOf(Element.STATUS, f.home, window));
     }
 
     @Test public void aRowOnlyHomeShowsIsHomesLane() {
@@ -42,10 +48,11 @@ public class StackLanesTest {
 
     @Test public void aHostHasOneParentForBothLayouts() {
         LayoutFixtures.Fixture f = LayoutFixtures.TL16;
-        // The extra keys are only the Terminal's: standing in the band over the keyboard for
-        // both, whichever layout is in front.
-        assertSame(Where.BOTTOM_OVER, StackLanes.resolve(Element.EXTRA_KEYS, f.home, f.window));
-        assertSame(Where.BOTTOM_OVER, StackLanes.resolve(Element.EXTRA_KEYS, f.window, f.home));
+        // A row only the Terminal shows stands in the band over the keyboard for both,
+        // whichever layout is in front.
+        PlaceLayout window = withLetters(f.window);
+        assertSame(Where.BOTTOM_OVER, StackLanes.resolve(Element.AZ, f.home, window));
+        assertSame(Where.BOTTOM_OVER, StackLanes.resolve(Element.AZ, window, f.home));
         // A shared row stands where both stand it, from either front.
         assertSame(Where.BOTTOM_OVER, StackLanes.resolve(Element.APPS, f.home, f.window));
         assertSame(Where.BOTTOM_OVER, StackLanes.resolve(Element.APPS, f.window, f.home));
@@ -88,11 +95,10 @@ public class StackLanesTest {
 
     @Test public void lanesOnlyStandWhereASideHasRowsOfItsOwn() {
         LayoutFixtures.Fixture f = LayoutFixtures.TL16;
-        assertTrue(StackLanes.hasLanes(f.home, f.window, Side.HOME));
-        assertTrue(StackLanes.hasLanes(f.window, f.home, Side.TERMINAL));
-        PlaceLayout noKeys = f.window.withSlot(Element.EXTRA_KEYS,
-            Slot.hiddenFrom(Edge.BOTTOM, 2));
-        assertFalse(StackLanes.hasLanes(f.home, noKeys, Side.HOME));
+        PlaceLayout window = withLetters(f.window);
+        assertTrue(StackLanes.hasLanes(f.home, window, Side.HOME));
+        assertTrue(StackLanes.hasLanes(window, f.home, Side.TERMINAL));
+        assertFalse(StackLanes.hasLanes(f.home, f.window, Side.HOME));
     }
 
     @Test public void theBandIsTheSharedRowsPlusTheTallerLane() {
@@ -162,7 +168,7 @@ public class StackLanesTest {
         PlaceLayout bare = f.window.withSlot(Element.APPS, Slot.hiddenFrom(Edge.BOTTOM, 0));
         assertSame(Side.HOME, StackLanes.laneSide(Element.APPS, f.home, bare));
         assertSame(Side.TERMINAL, StackLanes.laneSide(Element.APPS, bare, f.home));
-        assertSame(Side.TERMINAL, StackLanes.laneSide(Element.EXTRA_KEYS, f.home, f.window));
+        assertSame(Side.TERMINAL, StackLanes.laneSide(Element.AZ, f.home, withLetters(f.window)));
         org.junit.Assert.assertNull(StackLanes.laneSide(Element.APPS, f.home, f.window));
         // The seam's composite while Home crosses to the Terminal is Home's layout standing the
         // Terminal's dock: with no apps row on that dock it has no Home lane. Read as the front it
@@ -174,7 +180,28 @@ public class StackLanesTest {
     @Test public void theLaneOfASideIsItsOwn() {
         assertEquals(H, StackLanes.laneOf(Side.HOME));
         assertEquals(W, StackLanes.laneOf(Side.TERMINAL));
-        assertEquals(Arrays.asList(Element.APPS, Element.AZ, Element.EXTRA_KEYS),
+        assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             Arrays.asList(StackLanes.ROWS));
+    }
+
+    /**
+     * Whether there are lanes is the same from either front, on every card fixture whose two
+     * layouts stand no row in two places: a row they do is the front layout's to place
+     * ({@link StackLanes#resolve}), so there the fronts may answer apart. Asserted over the card
+     * fixtures, some of which have lanes.
+     */
+    @Test public void whetherThereAreLanesIsTheSameFromEitherFront() {
+        int withLanes = 0;
+        for (LayoutFixtures.Fixture c : LayoutFixtures.cardFixtures()) {
+            boolean conflicting = false;
+            for (Element element : StackLanes.ROWS)
+                conflicting |= StackLanes.conflicts(element, c.home, c.window);
+            if (conflicting) continue;
+            boolean fromHome = StackLanes.hasLanes(c.home, c.window, Side.HOME);
+            assertEquals(c.name + ": lanes by the two own layouts, from either front", fromHome,
+                StackLanes.hasLanes(c.window, c.home, Side.TERMINAL));
+            if (fromHome) withLanes++;
+        }
+        assertTrue("some fixture has lanes", withLanes > 0);
     }
 }

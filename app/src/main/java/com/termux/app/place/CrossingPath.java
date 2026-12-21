@@ -48,8 +48,7 @@ public final class CrossingPath {
     /** The bottom rows by index, in {@link StackLanes#ROWS}' order. */
     public static final int APPS = 0;
     public static final int AZ = 1;
-    public static final int EXTRA_KEYS = 2;
-    public static final int ROW_COUNT = 3;
+    public static final int ROW_COUNT = 2;
 
     /** {@link Rows#where}: the row is not in the bottom bands at this rest. */
     public static final int NOWHERE = 0;
@@ -109,7 +108,6 @@ public final class CrossingPath {
         switch (element) {
             case APPS: return APPS;
             case AZ: return AZ;
-            case EXTRA_KEYS: return EXTRA_KEYS;
             default: return -1;
         }
     }

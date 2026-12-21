@@ -56,8 +56,7 @@ public class EditorRowOrderTest {
             EditorRows.rows(EditorCard.STATUS, OFFERS[0]).get(0).row);
         assertEquals("the Keyboard opens on its Form", Row.FORM,
             EditorRows.rows(EditorCard.KEYBOARD, OFFERS[0]).get(0).row);
-        for (Row row : new Row[] {Row.CONTRAST, Row.HOME_ICON_SIZE, Row.LABEL_SIZE,
-                Row.PAGE_TRANSITION})
+        for (Row row : new Row[] {Row.CONTRAST, Row.HOME_ICON_SIZE, Row.LABEL_SIZE})
             assertEquals(row + " is a small choice", Group.TOGGLES, EditorRows.groupOf(row));
     }
 

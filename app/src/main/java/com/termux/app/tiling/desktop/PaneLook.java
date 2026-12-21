@@ -57,7 +57,7 @@ public final class PaneLook {
 
         /**
          * A Float's Blur in dp: the panes' raised, as a Float stands over tiles, widgets and
-         * other Floats ({@code TrmxGlass.resolveFloat}); a tile wears {@link #glassBlurDp}.
+         * other Floats ({@code Wearer.FLOAT}); a tile wears {@link #glassBlurDp}.
          */
         default int floatGlassBlurDp() { return glassBlurDp(); }
 
@@ -222,10 +222,11 @@ public final class PaneLook {
      */
     @NonNull
     public static com.termux.app.chrome.GlassStack.Spec groundSpec(
-            @NonNull com.termux.app.chrome.GlassStack.Spec global, int blurDp, int tintPercent) {
+            @NonNull com.termux.app.chrome.GlassStack.Spec global, int blurDp, int grainPercent,
+            int tintPercent) {
         return global.withBlur(Math.max(0, blurDp))
-            // The grain moves with Blur: the stop's (#498).
-            .withGrain(com.termux.app.look.TrmxBlurStops.grainPercent(Math.max(0, blurDp)))
+            // The grain the Look gives this Blur: the Grain stop's, else the Blur stop's (#498).
+            .withGrain(grainPercent)
             .withTintAlpha(Math.max(0, Math.min(100, tintPercent)) / 100f)
             .withRim(false).withOwnOutline(true);
     }
@@ -237,24 +238,24 @@ public final class PaneLook {
      */
     @NonNull
     public static com.termux.app.chrome.GlassStack.Spec trmxGroundSpec(
-            @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
-            @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, int blurDp,
-            int opacityPercent, int tintAmountPercent) {
-        return trmxGroundSpec(element, radiusPx, fancier, true, blurDp, opacityPercent, tintAmountPercent);
+            float radiusPx, @Nullable com.termux.app.chrome.GlassRefraction.Look fancier,
+            int blurDp, int grainPercent, int opacityPercent, int tintAmountPercent) {
+        return trmxGroundSpec(radiusPx, fancier, true, blurDp, grainPercent, opacityPercent,
+            tintAmountPercent);
     }
 
     /**
-     * As {@link #trmxGroundSpec(com.termux.app.chrome.ElementGlass, float, com.termux.app.chrome.GlassRefraction.Look, int, int, int)};
+     * As {@link #trmxGroundSpec(float, com.termux.app.chrome.GlassRefraction.Look, int, int, int, int)};
      * not {@code bent}, every edge is a seam (a bare window's glass runs on past the screen's sides
      * and the bars), so the light model draws no edge along any of them.
      */
     @NonNull
     public static com.termux.app.chrome.GlassStack.Spec trmxGroundSpec(
-            @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
-            @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, boolean bent, int blurDp,
-            int opacityPercent, int tintAmountPercent) {
+            float radiusPx, @Nullable com.termux.app.chrome.GlassRefraction.Look fancier,
+            boolean bent, int blurDp, int grainPercent, int opacityPercent, int tintAmountPercent) {
         com.termux.app.chrome.GlassStack.Spec spec = groundSpec(
-            element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent), blurDp, opacityPercent);
+            com.termux.app.chrome.GlassStack.Spec.of(blurDp, opacityPercent / 100f, 0, radiusPx,
+                fancier).withTintStrength(tintAmountPercent), blurDp, grainPercent, opacityPercent);
         return bent ? spec : spec.withSeams(EDGELESS_SEAMS);
     }
 

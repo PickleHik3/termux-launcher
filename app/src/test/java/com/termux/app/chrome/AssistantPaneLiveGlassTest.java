@@ -60,7 +60,7 @@ public class AssistantPaneLiveGlassTest {
         root.addView(view, new FrameLayout.LayoutParams(1080, 1800));
 
         LookGlassStyle look = look(activity);
-        assertTrue("the Look wears glass here", HomeCardDress.glassWorn(look,
+        assertTrue("the Look wears glass here", HomeCardSkin.glassWorn(look,
             look.widgetFrameReady(), new BuiltinWidgetGlass.SystemAsks(false, false, false)));
         view.applyStyle(style(look));
         assertEquals(1, glass.size());

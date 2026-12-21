@@ -318,8 +318,9 @@ public class AddSheetControllerTest {
 
     @Test public void widgetSearchAndReplacementExplainEmptyResults() {
         Fixture f = new Fixture();
-        FakeWidgets widgets = new FakeWidgets();
-        f.widgets = widgets;
+        f.widgets = new FakeWidgets();
+        FakeTarget home = new FakeTarget("home:", AddItem.KIND_WIDGET);
+        f.providers.add(home);
         f.sheet.open(null, null);
         WidgetPickerSheetView view = f.view();
         assertEquals("", view.noticeForTest().toString());
@@ -330,10 +331,22 @@ public class AddSheetControllerTest {
         view.searchField().setText("");
         assertEquals("", view.noticeForTest().toString());
 
-        widgets.fits = false;
+        home.kinds.clear();
         f.sheet.open(null, ThingIds.widget(7));
         assertEquals("no widget fits the replaced one's place",
             f.activity.getString(R.string.add_nothing_fits), view.noticeForTest().toString());
+    }
+
+    /** A widget only another place takes (behind a photo's subject, not Home's grid) is live in the sheet. */
+    @Test public void aWidgetAnyPlaceTakesIsLiveWhenReplacingThere() {
+        Fixture f = new Fixture();
+        f.widgets = new FakeWidgets();
+        FakeTarget behind = new FakeTarget("behind:", AddItem.KIND_WIDGET);
+        f.providers.add(behind);
+        f.sheet.open(new Thing("behind:", "behind", null, "Behind", null), "behind:");
+        WidgetPickerSheetView view = f.view();
+        assertEquals("the row is not refused", "", view.noticeForTest().toString());
+        assertTrue(view.adapter().anyProviderFits());
     }
 
     @Test public void widgetLoadingPreservesAddAndReplaceTitles() {
@@ -419,9 +432,8 @@ public class AddSheetControllerTest {
         @Override public boolean behind() { return behindOthers; }
     }
 
-    /** One app with one widget; {@link #fits} says whether it fits, {@link #hold} keeps it loading. */
+    /** One app with one widget; {@link #hold} keeps it loading. */
     private static final class FakeWidgets implements WidgetAddSource {
-        boolean fits = true;
         boolean hold;
         @Nullable private Catalog waiting;
 
@@ -446,10 +458,6 @@ public class AddSheetControllerTest {
         }
 
         @Override public void cancelCatalog() { }
-
-        @Override public boolean fits(@NonNull WidgetProviderItem item, @Nullable String replacing) {
-            return fits;
-        }
 
         @NonNull @Override public WidgetPickerAdapter.PreviewLoader previews() {
             return new WidgetPickerAdapter.PreviewLoader() {

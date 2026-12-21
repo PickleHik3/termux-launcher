@@ -15,11 +15,10 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * Keeps the binding table typed under the leader in force (ADR 0042): read once when the launcher
- * starts, and again whenever {@code keys.leader}, {@code keys.leader_chord} or the Trmx desktop
- * switch is saved, from whichever door saved it (the Settings row, terl.conf, launcherctl). With
- * the switch off the leader is v1's Ctrl+Alt whatever is stored; the stored choice waits for it.
- * On the first start a v1 user whose bindings file is customised gets Ctrl+Alt stored as their
- * leader ({@link Leader#upgradeChoice}).
+ * starts, and again whenever {@code keys.leader} or {@code keys.leader_chord} is saved, from
+ * whichever door saved it (the Settings row, terl.conf, launcherctl). On the first start a user
+ * whose bindings file is customised gets Ctrl+Alt stored as their leader
+ * ({@link Leader#upgradeChoice}).
  */
 public final class LeaderSetting {
 
@@ -49,50 +48,8 @@ public final class LeaderSetting {
         prefs.registerOnSharedPreferenceChangeListener(sListener);
     }
 
-    /**
-     * The token of the activity whose tiling desktop is running (built at launch), or null; Trmx's
-     * table follows it. A token the activity owns, never the activity itself.
-     */
-    @Nullable private static Owner sDesktopOwner;
-
-    /**
-     * An activity's identity for {@link #desktopRunning}: a token it owns and makes once, so this
-     * static never holds an activity (it cannot be passed one).
-     */
-    public static final class Owner {}
-    private static volatile boolean sDesktopRunning;
-    private static volatile SharedPreferences sPrefs;
-
-    /**
-     * Trmx's default bindings go with the running desktop, not the switch alone: the desktop is
-     * built at launch, so a flip of the switch takes effect with the next one (#439).
-     *
-     * <p>{@code owner} is an identity token the reporting activity owns (a plain object, so this
-     * static never holds an activity). Only the owner that started the desktop stops
-     * it: a finished activity is destroyed after the next one has started, and its late "gone"
-     * once put v1's table back under a running desktop (leader+Enter split a pane on pong).
-     */
-    public static synchronized void desktopRunning(@NonNull Owner owner, boolean running) {
-        if (running) {
-            sDesktopOwner = owner;
-        } else if (sDesktopOwner == owner) {
-            sDesktopOwner = null;
-        } else {
-            return;
-        }
-        sDesktopRunning = sDesktopOwner != null;
-        if (sPrefs != null) apply(sPrefs);
-    }
-
-    /** Whether a desktop is running, as Trmx's table follows it. */
-    public static synchronized boolean isDesktopRunning() {
-        return sDesktopRunning;
-    }
-
     private static void apply(@NonNull SharedPreferences prefs) {
-        sPrefs = prefs;
         TerminalKeyBindingResolver.setLeader(
-            LeaderChordSettingAdapter.leaderFrom(LauncherSettings.preferencesStore(prefs)), true,
-            sDesktopRunning);
+            LeaderChordSettingAdapter.leaderFrom(LauncherSettings.preferencesStore(prefs)));
     }
 }

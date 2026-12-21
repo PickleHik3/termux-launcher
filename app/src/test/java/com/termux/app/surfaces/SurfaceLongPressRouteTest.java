@@ -24,12 +24,10 @@ import java.util.List;
  */
 public class SurfaceLongPressRouteTest {
 
-    // A 1000 x 2000 phone: the status bar on top, a keyboard over the dock's three bars at the
-    // bottom, the A–Z host standing on the right, the terminal in between.
+    // A 1000 x 2000 phone: the status bar on top, a keyboard over the dock at the bottom, the A–Z host standing on the right, the terminal in between.
     private static final Box STATUS = new Box(0, 0, 1000, 100);
     private static final Box AZ_HOST = new Box(940, 100, 1000, 1200);
     private static final Box KEYBOARD = new Box(0, 1200, 1000, 1700);
-    private static final Box EXTRA_KEYS = new Box(0, 1700, 1000, 1780);
     private static final Box APPS = new Box(0, 1780, 1000, 1920);
     private static final Box DOCK_FRAME = new Box(0, 1700, 1000, 2000);
 
@@ -38,7 +36,6 @@ public class SurfaceLongPressRouteTest {
             new Zone(Target.KEYBOARD, null, KEYBOARD),
             new Zone(Target.STATUS, null, STATUS),
             new Zone(Target.DOCK, Element.AZ, AZ_HOST),
-            new Zone(Target.DOCK, Element.EXTRA_KEYS, EXTRA_KEYS),
             new Zone(Target.DOCK, Element.APPS, APPS),
             new Zone(Target.DOCK, null, DOCK_FRAME));
     }
@@ -59,7 +56,7 @@ public class SurfaceLongPressRouteTest {
         assertNull(between.bar());
 
         assertEquals(Target.STATUS, press(300, 50).target());
-        assertEquals(Element.EXTRA_KEYS, press(10, 1740).bar());
+        assertNull("the frame over the apps row", press(10, 1740).bar());
         assertEquals("the A–Z host's margin", Element.AZ, press(945, 600).bar());
 
         Answer frame = press(4, 1205);
@@ -93,9 +90,9 @@ public class SurfaceLongPressRouteTest {
     }
 
     @Test
-    public void anExtraKeyKeepsItsLongPress() {
-        Box key = new Box(0, 1700, 120, 1780);
-        assertFalse(press(60, 1740, key).opensPopup());
+    public void aChildWithALongPressOfItsOwnKeepsIt() {
+        Box child = new Box(0, 1700, 120, 1780);
+        assertFalse(press(60, 1740, child).opensPopup());
     }
 
     @Test
@@ -187,8 +184,6 @@ public class SurfaceLongPressRouteTest {
         assertEquals(Element.STATUS, SurfaceLongPressRoute.hides(Target.STATUS, null));
         assertEquals(Element.APPS, SurfaceLongPressRoute.hides(Target.DOCK, null));
         assertEquals(Element.AZ, SurfaceLongPressRoute.hides(Target.DOCK, Element.AZ));
-        assertEquals(Element.EXTRA_KEYS,
-            SurfaceLongPressRoute.hides(Target.DOCK, Element.EXTRA_KEYS));
         assertNull("the keyboard is switched off, not put away",
             SurfaceLongPressRoute.hides(Target.KEYBOARD, null));
     }

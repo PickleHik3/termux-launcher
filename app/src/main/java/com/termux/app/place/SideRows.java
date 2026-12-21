@@ -10,7 +10,7 @@ import com.termux.app.page.Side;
  * same edge and, along the bottom, the same side of the keyboard) belongs to the stack, like the
  * slab and the keyboard, and stays put; a row only one end shows goes with that end's side; a row
  * the two ends show in different places goes with the side that owns it ({@link Side#owns}). Within a side nothing moves: a layout that differs changes in
- * place at the landing. Each side's extra-keys bar always goes with its own side. The status bar
+ * place at the landing. The status bar
  * is shared chrome, never a side's row (along the bottom it keeps the landing of the shared stack).
  */
 public final class SideRows {
@@ -35,9 +35,6 @@ public final class SideRows {
                                   @NonNull PlaceLayout fromLayout, @NonNull Side to,
                                   @NonNull PlaceLayout toLayout) {
         if (from == to || element == Element.STATUS) return Carrier.STACK;
-        // Home has its own extra-keys bar in the pill layer, so the one in the stack is always the
-        // Terminal's: it slides with the Terminal whether or not Home's layout lists the row.
-        if (element == Element.EXTRA_KEYS) return Carrier.TERMINAL;
         Slot a = fromLayout.slot(element);
         Slot b = toLayout.slot(element);
         boolean fromShows = !a.hidden;
@@ -65,15 +62,6 @@ public final class SideRows {
         return a.edge != PlaceLayout.Edge.BOTTOM
             || EdgeStackPolicy.standsUnderKeyboard(fromLayout, element)
                 == EdgeStackPolicy.standsUnderKeyboard(toLayout, element);
-    }
-
-    /**
-     * The carrier of {@code side}'s own extra-keys bar: always its side. When both ends show one,
-     * both travel (ADR 0030 section 2); {@link #carrier} leaves the element to the bars.
-     */
-    @NonNull
-    public static Carrier extraKeysCarrier(@NonNull Side side) {
-        return of(side);
     }
 
     /**

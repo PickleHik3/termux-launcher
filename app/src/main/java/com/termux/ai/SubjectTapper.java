@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
  * <p>One instance lives for the runtime process. The first tap on a photo loads the decoder and
  * decodes the features straight into the decoder's input buffers; later taps on the same files
  * only write the prompt and run ({@link TapWarmth}). What stays loaded is let go by
- * {@link #release} (the making screen closed), {@link TapWarmth#IDLE_MS} after the last tap, or
+ * {@link #release} (Choose front closed), {@link TapWarmth#IDLE_MS} after the last tap, or
  * after a tap that ran short of memory. Held while warm: {@link TapWarmth#heldBytes} (about
  * 17.5 MB) beside the decoder graph itself. Each tap runs under the same memory guard as the
  * subject run.</p>

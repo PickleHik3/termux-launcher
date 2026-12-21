@@ -51,7 +51,7 @@ import java.util.Objects;
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
 public final class SharedFrameDrawable extends Drawable
-        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded {
+        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded, FrameGlide.Surface {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -61,6 +61,11 @@ public final class SharedFrameDrawable extends Drawable
     @NonNull private final Rect mFrameRect = new Rect();
     @NonNull private final int[] mOrigin = new int[2];
     @NonNull private final FrameCrossfade mCrossfade = new FrameCrossfade();
+    /**
+     * A slide toward a kept rest: while it runs {@link #mFrame} is that rest's frame and
+     * {@link #mPreviousFrame} the one it fades from, at the slide's progress, not the clock's.
+     */
+    @NonNull private final FrameGlide mGlide = new FrameGlide();
     @NonNull private final GlassAnchor.Origin mAnchor;
     @Nullable private final WallpaperParallax mParallax;
 
@@ -103,15 +108,12 @@ public final class SharedFrameDrawable extends Drawable
     private static final int POSE_YES = 1;
     private static final int POSE_STILL_DRAWS = 6;
 
-    /** The program the frame draws through while {@link #mLook} is set and the phone runs one. */
-    @Nullable private GlassRefraction.Program mProgram;
-    @Nullable private GlassRefraction.Program mPreviousProgram;
     /**
-     * The retired frame's program once its fade has ended, kept for the next crossfade so a
-     * wallpaper change does not compile a RuntimeShader each time. One program per surface; every
-     * uniform it reads is written afresh before it draws again.
+     * The programs the frame and the frame it crossfades from draw through, while {@link #mLook}
+     * is set and the phone runs one; every uniform a kept program reads is written afresh before
+     * it draws again.
      */
-    @Nullable private GlassRefraction.Program mSpareProgram;
+    @NonNull private final GlassPrograms mPrograms = new GlassPrograms(mPaint, mPreviousPaint);
 
     /**
      * @param frame     a resident frame of the blur cache, at whatever resolution it holds it
@@ -150,6 +152,19 @@ public final class SharedFrameDrawable extends Drawable
         // (draw() skips a frame that is itself recycled) until the next pass hands a live one.
         if (frame.isRecycled()) return;
         if (frame == mFrame && mFrameRect.equals(frameRect)) return;
+        if (mGlide.gliding()) {
+            // The frame the glide fades from, handed again while the slide runs: it stands.
+            if (frame == mPreviousFrame && mFrameRect.equals(frameRect)) return;
+            // Anything else ends it. What showed was mostly the glide's frame, now mFrame, which
+            // the new one fades in over.
+            mGlide.reset();
+        }
+        if (MotionLog.enabled) {
+            Callback host = getCallback();
+            MotionLog.log("glass", "s=" + (host instanceof android.view.View
+                ? MotionLog.surfaceName((android.view.View) host) : "drawable" + MotionLog.tag(this))
+                + " r=shared f=" + MotionLog.tag(frame) + (crossfade && mFrame != null ? " fade" : ""));
+        }
         if (crossfade && mFrame != null && mFrame != frame && !mFrame.isRecycled()
             && mFrameRect.equals(frameRect)) {
             mPreviousFrame = mFrame;
@@ -224,7 +239,7 @@ public final class SharedFrameDrawable extends Drawable
      * rim of its own ({@link GlassStack#build}).
      */
     public boolean refracts() {
-        return mProgram != null;
+        return mPrograms.program() != null;
     }
 
     /**
@@ -254,18 +269,7 @@ public final class SharedFrameDrawable extends Drawable
 
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
     private void syncClarity() {
-        GlassRefraction.Program program = mProgram;
-        if (program == null) return;
-        Bitmap frame = mFrame;
-        Bitmap clear = mClearFrame;
-        BitmapShader clearShader = mClearShader;
-        if (frame == null || clear == null || clearShader == null || clear.isRecycled()) {
-            program.setClarityInput(null, 1f, 1f);
-            return;
-        }
-        program.setClarityInput(clearShader,
-            clear.getWidth() / (float) Math.max(1, frame.getWidth()),
-            clear.getHeight() / (float) Math.max(1, frame.getHeight()));
+        mPrograms.setClarity(mFrame, mClearFrame, mClearShader);
     }
 
     /**
@@ -282,7 +286,7 @@ public final class SharedFrameDrawable extends Drawable
         mTouchY = y;
         mTouchRadiusPx = radiusPx;
         mTouchIntensity = intensity;
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program == null) return;
         program.setTouch(x, y, radiusPx, intensity);
         invalidateSelf();
@@ -293,7 +297,7 @@ public final class SharedFrameDrawable extends Drawable
         if (!mTouchOn) return;
         mTouchOn = false;
         mTouchIntensity = 0f;
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program == null) return;
         program.clearTouch();
         invalidateSelf();
@@ -310,7 +314,7 @@ public final class SharedFrameDrawable extends Drawable
         if (!java.util.Arrays.equals(mUnderNext, mUnder)) {
             System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
             syncUnderLight();
-            if (mProgram != null) invalidateSelf();
+            if (mPrograms.program() != null) invalidateSelf();
         }
         return canShowUnderLight();
     }
@@ -320,7 +324,7 @@ public final class SharedFrameDrawable extends Drawable
      * lens zone the light is seen in exists (at Depth 0 the shader skips the bend).
      */
     boolean canShowUnderLight() {
-        return mProgram != null && hasLensZone();
+        return mPrograms.program() != null && hasLensZone();
     }
 
     /** The light beneath's strength as last set, read back by tests. */
@@ -331,15 +335,15 @@ public final class SharedFrameDrawable extends Drawable
 
     /** The light beneath as the programs should carry it, after either was set or replaced. */
     private void syncUnderLight() {
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program != null) program.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
-        GlassRefraction.Program previous = mPreviousProgram;
+        GlassRefraction.Program previous = mPrograms.previous();
         if (previous != null) previous.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
     }
 
     /** The touch state as the program should carry it, after the program was set or replaced. */
     private void syncTouch() {
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         if (program == null) return;
         if (mTouchOn) program.setTouch(mTouchX, mTouchY, mTouchRadiusPx, mTouchIntensity);
         else program.clearTouch();
@@ -369,52 +373,10 @@ public final class SharedFrameDrawable extends Drawable
      */
     private void syncRefraction() {
         mSource.storedBound();
-        GlassRefraction.Look look = mLook;
-        BitmapShader shader = mShader;
-        if (look == null || shader == null || !GlassRefraction.available()) {
-            mProgram = null;
-            mPreviousProgram = null;
-            mSpareProgram = null;
-            mPaint.setShader(shader);
-            return;
-        }
-        GlassRefraction.Program program = mProgram;
-        if (program == null || program.density() != mLookDensity) {
-            program = GlassRefraction.Program.create(mLookDensity);
-        }
-        mProgram = program;
-        if (program == null) {
-            // The driver refused the program: the plain draw is the look this phone gets.
-            mPreviousProgram = null;
-            mPaint.setShader(shader);
-            return;
-        }
-        program.setLook(look);
-        program.setInput(shader);
+        if (!mPrograms.dress(mLook, mLookDensity, mShader, mPreviousShader)) return;
         syncClarity();
         syncTouch();
-        program.applyTo(mPaint);
         syncRimRect();
-        BitmapShader previousShader = mPreviousShader;
-        if (previousShader == null) {
-            if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-            mPreviousProgram = null;
-            syncUnderLight();
-            return;
-        }
-        GlassRefraction.Program previous = mPreviousProgram;
-        if (previous == null || previous.density() != mLookDensity) {
-            GlassRefraction.Program spare = mSpareProgram;
-            mSpareProgram = null;
-            previous = spare != null && spare.density() == mLookDensity
-                ? spare : GlassRefraction.Program.create(mLookDensity);
-        }
-        mPreviousProgram = previous;
-        if (previous != null) {
-            previous.setLook(look);
-            previous.setInput(previousShader);
-            previous.applyTo(mPreviousPaint);
-        }
         syncUnderLight();
     }
 
@@ -450,7 +412,73 @@ public final class SharedFrameDrawable extends Drawable
     public boolean shows(@Nullable Bitmap bitmap) {
         if (bitmap == null) return false;
         if (bitmap == mFrame || bitmap == mClearFrame) return true;
-        return bitmap == mPreviousFrame && !mCrossfade.isFinished();
+        return bitmap == mPreviousFrame && (mGlide.gliding() || !mCrossfade.isFinished());
+    }
+
+    @Override
+    public void invalidateGlide() {
+        invalidateSelf();
+    }
+
+    /**
+     * False under Reduce motion: a glide that ends short of 1 lands outright. The view is found
+     * through any drawable this one sits in (a glass stack's layers, an outline around it).
+     */
+    private boolean glideEases() {
+        Callback host = getCallback();
+        for (int depth = 0; depth < 8 && host instanceof Drawable; depth++) {
+            host = ((Drawable) host).getCallback();
+        }
+        return !(host instanceof android.view.View)
+            || !com.termux.app.ReducedMotion.isEnabled(((android.view.View) host).getContext());
+    }
+
+    /**
+     * One step of a slide's glide, before this draw picks its frame ({@link FrameGlide#step}): a
+     * glide that starts puts the rest's frame over the one shown, one that turns swaps the frame
+     * over it, one that lands or is let go carries on as a timed fade from where it stood.
+     */
+    private void stepGlide() {
+        boolean was = mGlide.gliding();
+        int step = mGlide.step(was ? mPreviousFrame : mFrame);
+        if (step != FrameGlide.NONE && MotionLog.enabled) {
+            Callback host = getCallback();
+            MotionLog.log("glass", "s=" + (host instanceof android.view.View
+                ? MotionLog.surfaceName((android.view.View) host) : "drawable" + MotionLog.tag(this))
+                + " r=shared-glide step=" + step + " to=" + MotionLog.tag(mGlide.target())
+                + " at=" + mGlide.weight());
+        }
+        if (step == FrameGlide.START) {
+            Bitmap target = mGlide.target();
+            if (target == null) return;
+            if (!was) {
+                mPreviousFrame = mFrame;
+                mPreviousShader = mShader;
+            }
+            mCrossfade.cancel();
+            mFrame = target;
+            mShader = new BitmapShader(target, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            syncRefraction();
+        } else if (step == FrameGlide.LAND) {
+            // At rest away from the base: the rest of the way on the clock, from where the slide
+            // left it, or at once under Reduce motion.
+            if (glideEases()) mCrossfade.startAt(mGlide.weight());
+            else mCrossfade.cancel();
+        } else if (step == FrameGlide.LOSE) {
+            Bitmap base = mPreviousFrame;
+            if (base == null || base.isRecycled()) {
+                mCrossfade.cancel();
+                return;
+            }
+            // Back to the base, fading out of the frame that was gliding in, from where it stood.
+            mPreviousFrame = mFrame;
+            mPreviousShader = mShader;
+            mFrame = base;
+            mShader = new BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            if (glideEases()) mCrossfade.startAt(1f - mGlide.weight());
+            else mCrossfade.cancel();
+            syncRefraction();
+        }
     }
 
     /**
@@ -481,6 +509,12 @@ public final class SharedFrameDrawable extends Drawable
     @Override
     public void draw(@NonNull Canvas canvas) {
         Rect bounds = getBounds();
+        // Only a GPU draw of the stored frame glides: a software pass (a window capture) and a
+        // scene's live frame leave the glide as it stands.
+        if (mFrame != null && canvas.isHardwareAccelerated() && LiveSceneFrame.current() == null) {
+            FrameGlide.noteDrawn(this);
+            stepGlide();
+        }
         Bitmap frame = mFrame;
         BitmapShader shader = mShader;
         if (bounds.isEmpty() || (frame != null && (frame.isRecycled() || shader == null))) return;
@@ -496,7 +530,7 @@ public final class SharedFrameDrawable extends Drawable
         // software pass too, so it is taken here; the scene's one-shot rebind is taken only once
         // this draw is past every early return, or a pass that sits out would consume it.
         if (kind != GlassSource.SCENE && source.takeRebind()) syncRefraction();
-        GlassRefraction.Program program = mProgram;
+        GlassRefraction.Program program = mPrograms.program();
         // A software canvas refuses a RuntimeShader outright: a RealtimeBlurView drawing the
         // window into its bitmap is one. That pass only feeds another view's blur, so the frame
         // is left out of it rather than drawn and thrown. A frame held in GPU memory
@@ -522,13 +556,14 @@ public final class SharedFrameDrawable extends Drawable
             program.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
             program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
             program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], mRimRadiusPx);
-            syncPose(program, crossfades ? mPreviousProgram : null);
+            syncPose(program, crossfades ? mPrograms.previous() : null);
         } else {
             matrixOf(mMatrix, mAim);
             aimShader.setLocalMatrix(mMatrix);
         }
         if (kind == GlassSource.SCENE) LiveSceneFrame.noteDrawn(this);
-        float progress = mCrossfade.progress();
+        boolean gliding = mGlide.gliding();
+        float progress = gliding ? mGlide.weight() : mCrossfade.progress();
         Bitmap previous = mPreviousFrame;
         BitmapShader previousShader = mPreviousShader;
         boolean fading = crossfades && progress < 1f && previous != null && !previous.isRecycled()
@@ -538,7 +573,7 @@ public final class SharedFrameDrawable extends Drawable
             aim(mAim, mFrameRect, previous.getWidth(), previous.getHeight(), mOrigin[0],
                 mOrigin[1], source.parallaxPx(), source.parallaxYPx());
             unscale(mAim, ownScale);
-            GlassRefraction.Program previousProgram = program == null ? null : mPreviousProgram;
+            GlassRefraction.Program previousProgram = program == null ? null : mPrograms.previous();
             if (previousProgram != null) {
                 previousProgram.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
                 previousProgram.setFrameSize(previous.getWidth(), previous.getHeight());
@@ -552,14 +587,15 @@ public final class SharedFrameDrawable extends Drawable
             canvas.drawRect(bounds, mPreviousPaint);
             mPaint.setAlpha(Math.round(mAlpha * progress));
             canvas.drawRect(bounds, mPaint);
-            invalidateSelf();
+            // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
+            if (!gliding) invalidateSelf();
             return;
         }
-        if (crossfades) {
+        // A glide that has come all the way keeps its base until its frame is served.
+        if (crossfades && !gliding) {
             mPreviousFrame = null;
             mPreviousShader = null;
-            if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-            mPreviousProgram = null;
+            mPrograms.endCrossfade();
         }
         mPaint.setAlpha(mAlpha);
         canvas.drawRect(bounds, mPaint);

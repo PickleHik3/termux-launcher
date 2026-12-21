@@ -20,7 +20,6 @@ import com.termux.app.surfaces.EditorRows.Offers;
 import com.termux.app.surfaces.EditorRows.Row;
 import com.termux.app.surfaces.EditorRows.Spec;
 import com.termux.app.surfaces.rows.ActionRow;
-import com.termux.app.surfaces.rows.ChipsRow;
 import com.termux.app.surfaces.rows.EditorGlyphs;
 import com.termux.app.surfaces.rows.RowKit;
 import com.termux.app.surfaces.rows.SectionHeader;
@@ -31,7 +30,6 @@ import com.termux.app.surfaces.rows.TileGrid;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -132,8 +130,6 @@ public final class DockCard {
         /** An index of {@link #AZ_SHOW_VALUES}. */
         int azShow();
         void setAzShow(int index);
-
-        void openExtraKeysEditor();
 
         boolean option(@NonNull Option option);
         void setOption(@NonNull Option option, boolean on);
@@ -275,13 +271,6 @@ public final class DockCard {
                     mHost.azShow(), widthPx, mHost::setAzShow);
                 return mAzShow.root;
             }
-            case EXTRA_KEYS_EDITOR: {
-                ChipsRow chips = ChipsRow.build(context, Collections.singletonList(
-                    new ChipsRow.Link(R.drawable.ic_symbol_edit,
-                        context.getString(R.string.editor_dock_extra_keys_editor))),
-                    index -> mHost.openExtraKeysEditor());
-                return chips.root;
-            }
             default:
                 return null;
         }
@@ -296,15 +285,6 @@ public final class DockCard {
         return new EditorRows.CardRows()
             .pair(1, Row.OPACITY, Row.FROST)
             .tier(1, Row.AZ_GLASS, Row.AZ_SHOW)
-            .build();
-    }
-
-    /** The rows of the small Extra keys card: the dock's Opacity and Frost, the editor link. */
-    @NonNull
-    public static List<Spec> extraKeysRows() {
-        return new EditorRows.CardRows()
-            .pair(1, Row.OPACITY, Row.FROST)
-            .links(1, Row.EXTRA_KEYS_EDITOR)
             .build();
     }
 

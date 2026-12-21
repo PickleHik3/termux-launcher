@@ -1,6 +1,6 @@
 -- Builds a base46 theme from the launcher's wallpaper-derived Material palette.
 --
--- Rendered by Termux Launcher - do not edit. The launcher rewrites this file on
+-- Rendered by Trmx Launcher - do not edit. The launcher rewrites this file on
 -- every wallpaper, colour or dark/light change, and it carries BOTH palettes:
 -- `M.raw.dark` and `M.raw.light`, each with the sixteen ANSI slots and every
 -- Material role the colourscheme paints from. Nothing is read off disk while

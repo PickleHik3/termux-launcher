@@ -65,16 +65,15 @@ public final class PopupGlass {
      * colour is {@code tintBase} (what Auto keeps): the sheets' raised glass of the Trmx Look
      * ({@link SheetLook#sheets}), which blurs what is beneath in every Look, so a terminal under it
      * reads as colour; Thicker glass lifts it to the sheets' floor. Null when the preferences are
-     * missing or the sheets carry no corners.
+     * missing.
      */
     @Nullable
     public static Look trmxLook(@NonNull Context context, int tintBase) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences == null) return null;
-        SheetLook.Look sheets = SheetLook.sheets(preferences);
-        if (sheets.cornersDp == null) return null;
+        com.termux.app.look.TrmxGlass.Worn sheets = SheetLook.sheets(preferences);
         float density = context.getResources().getDisplayMetrics().density;
-        int tint = sheets.tinted(context, GlassLook.of(preferences), tintBase,
+        int tint = SheetLook.tinted(sheets, context, GlassLook.of(preferences), tintBase,
             com.google.android.material.color.MaterialColors.getColor(context,
                 androidx.appcompat.R.attr.colorPrimary, tintBase));
         return new Look(sheets.opacityPercent, sheets.blurDp, sheets.grainPercent,
@@ -162,8 +161,6 @@ public final class PopupGlass {
     /** Another view whose text stands on this glass, beside the slab ({@link #inkOver}). */
     @Nullable private View mInkRoot;
     @Nullable private Runnable mOnInk;
-    @NonNull private final int[] mInkAt = new int[2];
-    @NonNull private final android.graphics.Rect mInkRect = new android.graphics.Rect();
 
     /**
      * @param anchor   a view in the launcher's window, through which the slab finds the recorder
@@ -201,8 +198,7 @@ public final class PopupGlass {
             surface.setScaleType(ImageView.ScaleType.FIT_XY);
             surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             mRoot.addView(surface, match());
-            PanelBackdrop backdrop = new PanelBackdrop(surface, anchor,
-                "popup@" + Integer.toHexString(System.identityHashCode(surface)));
+            PanelBackdrop backdrop = new PanelBackdrop(surface, anchor);
             final float radiusPx = look.blurDp * context.getResources().getDisplayMetrics().density;
             backdrop.setKindListener(granted -> setLive(granted == PanelBackdropPolicy.Kind.LIVE));
             // Taken each time the popup shows, given back however it goes.
@@ -230,7 +226,7 @@ public final class PopupGlass {
         mRoot.addView(fill, match());
         if (look.grainPercent > 0) {
             View grain = new View(context);
-            grain.setBackground(com.termux.app.DockGlassRendering.createGrainLayer(
+            grain.setBackground(com.termux.app.chrome.GlassLightModel.createGrainLayer(
                 context.getResources(), look.grainPercent));
             mRoot.addView(grain, match());
         }
@@ -252,7 +248,7 @@ public final class PopupGlass {
     /**
      * {@code themeInk} as the popup's text wears it where the popup stands: itself where it reads on
      * the face the glass shows, else the nearest tone that does ({@link
-     * com.termux.app.glass.GlassService.InkSource}). Its own alpha kept.
+     * com.termux.app.glass.GlassService#ink}). Its own alpha kept.
      */
     public int ink(int themeInk) {
         for (int i = 0; i < mThemeInks.length; i++) {
@@ -345,18 +341,14 @@ public final class PopupGlass {
     private void reink() {
         if (!mRoot.isAttachedToWindow() || mRoot.getWidth() <= 0 || mRoot.getHeight() <= 0) return;
         com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mRoot);
-        com.termux.app.glass.GlassService.InkSource source = glass == null ? null : glass.inkSource();
-        // The solid card is the theme's own surface: its inks read there as they are.
+        // The solid card is the theme's own surface: its inks read there as they are. A popup's
+        // glass shows what is beneath it, the launcher's ground included.
         boolean showsThrough = mLive || mClear;
-        if (source != null && showsThrough) {
-            mRoot.getLocationOnScreen(mInkAt);
-            mInkRect.set(mInkAt[0], mInkAt[1], mInkAt[0] + mRoot.getWidth(), mInkAt[1] + mRoot.getHeight());
-        }
         boolean adapted = false;
         for (int i = 0; i < mThemeInks.length; i++) {
             int theme = mThemeInks[i];
-            mNextInks[i] = source == null || !showsThrough ? theme : withAlphaOf(source.inkAt(mInkRect,
-                mOpacity / 100f, mLook.tintRgb, theme | 0xFF000000), theme);
+            mNextInks[i] = glass == null || !showsThrough ? theme : withAlphaOf(glass.ink(mRoot,
+                mOpacity / 100f, mLook.tintRgb, true, theme | 0xFF000000), theme);
             adapted |= mNextInks[i] != theme;
         }
         boolean changed = !java.util.Arrays.equals(mNextInks, mInks);

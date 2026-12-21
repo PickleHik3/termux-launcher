@@ -132,14 +132,6 @@ public class LeaderTest {
     }
 
     @Test
-    public void withTheTrmxDesktopOffTheLeaderIsCtrlAltWhateverIsStored() {
-        Leader custom = Leader.of("custom", "ctrl+b");
-        assertSame(Leader.CTRL_ALT, Leader.effective(custom, false));
-        assertSame(Leader.CTRL_ALT, Leader.effective(Leader.TRMX_KEY, false));
-        assertSame(custom, Leader.effective(custom, true));
-    }
-
-    @Test
     public void aTypedStrokeReadsBackAsTheStoredOne() {
         Leader prefix = Leader.of("custom", "ctrl+b");
         assertEquals("ctrl+alt+q", prefix.canonicalSequence("ctrl+b>q"));

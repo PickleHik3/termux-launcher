@@ -166,11 +166,11 @@ public class DockControllerTest {
 
     /** A Home layout: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
-    /** A window with the pinned apps and the extra keys along the bottom. */
+    /** A window with the pinned apps and the A-Z index along the bottom. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        true, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     /** Thrown where the dock is worked out again rather than read from the applied one. */
@@ -249,8 +249,7 @@ public class DockControllerTest {
         mHost.views.put(R.id.accessory_row_stack, rowStack);
         mHost.views.put(R.id.apps_bar_row_host, rowHost);
         mHost.rows.apply(new ChromeSpec(PlaceChromePolicy.dockShown(HOME), false, 0, true,
-            PlaceChromePolicy.appsRowShown(HOME), PlaceChromePolicy.azRowOnDock(HOME),
-            PlaceChromePolicy.extraKeysRowShown(HOME), 0.8f, 24), false);
+            PlaceChromePolicy.appsRowShown(HOME), PlaceChromePolicy.azRowOnDock(HOME), 0.8f, 24), false);
     }
 
     @Test
@@ -306,18 +305,14 @@ public class DockControllerTest {
     public void theCapsuleInsetsItsRowsByTheirOwnInsetsAndTheFindStripByTheSurfaces() {
         View find = marginedView(R.id.terminal_find_bar_host);
         View az = marginedView(R.id.apps_bar_az_row);
-        View keys = marginedView(R.id.terminal_toolbar_view_pager);
         DockLayout capsule = TestDockLayouts.capsule(2.625f, 26);
         mDock.applyDockLayout(capsule);
         assertEquals("the find strip spans the dock's own width", 26, sideMargin(find));
         assertEquals(capsule.capsuleContentInsetPx, sideMargin(az));
-        assertEquals(capsule.capsuleExtraKeysInsetPx, sideMargin(keys));
-        assertTrue("the keys' pager is clipped to its bounds", keys.getClipToOutline());
 
         DockLayout docked = TestDockLayouts.defaultStyle(2.625f, 0);
         mDock.applyDockLayout(docked);
         assertEquals("Docked, every row is the surface's inset", 0, sideMargin(az));
-        assertEquals(0, sideMargin(keys));
     }
 
     // ------------------------------------------------------------------ Surface
@@ -522,7 +517,6 @@ public class DockControllerTest {
         }
         @Override public int cutoutInsetLeft() { return 0; }
         @Override public int cutoutInsetRight() { return 0; }
-        @Override public float terminalToolbarDefaultHeight() { return 0f; }
         @Override public int calculateSuggestionBarMaxButtons(@NonNull DisplayMetrics metrics) {
             return 5;
         }
@@ -587,9 +581,10 @@ public class DockControllerTest {
         @Override public boolean unifiedKeyboardGlass() { return false; }
         @Override public boolean frameStandsDown() { return false; }
         @Nullable @Override public ChromeRenderer chrome() { return chrome; }
-        @Override public void rebuildBackdropGlassEffectForLens() { }
         @Override public boolean glassParamsValid() { return true; }
-        @Nullable @Override public GlassRefraction.Program dockGlassProgram() { return null; }
+        @Override public boolean dockGlassRefracts() { return false; }
+        @Override public void lightDockGlass(float x, float y, float intensity) { }
+        @Override public void unlightDockGlass() { }
         @Override public boolean keyLensActive() { return false; }
         @Override public float glassOriginLeft() { return 0f; }
         @Override public float glassOriginTop() { return 0f; }

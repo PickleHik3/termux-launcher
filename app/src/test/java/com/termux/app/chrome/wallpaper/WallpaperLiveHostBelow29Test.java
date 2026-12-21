@@ -12,7 +12,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 
 import com.termux.R;
-import com.termux.app.chrome.scene.LiveWallpaperChoice;
+import com.termux.app.chrome.scene.SceneController;
 import com.termux.app.chrome.scene.WallpaperMotion;
 
 import org.junit.Test;
@@ -50,7 +50,7 @@ public class WallpaperLiveHostBelow29Test {
         WallpaperLiveHost host = new WallpaperLiveHost(themed, picker, () -> {});
         activity.setContentView(host.root());
 
-        assertFalse(LiveWallpaperChoice.isSupported());
+        assertFalse(SceneController.isSupported());
         assertEquals(WallpaperMotion.Kind.PHOTO, host.kind());
         assertNull(host.list());
         assertNull(host.editor());

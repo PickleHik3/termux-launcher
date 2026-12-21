@@ -118,7 +118,6 @@ public class PlaceLayoutStoreTest {
         assertEquals(Edge.TOP, portrait.slot(Element.STATUS).edge);
         assertEquals(RowPlacement.BOTTOM, rowOf(portrait, Element.APPS));
         assertFalse(portrait.slot(Element.AZ).hidden);
-        assertEquals(RowPlacement.BOTTOM, rowOf(portrait, Element.EXTRA_KEYS));
         assertEquals(KeyboardMode.OVERLAY, portrait.keyboardMode);
         assertEquals(4, portrait.widgetColumns);
         assertEquals(5, portrait.widgetRows);
@@ -126,7 +125,6 @@ public class PlaceLayoutStoreTest {
         // Landscape stands the pinned apps on the left edge: today's rail.
         PlaceLayout landscape = store.resolve(PlaceOrientation.LANDSCAPE);
         assertEquals(RowPlacement.LEFT, rowOf(landscape, Element.APPS));
-        assertEquals(RowPlacement.BOTTOM, rowOf(landscape, Element.EXTRA_KEYS));
     }
 
     @Test
@@ -205,13 +203,10 @@ public class PlaceLayoutStoreTest {
     @Test
     public void aMasterSwitchedOffBeforeTheMigrationIsHiddenThenStopsGating() {
         launcher.setAppLauncherAppsRowEnabled(false);
-        launcher.setAppLauncherExtraKeysRowEnabled(false);
         PlaceLayoutStore store = store();
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             PlaceLayout layout = store.resolve(orientation);
             assertEquals(orientation.toString(), RowPlacement.HIDDEN, rowOf(layout, Element.APPS));
-            assertEquals(orientation.toString(), RowPlacement.HIDDEN,
-                rowOf(layout, Element.EXTRA_KEYS));
         }
         // The migration folded the master into Hidden once; a write afterwards is a real
         // placement, not a value the master can still veto.
@@ -220,35 +215,16 @@ public class PlaceLayoutStoreTest {
             rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
     }
 
-    @Test
-    public void placingTheExtraKeysLiftsTheToolbarToggleThatHidThem() {
-        launcher.setShowTerminalToolbar(false);
-        PlaceLayoutStore store = store();
-        assertEquals(RowPlacement.HIDDEN,
-            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.EXTRA_KEYS));
-
-        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertTrue("a placement is a request to see them", launcher.shouldShowTerminalToolbar());
-        assertEquals(RowPlacement.BOTTOM,
-            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.EXTRA_KEYS));
-
-        // Hiding them again is a placement of its own and leaves the toggle alone.
-        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.HIDDEN);
-        assertTrue(launcher.shouldShowTerminalToolbar());
-        assertEquals(RowPlacement.HIDDEN,
-            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.EXTRA_KEYS));
-    }
-
     // ------------------------------------------------------------------ writes
 
     @Test
     public void aWriteWinsAndReachesNoOtherOrientation() {
         PlaceLayoutStore store = store();
-        store.setExtraKeys(PlaceOrientation.LANDSCAPE, RowPlacement.RIGHT);
+        store.setAppsRow(PlaceOrientation.LANDSCAPE, RowPlacement.RIGHT);
         assertEquals(RowPlacement.RIGHT,
-            rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.EXTRA_KEYS));
+            rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
         assertEquals(RowPlacement.BOTTOM,
-            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.EXTRA_KEYS));
+            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.APPS));
     }
 
     @Test
@@ -259,14 +235,12 @@ public class PlaceLayoutStoreTest {
         store.setAppsRow(orientation, RowPlacement.HIDDEN);
         store.setAzRowShown(orientation, false);
         store.setAzBarEdge(orientation, Edge.RIGHT);
-        store.setExtraKeys(orientation, RowPlacement.LEFT);
         store.setKeyboardMode(orientation, KeyboardMode.OVERLAY);
         store.setWidgetColumns(orientation, 6);
         store.setWidgetRows(orientation, 3);
 
         PlaceLayout layout = store.resolve(orientation);
-        assertEquals(new PlaceLayout(Edge.LEFT, RowPlacement.HIDDEN, false, Edge.RIGHT,
-            RowPlacement.LEFT, KeyboardMode.OVERLAY, KeyboardForm.DOCKED, 6, 3), layout);
+        assertEquals(new PlaceLayout(Edge.LEFT, RowPlacement.HIDDEN, false, Edge.RIGHT, KeyboardMode.OVERLAY, KeyboardForm.DOCKED, 6, 3), layout);
         assertTrue(layout.toString().contains("grid=6x3"));
         assertNotEquals(layout, store.resolve(PlaceOrientation.PORTRAIT));
     }
@@ -440,9 +414,6 @@ public class PlaceLayoutStoreTest {
         assertFalse(MinimalMode.keyboardOnEnter(store.wasKeyboardOpen(PageKind.TERMINAL),
             store.isMinimal()));
 
-        // Remembered until it is turned off, across a new store over the same preferences.
-        assertTrue(store().isMinimal());
-
         store.setMinimal(false);
         assertFalse(store.isMinimal());
         assertTrue("off again, the keyboard comes back as it was",
@@ -451,43 +422,21 @@ public class PlaceLayoutStoreTest {
     }
 
     /**
-     * Version 7: the per-place flags fold into the one flag. The terminal's decides; a terminal
-     * that never stored one defers to the display's; and every place's own flag goes.
+     * Minimal mode has no way in any more (#513): a launcher left in it, by the one flag or by the
+     * per-place flags of before version 7, starts in the normal layout, and the flag is gone.
      */
     @Test
-    public void thePerPlaceMinimalFlagsFoldIntoOne() {
-        prefs.edit().putInt("place.migrated", 6)
-            .putBoolean("place.terminal.minimal", true)
-            .putBoolean("place.display.minimal", false)
-            .commit();
-        assertTrue("the terminal's flag decides", store().isMinimal());
-        assertFalse(prefs.contains("place.terminal.minimal"));
-        assertFalse(prefs.contains("place.display.minimal"));
-        assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
-
-        prefs.edit().clear().putInt("place.migrated", 6)
-            .putBoolean("place.terminal.minimal", false)
-            .putBoolean("place.display.minimal", true)
-            .commit();
-        assertFalse("a terminal that said no wins over a display that said yes",
-            store().isMinimal());
-
-        prefs.edit().clear().putInt("place.migrated", 6)
-            .putBoolean("place.display.minimal", true)
-            .commit();
-        assertTrue("with no word from the terminal, the display's flag decides",
-            store().isMinimal());
-
-        prefs.edit().clear().putInt("place.migrated", 6).commit();
+    public void aLauncherLeftInMinimalModeStartsInTheNormalLayout() {
+        prefs.edit().putInt("place.migrated", MIGRATED).putBoolean("place.minimal", true).commit();
         assertFalse(store().isMinimal());
-        assertFalse("nothing to fold writes nothing", prefs.contains("place.minimal"));
+        assertFalse(prefs.contains("place.minimal"));
 
-        // An install already on version 7 keeps its flag: the fold does not run again.
-        prefs.edit().clear().putInt("place.migrated", 7)
-            .putBoolean("place.minimal", true)
-            .putBoolean("place.terminal.minimal", false)
+        prefs.edit().clear().putInt("place.migrated", 6)
+            .putBoolean("place.terminal.minimal", true)
             .commit();
-        assertTrue(store().isMinimal());
+        assertFalse(store().isMinimal());
+        assertFalse(prefs.contains("place.minimal"));
+        assertFalse(prefs.contains("place.terminal.minimal"));
     }
 
     /**
@@ -606,10 +555,6 @@ public class PlaceLayoutStoreTest {
             rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
         for (PlaceOrientation orientation : PlaceOrientation.values())
             assertFalse("status " + orientation, store.isStatusCompact(orientation));
-        // The display's old extra-keys column was the display's alone; the shared layout is the
-        // terminal's, which never had one.
-        assertEquals(RowPlacement.BOTTOM,
-            rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.EXTRA_KEYS));
         assertTrue(store.wasKeyboardOpen(PageKind.DISPLAY));
         // There is no hidden status bar any more, and the display's keyboard memory has moved.
         assertFalse(prefs.contains("x11_hide_status_bar"));
@@ -636,14 +581,10 @@ public class PlaceLayoutStoreTest {
             .putString("app_launcher_dock_rail_side", "right")
             .putString("place.terminal.landscape.apps_row", "left")
             .commit();
-        launcher.setAppLauncherExtraKeysRowEnabled(false);
 
         PlaceLayoutStore store = store();
         assertEquals(RowPlacement.LEFT,
             rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
-        // Version 2 still runs: the extra-keys master was off, so it folds to Hidden.
-        assertEquals(RowPlacement.HIDDEN,
-            rowOf(store.resolve(PlaceOrientation.PORTRAIT), Element.EXTRA_KEYS));
         assertEquals(MIGRATED, prefs.getInt("place.migrated", 0));
     }
 
@@ -660,8 +601,6 @@ public class PlaceLayoutStoreTest {
     public void theKeysAreNamedTheWayTheSpecNamesThem() {
         assertEquals("layout.portrait.apps_row",
             PlaceLayoutStore.layoutKey(PlaceOrientation.PORTRAIT, "apps_row"));
-        assertEquals("layout.landscape.extra_keys",
-            PlaceLayoutStore.layoutKey(PlaceOrientation.LANDSCAPE, "extra_keys"));
         assertEquals("layout.landscape.status_compact",
             PlaceLayoutStore.layoutKey(PlaceOrientation.LANDSCAPE, "status_compact"));
         assertEquals("place.display.keyboard_open",
@@ -693,21 +632,15 @@ public class PlaceLayoutStoreTest {
 
     @Test
     public void portraitKeepsASideRowStoredForIt() {
-        // The apps row and the extra keys stand in a column in either orientation now, and hidden
-        // still stays hidden.
+        // The apps row stands in a column in either orientation now.
         PlaceLayoutStore store = store();
         store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.LEFT);
-        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.RIGHT);
         store.setAppsRow(PlaceOrientation.LANDSCAPE, RowPlacement.RIGHT);
-        store.setExtraKeys(PlaceOrientation.LANDSCAPE, RowPlacement.HIDDEN);
 
         PlaceLayout portrait = store.resolve(PlaceOrientation.PORTRAIT);
         assertEquals(RowPlacement.LEFT, rowOf(portrait, Element.APPS));
-        assertEquals(RowPlacement.RIGHT, rowOf(portrait, Element.EXTRA_KEYS));
         assertEquals(RowPlacement.RIGHT,
             rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.APPS));
-        assertEquals(RowPlacement.HIDDEN,
-            rowOf(store.resolve(PlaceOrientation.LANDSCAPE), Element.EXTRA_KEYS));
     }
 
     // ------------------------------------------------------------------ slots and stack order
@@ -721,9 +654,6 @@ public class PlaceLayoutStoreTest {
             PlaceLayoutStore.layoutKey(PlaceOrientation.LANDSCAPE, Element.APPS.storageKey()));
         assertEquals("layout.landscape.az_bar",
             PlaceLayoutStore.layoutKey(PlaceOrientation.LANDSCAPE, Element.AZ.storageKey()));
-        assertEquals("layout.landscape.extra_keys",
-            PlaceLayoutStore.layoutKey(PlaceOrientation.LANDSCAPE,
-                Element.EXTRA_KEYS.storageKey()));
         assertEquals("layout.portrait.apps_row_order",
             PlaceLayoutStore.layoutKey(PlaceOrientation.PORTRAIT,
                 PlaceLayoutStore.orderKeyName(Element.APPS)));
@@ -733,10 +663,10 @@ public class PlaceLayoutStoreTest {
         assertEquals(new Slot(false, Edge.RIGHT, Element.APPS.defaultOrder(Edge.RIGHT)),
             store.slot(PlaceOrientation.PORTRAIT, Element.APPS));
         // Written as a slot, read back the old way.
-        store.setSlot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS, new Slot(false, Edge.LEFT, 1));
-        assertEquals(RowPlacement.LEFT, store.extraKeys(PlaceOrientation.PORTRAIT));
-        assertEquals("left", prefs.getString("layout.portrait.extra_keys", null));
-        assertEquals(1, prefs.getInt("layout.portrait.extra_keys_order", -1));
+        store.setSlot(PlaceOrientation.PORTRAIT, Element.APPS, new Slot(false, Edge.LEFT, 1));
+        assertEquals(RowPlacement.LEFT, store.appsRow(PlaceOrientation.PORTRAIT));
+        assertEquals("left", prefs.getString("layout.portrait.apps_row", null));
+        assertEquals(1, prefs.getInt("layout.portrait.apps_row_order", -1));
     }
 
     @Test
@@ -795,12 +725,11 @@ public class PlaceLayoutStoreTest {
     public void anAbsentOrderKeyIsTheStackTheLauncherAlreadyDraws() {
         PlaceLayoutStore store = store();
         PlaceLayout portrait = store.resolve(PlaceOrientation.PORTRAIT);
-        // Portrait ships the status bar on the top and the three rows on the bottom.
+        // Portrait ships the status bar on the top and the two rows on the bottom.
         assertEquals(new Slot(false, Edge.TOP, 0), portrait.slot(Element.STATUS));
-        assertEquals(new Slot(false, Edge.BOTTOM, 0), portrait.slot(Element.EXTRA_KEYS));
         assertEquals(new Slot(false, Edge.BOTTOM, 1), portrait.slot(Element.AZ));
         assertEquals(new Slot(false, Edge.BOTTOM, 2), portrait.slot(Element.APPS));
-        assertEquals(java.util.Arrays.asList(Element.EXTRA_KEYS, Element.AZ, Element.APPS),
+        assertEquals(java.util.Arrays.asList(Element.AZ, Element.APPS),
             EdgeStackPolicy.stack(portrait, Edge.BOTTOM));
 
         // Landscape ships the pinned apps as the left rail, so they take the rail's band.
@@ -831,13 +760,12 @@ public class PlaceLayoutStoreTest {
     @Test
     public void clearingPutsAReorderBackToo() {
         PlaceLayoutStore store = store();
-        store.setSlot(PlaceOrientation.LANDSCAPE, Element.EXTRA_KEYS,
-            new Slot(false, Edge.RIGHT, 0));
-        assertTrue(prefs.contains("layout.landscape.extra_keys_order"));
+        store.setSlot(PlaceOrientation.LANDSCAPE, Element.AZ, new Slot(false, Edge.RIGHT, 0));
+        assertTrue(prefs.contains("layout.landscape.az_bar_order"));
         store.clear(PlaceOrientation.LANDSCAPE);
-        assertFalse(prefs.contains("layout.landscape.extra_keys_order"));
-        assertEquals(Element.EXTRA_KEYS.defaultOrder(Edge.BOTTOM),
-            store.slotOrder(PlaceOrientation.LANDSCAPE, Element.EXTRA_KEYS));
+        assertFalse(prefs.contains("layout.landscape.az_bar_order"));
+        assertEquals(Element.AZ.defaultOrder(Edge.BOTTOM),
+            store.slotOrder(PlaceOrientation.LANDSCAPE, Element.AZ));
     }
 
     // ------------------------------------------------------------------ the three sizes
@@ -1004,7 +932,8 @@ public class PlaceLayoutStoreTest {
 
     @Test
     public void anInstallThatNeverPutABandUnderTheKeyboardReadsAsItAlwaysDid() {
-        // A store written before the slot existed: a re-ordered bottom and nothing else.
+        // A store written before the slot existed: a re-ordered bottom and nothing else, the
+        // extra keys of the time included.
         prefs.edit()
             .putString("layout.portrait.extra_keys", "bottom")
             .putInt("layout.portrait.extra_keys_order", 2)
@@ -1016,29 +945,54 @@ public class PlaceLayoutStoreTest {
         assertTrue(EdgeStackPolicy.underKeyboard(layout).isEmpty());
         // Reading wrote nothing.
         assertFalse(prefs.contains("layout.portrait."
-            + PlaceLayoutStore.underKeyboardKeyName(Element.EXTRA_KEYS)));
+            + PlaceLayoutStore.underKeyboardKeyName(Element.APPS)));
+    }
+
+    /**
+     * The extra keys left the layout: a saved layout that still holds their fields reads exactly
+     * as one without them, and the fields stay in the file rather than being dropped on a write.
+     */
+    @Test
+    public void aSavedLayoutStillHoldingTheExtraKeysReadsAsIfTheyWereNeverThere() {
+        PlaceLayoutStore store = store();
+        com.termux.app.place.layout.LayoutStore documents = store.layouts();
+        PlaceLayout before = store.resolve(PlaceOrientation.PORTRAIT, PageKind.TERMINAL);
+
+        documents.update(com.termux.app.place.layout.LayoutKind.TERMINAL, kind -> kind
+            .with(PlaceOrientation.PORTRAIT, "extra_keys", "bottom")
+            .with(PlaceOrientation.PORTRAIT, "extra_keys_order", 0)
+            .with(PlaceOrientation.PORTRAIT, "extra_keys_under_keyboard", true)
+            .with(PlaceOrientation.PORTRAIT, "extra_keys_restore_edge", "left")
+            .with(PlaceOrientation.PORTRAIT, "dress.extra_keys", true));
+        assertEquals(before, store.resolve(PlaceOrientation.PORTRAIT, PageKind.TERMINAL));
+        assertEquals(before, store().resolve(PlaceOrientation.PORTRAIT, PageKind.TERMINAL));
+
+        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.LEFT);
+        assertEquals("bottom", documents.current()
+            .kind(com.termux.app.place.layout.LayoutKind.TERMINAL)
+            .orientation(PlaceOrientation.PORTRAIT).get("extra_keys"));
     }
 
     @Test
     public void aBandUnderTheKeyboardIsKeptPerOrientationAndTakenBack() {
         PlaceLayoutStore store = store();
-        store.setSlot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS,
+        store.setSlot(PlaceOrientation.PORTRAIT, Element.APPS,
             new Slot(false, Edge.BOTTOM, 0, true));
         assertEquals(new Slot(false, Edge.BOTTOM, 0, true),
-            store().slot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS));
+            store().slot(PlaceOrientation.PORTRAIT, Element.APPS));
         assertFalse("landscape keeps its own",
-            store().slot(PlaceOrientation.LANDSCAPE, Element.EXTRA_KEYS).underKeyboard);
-        assertEquals(Arrays.asList(Element.EXTRA_KEYS),
+            store().slot(PlaceOrientation.LANDSCAPE, Element.APPS).underKeyboard);
+        assertEquals(Arrays.asList(Element.APPS),
             EdgeStackPolicy.underKeyboard(store().resolve(PlaceOrientation.PORTRAIT)));
 
         // Put away, it remembers the side it comes back to.
-        store.setSlot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS,
+        store.setSlot(PlaceOrientation.PORTRAIT, Element.APPS,
             new Slot(true, Edge.BOTTOM, 0, true));
-        assertTrue(store().slot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS).underKeyboard);
+        assertTrue(store().slot(PlaceOrientation.PORTRAIT, Element.APPS).underKeyboard);
 
-        store.setSlot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS,
+        store.setSlot(PlaceOrientation.PORTRAIT, Element.APPS,
             new Slot(false, Edge.BOTTOM, 0));
-        assertFalse(store().slot(PlaceOrientation.PORTRAIT, Element.EXTRA_KEYS).underKeyboard);
+        assertFalse(store().slot(PlaceOrientation.PORTRAIT, Element.APPS).underKeyboard);
     }
 
     @Test
@@ -1398,9 +1352,6 @@ public class PlaceLayoutStoreTest {
         assertFalse("seeded from the normal one", store.arrangementsDiffer(
             LayoutVariant.HOME, LayoutVariant.NORMAL));
 
-        // The extra keys are not Home's to wear, so they never count.
-        store.setExtraKeys(PORTRAIT, RowPlacement.HIDDEN);
-        assertFalse(store.arrangementsDiffer(LayoutVariant.HOME, LayoutVariant.NORMAL));
         // The status bar is (#90), so where it stands counts.
         // Where the bar stands is every page's (ADR 0023 §1), so moving it is no difference.
         Slot bar = store.slot(PORTRAIT, Element.STATUS);
@@ -1726,27 +1677,20 @@ public class PlaceLayoutStoreTest {
         assertFalse("the terminal keeps its own", store.wasKeyboardOpen(PageKind.TERMINAL));
     }
 
-    /** The Trmx control bar hides v1's bars where they are drawn; the extra keys by Trmx's switch (#424). */
+    /** The Trmx control bar hides v1's bars where they are drawn (#424). */
     @Test
-    public void theControlBarHidesV1sBarsAndTheExtraKeysByDefault() {
+    public void theControlBarHidesV1sBars() {
         PlaceLayoutStore store = new PlaceLayoutStore(launcher);
-        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
         store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
         for (PageKind page : new PageKind[] {PageKind.HOME, PageKind.TERMINAL}) {
             ResolvedArrangement drawn = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
-                com.termux.app.wall.PageRef.of(page, -1)).underControlBar(false);
+                com.termux.app.wall.PageRef.of(page, -1)).underControlBar();
             for (Element element : Element.values()) {
                 // Home's A–Z stands as the Home card set it (see the test below).
                 if (page == PageKind.HOME && element == Element.AZ) continue;
                 assertTrue(page + " " + element, drawn.layout().slot(element).hidden);
             }
         }
-        PlaceLayout keys = ResolvedArrangement.underControlBar(
-            store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL), true);
-        assertFalse(keys.slot(Element.EXTRA_KEYS).hidden);
-        assertTrue(keys.slot(Element.APPS).hidden);
-        assertTrue(keys.slot(Element.STATUS).hidden);
-        assertTrue(keys.slot(Element.AZ).hidden);
     }
 
     /**
@@ -1757,17 +1701,15 @@ public class PlaceLayoutStoreTest {
     public void aWriteBackWhileTheBarIsDrawnStoresNoHiddenBars() {
         PlaceLayoutStore store = new PlaceLayoutStore(launcher);
         store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
         PlaceLayout before = store.resolve(PlaceOrientation.PORTRAIT);
         ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
-            com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1)).underControlBar(false);
+            com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1)).underControlBar();
 
         PlaceLayout read = store.resolve(PlaceOrientation.PORTRAIT);
         for (Element element : Element.values()) store.setSlot(PlaceOrientation.PORTRAIT, element, read.slot(element));
 
         PlaceLayout after = store.resolve(PlaceOrientation.PORTRAIT);
         assertFalse(after.slot(Element.APPS).hidden);
-        assertFalse(after.slot(Element.EXTRA_KEYS).hidden);
         for (Element element : Element.values()) {
             assertEquals(element.toString(), before.slot(element).hidden, after.slot(element).hidden);
         }
@@ -1783,19 +1725,18 @@ public class PlaceLayoutStoreTest {
             home.setAzBarEdge(PlaceOrientation.PORTRAIT, edge);
             home.setAzRowShown(PlaceOrientation.PORTRAIT, true);
             PlaceLayout drawn = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
-                com.termux.app.wall.PageRef.of(PageKind.HOME, -1)).underControlBar(false).layout();
+                com.termux.app.wall.PageRef.of(PageKind.HOME, -1)).underControlBar().layout();
             assertFalse(edge.toString(), drawn.slot(Element.AZ).hidden);
             assertEquals(edge, drawn.slot(Element.AZ).edge);
             assertTrue(drawn.slot(Element.APPS).hidden);
             assertTrue(drawn.slot(Element.STATUS).hidden);
-            assertTrue(drawn.slot(Element.EXTRA_KEYS).hidden);
             PlaceLayout terminal = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
-                com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1)).underControlBar(false).layout();
+                com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1)).underControlBar().layout();
             assertTrue(terminal.slot(Element.AZ).hidden);
         }
         home.setAzRowShown(PlaceOrientation.PORTRAIT, false);
         assertTrue(ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
-            com.termux.app.wall.PageRef.of(PageKind.HOME, -1)).underControlBar(false)
+            com.termux.app.wall.PageRef.of(PageKind.HOME, -1)).underControlBar()
             .layout().slot(Element.AZ).hidden);
     }
 
@@ -1812,19 +1753,19 @@ public class PlaceLayoutStoreTest {
         com.termux.app.wall.PageRef homePage = com.termux.app.wall.PageRef.of(PageKind.HOME, -1);
 
         PlaceLayout off = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)
-            .underControlBar(false, null).layout();
+            .underControlBar((PlaceLayout.Edge) null).layout();
         assertTrue("v1's stored letters are not Trmx's", off.slot(Element.AZ).hidden);
 
         home.setAzRowShown(PlaceOrientation.PORTRAIT, false);
         PlaceLayout right = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)
-            .underControlBar(false, PlaceLayout.Edge.RIGHT).layout();
+            .underControlBar(PlaceLayout.Edge.RIGHT).layout();
         assertFalse(right.slot(Element.AZ).hidden);
         assertEquals(PlaceLayout.Edge.RIGHT, right.slot(Element.AZ).edge);
         assertTrue(right.slot(Element.APPS).hidden);
 
         PlaceLayout terminal = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
             com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1))
-            .underControlBar(false, PlaceLayout.Edge.RIGHT).layout();
+            .underControlBar(PlaceLayout.Edge.RIGHT).layout();
         assertTrue("no other page shows it", terminal.slot(Element.AZ).hidden);
     }
 }

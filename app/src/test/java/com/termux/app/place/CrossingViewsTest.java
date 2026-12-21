@@ -117,7 +117,7 @@ public class CrossingViewsTest {
     private static final int[] LAYERS = {R.id.accessory_surface_host, R.id.apps_bar_az_fx_underlay,
         R.id.accessory_row_stack, R.id.apps_bar_az_fx_overlay, R.id.apps_bar_az_label_overlay};
     private static final int[] FADED = {R.id.terminal_status_row, R.id.terminal_status_lens,
-        R.id.place_apps_bar_host, R.id.place_extra_keys_host, R.id.place_az_bar_host,
+        R.id.place_apps_bar_host, R.id.place_az_bar_host,
         R.id.place_off_dock_plank_host};
 
     private Activity mActivity;
@@ -127,14 +127,13 @@ public class CrossingViewsTest {
     @Before public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mHost = new FakeHost();
-        // The row stack holds the extra keys, laid out first so its own layout leaves them be.
+        // The row stack holds a row, laid out first so its own layout leaves it be.
         CountedFrame rowStack = new CountedFrame(mActivity, mWrites);
-        CountedView keys = new CountedView(mActivity, mWrites);
-        rowStack.addView(keys);
+        CountedView row = new CountedView(mActivity, mWrites);
+        rowStack.addView(row);
         rowStack.layout(0, 0, WIDTH, 300);
-        keys.layout(0, 150, WIDTH, 250);
+        row.layout(0, 150, WIDTH, 250);
         mHost.views.put(R.id.accessory_row_stack, rowStack);
-        mHost.views.put(R.id.terminal_toolbar_host, keys);
         for (int id : LAYERS) {
             if (id == R.id.accessory_row_stack) continue;
             CountedView layer = new CountedView(mActivity, mWrites);

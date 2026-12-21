@@ -90,29 +90,6 @@ public final class ElementGlass {
     }
 
     /**
-     * This glass with its blur, opacity and grain replaced, everything else kept: what
-     * {@link ElevatedGlass} answers with. Itself when nothing changes.
-     */
-    @NonNull
-    ElementGlass withBody(int blurDp, int opacityPercent, int grainPercent) {
-        if (blurDp == this.blurDp && opacityPercent == this.opacityPercent
-            && grainPercent == this.grainPercent) {
-            return this;
-        }
-        return new ElementGlass(element, clamp(blurDp, 0, MAX_BLUR_DP),
-            clamp(opacityPercent, 0, 100), clamp(grainPercent, 0, 100), tintPercent, cornersDp,
-            ownHue, ownRim);
-    }
-
-    /** This glass with {@code tintPercent} of accent and {@code cornersDp} corners, the rest as it is. */
-    @NonNull
-    ElementGlass withTintAndCorners(int tintPercent, int cornersDp) {
-        if (tintPercent == this.tintPercent && cornersDp == this.cornersDp) return this;
-        return new ElementGlass(element, blurDp, opacityPercent, grainPercent,
-            clamp(tintPercent, 0, 100), Math.max(0, cornersDp), ownHue, ownRim);
-    }
-
-    /**
      * Whether a value is this element's own rather than the Global one the
      * renderer's global look already carries.
      */
@@ -132,23 +109,6 @@ public final class ElementGlass {
     /** The tint's opacity, 0..1: what a {@link GlassStack.Spec} calls tintAlpha. */
     public float tintAlpha() {
         return opacityPercent / 100f;
-    }
-
-    /**
-     * The refraction this element draws with: {@code global} (the Fancier Glass look, null while
-     * it is off). Depth and Shine are app-wide, so no surface holds a look of its own.
-     */
-    @Nullable
-    public GlassRefraction.Look refraction(@Nullable GlassRefraction.Look global) {
-        return global;
-    }
-
-    /** {@link #refraction(GlassRefraction.Look)} for the path a surface takes on every dress pass. */
-    @Nullable
-    public static GlassRefraction.Look refraction(@Nullable TermuxAppSharedPreferences preferences,
-                                                  @NonNull LookGrid.Element element, int pageId,
-                                                  @Nullable GlassRefraction.Look global) {
-        return global;
     }
 
     /** {@code base} (the wall's tint colour and rim style) as this element wears it. */
@@ -173,7 +133,7 @@ public final class ElementGlass {
     @NonNull
     public GlassStack.Spec spec(float cornerRadiusPx, @Nullable GlassRefraction.Look global) {
         return GlassStack.Spec.of(blurDp, tintAlpha(), grainPercent,
-            cornerRadiusPx, refraction(global)).withTintStrength(tintPercent);
+            cornerRadiusPx, global).withTintStrength(tintPercent);
     }
 
     private static int clamp(int value, int min, int max) {

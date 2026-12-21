@@ -209,7 +209,7 @@ tai runtime
 tai models
 ```
 
-- **The CLI cannot connect, or `Connection refused`.** Open Termux Launcher once after installing
+- **The CLI cannot connect, or `Connection refused`.** Open Trmx Launcher once after installing
   so it writes `~/.launcherctl/endpoint` and `~/.launcherctl/token`, check the port in the endpoint
   file, and run `tai status`.
 - **401 Unauthorized.** Refresh your client with the current value from `~/.launcherctl/token`, or
@@ -395,5 +395,5 @@ Open **Settings → System → Diagnostics**:
 4. attach only the relevant material to a GitHub issue.
 
 For On-device AI problems, **Settings → AI features → On-device AI → Share diagnostics log** adds the runtime's
-own log. Include the Termux Launcher version, edition, Android version, device architecture, and
+own log. Include the Trmx Launcher version, edition, Android version, device architecture, and
 exact steps. The version is under **Settings → System → About & help → Version and build**.

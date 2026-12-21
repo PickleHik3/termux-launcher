@@ -25,25 +25,24 @@ public class StackLayoutTest {
 
     private static final float DENSITY = 2.625f;
     private static final int WIDTH = Math.round(411 * DENSITY);
-    private static final int TOOLBAR = 150;
     private static final int KEYBOARD = 700;
     private static final int LIFT = 40;
 
     /** A window: the pinned apps and the extra keys along the bottom. */
     private static final PlaceLayout WINDOW = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** A Home layout: the pinned apps alone along the bottom. */
     private static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, RowPlacement.HIDDEN, PlaceLayout.KeyboardMode.RESIZE,
+        false, Edge.BOTTOM, PlaceLayout.KeyboardMode.RESIZE,
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** The same Home layout with its status bar along the bottom. */
     private static final PlaceLayout HOME_STATUS_BOTTOM = new PlaceLayout(Edge.BOTTOM,
-        RowPlacement.BOTTOM, false, Edge.BOTTOM, RowPlacement.HIDDEN,
+        RowPlacement.BOTTOM, false, Edge.BOTTOM,
         PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
     /** The window with its status bar along the bottom. */
     private static final PlaceLayout WINDOW_STATUS_BOTTOM = new PlaceLayout(Edge.BOTTOM,
-        RowPlacement.BOTTOM, false, Edge.BOTTOM, RowPlacement.BOTTOM,
+        RowPlacement.BOTTOM, false, Edge.BOTTOM,
         PlaceLayout.KeyboardMode.RESIZE, PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     private static Half half(PlaceLayout layout, boolean searchField) {
@@ -59,14 +58,12 @@ public class StackLayoutTest {
             .preferencesAvailable(true);
     }
 
-    /** The Terminal at rest, a window with its extra keys row. */
+    /** The Terminal at rest. */
     private static StackLayout.Input window(boolean keyboardShown) {
         Snapshot s = device(half(HOME, false), half(WINDOW, false))
             .rows(PageRef.TERMINAL).arrangement(WINDOW).build();
         StackLayout.Input in = new StackLayout.Input(s);
         in.toolbarShown = true;
-        in.extraKeysRowEnabled = true;
-        in.toolbarHeightPx = TOOLBAR;
         in.keyboardShown = keyboardShown;
         in.keyboardHeightPx = keyboardShown ? KEYBOARD : 0;
         in.imeLiftPx = LIFT;
@@ -85,7 +82,7 @@ public class StackLayoutTest {
         in.statusBandPx = 33;
         StackLayout.Result r = run(in);
         DockLayout dock = r.dock;
-        assertEquals("the rows, with the status band", dock.combinedHeight(TOOLBAR, true) + 33,
+        assertEquals("the rows, with the status band", dock.combinedHeight() + 33,
             r.dockContentHeightPx);
         assertEquals("the stack is the rows plus the keyboard", r.dockContentHeightPx + KEYBOARD,
             r.stackHeightPx);
@@ -173,7 +170,7 @@ public class StackLayoutTest {
         StackLayout.Result r = run(in);
         assertEquals(0, r.squeezePx);
         assertEquals(new DockGeometry().layout(in.dock.toBuilder().squeezePx(0).build())
-            .combinedHeight(TOOLBAR, true), r.dock.combinedHeight(TOOLBAR, true));
+            .combinedHeight(), r.dock.combinedHeight());
     }
 
     @Test
@@ -216,8 +213,6 @@ public class StackLayoutTest {
         StackLayout.Input stale = new StackLayout.Input(
             in.dock.toBuilder().squeezePx(90).build());
         stale.toolbarShown = true;
-        stale.extraKeysRowEnabled = true;
-        stale.toolbarHeightPx = TOOLBAR;
         stale.keyboardShown = true;
         stale.keyboardHeightPx = KEYBOARD;
         stale.imeLiftPx = LIFT;
@@ -311,7 +306,6 @@ public class StackLayoutTest {
             .rows(PageRef.HOME).arrangement(HOME).build();
         StackLayout.Input in = new StackLayout.Input(s);
         in.toolbarShown = true;
-        in.toolbarHeightPx = TOOLBAR;
         in.keyboardShown = true;
         in.keyboardHeightPx = KEYBOARD;
         in.imeLiftPx = lift;
@@ -362,8 +356,6 @@ public class StackLayoutTest {
     private static StackLayout.RestInput rest(Snapshot s, PageRef side) {
         StackLayout.RestInput in = new StackLayout.RestInput(s, side);
         in.toolbarShown = true;
-        in.extraKeysRowEnabled = true;
-        in.toolbarHeightPx = TOOLBAR;
         in.imeLiftPx = LIFT;
         in.keyboardHeightPx = KEYBOARD;
         return in;

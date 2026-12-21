@@ -23,18 +23,6 @@ import juloo.keyboard2.KeyValue;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class AppDrawerSearchControllerTest {
 
-    @Test public void pasteAndPasteAsPlainTextInsertTheClipboardTextSanitizedToOneLine() {
-        AppDrawerSearchController search = activeSearch(() -> "one\r\ntwo");
-
-        assertTrue(search.interceptKeyValue(
-            KeyValue.getKeyByName("paste"), false, false, false));
-        assertEquals("one two", search.query());
-
-        assertTrue(search.interceptKeyValue(
-            KeyValue.getKeyByName("pasteAsPlainText"), false, false, false));
-        assertEquals("one twoone two", search.query());
-    }
-
     /** Copy and cut take the whole query; select all makes the next letter replace it. */
     @Test public void copyCutAndSelectAllActOnTheQuery() {
         java.util.List<String> copied = new java.util.ArrayList<>();
@@ -80,6 +68,30 @@ public class AppDrawerSearchControllerTest {
         assertTrue(search.handleKeyDown(KeyEvent.KEYCODE_DEL,
             new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)));
         assertEquals("f", search.query());
+    }
+
+    /** While the drawer is being edited typing is inert on every route; only Back and Esc act. */
+    @Test public void typingIsInertWhileTheDrawerIsEdited() {
+        int[] dismissed = {0};
+        AppDrawerSearchController search = new AppDrawerSearchController(() -> "pasted");
+        search.setHost(new AppDrawerSearchController.Host() {
+            @Override public boolean isSearchActive() { return true; }
+            @Override public void onSearchCommitRequested() {}
+            @Override public void onSearchDismissRequested() { dismissed[0]++; }
+        });
+        search.setInputEnabled(false);
+
+        assertTrue(search.interceptKeyValue(KeyValue.makeCharKey('f'), false, false, false));
+        assertTrue(search.interceptKeyValue(KeyValue.getKeyByName("paste"), false, false, false));
+        assertTrue(search.handleKeyDown(KeyEvent.KEYCODE_G,
+            new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_G)));
+        assertTrue(search.handleCodePoint('h', false));
+        assertEquals("", search.query());
+        assertEquals(0, dismissed[0]);
+
+        assertTrue(search.handleCodePoint(27, false));
+        assertEquals("Esc from a system keyboard puts the drawer away, as the hardware Esc does",
+            1, dismissed[0]);
     }
 
     private static AppDrawerSearchController activeSearch(ClipboardText clipboardText) {

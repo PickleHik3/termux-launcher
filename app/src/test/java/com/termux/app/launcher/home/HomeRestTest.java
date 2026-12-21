@@ -7,8 +7,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.terminal.io.ExtraKeySetResolver;
-import com.termux.app.terminal.io.ExtraKeysTarget;
 import com.termux.app.wall.PaneWallPolicy;
 import com.termux.app.wall.WallPages;
 import com.termux.shared.termux.settings.preferences.LookGrid;
@@ -41,10 +39,8 @@ public class HomeRestTest {
                 || PlaceKeyboard.keyboardOnEnter(PageKind.HOME, in.keyboardRemembered,
                     in.minimal, in.homeAlwaysOn));
             assertEquals(at, today, rest.keyboardUp);
-            assertEquals(at,
-                ExtraKeySetResolver.targetFor(PageKind.HOME, in.floatFocused,
-                    in.floatIsDisplay),
-                ExtraKeysTarget.forPage(rest.keys));
+            assertEquals(at, !in.floatFocused ? PageKind.HOME
+                : in.floatIsDisplay ? PageKind.DISPLAY : PageKind.TERMINAL, rest.keys);
             assertTrue(at, rest.systemIme);
             assertEquals(at, in.barShown, rest.statusBar);
             assertEquals(at, PaneWallPolicy.showsWindowChips(PageKind.HOME),

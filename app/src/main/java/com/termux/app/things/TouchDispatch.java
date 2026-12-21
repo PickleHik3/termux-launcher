@@ -20,7 +20,7 @@ import androidx.annotation.Nullable;
  * the hold is a swipe or nothing at all, and only hold then travel carries it (the selection kept
  * when the thing is in it).</li>
  * <li>A second finger on a thing whose provider {@link ThingProvider#beginScale scales} it (the
- * wallpaper clock) <b>scales</b> it by how far the fingers stand apart against where they began,
+ * widget behind the subject) <b>scales</b> it by how far the fingers stand apart against where they began,
  * pressed, held or already moving (what the move did is kept); the gesture ends when the first
  * finger lifts.</li>
  * <li>A second finger before the gesture moved anything, on a thing that does not scale, watches

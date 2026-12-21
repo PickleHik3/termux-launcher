@@ -34,7 +34,6 @@ public class HintTextTest {
         slots.put(Element.STATUS, Slot.on(Edge.TOP, Element.STATUS));
         slots.put(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS));
         slots.put(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ));
-        slots.put(Element.EXTRA_KEYS, Slot.on(Edge.BOTTOM, Element.EXTRA_KEYS));
         PlaceLayout layout = new PlaceLayout(slots, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
         return new FrameState(layout, PlaceOrientation.PORTRAIT, kind, StatusPlace.STRIP);
     }
@@ -58,12 +57,12 @@ public class HintTextTest {
 
     @Test
     public void selectedReachFollowsTheLayoutKind() {
-        Places workspace = BarLandingPolicy.places(state(LayoutKind.TERMINAL), Bar.EXTRA_KEYS);
-        Places minimal = BarLandingPolicy.places(state(LayoutKind.TERMINAL_MINIMAL), Bar.EXTRA_KEYS);
+        Places workspace = BarLandingPolicy.places(state(LayoutKind.TERMINAL), Bar.AZ_INDEX);
+        Places minimal = BarLandingPolicy.places(state(LayoutKind.TERMINAL_MINIMAL), Bar.AZ_INDEX);
         assertEquals(Scope.WORKSPACE_PAGES,
-            HintText.selected(Bar.EXTRA_KEYS, false, workspace.scope, workspace.hideScope).scope);
+            HintText.selected(Bar.AZ_INDEX, false, workspace.scope, workspace.hideScope).scope);
         assertEquals(Scope.MINIMAL_LAYOUT,
-            HintText.selected(Bar.EXTRA_KEYS, false, minimal.scope, minimal.hideScope).scope);
+            HintText.selected(Bar.AZ_INDEX, false, minimal.scope, minimal.hideScope).scope);
     }
 
     @Test

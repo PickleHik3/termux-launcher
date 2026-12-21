@@ -24,7 +24,7 @@ tmp_file="$(mktemp "${dropin}.tmp.XXXXXX")"
 trap 'rm -f "$tmp_file"' EXIT
 
 cat >"$tmp_file" <<'DROPIN'
-# launcher-material - written by Termux Launcher, do not edit.
+# launcher-material - written by Trmx Launcher, do not edit.
 # Removing this file puts your own theme choice back.
 if status is-interactive
     and type -q fish_config

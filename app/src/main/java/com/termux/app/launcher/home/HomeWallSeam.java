@@ -50,6 +50,12 @@ public final class HomeWallSeam implements WallHome {
     }
 
     @Override
+    public void turn(int index) {
+        WidgetPaneController widgets = mWidgets.get();
+        if (widgets != null) widgets.turnToHomePage(index);
+    }
+
+    @Override
     public void bindRun(int first, int last) {
         mRunFirst = first;
         mRunLast = last;

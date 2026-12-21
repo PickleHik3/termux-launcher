@@ -57,11 +57,9 @@ import java.util.List;
  * </ul>
  *
  * <p>Two cards (ADR 0032; #302 under Floating, #304 under Docked): whenever the rest has the
- * other side (Home and the Terminal, #305: every layout), Home's card stays on the glass host and the Terminal's card is its own view
- * ({@link #terminalCardView}): under Floating the extra-keys card ({@link StackView#KEYS_CARD}),
- * the keys band alone; under Docked a second back host ({@link StackView#TERMINAL_HOST}) cut by
- * the Docked dock formula, the flush air and the foot included, so it is the one host's card at
- * the Terminal's rest. Each is laid out at its own rest at both rests. The caller fills {@link Rest#other} (the other side's
+ * other side (Home and the Terminal, #305: every layout), Home's card stays on the glass host and the Terminal's card is its own view:
+ * a second back host ({@link StackView#TERMINAL_HOST}) cut by the dock formula of its Style, the
+ * flush air and the foot included, so it is the one host's card at the Terminal's rest. Each is laid out at its own rest at both rests. The caller fills {@link Rest#other} (the other side's
  * rest, one level) and the answer then holds the container's one margin, draws Home's side
  * {@link SideCards#homeSideDropPx} below its layout, and lists the other side's cards, which a
  * view stands laid out for but draws off screen with its side, in {@link #parked()}. A rest with
@@ -107,8 +105,6 @@ public final class RestCards {
          */
         KEYBOARD_COLUMN(Side.HOME),
         UNDER(null), STATUS_BAR(null), FLOATING_KEYBOARD(null),
-        /** The Terminal's extra-keys card while it stands apart from Home's under Floating (SideCards). */
-        KEYS_CARD(Side.TERMINAL),
         /**
          * The Terminal's card while it stands apart from Home's under Docked (SideCards, #304): a
          * second back host beside the glass host, laid out with the Docked dock formula (the
@@ -172,7 +168,6 @@ public final class RestCards {
         final int screenWidthPx;
         final int screenHeightPx;
         final float density;
-        final int measuredExtraKeysRowPx;
         final int measuredKeyboardPx;
         /** The top status bar's thickness, Docked and Floating, as the status bar's geometry sizes it. */
         final int statusThicknessDockedPx;
@@ -215,15 +210,13 @@ public final class RestCards {
          *                           frame lays out
          */
         public Rest(@NonNull StackLayout.Input pass, @NonNull PageRef page, int screenWidthPx,
-                    int screenHeightPx, float density, int measuredExtraKeysRowPx,
-                    int measuredKeyboardPx, int statusThicknessDockedPx,
+                    int screenHeightPx, float density, int measuredKeyboardPx, int statusThicknessDockedPx,
                     int statusThicknessFloatingPx) {
             this.pass = pass;
             this.page = page;
             this.screenWidthPx = screenWidthPx;
             this.screenHeightPx = screenHeightPx;
             this.density = density;
-            this.measuredExtraKeysRowPx = measuredExtraKeysRowPx;
             this.measuredKeyboardPx = measuredKeyboardPx;
             this.statusThicknessDockedPx = statusThicknessDockedPx;
             this.statusThicknessFloatingPx = statusThicknessFloatingPx;
@@ -388,10 +381,7 @@ public final class RestCards {
         takeTerminalsColumn(frontHome ? answer : otherCards, home, terminal,
             frontHome ? otherCards : answer);
         shareFoot(answer, otherCards);
-        answer.adopt(otherCards, frontHome
-            ? terminalCardView(half.floating, terminal.pass.dock.half(PageRef.TERMINAL).layout,
-                terminal.statusOnDockPlank)
-            : StackView.HOST);
+        answer.adopt(otherCards, frontHome ? StackView.TERMINAL_HOST : StackView.HOST);
         if (!frontHome) {
             answer.mHostLook = otherCards.mHostLook;
             answer.mHomeRowsDropPx = otherCards.mRowsDropPx;
@@ -715,7 +705,7 @@ public final class RestCards {
         return look == null ? null : look.drawn;
     }
 
-    /** Whether Home's card and the Terminal's extra-keys card stand apart ({@link SideCards}). */
+    /** Whether Home's card and the Terminal's card stand apart ({@link SideCards}). */
     public boolean apart() {
         return mApart;
     }
@@ -839,25 +829,10 @@ public final class RestCards {
     // ---- The answer ------------------------------------------------------------------------
 
     /**
-     * The view that carries the Terminal's card while the cards stand apart: the extra-keys card
-     * under Floating while the keys are the Terminal's only row over the keyboard
-     * ({@link SideCards#keysAlone}) and no status bar stands on the dock's plank, else the
-     * Terminal's own back host, under Floating too (#305: the apps row or A-Z beside the keys,
-     * or a status band on the plank, is a card the keys row's host cannot hold; with no keys row
-     * over the keyboard its card, if it has one, is the one host's).
-     */
-    @NonNull
-    public static StackView terminalCardView(boolean floating, @NonNull PlaceLayout terminal,
-                                             boolean statusOnDockPlank) {
-        return floating && !statusOnDockPlank && SideCards.keysAlone(terminal)
-            ? StackView.KEYS_CARD : StackView.TERMINAL_HOST;
-    }
-
-    /**
      * @param homeDropPx   how far below its layout Home's side is drawn (container-borne views
      *                     only); the laid-out boxes stand that much higher than the cards are drawn
      * @param terminalCard the dock's card is the Terminal's own while the cards stand apart
-     *                     ({@link #terminalCardView})
+     *                     ({@link StackView#TERMINAL_HOST})
      */
     private RestCards(@NonNull Rest rest, int homeDropPx, boolean terminalCard) {
         this(rest, homeDropPx, terminalCard, false);
@@ -874,14 +849,11 @@ public final class RestCards {
         final StackLayout.Input pass = rest.pass;
         mPage = rest.page;
         final DockGeometry.Half half = pass.dock.rowsHalf();
-        // Under Floating the Terminal's card is the keys band alone while the keys stand alone;
-        // otherwise (Docked, #304; Floating with rows beside the keys, #305) it keeps the dock
-        // formula of its Style on a host of its own, so it looks as the one host did.
+        // The Terminal's card keeps the dock formula of its Style on a host of its own (#304,
+        // #305), so it looks as the one host did.
         // The layout the stack stands, as StackLayout reads it for the half whose rows stand.
         final PlaceLayout layout = pass.dock.arrangement;
-        final StackView hostView = terminalCard
-            ? terminalCardView(half.floating, layout, rest.statusOnDockPlank) : StackView.HOST;
-        final boolean keysCard = hostView == StackView.KEYS_CARD;
+        final StackView hostView = terminalCard ? StackView.TERMINAL_HOST : StackView.HOST;
         final boolean floating = half.floating;
         final boolean up = pass.keyboardShown;
         final int w = rest.screenWidthPx;
@@ -957,24 +929,13 @@ public final class RestCards {
         // The glass host: pinned to the container's top and above the keyboard's column, or to
         // the container's bottom while it is one surface with the Docked keyboard or owns the foot.
         final int sideMargin = DockHostBounds.sideMarginPx(floats, dock.horizontalInsetPx);
-        // The extra-keys card stands on its row, which stands on the keyboard's column under the
-        // bands nearer the edge: the keys stand where they stood under the one card, below the
-        // flush padding's air the stack keeps above its rows.
-        final float hostTop = keysCard
-            ? keysRowTopPx(layout, dock, pass, columnTop)
-            : containerTop + DockHostBounds.topInsetPx(
-                rest.statusOnDockPlank ? 0 : r.statusBandPx, dock.slabTopInsetPx, slack);
+        final float hostTop = containerTop + DockHostBounds.topInsetPx(
+            rest.statusOnDockPlank ? 0 : r.statusBandPx, dock.slabTopInsetPx, slack);
         final boolean unified = !r.bandsUnderKeyboard
             && ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(pass.toolbarShown, up,
                 floating, rest.keyboardGlassShared, liftsRows);
-        final float hostBottomOfStack = unified || insets.dockFootPx > 0 ? containerBottom
+        final float hostBottom = unified || insets.dockFootPx > 0 ? containerBottom
             : columnTop;
-        // The extra-keys card is the keys band only, in both keyboard states (ADR 0032): the
-        // flush padding the lone Terminal wears around its keys stays air, so the card never
-        // re-sizes when the keyboard comes or goes.
-        final float hostBottom = keysCard
-            ? Math.min(hostBottomOfStack, hostTop + bandPx(Element.EXTRA_KEYS, dock, pass))
-            : hostBottomOfStack;
         final boolean hostLaidOut = held != null ? held.mLaidOut[hostView.ordinal()] != null
             : containerLaidOut && pass.toolbarShown && hostBottom > hostTop;
         if (held != null)
@@ -1102,20 +1063,6 @@ public final class RestCards {
         }
     }
 
-    /**
-     * The extra-keys row's top: on the column's top, above the bands over the keyboard that stand
-     * nearer the edge (outermost first, as {@link EdgeStackPolicy#overKeyboard} lists them).
-     */
-    private static float keysRowTopPx(@NonNull PlaceLayout layout, @NonNull DockLayout dock,
-                                      @NonNull StackLayout.Input pass, float columnTop) {
-        float below = 0f;
-        for (Element e : EdgeStackPolicy.overKeyboard(layout)) {
-            if (e == Element.EXTRA_KEYS) break;
-            below += bandPx(e, dock, pass);
-        }
-        return columnTop - below - bandPx(Element.EXTRA_KEYS, dock, pass);
-    }
-
     /** {@code rest} with its keyboard down: the same side, the same measures, no other side. */
     @NonNull
     private static Rest keyboardDownOf(@NonNull Rest rest) {
@@ -1123,8 +1070,6 @@ public final class RestCards {
         StackLayout.Input in = new StackLayout.Input(up.dock);
         in.toolbarShown = up.toolbarShown;
         in.keyboardShown = false;
-        in.extraKeysRowEnabled = up.extraKeysRowEnabled;
-        in.toolbarHeightPx = up.toolbarHeightPx;
         in.keyboardHeightPx = 0;
         in.statusBandPx = up.statusBandPx;
         in.imeLiftPx = up.imeLiftPx;
@@ -1138,7 +1083,7 @@ public final class RestCards {
         in.flushAllowed = up.flushAllowed;
         in.flush = up.flush;
         Rest down = new Rest(in, rest.page, rest.screenWidthPx, rest.screenHeightPx, rest.density,
-            rest.measuredExtraKeysRowPx, rest.measuredKeyboardPx, rest.statusThicknessDockedPx,
+            rest.measuredKeyboardPx, rest.statusThicknessDockedPx,
             rest.statusThicknessFloatingPx);
         down.keyboardGlassShared = rest.keyboardGlassShared;
         down.statusOnDockPlank = rest.statusOnDockPlank;
@@ -1436,10 +1381,9 @@ public final class RestCards {
         float apps = bandPx(Element.APPS, dock, pass);
         float az = PlaceChromePolicy.azRowOnDock(layout) ? bandPx(Element.AZ, dock, pass)
             : Math.max(0, rest.azEdgeThicknessPx);
-        float keys = bandPx(Element.EXTRA_KEYS, dock, pass);
         float keyboard = keyboardShown ? pass.keyboardHeightPx : 0f;
         ChromeShapeModel.Thickness thickness = ChromeShapeModel.Thickness.of(status, status,
-            apps, apps, az, az, keys, keys, keyboard);
+            apps, apps, az, az, keyboard);
         return ChromeShapeModel.shape(ChromeShapeModel.input(
                 layout.withKeyboardShown(keyboardShown), style, rest.screenWidthPx,
                 rest.screenHeightPx, thickness)
@@ -1457,8 +1401,6 @@ public final class RestCards {
                     + dock.indicatorBandHeightPx : 0;
             case AZ:
                 return dock.azRowHeightPx > 0 ? dock.azRowHeightPx : 0;
-            case EXTRA_KEYS:
-                return pass.extraKeysRowEnabled ? pass.toolbarHeightPx : 0;
             default:
                 return 0;
         }
@@ -1512,9 +1454,9 @@ public final class RestCards {
         PlaceLayout otherLayout = pass.dock.half(other).layout;
         if (!StackLanes.hasLanes(frontLayout, otherLayout, Side.of(frontHome))) return 0;
         int frontRows = StackLayout.restRowsPx(new StackLayout.RestInput(pass.dock, front)
-            .ownRows(rest.measuredExtraKeysRowPx));
+            .ownRows());
         int otherRows = StackLayout.restRowsPx(new StackLayout.RestInput(pass.dock, other)
-            .ownRows(rest.measuredExtraKeysRowPx));
+            .ownRows());
         return StackLanes.slackPx(frontRows, otherRows);
     }
 }

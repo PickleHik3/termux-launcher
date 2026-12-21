@@ -99,6 +99,15 @@ public final class SceneStill {
     public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
                                 @Nullable File channel2, @Nullable float[] photoHome, int widthPx,
                                 int heightPx, @Nullable ShaderLook look) {
+        return render(source, channel0, channel1, channel2, photoHome, widthPx, heightPx, look, ShaderKnobs.DEFAULT);
+    }
+
+    /** As above, with the shader's knobs (its own knobs at their declared defaults when unset). */
+    @WorkerThread
+    @Nullable
+    public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
+                                @Nullable File channel2, @Nullable float[] photoHome, int widthPx,
+                                int heightPx, @Nullable ShaderLook look, @NonNull ShaderKnobs knobs) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
         int[] size = fitSize(widthPx, heightPx);
         int width = size[0], height = size[1];
@@ -126,6 +135,7 @@ public final class SceneStill {
                 photo == null ? 0 : photo.height(), width, height);
             in.battery = 1f;
             if (look != null) look.applyTo(in);
+            in.applyKnobs(knobs, ShaderParams.parse(source));
             gl.renderScene(in, width, height, 0L);
             ByteBuffer pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder());
             gl.readScene(pixels);

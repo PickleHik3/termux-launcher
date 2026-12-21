@@ -160,7 +160,9 @@ public final class PageBarView extends ViewGroup implements PageSwitchHitArea {
     private float mRaisedLeft;
     private float mRaisedWidth = -1f;
     private float mRaisedRadius = -1f;
-    /** The raised glass the key's pop-up wears ({@link com.termux.app.chrome.ElevatedGlass}); null for its solid card. */
+    /** The raised rim's alpha against the over-glass rim's: more edge, where no Fancier Glass edge is drawn. */
+    private static final float RAISED_RIM_GAIN = 1.5f;
+    /** The raised glass the key's pop-up wears (the sheets' glass); null for its solid card. */
     @Nullable private PaneSurfaceStyle mRaisedLook;
     /**
      * The raised glass wants a blur frame that was still baking when it was dressed: the blur
@@ -178,6 +180,7 @@ public final class PageBarView extends ViewGroup implements PageSwitchHitArea {
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(mDensity);
         mGlass = new PaneGlassBackdropView(context);
+        mGlass.wearAs(com.termux.app.look.Wearer.SHEET);
         mGlass.setClipToOutline(true);
         mGlass.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline out) {
@@ -794,13 +797,13 @@ public final class PageBarView extends ViewGroup implements PageSwitchHitArea {
         mRect.set(left, top, left + layout.slabWidthPx() + mTouchedExtraPx, top + height);
         float radius = slabRadiusPx();
         if (mGlassShown && mKeyEntry) {
-            // The raised glass's rim, the over-glass rim made stronger (ElevatedGlass), only where
-            // the glass draws no Fancier Glass edge of its own: that edge is the cards' rim light.
+            // The raised glass's rim, the over-glass rim made stronger (RAISED_RIM_GAIN), only
+            // where the glass draws no Fancier Glass edge of its own: that edge is the cards' rim light.
             if (!mGlass.drawsEdge()) {
                 mStroke.setColor(com.termux.app.chrome.OnGlass.withAlpha(
                     com.termux.app.chrome.GlassTokens.HIGHLIGHT,
-                    com.termux.app.chrome.ElevatedGlass.rimAlpha(
-                        Color.alpha(com.termux.app.chrome.GlassTokens.RIM_OVER_GLASS_START))));
+                    Math.min(255, Math.round(RAISED_RIM_GAIN
+                        * Color.alpha(com.termux.app.chrome.GlassTokens.RIM_OVER_GLASS_START)))));
                 mRect.inset(0.5f * mDensity, 0.5f * mDensity);
                 canvas.drawRoundRect(mRect, radius, radius, mStroke);
             }

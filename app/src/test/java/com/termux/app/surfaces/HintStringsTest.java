@@ -33,7 +33,7 @@ public class HintStringsTest {
             HintStrings.of(mContext, HintText.selected(Bar.PAGE_BAR, false, null, null)));
         for (Scope scope : Scope.values()) {
             String text = HintStrings.of(mContext,
-                HintText.selected(Bar.EXTRA_KEYS, true, scope, scope));
+                HintText.selected(Bar.AZ_INDEX, true, scope, scope));
             assertTrue(text, text.endsWith("."));
             assertTrue(text, text.contains("Changes apply on "));
             assertFalse(text, text.contains("%"));

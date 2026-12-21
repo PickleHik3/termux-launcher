@@ -226,7 +226,7 @@ public final class HelpTopics {
             .steps(R.string.help_topic_organize_step1, R.string.help_topic_organize_step2)
             .related("dock", "az").terms("dock")
             .aliases(R.string.help_topic_organize_aliases)
-            .doc("Dock.md#pinned-apps"));
+            .doc("Dock.md#apps"));
         b.add(topic("widget", Group.APPS, R.string.help_topic_widget_title,
                 R.string.help_topic_widget_purpose, R.string.help_topic_widget_action)
             .steps(R.string.help_topic_widget_step1, R.string.help_topic_widget_step2,

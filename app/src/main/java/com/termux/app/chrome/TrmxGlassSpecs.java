@@ -16,21 +16,20 @@ public final class TrmxGlassSpecs {
 
     private TrmxGlassSpecs() { }
 
-    /** A sheet's, the bar's or the palette's spec at the Blur and Opacity it was asked for. */
+    /** A sheet's, the bar's or the palette's spec at the Blur, Opacity and grain it was asked for. */
     @NonNull
-    public static GlassStack.Spec surface(@NonNull ElementGlass global, float radiusPx,
-                                          @Nullable GlassRefraction.Look fancier, int blurDp,
-                                          int opacityPercent, int tintAmountPercent, boolean rim) {
-        return SheetGlass.trmxSpec(global, radiusPx, fancier, blurDp, opacityPercent, rim)
+    public static GlassStack.Spec surface(float radiusPx, @Nullable GlassRefraction.Look fancier,
+                                          int blurDp, int opacityPercent, int grainPercent,
+                                          int tintAmountPercent, boolean rim) {
+        return SheetGlass.trmxSpec(radiusPx, fancier, blurDp, opacityPercent, grainPercent, rim)
             .withTintStrength(tintAmountPercent);
     }
 
     /** {@link #surface} at everything {@code worn} says. */
     @NonNull
-    public static GlassStack.Spec surface(@NonNull ElementGlass global, float radiusPx,
-                                          @Nullable GlassRefraction.Look fancier,
+    public static GlassStack.Spec surface(float radiusPx, @Nullable GlassRefraction.Look fancier,
                                           @NonNull TrmxGlass.Worn worn) {
-        return surface(global, radiusPx, fancier, worn.blurDp, worn.opacityPercent,
+        return surface(radiusPx, fancier, worn.blurDp, worn.opacityPercent, worn.grainPercent,
             worn.tintAmountPercent, worn.rim);
     }
 

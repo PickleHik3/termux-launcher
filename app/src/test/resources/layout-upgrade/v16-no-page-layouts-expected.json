@@ -15,9 +15,7 @@
       "keyboard_open": true
     },
     "portrait": {
-      "apps_row": "hidden",
-      "extra_keys": "bottom",
-      "dress.extra_keys": true
+      "apps_row": "hidden"
     }
   },
   "terminal_minimal": {
@@ -25,7 +23,6 @@
       "keyboard_open": true
     },
     "portrait": {
-      "extra_keys": "hidden",
       "apps_row": "hidden"
     }
   },
@@ -34,13 +31,16 @@
       "search_field": false
     },
     "portrait": {
-      "apps_row": "hidden",
-      "dress.extra_keys": false
+      "apps_row": "hidden"
     }
   },
   "absent": [
     "display.wide.keyboard_open",
     "home.wide.keyboard_open",
-    "terminal_minimal.portrait.dress.extra_keys"
+    "terminal.portrait.extra_keys",
+    "terminal.portrait.dress.extra_keys",
+    "terminal_minimal.portrait.extra_keys",
+    "terminal_minimal.portrait.dress.extra_keys",
+    "display.portrait.dress.extra_keys"
   ]
 }

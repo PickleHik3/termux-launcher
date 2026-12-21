@@ -85,16 +85,22 @@ public class RestCardsCrossingTest {
         "(b) CONTAINER TOP FLOATING GLASS_TRAY HOME->TERMINAL",
         // the Terminal's stack and Home's differ in height, so the container's top moves. Fixtures: floating keyboard, pong. e.g. pong (GLASS_TRAY) up=false/false [0.0,1468.0 - 1080.0,2396.0] -> [0.0,1479.0 - 1080.0,2396.0]
         "(b) CONTAINER TOP FLOATING GLASS_TRAY TERMINAL->HOME",
-        // The shape model parts a split keyboard into two halves 0.4 of the width each, so the extra-keys row's bottom over the parting is a rim, while the keyboard's one host across both halves joins it. Fixtures: split keyboard. e.g. split keyboard (GLASS_TRAY) up=true [0.0,1493.0 - 1080.0,1591.0] RIM | [0.0,1591.0 - 1080.0,2261.0] JOIN
-        "(c) DOCK/KEYBOARD EDGES DOCKED GLASS_TRAY TERMINAL",
+        // The Terminal's A-Z column on the left edge ends on the docked keyboard's top, which with
+        // no row over the keyboard is a gutter to the terminal; the column's foot is a join. Only
+        // the Terminal's: the control bar puts its bars away, so no screen draws this today.
+        // Fixtures: a-z on the left edge. e.g. a-z on the left edge (GLASS_TRAY) up=true [0.0,239.0 - 92.0,1560.0] JOIN | [0.0,1560.0 - 1080.0,2230.0] GUTTER
+        "(c) AZ/KEYBOARD EDGES DOCKED GLASS_TRAY TERMINAL",
         // The floating-form keyboard parked at the bottom of its room lies over the bands under the keyboard: an overlay card, not a row, whose rim meets their sheet's join. Fixtures: floating keyboard. e.g. floating keyboard (GLASS_TRAY) up=true [54.0,1742.0 - 1026.0,2412.0] RIM | [0.0,2261.0 - 1080.0,2412.0] JOIN
         "(c) KEYBOARD/UNDER EDGES DOCKED GLASS_TRAY TERMINAL",
-        // The rows view with the A-Z row on both sides' docks lays Home's apps and A-Z rows (219, its apps band the page ticks taller) under the Terminal's extra keys in their lane: 317, taller than either side's own rows (Home 219, the Terminal 291). Fixtures: a-z on the dock. e.g. a-z on the dock (GLASS_TRAY) front HOME band 317 home 219 terminal 291
-        "(rows) BAND GLASS_TRAY front HOME",
         // Where the Terminal's keyboard is up on the Terminal's host (the unified Docked glass) the host wears the foot with the container undrawn, while Home's keyboard-down host wears it with the container drawn the keyboard's height lower: one foot view would be laid out at two rects (tl16 1667..1730 vs 2337..2400) and a crossing between them moves the container under it, so each host keeps its own foot there (#307). Fixtures: tl16 with a foot, Terminal keyboard up.
         "(g) FOOT OWNERS HOST/TERMINAL_HOST DOCKED GLASS_TRAY HOME->TERMINAL",
         // As above. Fixtures: tl16 with a foot, Terminal keyboard up.
-        "(g) FOOT OWNERS TERMINAL_HOST/HOST DOCKED GLASS_TRAY TERMINAL->HOME"));
+        "(g) FOOT OWNERS TERMINAL_HOST/HOST DOCKED GLASS_TRAY TERMINAL->HOME",
+        // The Terminal with its pinned apps under the keyboard and a foot, keyboard down: the host
+        // is laid out for the foot with an empty dock card over it, overlapping the apps' card.
+        // Only the Terminal's: the control bar puts its bars away, so no screen draws this today.
+        // Fixtures: pong and floating keyboard with a foot. e.g. pong with a foot (GLASS_TRAY) up=false [0.0,2152.0 - 1080.0,2334.0] SCREEN | [0.0,2168.0 - 1080.0,2349.0] JOIN
+        "(c) UNDER/DOCK EDGES DOCKED GLASS_TRAY TERMINAL"));
 
     private static final PageRef[][] PAIRS = {
         {PageRef.HOME, PageRef.TERMINAL},
@@ -120,14 +126,13 @@ public class RestCardsCrossingTest {
     }
 
     /**
-     * The dock's glass drawn on screen: the host's, or the Terminal's card while it stands apart
-     * (the extra-keys card under Floating, the Terminal's own host under Docked).
+     * The dock's glass drawn on screen: the host's, or the Terminal's own host while it stands
+     * apart.
      */
     @Nullable
     private static Card hostCard(RestCards cards) {
         for (Card card : cards.cards())
-            if (card.view == StackView.HOST || card.view == StackView.KEYS_CARD
-                || card.view == StackView.TERMINAL_HOST) return card;
+            if (card.view == StackView.HOST || card.view == StackView.TERMINAL_HOST) return card;
         return null;
     }
 
@@ -278,13 +283,7 @@ public class RestCardsCrossingTest {
                 String where = f.name + " up=" + fromUp + "/" + toUp + " " + was + " -> " + now;
                 if (was.left != now.left || was.right != now.right)
                     found.add("(b) " + view + " SIDES" + tail, where);
-                if (view == StackView.KEYS_CARD) {
-                    // The keys card rides the Terminal's lane: the flush rule lifts the lane
-                    // (and the card with it) by the padding while the keyboard is down, a
-                    // translation a crossing does. What it may never do is change size (ADR 0032).
-                    if (was.height() != now.height())
-                        found.add("(b) " + view + " BOTTOM" + tail, where);
-                } else if (was.bottom != now.bottom)
+                if (was.bottom != now.bottom)
                     found.add("(b) " + view + " BOTTOM" + tail, where);
                 else if (was.top != now.top) found.add("(b) " + view + " TOP" + tail, where);
             }

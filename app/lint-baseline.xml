@@ -155,22 +155,6 @@
     </issue>
 
     <issue
-        id="CutPasteId"
-        message="The id `R.id.place_extra_keys_host` has already been looked up in this method; possible cut &amp; paste error?"
-        errorLine1="        View host = findViewById(R.id.place_extra_keys_host);"
-        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/TermuxActivity.java"
-            line="13570"
-            column="21"/>
-        <location
-            file="src/main/java/com/termux/app/TermuxActivity.java"
-            line="13563"
-            column="26"
-            message="First usage here"/>
-    </issue>
-
-    <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `toLowerCase(Locale)` instead. For strings meant to be internal use `Locale.ROOT`, otherwise `Locale.getDefault()`."
         errorLine1="        String needle = termFilter == null ? &quot;&quot; : termFilter.trim().toLowerCase();"
@@ -4006,17 +3990,6 @@
     </issue>
 
     <issue
-        id="InefficientWeight"
-        message="Use a `layout_width` of `0dp` instead of `match_parent` for better performance"
-        errorLine1="    android:layout_width=&quot;match_parent&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/view_terminal_toolbar_text_input.xml"
-            line="23"
-            column="5"/>
-    </issue>
-
-    <issue
         id="NestedWeights"
         message="Nested weights are bad for performance"
         errorLine1="                android:layout_weight=&quot;1&quot;"
@@ -4685,17 +4658,6 @@
             file="src/main/res/layout/preference_tai_model.xml"
             line="10"
             column="6"/>
-    </issue>
-
-    <issue
-        id="RedundantNamespace"
-        message="This namespace declaration is redundant"
-        errorLine1="&lt;com.google.android.material.textfield.TextInputEditText xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/view_terminal_toolbar_text_input.xml"
-            line="20"
-            column="58"/>
     </issue>
 
     <issue
@@ -5585,27 +5547,7 @@
             column="24"/>
     </issue>
 
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            previewName.setText(glyph.name + &quot; · U+&quot; + glyph.hex());"
-        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/io/ExtraKeyGlyphPicker.java"
-            line="328"
-            column="33"/>
-    </issue>
 
-    <issue
-        id="SetTextI18n"
-        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
-        errorLine1="            previewName.setText(opening.name + &quot; · U+&quot; + opening.hex());"
-        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/io/ExtraKeyGlyphPicker.java"
-            line="337"
-            column="33"/>
-    </issue>
 
     <issue
         id="SetTextI18n"
@@ -5759,17 +5701,6 @@
             file="src/main/java/com/termux/app/launcher/widget/WidgetPickerSheetView.java"
             line="211"
             column="23"/>
-    </issue>
-
-    <issue
-        id="HardcodedText"
-        message="Hardcoded string &quot;\u276e&quot;, should use `@string` resource"
-        errorLine1="        android:text=&quot;\u276e&quot;"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/view_terminal_toolbar_text_input.xml"
-            line="14"
-            column="9"/>
     </issue>
 
 </issues>

@@ -10,11 +10,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The making screen's taps before Apply: the list as it stands, the tap running (at most one) and
+ * Choose front's taps before Done: the list as it stands, the tap running (at most one) and
  * the one waiting (at most one; a newer tap replaces it, so taps never pile up). Undo drops the
  * last tap and reset drops them all; both change only the list. Ids only grow, past every id the
- * saved taps used, so a new tap never writes over an object the saved front still names. Pure; the
- * screen runs what it answers.
+ * saved taps used, so a new tap never writes over an object the saved front still names. Pure; Depth
+ * effects runs what it answers.
  */
 public final class LayeredTapDraft {
 

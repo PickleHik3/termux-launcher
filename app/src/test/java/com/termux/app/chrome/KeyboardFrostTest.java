@@ -14,7 +14,6 @@ import com.termux.app.glass.GlassKind;
 import com.termux.app.glass.GlassService;
 import com.termux.app.window.FramePipeline;
 import com.termux.app.window.FrameStep;
-import com.termux.app.window.WindowLayer;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -73,11 +72,21 @@ public class KeyboardFrostTest {
     @Test
     public void theCompositorIsGrantedWhereAndroidBlursWindowsAndFrostsAtTheLooksRadius() {
         assertEquals(GlassKind.COMPOSITOR, frost.show(host, null, 12, 2f, 30f));
-        assertEquals(WindowLayer.GROUND, glass.entry(KeyboardFrost.ELEMENT).layer);
         // 12 dp at 2x density.
         assertTrue(layer.calls.contains("show 24"));
         // The grant came before the registration: no frame had to pass for the layer to go up.
         assertEquals(0, glass.policyEvents());
+    }
+
+    @Test
+    public void aNewBedTakesTheFrostAndTheOldOneLetsItsPlaceGo() {
+        frost.show(host, null, 12, 2f, 30f);
+        View floating = new View(RuntimeEnvironment.getApplication());
+        assertEquals("a second bed is frosted, not refused as a twin",
+            GlassKind.COMPOSITOR, frost.show(floating, null, 12, 2f, 30f));
+        assertEquals(1, glass.size());
+        frost.release();
+        assertEquals(0, glass.size());
     }
 
     @Test
@@ -117,7 +126,6 @@ public class KeyboardFrostTest {
         layer.blurEnabled = true;
         frost.show(host, null, 12, 2f, 30f);
         assertEquals(GlassKind.WALLPAPER, frost.granted());
-        assertEquals(GlassKind.WALLPAPER, glass.granted(KeyboardFrost.ELEMENT));
         assertEquals("show 0", layer.calls.get(layer.calls.size() - 1));
     }
 

@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -34,17 +35,18 @@ import com.termux.R;
 import com.termux.ai.LayeredStore;
 import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ManagedWallpaper;
-import com.termux.app.chrome.scene.LiveWallpaperChoice;
 import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderExamples;
 import com.termux.app.chrome.scene.ShaderLayeredLink;
+import com.termux.app.chrome.scene.ScenePackage;
 import com.termux.app.chrome.scene.ScenePreview;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.VideoImport;
 import com.termux.app.chrome.scene.VideoStaging;
 import com.termux.app.chrome.scene.VideoVariants;
+import com.termux.app.chrome.scene.ShaderLook;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -52,6 +54,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -91,10 +94,16 @@ public final class WallpaperLiveHost {
     /** An imported shader file longer than this is not read (a shader is a few KB). */
     private static final long MAX_IMPORT_BYTES = 1L << 20;
     private static final String[] SHADER_MIME_TYPES = {
-        "text/*", "application/octet-stream", "application/x-glsl", "text/x-glsl"
+        "text/*", "application/octet-stream", "application/zip", "application/x-glsl", "text/x-glsl"
     };
     /** What Choose video or GIF offers: any video, and GIFs (an import converts them). */
     private static final String[] VIDEO_TYPES = {"video/*", "image/gif"};
+
+    private static final ExecutorService DOWNLOAD = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "SceneDownload");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "WallpaperLiveHost");
@@ -196,6 +205,8 @@ public final class WallpaperLiveHost {
     private int mPrepToken;
 
     private final Context mContext;
+    @Nullable private Runnable mImeRequested;
+    @Nullable private Runnable mImeReleased;
     private final WallpaperPickerPage mPicker;
     private final Listener mListener;
     private final boolean mSupported;
@@ -234,6 +245,7 @@ public final class WallpaperLiveHost {
     @Nullable private ActivityResultLauncher<String[]> mImportLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mTextureLauncher;
     @Nullable private ActivityResultLauncher<String[]> mVideoLauncher;
+    @Nullable private ActivityResultLauncher<Intent> mSceneLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mDepthLauncher;
     /** The framing step for a picked video: the activity's ({@link VideoFramingDoor}). */
     @Nullable private VideoFramingDoor mVideoFramingDoor;
@@ -258,7 +270,7 @@ public final class WallpaperLiveHost {
         mPicker = picker;
         mListener = listener;
         // Moving wallpapers play only with Live blur, which Android 13 brings (SceneController#plays).
-        mSupported = LiveWallpaperChoice.isSupported()
+        mSupported = com.termux.app.chrome.scene.SceneController.isSupported()
             && com.termux.app.chrome.LiveBlurPolicy.offered(android.os.Build.VERSION.SDK_INT);
         mHomeApp = !picker.launcherOnly();
         mPhotoRoot = picker.root();
@@ -284,6 +296,10 @@ public final class WallpaperLiveHost {
                     pickExample(slug);
                 }
 
+                @Override public void onGetScene(@NonNull SceneGallery.Entry entry) {
+                    getScene(entry);
+                }
+
                 @Override public void onOpen(@NonNull String id) {
                     openShader(id, false);
                 }
@@ -307,6 +323,16 @@ public final class WallpaperLiveHost {
             mEditor = new ShaderEditorPage(context, mHomeApp, new ShaderEditorPage.Actions() {
                 @Override public void onApply(@NonNull ShaderEditorPage.Draft draft) {
                     applyShader(draft, null);
+                }
+
+                @Override public void onSystemImeRequested() {
+                    Runnable r = mImeRequested;
+                    if (r != null) r.run();
+                }
+
+                @Override public void onSystemImeReleased() {
+                    Runnable r = mImeReleased;
+                    if (r != null) r.run();
                 }
 
                 @Override public void onBackToPhoto() {
@@ -354,6 +380,10 @@ public final class WallpaperLiveHost {
 
                 @Override public void onDelete(@NonNull String id) {
                     deleteShader(id);
+                }
+
+                @Override public void onShare(@NonNull ShaderEditorPage.Draft draft) {
+                    shareShader(draft);
                 }
 
                 @Override public void onSendToAi(@NonNull ShaderEditorPage.Draft draft) {
@@ -716,12 +746,14 @@ public final class WallpaperLiveHost {
         if (mTextureLauncher != null) mTextureLauncher.unregister();
         if (mDepthLauncher != null) mDepthLauncher.unregister();
         if (mVideoLauncher != null) mVideoLauncher.unregister();
+        if (mSceneLauncher != null) mSceneLauncher.unregister();
         if (mPhotoFramingLauncher != null) mPhotoFramingLauncher.unregister();
         mPhotoFramingLauncher = null;
         mImportLauncher = null;
         mTextureLauncher = null;
         mDepthLauncher = null;
         mVideoLauncher = null;
+        mSceneLauncher = null;
         if (mList != null) mLive.setVisibility(View.GONE);
     }
 
@@ -1269,7 +1301,7 @@ public final class WallpaperLiveHost {
         // Only a shader never saved: a saved one's settings change on Apply alone.
         if (!draft.isNew || mEditorSaved) return;
         final ShaderStore.Meta meta = new ShaderStore.Meta(draft.name, draft.quality, draft.rateHz, draft.texture,
-            draft.depth);
+            draft.depth, draft.keepMoving, draft.knobs);
         IO.execute(() -> {
             try {
                 ShaderStore.writeMeta(app, draft.id, meta);
@@ -1373,17 +1405,58 @@ public final class WallpaperLiveHost {
             return;
         }
         applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality, meta.rateHz, meta.texture,
-            meta.texture, meta.depth, meta.depth, false, false), id);
+            meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving, meta.knobs), id);
     }
 
-    /** A tap on an example's tile: applies a copy of it, as Apply does from its editor. */
+    /**
+     * A tap on an example's tile: applies a copy of it, as Apply does from its editor. A scene
+     * drawn over the user's photo takes a copy of the Home photo; with none to take, its editor
+     * opens so the Photo row can pick one.
+     */
     private void pickExample(@NonNull String slug) {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;
-        ShaderStore.Meta meta = example.meta();
-        applyShader(new ShaderEditorPage.Draft(ShaderStore.newId(), meta.name, example.source, meta.quality,
-            meta.rateHz, null, null, null, null, true, true), slug);
+        final ShaderStore.Meta meta = example.meta();
+        final String id = ShaderStore.newId();
+        final String source = example.source;
+        if (!example.overPhoto()) {
+            applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality,
+                meta.rateHz, null, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+            return;
+        }
+        final Context app = mContext.getApplicationContext();
+        setBusy(true);
+        IO.execute(() -> {
+            String photoName = null;
+            java.io.File home = WallpaperSlots.homePhoto(app);
+            if (home != null && home.isFile()) {
+                try {
+                    photoName = ShaderStore.importTexture(app, id, Uri.fromFile(home), "home-" + home.getName(),
+                        null, null);
+                    // The part of the photo Home shows, not its centre.
+                    com.termux.app.chrome.FramedPicture.carryFraming(home,
+                        new java.io.File(ShaderStore.shaderDir(app, id), photoName));
+                } catch (IOException | RuntimeException e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Copying the Home photo failed", e);
+                }
+            }
+            final String photo = photoName;
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null) {
+                    // Gone before it was applied: the copy of the photo goes too.
+                    if (photo != null) IO.execute(() -> ShaderStore.delete(app, id));
+                    return;
+                }
+                setBusy(false);
+                if (photo == null) {
+                    openExample(slug);
+                    return;
+                }
+                applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality,
+                    meta.rateHz, photo, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+            });
+        });
     }
 
     /**
@@ -1397,6 +1470,8 @@ public final class WallpaperLiveHost {
         IO.execute(() -> {
             List<ShaderErrors.Error> errors = ShaderCheck.run(draft.source);
             if (ShaderEditorLogic.applyDecision(errors) == ShaderEditorLogic.Decision.STAY) {
+                // A picked example's folder holds only the photo copied for it: nothing keeps it.
+                if (draft.isExample && listKey != null && draft.texture != null) ShaderStore.delete(app, draft.id);
                 mRoot.post(() -> {
                     if (mReleased || mEditor == null) return;
                     setBusy(false);
@@ -1441,7 +1516,7 @@ public final class WallpaperLiveHost {
         try {
             ShaderStore.writeSource(app, d.id, d.source);
             ShaderStore.writeMeta(app, d.id, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
-                d.depth));
+                d.depth, d.keepMoving, d.knobs));
             if (d.savedTexture != null && !d.savedTexture.equals(d.texture)) {
                 ShaderStore.removeTexture(app, d.id, d.savedTexture);
             }
@@ -1503,6 +1578,12 @@ public final class WallpaperLiveHost {
     /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
     public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
         mSteps = recorder;
+    }
+
+    /** The activity's system-keyboard hooks, for a field in one of the editor's dialogs. */
+    public void setImeHooks(@Nullable Runnable requested, @Nullable Runnable released) {
+        mImeRequested = requested;
+        mImeReleased = released;
     }
 
     /**
@@ -1678,6 +1759,46 @@ public final class WallpaperLiveHost {
         });
     }
 
+    /** Writes the shader as the editor shows it as a file, and opens the share sheet with it. */
+    private void shareShader(@NonNull ShaderEditorPage.Draft d) {
+        if (mReleased) return;
+        final Context app = mContext.getApplicationContext();
+        final ShaderLook look = ShaderLook.resolve(mContext);
+        setBusy(true);
+        IO.execute(() -> {
+            File file = SceneExport.write(app, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
+                d.depth, d.keepMoving, d.knobs), d.source, look);
+            Uri uri = null;
+            if (file != null) {
+                try {
+                    uri = androidx.core.content.FileProvider.getUriForFile(app,
+                        com.termux.app.ShareFileProvider.AUTHORITY, file);
+                } catch (IllegalArgumentException e) {
+                    uri = null;
+                }
+            }
+            final Uri shared = uri;
+            mRoot.post(() -> {
+                if (mReleased) return;
+                setBusy(false);
+                if (shared == null) {
+                    toast(R.string.shader_share_failed);
+                    return;
+                }
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_STREAM, shared)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    mContext.startActivity(Intent.createChooser(send,
+                        mContext.getString(R.string.shader_share_chooser)));
+                } catch (RuntimeException e) {
+                    toast(R.string.shader_share_failed);
+                }
+            });
+        });
+    }
+
     private void deleteShader(@NonNull String id) {
         if (mReleased) return;
         final Context app = mContext.getApplicationContext();
@@ -1757,7 +1878,7 @@ public final class WallpaperLiveHost {
     /**
      * A Layered photo was chosen as the shader's photo: its photo and depth map are copied in as a
      * gallery pick copies them, and a link to it is written so the shader also gets its subject
-     * mask and the wallpaper clock behind it ({@link ShaderLayeredLink}). No model runs.
+     * mask and the widget behind it ({@link ShaderLayeredLink}). No model runs.
      */
     private void importLayered(@NonNull String id, @NonNull String layeredId) {
         if (mReleased || mEditor == null) return;
@@ -1818,6 +1939,8 @@ public final class WallpaperLiveHost {
             new ActivityResultContracts.PickVisualMedia(), this::onDepthPicked);
         mVideoLauncher = activity.getActivityResultRegistry().register(prefix + "video",
             new ActivityResultContracts.OpenDocument(), this::onVideoPicked);
+        mSceneLauncher = activity.getActivityResultRegistry().register(prefix + "scene",
+            new ActivityResultContracts.StartActivityForResult(), this::onSceneAdded);
         mPhotoFramingLauncher = activity.getActivityResultRegistry().register(prefix + "photo_framing",
             new WallpaperFramingActivity.Contract(), this::onPhotoFramed);
     }
@@ -1837,13 +1960,88 @@ public final class WallpaperLiveHost {
         if (uri == null || mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         IO.execute(() -> {
-            String text = readText(app, uri);
+            // A shader wallpaper package (a zip) opens its import preview instead.
+            final boolean scene = isZip(app, uri);
+            String text = scene ? null : readText(app, uri);
             mRoot.post(() -> {
                 if (mReleased || mEditor == null) return;
-                if (text == null) toast(R.string.shader_import_failed);
+                if (scene) openScene(uri);
+                else if (text == null) toast(R.string.shader_import_failed);
                 else mEditor.setSource(text);
             });
         });
+    }
+
+    /** A shader wallpaper package from Import: its card, answering with the shader it added. */
+    private void openScene(@NonNull Uri uri) {
+        openScene(uri, null);
+    }
+
+    /** As above; a gallery download carries the sha256 its index gave, which the card checks. */
+    private void openScene(@NonNull Uri uri, @Nullable String sha256) {
+        ActivityResultLauncher<Intent> launcher = mSceneLauncher;
+        if (launcher == null) {
+            toast(R.string.shader_import_unavailable);
+            return;
+        }
+        mAwaitingResult = true;
+        Intent intent = SceneImportActivity.pickIntent(mContext, uri);
+        if (sha256 != null) intent.putExtra(SceneImportActivity.EXTRA_SHA256, sha256);
+        launcher.launch(intent);
+    }
+
+    /** A gallery tile: downloads its package into the cache, then opens its card. */
+    private void getScene(@NonNull SceneGallery.Entry entry) {
+        if (mReleased) return;
+        final Context app = mContext.getApplicationContext();
+        setBusy(true);
+        // Its own thread: a slow download holds none of the sheet's other reads and writes.
+        DOWNLOAD.execute(() -> {
+            File file = null;
+            try {
+                byte[] bytes = SceneGallery.fetch(entry.pkg, SceneImportActivity.MAX_PACKAGE_BYTES);
+                File dir = new File(app.getCacheDir(), "gallery");
+                if (bytes != null && (dir.isDirectory() || dir.mkdirs())) {
+                    file = new File(dir, entry.slug + ScenePackage.EXTENSION);
+                    try (FileOutputStream out = new FileOutputStream(file, false)) {
+                        out.write(bytes);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Downloading a gallery scene failed", e);
+                file = null;
+            }
+            final File got = file;
+            mRoot.post(() -> {
+                if (mReleased) return;
+                setBusy(false);
+                if (got == null) toast(R.string.shader_gallery_get_failed);
+                else openScene(Uri.fromFile(got), entry.sha256);
+            });
+        });
+    }
+
+    /** The card added a shader: it is tried as its tile's tap would, or opened to pick its photo. */
+    private void onSceneAdded(@Nullable androidx.activity.result.ActivityResult result) {
+        mAwaitingResult = false;
+        if (mReleased || result == null || result.getData() == null) return;
+        String id = result.getData().getStringExtra(SceneImportActivity.RESULT_ID);
+        if (id == null) return;
+        if (result.getData().getBooleanExtra(SceneImportActivity.RESULT_NEEDS_PHOTO, false)) openShader(id, false);
+        else pickShader(id);
+    }
+
+    private static boolean isZip(@NonNull Context app, @NonNull Uri uri) {
+        try (InputStream in = app.getContentResolver().openInputStream(uri)) {
+            if (in == null) return false;
+            byte[] head = new byte[4];
+            int got = 0;
+            int n;
+            while (got < 4 && (n = in.read(head, got, 4 - got)) > 0) got += n;
+            return got == 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     @Nullable

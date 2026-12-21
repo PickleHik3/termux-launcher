@@ -675,6 +675,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mStack.workspaceCount();
     }
 
+    /** Workspace {@code number}'s panes; empty for one that does not exist. */
+    @NonNull
+    public List<TilingPane> workspacePanes(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        return workspace == null ? Collections.emptyList() : workspace.panes();
+    }
+
     /** The Display place's number (its level), 0 for none ({@link TilingStack#displayPlaceNumber}). */
     public int displayPlaceNumber() {
         return mStack.displayPlaceNumber();
@@ -3956,17 +3963,32 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     private void placeChanged() {
-        Place front = mStack.current();
-        if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
-        noteFocusForPictures();
-        // Home sets the trackpad aside; a Workspace in front resumes it.
-        applyTrackpadMode();
-        CommitListener commits = mCommitListener;
-        if (commits != null) commits.frontCommitted(mStack.current());
-        mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
-        mView.moveTo(currentLevel(), true);
-        render();
-        scheduleSave();
+        android.os.Trace.beginSection("Place.changed");
+        try {
+            Place front = mStack.current();
+            if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
+            android.os.Trace.beginSection("Place.pictures");
+            noteFocusForPictures();
+            android.os.Trace.endSection();
+            // Home sets the trackpad aside; a Workspace in front resumes it.
+            android.os.Trace.beginSection("Place.trackpad");
+            applyTrackpadMode();
+            android.os.Trace.endSection();
+            CommitListener commits = mCommitListener;
+            android.os.Trace.beginSection("Place.commit");
+            if (commits != null) commits.frontCommitted(mStack.current());
+            android.os.Trace.endSection();
+            android.os.Trace.beginSection("Place.moveTo");
+            mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+            mView.moveTo(currentLevel(), true);
+            android.os.Trace.endSection();
+            android.os.Trace.beginSection("Place.render");
+            render();
+            android.os.Trace.endSection();
+            scheduleSave();
+        } finally {
+            android.os.Trace.endSection();
+        }
     }
 
     // ---- pane pictures (Trmx spec B) ----------------------------------------------------------
@@ -3980,10 +4002,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void noteFocusForPictures() {
         long now = frontFocusedPaneId();
         if (mPictureLast != TilingStack.NO_PANE && mPictureLast != now) {
-            // Leaving its place, the pane is taken at once, before it is parked; moving focus
-            // within a place leaves it on screen, so it waits for a rest.
-            if (mPictureLastPlace != pictureOrdinal(mStack.current())) {
-                mPictures.leaving(mPictureLast, mPictureLastPlace);
+            // Taken at the next rest, off the frame that moved focus: a tile still laid out stays
+            // until then, and the render that parks one first takes it before (beforeParking). A
+            // Float leaving its place is taken at once, before it is parked.
+            TilingPane left = mStack.pane(mPictureLast);
+            if (left != null && left.isFloat() && mPictureLastPlace != pictureOrdinal(mStack.current())) {
+                mPictures.takeNow(mPictureLast, mPictureLastPlace);
             } else {
                 mPictures.left(mPictureLast, mPictureLastPlace);
             }
@@ -4104,6 +4128,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
         mAwayNow.clear();
         Set<Integer> heldLevels = mResidency.holdLevels(mHasHome ? 0 : 1, count);
+        if (mView.isMoving() && !mPanning) {
+            // A step's slide shows only the places it runs between: one it makes a neighbour gets
+            // its views when the slide settles (onMoveSettled renders), not in the step's frame.
+            Set<Integer> before = mHeldLevels;
+            heldLevels = new HashSet<>(heldLevels);
+            heldLevels.removeIf(level -> level != current && !before.contains(level));
+        }
         mHeldLevels = heldLevels;
         Set<Integer> liveLevels = new HashSet<>();
         Map<Long, TilingDesktopView.PaneFrame> liveFrames = new HashMap<>();
@@ -4117,6 +4148,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingDesktopView.BareLine bareLine = bareLine();
         long frontLined = TilingStack.NO_PANE;
         long frontWindow = TilingStack.NO_PANE;
+        android.os.Trace.beginSection("Render.pages");
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
@@ -4249,20 +4281,36 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 }
             }
         }
+        android.os.Trace.endSection();
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
+        android.os.Trace.beginSection("Render.titleLine");
         tellTitleLine(current, frontLined);
+        android.os.Trace.endSection();
         mBareFront = frontLined;
         mBareFrontPage = current;
         mWindowFront = frontWindow;
         tellTitleLineShare();
+        android.os.Trace.beginSection("Render.bareGround");
         tellBareGround();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.splitSlides");
         mView.startSplitSlides();
+        android.os.Trace.endSection();
         mWindows.clear();
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
         mWindows.putAll(states);
+        // A tile this render does not hold loses its views now (its page or its slot goes).
+        Set<Long> heldTiles = new HashSet<>();
+        for (Set<Long> ids : liveOn.values()) heldTiles.addAll(ids);
+        mPictures.beforeParking(id -> {
+            TilingPane pane = mStack.pane(id);
+            return pane != null && !pane.isFloat() && !heldTiles.contains(id);
+        });
+        android.os.Trace.beginSection("Render.keepPages");
         mView.keepPages(liveLevels);
+        android.os.Trace.endSection();
         // A frame is the one on the pane's own page: a Workspace moved to another number leaves
         // its old frame on the page it came from until that page has rendered too.
         for (Map.Entry<Integer, Set<Long>> entry : liveOn.entrySet()) {
@@ -4274,17 +4322,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         mNavRenderedCentre = liveCentre;
         mNavRenderedScroll = mView.panScroll(liveCentre);
+        android.os.Trace.beginSection("Render.floats");
         renderFloats(liveLevels, liveFrames);
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.residency");
         applyResidency();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.screenedAway");
         tellScreenedAway();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.bindPanes");
         bindPanes(liveFrames);
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.insets");
         for (TilingDesktopView.PaneFrame frame : liveFrames.values()) frame.syncTerminalInset();
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.sizeSoon");
         sizeShownTerminalsSoon(liveFrames.keySet());
+        android.os.Trace.endSection();
+        android.os.Trace.beginSection("Render.focus");
         applyFocus();
+        android.os.Trace.endSection();
         MarkSource markSource = mMarkSource;
+        android.os.Trace.beginSection("Render.marks");
         if (markSource != null) markSource.marksMayHaveChanged();
+        android.os.Trace.endSection();
         FrontListener listener = mFrontListener;
+        android.os.Trace.beginSection("Render.frontChanged");
         if (listener != null) listener.onFrontChanged();
+        android.os.Trace.endSection();
     }
 
     /** The live shell panes the next {@link #mSizeShownTerminals} pass looks at. */
@@ -5408,6 +5474,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * corners: a bare pane's own bar stands right under it. Laid out again only on a change.
      */
     public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom) {
+        // Home's own top row stands elsewhere and hides the line: the Workspaces keep the band their
+        // row gives, so a crossing to Home resizes no shell (the row never resizes the shell).
+        if (!atBottom && mTitleLineBand != null && mStack.current().isHome()) return;
         android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
         float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
         if (java.util.Objects.equals(band, held) && cornerPx == corner) return;

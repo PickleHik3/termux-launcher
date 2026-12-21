@@ -1,9 +1,9 @@
-# Termux Launcher OSC 133 and OSC 7 shell integration for zsh.
+# Trmx Launcher OSC 133 and OSC 7 shell integration for zsh.
 #
 # Enable it by adding this line to ~/.zshrc:
 #   source ~/.termux/shell-integration/termux-launcher.zsh
 #
-# This file is managed by Termux Launcher and may be replaced on app updates.
+# This file is managed by Trmx Launcher and may be replaced on app updates.
 
 [[ -o interactive ]] || return 0
 [[ ${TERMUX_LAUNCHER_ZSH_INTEGRATION_LOADED-} == 1 ]] && return 0

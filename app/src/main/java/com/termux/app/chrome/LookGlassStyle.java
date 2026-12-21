@@ -40,15 +40,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         int glassBaseColor();
         /** Fancier Glass as it stands, or null for the plain frost. */
         @Nullable GlassRefraction.Look refraction();
-        /**
-         * The page whose widgets are being dressed, so its own Widgets and page cells apply
-         * (ADR 0017); everywhere by default.
-         */
-        default int pageId() { return TermuxAppSharedPreferences.PAGE_WALL; }
         @Nullable WallpaperParallax parallax();
         /**
          * The glass this style wears in place of the Widgets element's, or null for that: a raised
-         * surface answers {@link ElevatedGlass#lookSpec} here.
+         * surface (the page bar's popup) answers the sheets' glass here.
          */
         @Nullable default LookGlassSpec spec() { return null; }
     }
@@ -115,11 +110,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (mPage != null) return mPage.spec().withOwnOpacity(mOwnOpacity);
         LookGlassSpec own = mHost.spec();
         if (own != null) return own;
-        // The Card-form widgets wear the Widgets element (ADR 0017) on the page being drawn.
-        // Under Trmx the widgets wear HOME_WIDGETS of the Trmx look instead.
-        return SheetLook.widgets(SheetLook.trmxLook(mHost.preferences()),
-            LookGlassSpec.read(mHost.preferences(),
-                TermuxAppSharedPreferences.SurfaceSlot.WIDGETS, mHost.pageId()));
+        // The Card-form widgets wear the Trmx look's Home widget glass.
+        TermuxAppSharedPreferences preferences = mHost.preferences();
+        return SheetLook.widgets(SheetLook.trmxLook(preferences),
+            preferences != null && preferences.isUseSystemWallpaperEnabled());
     }
 
     /**
@@ -133,7 +127,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     /**
-     * Whether the AI page's pane wears this glass ({@link HomeCardDress}): a wearer beside Home's
+     * Whether the AI page's pane wears this glass ({@link HomeCardSkin}): a wearer beside Home's
      * widgets, so neither puts the other's frame down.
      */
     public void setPaneWorn(boolean worn) {
@@ -290,9 +284,8 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         GlassSurfaceFactory glass = mChrome.glass();
         // Under Trmx a Card-form widget also wears Trmx's Tint colour.
         if (mHost.spec() == null) {
-            com.termux.app.look.TrmxLookStore trmxLook = SheetLook.trmxLook(mHost.preferences());
-            // Trmx off: nothing is built or read here.
-            if (trmxLook != null) glass = glass.withLook(SheetLook.widgetLook(trmxLook, glass.look()));
+            glass = glass.withLook(SheetLook.widgetLook(SheetLook.trmxLook(mHost.preferences()),
+                glass.look()));
         }
         return glass.look(spec.tintPercent)
             .flatTint(spec.surfaceColor(mHost.glassBaseColor()));

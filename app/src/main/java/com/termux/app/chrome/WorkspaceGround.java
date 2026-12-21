@@ -51,35 +51,14 @@ public final class WorkspaceGround {
     }
 
     /**
-     * Fills {@code into} with the rect {@code left..bottom} less the first {@code count} of
-     * {@code holes}, overlapping windows (a float over a tile) cut out as one. {@code cover} and
-     * {@code cut} are scratch paths; nothing else is allocated on the Java side.
+     * Adds hole {@code i} of {@code holes} to {@code into}: its rounded rect alone in an empty
+     * path, which the GPU clips by itself where a shape of several is drawn into a mask first.
      */
-    public static void cutOut(@NonNull Path into, @NonNull Path cover, @NonNull Path cut, float left,
-                              float top, float right, float bottom, @NonNull float[] holes, int count) {
-        cover.rewind();
-        cover.addRect(left, top, right, bottom, Path.Direction.CW);
-        cut.rewind();
-        cut.setFillType(Path.FillType.WINDING);
-        for (int i = 0; i < count; i++) {
-            int at = i * HOLE_STRIDE;
-            float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
-            cut.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], r, r,
-                Path.Direction.CW);
-        }
-        if (!into.op(cover, cut, Path.Op.DIFFERENCE)) into.set(cover);
-    }
-
-    /** Fills {@code into} with holes {@code from} to {@code to} of {@code holes}, as one shape. */
-    public static void outlines(@NonNull Path into, @NonNull float[] holes, int from, int to) {
-        into.rewind();
-        into.setFillType(Path.FillType.WINDING);
-        for (int i = from; i < to; i++) {
-            int at = i * HOLE_STRIDE;
-            float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
-            into.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], r, r,
-                Path.Direction.CW);
-        }
+    public static void addHole(@NonNull Path into, @NonNull float[] holes, int i) {
+        int at = i * HOLE_STRIDE;
+        float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
+        into.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], r, r,
+            Path.Direction.CW);
     }
 
     /**

@@ -52,4 +52,20 @@ public class LegibilityLevelTest {
         }
         assertSame(TerminalContrastLevel.DEFAULT, LegibilityLevel.terminalContrast(null));
     }
+
+    /** Android's High contrast text is a floor (#518): text reads at the top Contrast step. */
+    @Test
+    public void androidsHighContrastTextReadsAsTheTopStep() {
+        AndroidReading.setForTest(true);
+        try {
+            assertSame(com.termux.shared.termux.settings.preferences.TerminalContrastLevel.HARDER,
+                LegibilityLevel.terminalContrast(null));
+            assertSame(LegibilityLevel.HARDER, LegibilityLevel.of(
+                (com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences) null));
+        } finally {
+            AndroidReading.setForTest(false);
+        }
+        assertSame(com.termux.shared.termux.settings.preferences.TerminalContrastLevel.DEFAULT,
+            LegibilityLevel.terminalContrast(null));
+    }
 }

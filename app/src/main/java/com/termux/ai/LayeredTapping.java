@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.function.IntConsumer;
 
 /**
- * Tap-to-choose as the making screen uses it, all blocking and off the main thread:
+ * Tap-to-choose as Depth effects uses it, all blocking and off the main thread:
  * <ul>
  * <li>{@link #encode}: the encoder over the photo once, its features saved as
  * {@link SamEmbedding#FILE} in the photo's folder (the make's objects step, and a photo made
@@ -175,7 +175,7 @@ public final class LayeredTapping {
     }
 
     /**
-     * The making screen is done tapping: the decoder and the photo's features kept warm in the
+     * Choose front is closed: the decoder and the photo's features kept warm in the
      * runtime process are let go. Blocking (a request to the runtime); off the main thread.
      */
     @WorkerThread

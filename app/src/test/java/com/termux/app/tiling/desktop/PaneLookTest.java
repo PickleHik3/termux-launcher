@@ -92,7 +92,23 @@ public class PaneLookTest {
         com.termux.app.tiling.desktop.PaneLookSettings settings = new com.termux.app.tiling.desktop
             .PaneLookSettings(null, null, null, id -> "");
         int[] generation = {0};
-        settings.setFloorGeneration(() -> generation[0]);
+        com.termux.app.glass.GlassService glass = new com.termux.app.glass.GlassService(null);
+        glass.setInkEngine(new com.termux.app.glass.GlassService.InkEngine() {
+            @Override public int ink(@androidx.annotation.NonNull android.graphics.Rect rect,
+                                     float opacity, int tintRgb, boolean overGround, int themeInk) {
+                return themeInk;
+            }
+
+            @Override public int face(@androidx.annotation.NonNull android.graphics.Rect rect,
+                                      float opacity, int tintRgb) {
+                return 0;
+            }
+
+            @Override public int generation() {
+                return generation[0];
+            }
+        });
+        settings.setGlassService(glass);
         // The fingerprint reads preferences, so ask the generation's own term.
         assertEquals(0, settings.floorGeneration());
         generation[0] = 3;
@@ -130,8 +146,7 @@ public class PaneLookTest {
             new com.termux.app.look.MemoryLookStore());
         store.pick(com.termux.app.look.TrmxLooks.TINTED, true);
         store.setTint(com.termux.app.look.TrmxLookStore.TINT_PRIMARY);
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.WINDOWS, store);
+        com.termux.app.look.TrmxGlass.Worn worn = store.wear(com.termux.app.look.Wearer.TILED_WINDOW);
         return new PaneGroundTint(() -> worn,
             (hue, amount, background) -> amount == 0 ? background : background + bits);
     }
@@ -204,15 +219,13 @@ public class PaneLookTest {
     @Test public void bothRoutesWearOneMaterialAtThePanesBlurAndOpacity() {
         com.termux.app.chrome.GlassStack.Spec global =
             com.termux.app.chrome.GlassStack.Spec.of(12, 0.3f, 4, 28f, null).withRim(true);
-        com.termux.app.chrome.GlassStack.Spec spec = PaneLook.groundSpec(global, 20, 46);
+        com.termux.app.chrome.GlassStack.Spec spec = PaneLook.groundSpec(global, 20, 3, 46);
         assertEquals(20, spec.blurRadiusDp);
         assertEquals(0.46f, spec.tintAlpha, 1e-6f);
         assertEquals(false, spec.rim);
-        // The grain is the Blur stop's, not Global's (#498).
-        assertEquals(com.termux.app.look.TrmxBlurStops.grainPercent(20), spec.grainPercent);
-        assertEquals(spec, PaneLook.groundSpec(global, 20, 46));
+        assertEquals(spec, PaneLook.groundSpec(global, 20, 3, 46));
         // A shell's ground leaves the tint to its pane: none here.
-        assertEquals(0f, PaneLook.groundSpec(global, 20, 0).tintAlpha, 0f);
-        assertEquals(1f, PaneLook.groundSpec(global, 20, 140).tintAlpha, 0f);
+        assertEquals(0f, PaneLook.groundSpec(global, 20, 3, 0).tintAlpha, 0f);
+        assertEquals(1f, PaneLook.groundSpec(global, 20, 3, 140).tintAlpha, 0f);
     }
 }

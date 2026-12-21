@@ -84,18 +84,12 @@ public class EditorRowsTest {
 
     @Test
     public void theSmallBarCardsHoldTheDocksGlassAndTheirOwnKnobs() {
-        // #344/#347: tapping A-Z or Extra keys opens a small card named for that bar.
+        // #344/#347: tapping A-Z opens a small card named for that bar.
         java.util.List<Row> az = new java.util.ArrayList<>();
         for (EditorRows.Spec spec : com.termux.app.surfaces.cards.DockCard.azRows())
             az.add(spec.row);
         assertEquals(Arrays.asList(Row.OPACITY, Row.FROST, Row.AZ_GLASS, Row.AZ_SHOW), az);
-        java.util.List<Row> keys = new java.util.ArrayList<>();
-        for (EditorRows.Spec spec : com.termux.app.surfaces.cards.DockCard.extraKeysRows())
-            keys.add(spec.row);
-        assertEquals(Arrays.asList(Row.OPACITY, Row.FROST, Row.EXTRA_KEYS_EDITOR), keys);
         assertEquals(EditorRows.Form.PAIR, com.termux.app.surfaces.cards.DockCard.azRows().get(0).form);
-        assertEquals(EditorRows.Form.LINKS,
-            com.termux.app.surfaces.cards.DockCard.extraKeysRows().get(2).form);
     }
 
     @Test
@@ -159,19 +153,10 @@ public class EditorRowsTest {
             EditorRows.tier(EditorCard.TERMINAL, ALL, 1));
         assertEquals(Arrays.asList(Row.CONTRAST, Row.CURSOR_TRAIL, Row.EFFECT,
             Row.ADAPTIVE_LEGIBILITY, Row.MULTIPLEXER, Row.AUTO_TILING, Row.FOCUS_GROWS,
-            Row.SCREEN_EVENTS, Row.COMPOSITE_SIGNAL, Row.MINIMAL, Row.SEARCH_FIELD,
+            Row.SCREEN_EVENTS, Row.COMPOSITE_SIGNAL, Row.SEARCH_FIELD,
             Row.DRAWER_ICON,
             Row.LINK_FONT, Row.PANE_BORDERS),
             EditorRows.tier(EditorCard.TERMINAL, ALL, 3));
-    }
-
-    @Test
-    public void theHomeCardHoldsOneTransitionRowOfFourGlyphTilesInTheEnumsOrder() {
-        // Page transition is Global's Screen (spec §3).
-        assertTrue(EditorRows.tier(EditorCard.APPEARANCE, ALL, 3).contains(Row.PAGE_TRANSITION));
-        assertEquals(Kind.SEGMENTS, Row.PAGE_TRANSITION.kind);
-        assertEquals(4, com.termux.app.launcher.home.HomePageTransition.values().length);
-        assertEquals("slide", com.termux.app.launcher.home.HomePageTransition.values()[0].value);
     }
 
     @Test
@@ -212,14 +197,14 @@ public class EditorRowsTest {
         assertEquals(EditorRows.tier(EditorCard.APPEARANCE, ALL, 1),
             EditorRows.tier(EditorCard.APPEARANCE, NONE, 1));
         assertEquals(Arrays.asList(Row.THEME,
-            Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
+            Row.HOME_ICON_SIZE, Row.CONTRAST,
             Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
             Row.TINT_HUE, Row.TOOL_COLOURS, Row.SECTION_FINE_TUNE, Row.DEPTH, Row.SHINE),
             EditorRows.tier(EditorCard.APPEARANCE, ALL, 3));
         List<Row> rows = rowsOf(EditorCard.APPEARANCE, ALL);
         // Status position is on its own card; the Layout lists on the page
         // cards (spec §3, Global).
-        for (Row gone : new Row[] {Row.CHANGE_WALLPAPER, Row.MINIMAL, Row.ICON_PACK,
+        for (Row gone : new Row[] {Row.CHANGE_WALLPAPER, Row.ICON_PACK,
             Row.FONT_SIZE, Row.HINT_GLASS_MATERIAL})
             assertFalse(gone + " is not Global's", rows.contains(gone));
     }

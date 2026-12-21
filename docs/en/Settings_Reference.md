@@ -27,6 +27,9 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature in the dock's status. |
 | Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
+| Dock icon size | `bar.app_icon_size` | 70 to 150 | 100 | How big the app icons in the dock are, in percent; the dock keeps them to what its row fits. |
+| Dock icon spacing | `bar.app_gap` | -1 to 32 | -1 | The space between the app icons in the dock, in dp; -1 spreads them evenly across it. |
+| Rows of apps | `bar.app_rows` | false, true | true | Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons. |
 | Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
 | Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. |
 | Swipe direction | `gestures.dock_swipe_direction` | natural, directional | natural | Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. |
@@ -50,7 +53,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
 | Animation speed | `motion.animation_speed` | slower, normal, faster, off | normal | How fast the launcher's own animations run, or whether they play at all. |
-| Page transition | `motion.page_transition` | slide, depth, fade, stack | slide | How a page turns when you swipe between Home pages, the Terminal and windows. |
+| Page transition | `motion.page_transition` | slide | slide | How a page turns when you swipe between Home pages, the Terminal and windows. |
 | Idle animations | `motion.idle_animations` | false, true | false | Lets the retro screen effect play small glitches while the terminal sits idle. |
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |

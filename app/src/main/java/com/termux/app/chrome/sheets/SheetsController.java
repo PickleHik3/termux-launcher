@@ -381,8 +381,7 @@ public final class SheetsController {
     public boolean isFolderRenameTypingTouch(float rawX, float rawY) {
         return isFolderRenameActive()
             && (mHost.isPointOnInAppKeyboard(rawX, rawY)
-                || mHost.viewContainsScreenPoint(mHost.activity().findViewById(R.id.inapp_keyboard_container), rawX, rawY)
-                || mHost.viewContainsScreenPoint(mHost.activity().findViewById(R.id.terminal_toolbar_host), rawX, rawY));
+                || mHost.viewContainsScreenPoint(mHost.activity().findViewById(R.id.inapp_keyboard_container), rawX, rawY));
     }
 
     public void cancelFolderRename() { mFolderRenameController.cancel(); }
@@ -1073,12 +1072,10 @@ public final class SheetsController {
 
     /**
      * Global's Corners (dp), the sheets' as they wear them: what the command palette's corners
-     * follow. With no look store, the old store's (-1 follows the style). The sheets hold no
-     * corners of their own.
+     * follow. The sheets hold no corners of their own.
      */
     public int commandPaletteCornersDp() {
-        return com.termux.app.chrome.SheetLook.sheets(mHost.preferences())
-            .cornersDp(com.termux.app.chrome.SheetGlass.of(mHost.preferences()).cornersDp);
+        return com.termux.app.chrome.SheetLook.sheets(mHost.preferences()).cornersDp;
     }
 
     /**
