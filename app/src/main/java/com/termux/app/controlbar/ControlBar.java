@@ -40,8 +40,8 @@ import java.util.List;
  * <p>The reading slot ({@link ReadingSlot}) is wired by {@link #attachReadings}: a tap on it asks for
  * the next reading and a hold opens {@link ReadingCardView}.
  *
- * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a hold
- * anywhere else that has no hold of its own opens Overview (#430).
+ * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a held
+ * button says what it does ({@link DockHintCard}); a hold on the bar's empty room does nothing.
  *
  * <p>A held mark opens that pane's menu ({@link PaneMenu}, {@link PaneMenuView}, #425), as
  * the Pane menu tool does for the focused pane; the pane is focused first, so the menu is
@@ -495,7 +495,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The scheme's accent, for what is lit. */
         int accent();
 
-        /** Opens Overview (#430): the bar was held away from its marks, apps, reading and badge. */
+        /** Opens Overview (#430). */
         void openOverview();
     }
 
@@ -538,8 +538,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** What a first-run hint (#443) learns from the bar; set only under the Trmx desktop. */
     public interface GestureWatch {
-        /** The bar was held away from what has a hold of its own: Overview opened. */
-        void onBarHeld();
+        /** A Dock button was held and said what it does. */
+        void onButtonHint();
 
         /** A finger slid along the marks to another one. */
         void onMarksSlid();
@@ -713,7 +713,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
         mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
-            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
+            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTools);
         mFeed.add(mView);
         // A Linux app's window mark wears the app's own icon, as its pane's tab does.
         mFeed.paneIcons.set(mDesktop::paneIcon);
@@ -842,7 +842,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mPaletteShown = shown;
         mComingBack = !shown && wasAside;
         syncPillsHidden();
-        mFeed.litTool.refresh();
+        mFeed.litTools.refresh();
         boolean aside = mPaletteShown && !mView.form().isRail();
         Runnable whole = aside ? null : () -> {
             mComingBack = false;
@@ -1179,7 +1179,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
             syncPillsHidden();
-            mFeed.litTool.refresh();
+            mFeed.litTools.refresh();
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
         }
@@ -1495,8 +1495,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 com.termux.shared.termux.extrakeys.SpecialButton button =
                     com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(act.value()));
                 if (modifiers == null || button == null || !keysHaveTarget()) return;
-                if (hold) modifiers.hold(button);
-                else modifiers.tap(button);
+                if (!hold) {
+                    modifiers.tap(button);
+                    return;
+                }
+                modifiers.hold(button);
+                // Held through its hint: the finger stands on the card, so the word says it stayed.
+                if (mHintCard != null && mHintButton != null && mHintButton.tap().equals(act)) {
+                    mHintCard.dismiss();
+                    mHintButton = null;
+                    say(from, from.actedCell(), 0, from.getContext().getString(
+                        com.termux.R.string.dock_hint_locked, from.nameOf(act)));
+                }
                 return;
             }
             case ACTION: {
@@ -1506,17 +1516,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     onTool(from, tool);
                     return;
                 }
-                // Close pane asks first while a program runs; launcherctl and the palette ask their own way.
-                if (com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
-                    com.termux.shared.termux.tools.ToolAliases.canonical(act.value()))
-                    && sender != null && sender.closeFocusedPaneAsking()) {
-                    used();
-                    return;
-                }
-                // Any other launcher action runs as the strip's tool keys run it.
-                com.termux.shared.termux.extrakeys.ExtraKeyButton key =
-                    DockKeys.button(DockKeys.TOOL_KEY_PREFIX + act.value(), false);
-                if (sender != null && key != null) sender.sendKey(key);
+                saying(from, () -> runAction(act));
                 used();
                 return;
             }
@@ -1536,6 +1536,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 return;
             }
         }
+    }
+
+    /** Any launcher action that is not one of the bar's tools, as the strip's tool keys run it. */
+    private void runAction(@NonNull DockAct act) {
+        DockSender sender = mDockSender;
+        if (sender == null) return;
+        // Close pane asks first while a program runs; launcherctl and the palette ask their own way.
+        if (com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
+            com.termux.shared.termux.tools.ToolAliases.canonical(act.value()))
+            && sender.closeFocusedPaneAsking()) {
+            return;
+        }
+        com.termux.shared.termux.extrakeys.ExtraKeyButton key =
+            DockKeys.button(DockKeys.TOOL_KEY_PREFIX + act.value(), false);
+        if (key != null) sender.sendKey(key);
     }
 
     /** Where a Dock key goes on Home; null: nowhere (keys there are dimmed). */
@@ -1592,6 +1607,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
         mView.setTyping(typing);
+        mFeed.litTools.refresh();
         syncStatusOnScreen();
         // A layout on its grid may hold the letters in one keyboard state only.
         syncAzRow();
@@ -2357,11 +2373,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
-    /** The tool drawn lit: the palette's search, else navigation mode's, else Trackpad mode's Mouse. */
-    @Nullable private ControlBarTool litTool() {
-        if (mPaletteShown || mView.paletteOpen()) return ControlBarTool.SEARCH;
-        if (mNavigatingSeen) return ControlBarTool.NAVIGATION;
-        return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
+    /** The tools drawn lit: each one whose mode or surface is on now, side by side. */
+    @NonNull private java.util.Set<ControlBarTool> litTools() {
+        java.util.Set<ControlBarTool> lit = java.util.EnumSet.noneOf(ControlBarTool.class);
+        if (mPaletteShown || mView.paletteOpen()) lit.add(ControlBarTool.SEARCH);
+        if (mNavigatingSeen) lit.add(ControlBarTool.NAVIGATION);
+        if (mTrackpadSeen) lit.add(ControlBarTool.MOUSE_MODE);
+        if (mView.typing()) lit.add(ControlBarTool.KEYBOARD);
+        return lit;
     }
 
     /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
@@ -2390,7 +2409,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
-        mFeed.litTool.refresh();
+        mFeed.litTools.refresh();
         ControlBarFront front = front();
         syncPills(front);
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
@@ -2798,7 +2817,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
-        runTool(from, tool);
+        saying(from, () -> runTool(from, tool));
         // A tool that opened a card (the pane's menu) keeps a raised bar up under it, as a touch
         // outside does; the idle time drops it once the card is closed (pong round 4).
         if (tool == ControlBarTool.WINDOW_MENU && isPaneMenuOpen()) {
@@ -2840,6 +2859,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             case NAVIGATION:
                 mDesktop.toggleNavigation();
+                com.termux.app.notice.AppNotice.readout(from.getContext(), ControlBarView.toolGlyphRes(tool),
+                    from.getContext().getString(mDesktop.isNavigating()
+                        ? com.termux.R.string.dock_said_navigation_on : com.termux.R.string.dock_said_navigation_off));
                 break;
             case PINNED_APPS:
             default:
@@ -3697,7 +3719,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Gives the bar its Switcher ({@link Switcher}): a flick on the four-arrow button steps at
-     * once. The button's hold is the bar's, and a tap on the place badge is Overview's.
+     * once. The button's hold is its hint, and a tap on the place badge is Overview's.
      */
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
@@ -4340,11 +4362,96 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mStations.moved(mDesktop.placeFirst(), mDesktop.placeLast(), mDesktop.displayLevel());
     }
 
-    /** A hold on the bar away from what has a hold of its own: Overview. */
+    // ---- a held button's hint, and what a press did ------------------------------------------------
+
+    @Nullable private DockHintCard mHintCard;
+    /** The button the hint is about, for its row. */
+    @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
+    @Nullable private Runnable mEditDock;
+
+    /** Who opens the Dock's editor for a hint's Edit Dock; null: the row does nothing. */
+    public void setEditDock(@Nullable Runnable editDock) {
+        mEditDock = editDock;
+    }
+
+    /** Button hints: holding a Dock button says what it does; off, it holds the key. */
+    public void setHints(boolean on) {
+        mFeed.hints.set(on);
+        if (!on && mHintCard != null) mHintCard.dismiss();
+    }
+
+    /** Button names: a small name under each of the Dock's icon buttons. */
+    public void setNames(boolean on) {
+        mFeed.names.set(on);
+    }
+
     @Override
-    public void onBarHeld() {
-        mHost.openOverview();
-        if (mWatch != null) mWatch.onBarHeld();
+    public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+                          @NonNull android.graphics.Rect cell, boolean usable) {
+        if (mHintCard == null) mHintCard = new DockHintCard(mView, this::onHintRow);
+        int[] at = new int[2];
+        from.getLocationOnScreen(at);
+        cell.offset(at[0], at[1]);
+        com.termux.app.controlbar.dock.DockAct up = button.up();
+        DockHintText words = DockHintText.of(from.getContext(), button, from.nameOf(button.tap()),
+            up == null ? null : from.nameOf(up), usable);
+        if (!mHintCard.show(words, cell, isRail(from))) return false;
+        mHintButton = button;
+        if (mWatch != null) mWatch.onButtonHint();
+        return true;
+    }
+
+    @Override
+    public boolean onHintMove(float rawX, float rawY) {
+        return mHintCard != null && mHintCard.move(rawX, rawY);
+    }
+
+    @Override
+    public void onHintLift() {
+        if (mHintCard != null) mHintCard.lift();
+        used();
+    }
+
+    @Override
+    public void onHintGone() {
+        if (mHintCard != null) mHintCard.dismiss();
+    }
+
+    /** The hint's row was chosen: the modifier stays on, or the Dock's editor opens. */
+    private void onHintRow(@NonNull DockHintText hint) {
+        com.termux.app.controlbar.dock.DockButton button = mHintButton;
+        if (hint.locks && button != null) onDockAct(button.tap(), true);
+        else if (!hint.holds && mEditDock != null) mEditDock.run();
+    }
+
+    private boolean isRail(@NonNull ControlBarView from) {
+        return from == mView && mView.form().isRail();
+    }
+
+    /** A press is being run: what it says goes over the button that was pressed. */
+    private boolean mSaying;
+
+    /** Runs {@code press} of {@code from}'s button, whose plain notices are said over that button. */
+    private void saying(@NonNull ControlBarView from, @NonNull Runnable press) {
+        if (mSaying || mSwitcher == null) {
+            press.run();
+            return;
+        }
+        android.graphics.Rect cell = from.actedCell();
+        mSaying = true;
+        try {
+            com.termux.app.notice.AppNotice.during((icon, label) -> say(from, cell, icon, label), press);
+        } finally {
+            mSaying = false;
+        }
+    }
+
+    private boolean say(@NonNull ControlBarView from, @NonNull android.graphics.Rect cell, int icon,
+                        @NonNull CharSequence label) {
+        if (mSwitcher == null || cell.isEmpty()) return false;
+        int[] at = new int[2];
+        from.getLocationOnScreen(at);
+        return mSwitcher.say(from, isRail(from), icon, label, at[0] + cell.exactCenterX(), at[1] + cell.exactCenterY());
     }
 
     /** The Workspace menu's Save Workspace was chosen (#431). */

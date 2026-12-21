@@ -36965,6 +36965,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setNotificationsOpener(this::openDockNotifications);
+        mControlBar.setEditDock(this::openDockEditor);
         // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.
         mControlBar.setKeyboardToggle(() -> {
             if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
@@ -37067,6 +37068,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
@@ -37177,8 +37180,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             });
         bar.setGestureWatch(new com.termux.app.controlbar.ControlBar.GestureWatch() {
-            @Override public void onBarHeld() {
-                if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.BAR_HOLD);
+            @Override public void onButtonHint() {
+                if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
             }
             @Override public void onMarksSlid() {
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.MARK_SLIDE);
@@ -37430,6 +37433,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setAppIconLook(mPreferences.getTrmxBarAppIconSize(), mPreferences.getTrmxBarAppGap());
         mControlBar.setAppRows(mPreferences.isTrmxBarAppRows());
+        mControlBar.setHints(mPreferences.isTrmxDockHints());
+        mControlBar.setNames(mPreferences.isTrmxDockNames());
+        // With the hints off there is nothing for their tip to teach.
+        if (!mPreferences.isTrmxDockHints() && mFirstRunTips != null) {
+            mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
+        }
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
     }

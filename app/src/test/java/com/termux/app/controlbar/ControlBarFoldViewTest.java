@@ -46,7 +46,6 @@ public class ControlBarFoldViewTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index);
             }
-            @Override public void onBarHeld() { heard.add("bar held"); }
         });
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));

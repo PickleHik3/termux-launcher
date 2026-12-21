@@ -120,7 +120,7 @@ final class DockFeed {
     @NonNull private final List<Slot<?>> mSlots = new ArrayList<>();
 
     // A view takes these at attach in the order declared here, then the slots the constructor
-    // makes (inks, tint, keyTarget, litTool, reading). The whole attach is one call: no frame
+    // makes (inks, tint, keyTarget, litTools, reading). The whole attach is one call: no frame
     // falls between two slots.
     final Slot<ReadingDetails> readingDetails = slot(ControlBarView::setReadingDetails);
     final Slot<DockWeather> dockWeather = slot(ControlBarView::setDockWeather);
@@ -146,7 +146,11 @@ final class DockFeed {
     final Slot<Boolean> keyTarget;
     /** Whether Go to Display has somewhere to go: the Display place, or a display pane open. */
     final Slot<Boolean> displayOpen = slot(ControlBarView::setDisplayOpen);
-    final Slot<ControlBarTool> litTool;
+    final Slot<Set<ControlBarTool>> litTools;
+    /** Button hints: a hold says what a button does. */
+    final Slot<Boolean> hints = slot(ControlBarView::setHints);
+    /** Button names: a small name under each icon button. */
+    final Slot<Boolean> names = slot(ControlBarView::setNames);
     final Slot<Boolean> overviewTap = slot(ControlBarView::setOverviewTapEnabled);
     final Slot<Boolean> quickReplyEnabled = slot(ControlBarView::setQuickReplyEnabled);
     final Slot<DockButtonLook.State[]> modifierLooks = slot((view, looks) -> {
@@ -162,16 +166,16 @@ final class DockFeed {
     });
 
     /**
-     * {@code inkSource}, {@code tintSource}, {@code keyTargetSource} and {@code litToolSource} are
+     * {@code inkSource}, {@code tintSource}, {@code keyTargetSource} and {@code litToolsSource} are
      * read afresh by a view that attaches and by {@link Slot#refresh}: their values are the
      * host's and the pane's to say, not ones a setter keeps.
      */
     DockFeed(@NonNull Supplier<Inks> inkSource, @NonNull Supplier<Integer> tintSource,
-             @NonNull Supplier<Boolean> keyTargetSource, @NonNull Supplier<ControlBarTool> litToolSource) {
+             @NonNull Supplier<Boolean> keyTargetSource, @NonNull Supplier<Set<ControlBarTool>> litToolsSource) {
         inks = slot((view, i) -> view.setInks(i.ink, i.accent), inkSource);
         tint = slot(ControlBarView::setTint, tintSource);
         keyTarget = slot(ControlBarView::setKeyTarget, keyTargetSource);
-        litTool = slot(ControlBarView::setLitTool, litToolSource);
+        litTools = slot(ControlBarView::setLitTools, litToolsSource);
         // The glyphs object is shared: only the bar showing it sets its values, so the top spot
         // takes the glyphs again after each reading.
         reading = slot((view, r) -> {

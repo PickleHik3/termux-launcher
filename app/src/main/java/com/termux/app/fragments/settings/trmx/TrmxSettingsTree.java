@@ -304,6 +304,7 @@ public final class TrmxSettingsTree {
         // old bar's.
         group(Group.GESTURES);
         heading(R.string.trmx_settings_heading_gestures_dock);
+        row(SettingDeclarations.DOCK_HINTS.id);
         row(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id);
         row(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, R.array.trmx_settings_dock_swipe_direction_labels);
         heading(R.string.trmx_settings_heading_gestures_home);
@@ -382,6 +383,7 @@ public final class TrmxSettingsTree {
         heading(R.string.trmx_settings_heading_dock);
         action(ACTION_ARRANGE_DOCK, R.string.trmx_settings_arrange_dock_title,
             R.string.trmx_settings_arrange_dock_summary);
+        row(SettingDeclarations.DOCK_NAMES.id);
         heading(R.string.trmx_settings_heading_voice);
         link(PAGES + "KeyboardVoicePreferencesFragment", R.string.trmx_settings_voice_summary);
         heading(R.string.trmx_settings_heading_hardware_keyboard);

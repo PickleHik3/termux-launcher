@@ -10,8 +10,8 @@ import androidx.annotation.Nullable;
  * time its situation comes and never again.
  */
 public enum Tip {
-    /** Hold the bar's free room: Overview. */
-    BAR_HOLD("bar_hold"),
+    /** Hold a Dock button: what it does. */
+    BUTTON_HOLD("button_hold"),
     /** Slide a finger along the marks to go through windows or pages. */
     MARK_SLIDE("mark_slide"),
     /** Hold empty Home: edit mode. */

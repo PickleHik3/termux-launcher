@@ -1089,6 +1089,36 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_SHOW_READING);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DOCK_HINTS}. */
+    public boolean isTrmxDockHints() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_HINTS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DOCK_NAMES}. */
+    public boolean isTrmxDockNames() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAMES);
+    }
+
+    /**
+     * One-time: an install from before Button names keeps its Dock without them; a new one gets the
+     * default. Called at start-up with the real freshness, as {@link #pinDrawerViewType} is.
+     */
+    public synchronized void pinDockNames(boolean freshInstall) {
+        if (mSharedPreferences == null) return;
+        if (SharedPreferenceUtils.getBoolean(mSharedPreferences,
+                TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED, false)) return;
+        if (!freshInstall && !mSharedPreferences.contains(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES)) {
+            SharedPreferenceUtils.setBoolean(mSharedPreferences,
+                TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES, false, false);
+        }
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED, true, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DOCK_SWIPE_NAVIGATES}. */
     public boolean isTrmxDockSwipeNavigates() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,

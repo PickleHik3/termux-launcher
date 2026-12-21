@@ -72,6 +72,8 @@ public class ControlBarButtonTouchTest {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         view = (ControlBarView) bar.view();
+        // Every hold here is the key's own; the hints' are DockHintTouchTest's.
+        bar.setHints(false);
         bar.setModifiers(modifiers);
         bar.setHomeKeyTarget(() -> target);
         bar.setDockSender(new ControlBar.DockSender() {

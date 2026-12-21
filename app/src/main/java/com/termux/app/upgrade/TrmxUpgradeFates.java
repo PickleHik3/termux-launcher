@@ -150,6 +150,8 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.BAR_APP_ICON_SIZE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APP_GAP.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APP_ROWS.id, Fate.CARRY);
+        m.put(SettingDeclarations.DOCK_HINTS.id, Fate.CARRY);
+        m.put(SettingDeclarations.DOCK_NAMES.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
@@ -308,6 +310,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_ICON_SIZE, TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SECTION,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED,
+            TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_ANDROID_KEYBOARD,

@@ -64,7 +64,6 @@ public class ControlBarViewTest {
             }
             @Override public void onFoldTab(long paneId) { heard.add("fold " + paneId); }
             @Override public void onPlaceHeld() { heard.add("place held"); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
                 heard.add("flick " + dir);
                 return stepsOn;
@@ -958,17 +957,7 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         hold(badge.centerX(), badge.centerY());
-        assertEquals("Home's badge has no menu: its hold is the bar's, Overview",
-            Arrays.asList("bar held"), heard);
-    }
-
-    // ---- the hold for Overview (#430) ----------------------------------------------------------
-
-    @Test public void holdingAToolOpensOverviewAndSpendsItsTap() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
-        view.layout(0, 0, 388, room());
-        hold(6f + 20f, 70f);
-        assertEquals(Arrays.asList("bar held"), heard);
+        assertTrue("Home's badge has no menu, so no hold", heard.isEmpty());
     }
 
     @Test public void aHeldMarkCarriedSidewaysReordersOnceForEachMarkItReaches() {
@@ -1099,8 +1088,8 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), as its hold does. */
-    @Test public void homesBadgeTapAndItsHoldBothOpenOverview() {
+    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), however late the lift. */
+    @Test public void homesBadgeTapOpensOverviewHoweverLateTheLift() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
@@ -1108,10 +1097,10 @@ public class ControlBarViewTest {
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         tap(badge.centerX(), badge.centerY());
         hold(badge.centerX(), badge.centerY());
-        assertEquals(Arrays.asList("overview", "bar held"), heard);
+        assertEquals(Arrays.asList("overview", "overview"), heard);
     }
 
-    /** TalkBack's click on the badge node is the tap: Overview, and the bar carries no second "Overview" action. */
+    /** TalkBack's click on the badge node is the tap: Overview. */
     @Test public void talkBacksClickOnTheBadgeOpensOverview() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
@@ -1119,13 +1108,6 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         assertTrue(view.clickVirtualView(ControlBarView.BADGE_NODE));
         assertEquals(Arrays.asList("overview"), heard);
-        String overview = activity.getString(com.termux.R.string.tool_overview_toggle);
-        int named = 0;
-        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat action
-                : androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).getActionList()) {
-            if (overview.contentEquals(String.valueOf(action.getLabel()))) named++;
-        }
-        assertEquals("one Overview action, the long press: " + named, 1, named);
     }
 
     /** Grill 12-02: the steps through the places, on the badge. */

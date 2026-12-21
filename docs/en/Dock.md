@@ -40,8 +40,8 @@ removed, the whole Dock included.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
-- **Tools.** Command palette, the drawer, the four-arrow button, the window menu and
-  more.
+- **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
+  the drawer, the window menu and more.
 
 Items can be several cells wide and tall, and each shows the richest form its size holds: Now
 playing grows into a cover with title, artist, buttons and progress, and the Clock wears any of the
@@ -65,17 +65,27 @@ filled with the accent.
 On Home, Home's page numbers sit in the Dock beside the house: tap a number, or slide along them,
 to turn pages.
 
+## What a button does
+<!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->
+
+- **Hold a button** to see what it does. The card also has **Edit Dock**.
+- **Hold Ctrl, Alt, an arrow or another key that can be held**, then slide up onto the card: Ctrl and
+  its like stay on until you tap them again, and an arrow repeats until you lift.
+- **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
+  as in Termux.
+- A button that switches something is lit while it is on, and says what it did just above itself.
+- **Settings → Keyboard & input → Button names** shows a small name under each icon.
+
 ## Moving with the Dock
 <!-- asked: how do I swipe on the dock to move windows | swiping the dock does not change panes | dock swipe gestures -->
 
-- **Hold the Dock** anywhere for **Overview**; see
-  [Overview](Panes_Windows_And_Sessions.md#overview).
 - **Swipe on the Dock** (anywhere but the pinned apps) to move to the next pane, window or
   Workspace. **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction**
   (**Natural**, the default, or **Directional**). A key with a second action keeps its
   swipe up for that.
-- **The four-arrow button**: a flick moves to the next pane that way, a hold opens Overview, a tap
-  enters navigation mode.
+- **The four-arrow button**: a flick moves to the next pane that way, a tap enters navigation mode.
+- **Overview**: tap the Workspace number, or put the **Overview** button on your Dock; see
+  [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Status items and the popover
 <!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover -->

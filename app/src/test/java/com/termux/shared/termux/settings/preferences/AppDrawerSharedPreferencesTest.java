@@ -1,6 +1,8 @@
 package com.termux.shared.termux.settings.preferences;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 
 import android.app.Application;
 import android.content.Context;
@@ -98,6 +100,14 @@ public class AppDrawerSharedPreferencesTest {
         preferences.pinDrawerViewType(false);
         preferences.migrateLookGrid(java.util.Collections.emptyList(), false);
         assertEquals("default", preferences.getAppLauncherDrawerViewType());
+    }
+
+    @Test public void anUpgradeKeepsItsDockWithoutNamesAndAFreshInstallHasThem() {
+        preferences.pinDockNames(true);
+        assertTrue(preferences.isTrmxDockNames());
+        raw.edit().clear().commit();
+        preferences.pinDockNames(false);
+        assertFalse(preferences.isTrmxDockNames());
     }
 
     @Test public void theSectionDefaultsToAppsAndRoundTrips() {

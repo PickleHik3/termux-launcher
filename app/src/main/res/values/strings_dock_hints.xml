@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card a held Dock button shows: one line on what the button does, and the row at its foot. -->
+<resources>
+    <string name="dock_hint_modifier">Applies to the next key you tap.</string>
+    <string name="dock_hint_key">Sends this key to the window in front.</string>
+    <string name="dock_hint_keys">Sends these keys to the window in front, one after the other.</string>
+    <string name="dock_hint_text">Types this text.</string>
+    <string name="dock_hint_app">Opens this app.</string>
+    <string name="dock_hint_no_target">Works while a terminal or a Linux app is in front.</string>
+    <!-- %1$s names the button's second key. -->
+    <string name="dock_hint_up">Swipe up for %1$s.</string>
+    <string name="dock_hint_lock">Slide here to keep it on</string>
+    <string name="dock_hint_repeat">Slide here to repeat</string>
+    <string name="dock_hint_edit">Edit Dock</string>
+    <!-- Said over a modifier key that now stays on; %1$s is Ctrl, Alt, Shift or Fn. -->
+    <string name="dock_hint_locked">%1$s stays on</string>
+    <string name="dock_hint_tool_keyboard">Shows or hides the keyboard.</string>
+    <string name="dock_hint_tool_split">Opens a new window beside this one.</string>
+    <string name="dock_hint_tool_new_terminal">Opens a new terminal.</string>
+    <string name="dock_hint_tool_window_menu">Shows what you can do with the window in front.</string>
+    <string name="dock_hint_tool_trackpad">Turns the screen into a trackpad with a mouse pointer.</string>
+    <string name="dock_hint_tool_navigation">Drag to move around your windows. Flick the button to go to the next one.</string>
+    <string name="dock_hint_tool_search">Finds apps, windows and actions. Slide up to pick an app by its first letter.</string>
+    <string name="dock_hint_tool_drawer">Shows all your apps.</string>
+    <!-- Keys named in a hint, where the button itself shows a symbol or a short form. -->
+    <string name="dock_key_left">Left arrow</string>
+    <string name="dock_key_right">Right arrow</string>
+    <string name="dock_key_up">Up arrow</string>
+    <string name="dock_key_down">Down arrow</string>
+    <string name="dock_key_page_up">Page up</string>
+    <string name="dock_key_page_down">Page down</string>
+    <string name="dock_key_backspace">Backspace</string>
+    <string name="dock_key_delete">Delete</string>
+    <string name="dock_key_insert">Insert</string>
+    <string name="dock_said_navigation_on">Navigation on</string>
+    <string name="dock_said_navigation_off">Navigation off</string>
+</resources>

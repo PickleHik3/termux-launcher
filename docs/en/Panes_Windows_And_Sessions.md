@@ -149,7 +149,8 @@ pane just gets shorter to end above the keyboard.
 <!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->
 
 **Overview** shows the whole stack: a row for Home and for every Workspace, a card per window. Open
-it by holding the Dock, holding the four-arrow button, or leader+`Tab`.
+it by tapping the Workspace number you are on, with the **Overview** button if your Dock has one, or
+with leader+`Tab`.
 
 - **Tap a card** to go there.
 - **Drag a card** to another row to move that window there; drop it on another card to make tabs.
@@ -192,7 +193,7 @@ Saved Workspaces are files under `~/.termux/workspaces/terl/`.
   slides over the whole stack as one picture, and a long press on a pane picks it up to drop in a
   new place, another Workspace included. A tap on a pane focuses it and leaves the mode, as do the
   button and Back.
-- **Trackpad mode** puts one cursor over every pane of the Workspace, moved by a finger anywhere.
+- **Trackpad mode** (tap **Trackpad** in the Dock) puts one cursor over every pane of the Workspace, moved by a finger anywhere.
   The pane under it gets clicks, drags and scrolls. The Dock, the keyboard, the edge holds and the
   gaps stay direct touch. Leave it the way you entered or with Esc.
 

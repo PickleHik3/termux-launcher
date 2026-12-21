@@ -227,11 +227,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
 
         /**
-         * A hold anywhere else on the bar (its free room, a tool, the four-arrow button among them,
-         * Home's badge): Overview (#430).
-         * Marks, pinned apps, the reading slot and a Workspace's badge keep holds of their own.
+         * The finger stayed on {@code button} (a tool as the button that runs it), whose cell in the
+         * view is {@code cell}: show what it does. {@code usable} false while it has nothing to act
+         * on. False when no hint could be shown.
          */
-        default void onBarHeld() {
+        default boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
+                               @NonNull Rect cell, boolean usable) {
+            return false;
+        }
+
+        /** The finger that raised the hint is at ({@code rawX}, {@code rawY}): whether it is on the hint's row. */
+        default boolean onHintMove(float rawX, float rawY) {
+            return false;
+        }
+
+        /** The finger that raised the hint lifted: the row under it is chosen, else the hint stays a while. */
+        default void onHintLift() {
+        }
+
+        /** The hint goes: the press ended another way, or the button is held for real and lifted. */
+        default void onHintGone() {
         }
 
         /**
@@ -576,7 +591,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The contrast the badge's words hold over any ground: body text's (OnGlass.TARGET_BODY_TEXT). */
     static final double PLACE_TARGET = 4.5d;
     /** The tool drawn lit (navigation mode's while it is on, #433), or null. */
-    @Nullable private ControlBarTool mLitTool;
+    @NonNull private java.util.Set<ControlBarTool> mLitTools = java.util.EnumSet.noneOf(ControlBarTool.class);
+    /** The tool cell under the finger, on the press plate ({@link #syncToolPress}); -1 for none. */
+    private int mToolPressed = -1;
     private float mCornerPx;
     /** The gap the top row's pills keep from the card's top and sides, px; 0 on the rail. */
     private float mPillGapPx;
@@ -639,6 +656,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @androidx.annotation.VisibleForTesting
     @NonNull final List<RectF> mToolCells = new ArrayList<>();
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
+    /** The Button names setting, and each tool's name under its glyph, made when placing. */
+    private boolean mNames;
+    @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolNames = new java.util.EnumMap<>(ControlBarTool.class);
+    /** A tool's whole cell in its row, before it is narrowed to the tool: the room its name has. */
+    @NonNull private final RectF mToolRoom = new RectF();
     /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
     @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
     @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
@@ -837,11 +859,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The time of the settle's last drawn frame (-1 before the first): the draw advances the reel by it. */
     private long mReelLastMs = -1L;
     @NonNull private final RectF mReelBlock = new RectF();
-    /** The bar's free room: a tap does nothing, a hold opens Overview. */
+    /** The bar's free room: neither a tap nor a hold does anything. */
     private static final int TOUCH_BAR = 6;
     /**
      * The marks' row beside the marks: a sideways swipe goes to the pane before or after the
-     * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
+     * focused one (developer decision, pong round 4); neither a tap nor a hold does anything.
      */
     private static final int TOUCH_MARK_ROW = 7;
     /** The run's next-apps cell (one row or the rail, with more pins than fit). */
@@ -911,6 +933,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mToolLabels, mPinnedCells);
+        mTools.setNames(mToolNames);
         mTools.setPlates(mButtonPills);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
@@ -959,14 +982,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
-        // TalkBack's long press on the bar is the hold that opens Overview; touch holds are
-        // onTouchEvent's own, which never reaches View's long-press detection.
-        setOnLongClickListener(v -> {
-            mListener.onBarHeld();
-            return true;
-        });
-        ViewCompat.replaceAccessibilityAction(this, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-            context.getString(R.string.overview_title), null);
         setClipToOutline(true);
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
@@ -2351,6 +2366,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
+        mButtonDrawer.setNames(mNames);
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
     }
 
@@ -2429,6 +2445,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
+        // Names stand under icons across a bar; a rail's cells have no room for them.
+        mButtonDrawer.setNames(false);
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
     }
 
@@ -2626,6 +2644,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             // As thick as a tool across its row (or a rail's column); its cells along it.
             RectF cell = mButtonCells.remove(k);
+            mToolRoom.set(cell);
             if (down) {
                 float half = Math.min(dp(TOOL_DP), cell.width()) / 2f;
                 float centre = cell.centerX();
@@ -2644,6 +2663,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (label != null) {
                 mToolLabels.put(each, mButtonDrawer.toolLabel(button, label,
                     Math.max(1, Math.round(cell.width() - dp(INNER_GAP_DP)))));
+            } else if (mNames && !down) {
+                mToolNames.put(each, mButtonDrawer.nameLine(getContext().getString(toolLabel(each)),
+                    Math.max(1, Math.round(mToolRoom.width()))));
             }
             mButtonItems.remove(k);
         }
@@ -2839,6 +2861,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mNavMotion.heading();
     }
 
+    /** The Button names setting: each icon button carries its name under the icon. */
+    void setNames(boolean on) {
+        if (mNames == on) return;
+        mNames = on;
+        place();
+        invalidate();
+    }
+
     /** Whether the navigation item is one line rather than four arrows ({@code dock.navigation_look}). */
     void setNavigationLook(@NonNull String look) {
         if (mNavGlyph.setLine(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -2971,9 +3001,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mDownStart = DockSwipePolicy.Start.KEY;
         mDownKeyUp = item.button().up() != null;
         DockButtonPress press = new DockButtonPress(item.button(),
-            !DockButtonLook.dimmed(item.button(), mKeyTarget));
-        // A dimmed button (nothing to act on) does nothing at all: no plate, no haptic.
-        if (!press.usable()) return;
+            !DockButtonLook.dimmed(item.button(), mKeyTarget), mHints);
+        if (!press.usable()) {
+            // A dimmed button (nothing to act on) sends nothing: no plate, no haptic. Its hold still
+            // says what it is.
+            if (mHints && item.button().tap().kind() != com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {
+                mHintButton = item.button();
+                mHintCell.set(mButtonCells.get(index));
+                mMainHandler.postDelayed(mDimmedHold, ViewConfiguration.getLongPressTimeout());
+            }
+            return;
+        }
         mButtonPress = press;
         mButtonPressed = index;
         mButtonDownX = x;
@@ -2987,7 +3025,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void moveButton(float x, float y) {
         DockButtonPress press = mButtonPress;
-        if (press == null) return;
+        if (press == null) {
+            if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) mMainHandler.removeCallbacks(mDimmedHold);
+            return;
+        }
         if (!press.move(x - mButtonDownX, y - mButtonDownY, mTouchSlop,
                 dp(com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.SWIPE_FIRE_DP))) {
             // Sideways past the slop: the press lets go and does nothing else.
@@ -3025,8 +3066,25 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void endButton() {
         DockButtonPress press = mButtonPress;
+        rememberActed();
         clearButtonPress();
         if (press != null) fireButton(press, press.up());
+    }
+
+    /** The cell of the button that acted last: where what it did is said ({@link #actedCell}). */
+    @NonNull private final RectF mActedCell = new RectF();
+
+    /** The button under the finger is the one that acts; with none pressed the last one stands. */
+    private void rememberActed() {
+        if (mButtonPressed >= 0 && mButtonPressed < mButtonCells.size()) {
+            mActedCell.set(mButtonCells.get(mButtonPressed));
+        }
+    }
+
+    /** The cell of the button or tool that acted last, in view coordinates. */
+    @NonNull
+    Rect actedCell() {
+        return viewCell(mActedCell);
     }
 
     /** The press ends with nothing sent: a slide away, a cancelled stream, the view going. */
@@ -3039,6 +3097,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void clearButtonPress() {
         mMainHandler.removeCallbacks(mButtonHold);
         mMainHandler.removeCallbacks(mButtonRepeat);
+        mMainHandler.removeCallbacks(mDimmedHold);
         boolean shown = mButtonPressed >= 0;
         mButtonPress = null;
         mButtonPressed = -1;
@@ -3050,12 +3109,85 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (press == null) return;
         mDownHeld = true;
         DockButtonPress.Fire fire = press.hold();
+        if (fire == DockButtonPress.Fire.HINT) {
+            if (mButtonPressed < 0 || mButtonPressed >= mButtonCells.size()) return;
+            mHintButton = press.button();
+            mHintCell.set(mButtonCells.get(mButtonPressed));
+            raiseHint(true);
+            return;
+        }
+        fireHeld(press, fire);
+    }
+
+    /** What a hold fires, and the ticks after it while the key repeats. */
+    private void fireHeld(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
         fireButton(press, fire);
         if (fire == DockButtonPress.Fire.TAP && press.repeating()) {
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             mMainHandler.postDelayed(mButtonRepeat,
                 com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.REPEAT_INTERVAL_MS);
         }
+    }
+
+    // ---- a held button's hint -------------------------------------------------------------------
+
+    /** Whether a hold says what the button does (Button hints); off, a hold holds the key as Termux does. */
+    private boolean mHints = true;
+    /** The finger down raised a hint, and is still down. */
+    private boolean mHintUp;
+    /** The button the hint is about, its cell, and its tool cell's index (-1 for a button's). */
+    @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
+    @NonNull private final RectF mHintCell = new RectF();
+    private int mHintTool = -1;
+    @NonNull private final Runnable mDimmedHold = () -> {
+        mDownHeld = true;
+        raiseHint(false);
+    };
+
+    /** The Button hints setting. */
+    public void setHints(boolean on) {
+        mHints = on;
+    }
+
+    /** Asks for the hint of {@link #mHintButton}; the press stands under it, and its lift sends nothing. */
+    private void raiseHint(boolean usable) {
+        com.termux.app.controlbar.dock.DockButton button = mHintButton;
+        if (button == null) return;
+        mHintUp = mListener.onHint(this, button, viewCell(mHintCell), usable);
+        if (mHintUp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** {@code cell} (the rows' coordinates) in the view's, whole pixels. */
+    @NonNull
+    private Rect viewCell(@NonNull RectF cell) {
+        int top = Math.round(contentTopPx());
+        return new Rect(Math.round(cell.left), Math.round(cell.top) + top, Math.round(cell.right),
+            Math.round(cell.bottom) + top);
+    }
+
+    /** The finger under a hint moved: onto the hint, a key that can be held is held from there. */
+    private void moveHint(@NonNull MotionEvent event) {
+        if (!mListener.onHintMove(event.getRawX(), event.getRawY())) return;
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        DockButtonPress.Fire fire = press.holdNow();
+        if (fire != DockButtonPress.Fire.NONE) fireHeld(press, fire);
+    }
+
+    /** The finger under a hint lifted. */
+    private void liftHint() {
+        mHintUp = false;
+        mHintTool = -1;
+        cancelButton();
+        mListener.onHintLift();
+    }
+
+    /** The hint goes with the press that raised it: the stream was taken away, or something else began. */
+    private void dropHint() {
+        if (!mHintUp) return;
+        mHintUp = false;
+        mHintTool = -1;
+        mListener.onHintGone();
     }
 
     private void onButtonRepeat() {
@@ -3072,6 +3204,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Performs what {@code fire} names on the press's button: its tap, its second key, a lock. */
     private void fireButton(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
         com.termux.app.controlbar.dock.DockAct act = press.actOf(fire);
+        rememberActed();
         if (act != null) mListener.onDockAct(this, act, fire == DockButtonPress.Fire.LOCK);
     }
 
@@ -3215,6 +3348,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
         // Once, as the swipe starts: the pages either side are placed and only move from here.
         place();
+        mTurnDrawer.setNames(mNames);
         mTurnDrawer.prepare(mTurnItems, mTurnCells, mTurnPills);
         invalidate();
     }
@@ -3851,10 +3985,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mPlaceBacking;
     }
 
-    /** Lights {@code tool} (null for none): its icon wears the accent over a faint accent cell. */
-    public void setLitTool(@Nullable ControlBarTool tool) {
-        if (mLitTool == tool) return;
-        mLitTool = tool;
+    /** Lights {@code tools}: their icons wear the accent over a faint accent cell. */
+    public void setLitTools(@NonNull java.util.Set<ControlBarTool> tools) {
+        if (mLitTools.equals(tools)) return;
+        mLitTools = tools;
         invalidate();
         mAccess.invalidateRoot();
     }
@@ -4490,6 +4624,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mToolCells.clear();
         mToolOrder.clear();
         mToolLabels.clear();
+        mToolNames.clear();
         mPinnedCells.clear();
         mRunMore.setEmpty();
         mRunPages = 1;
@@ -5251,7 +5386,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
         prepareNav();
-        mTools.draw(canvas, mLitTool, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
+        mTools.draw(canvas, mLitTools, mToolPressed, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
         if (!mRunMore.isEmpty()) {
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
@@ -5523,6 +5658,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
+        boolean taken = takeTouch(event);
+        syncToolPress();
+        return taken;
+    }
+
+    /** The tool the finger is on wears the press plate for as long as a lift would still tap it. */
+    private void syncToolPress() {
+        int pressed = mHintUp ? mHintTool : mTouch == TOUCH_TOOL && !mAzUp ? mTouchIndex : -1;
+        if (mToolPressed == pressed) return;
+        mToolPressed = pressed;
+        invalidate();
+    }
+
+    private boolean takeTouch(@NonNull MotionEvent event) {
         mLastRawX = event.getRawX();
         mLastRawY = event.getRawY();
         // Any lean ends with the finger, lifted or taken away; a step this lift takes is shown after it.
@@ -5582,6 +5731,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mDownTime = event.getEventTime();
                 beginButton(x, y);
             }
+        }
+        // Search's own slide up is the A–Z rail's, so its press goes on below.
+        if (mHintUp && (mDownOnButtons || !mDownOnSearch)) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    moveHint(event);
+                    break;
+                case MotionEvent.ACTION_UP:
+                    mDownOnButtons = false;
+                    liftHint();
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    mDownOnButtons = false;
+                    cancelButton();
+                    dropHint();
+                    break;
+                default:
+                    break;
+            }
+            return true;
         }
         if (mDownOnButtons) {
             switch (event.getActionMasked()) {
@@ -5685,7 +5854,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mNavDownRawX = mNavRawX = event.getRawX();
                         mNavDownRawY = mNavRawY = event.getRawY();
                     }
-                    // The four-arrow button's hold is the bar's too: Overview.
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) {
                     mTouch = TOUCH_RUN_MORE;
@@ -5778,6 +5946,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         && BarGesture.targetFor(mDownOnSearch) == BarGesture.Target.AZ_RAIL
                         && mListener.onAzRaise(mDownRawX)) {
                     removeCallbacks(mHold);
+                    dropHint();
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
                     pressOut();
@@ -5852,6 +6021,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 removeCallbacks(mHold);
                 pressOut();
                 mReplyArmed = false;
+                // Search's own hint let the slide up through; a lift leaves it standing a while.
+                if (mHintUp) {
+                    mTouch = TOUCH_NONE;
+                    liftHint();
+                    return true;
+                }
                 if (mPinCarry.held() || mPinCarry.lifted()) {
                     // A hold without a move leaves the menu up; a lifted app goes where it is let go
                     // (the carry it rides decides where: IconCarry's targets, the deck, Home).
@@ -5881,6 +6056,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
                     if (press == ThumbGesture.Kind.TAP) {
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        if (mTouchIndex >= 0 && mTouchIndex < mToolCells.size()) {
+                            mActedCell.set(mToolCells.get(mTouchIndex));
+                        }
                         mListener.onTool(this, ControlBarTool.NAVIGATION);
                     } else if (press == ThumbGesture.Kind.FLICK) {
                         step(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
@@ -5908,6 +6086,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     else if (swipe != 0) stepMark(swipe);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mActedCell.set(mToolCells.get(index));
                     mListener.onTool(this, mToolOrder.get(index));
                 } else if (touch == TOUCH_MARKS_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -6032,6 +6211,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void endGestures() {
         navRelease();
         removeCallbacks(mHold);
+        dropHint();
         mReplyArmed = false;
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
             mListener.onPinnedAppCarryEnd(mLastRawX, mLastRawY, true);
@@ -6079,26 +6259,43 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onMarkHeld(this, index, markCell(index));
             return;
         }
-        // Pressing Search is the A–Z rail's door: a finger that rests there before it slides up
-        // still raises the rail. The hold spends the tap and opens nothing of its own.
-        if (mTouch == TOUCH_TOOL && mDownOnSearch && mAzEnabled) {
-            mSearchHeld = true;
+        if (mTouch == TOUCH_TOOL) {
+            // With the hints off a tool has no hold: a late lift still taps it.
+            if (!mHints || mTouchIndex >= mToolOrder.size()) {
+                mDownHeld = false;
+                return;
+            }
+            mHintTool = mTouchIndex;
+            mHintButton = com.termux.app.controlbar.dock.DockButton.of(
+                com.termux.app.controlbar.dock.DockAct.action(ControlBarToolOrder.id(mToolOrder.get(mTouchIndex))));
+            mHintCell.set(mToolCells.get(mTouchIndex));
+            raiseHint(true);
+            if (!mHintUp) {
+                mHintTool = -1;
+                return;
+            }
+            // Pressing Search is the A–Z rail's door too: a finger that rests there before it slides
+            // up still raises the rail, so its press goes on under the hint.
+            if (mDownOnSearch) mSearchHeld = true;
+            else mTouch = TOUCH_NONE;
+            syncToolPress();
             return;
         }
-        if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL || mTouch == TOUCH_MARK_ROW
-            || mTouch == TOUCH_WORKSPACE) {
-            mTouch = TOUCH_NONE;
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            mListener.onBarHeld();
+        // The Dock's empty room, the marks' and a Workspace's number have no hold of their own.
+        if (mTouch == TOUCH_BAR || mTouch == TOUCH_MARK_ROW || mTouch == TOUCH_WORKSPACE) {
+            mDownHeld = false;
             return;
         }
         if (mTouch == TOUCH_BADGE) {
+            // Home's badge has no menu, so no hold: a late lift is still its tap.
+            if (!badgeHoldable()) {
+                mDownHeld = false;
+                return;
+            }
             mTouch = TOUCH_NONE;
             mReelTouch = false;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            // Home's badge has no menu: its hold is the bar's, Overview.
-            if (badgeHoldable()) mListener.onPlaceHeld(this);
-            else mListener.onBarHeld();
+            mListener.onPlaceHeld(this);
             return;
         }
         if (mTouch == TOUCH_READING) {
@@ -7241,6 +7438,27 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return spokenAct(tap);
     }
 
+    /** What {@code act} is called in a hint: an app by its own name, anything else as it is spoken. */
+    @NonNull
+    CharSequence nameOf(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
+            CharSequence name = mButtonArt.label(act);
+            if (name != null && name.length() > 0) return name;
+        }
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.KEY) {
+            return DockHintText.keyWords(getContext(), act.value());
+        }
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.KEYS) {
+            StringBuilder out = new StringBuilder();
+            for (String part : act.parts()) {
+                if (out.length() > 0) out.append(", ");
+                out.append(DockHintText.keyWords(getContext(), part));
+            }
+            return out;
+        }
+        return spokenAct(act);
+    }
+
     /** What {@code act} is called aloud: an action by its name, "Action" when it has none, else its legend. */
     @NonNull
     private CharSequence spokenAct(@NonNull com.termux.app.controlbar.dock.DockAct act) {
@@ -7297,6 +7515,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (hold && DockButtonLook.modifierIndex(button) < 0) return false;
         com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
         if (act == null) return false;
+        mActedCell.set(mButtonCells.get(index));
         mListener.onDockAct(this, act, hold);
         return true;
     }
@@ -7404,7 +7623,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (mSearchShown) mListener.onSearchResult(mPinnedFirst + id - APP_BASE);
             else mListener.onPinnedApp(this, mPinnedFirst + id - APP_BASE);
         }
-        else if (id >= TOOL_BASE) mListener.onTool(this, mToolOrder.get(id - TOOL_BASE));
+        else if (id >= TOOL_BASE) {
+            mActedCell.set(mToolCells.get(id - TOOL_BASE));
+            mListener.onTool(this, mToolOrder.get(id - TOOL_BASE));
+        }
         else mListener.onMark(id);
         return true;
     }
@@ -7577,8 +7799,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         context.getString(R.string.home_multi_pick_add));
                 }
             }
-            if (id >= TOOL_BASE && id - TOOL_BASE < mToolOrder.size() && mLitTool != null) {
-                node.setSelected(mToolOrder.get(id - TOOL_BASE) == mLitTool);
+            if (id >= TOOL_BASE && id - TOOL_BASE < mToolOrder.size()) {
+                node.setSelected(mLitTools.contains(mToolOrder.get(id - TOOL_BASE)));
             }
             ControlBarRows rows = mRows;
             if (id < TOOL_BASE && rows != null && id < rows.marks.size()) {

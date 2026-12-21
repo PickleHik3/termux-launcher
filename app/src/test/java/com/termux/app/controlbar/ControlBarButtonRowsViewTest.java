@@ -52,7 +52,6 @@ public class ControlBarButtonRowsViewTest {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)));
@@ -170,7 +169,6 @@ public class ControlBarButtonRowsViewTest {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
         view.setForm(ControlBarForm.TWO_ROWS);

@@ -1674,6 +1674,18 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
+        /** Holding a Dock button says what it does; off, the hold holds the key itself. */
+        public static final String KEY_TRMX_DOCK_HINTS = "terl_dock_hints";
+        public static final boolean DEFAULT_VALUE_TRMX_DOCK_HINTS = true;
+
+        /**
+         * A small name under each of the Dock's icon buttons. On for a new install; an install from
+         * before it keeps its Dock as it was ({@link #KEY_TRMX_DOCK_NAMES_PINNED}).
+         */
+        public static final String KEY_TRMX_DOCK_NAMES = "terl_dock_names";
+        public static final boolean DEFAULT_VALUE_TRMX_DOCK_NAMES = true;
+        public static final String KEY_TRMX_DOCK_NAMES_PINNED = "terl_dock_names_pinned";
+
         /**
          * Which way a swipe on the Dock moves (2026-12-12): {@link #TRMX_DOCK_SWIPE_NATURAL} moves the
          * screen with the finger, as Home's pages turn (a swipe left brings the window on the right);

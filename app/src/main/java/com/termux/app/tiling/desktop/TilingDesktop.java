@@ -810,7 +810,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mTrackpadMode.toggle();
         applyTrackpadMode();
         render();
-        if (mTrackpadMode.isOn()) AppNotice.show(mView.getContext(), R.string.tiling_trackpad_on);
+        AppNotice.readout(mView.getContext(), R.drawable.ic_rl_mouse, mView.getContext().getString(
+            mTrackpadMode.isOn() ? R.string.tiling_trackpad_on : R.string.tiling_trackpad_off));
         return true;
     }
 

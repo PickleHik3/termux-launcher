@@ -197,15 +197,15 @@ public class ControlBarSwitcherTest {
         return new float[] {cell.centerX(), BAR_TOP + cell.centerY()};
     }
 
-    /** The four-arrow button's hold is the bar's: Overview comes up, and no pills. */
-    @Test public void holdingTheFourArrowButtonOpensOverviewAndNoPills() {
+    /** The four-arrow button's hold is its hint alone: no Overview, no mode, no pills. */
+    @Test public void holdingTheFourArrowButtonGoesNowhere() {
         float[] at = nav();
         touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(
             java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50));
         touch(MotionEvent.ACTION_UP, at[0], at[1]);
 
-        assertTrue(calls.toString(), calls.contains("overview"));
+        assertEquals(java.util.Collections.emptyList(), calls);
         assertTrue(went.isEmpty());
     }
 

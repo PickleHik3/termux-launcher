@@ -48,7 +48,6 @@ public class ControlBarDeckTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index);
             }
-            @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
                 heard.add("flick " + dir);
                 return true;

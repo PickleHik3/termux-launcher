@@ -63,7 +63,6 @@ public class ControlBarGridBlocksTest {
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public void onDockAct(@NonNull DockAct act, boolean hold) { heard.add("act " + act.value()); }
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return true; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
