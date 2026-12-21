@@ -1195,6 +1195,30 @@ public class DockThingsIntegrationTest {
         assertEquals("slab", editMode.keyed.clockFace);
     }
 
+    /** The navigation button's card picks Arrows or Line, and shows the one picked. */
+    @Test
+    public void theNavigationButtonPicksItsLookInItsCard() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(DockItem.button(
+            DockButton.of(DockAct.action("navigation")), 0, 2 * C)));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(row))));
+        openAsStored();
+        String navigation = id(0, 0, 0);
+        editMode.select(navigation);
+        ThingCard card = things.itemCard();
+        View view = card.build(activity, thing(navigation));
+        editorLayer.addView(view);
+        card.shown(thing(navigation));
+        layout();
+        String line = activity.getString(com.termux.R.string.dock_navigation_line);
+        assertNotNull("the Look row offers Line: " + texts(view), textNamed(view, line));
+        assertFalse(textNamed(view, line).isSelected());
+        textNamed(view, line).performClick();
+        assertEquals("line", editMode.keyed.navigationLook);
+        card.refresh();
+        assertTrue("the picked look is the chosen chip", textNamed(view, line).isSelected());
+    }
+
     /** A clock one row tall shows the time, so its card has no Face row. */
     @Test
     public void aOneRowClockOffersNoFace() {
@@ -1321,12 +1345,15 @@ public class DockThingsIntegrationTest {
     private static final class Keyed implements EditSession.Keyed {
         String form = EditSession.Keyed.DOCK_DOCKED;
         String clockFace = "slab";
+        String navigationLook = "arrows";
         @Nullable @Override public Object get(@NonNull String key) {
-            return DOCK_FORM.equals(key) ? form : DOCK_CLOCK_FACE.equals(key) ? clockFace : null;
+            return DOCK_FORM.equals(key) ? form : DOCK_CLOCK_FACE.equals(key) ? clockFace
+                : DOCK_NAVIGATION_LOOK.equals(key) ? navigationLook : null;
         }
         @Override public void set(@NonNull String key, @NonNull Object value) {
             if (DOCK_FORM.equals(key)) form = (String) value;
             if (DOCK_CLOCK_FACE.equals(key)) clockFace = (String) value;
+            if (DOCK_NAVIGATION_LOOK.equals(key)) navigationLook = (String) value;
         }
     }
 
@@ -1341,6 +1368,12 @@ public class DockThingsIntegrationTest {
         @Nullable @Override public String clockFace() { return (String) keyed.get(EditSession.Keyed.DOCK_CLOCK_FACE); }
         @Override public void setClockFace(@NonNull String face) {
             session.setKeyedChoice(EditSession.Keyed.DOCK_CLOCK_FACE, face);
+        }
+        @Nullable @Override public String navigationLook() {
+            return (String) keyed.get(EditSession.Keyed.DOCK_NAVIGATION_LOOK);
+        }
+        @Override public void setNavigationLook(@NonNull String look) {
+            session.setKeyedChoice(EditSession.Keyed.DOCK_NAVIGATION_LOOK, look);
         }
         int tab;
         @Override public int dockTab() { return tab; }

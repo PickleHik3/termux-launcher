@@ -80,6 +80,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         default void setClockFace(@NonNull String face) {
         }
 
+        /** How the navigation item looks, a {@code dock.navigation_look} value, or null. */
+        @Nullable
+        default String navigationLook() {
+            return null;
+        }
+
+        /** Gives the navigation item {@code look}, as one step of the visit (its card's Look row). */
+        default void setNavigationLook(@NonNull String look) {
+        }
+
         /**
          * The Dock's own look rows (Opacity, Blur) edit mode keeps, or null: the Dock card stands
          * them under its title line. They are one view, moved into each rebuild of the card.
@@ -1408,7 +1418,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         @Override public void refresh() {
-            // Nothing of edit mode's shows here: the model's own changes come through the screen's refresh.
+            // The clock's Face and the navigation button's Look are edit mode's, not the model's: a
+            // pick or its Undo comes this way. Built again only when what it shows changed.
+            if (mView != null && mHolder == mView) render();
         }
 
         @Override public void hidden() {
@@ -1441,7 +1453,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 controller.extraKeysCardShown());
         } else {
             shows = Arrays.asList("selection", controller.cardLayouts(), controller.kind(), controller.selection(),
-                controller.typing(), mArranging);
+                controller.typing(), mArranging, mEditMode.clockFace(), mEditMode.navigationLook());
         }
         if (Objects.equals(shows, mHolderShows)) return;
         mHolderShows = shows;

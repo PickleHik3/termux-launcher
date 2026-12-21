@@ -941,6 +941,21 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE, false);
     }
 
+    /** How the Dock's navigation item looks: {@code line}, else {@code arrows}. */
+    @NonNull
+    public String getTrmxDockNavigationLook() {
+        String stored = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK, null, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE.equals(stored)
+            ? TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE
+            : TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_NAVIGATION_ARROWS;
+    }
+
+    public void setTrmxDockNavigationLook(@NonNull String look) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK, look, false);
+    }
+
     /** Writes where the Workspaces stand: {@code beside}, else {@code below}. */
     public void setTrmxWorkspacesPlace(@NonNull String place) {
         SharedPreferenceUtils.setString(mSharedPreferences,

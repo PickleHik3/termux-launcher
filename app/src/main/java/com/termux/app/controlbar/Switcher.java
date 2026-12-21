@@ -159,13 +159,13 @@ public final class Switcher {
      * A quick flick on the four-arrow button of {@code bar}, whose centre is at ({@code centerRawX},
      * {@code centerRawY}): the focus moves one pane {@code dir} at once ({@link Host#stepFocus}),
      * with a tick and a hint that fades on its own. On Home, sideways turns its pages. At an edge
-     * nothing happens, and a flick never opens a Workspace.
+     * nothing happens (false), and a flick never opens a Workspace.
      */
-    public void flick(@NonNull View bar, boolean rail, @NonNull JoystickSteps.Dir dir,
+    public boolean flick(@NonNull View bar, boolean rail, @NonNull JoystickSteps.Dir dir,
                       float centerRawX, float centerRawY) {
         TilingStack stack = mHost.stack();
         List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack, mHost::titleOf).rows();
-        if (rows.isEmpty()) return;
+        if (rows.isEmpty()) return false;
         int frontRow = 0;
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).front) frontRow = i;
         StackOverviewModel.Row row = rows.get(frontRow);
@@ -183,8 +183,9 @@ public final class Switcher {
                     tick(bar);
                     mHost.goTo(placed.place);
                     showHint(bar, rail, label(mActivity, placed), centerRawX, centerRawY);
+                    return true;
                 }
-                return;
+                return false;
             }
             tick(bar);
             String pageLabel;
@@ -196,7 +197,7 @@ public final class Switcher {
                 pageLabel = label(mActivity, row);
             }
             showHint(bar, rail, pageLabel, centerRawX, centerRawY);
-            return;
+            return true;
         }
         // One pane that way, by the shape of the windows, as the keys move the focus: the flick and
         // the keys share one rule. Home's up and down are the places' too.
@@ -209,7 +210,7 @@ public final class Switcher {
         } finally {
             android.os.Trace.endSection();
         }
-        if (!stepped) return;
+        if (!stepped) return false;
         TilingStack now = mHost.stack();
         boolean placeChanged = !now.current().equals(was);
         if (placeChanged && !was.isHome() && now.current().isHome() && mHost.stackAxis().sideways()) {
@@ -222,13 +223,13 @@ public final class Switcher {
             }
         }
         long focusedNow = now.focusedPaneId();
-        if (!placeChanged && focusedNow == focusedWas) return;
+        if (!placeChanged && focusedNow == focusedWas) return false;
         tick(bar);
         StackOverviewModel.Row landed = null;
         for (StackOverviewModel.Row candidate : StackOverviewModel.of(now, mHost::titleOf).rows()) {
             if (candidate.front) landed = candidate;
         }
-        if (landed == null) return;
+        if (landed == null) return true;
         String label = null;
         if (!placeChanged) {
             for (StackOverviewModel.Card card : landed.cards) {
@@ -242,6 +243,7 @@ public final class Switcher {
         } finally {
             android.os.Trace.endSection();
         }
+        return true;
     }
 
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */

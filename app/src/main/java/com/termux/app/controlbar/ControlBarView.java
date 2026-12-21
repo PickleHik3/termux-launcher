@@ -236,9 +236,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
         /**
          * A quick flick on the four-arrow button, whose centre is at ({@code centerRawX},
-         * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint.
+         * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint. False when
+         * there was nowhere to go that way.
          */
-        default void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        default boolean onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+            return false;
         }
 
         /**
@@ -485,6 +487,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mNavDownRawY;
     private float mNavRawX;
     private float mNavRawY;
+    /** The navigation glyph and its lean: the way a swipe anywhere on the Dock is taking the user. */
+    @NonNull private final NavigationMotion mNavMotion = new NavigationMotion();
+    @NonNull private final NavigationGlyph mNavGlyph;
+    /** The last frame that moved the glyph, ms; -1 while it rests. */
+    private long mNavLastMs = -1L;
+    /** Read as a press lands: the share of its own time the glyph's motion takes, 0 for none. */
+    private float mNavTime = 1f;
+    @NonNull private final Runnable mNavSettle = () -> {
+        mNavMotion.reset();
+        invalidateNav(false);
+    };
     /** The four-arrow button's centre on screen, where a flick's hint stands. */
     private float mNavCenterRawX;
     private float mNavCenterRawY;
@@ -885,6 +898,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int glyph = toolGlyphRes(tool);
             if (glyph != 0) mToolIcons.put(tool, icon(glyph));
         }
+        mNavGlyph = new NavigationGlyph(mNavMotion, mKit.density);
+        mToolIcons.put(ControlBarTool.NAVIGATION, mNavGlyph);
         mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
         mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
         mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
@@ -1038,8 +1053,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             case NEW_TERMINAL: return R.drawable.ic_assistant_add;
             case WINDOW_MENU: return R.drawable.ic_ms_more_horiz;
             case MOUSE_MODE: return R.drawable.ic_ms_mouse;
-            // Placeholder until the four-arrow navigation glyph is drawn.
-            case NAVIGATION: return R.drawable.ic_ms_open_with;
+            // Navigation draws itself ({@link NavigationGlyph}).
             case SEARCH: return R.drawable.ic_ms_search;
             default: return 0;
         }
@@ -2720,16 +2734,104 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     private void invalidateReel(boolean onAnimation) {
-        RectF reel = mReelDrawer.rect();
-        if (reel.isEmpty()) return;
+        invalidatePart(mReelDrawer.rect(), onAnimation);
+    }
+
+    /** Repaints {@code part} (room coordinates) and nothing else. */
+    private void invalidatePart(@NonNull RectF part, boolean onAnimation) {
+        if (part.isEmpty()) return;
         int pad = Math.round(dp(2f));
         int top = Math.round(contentTopPx());
-        int left = (int) reel.left - pad;
-        int upper = (int) reel.top + top - pad;
-        int right = (int) Math.ceil(reel.right) + pad;
-        int lower = (int) Math.ceil(reel.bottom) + top + pad;
+        int left = (int) part.left - pad;
+        int upper = (int) part.top + top - pad;
+        int right = (int) Math.ceil(part.right) + pad;
+        int lower = (int) Math.ceil(part.bottom) + top + pad;
         if (onAnimation) postInvalidateOnAnimation(left, upper, right, lower);
         else invalidate(left, upper, right, lower);
+    }
+
+    /** Where the navigation glyph stands, room coordinates; null with none placed, or one that wears a Label. */
+    @Nullable
+    private RectF navCell() {
+        int at = mToolOrder.indexOf(ControlBarTool.NAVIGATION);
+        return at < 0 || mToolLabels.containsKey(ControlBarTool.NAVIGATION) ? null : mToolCells.get(at);
+    }
+
+    /** A press landed: how the glyph moves for it. */
+    private void navDown() {
+        mNavTime = reelMayTravel() ? com.termux.app.AnimationSpeed.springTime(getContext()) : 0f;
+        if (mNavTime == 0f) mNavMotion.reset();
+    }
+
+    /** A swipe that would take the user {@code way} has gone {@code share} of the travel that does it. */
+    private void navLean(@NonNull JoystickSteps.Dir way, float share) {
+        if (navCell() == null) return;
+        removeCallbacks(mNavSettle);
+        mNavMotion.lean(way, share);
+        navMoved();
+    }
+
+    /** The user went {@code way}. */
+    private void navWent(@NonNull JoystickSteps.Dir way) {
+        if (navCell() == null) return;
+        removeCallbacks(mNavSettle);
+        mNavMotion.went(way);
+        navMoved();
+        if (mNavTime == 0f) postDelayed(mNavSettle, NAV_STILL_MS);
+    }
+
+    /** The finger let go, or goes nowhere: the glyph comes back, after a step it is still showing. */
+    private void navRelease() {
+        mNavMotion.release();
+        navMoved();
+    }
+
+    private void navMoved() {
+        if (mNavTime == 0f) mNavMotion.land();
+        invalidateNav(false);
+    }
+
+    /** With no motion, how long a step's direction shows, ms. */
+    private static final long NAV_STILL_MS = 400L;
+
+    private void invalidateNav(boolean onAnimation) {
+        RectF cell = navCell();
+        if (cell != null) invalidatePart(cell, onAnimation);
+    }
+
+    /** Before the tools draw: the glyph's room, and its motion one frame on. At rest nothing is asked. */
+    private void prepareNav() {
+        RectF cell = navCell();
+        if (cell == null) {
+            // On a row turning its pages it keeps its lean; gone from the Dock it has none.
+            if (!mTurning) mNavMotion.reset();
+            mNavLastMs = -1L;
+            return;
+        }
+        mNavGlyph.setRoom(cell.width(), cell.height(), pieceCornerPx(topCornerPx(), Float.MAX_VALUE)
+            / (dp(DockButtonLook.PLATE_DP) / 2f), mKit.accent);
+        if (mNavTime == 0f) return;
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        float ms = mNavLastMs < 0L ? WorkspaceReelGeometry.FRAME_MS : Math.min(64L, now - mNavLastMs);
+        if (mNavMotion.advance(ms / mNavTime)) {
+            mNavLastMs = now;
+            invalidateNav(true);
+        } else {
+            mNavLastMs = -1L;
+        }
+    }
+
+    /** The way the navigation glyph points now, for tests. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    JoystickSteps.Dir navHeading() {
+        return mNavMotion.heading();
+    }
+
+    /** Whether the navigation item is one line rather than four arrows ({@code dock.navigation_look}). */
+    void setNavigationLook(@NonNull String look) {
+        if (mNavGlyph.setLine(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .TRMX_DOCK_NAVIGATION_LINE.equals(look))) invalidate();
     }
 
     /** The finger went down on the reel: nothing moves until it has travelled past the slop. */
@@ -2807,8 +2909,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Goes to {@code station} through the launcher; the reel returns to the front when it says no. */
     private void goToStation(int station) {
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if (station != reelFrontStation() && !mListener.onPlaceLevel(mListener.placeFirst() + station)) {
-            mReel.cancel(reelFrontStation());
+        int front = reelFrontStation();
+        if (station != front) {
+            if (mListener.onPlaceLevel(mListener.placeFirst() + station)) {
+                boolean on = station > front;
+                navWent(mListener.placesSideways() ? on ? JoystickSteps.Dir.RIGHT : JoystickSteps.Dir.LEFT
+                    : on ? JoystickSteps.Dir.DOWN : JoystickSteps.Dir.UP);
+            } else {
+                mReel.cancel(reelFrontStation());
+            }
         }
         if (!reelMayTravel()) mReel.snap();
         if (mReel.moving()) invalidateReel();
@@ -3101,13 +3210,29 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void trackTurn(float x) {
         mTurnPos = DockPages.dragPosition(mDockPage, x - mTurnStartX, mTurnSpanPx, mDockPages);
+        navLeanPages(mTurnPos - mDockPage, mDockPage, mDockPages);
         invalidate();
     }
 
     /** The finger let go at {@code x}: the rows settle on the nearer page, or one along on a fling. */
     private void endTurn(float x, long eventTime) {
-        settleTurn(DockPages.settle(mDockPage, x - mTurnStartX, mTurnSpanPx, eventTime - mRowsDownTime,
-            mTouchSlop, mDockPages));
+        int page = DockPages.settle(mDockPage, x - mTurnStartX, mTurnSpanPx, eventTime - mRowsDownTime,
+            mTouchSlop, mDockPages);
+        navWentPages(page - mDockPage);
+        settleTurn(page);
+    }
+
+    /** Pages turned {@code by} (a part of one) from page {@code page} of {@code pages}: the glyph leans to the next one, if there is one. */
+    private void navLeanPages(float by, int page, int pages) {
+        boolean leads = by > 0f ? page < pages - 1 : by < 0f && page > 0;
+        // Half a page turned is a page gone to: the lean is whole by then.
+        if (leads) navLean(by > 0f ? JoystickSteps.Dir.RIGHT : JoystickSteps.Dir.LEFT, Math.abs(by) * 2f);
+        else navRelease();
+    }
+
+    /** The finger let go of pages {@code by} pages from where they were. */
+    private void navWentPages(int by) {
+        if (by != 0) navWent(by > 0 ? JoystickSteps.Dir.RIGHT : JoystickSteps.Dir.LEFT);
     }
 
     /** The rows go to {@code page}, over the deck's settle time, or at once with reduced motion. */
@@ -5114,6 +5239,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
+        prepareNav();
         mTools.draw(canvas, mLitTool, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
         if (!mRunMore.isEmpty()) {
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
@@ -5388,8 +5514,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         mLastRawX = event.getRawX();
         mLastRawY = event.getRawY();
+        // Any lean ends with the finger; a step this lift takes is shown after it.
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) navRelease();
         // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            navDown();
             mTouchSpent = false;
             mDownHeld = false;
             mDownStart = DockSwipePolicy.Start.OPEN;
@@ -5601,8 +5730,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         removeCallbacks(mHold);
                         mTouch = TOUCH_NONE;
                         pressOut();
-                        mListener.onThumbFlick(ThumbGesture.direction(flickDx, flickDy),
-                            mNavCenterRawX, mNavCenterRawY);
+                        step(ThumbGesture.direction(flickDx, flickDy), mNavCenterRawX, mNavCenterRawY);
+                    } else {
+                        navLean(ThumbGesture.direction(flickDx, flickDy), navShare(
+                            (float) Math.hypot(flickDx, flickDy), dp(ThumbGesture.TAP_SLOP_DP), dp(ThumbGesture.FLICK_DP)));
                     }
                     return true;
                 }
@@ -5694,6 +5825,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // A minimised window's mark is passed over: only a tap shows it again (#425).
                     if (index >= 0 && !markDim(index)) {
                         com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                        navWentPages(index - litMark());
                         mListener.onMark(index);
                         mListener.onMarksSlid();
                     }
@@ -5721,8 +5853,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mPaging) {
                     mPaging = false;
                     mTouch = TOUCH_NONE;
-                    setAppPage(AppDeckLayout.settlePage(mAppPage, x - mPageStartX, mDeck.pageWidth(),
-                        event.getEventTime() - mDownTime, mTouchSlop, mDeck.pages), true);
+                    int page = AppDeckLayout.settlePage(mAppPage, x - mPageStartX, mDeck.pageWidth(),
+                        event.getEventTime() - mDownTime, mTouchSlop, mDeck.pages);
+                    navWentPages(page - mAppPage);
+                    setAppPage(page, true);
                     return true;
                 }
                 if (mDownOnNav && mTouch == TOUCH_TOOL) {
@@ -5737,7 +5871,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                         mListener.onTool(this, ControlBarTool.NAVIGATION);
                     } else if (press == ThumbGesture.Kind.FLICK) {
-                        mListener.onThumbFlick(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
+                        step(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
                     }
                     return true;
                 }
@@ -5826,14 +5960,39 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A sideways swipe on a row that turns pages is the row's: the turning button rows, and the
         // apps deck with more than one page (its empty room too), however fast the flick.
         boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
+        if (way == JoystickSteps.Dir.NONE) {
+            // Not far enough yet: the glyph leans the way this swipe would step, if it would.
+            float travel = Math.max(Math.abs(x - mDownX), Math.abs(y - mDownY));
+            float share = navShare(travel, mTouchSlop, dp(DockSwipePolicy.FIRE_DP));
+            JoystickSteps.Dir going = JoystickSteps.dirOf(x - mDownX, y - mDownY);
+            if (share > 0f && DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, going)
+                    == DockSwipePolicy.Answer.NAVIGATE) {
+                navLean(DockSwipePolicy.step(going, mSwipeFollows), share);
+            } else {
+                navRelease();
+            }
+            return false;
+        }
         if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, way)
                 != DockSwipePolicy.Answer.NAVIGATE) {
             return false;
         }
         cancelGestures();
         mTouchSpent = true;
-        mListener.onThumbFlick(DockSwipePolicy.step(way, mSwipeFollows), rawX, rawY);
+        step(DockSwipePolicy.step(way, mSwipeFollows), rawX, rawY);
         return true;
+    }
+
+    /** One step {@code dir}: the navigation glyph shows it when there was somewhere to go, else comes back. */
+    private void step(@NonNull JoystickSteps.Dir dir, float rawX, float rawY) {
+        if (mListener.onThumbFlick(dir, rawX, rawY)) navWent(dir);
+        else navRelease();
+    }
+
+    /** How much of the way from {@code fromPx} to {@code toPx} a travel has gone, 0 to 1. */
+    private static float navShare(float travelPx, float fromPx, float toPx) {
+        if (toPx <= fromPx) return travelPx >= toPx ? 1f : 0f;
+        return Math.max(0f, Math.min(1f, (travelPx - fromPx) / (toPx - fromPx)));
     }
 
     /** The last touch's raw position, for a carry that flies back when the placement ends it. */
@@ -5858,6 +6017,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Ends every gesture of the bar's own touch: a cancelled stream, or a placement that changed. */
     private void endGestures() {
+        navRelease();
         removeCallbacks(mHold);
         mReplyArmed = false;
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
@@ -5887,6 +6047,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void fireHold() {
         mDownHeld = true;
+        navRelease();
         if (mTouch == TOUCH_MARKS) {
             int index = mTouchIndex;
             if (!pipShown(index) || mSlide.sliding()) return;
@@ -6117,6 +6278,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         landMorph();
         removeCallbacks(mHold);
         removeCallbacks(mMediaTick);
+        removeCallbacks(mNavSettle);
+        mNavMotion.reset();
         mReadingDrawer.releaseCover();
         mReel.snap();
         cancelButton();
@@ -6790,6 +6953,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void trackPages(float x) {
         mPagePos = AppDeckLayout.dragPosition(mAppPage, x - mPageStartX, mDeck.pageWidth(), mDeck.pages);
+        navLeanPages(mPagePos - mAppPage, mAppPage, mDeck.pages);
         invalidate();
     }
 
@@ -7568,8 +7732,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int index = MarkSlide.step(rows.marks, direction);
         if (index < 0) return;
         com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+        navWentPages(direction);
         mListener.onMark(index);
         mListener.onMarksSlid();
+    }
+
+    /** The mark of the window (or Home page) in front. */
+    private int litMark() {
+        ControlBarRows rows = mRows;
+        if (rows != null) for (int i = 0; i < rows.marks.size(); i++) if (rows.marks.get(i).lit) return i;
+        return 0;
     }
 
     private static int hit(@NonNull List<RectF> cells, float x, float y) {
