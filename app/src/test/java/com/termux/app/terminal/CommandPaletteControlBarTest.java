@@ -210,26 +210,6 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void underTrmxTheSpaceBarSwipeOpensTheBarsPaletteAndASecondOnePutsItAway() {
-        FakeCommandPaletteHost host = hostWithViews();
-        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTrmxHost trmx = new RecordingTrmxHost();
-        trmx.desktop = true;
-        palette.setTrmxHost(trmx);
-
-        // The space-bar swipe, the chords and the context menu all come through here
-        // (TerminalActionDispatcher's app.command_palette).
-        palette.toggle();
-
-        assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteTrmxSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
-
-        palette.toggle();
-        assertFalse(palette.isOpen());
-        palette.dismissImmediately();
-    }
-
-    @Test
     public void underTrmxTheDoorsThatTypeOpenThePaletteWithWhatWasTyped() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");

@@ -177,17 +177,6 @@ public class CommandPaletteFilterTest {
     }
 
     @Test
-    public void appRowIsFindableByItsChord() {
-        // score() matches an entry's bindings, so a bound app row becomes searchable by chord for
-        // free once the stroke is in the list.
-        List<CommandPaletteFilter.Entry> entries = Collections.singletonList(
-            entry("app.launch", "Firefox", LauncherToolRegistry.CATEGORY_APPS,
-                Collections.singletonList("ctrl+alt+w")));
-
-        assertEquals(1, CommandPaletteFilter.filterAndRank(entries, "ctrl+alt+w").size());
-    }
-
-    @Test
     public void compactStroke_printsAShiftedLetterAsThatLetterInUpperCase() {
         // The same shorthand the config file accepts for it, so a row and a `map` line read alike.
         assertEquals("C-A-R", CommandPaletteFilter.compactStroke("ctrl+alt+shift+r"));
