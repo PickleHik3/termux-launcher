@@ -2,6 +2,7 @@ package com.termux.app.launcher.data;
 
 import android.app.Application;
 import android.content.Intent;
+import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Test;
@@ -13,6 +14,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowService;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -44,6 +46,28 @@ public class LauncherCategorySortServiceStartTest {
         assertFalse("a second start stopped the service under its run", shadow.isStoppedBySelf());
         assertFalse("a second start dropped the run's foreground", shadow.isForegroundStopped());
         assertTrue(LauncherCategorySortService.isRunning());
+    }
+
+    @Test
+    public void aRunEndingAfterTheServiceIsDestroyed_leavesTheDeadServiceAlone() throws Exception {
+        controller = Robolectric.buildService(LauncherCategorySortService.class).create();
+        LauncherCategorySortService service = controller.get();
+        service.onStartCommand(sortIntent(), 0, 1);
+        controller.destroy();
+        controller = null;
+
+        // Every run records its outcome just before it hands its end to the main thread.
+        long until = System.currentTimeMillis() + 20_000L;
+        while (LauncherCategorySortService.getOutcome() == null && System.currentTimeMillis() < until) {
+            Thread.sleep(20L);
+        }
+        assertNotNull("the run never ended", LauncherCategorySortService.getOutcome());
+        Thread.sleep(100L);
+        shadowOf(Looper.getMainLooper()).idle();
+
+        ShadowService shadow = shadowOf(service);
+        assertFalse("the run's end stopped a destroyed service's foreground", shadow.isForegroundStopped());
+        assertFalse("the run's end stopped a destroyed service", shadow.isStoppedBySelf());
     }
 
     private static Intent sortIntent() {
