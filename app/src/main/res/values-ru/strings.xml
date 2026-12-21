@@ -488,7 +488,7 @@
     <string name="launcher_entry_terminal">Терминал</string>
     <string name="launcher_entry_display">Дисплей</string>
     <string name="launcher_entry_assistant">Ассистент</string>
-    <string name="launcher_entry_new_float">Новое плавающее здесь</string>
+    <string name="launcher_entry_new_float">Плавающее здесь</string>
     <string name="launcher_entry_new_window">Новое окно</string>
     <string name="termux_x11_session_failed">Не удалось открыть рабочий стол.</string>
     <string name="termux_x11_session_replace">Остановить %1$s и открыть %2$s?</string>

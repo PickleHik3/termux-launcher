@@ -132,6 +132,9 @@
     <string name="dock_refusal_one_row_least">La hauteur minimale est d’une rangée.</string>
     <string name="dock_refusal_one_row_tall">Cet élément garde une hauteur d’une rangée.</string>
     <string name="dock_clock_face">Cadran</string>
+    <string name="dock_navigation_look">Apparence</string>
+    <string name="dock_navigation_arrows">Flèches</string>
+    <string name="dock_navigation_line">Ligne</string>
     <string name="dock_clock_next_alarm">Alarme %1$s</string>
     <string name="dock_item_gpu_needs_backend">Le GPU demande Shizuku ou root sur ce téléphone</string>
     <string name="dock_refusal_most_rows_tall">Hauteur maximale : %1$d rangées.</string>

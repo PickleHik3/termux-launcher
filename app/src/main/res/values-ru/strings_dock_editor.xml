@@ -134,6 +134,9 @@
     <string name="dock_refusal_one_row_least">Высота — не меньше одного ряда.</string>
     <string name="dock_refusal_one_row_tall">Высота здесь всегда один ряд.</string>
     <string name="dock_clock_face">Циферблат</string>
+    <string name="dock_navigation_look">Вид</string>
+    <string name="dock_navigation_arrows">Стрелки</string>
+    <string name="dock_navigation_line">Линия</string>
     <string name="dock_clock_next_alarm">Будильник %1$s</string>
     <string name="dock_item_gpu_needs_backend">Для GPU на этом телефоне нужен Shizuku или root</string>
     <string name="dock_refusal_most_rows_tall">Высота не больше %1$d рядов.</string>

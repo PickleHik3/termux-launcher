@@ -132,6 +132,9 @@
     <string name="dock_refusal_one_row_least">Precisa ter pelo menos uma linha de altura.</string>
     <string name="dock_refusal_one_row_tall">Este item tem sempre uma linha de altura.</string>
     <string name="dock_clock_face">Mostrador</string>
+    <string name="dock_navigation_look">Aparência</string>
+    <string name="dock_navigation_arrows">Setas</string>
+    <string name="dock_navigation_line">Linha</string>
     <string name="dock_clock_next_alarm">Alarme %1$s</string>
     <string name="dock_item_gpu_needs_backend">A GPU precisa do Shizuku ou de root neste celular</string>
     <string name="dock_refusal_most_rows_tall">Este item tem no máximo %1$d linhas de altura.</string>
