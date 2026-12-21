@@ -193,6 +193,8 @@ public final class GlassService {
         decor.setTag(R.id.glass_service, service);
         // A layout may put glass beneath glass, or take it away: looked at once the window rests.
         if (service != null) decor.getViewTreeObserver().addOnGlobalLayoutListener(service::beneathMayMove);
+        // Glass moving in mid-gesture is looked for at each frame drawn (ADR 0067, decision 7).
+        if (service != null) decor.getViewTreeObserver().addOnPreDrawListener(service::lookForEntering);
     }
 
     /** The glass service of the window {@code view} is in; null before one is installed or off a window. */
@@ -550,6 +552,64 @@ public final class GlassService {
         }
         mRegistry.setClearBeneath(clear);
         afterGrants();
+    }
+
+    @NonNull private final Runnable mPromote = this::promoteEntering;
+
+    /**
+     * Before each frame the window draws: whether other glass has come where the blur of a surface
+     * on the stored frame reads (a window dragged, opening or growing towards it). If so, that
+     * surface goes live just after this frame ({@link #promoteEntering}) instead of once the window
+     * rests. Nothing at rest (no frames), nothing allocated, and only while some surface is on the
+     * stored frame for want of anything beneath it.
+     *
+     * @return true: the frame draws
+     */
+    boolean lookForEntering() {
+        if (entering() >= 0) {
+            Handler handler = mBeneathHandler;
+            if (handler == null) mBeneathHandler = handler = new Handler(Looper.getMainLooper());
+            handler.removeCallbacks(mPromote);
+            handler.post(mPromote);
+        }
+        return true;
+    }
+
+    /**
+     * The index of the first surface on the stored frame that other glass now reads into; -1 when
+     * none (or Live is off, or the wall moves: no route changes then, as at rest).
+     */
+    private int entering() {
+        LiveCore core = mCore;
+        if (core == null || !mRegistry.liveOn() || core.moving()) return -1;
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (!mRegistry.clearBeneathAt(i)) continue;
+            View surface = mRegistry.entryAt(i).view;
+            if (!surface.isShown() || !surface.isLaidOut()) continue;
+            if (glassBeneath(surface, mRegistry.routingAt(i).marginPx, core)) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * Takes every surface other glass has come into out of the stored set, so it goes live; going
+     * back to the stored frame stays {@link #checkBeneath}'s, at rest. A policy event when any moved.
+     */
+    @androidx.annotation.VisibleForTesting
+    void promoteEntering() {
+        LiveCore core = mCore;
+        if (entering() < 0 || core == null) return;
+        HashSet<String> clear = new HashSet<>();
+        for (int i = 0; i < mRegistry.size(); i++) {
+            if (!mRegistry.clearBeneathAt(i)) continue;
+            View surface = mRegistry.entryAt(i).view;
+            boolean entered = surface.isShown() && surface.isLaidOut()
+                && glassBeneath(surface, mRegistry.routingAt(i).marginPx, core);
+            if (!entered) clear.add(mRegistry.entryAt(i).element);
+        }
+        mRegistry.setClearBeneath(clear);
+        afterGrants();
+        beneathMayMove();
     }
 
     @NonNull private final int[] mBeneathAt = new int[2];

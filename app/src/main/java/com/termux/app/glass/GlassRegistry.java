@@ -451,6 +451,11 @@ public final class GlassRegistry {
         return routing(mSlots.get(index));
     }
 
+    /** Whether the slot at {@code index} was last seen with only a still ground beneath it. */
+    public boolean clearBeneathAt(int index) {
+        return mSlots.get(index).clearBeneath;
+    }
+
     // ---- Grants ------------------------------------------------------------------------------
 
     /** What {@code slot} wants under the policy now, before the slot budget. */

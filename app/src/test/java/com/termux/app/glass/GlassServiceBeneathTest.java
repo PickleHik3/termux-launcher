@@ -144,6 +144,21 @@ public class GlassServiceBeneathTest {
     }
 
     @Test
+    public void aFloatDraggedIntoTheDocksReachMakesItLiveAtTheNextFrameNotAtRest() {
+        View dock = dock();
+        View pane = surface("float", GlassEntry.PRIORITY_FLOAT, 100, 100, 300, 300);
+        under(dock, pane);
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+
+        // Dragged down by translation (no layout, as a drag moves it), into the blur's reach.
+        pane.setTranslationY(700 - BLUR / 2 - 400);
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("live at the frame it enters, mid-gesture", GlassRoute.EFFECT, glass.route("dock"));
+    }
+
+    @Test
     public void glassOffTheScreenBesideTheDockLeavesItOnTheStoredFrame() {
         View dock = dock();
         // A window on the place beside, one screen over: inside the Dock's blur reach past the
