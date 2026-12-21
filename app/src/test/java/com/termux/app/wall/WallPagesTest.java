@@ -406,12 +406,6 @@ public class WallPagesTest {
         assertEquals(java.util.Arrays.asList(1, 2, 3, 4), ids(ok(more.attachDetached())));
     }
 
-    private static List<Integer> idsOf(List<WallPages.Page> pages) {
-        List<Integer> out = new ArrayList<>();
-        for (WallPages.Page page : pages) out.add(page.id);
-        return out;
-    }
-
     @Test
     public void aTripThroughTerminalOnlyComesBackToTheSameHomePage() {
         WallPages p = ok(three().setHome(2));
