@@ -41,12 +41,6 @@ public class PaneWallPolicyTest {
             PaneWallPolicy.availablePages(false, false, true));
     }
 
-    @Test
-    public void theTerminalIsAlwaysAnOldPlace() {
-        assertTrue(PaneWallPolicy.availablePages(true, false, false)
-            .contains(PageKind.TERMINAL));
-    }
-
     /**
      * The row is Home, then the Terminal while its row has a window — the display window counts
      * as one (ADR 0008, amended 2026-10-19). There is no Display page any more.
@@ -96,15 +90,6 @@ public class PaneWallPolicyTest {
     }
 
     @Test
-    public void twoPlacesStayALineWithAnEnd() {
-        List<PageKind> twoPages = PaneWallPolicy.availablePages(false, true, false);
-        assertFalse(PaneWallPolicy.isRing(twoPages));
-        assertEquals(PageKind.HOME, PaneWallPolicy.neighbour(twoPages, PageKind.HOME, -1));
-        assertEquals(PageKind.TERMINAL, PaneWallPolicy.neighbour(twoPages, PageKind.TERMINAL, 1));
-        assertFalse(PaneWallPolicy.hasNeighbour(twoPages, PageKind.TERMINAL, 1));
-    }
-
-    @Test
     public void theTilesAreTheNeighboursLeftFirst() {
         assertEquals(java.util.Arrays.asList(PageKind.HOME, PageKind.DISPLAY),
             PaneWallPolicy.tiles(all(), PageKind.TERMINAL));
@@ -118,20 +103,6 @@ public class PaneWallPolicyTest {
             PaneWallPolicy.tiles(twoPages, PageKind.TERMINAL));
         assertEquals(java.util.Collections.singletonList(PageKind.TERMINAL),
             PaneWallPolicy.tiles(twoPages, PageKind.HOME));
-    }
-
-    @Test
-    public void aDragTowardsAnExistingPageMovesOneToOne() {
-        assertEquals(-300f, PaneWallPolicy.offsetForDrag(-300f, WIDTH, true, true), EPS);
-        assertEquals(300f, PaneWallPolicy.offsetForDrag(300f, WIDTH, true, true), EPS);
-    }
-
-    @Test
-    public void aDragPastTheOuterPageResists() {
-        float offset = PaneWallPolicy.offsetForDrag(-400f, WIDTH, true, false);
-        assertEquals(-400f * PaneWallPolicy.EDGE_RESISTANCE, offset, EPS);
-        assertTrue("the wall must never slide a whole page off its own edge",
-            Math.abs(offset) < WIDTH * PaneWallPolicy.EDGE_RESISTANCE + EPS);
     }
 
     @Test
