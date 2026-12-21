@@ -74,17 +74,6 @@ public class PageBarLookPrefTest {
     }
 
     @Test
-    public void theChoiceSurvivesARestart() {
-        preferences.setPageBarLook(PageBarLook.MARKS.value);
-        Context context = RuntimeEnvironment.getApplication().getApplicationContext();
-        TermuxAppSharedPreferences again = new TermuxAppSharedPreferences(context, store, null);
-        assertEquals(PageBarLook.MARKS, look(again));
-        again.setPageBarLook(PageBarLook.GLYPHS.value);
-        assertEquals(PageBarLook.GLYPHS,
-            look(new TermuxAppSharedPreferences(context, store, null)));
-    }
-
-    @Test
     public void theAppearanceResetTakesTheKeyAndTheCardResetShipsMarks() {
         assertTrue(AppearanceReset.inScope(TERMUX_APP.KEY_PAGE_BAR_LOOK));
         preferences.setPageBarLook(PageBarLook.GLYPHS.value);

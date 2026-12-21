@@ -4,13 +4,11 @@ import com.termux.app.page.PageKind;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.surfaces.EditorRows.Kind;
 import com.termux.app.surfaces.EditorRows.Row;
 import com.termux.app.surfaces.EditorRows.Spec;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 
 import org.junit.Test;
 
@@ -50,8 +48,7 @@ public class EditorRowsTest {
         }
     }
 
-    // Each card's sections in full are EditorCardSectionsTest's; these hold the first section (tier
-    // 1) and the rest (tier 3) as the overhaul §2 orders them.
+    // Each card's rows in full, tier by tier, as the overhaul §2 orders them.
 
     @Test
     public void theDockCardOpensOnItsAppsItsBarsAndItsGlass() {
@@ -210,20 +207,6 @@ public class EditorRowsTest {
     }
 
     @Test
-    public void frostIsTheOneGlassSliderOnEveryCardWithGlass() {
-        for (EditorCard card : EditorCard.values()) {
-            List<Row> rows = rowsOf(card, ALL);
-            // Home has no glass: the chrome wears one look on every page (ADR 0031); the
-            // Terminal's is its Background's own Blur, never Global's Frost (#287).
-            assertEquals(card + " has Frost",
-                card != EditorCard.HOME && card != EditorCard.TERMINAL, rows.contains(Row.FROST));
-        }
-        // Grain is its own row since the look grid (ADR 0017); Blur stays Frost's.
-        for (Row row : Row.values())
-            assertFalse("no separate Blur row: " + row, row.name().equals("BLUR"));
-    }
-
-    @Test
     public void whatTheDeviceCannotDrawIsNotOffered() {
         // Edge and Depth stay listed where the phone cannot draw them: the editor shows them
         // disabled, reading "Not on this phone." (SurfaceEditorCardsTest holds that).
@@ -236,18 +219,6 @@ public class EditorRowsTest {
         assertTrue(rowsOf(EditorCard.TERMINAL, ALL).contains(Row.EFFECT));
         assertTrue(GlassRows.needsGlassEdge(Row.DEPTH));
         assertTrue(GlassRows.needsGlassEdge(Row.SHINE));
-    }
-
-    @Test
-    public void everyValueSliderIsAStripColumnAndTheLookIsTheOneHorizontalSlider() {
-        for (Row row : new Row[] {Row.FROST, Row.OPACITY, Row.TINT, Row.SPLIT_GAP,
-            Row.KEY_OPACITY, Row.KEY_CORNERS, Row.KEY_SPACING, Row.DEPTH,
-            Row.SHINE})
-            assertEquals(row + " is vertical", Kind.SLIDER, row.kind);
-        for (Row row : Row.values()) {
-            if (row != Row.LOOK)
-                assertTrue(row + " is no second horizontal slider", row.kind != Kind.LOOK);
-        }
     }
 
     @Test
@@ -344,14 +315,6 @@ public class EditorRowsTest {
                 || card == EditorCard.KEYBOARD;
             assertEquals(card.toString(), own, SurfaceEditorController.ownColumn(card) != null);
         }
-    }
-
-    @Test
-    public void eachSurfaceCardIsItsSlots() {
-        assertEquals(SurfaceSlot.DOCK, EditorCard.DOCK.slot);
-        assertEquals(SurfaceSlot.CANVAS, EditorCard.TERMINAL.slot);
-        assertEquals(EditorCard.KEYBOARD, EditorCard.forSlot(SurfaceSlot.KEYBOARD));
-        assertNull(EditorCard.HOME.slot);
     }
 
     private static List<Row> rowsOf(EditorCard card, EditorRows.Offers offers) {

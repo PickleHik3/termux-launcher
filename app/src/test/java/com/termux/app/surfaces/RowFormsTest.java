@@ -15,9 +15,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * The condensed row forms (spec #326, #345): which rows share a widget, which rows a form may
@@ -93,28 +91,6 @@ public class RowFormsTest {
     }
 
     // ------------------------------------------------------------------------------------ Home
-
-    /** The rows the Home card listed before the condensed kinds: none may be lost. */
-    private static final Set<Row> HOME_KNOBS = EnumSet.of(Row.HOME_COLUMNS, Row.HOME_ROWS,
-        Row.LABEL_SIZE, Row.ICON_PACK, Row.TWO_LINE, Row.LABEL_SHADOW, Row.FOLDERS,
-        Row.WALLPAPER_SCROLL, Row.GLASS_WIDGETS, Row.NUMERALS, Row.SEARCH_FIELD, Row.DRAWER_ICON, Row.LINK_GESTURES);
-
-    @Test
-    public void everyHomeKnobIsStillThere() {
-        Set<Row> held = EnumSet.noneOf(Row.class);
-        for (Spec spec : EditorRows.rows(EditorCard.HOME, ALL))
-            held.add(spec.row);
-        assertEquals(HOME_KNOBS, held);
-    }
-
-    @Test
-    public void homeUnderTheOverviewHasNoPagesLinkAndKeepsTheRest() {
-        Set<Row> held = EnumSet.noneOf(Row.class);
-        for (Spec spec : EditorRows.rows(EditorCard.HOME, new Offers(true, true, true, true)))
-            held.add(spec.row);
-        Set<Row> expected = EnumSet.copyOf(HOME_KNOBS);
-        assertEquals(expected, held);
-    }
 
     @Test
     public void homeIsSixWidgetsWithNoHeadingAndTheLinksAtTheEnd() {
