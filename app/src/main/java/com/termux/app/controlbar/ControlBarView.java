@@ -2750,11 +2750,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         else invalidate(left, upper, right, lower);
     }
 
-    /** Where the navigation glyph stands, room coordinates; null with none placed, or one that wears a Label. */
+    /**
+     * Where the navigation glyph stands, room coordinates: its tool cell, or its cell on a row turning
+     * its pages; null with none placed, or one that wears a Label.
+     */
     @Nullable
     private RectF navCell() {
         int at = mToolOrder.indexOf(ControlBarTool.NAVIGATION);
-        return at < 0 || mToolLabels.containsKey(ControlBarTool.NAVIGATION) ? null : mToolCells.get(at);
+        if (at >= 0) return mToolLabels.containsKey(ControlBarTool.NAVIGATION) ? null : mToolCells.get(at);
+        for (int i = 0; mTurning && i < mTurnItems.size() && i < mTurnCells.size(); i++) {
+            com.termux.app.controlbar.dock.DockButton button = mTurnItems.get(i).button();
+            if (button != null && button.label() == null
+                && DockButtonLook.toolOf(button.tap()) == ControlBarTool.NAVIGATION) return mTurnCells.get(i);
+        }
+        return null;
     }
 
     /** A press landed: how the glyph moves for it. */
@@ -2782,6 +2791,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The finger let go, or goes nowhere: the glyph comes back, after a step it is still showing. */
     private void navRelease() {
+        if (mNavMotion.heading() == JoystickSteps.Dir.NONE) return;
         mNavMotion.release();
         navMoved();
     }
@@ -2803,12 +2813,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void prepareNav() {
         RectF cell = navCell();
         if (cell == null) {
-            // On a row turning its pages it keeps its lean; gone from the Dock it has none.
-            if (!mTurning) mNavMotion.reset();
+            mNavMotion.reset();
             mNavLastMs = -1L;
             return;
         }
-        mNavGlyph.setRoom(cell.width(), cell.height(), pieceCornerPx(topCornerPx(), Float.MAX_VALUE)
+        // A turning row's cell is the row's height, where a tool's is the tool's own.
+        float height = mTurning ? Math.min(dp(TOOL_DP), cell.height()) : cell.height();
+        mNavGlyph.setRoom(cell.width(), height, pieceCornerPx(topCornerPx(), Float.MAX_VALUE)
             / (dp(DockButtonLook.PLATE_DP) / 2f), mKit.accent);
         if (mNavTime == 0f) return;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
@@ -5514,8 +5525,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         mLastRawX = event.getRawX();
         mLastRawY = event.getRawY();
-        // Any lean ends with the finger; a step this lift takes is shown after it.
-        if (event.getActionMasked() == MotionEvent.ACTION_UP) navRelease();
+        // Any lean ends with the finger, lifted or taken away; a step this lift takes is shown after it.
+        if (event.getActionMasked() == MotionEvent.ACTION_UP
+            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) navRelease();
         // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             navDown();
@@ -5975,6 +5987,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, way)
                 != DockSwipePolicy.Answer.NAVIGATE) {
+            navRelease();
             return false;
         }
         cancelGestures();

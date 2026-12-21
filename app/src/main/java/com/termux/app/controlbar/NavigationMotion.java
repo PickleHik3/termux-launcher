@@ -138,9 +138,4 @@ final class NavigationMotion {
     JoystickSteps.Dir heading() {
         return mHeading;
     }
-
-    /** Whether a step is standing. */
-    boolean holding() {
-        return mHoldMs > 0f;
-    }
 }
