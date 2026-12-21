@@ -118,4 +118,12 @@ public class MigratedRowsSaveThroughRegistryTest {
     public void theLowMemoryPresetRewritesTheLookSoItIsNotOffered() {
         assertFalse(new LowMemoryPresetAdapter(null).declaration(LowMemoryPresetAdapter.ID).mayOffer);
     }
+
+    @Test
+    public void theBatteryAndRiskyOnesAreNotOfferedToTheAssistant() {
+        assertFalse(com.termux.app.settings.LiveBlurSettingAdapter.DECLARATION.mayOffer);
+        assertFalse(SettingDeclarations.IDLE_ANIMATIONS.mayOffer);
+        assertFalse(SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.mayOffer);
+        assertTrue(SettingDeclarations.ANIMATION_SPEED.mayOffer);
+    }
 }

@@ -227,4 +227,19 @@ public class TrmxSettingsTreeTest {
             }
         }
     }
+
+    @Test
+    public void linuxAppsRowsNeedTheXServer() {
+        TrmxSettingsTree.Item display = TrmxSettingsTree.linkTo(PAGES + "GraphicsAccelerationFragment");
+        assertNotNull(display);
+        assertEquals(TrmxSettingsTree.Need.X11_SERVER, display.need);
+        TrmxSettingsTree.Item input = TrmxSettingsTree.linkTo(PAGES + "X11DisplayInputPreferencesFragment");
+        assertNotNull(input);
+        assertEquals(TrmxSettingsTree.Need.X11_SERVER, input.need);
+        // The display server keeps its own, stricter need.
+        assertEquals(TrmxSettingsTree.Need.WAYLAND,
+            TrmxSettingsTree.setting(SettingDeclarations.LINUX_DISPLAY_SERVER.id).need);
+        assertEquals(TrmxSettingsTree.Need.NOTHING,
+            TrmxSettingsTree.setting(SettingDeclarations.TERMINAL_SCROLLBACK.id).need);
+    }
 }

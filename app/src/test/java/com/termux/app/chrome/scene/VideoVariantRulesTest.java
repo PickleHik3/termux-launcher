@@ -120,4 +120,12 @@ public class VideoVariantRulesTest {
         assertEquals("original.mp4", VideoVariants.originalFileName("noext", false));
         assertEquals("original.gif", VideoVariants.originalFileName("anim.gif", true));
     }
+
+    @Test
+    public void bitrateScalesWithRate() {
+        assertEquals(6_000_000, VideoTranscode.bitrate(1920, 1080, 30));
+        assertEquals(3_000_000, VideoTranscode.bitrate(1920, 1080, 15));
+        assertEquals(12_000_000, VideoTranscode.bitrate(1920, 1080, 60));
+        assertEquals(1_500_000, VideoTranscode.bitrate(320, 240, 15));
+    }
 }

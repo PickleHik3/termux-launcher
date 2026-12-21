@@ -131,4 +131,11 @@ public class TerminalActionsSheetTest {
             ((TextView) flipped.findViewById(R.id.home_actions_row_label)).getText().toString());
         assertTrue(sheet.isOpen());
     }
+
+    @Test public void theWallpaperRowSaysWhatTheTapWillDo() {
+        assertEquals(themed.getString(R.string.action_disable_background_image),
+            TerminalActionsSheet.rows(themed, true, true, 1).get(7).label.toString());
+        assertEquals(themed.getString(R.string.action_enable_background_image),
+            TerminalActionsSheet.rows(themed, false, true, 1).get(7).label.toString());
+    }
 }

@@ -590,4 +590,20 @@ public class DockControllerTest {
         }
         @Override public void requestRootInsets() { insetRequests++; }
     }
+
+    @Test
+    public void reducedMotionReachesTheSprings() {
+        plankAtOrigin();
+        mHost.reducedMotion = true;
+        mDock.setupDockPlankFx();
+        assertSpringsReduced(true);
+        mHost.reducedMotion = false;
+        mDock.setupDockPlankFx();
+        assertSpringsReduced(false);
+    }
+
+    private void assertSpringsReduced(boolean reduced) {
+        boolean held = ReflectionHelpers.getField(mDock.dockPlankController(), "mReducedMotion");
+        assertEquals(reduced, held);
+    }
 }

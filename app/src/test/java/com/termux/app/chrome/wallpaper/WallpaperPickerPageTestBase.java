@@ -711,4 +711,16 @@ public abstract class WallpaperPickerPageTestBase {
         assertTrue(screen.preview.getRight() <= screen.apply.getLeft());
         assertTrue(screen.apply.getRight() <= screen.bar().getWidth());
     }
+
+    @Test
+    public void photoHandsTheSurfaceItsStateToComeBackTo() {
+        WallpaperPickerPage page = open();
+        page.centre(WallpaperSlots.Slot.LOCK);
+        page.root().findViewById(R.id.wallpaper_picker_photo).performClick();
+        assertEquals("photo LOCK", mListener.calls.get(mListener.calls.size() - 1));
+        assertEquals(WallpaperSlots.Slot.LOCK, mListener.back.centred);
+        // The surface closes the page after the hand-off: nothing pending is thrown away.
+        page.release();
+        assertTrue(mSlots.discarded.isEmpty());
+    }
 }
