@@ -95,17 +95,19 @@ Why the launcher does not set it for you, and why the per-program form is the on
 
 - Programs that see `kitty` stop asking and start assuming the whole kitty feature set. They then
   send what the launcher does not have: shared-memory image transfer (`t=s`, impossible on
-  Android, so the picture fails instead of falling back to a file; `kitten icat` picks this path
-  when it believes it is local), file transfer over OSC 5113, and kitty's remote-control
-  commands. A program that queries gets a true answer; a program that trusts the name gets a
+  Android, so the picture fails instead of falling back to a file; fzf's preview script forces
+  this path when `KITTY_WINDOW_ID` is set, as does `kitten icat --transfer-mode=memory`, while
+  plain `kitten icat` asks first and avoids it), file transfer over OSC 5113, and kitty's
+  remote-control commands. A program that queries gets a true answer; a program that trusts the name gets a
   broken feature.
 - The launcher loses its own name. Scripts branch on `TERM_PROGRAM=termux-launcher` to know they
   are inside the launcher; the tlstore installer does, to skip its download path when it is
   already home. Exporting `kitty` shell-wide breaks that check and any user script written the
   same way.
-- Some Neovim, tmux and shell setups switch to kitty-only key handling or kitty's shell
-  integration hooks on the name alone and expect behaviour the launcher only partly matches; the
-  symptom is stuck modifiers or odd prompts rather than a clean fallback.
+- Setting `TERM=xterm-kitty` as well goes further. Neovim then takes its kitty path, which drops
+  its fallback key handling if the keyboard query goes unanswered, and Vim and Neovim both need
+  kitty's terminfo entry installed. `TERM_PROGRAM` and the `KITTY_*` variables on their own change
+  no program's key handling.
 - Bug reports lose their terminal. A problem seen here gets filed upstream as "works in kitty",
   and the launcher is invisible in it.
 
