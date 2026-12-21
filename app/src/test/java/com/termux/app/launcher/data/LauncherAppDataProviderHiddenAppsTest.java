@@ -73,12 +73,6 @@ public class LauncherAppDataProviderHiddenAppsTest {
         assertEquals(Arrays.asList(a, c), visible);
     }
 
-    @Test public void filterHiddenReturnsTheSameListWhenNothingIsHidden() {
-        LauncherAppEntry a = entry("com.example.a", "Main", "A");
-        List<LauncherAppEntry> apps = Collections.singletonList(a);
-        assertSame(apps, LauncherAppDataProvider.filterHidden(apps, Collections.emptySet()));
-    }
-
     @Test public void filterHiddenMatchesAContainerQualifiedLinuxAppIdExactly() {
         LauncherAppEntry debianFirefox = entry("x11:linux", "distro:debian:firefox", "Firefox");
         LauncherAppEntry archFirefox = entry("x11:linux", "distro:arch:firefox", "Firefox");

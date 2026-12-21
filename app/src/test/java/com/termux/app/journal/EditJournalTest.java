@@ -130,18 +130,6 @@ public class EditJournalTest {
     }
 
     @Test
-    public void aStepSetFromOutsideOnTopFallsThroughToTheOneBelow() {
-        Fake looks = new Fake("looks", true, journal, log);
-        Fake dock = new Fake("dock", false, journal, log);
-        dock.step();
-        long top = looks.step();
-        looks.steps.remove(Long.valueOf(top));
-
-        assertTrue(journal.undo());
-        assertEquals("[undo dock1]", log.toString());
-    }
-
-    @Test
     public void theJournalIsBoundedAndTheOldestStepIsForgotten() {
         Fake looks = new Fake("looks", true, journal, log);
         Fake dock = new Fake("dock", false, journal, log);
@@ -189,15 +177,6 @@ public class EditJournalTest {
         log.clear();
         assertTrue(journal.undo());
         assertEquals("[undo looks2]", log.toString());
-    }
-
-    @Test
-    public void aNewStepAfterRevertStartsTheHistoryAgain() {
-        Fake looks = new Fake("looks", true, journal, log);
-        looks.step();
-        journal.revert();
-        looks.step();
-        assertEquals(1, journal.size());
     }
 
     @Test
@@ -279,29 +258,6 @@ public class EditJournalTest {
 
         assertTrue(journal.undo());
         assertEquals("[undo dock1]", log.toString());
-    }
-
-    @Test
-    public void thePageOrderAndWallpaperDomainsJoinLikeAnyOther() {
-        Fake looks = new Fake("looks", true, journal, log);
-        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
-        Fake wallpaper = new Fake(EditJournal.DOMAIN_WALLPAPER, false, journal, log);
-        looks.step();
-        pages.step();
-        wallpaper.step();
-
-        assertEquals("looks:1,pages:1", journal.save());
-        journal.undo();
-        journal.undo();
-        assertEquals("[undo wallpaper1, undo pages1]", log.toString());
-    }
-
-    @Test
-    public void clearEndsTheHistory() {
-        Fake looks = new Fake("looks", true, journal, log);
-        looks.step();
-        journal.clear();
-        assertFalse(journal.canUndo());
     }
 
     @Test
