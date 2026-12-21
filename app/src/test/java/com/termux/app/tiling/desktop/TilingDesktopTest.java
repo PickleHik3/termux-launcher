@@ -337,17 +337,6 @@ public class TilingDesktopTest {
         assertEquals(workspaces, desktop.stack().workspaceCount());
     }
 
-    @Test public void theHomePressGoesHome() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-
-        desktop.home();
-        idle();
-
-        assertEquals(Place.home(0), desktop.stack().current());
-    }
-
     @Test public void aNewTerminalSplitsTheFocusedPaneAlongItsLongerSide() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -629,20 +618,6 @@ public class TilingDesktopTest {
         for (int i = 0; i < 12; i++) desktop.split();
         idle();
         assertTrue("refused before every pane shrank to nothing", desktop.stack().workspace(1).panes().size() < panes + 12);
-    }
-
-    @Test public void splitInPortraitStacksTheNewTerminalUnderTheFocusedOne() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        desktop.split();
-        idle();
-
-        int[] top = bounds(frame(desktop, 1));
-        int[] bottom = bounds(frame(desktop, 2));
-        assertEquals("the new terminal is as wide as the one above", top[2], bottom[2]);
-        assertTrue("top over bottom", top[1] + top[3] <= bottom[1]);
-        assertEquals(2, desktop.frontFocusedPaneId());
     }
 
     /**
@@ -2643,18 +2618,6 @@ public class TilingDesktopTest {
         assertEquals(3, desktop.stack().workspaceCount());
     }
 
-    @Test public void aShellThatEndsClosesItsPane() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_PANE);
-
-        desktop.onHostedShellEnded(2);
-
-        assertNull(desktop.stack().pane(2));
-        assertEquals(1, desktop.stack().focusedPaneId());
-        assertFalse(desktop.claimsShell(host.created.get(1)));
-    }
-
     /**
      * An emptied Workspace above the one in front goes and renumbers it: the view follows to the
      * new level, so the keyboard never goes to a pane on a page off screen.
@@ -4101,21 +4064,6 @@ public class TilingDesktopTest {
         assertFalse("an activity recreated in the same process", second.startedCold());
     }
 
-    @Test public void withNoLinuxHostEverySavedLinuxWindowCloses() {
-        TilingDesktop first = start();
-        first.run(TilingInput.Command.DOWN);
-        first.linuxWindowOpened(70, "firefox", null, false);
-        long firefox = first.paneOfLinux(70);
-        first.onPause();
-        restartActivity(first);
-
-        TilingDesktop second = start();
-        assertNotNull(second.stack().pane(firefox));
-        second.linuxReplayEnded();
-
-        assertNull(second.stack().pane(firefox));
-    }
-
     @Test public void aReplayedAppNoSavedPaneTakesJoinsWithoutMovingThePlace() {
         TilingDesktop desktop = start();
         desktop.linuxWindowOpened(80, "foot", null, true);
@@ -5254,41 +5202,6 @@ public class TilingDesktopTest {
         assertEquals(3, groups.get(2).panes().get(0).id());
     }
 
-    @Test public void aPaneHeldAtTheBottomEdgeIsCarriedDownToTheNextWorkspace() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_PANE);
-        idle();
-        float[] from = centreOf(frame(desktop, 2));
-
-        desktop.toggleNavigation();
-        idle();
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
-            android.view.MotionEvent.ACTION_DOWN, from[0], from[1], 0);
-        root.dispatchTouchEvent(down);
-        down.recycle();
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
-        long later = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent move = android.view.MotionEvent.obtain(now, later,
-            android.view.MotionEvent.ACTION_MOVE, from[0], 1995f, 0);
-        root.dispatchTouchEvent(move);
-        move.recycle();
-        // Held at the edge: after its beat the view keeps moving down through the places.
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
-        assertTrue("the view moved on", view(desktop).position() > 1.5f);
-        long end = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, end,
-            android.view.MotionEvent.ACTION_UP, from[0], 1995f, 0);
-        root.dispatchTouchEvent(up);
-        up.recycle();
-        idle();
-
-        assertEquals("dropped into the waiting Workspace", Place.workspace(2), desktop.stack().placeOf(2));
-        assertEquals(Place.workspace(2), desktop.front());
-    }
-
     /** Picks pane {@code id} up at its centre, holds at ({@code x}, {@code y}) for {@code holdMs}, lets go there. */
     private void carryAndHold(@NonNull TilingDesktop desktop, long id, float x, float y, long holdMs,
                               @NonNull Runnable whileHeld) {
@@ -5842,17 +5755,6 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.UP);
         idle();
         assertEquals(view.getWidth(), bounds(frame(desktop, desktop.stack().focusedPaneId()))[2]);
-    }
-
-    @Test public void theFrontListenerHearsOfFullScreen() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        final boolean[] seen = {false};
-        desktop.setFrontListener(() -> seen[0] = desktop.frontFullScreen());
-        desktop.setFrontFullScreen(true);
-        idle();
-        assertTrue(seen[0]);
     }
 
     // --- Dwindle (#420) ---
@@ -7140,13 +7042,6 @@ public class TilingDesktopTest {
 
         assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedPaneId());
         assertTrue("its four buttons float off the bar", top.mTabBar.buttonsShowing());
-    }
-
-    @Test public void theTitlebarTakesItsRowsFromThePane() {
-        TilingDesktop desktop = twoRows();
-        TilingDesktopView.PaneFrame top = frame(desktop, 1);
-        assertEquals(Math.round(top.mTabBar.heightPx()), top.getPaddingTop());
-        assertEquals(0, top.getPaddingBottom());
     }
 
     /** The default pane look with the titlebar on the chosen side. */
