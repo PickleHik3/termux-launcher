@@ -6540,6 +6540,9 @@ public class TilingDesktopTest {
 
         @Override @Nullable public TerminalPaneController panes() { return panes; }
         @Override public boolean shellsReady() { return ready; }
+        /** The terminal's setup failed, and how often that was explained. */
+        boolean setupFailed;
+        int explained;
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
             TerminalSession shell = newShell();
@@ -7627,6 +7630,48 @@ public class TilingDesktopTest {
             assertEquals(startIn + ": inside the launcher Home goes to Workspace 1", Place.workspace(1),
                 desktop.stack().current());
         }
+    }
+
+    /** With the setup failed the pane says so and no pane is added; a retry that works fills it. */
+    @Test
+    public void aFailedSetupIsSaidInThePaneAndOpensNoOther() {
+        host.setupFailed = true;
+        paneHost = new SilentPaneHost();
+        host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
+            LayoutInflater.from(activity));
+        TilingDesktop desktop = new TilingDesktop(activity, host, store, true, Runnable::run);
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        started.add(desktop);
+        root.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.showTerminal();
+        idle();
+        int panes = desktop.panes().size();
+        assertNotNull(notReady(desktop.view()));
+
+        desktop.newTerminalHere();
+        desktop.newFloatHere();
+        idle();
+        assertEquals(panes, desktop.panes().size());
+        assertEquals(2, host.explained);
+
+        host.setupFailed = false;
+        host.ready = true;
+        desktop.onShellsReady();
+        idle();
+        assertNull(notReady(desktop.view()));
+        assertEquals(1, host.created.size());
+    }
+
+    @Nullable private static View notReady(@NonNull View view) {
+        if (view instanceof TerminalNotReady) return view;
+        if (!(view instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = notReady(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
     }
 
     @NonNull private TilingDesktop startIn(@NonNull HomePlacePolicy.StartIn startIn) {

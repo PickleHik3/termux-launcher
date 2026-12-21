@@ -14,9 +14,6 @@
         &TERMUX_APP_NAME; e acessar seus arquivos</string>
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Instalando pacotes de Bootstrap…</string>
-    <string name="bootstrap_error_title">Impossível instalar pacotes de Bootstrap</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; não pôde instalar os pacotes de Bootstrap.</string>
-    <string name="bootstrap_error_abort">Cancelar</string>
     <string name="bootstrap_error_try_again">Tentar Novamente</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; só pode ser executado no usuário principal.
         \nOs binários de pacotes de Bootstrap compilados para &TERMUX_APP_NAME; tem seus caminhos $PREFIX codificados e não podem ser instalados
