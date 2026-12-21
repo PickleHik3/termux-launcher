@@ -14,7 +14,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowService;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -55,15 +54,15 @@ public class LauncherCategorySortServiceStartTest {
         service.onStartCommand(sortIntent(), 0, 1);
         controller.destroy();
         controller = null;
+        // Only the run's end, on the main thread, clears a cancel: the sign that it arrived.
+        LauncherCategorySortService.cancel();
 
-        // Every run records its outcome just before it hands its end to the main thread.
         long until = System.currentTimeMillis() + 20_000L;
-        while (LauncherCategorySortService.getOutcome() == null && System.currentTimeMillis() < until) {
+        while (LauncherCategorySortService.isCancelRequested() && System.currentTimeMillis() < until) {
+            shadowOf(Looper.getMainLooper()).idle();
             Thread.sleep(20L);
         }
-        assertNotNull("the run never ended", LauncherCategorySortService.getOutcome());
-        Thread.sleep(100L);
-        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse("the run's end never arrived", LauncherCategorySortService.isCancelRequested());
 
         ShadowService shadow = shadowOf(service);
         assertFalse("the run's end stopped a destroyed service's foreground", shadow.isForegroundStopped());
