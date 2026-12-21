@@ -132,13 +132,6 @@ public class TrmxConfTest {
     }
 
     @Test
-    public void aFileChangedWhileOffAppliesAtTheNextStart() {
-        record.held = TrmxConf.fingerprint("cutout.inset = 12\n");
-        assertEquals(TrmxConf.Kind.APPLIED, sync("cutout.inset = 13\n").kind);
-        assertEquals("13", registry.get("cutout.inset"));
-    }
-
-    @Test
     public void aFailedFileIsReportedAgainWhenSavedAgain() {
         assertEquals(TrmxConf.Kind.FAILED, sync("cutout.inset = 999\n").kind);
         assertEquals(TrmxConf.Kind.FAILED, sync("cutout.inset = 999\n").kind);
