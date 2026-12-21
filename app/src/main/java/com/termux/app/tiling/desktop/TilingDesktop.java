@@ -3747,7 +3747,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         int number = currentLevel();
         boolean on = !isAutoTile(number);
         if (!setAutoTile(number, on)) return;
-        AppNotice.show(mView.getContext(), on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off);
+        AppNotice.readout(mView.getContext(),
+            mView.getContext().getString(on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off));
     }
 
     /**

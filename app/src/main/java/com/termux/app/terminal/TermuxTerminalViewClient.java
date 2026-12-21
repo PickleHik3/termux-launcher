@@ -1384,8 +1384,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean toggleKeyboardTurnedOff() {
         boolean off = !isKeyboardTurnedOff();
         setKeyboardTurnedOff(off);
-        AppNotice.show(mContext, R.drawable.ic_rl_keyboard, mContext.getString(off
-            ? R.string.notice_keyboard_turned_off : R.string.notice_keyboard_turned_on), false);
+        // Off tells how to get it back, which takes a notice's time to read.
+        if (off) {
+            AppNotice.show(mContext, R.drawable.ic_rl_keyboard,
+                mContext.getString(R.string.notice_keyboard_turned_off), false);
+        } else {
+            AppNotice.readout(mContext, R.drawable.ic_rl_keyboard,
+                mContext.getString(R.string.notice_keyboard_turned_on));
+        }
         return !off;
     }
 
