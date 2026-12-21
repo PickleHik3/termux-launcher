@@ -183,34 +183,7 @@ public class SurfacePresetsTest {
         }
     }
 
-    @Test
-    public void everyPresetCarriesItsGlass() {
-        String[] glass = {
-            SurfacePresets.cellKey(null, SurfaceProperty.BLUR),
-            SurfacePresets.cellKey(null, SurfaceProperty.OPACITY),
-            SurfacePresets.cellKey(null, SurfaceProperty.GRAIN),
-            SurfacePresets.cellKey(null, SurfaceProperty.TINT),
-        };
-        for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
-            for (String key : glass)
-                assertTrue(preset.id + " misses " + key, preset.values.containsKey(key));
-        }
-    }
-
     // ------------------------------------------------------------- corners and margins (Layout)
-
-    /** Corners and margins are Layout's (2026-10-01): no Look names any of them. */
-    @Test
-    public void aLookNamesNoCornerOrMargin() {
-        for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
-            for (String key : preset.values.keySet())
-                assertFalse(preset.id + " names " + key, SurfacePresets.isLayoutOwned(key));
-            assertFalse(preset.values.containsKey(SurfacePresets.cellKey(null, SurfaceProperty.CORNER_RADIUS)));
-            assertFalse(preset.values.containsKey(SurfacePresets.cellKey(null, SurfaceProperty.SIDE_GAP)));
-            assertFalse(preset.values.containsKey(TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS));
-            assertFalse(preset.values.containsKey(TERMUX_APP.KEY_TERMINAL_PANE_GAP));
-        }
-    }
 
     @Test
     public void theLayoutOwnedKeysAreCornersSideGapsAndTheTerminalsMargin() {

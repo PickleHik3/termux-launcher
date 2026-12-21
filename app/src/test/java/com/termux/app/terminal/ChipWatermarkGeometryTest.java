@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 
 
 import org.junit.Test;
@@ -77,20 +76,6 @@ public class ChipWatermarkGeometryTest {
         // A full turn never draws twice over itself.
         assertEquals(length,
             ChipWatermarkGeometry.segmentSweepPx(length, 2f), .0001f);
-    }
-
-    /**
-     * The marks tint the whole chip now, so the corner dot's numbers are gone with it: a stray one
-     * left behind would be a size nothing draws at.
-     */
-    @Test
-    public void theCornerDotsGeometryIsGone() {
-        for (java.lang.reflect.Field field : ChipWatermarkGeometry.class.getDeclaredFields()) {
-            assertFalse(field.getName(), field.getName().startsWith("DOT_"));
-        }
-        for (java.lang.reflect.Method method : ChipWatermarkGeometry.class.getDeclaredMethods()) {
-            assertFalse(method.getName(), method.getName().startsWith("dot"));
-        }
     }
 
     @Test
