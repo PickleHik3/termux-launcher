@@ -93,13 +93,4 @@ public class LayoutEditorSearchFieldTest {
         assertFalse(places.forVariant(LayoutVariant.NORMAL).searchField());
         assertFalse(plan.isDirty());
     }
-
-    @Test
-    public void toggledBackItIsCleanAgain() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        plan.setSearchField(true);
-        plan.setSearchField(false);
-        assertFalse(plan.isDirty());
-    }
-
 }

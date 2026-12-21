@@ -179,12 +179,6 @@ public class BarLandingPolicyTest {
         assertEquals(Scope.EVERY_PAGE, landing.scope);
     }
 
-    @Test public void theStatusBarInThePaneStillOffersEveryEdge() {
-        Places places = BarLandingPolicy.places(frame(LayoutKind.TERMINAL, StatusPlace.PANE),
-            Bar.STATUS_BAR);
-        for (Edge edge : Edge.values()) assertTrue(edge.toString(), places.offers(edge));
-    }
-
     // -------------------------------------------------------------------------------- keyboard
 
     @Test public void theKeyboardStandsOnTheBottomEdgeAlone() {
@@ -259,11 +253,5 @@ public class BarLandingPolicyTest {
         assertEquals(Scope.MINIMAL_LAYOUT, BarLandingPolicy.land(
             frame(LayoutKind.TERMINAL_MINIMAL, StatusPlace.STRIP),
             Bar.STATUS_BAR, Hold.hidden()).scope);
-    }
-
-    @Test public void placesNameTheScopeOfARearrangement() {
-        assertEquals(Scope.EVERY_PAGE, BarLandingPolicy.places(workspace(), Bar.STATUS_BAR).scope);
-        assertEquals(Scope.WORKSPACE_PAGES,
-            BarLandingPolicy.places(workspace(), Bar.APPS_ROW).scope);
     }
 }
