@@ -37214,6 +37214,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mTipCard != null) mTipCard.close();
                 }
             });
+        dropHintTip();
         bar.setGestureWatch(new com.termux.app.controlbar.ControlBar.GestureWatch() {
             @Override public void onButtonHint() {
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
@@ -37470,12 +37471,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setAppRows(mPreferences.isTrmxBarAppRows());
         mControlBar.setHints(mPreferences.isTrmxDockHints());
         mControlBar.setNames(mPreferences.isTrmxDockNames());
-        // With the hints off there is nothing for their tip to teach.
-        if (!mPreferences.isTrmxDockHints() && mFirstRunTips != null) {
-            mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
-        }
+        dropHintTip();
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
+    }
+
+    /** With the Dock's hints off there is nothing for their tip to teach. */
+    private void dropHintTip() {
+        if (mPreferences != null && !mPreferences.isTrmxDockHints() && mFirstRunTips != null) {
+            mFirstRunTips.onGesture(com.termux.app.tips.Tip.BUTTON_HOLD);
+        }
     }
 
     /** Hands the bar the face its clock item wears and the look of its navigation item. */

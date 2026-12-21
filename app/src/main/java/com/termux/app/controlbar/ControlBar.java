@@ -1499,13 +1499,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     modifiers.tap(button);
                     return;
                 }
-                modifiers.hold(button);
-                // Held through its hint: the finger stands on the card, so the word says it stayed.
-                if (mHintCard != null && mHintButton != null && mHintButton.tap().equals(act)) {
-                    mHintCard.dismiss();
-                    mHintButton = null;
-                    say(from, from.actedCell(), 0, from.getContext().getString(
-                        com.termux.R.string.dock_hint_locked, from.nameOf(act)));
+                if (mHintCard != null && mHintCard.isShowing() && mHintButton != null && mHintButton.tap().equals(act)) {
+                    lockThroughHint();
+                } else {
+                    modifiers.hold(button);
                 }
                 return;
             }
@@ -2320,6 +2317,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether the raised bar stays up: a surface it opened is up, or edit mode brought it up. */
     private boolean keepsRaised() {
         return mRaised || mMenuOpen || isReadingCardOpen() || isPaneMenuOpen()
+            || (mHintCard != null && mHintCard.isShowing())
             || (mFullScreenHost != null && mFullScreenHost.surfaceOpen());
     }
 
@@ -4367,6 +4365,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private DockHintCard mHintCard;
     /** The button the hint is about, for its row. */
     @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
+    /** The view the hinted button stands in, and its cell there. */
+    @Nullable private ControlBarView mHintFrom;
+    @NonNull private final android.graphics.Rect mHintCell = new android.graphics.Rect();
     @Nullable private Runnable mEditDock;
 
     /** Who opens the Dock's editor for a hint's Edit Dock; null: the row does nothing. */
@@ -4389,6 +4390,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public boolean onHint(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockButton button,
                           @NonNull android.graphics.Rect cell, boolean usable) {
         if (mHintCard == null) mHintCard = new DockHintCard(mView, this::onHintRow);
+        mHintCell.set(cell);
         int[] at = new int[2];
         from.getLocationOnScreen(at);
         cell.offset(at[0], at[1]);
@@ -4397,6 +4399,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             up == null ? null : from.nameOf(up), usable);
         if (!mHintCard.show(words, cell, isRail(from))) return false;
         mHintButton = button;
+        mHintFrom = from;
         if (mWatch != null) mWatch.onButtonHint();
         return true;
     }
@@ -4409,19 +4412,41 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onHintLift() {
         if (mHintCard != null) mHintCard.lift();
-        used();
+        // A bar raised in full screen stays under its card; the idle drop takes it once that is gone.
+        if (mHintCard != null && mHintCard.isShowing()) scheduleIdle();
+        else used();
     }
 
     @Override
     public void onHintGone() {
         if (mHintCard != null) mHintCard.dismiss();
+        forgetHint();
+    }
+
+    private void forgetHint() {
+        mHintButton = null;
+        mHintFrom = null;
     }
 
     /** The hint's row was chosen: the modifier stays on, or the Dock's editor opens. */
     private void onHintRow(@NonNull DockHintText hint) {
-        com.termux.app.controlbar.dock.DockButton button = mHintButton;
-        if (hint.locks && button != null) onDockAct(button.tap(), true);
+        if (hint.locks) lockThroughHint();
         else if (!hint.holds && mEditDock != null) mEditDock.run();
+    }
+
+    /** The hinted modifier stays on, as its card says: armed or locked before, it is not let go. */
+    private void lockThroughHint() {
+        com.termux.app.controlbar.dock.DockButton hinted = mHintButton;
+        ControlBarView from = mHintFrom;
+        if (mHintCard != null) mHintCard.dismiss();
+        forgetHint();
+        if (hinted == null || from == null || mModifiers == null || !keysHaveTarget()) return;
+        com.termux.shared.termux.extrakeys.SpecialButton button =
+            com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(hinted.tap().value()));
+        if (button == null) return;
+        mModifiers.lock(button);
+        say(from, mHintCell, 0, from.getContext().getString(
+            com.termux.R.string.dock_hint_locked, from.nameOf(hinted.tap())));
     }
 
     private boolean isRail(@NonNull ControlBarView from) {

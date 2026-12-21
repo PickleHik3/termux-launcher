@@ -68,7 +68,7 @@ to turn pages.
 ## What a button does
 <!-- asked: what do the dock buttons do | how do I lock ctrl on the dock | turn off the dock hints | names under the dock icons -->
 
-- **Hold a button** to see what it does. The card also has **Edit Dock**.
+- **Hold a button** to see what it does. On most buttons the card also opens **Edit Dock**.
 - **Hold Ctrl, Alt, an arrow or another key that can be held**, then slide up onto the card: Ctrl and
   its like stay on until you tap them again, and an arrow repeats until you lift.
 - **Settings → Gestures → Button hints** turns the cards off. Holding a key then holds the key itself,
@@ -126,7 +126,7 @@ width (three cells at the least).
   letting go on one opens it.
 - With too few cells for every letter, it folds them: a few letters with dots between, and the
   letters near your thumb fan out as you slide.
-- Pressing Command palette and sliding up raises the same A–Z over the Dock on your thumb's side.
+- Pressing Search and sliding up raises the same A–Z over the Dock on your thumb's side.
 
 ## The top row
 <!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row -->

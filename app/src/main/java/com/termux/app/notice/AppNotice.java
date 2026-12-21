@@ -363,8 +363,8 @@ public final class AppNotice {
     @Nullable private static NearPress sNearPress;
 
     /**
-     * Runs {@code press}; a plain notice it raises before it returns goes to {@code near} instead of
-     * the pill at the top. One with something to tap, or a warning, stays the pill's.
+     * Runs {@code press}; a read-out it raises before it returns goes to {@code near} instead of the
+     * pill at the top. A sentence to read, something to tap and a warning stay the pill's.
      */
     @MainThread
     public static void during(@NonNull NearPress near, @NonNull Runnable press) {
@@ -380,7 +380,7 @@ public final class AppNotice {
     /** Hands one notice to the main thread's pill, from whichever thread raised it. */
     private static void post(@NonNull Context context, @NonNull AppNoticeItem item) {
         NearPress near = Looper.myLooper() == Looper.getMainLooper() ? sNearPress : null;
-        if (near != null && item.kind == AppNoticeItem.Kind.INFO && item.onActivate == null
+        if (near != null && item.fleeting && item.kind == AppNoticeItem.Kind.INFO && item.onActivate == null
             && !item.attention && !item.isSticky() && TextUtils.isEmpty(item.sub)
             && near.say(item.icon, item.title)) {
             return;

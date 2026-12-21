@@ -120,6 +120,27 @@ public class ControlBarButtonTouchTest {
         event.recycle();
     }
 
+    /** Sliding onto the hint promises the modifier stays on: one already armed is locked, not let go. */
+    @Test public void slidingOntoTheHintKeepsAnArmedModifierOn() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.modifier("ctrl")), 0));
+        tap(0);
+        assertEquals(ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
+
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
+        assertEquals("the hint alone changes nothing", ExtraKeyModifiers.State.ARMED, modifiers.state(SpecialButton.CTRL));
+        // The card stands over the button or, with no room there, under it.
+        for (int away = 20; away <= 80 && modifiers.state(SpecialButton.CTRL) != ExtraKeyModifiers.State.LOCKED; away += 20) {
+            touch(MotionEvent.ACTION_MOVE, c.centerX(), c.top - away);
+        }
+        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.top - 80);
+        assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
+    }
+
     private RectF cell(int index) {
         return view.mButtonCells.get(index);
     }

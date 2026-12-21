@@ -8,7 +8,7 @@ swipes, so this page also lists every action id you can use in those places.
 ## Open it
 <!-- asked: how do I open the command palette | tapping the dock magnifier does nothing | open palette -->
 
-- Tap **Command palette** (the magnifier) in the Dock.
+- Tap **Search** (the magnifier) in the Dock.
 - Press the leader, then `Space` or `Shift+P` (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
 - Swipe up on the space bar of the [launcher keyboard](Keyboard.md).
 
