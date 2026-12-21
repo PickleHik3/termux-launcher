@@ -3,6 +3,11 @@ package com.termux.app.fragments.settings.termux;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import androidx.preference.Preference;
+import androidx.preference.PreferenceManager;
+import androidx.preference.PreferenceScreen;
+import com.termux.R;
+import com.termux.app.fragments.settings.SegmentedPillPreference;
 import android.app.Application;
 import android.content.Intent;
 import android.os.Build;
@@ -48,5 +53,19 @@ public class LauncherDrawerViewTypePreferenceTest {
         assertEquals("categories", store.getString("app_launcher_drawer_view_type", "vertical"));
         store.putString("app_launcher_drawer_view_type", "corrupt-future-value");
         assertEquals("vertical", store.getString("app_launcher_drawer_view_type", "horizontal"));
+    }
+
+    @Test public void xmlExposesExactlyAllThreeModesAsAnInlinePill() {
+        PreferenceManager manager = new PreferenceManager(RuntimeEnvironment.getApplication());
+        manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(
+            RuntimeEnvironment.getApplication()));
+        PreferenceScreen screen = manager.inflateFromResource(
+            RuntimeEnvironment.getApplication(), R.xml.app_drawer_preferences, null);
+        Preference found = screen.findPreference("app_launcher_drawer_view_type");
+        assertTrue(found instanceof SegmentedPillPreference);
+        SegmentedPillPreference pill = (SegmentedPillPreference) found;
+        assertEquals(4, pill.segmentCount());
+        pill.setValue("categories");
+        assertEquals("categories", pill.getValue());
     }
 }

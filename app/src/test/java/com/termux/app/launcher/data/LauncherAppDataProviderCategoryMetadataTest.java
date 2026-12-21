@@ -13,7 +13,6 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.TestLauncherActivityInfo;
 import android.os.Build;
 
-import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import org.junit.Before;

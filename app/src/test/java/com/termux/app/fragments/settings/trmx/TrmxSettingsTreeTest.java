@@ -65,13 +65,6 @@ public class TrmxSettingsTreeTest {
             })));
     }
 
-    /** The group a setting row stands in. */
-    private static TrmxSettingsTree.Group groupOf(String id) {
-        TrmxSettingsTree.Item item = TrmxSettingsTree.setting(id);
-        assertNotNull(id + " has no row", item);
-        return item.group;
-    }
-
     /** The group linking v1's (or Trmx's own) {@code page}. */
     private static TrmxSettingsTree.Group groupLinking(String page) {
         TrmxSettingsTree.Group group = TrmxSettingsTree.groupLinking(page);

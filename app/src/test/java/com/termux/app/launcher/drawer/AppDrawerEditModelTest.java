@@ -18,7 +18,6 @@ import org.junit.Test;
 public class AppDrawerEditModelTest {
 
     private static final AppDrawerSection APPS = AppDrawerSection.APPS;
-    private static final AppDrawerSection CATS = AppDrawerSection.CATEGORIES;
 
     @Test public void theCornerButtonEntersWithoutLiftingATile() {
         AppDrawerEditModel m = AppDrawerEditModel.enter(Entry.CORNER_BUTTON);

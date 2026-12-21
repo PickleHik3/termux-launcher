@@ -177,4 +177,12 @@ public class WidgetGridCapsTest {
         assertEquals(turned, WidgetGridCaps.forLandscapeWall(
             new WidgetGridCaps.PortraitScreen(w, h, status, 0L), SEEDED_MARGIN_DP));
     }
+
+    @Test
+    public void landscapeSwapsWhatEachAxisCanHold() {
+        WidgetGridCaps landscape = WidgetGridCaps.forWall(673f, 386f, 0f);
+        // Ten fit, under the settings range's own ceiling (12).
+        assertEquals(10, landscape.maxColumns);
+        assertEquals(6, landscape.maxRows);
+    }
 }

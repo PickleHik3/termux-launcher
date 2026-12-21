@@ -141,4 +141,8 @@ public class AppDrawerCategoryGridMetricsTest {
     private static AppDrawerCategoryGridMetrics metrics(float width, float height) {
         return AppDrawerCategoryGridMetrics.resolve(width, height, 1f, 16f, 16f, 80f, BUDGET);
     }
+
+    @Test public void portraitTabletGetsAtLeastFourColumns() {
+        assertTrue(metrics(912f, 1400f).columns >= 4);
+    }
 }

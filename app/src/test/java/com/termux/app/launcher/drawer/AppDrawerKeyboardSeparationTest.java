@@ -1022,4 +1022,20 @@ public class AppDrawerKeyboardSeparationTest {
         assertEquals(AppDrawerKeyboardSeparation.dockedCardRestFrame(1000f, 2400f, 100f, 90f, 20f),
             AppDrawerKeyboardSeparation.dockedCardRestFrame(1000f, 2400f, 100f, 90f, 20f, 20f));
     }
+
+    @Test public void dockedKeyboardUpAtThePullIsNotSentAwayByAListDrag() {
+        docked();
+        AppDrawerContentView content = new AppDrawerContentView(plane.getContext());
+        content.setRevealListener(() -> { });
+        ReflectionHelpers.setField(content, "mSearchRevealRequested", true);
+        ReflectionHelpers.setField(controller, "mContent", content);
+        ReflectionHelpers.setField(controller, "mOpen", true);
+        ReflectionHelpers.setField(controller, "mKeyboardUpAtPull", true);
+        reveal(1f);
+
+        controller.onListDragHidesKeyboard();
+
+        Object spring = ReflectionHelpers.getField(controller, "mReveal");
+        assertEquals(1f, (float) ReflectionHelpers.getField(spring, "target"), 0f);
+    }
 }

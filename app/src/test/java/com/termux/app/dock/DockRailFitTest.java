@@ -26,7 +26,6 @@ import static org.junit.Assert.assertTrue;
  */
 public class DockRailFitTest {
 
-    private static final float DENSITY = 2.75f;
     private static final int SLOT = 161;
 
     /** The frame inset a side stack keeps at each end: none under Docked, the card's under Floating. */
