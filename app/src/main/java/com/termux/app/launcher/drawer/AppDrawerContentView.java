@@ -245,8 +245,8 @@ public final class AppDrawerContentView extends FrameLayout
     private final LauncherCategoryListStore mCategoryList;
     private final AppDrawerCategoryEditing mCategoryEditing;
     @Nullable private Runnable mTypingHook;
-    /** The catalogue the AI offer last found no apps in. */
-    @Nullable private List<LauncherAppEntry> mAiCheckedCatalogue;
+    /** The apps (by id) the AI offer last found none in. */
+    @Nullable private List<String> mAiCheckedIds;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
     @Nullable private List<String> mClassifiedIds;
@@ -898,8 +898,11 @@ public final class AppDrawerContentView extends FrameLayout
         if (!list.pending().contains(AppDrawerCategory.AI.slug) || mCategoryList.aiOffered()) return null;
         List<LauncherAppEntry> catalogue =
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext()).getAllApps();
-        // The same apps already found to hold none: no pass on every open.
-        if (catalogue == mAiCheckedCatalogue) return null;
+        // The same apps already found to hold none: no pass on every open. Keyed on the apps, not
+        // the list: the provider hands out a new list each call when any app is hidden.
+        List<String> ids = new ArrayList<>(catalogue.size());
+        for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
+        if (ids.equals(mAiCheckedIds)) return null;
         AppDrawerCategoryList withAi = list.adopting(AppDrawerCategory.AI.slug);
         // Hand placements hold; a model's earlier answers in the file do not, since they were given
         // without an AI category to choose (Claude filed under Work & School).
@@ -908,7 +911,7 @@ public final class AppDrawerContentView extends FrameLayout
         List<LauncherAppEntry> apps = new ArrayList<>();
         for (LauncherAppEntry entry : catalogue)
             if (AppDrawerCategory.AI.equals(classifier.taxonomy(entry, android.os.Build.VERSION.SDK_INT))) apps.add(entry);
-        mAiCheckedCatalogue = apps.isEmpty() ? catalogue : null;
+        mAiCheckedIds = apps.isEmpty() ? ids : null;
         return apps;
     }
 
