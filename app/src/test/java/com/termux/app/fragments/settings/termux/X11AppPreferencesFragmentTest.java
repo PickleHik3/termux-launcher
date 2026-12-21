@@ -139,7 +139,7 @@ public class X11AppPreferencesFragmentTest {
     }
 
     @Test
-    public void runThroughX11SitsUnderOpensInAndShowsOnlyInWindows() {
+    public void runThroughX11SitsUnderOpensIn() {
         store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
         X11AppPreferencesFragment page = launch(forApp());
         ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_VIA_X11);
@@ -154,12 +154,28 @@ public class X11AppPreferencesFragmentTest {
         assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.OFF, store.viaX11(ID));
         pick(page, X11AppPreferencesFragment.KEY_VIA_X11, X11AppPreferencesFragment.VIA_AUTOMATIC);
         assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.AUTOMATIC, store.viaX11(ID));
-        // Opens in Single screen: the row goes, and its value is kept.
+    }
+
+    /**
+     * Opens in Single screen: Run through X11 has no effect there, but the row stays, names its
+     * value and when it applies, and can still be set back.
+     */
+    @Test
+    public void runThroughX11StaysWhileTheAppOpensOnTheSingleScreen() {
+        store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
+        X11AppPreferencesFragment page = launch(forApp());
+        ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_VIA_X11);
         pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "on");
         pick(page, X11AppPreferencesFragment.KEY_DISPLAY, com.termux.app.x11.LinuxAppDisplayRow.VALUE_X11);
         ShadowLooper.idleMainLooper();
-        assertFalse(row.isVisible());
-        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.ON, store.viaX11(ID));
+        assertTrue(row.isVisible());
+        assertEquals("on", row.getValue());
+        assertEquals(context.getString(R.string.settings_x11_app_via_x11_summary_single_screen,
+            context.getString(R.string.settings_x11_app_via_x11_on)), String.valueOf(row.getSummary()));
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, X11AppPreferencesFragment.VIA_AUTOMATIC);
+        ShadowLooper.idleMainLooper();
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.AUTOMATIC, store.viaX11(ID));
+        assertEquals(X11AppPreferencesFragment.VIA_AUTOMATIC, row.getValue());
     }
 
     @Test

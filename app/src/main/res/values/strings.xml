@@ -682,6 +682,7 @@
     <string name="settings_x11_app_display_default">Default</string>
     <string name="settings_x11_app_via_x11_title">Run through X11</string>
     <string name="settings_x11_app_via_x11_summary">%1$s. For an app that does not draw or behaves oddly in its window.</string>
+    <string name="settings_x11_app_via_x11_summary_single_screen">%1$s. Used when the app opens in Windows.</string>
     <string name="settings_x11_app_via_x11_automatic">Automatic</string>
     <string name="settings_x11_app_via_x11_on">On</string>
     <string name="settings_x11_app_via_x11_off">Off</string>

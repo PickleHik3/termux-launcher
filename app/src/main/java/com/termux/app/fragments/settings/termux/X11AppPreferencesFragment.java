@@ -335,8 +335,8 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
     static final String VIA_AUTOMATIC = "automatic";
 
     /**
-     * Run through X11: Automatic, On or Off, directly under Opens in. Shown only while the app
-     * opens in Windows ({@link #refreshViaX11Row}); its stored value is kept while it is hidden.
+     * Run through X11: Automatic, On or Off, directly under Opens in. It matters only while the
+     * app opens in Windows, and says so otherwise ({@link #refreshViaX11Row}).
      */
     private void addViaX11Row(@NonNull Context context, @NonNull PreferenceScreen screen,
                               boolean desktop, boolean waylandDesktop) {
@@ -365,11 +365,12 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
                                          @NonNull X11AppSettingsStore kept, @NonNull String id) {
         ListPreference row = screen.findPreference(KEY_VIA_X11);
         if (row == null) return;
-        boolean shown = LinuxAppDisplayRow.opensInWindows(context, kept, id, !X11Apps.containerOf(id).isEmpty());
-        if (row.isVisible() != shown) row.setVisible(shown);
+        // Shown on the single screen too, where it has no effect: a hidden row hid its value.
+        boolean windows = LinuxAppDisplayRow.opensInWindows(context, kept, id, !X11Apps.containerOf(id).isEmpty());
         String value = LinuxAppDisplayRow.viaX11Value(kept, id);
         row.setValue(value == null ? VIA_AUTOMATIC : value);
-        row.setSummary(context.getString(R.string.settings_x11_app_via_x11_summary, row.getEntry()));
+        row.setSummary(context.getString(windows ? R.string.settings_x11_app_via_x11_summary
+            : R.string.settings_x11_app_via_x11_summary_single_screen, row.getEntry()));
     }
 
     static final String KEY_REMOVE = "x11_desktop_remove";
