@@ -115,7 +115,7 @@ if [ "$push" = 1 ]; then
     git push origin "$here" 2>&1 | tail -1
     if [ "${PIPESTATUS[0]}" != 0 ]; then
         echo "merged $branch into $here at $after; the push FAILED, so it is local only"
-        echo "pull and push again, or drop it: git reset --hard $before"
+        echo "to merge again on the new tip: git reset --hard $before && git pull && scripts/merge-gated.sh $branch"
         [ -z "$fixed" ] || echo "issues left open (close them once the merge is on origin): $fixed"
         exit 1
     fi
