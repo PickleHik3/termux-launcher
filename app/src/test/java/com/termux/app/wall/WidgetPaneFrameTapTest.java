@@ -378,6 +378,7 @@ public class WidgetPaneFrameTapTest {
         tap(page, wallpaperX(activity), tabCentreY(activity));
 
         assertEquals(Arrays.asList("edit", "appearance"), calls.log);
+        assertFalse(page.isControlsTabShown());
     }
 
     @Test

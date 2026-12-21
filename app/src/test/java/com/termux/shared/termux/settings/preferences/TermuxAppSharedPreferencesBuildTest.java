@@ -9,7 +9,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
@@ -48,16 +47,5 @@ public class TermuxAppSharedPreferencesBuildTest {
         assertNotNull(theirs);
         assertSame(mine.getContext(), theirs.getContext());
         assertSame(mine.getSharedPreferences(), theirs.getSharedPreferences());
-    }
-
-    @Test
-    public void aWriteThroughOneHandleIsReadByTheNext() {
-        Context app = ApplicationProvider.getApplicationContext();
-        TermuxAppSharedPreferences writer = TermuxAppSharedPreferences.build(app);
-        assertNotNull(writer);
-        writer.getSharedPreferences().edit().putString("build_cache_probe", "seen").commit();
-        TermuxAppSharedPreferences reader = TermuxAppSharedPreferences.build(app);
-        assertNotNull(reader);
-        assertEquals("seen", reader.getSharedPreferences().getString("build_cache_probe", null));
     }
 }

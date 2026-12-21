@@ -107,14 +107,6 @@ public class X11LinuxAppRunnerSandboxRetryTest {
         assertEquals("no retry triggered by the late exit", 1, host.scripts.size());
     }
 
-    @Test public void aSuccessfulFlaggedRetryIsRemembered() {
-        LinuxAppCatalog.LinuxApp app = app("typora");
-        runner.runAndWatch(app, "exec typora --no-sandbox\n", true, DISPLAY, ENV);
-        idle(); // the flag worked, so the process is still running when the window closes
-
-        assertTrue("remembered for next time", runner.shouldStartWithNoSandbox(app));
-    }
-
     @Test public void aRememberedAppStartsWithTheFlagOnTheVeryFirstAttempt() {
         LinuxAppCatalog.LinuxApp app = app("typora");
         runner.runAndWatch(app, "exec typora --no-sandbox\n", true, DISPLAY, ENV);

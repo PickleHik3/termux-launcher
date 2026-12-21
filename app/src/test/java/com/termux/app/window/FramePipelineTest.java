@@ -135,6 +135,11 @@ public class FramePipelineTest {
     }
 
     @Test
+    public void theGlassCommitIsTheTablesLastStep() {
+        assertEquals(FrameStep.TABLE.length - 1, FrameStep.GLASS_COMMIT.ordinal());
+    }
+
+    @Test
     public void theGlassCommitRunsAfterTheChromeCommitInOneFrame() {
         List<String> order = new ArrayList<>();
         chromeStep = () -> order.add("chrome");

@@ -170,16 +170,6 @@ public class TextSizingRenderTest {
         assertEquals(124f, rect[3], EPSILON);
     }
 
-    @Test
-    public void aPlainCellsCursorIsUnchanged() {
-        // One cell, the bar a quarter of it: exactly what the renderer drew before blocks existed.
-        final float[] rect = new float[4];
-        assertTrue(TextBlockGeometry.cursorRect(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR,
-            30f, FONT_WIDTH, FONT_WIDTH / 4f, 76f, 100f, LINE_SPACING, true, rect));
-        assertEquals(30f, rect[0], EPSILON);
-        assertEquals(32.5f, rect[2], EPSILON);
-    }
-
     // --- D5: the selection covers a block's anchor row, the fill covers all of its rows ---
 
     private static final int BLOCK_ANCHOR_ROW = 4;

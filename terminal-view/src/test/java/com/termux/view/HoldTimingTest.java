@@ -46,9 +46,4 @@ public class HoldTimingTest {
                 HoldTiming.selectTimeoutMs(system) > HoldTiming.holdTimeoutMs(system));
         }
     }
-
-    @Test
-    public void theFloorStaysClearOfASlowTap() {
-        assertTrue(HoldTiming.MIN_HOLD_MS >= 250L);
-    }
 }

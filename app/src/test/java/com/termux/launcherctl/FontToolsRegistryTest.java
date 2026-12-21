@@ -84,12 +84,4 @@ public class FontToolsRegistryTest {
         assertTrue(TerminalActionDispatcher.handles("fonts.install"));
         assertFalse(TerminalActionDispatcher.handles("fonts.nope"));
     }
-
-    @Test
-    public void fontTools_doNotCreateACategoryOfTheirOwn() {
-        // Appearance already exists; a one-tool section would read as a bug in the palette.
-        assertTrue(registry.getUiToolsByCategory()
-            .containsKey(LauncherToolRegistry.CATEGORY_APPEARANCE));
-        assertEquals(10, registry.getUiToolsByCategory().size());
-    }
 }

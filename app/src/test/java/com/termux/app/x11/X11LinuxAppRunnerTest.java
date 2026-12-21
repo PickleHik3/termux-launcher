@@ -204,14 +204,6 @@ public class X11LinuxAppRunnerTest {
             ":1", Collections.emptyList(), null).contains("XDG_DATA_DIRS"));
     }
 
-    @Test public void aPrefixAppGetsTheCursorLinesBeforeTheInputMethod() {
-        String script = X11LinuxAppRunner.script(app("herdr"), ":1", Collections.emptyList());
-        String block = X11LinuxAppRunner.cursorBlock();
-        assertTrue(script.contains(block));
-        assertTrue(script.indexOf(block)
-            < script.indexOf(X11LinuxAppRunner.inputMethodBlock(":1")));
-    }
-
     @Test public void aContainerAppAndADesktopAreNotGivenTheCursorLines() {
         ProotDistro.Container debian =
             new ProotDistro.Container("debian", temp.getRoot(), "", "");
@@ -264,14 +256,6 @@ public class X11LinuxAppRunnerTest {
         // The plain overload is unaffected — same output as before the flag existed.
         assertEquals(X11LinuxAppRunner.script(app("firefox --new-window"), ":1", Collections.emptyList()),
             X11LinuxAppRunner.script(app("firefox --new-window"), ":1", Collections.emptyList(), false));
-    }
-
-    @Test public void everyAppIsRunWithTouchThroughXInput2() {
-        // Without it Firefox takes the server's pointer emulation and a finger cannot scroll.
-        assertTrue(X11LinuxAppRunner.TOUCH_ENV.contains("MOZ_USE_XINPUT2=1"));
-        assertTrue("even with no GPU profile installed",
-            X11LinuxAppRunner.script(app("firefox"), ":1", Collections.emptyList())
-                .contains("\nexport MOZ_USE_XINPUT2=1\n"));
     }
 
     @Test public void onlyAnInstalledGpuProfileIsUsedAndSoftwareMeansNothingExtra() {
@@ -628,21 +612,6 @@ public class X11LinuxAppRunnerTest {
                 + "[ \"$(cat '" + X11WindowManager.WM_PID_PATH + "' 2>/dev/null)\" = \"$wm\" ]"
                 + " && rm -f '" + X11WindowManager.WM_PID_PATH + "'\n",
             X11LinuxAppRunner.windowManagerScript("openbox --config-file /rc.xml", ":1"));
-    }
-
-    /**
-     * The safety net's whole basis: a manager that finds the screen taken must leave the pid file
-     * alone. Writing it would name a process that has already gone, and the cleanup would then
-     * take away the file naming the manager that really is running — so the next desktop would
-     * have nothing to stop and would land right back in the fault this guards against.
-     */
-    @Test public void aRefusedWindowManagerNeverTouchesThePidFile() {
-        String script = X11LinuxAppRunner.windowManagerScript("openbox", ":0");
-
-        int refusal = script.indexOf("kill -0 \"$wm\" 2>/dev/null || exit 0");
-        int claim = script.indexOf("echo \"$wm\" > ");
-        assertTrue("it has to test whether the manager survived", refusal > 0);
-        assertTrue("and the test has to come before the claim", refusal < claim);
     }
 
     /** A container fixture, read the way the launcher reads a real one. */

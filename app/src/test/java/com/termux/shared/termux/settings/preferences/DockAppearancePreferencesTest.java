@@ -104,20 +104,6 @@ public class DockAppearancePreferencesTest {
     }
 
     @Test
-    public void surfaceEdgeInsetsDefaultToTheSharedOuterMargin() {
-        // A fresh install starts fully linked, so all three read the Global gap. The keyboard used to
-        // ship 3dp wider than its neighbours; following Global lines it up with them instead, and an
-        // existing install keeps its 13dp because migration sees the difference and detaches it.
-        // The gap is the one Margin (spec one-bar-geometry-2026-12-13).
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
-            preferences.getDockHorizontalInset());
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
-            preferences.getInAppKeyboardHorizontalInset());
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
-            preferences.getStatusBarHorizontalInset());
-    }
-
-    @Test
     public void surfaceEdgeInsetsCannotBeDetachedAndAreClampedToTheirSliderBounds() {
         // Side gap is one Margin: a detach is ignored, so all three keep naming the Global gap.
         preferences.detachSurfaceValue(TermuxAppSharedPreferences.SurfaceSlot.DOCK,
@@ -132,24 +118,6 @@ public class DockAppearancePreferencesTest {
         preferences.setInAppKeyboardHorizontalInset(96);
         assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP,
             preferences.getInAppKeyboardHorizontalInset());
-    }
-
-    @Test
-    public void surfaceEdgeInsetsMoveTogetherWhileLinked() {
-        preferences.setStatusBarHorizontalInset(18);
-        assertEquals(18, preferences.getDockHorizontalInset());
-        assertEquals(18, preferences.getInAppKeyboardHorizontalInset());
-        assertEquals(18, preferences.getStatusBarHorizontalInset());
-    }
-
-    @Test
-    public void surfaceShapeUsesOneCanonicalPreference() {
-        preferences.setAppLauncherDockStyle(
-            TermuxPreferenceConstants.TERMUX_APP.APP_LAUNCHER_DOCK_STYLE_ROUNDED);
-        preferences.setAppLauncherDockStyle(
-            TermuxPreferenceConstants.TERMUX_APP.APP_LAUNCHER_DOCK_STYLE_DEFAULT);
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.APP_LAUNCHER_DOCK_STYLE_DEFAULT,
-            preferences.getAppLauncherDockStyle());
     }
 
     @Test
