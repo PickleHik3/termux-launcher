@@ -46,6 +46,7 @@ import com.termux.app.launcher.data.LauncherCategoryPasteNotification;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
 import com.termux.app.launcher.data.LauncherCategorySortChoice;
 import com.termux.app.launcher.data.LauncherCategorySortPlan;
+import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategorySortPrompt;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.interact.ShareUtils;
@@ -468,7 +469,8 @@ final class CategorySortDialogs {
                                    @NonNull List<LauncherCategorySortPrompt.AppEntry> apps,
                                    boolean toast) {
         ShareUtils.copyTextToClipboard(context, "Trmx Launcher app categories",
-            LauncherCategorySortPrompt.pasteablePrompt(apps), null);
+            LauncherCategorySortPrompt.pasteablePrompt(
+                new LauncherCategoryListStore(context).current(), apps), null);
         if (toast) AppNotice.show(context,
             R.string.settings_app_drawer_category_sort_paste_copied, false);
     }

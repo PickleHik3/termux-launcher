@@ -448,10 +448,10 @@ public final class AppDrawerCategoryView extends ViewGroup
         morph.setFrames(sourceFrame, destination, radius, radius);
         morph.setVisibility(VISIBLE);
         morph.setClickable(true); // consumes transition-body touches without parent interception.
-        detailHeader.setText(getResources().getString(bucket.category.labelRes));
+        detailHeader.setText(bucket.category.label(getResources()));
         detailHeader.setContentDescription(getResources().getString(
             R.string.app_drawer_category_collapse,
-            getResources().getString(bucket.category.labelRes)));
+            bucket.category.label(getResources())));
         collapseChevron.setContentDescription(detailHeader.getContentDescription());
         bindDetailCount(bucket);
         detailHeader.setVisibility(VISIBLE);

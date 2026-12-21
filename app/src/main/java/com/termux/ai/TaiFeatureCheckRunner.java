@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.data.LauncherCategorySortPrompt;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.terminal.inappkeyboard.voice.LocalTaiVoiceTextPolisher;
 import com.termux.app.terminal.inappkeyboard.voice.VoicePolishRules;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -453,11 +454,13 @@ public final class TaiFeatureCheckRunner {
         }
         Totals totals = new Totals();
         boolean correct = true;
-        List<String> slugs = LauncherCategorySortPrompt.categorySlugs();
-        startFeaturePhase(apps.size(), LauncherCategorySortPrompt.singleAppPrompt(apps.get(0)[1], apps.get(0)[0]));
+        // The shipped defaults: the check measures the model, not this phone's own categories.
+        AppDrawerCategoryList list = AppDrawerCategoryList.defaults();
+        List<String> slugs = LauncherCategorySortPrompt.categorySlugs(list);
+        startFeaturePhase(apps.size(), LauncherCategorySortPrompt.singleAppPrompt(list, apps.get(0)[1], apps.get(0)[0]));
         for (int i = 0; i < apps.size(); i++) {
             JSONObject body = TaiCallerRequests.categoryBody(run.spec.id,
-                LauncherCategorySortPrompt.singleAppPrompt(apps.get(i)[1], apps.get(i)[0]), LauncherCategorySortPrompt.MAX_TOKENS);
+                LauncherCategorySortPrompt.singleAppPrompt(list, apps.get(i)[1], apps.get(i)[0]), LauncherCategorySortPrompt.MAX_TOKENS);
             Reply reply = stream(run, body, i + 1, apps.size());
             if (!totals.add(reply, m)) return false;
             correct &= TaiFeatureCheck.sortAnswerOk(reply.text(), slugs);

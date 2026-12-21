@@ -25,6 +25,7 @@ import com.termux.ai.TaiManager;
 import com.termux.ai.TaiRuntimePresence;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import org.json.JSONArray;
@@ -267,6 +268,8 @@ public final class LauncherCategorySortService extends Service {
             return;
         }
 
+        // One list for the whole run: a category made while it runs is the next run's.
+        AppDrawerCategoryList list = new LauncherCategoryListStore(this).current();
         TaiManager manager = TaiManager.getInstance(this);
         // The sort unloads what it loads when it is done, and leaves a model it found resident.
         TaiRuntimePresence.Snapshot before = TaiRuntimePresence.read(this);
@@ -285,13 +288,14 @@ public final class LauncherCategorySortService extends Service {
             return;
         }
         try {
-            sortPending(manager, modelId, pending, labelByPackage, assignments, provider);
+            sortPending(manager, list, modelId, pending, labelByPackage, assignments, provider);
         } finally {
             restoreRuntime(manager, modelId, residentBefore);
         }
     }
 
-    private void sortPending(@NonNull TaiManager manager, @Nullable String modelId,
+    private void sortPending(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
+                             @Nullable String modelId,
                              @NonNull List<String> pending, @NonNull Map<String, String> labelByPackage,
                              @NonNull Assignments assignments,
                              @NonNull LauncherAppDataProvider provider) throws Exception {
@@ -301,7 +305,7 @@ public final class LauncherCategorySortService extends Service {
         if (TaiCallerRequests.isRemoteModel(modelId)) {
             // Stops on the first failed request already: see LauncherCategoryRemoteSort.
             LauncherCategoryRemoteSort.Result result = LauncherCategoryRemoteSort.run(pending,
-                new RemoteRequests(manager, modelId, labelByPackage, assignments));
+                new RemoteRequests(manager, list, modelId, labelByPackage, assignments));
             stopError = result.error;
         } else {
             List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
@@ -309,7 +313,8 @@ public final class LauncherCategorySortService extends Service {
                 String label = labelByPackage.get(packageName);
                 apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label == null ? packageName : label));
             }
-            stalled = LauncherCategoryLocalSort.run(apps, new LocalRequests(manager, modelId, assignments)).stalled;
+            stalled = LauncherCategoryLocalSort.run(list, apps,
+                new LocalRequests(manager, list, modelId, assignments)).stalled;
         }
         int assigned = assignments.assigned;
 
@@ -480,11 +485,14 @@ public final class LauncherCategorySortService extends Service {
      */
     private final class LocalRequests implements LauncherCategoryLocalSort.Requests {
         private final TaiManager manager;
+        private final AppDrawerCategoryList list;
         @Nullable private final String modelId;
         private final Assignments assignments;
 
-        LocalRequests(@NonNull TaiManager manager, @Nullable String modelId, @NonNull Assignments assignments) {
+        LocalRequests(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
+                      @Nullable String modelId, @NonNull Assignments assignments) {
             this.manager = manager;
+            this.list = list;
             this.modelId = modelId;
             this.assignments = assignments;
         }
@@ -497,17 +505,17 @@ public final class LauncherCategorySortService extends Service {
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer batch(@NonNull List<LauncherCategorySortPrompt.AppEntry> apps) {
-            return ask(manager, modelId, LauncherCategorySortPrompt.batchPrompt(apps),
-                LauncherCategorySortPrompt.batchMaxTokens(apps), 0L, true,
-                content -> LauncherCategorySortPrompt.parseBatchReply(content, apps));
+            return ask(manager, modelId, LauncherCategorySortPrompt.batchPrompt(list, apps),
+                LauncherCategorySortPrompt.batchMaxTokens(list, apps), 0L, true,
+                content -> LauncherCategorySortPrompt.parseBatchReply(list, content, apps));
         }
 
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer single(@NonNull LauncherCategorySortPrompt.AppEntry app) {
-            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(app.label, app.packageName),
+            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(list, app.label, app.packageName),
                 LauncherCategorySortPrompt.MAX_TOKENS, 0L, true, content -> {
-                    String slug = LauncherCategorySortPrompt.parseCategory(content);
+                    String slug = LauncherCategorySortPrompt.parseCategory(list, content);
                     return slug == null ? Collections.emptyMap() : Collections.singletonMap(app.packageName, slug);
                 });
         }
@@ -570,13 +578,16 @@ public final class LauncherCategorySortService extends Service {
      */
     private final class RemoteRequests implements LauncherCategoryRemoteSort.Requests {
         private final TaiManager manager;
+        private final AppDrawerCategoryList list;
         private final String modelId;
         private final Map<String, String> labelByPackage;
         private final Assignments assignments;
 
-        RemoteRequests(@NonNull TaiManager manager, @NonNull String modelId,
+        RemoteRequests(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
+                       @NonNull String modelId,
                        @NonNull Map<String, String> labelByPackage, @NonNull Assignments assignments) {
             this.manager = manager;
+            this.list = list;
             this.modelId = modelId;
             this.labelByPackage = labelByPackage;
             this.assignments = assignments;
@@ -592,17 +603,17 @@ public final class LauncherCategorySortService extends Service {
         public LauncherCategoryRemoteSort.Answer batch(@NonNull List<String> packages) {
             List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
             for (String packageName : packages) apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label(packageName)));
-            return ask(manager, modelId, LauncherCategorySortPrompt.pasteablePrompt(apps),
+            return ask(manager, modelId, LauncherCategorySortPrompt.pasteablePrompt(list, apps),
                 LauncherCategoryRemoteSort.maxTokens(packages.size()), REMOTE_BLOCK_TIMEOUT_MS, false,
-                content -> LauncherCategorySortPrompt.parsePastedReply(content, new HashSet<>(packages)));
+                content -> LauncherCategorySortPrompt.parsePastedReply(list, content, new HashSet<>(packages)));
         }
 
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer single(@NonNull String packageName) {
-            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(label(packageName), packageName),
+            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(list, label(packageName), packageName),
                 LauncherCategorySortPrompt.MAX_TOKENS, 0L, false, content -> {
-                    String slug = LauncherCategorySortPrompt.parseCategory(content);
+                    String slug = LauncherCategorySortPrompt.parseCategory(list, content);
                     return slug == null ? Collections.emptyMap() : Collections.singletonMap(packageName, slug);
                 });
         }

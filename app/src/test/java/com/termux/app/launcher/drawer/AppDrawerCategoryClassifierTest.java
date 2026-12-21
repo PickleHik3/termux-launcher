@@ -34,7 +34,7 @@ public class AppDrawerCategoryClassifierTest {
         overrides.put("com.example.bank", AppDrawerCategory.HEALTH);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
             AppDrawerCuratedCategoryMap.parse(new StringReader(
-                "# schema=2\ncom.example.bank,finance,force\n")), overrides::get);
+                "# schema=2\ncom.example.bank,finance,force\n")), (pkg, list) -> overrides.get(pkg));
         LauncherAppEntry entry = app("com.example.bank", "Bank",
             ApplicationInfo.CATEGORY_SOCIAL, 0);
         AppDrawerCategoryAssignment user = classifier.assign(entry, 28, NO_ROLES);
@@ -92,7 +92,7 @@ public class AppDrawerCategoryClassifierTest {
         Map<String, AppDrawerCategory> overrides =
             Collections.singletonMap(X11Apps.PACKAGE, AppDrawerCategory.PRODUCTIVITY);
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            AppDrawerCuratedCategoryMap.empty(), overrides::get);
+            AppDrawerCuratedCategoryMap.empty(), (pkg, list) -> overrides.get(pkg));
         LauncherAppEntry entry = linuxApp("typora.desktop", "Typora");
         AppDrawerCategoryAssignment assignment = classifier.assign(entry, 28, NO_ROLES);
         assertEquals(AppDrawerCategory.PRODUCTIVITY, assignment.category);
@@ -334,6 +334,40 @@ public class AppDrawerCategoryClassifierTest {
                                        AppDrawerCategory expected) {
         assertEquals(expected, classifier.taxonomy(
             app("com.example.p" + platform, "App", platform, 0), 28));
+    }
+
+    @Test public void aCategoryThePhoneLacksHasNoOpinionAndTheNextStageDecides() throws Exception {
+        AppDrawerCuratedCategoryMap curated = AppDrawerCuratedCategoryMap.parse(new StringReader(
+            "# schema=2\ncom.anthropic.claude,ai,force\n"));
+        LauncherAppEntry claude = app("com.anthropic.claude", "Claude",
+            ApplicationInfo.CATEGORY_PRODUCTIVITY, 0);
+        AppDrawerCategoryList withoutAi = AppDrawerCategoryList.defaults().without("ai");
+
+        assertEquals(AppDrawerCategory.AI, new AppDrawerCategoryClassifier(curated, null,
+            AppDrawerCategoryList::defaults).assign(claude, 28, NO_ROLES).category);
+        AppDrawerCategoryAssignment fallen = new AppDrawerCategoryClassifier(curated, null,
+            () -> withoutAi).assign(claude, 28, NO_ROLES);
+        assertEquals(AppDrawerCategory.PRODUCTIVITY, fallen.category);
+        assertEquals(Source.PLATFORM, fallen.source);
+    }
+
+    @Test public void anAppPutInACategoryTheUserMadeIsShownThereUnderItsName() {
+        AppDrawerCategoryList list = AppDrawerCategoryList.defaults()
+            .withCategory("Audio", null, null).list;
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            AppDrawerCuratedCategoryMap.empty(),
+            (pkg, current) -> pkg.equals("com.fiio.control") ? current.fromSlug("audio") : null,
+            () -> list);
+
+        List<AppDrawerCategoryBucket> buckets = classifier.classify(
+            Collections.singletonList(app("com.fiio.control", "FiiO Control",
+                ApplicationInfo.CATEGORY_AUDIO, 0)),
+            Collections.emptyList(), NOW, 28);
+
+        AppDrawerCategoryBucket audio = buckets.get(buckets.size() - 1);
+        assertEquals("audio", audio.category.slug);
+        assertEquals("Audio", audio.category.title);
+        assertEquals(Arrays.asList("FiiO Control"), labels(audio.entries()));
     }
 
     private static LauncherAppEntry app(String pkg, String label, int category, long installed) {

@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import com.termux.app.launcher.data.LauncherCategorySortPrompt.AppEntry;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,6 +16,8 @@ import java.util.Set;
 import org.junit.Test;
 
 public class LauncherCategorySortPromptTest {
+
+    private static final AppDrawerCategoryList LIST = AppDrawerCategoryList.defaults();
 
     private static int countOccurrences(String haystack, String needle) {
         int count = 0;
@@ -28,16 +31,49 @@ public class LauncherCategorySortPromptTest {
 
     @Test public void theHealthDescriptionNamesSportAndWorkouts() {
         // pong 2026-10-05: E2B went from 15/18 to 17/18 on an 18-app set with this wording (Strava, Calm).
-        String prompt = LauncherCategorySortPrompt.singleAppPrompt("Strava", "com.strava");
+        String prompt = LauncherCategorySortPrompt.singleAppPrompt(LIST, "Strava", "com.strava");
         assertTrue(prompt.contains("- health: health, fitness, sport, workouts and medical\n"));
         assertFalse(prompt.contains("health, fitness and medical"));
     }
 
+    @Test public void withoutTheAiCategoryThePromptIsTheBenchmarkedOne() {
+        java.util.List<AppDrawerCategory> before = new java.util.ArrayList<>(AppDrawerCategory.builtIns());
+        before.remove(AppDrawerCategory.AI);
+        AppDrawerCategoryList withoutAi = AppDrawerCategoryList.restore(before,
+            java.util.Collections.emptyMap(), java.util.Collections.emptyList(),
+            java.util.Collections.emptyList());
+
+        String prompt = LauncherCategorySortPrompt.singleAppPrompt(withoutAi, "Claude", "com.anthropic.claude");
+
+        assertTrue(prompt.contains("- productivity: work, documents, notes, email, calendar, cloud storage, AI assistants\n"));
+        assertFalse(prompt.contains("- ai:"));
+    }
+
+    @Test public void withTheAiCategoryWorkNoLongerClaimsTheAssistants() {
+        String prompt = LauncherCategorySortPrompt.singleAppPrompt(LIST, "Claude", "com.anthropic.claude");
+
+        assertTrue(prompt.contains("- productivity: work, documents, notes, email, calendar, cloud storage\n"));
+        assertTrue(prompt.contains("- ai: AI assistants, chatbots and apps that run AI models\n"));
+    }
+
+    @Test public void aCategoryTheUserMadeIsOfferedByNameAndCanBeAnswered() {
+        AppDrawerCategoryList mine = LIST.withCategory("Kuwait services",
+            "government, telecom and local bank apps", null).list
+            .withCategory("خدمات", null, null).list;
+
+        String prompt = LauncherCategorySortPrompt.singleAppPrompt(mine, "Sahel", "kw.gov.sahel");
+
+        assertTrue(prompt.contains(
+            "- kuwait_services: Kuwait services (government, telecom and local bank apps)\n"));
+        assertEquals("kuwait_services", LauncherCategorySortPrompt.parseCategory(mine, "kuwait_services"));
+        assertEquals("خدمات", LauncherCategorySortPrompt.parseCategory(mine, "The answer: خدمات."));
+    }
+
     @Test public void singleAppPromptListsEveryAssignableCategoryAndNoSyntheticOne() {
-        String prompt = LauncherCategorySortPrompt.singleAppPrompt("Signal", "org.thoughtcrime");
-        for (AppDrawerCategory category : AppDrawerCategory.values()) {
-            if (category.synthetic || category == AppDrawerCategory.DESKTOPS
-                || category == AppDrawerCategory.LINUX_APPS) {
+        String prompt = LauncherCategorySortPrompt.singleAppPrompt(LIST, "Signal", "org.thoughtcrime");
+        for (AppDrawerCategory category : AppDrawerCategory.builtIns()) {
+            if (category.synthetic || category.equals(AppDrawerCategory.DESKTOPS)
+                || category.equals(AppDrawerCategory.LINUX_APPS)) {
                 assertFalse("slug offered that no Android app belongs in: " + category.slug,
                     prompt.contains(category.slug));
             } else {
@@ -50,32 +86,32 @@ public class LauncherCategorySortPromptTest {
     }
 
     @Test public void parseCategoryAcceptsBareSlug() {
-        assertEquals("social", LauncherCategorySortPrompt.parseCategory("social"));
+        assertEquals("social", LauncherCategorySortPrompt.parseCategory(LIST, "social"));
     }
 
     @Test public void parseCategoryFindsSlugInsideSentence() {
-        assertEquals("photo_video", LauncherCategorySortPrompt.parseCategory(
+        assertEquals("photo_video", LauncherCategorySortPrompt.parseCategory(LIST, 
             "This app belongs in the photo_video category."));
     }
 
     @Test public void parseCategoryIsCaseInsensitive() {
-        assertEquals("finance", LauncherCategorySortPrompt.parseCategory("FINANCE"));
-        assertEquals("games", LauncherCategorySortPrompt.parseCategory("Games"));
+        assertEquals("finance", LauncherCategorySortPrompt.parseCategory(LIST, "FINANCE"));
+        assertEquals("games", LauncherCategorySortPrompt.parseCategory(LIST, "Games"));
     }
 
     @Test public void parseCategoryRejectsBareNumber() {
-        assertNull(LauncherCategorySortPrompt.parseCategory("2"));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, "2"));
     }
 
     @Test public void parseCategoryRejectsEmptyReply() {
-        assertNull(LauncherCategorySortPrompt.parseCategory(""));
-        assertNull(LauncherCategorySortPrompt.parseCategory("   "));
-        assertNull(LauncherCategorySortPrompt.parseCategory(null));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, ""));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, "   "));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, null));
     }
 
     @Test public void parseCategoryDoesNotMatchSlugInsideLongerWord() {
-        assertNull(LauncherCategorySortPrompt.parseCategory("socializing"));
-        assertNull(LauncherCategorySortPrompt.parseCategory("healthy-ish"));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, "socializing"));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, "healthy-ish"));
     }
 
     @Test public void pasteablePromptListsEverySuppliedAppExactlyOnce() {
@@ -83,7 +119,7 @@ public class LauncherCategorySortPromptTest {
             new AppEntry("com.example.chat", "Chatter"),
             new AppEntry("com.example.bank", "Bankly"),
             new AppEntry("com.example.maps", "Mapper")));
-        String prompt = LauncherCategorySortPrompt.pasteablePrompt(apps);
+        String prompt = LauncherCategorySortPrompt.pasteablePrompt(LIST, apps);
         for (AppEntry app : apps) {
             assertEquals("package listed wrong number of times: " + app.packageName,
                 1, countOccurrences(prompt, app.packageName));
@@ -97,7 +133,7 @@ public class LauncherCategorySortPromptTest {
     @Test public void parsePastedReplyMapsWellFormedBlock() {
         Set<String> known = new HashSet<>(Arrays.asList(
             "com.example.chat", "com.example.bank", "com.example.maps"));
-        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST, 
             "[social]\n"
                 + "com.example.chat\n"
                 + "\n"
@@ -115,7 +151,7 @@ public class LauncherCategorySortPromptTest {
 
     @Test public void parsePastedReplyDropsPackageNotInKnownSet() {
         Set<String> known = new HashSet<>(Arrays.asList("com.example.chat"));
-        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST, 
             "[social]\n"
                 + "com.example.chat\n"
                 + "com.hallucinated.app\n",
@@ -128,7 +164,7 @@ public class LauncherCategorySortPromptTest {
     @Test public void parsePastedReplyDropsUnknownSectionName() {
         Set<String> known = new HashSet<>(Arrays.asList(
             "com.example.chat", "com.example.wizard"));
-        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST, 
             "[social]\n"
                 + "com.example.chat\n"
                 + "\n"
@@ -150,7 +186,7 @@ public class LauncherCategorySortPromptTest {
 
     @Test public void batchPromptSendsTheCategoriesOnceAndEveryAppOnce() {
         List<AppEntry> apps = eight();
-        String prompt = LauncherCategorySortPrompt.batchPrompt(apps);
+        String prompt = LauncherCategorySortPrompt.batchPrompt(LIST, apps);
         assertEquals(1, countOccurrences(prompt, "- social: "));
         assertEquals(1, countOccurrences(prompt, "- health: health, fitness, sport, workouts and medical\n"));
         for (AppEntry app : apps) assertTrue(prompt.contains("- " + app.packageName + " (" + app.label + ")\n"));
@@ -158,7 +194,7 @@ public class LauncherCategorySortPromptTest {
 
     @Test public void batchPromptCutsLongLabelsAndKeepsThemOnOneLine() {
         String label = "An extraordinarily long application label\nwith a second line";
-        String prompt = LauncherCategorySortPrompt.batchPrompt(Arrays.asList(new AppEntry("com.example.long", label)));
+        String prompt = LauncherCategorySortPrompt.batchPrompt(LIST, Arrays.asList(new AppEntry("com.example.long", label)));
         String shown = LauncherCategorySortPrompt.shortLabel(label);
         assertEquals(LauncherCategorySortPrompt.LABEL_MAX_CHARS, shown.length());
         assertFalse(shown.contains("\n"));
@@ -175,9 +211,9 @@ public class LauncherCategorySortPromptTest {
 
     @Test public void aBatchOfEightTypicalAppsFitsTheSortingWindowWithItsMargin() {
         List<AppEntry> apps = eight();
-        int prompt = LauncherCategorySortPrompt.estimateTokens(LauncherCategorySortPrompt.batchPrompt(apps));
-        int reply = LauncherCategorySortPrompt.batchMaxTokens(apps);
-        assertTrue(LauncherCategorySortPrompt.fitsWindow(apps));
+        int prompt = LauncherCategorySortPrompt.estimateTokens(LauncherCategorySortPrompt.batchPrompt(LIST, apps));
+        int reply = LauncherCategorySortPrompt.batchMaxTokens(LIST, apps);
+        assertTrue(LauncherCategorySortPrompt.fitsWindow(LIST, apps));
         assertTrue(prompt + reply <= 1024 - LauncherCategorySortPrompt.WINDOW_MARGIN_TOKENS);
         // The cap is every app's "package: information_reading" line plus the headroom.
         int lines = 0;
@@ -192,14 +228,14 @@ public class LauncherCategorySortPromptTest {
             apps.add(new AppEntry("com.example.an.unusually.long.package.name.for.an.app" + i,
                 "一二三四五六七八九十一二三四五六"));
         }
-        assertFalse(LauncherCategorySortPrompt.fitsWindow(apps));
-        assertTrue(LauncherCategorySortPrompt.fitsWindow(apps.subList(0, 1)));
+        assertFalse(LauncherCategorySortPrompt.fitsWindow(LIST, apps));
+        assertTrue(LauncherCategorySortPrompt.fitsWindow(LIST, apps.subList(0, 1)));
     }
 
     @Test public void parseBatchReplyReadsTheAskedFormat() {
         List<AppEntry> asked = Arrays.asList(new AppEntry("com.whatsapp", "WhatsApp"),
             new AppEntry("com.strava", "Strava"));
-        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(LIST, 
             "com.whatsapp: social\ncom.strava: health\n", asked);
         assertEquals(2, result.size());
         assertEquals("social", result.get("com.whatsapp"));
@@ -214,7 +250,7 @@ public class LauncherCategorySortPromptTest {
             new AppEntry("org.mozilla.firefox", "Firefox"),
             new AppEntry("com.example.bank", "Bankly"),
             new AppEntry("com.example.notes", "Notes"));
-        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(LIST, 
             "Here are the categories:\n"
                 + "- **com.whatsapp**: Social\n"
                 + "2. `com.strava` -> HEALTH.\n"
@@ -237,7 +273,7 @@ public class LauncherCategorySortPromptTest {
     @Test public void parseBatchReplyNeverReturnsWhatWasNotAskedAndKeepsTheFirstAnswer() {
         List<AppEntry> asked = Arrays.asList(new AppEntry("com.foo", "Foo"),
             new AppEntry("com.foo.bar", "Foo Bar"));
-        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(LIST, 
             "com.invented.app: games\n"
                 + "com.foo.bar: travel\n"
                 + "com.foo: finance\n"
@@ -246,22 +282,22 @@ public class LauncherCategorySortPromptTest {
         assertEquals(2, result.size());
         assertEquals("travel", result.get("com.foo.bar"));
         assertEquals("finance", result.get("com.foo"));
-        assertTrue(LauncherCategorySortPrompt.parseBatchReply(null, asked).isEmpty());
-        assertTrue(LauncherCategorySortPrompt.parseBatchReply("", asked).isEmpty());
+        assertTrue(LauncherCategorySortPrompt.parseBatchReply(LIST, null, asked).isEmpty());
+        assertTrue(LauncherCategorySortPrompt.parseBatchReply(LIST, "", asked).isEmpty());
     }
 
     @Test public void parseBatchReplyKeepsOtherAsAnAnswer() {
         List<AppEntry> asked = Arrays.asList(new AppEntry("com.example.odd", "Odd"));
-        assertEquals("other", LauncherCategorySortPrompt.parseBatchReply("com.example.odd: other", asked)
+        assertEquals("other", LauncherCategorySortPrompt.parseBatchReply(LIST, "com.example.odd: other", asked)
             .get("com.example.odd"));
     }
 
     @Test public void theLinuxGroupsAreNeitherOfferedNorAccepted() {
-        assertFalse(LauncherCategorySortPrompt.categorySlugs().contains("desktops"));
-        assertFalse(LauncherCategorySortPrompt.categorySlugs().contains("linux_apps"));
-        assertNull(LauncherCategorySortPrompt.parseCategory("linux_apps"));
-        assertNull(LauncherCategorySortPrompt.parseCategory("desktops"));
-        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(
+        assertFalse(LauncherCategorySortPrompt.categorySlugs(LIST).contains("desktops"));
+        assertFalse(LauncherCategorySortPrompt.categorySlugs(LIST).contains("linux_apps"));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, "linux_apps"));
+        assertNull(LauncherCategorySortPrompt.parseCategory(LIST, "desktops"));
+        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST, 
             "[linux_apps]\ncom.example.term\n[desktops]\ncom.example.vnc\n",
             new HashSet<>(Arrays.asList("com.example.term", "com.example.vnc")));
         assertTrue(result.isEmpty());
@@ -269,7 +305,7 @@ public class LauncherCategorySortPromptTest {
 
     @Test public void parsePastedReplyDropsSyntheticSectionName() {
         Set<String> known = new HashSet<>(Arrays.asList("com.example.chat"));
-        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(
+        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST, 
             "[suggestions]\ncom.example.chat\n", known);
         assertTrue(result.isEmpty());
     }

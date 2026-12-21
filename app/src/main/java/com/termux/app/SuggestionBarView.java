@@ -7454,7 +7454,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     /**
-     * The Material popup listing every non-synthetic {@link AppDrawerCategory} plus "Automatic",
+     * The Material popup listing the given categories (the phone's, minus the synthetic views) plus "Automatic",
      * opened from the "Category" row of the drawer app-context popup. Replaces the old
      * {@code AlertDialog}-based picker with the same glass/blur shell every other launcher popup uses.
      */
@@ -7487,7 +7487,7 @@ public final class SuggestionBarView extends GridLayout
             }), () -> {}));
         for (AppDrawerCategory category : categories) {
             rows.add(new MenuRow(addCategoryPickRow(shell,
-                getResources().getString(category.labelRes), category == current, tintBase, () -> {
+                category.label(getResources()), category.equals(current), tintBase, () -> {
                     dismissCategoryPickerPopup();
                     onPick.accept(category);
                 }), () -> {}));

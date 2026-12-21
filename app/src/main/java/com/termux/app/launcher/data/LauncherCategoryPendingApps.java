@@ -75,7 +75,7 @@ public final class LauncherCategoryPendingApps {
      * platform category or a default role, never a keyword guess or the fall to Other.
      */
     public static boolean placedConfidently(@NonNull AppDrawerCategoryAssignment assignment) {
-        if (assignment.category == AppDrawerCategory.OTHER) return false;
+        if (assignment.category.equals(AppDrawerCategory.OTHER)) return false;
         switch (assignment.source) {
             case USER:
             case LINUX_APP:
@@ -129,7 +129,9 @@ public final class LauncherCategoryPendingApps {
     public static Placement placement(@NonNull Context context) {
         LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
         LauncherCategoryFile file = parseQuietly(LauncherCategoryFile.defaultFile());
-        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(curated(context.getResources()));
+        LauncherCategoryListStore list = new LauncherCategoryListStore(context);
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            curated(context.getResources()), null, list::current);
         Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
         int sdk = Build.VERSION.SDK_INT;
         return new Placement() {

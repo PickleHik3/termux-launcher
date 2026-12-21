@@ -968,6 +968,7 @@
     <string name="app_drawer_category_recently_added">Recently added</string>
     <string name="app_drawer_category_social">Communication &amp; Social</string>
     <string name="app_drawer_category_productivity">Work &amp; School</string>
+    <string name="app_drawer_category_ai">AI</string>
     <string name="app_drawer_category_utilities">Utilities</string>
     <string name="app_drawer_category_games">Games</string>
     <string name="app_drawer_category_entertainment">Media &amp; Entertainment</string>

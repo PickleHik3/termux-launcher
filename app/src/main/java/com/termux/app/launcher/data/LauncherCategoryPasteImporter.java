@@ -87,8 +87,8 @@ public final class LauncherCategoryPasteImporter {
     @NonNull
     static Result apply(@NonNull Context context, @NonNull File file,
                         @NonNull Set<String> knownPackages, @NonNull String reply) {
-        Map<String, String> slugByPackage =
-            LauncherCategorySortPrompt.parsePastedReply(reply, knownPackages);
+        Map<String, String> slugByPackage = LauncherCategorySortPrompt.parsePastedReply(
+            new LauncherCategoryListStore(context).current(), reply, knownPackages);
         // Refuse a line for the reserved Linux-apps package outright, whatever knownPackages held:
         // an AI reply that mentions x11:linux by name (echoing it back from a prompt, say) must not
         // be able to reintroduce the single machine-written guess this fix removes elsewhere.
