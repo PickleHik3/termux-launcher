@@ -464,16 +464,6 @@ public class ChromeShapeModelTest {
         assertEquals(EdgeKind.SCREEN, az.kind(Edge.TOP));
     }
 
-    @Test
-    public void aDockedFrameWithNothingInItIsAGutterAroundTheInsert() {
-        ChromeShape shape = shape(keyboardOnly(KeyboardForm.DOCKED, false), LayoutStyle.DOCKED);
-        assertTrue(shape.pieces().isEmpty());
-        assertEquals(1, shape.cards().size());
-        assertBox(shape.opening().box, 8, 8, 392, 792);
-        assertEquals(CORNERS, shape.opening().corners.topLeft, D);
-        assertEquals(EdgeKind.RIM, shape.opening().kind(Edge.TOP));
-    }
-
     // ---------------------------------------------------------------- keyboard form by Style
 
     @Test

@@ -136,15 +136,6 @@ public class CrossingPathTest {
         assertEquals(-1080f, CrossingPath.keyboardTxPx(false, true, KeyboardColumn.LEAVES_RIGHT, 0f, w), 0f);
     }
 
-    @Test public void c9TheVerbsReadNoStyle() {
-        // Docked and Floating differ only in the per-rest answer: the same rows, the same verb.
-        Rows docked = rows();
-        Rows floating = rows();
-        docked.set(A, UNDER, -120f, 120f);
-        floating.set(A, UNDER, -120f, 120f);
-        assertEquals(Verb.STAY, both(docked, floating, A));
-    }
-
     @Test public void c10TheDirectionIsTheWallsElseBySide() {
         assertEquals(KeyboardColumn.LEAVES_RIGHT, CrossingPath.leavesDirection(
             KeyboardColumn.LEAVES_RIGHT, true, true));

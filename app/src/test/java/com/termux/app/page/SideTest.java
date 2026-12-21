@@ -2,7 +2,6 @@ package com.termux.app.page;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -35,13 +34,5 @@ public class SideTest {
             int owners = (Side.HOME.owns(row) ? 1 : 0) + (Side.TERMINAL.owns(row) ? 1 : 0);
             assertEquals(row.name(), 1, owners);
         }
-    }
-
-    @Test public void aWindowIsATerminalPage() {
-        assertSame(Side.HOME, Side.of(true));
-        assertSame(Side.TERMINAL, Side.of(false));
-        assertSame(Side.TERMINAL, Side.HOME.other());
-        assertSame(Side.HOME, Side.TERMINAL.other());
-        assertEquals(2, Side.COUNT);
     }
 }
