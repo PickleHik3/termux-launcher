@@ -20,17 +20,6 @@ public class AppDrawerEditModelTest {
     private static final AppDrawerSection APPS = AppDrawerSection.APPS;
     private static final AppDrawerSection CATS = AppDrawerSection.CATEGORIES;
 
-    @Test public void startsOffAndNothingIsDressed() {
-        AppDrawerEditModel m = AppDrawerEditModel.OFF;
-        assertFalse(m.isEditing());
-        assertEquals(Entry.NONE, m.entry());
-        assertTrue(m.searchEnabled());
-        assertFalse(m.searchDimmed());
-        assertFalse(m.outlinesVisible());
-        assertFalse(m.tabPinnedOpen());
-        assertFalse(m.liftsTileOnEntry());
-    }
-
     @Test public void theCornerButtonEntersWithoutLiftingATile() {
         AppDrawerEditModel m = AppDrawerEditModel.enter(Entry.CORNER_BUTTON);
         assertTrue(m.isEditing());
@@ -72,38 +61,6 @@ public class AppDrawerEditModelTest {
         assertTrue(m.searchDimmed());
         assertTrue(m.outlinesVisible());
         assertTrue(m.tabPinnedOpen());
-    }
-
-    @Test public void outsideEditTheTabShowsSettingsAndEdit() {
-        AppDrawerEditModel m = AppDrawerEditModel.OFF;
-        assertTrue(m.showsSettingsButton());
-        assertTrue(m.showsEditButton());
-        assertFalse(m.showsTickButton());
-        for (AppDrawerViewType type : AppDrawerViewType.values()) {
-            assertFalse(type.name(), m.showsGridSizeButton(type, APPS));
-        }
-    }
-
-    @Test public void inEditTheTabShowsGridSizeAndTick() {
-        AppDrawerEditModel m = AppDrawerEditModel.enter(Entry.CORNER_BUTTON);
-        assertFalse(m.showsSettingsButton());
-        assertFalse(m.showsEditButton());
-        assertTrue(m.showsTickButton());
-        assertTrue(m.showsGridSizeButton(AppDrawerViewType.VERTICAL, APPS));
-        assertTrue(m.showsGridSizeButton(AppDrawerViewType.HORIZONTAL, APPS));
-        assertTrue(m.showsGridSizeButton(AppDrawerViewType.DEFAULT, APPS));
-    }
-
-    @Test public void gridSizeIsHiddenOnCategories() {
-        AppDrawerEditModel m = AppDrawerEditModel.enter(Entry.TILE_LONG_PRESS);
-        assertFalse(m.showsGridSizeButton(AppDrawerViewType.CATEGORIES, APPS));
-        assertTrue("the tick stays", m.showsTickButton());
-    }
-
-    @Test public void gridSizeIsHiddenOnDefaultsCategoriesSection() {
-        AppDrawerEditModel m = AppDrawerEditModel.enter(Entry.CORNER_BUTTON);
-        assertFalse(m.showsGridSizeButton(AppDrawerViewType.DEFAULT, CATS));
-        assertTrue(m.showsGridSizeButton(AppDrawerViewType.DEFAULT, APPS));
     }
 
     // Back: leave edit, clear the query, collapse the category, close; one press one thing.

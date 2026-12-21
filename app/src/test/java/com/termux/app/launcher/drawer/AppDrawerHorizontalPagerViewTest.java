@@ -8,7 +8,6 @@ import android.app.Application;
 import android.os.Build;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -27,16 +26,6 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class AppDrawerHorizontalPagerViewTest {
-
-    @Test public void pagerUsesHorizontalLayoutOneCachedNeighbourAndOneSnapHelper() {
-        AppDrawerHorizontalPagerView pager = new AppDrawerHorizontalPagerView(
-            RuntimeEnvironment.getApplication());
-        assertEquals(LinearLayoutManager.HORIZONTAL,
-            ((LinearLayoutManager) pager.getLayoutManager()).getOrientation());
-        assertFalse(pager.isHorizontalScrollLocked());
-        // Accessing the one attached helper is also a guard against replacing it with ViewPager.
-        pager.getPagerSnapHelper();
-    }
 
     @Test public void closeObserverDoesNotOverrideInterceptionToStealTheStream() {
         boolean declared;

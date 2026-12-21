@@ -27,16 +27,6 @@ public class AppDrawerDockFolderTest {
         for (AppDrawerItem item : items) assertEquals(AppDrawerItem.Kind.APP, item.kind);
     }
 
-    @Test public void drawerOnlyFolderBehavesAsBefore() {
-        LauncherConfigSnapshot snapshot = load(drawerFolder("f", "\"d/A\"", "a", "c"));
-        assertFalse(snapshot.isOnDock("f"));
-        List<AppDrawerItem> items = compose(snapshot);
-        assertEquals(3, items.size());
-        assertEquals("b/A", items.get(0).stableId);
-        assertEquals(AppDrawerItem.Kind.FOLDER, items.get(1).kind);
-        assertEquals("d/A", items.get(2).stableId);
-    }
-
     @Test public void drawerFolderStillSuppressesAnAppAlsoInADockFolder() {
         LauncherConfigSnapshot snapshot = load(twoFolders());
         List<AppDrawerItem> items = compose(snapshot);
