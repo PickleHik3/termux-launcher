@@ -134,6 +134,8 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         else if (hasHomeRows()) HomeGesturesRows.bind(this);
         // An install may have run, or the display changed, while the page was away.
         refreshSetupRow();
+        Preference progress = context == null ? null : findPreference(TrmxSettingsTree.SETUP_PROGRESS_KEY);
+        if (progress != null) sayProgress(progress);
     }
 
     /** Set up Linux apps, where this page has it: at rest, or what the chosen display lacks. */
@@ -168,7 +170,10 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             TrmxSettingRows.addRows(context, screen, group(), registry,
                 hasHomeRows() ? manager.inflateFromResource(context, R.xml.home_preferences, null) : null);
         }
-        if (group() == TrmxSettingsTree.Group.SYSTEM) screen.addPreference(tipsRow(context));
+        if (group() == TrmxSettingsTree.Group.SYSTEM) {
+            screen.addPreference(setupProgressRow(context));
+            screen.addPreference(tipsRow(context));
+        }
         askForNotificationAccess(screen, context);
         store.bind(screen);
         setPreferenceScreen(screen);
@@ -212,6 +217,32 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             return true;
         });
         return line;
+    }
+
+    /** Setup progress (#529): what is still being set up, sent away on Home or not, and the way to it. */
+    @NonNull
+    private Preference setupProgressRow(@NonNull Context context) {
+        com.termux.app.setup.progress.SetupProgress progress =
+            com.termux.app.setup.progress.SetupProgress.get(context);
+        Preference row = new Preference(context);
+        row.setKey(TrmxSettingsTree.SETUP_PROGRESS_KEY);
+        row.setPersistent(false);
+        row.setTitle(R.string.setup_progress_title);
+        sayProgress(row);
+        row.setOnPreferenceClickListener(clicked -> {
+            com.termux.app.setup.progress.SetupProgress.open(getActivity() == null ? context : getActivity(),
+                progress.outstanding());
+            return true;
+        });
+        return row;
+    }
+
+    private static void sayProgress(@NonNull Preference row) {
+        Context context = row.getContext();
+        com.termux.app.setup.progress.SetupStatus now =
+            com.termux.app.setup.progress.SetupProgress.get(context).outstanding();
+        row.setSummary(now == null ? context.getString(R.string.setup_progress_none)
+            : com.termux.app.setup.progress.SetupProgress.text(context, now));
     }
 
     /** Tips (#443): the first-run hints come back on Home. */

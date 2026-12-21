@@ -1,0 +1,72 @@
+package com.termux.app.setup.progress;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
+import com.termux.app.setup.progress.SetupStatus.About;
+import com.termux.app.setup.progress.SetupStatus.Kind;
+
+import org.junit.Test;
+
+/** What the setup status says, and what sending it away hides. */
+public class SetupStatusTest {
+
+    private final SetupStatus.Parts parts = new SetupStatus.Parts();
+    private final SetupStatus.Dismissed dismissed = new SetupStatus.Dismissed();
+
+    private SetupStatus shown() {
+        return dismissed.first(SetupStatus.of(parts));
+    }
+
+    private void install(InstallRun.State state, long startedAt) {
+        parts.install = state;
+        parts.startedAtMs = startedAt;
+    }
+
+    @Test public void whatNeedsTheUserComesBeforeWhatGoesOnAndNothingIsSaidOnceAllIsDone() {
+        assertNull(shown());
+        install(InstallRun.State.RUNNING, 1L);
+        parts.modelsLive = true;
+        assertEquals(About.INSTALL, shown().about);
+        install(InstallRun.State.DONE, 1L);
+        assertEquals(About.MODELS, shown().about);
+        parts.terminalFailed = true;
+        assertEquals(About.TERMINAL, shown().about);
+        parts.terminalFailed = false;
+        parts.modelsLive = false;
+        assertNull(shown());
+    }
+
+    @Test public void workSentAwayStaysAwayThroughTheNextJobButAFailureComesUp() {
+        install(InstallRun.State.RUNNING, 1L);
+        dismissed.add(shown());
+        assertNull(shown());
+        // The runner says the first one is done before the next one starts.
+        parts.next = InstallJob.of(InstallJob.Kind.GRAPHICS, "true");
+        install(InstallRun.State.DONE, 1L);
+        assertNull(shown());
+        parts.next = null;
+        install(InstallRun.State.RUNNING, 2L);
+        assertNull("the next job in line is the same setup", shown());
+
+        install(InstallRun.State.FAILED, 2L);
+        assertEquals(Kind.ATTENTION, shown().kind);
+        dismissed.add(shown());
+        assertNull(shown());
+        install(InstallRun.State.FAILED, 3L);
+        assertNotNull("another failure is news", shown());
+
+        install(InstallRun.State.DONE, 4L);
+        assertNull(shown());
+        install(InstallRun.State.RUNNING, 5L);
+        assertNotNull("work started after all had ended is new", shown());
+    }
+
+    @Test public void anInstallTheUserStoppedIsNotAProblem() {
+        install(InstallRun.State.STOPPED, 1L);
+        assertNull(shown());
+    }
+}

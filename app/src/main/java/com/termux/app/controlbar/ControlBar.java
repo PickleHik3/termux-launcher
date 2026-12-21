@@ -790,6 +790,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mPills;
     }
 
+    /**
+     * The widest free room in the top bar as it stands, in window px; false (and {@code out} empty)
+     * when no top bar shows. {@code changed} runs whenever its items are placed anew.
+     */
+    public boolean topBarRoom(@NonNull android.graphics.Rect out, @Nullable Runnable changed) {
+        ControlBarView bar = mTopBar;
+        out.setEmpty();
+        if (bar == null) return false;
+        bar.setPlacedListener(changed);
+        if (bar.getVisibility() != View.VISIBLE || bar.getWidth() <= 0) return false;
+        bar.widestFree(out);
+        int[] at = new int[2];
+        bar.getLocationInWindow(at);
+        out.offset(at[0], at[1]);
+        return true;
+    }
+
     /** Whether a minimised pane's pill is waiting above the bar. */
     public boolean pillsShown() {
         return mPills.hasPills();

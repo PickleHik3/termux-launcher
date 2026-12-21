@@ -427,7 +427,7 @@
     <string name="install_close">Close</string>
     <string name="install_copy_log">Copy log</string>
     <string name="install_copied">Copied</string>
-    <string name="install_notifications_off">Notifications are off, so progress won\'t show once you leave.</string>
+    <string name="install_notifications_off">Notifications are off, so progress shows only in Trmx.</string>
     <string name="install_notifications_turn_on">Turn on</string>
     <string name="install_stop_title">Stop installing?</string>
     <string name="install_stop_message">What finished stays installed. Trying again later finishes the rest.</string>

@@ -51,4 +51,30 @@ public class InstallRunRestoreTest {
         assertFalse("read once: a second start finds nothing cut off",
             store.contains(InstallRun.KEY_RUNNING_INTERRUPTS) || store.contains(InstallRun.KEY_RUNNING_KIND));
     }
+
+    /** No shell exists here, so every run fails: what happens to a failed one when the next takes over. */
+    @Test public void aJobThatFailedBeforeTheNextOneStaysToBeTriedAgain() throws Exception {
+        InstallRun run = InstallRun.get(ApplicationProvider.getApplicationContext());
+        InstallJob first = InstallJob.of(InstallJob.Kind.LINUX_APPS, "first");
+        InstallJob second = InstallJob.of(InstallJob.Kind.GRAPHICS, "second");
+        run.start(first);
+        run.start(second);
+        long until = System.currentTimeMillis() + 10_000L;
+        while ((run.isRunning() || run.next() != null) && System.currentTimeMillis() < until) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            Thread.sleep(10L);
+        }
+        assertEquals(InstallRun.State.FAILED, run.state());
+        assertEquals(second, run.job());
+        assertEquals(1, run.unfinished().size());
+
+        run.recall(run.unfinished().get(0));
+
+        assertEquals(first, run.job());
+        assertTrue(run.canRetry());
+        assertEquals("the one it replaced waits in turn", second, run.unfinished().get(0).job);
+        run.start(second);
+        assertEquals("asked for again, it is no longer unfinished", first, run.unfinished().get(0).job);
+        assertEquals(1, run.unfinished().size());
+    }
 }

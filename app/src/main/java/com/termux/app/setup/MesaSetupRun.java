@@ -79,7 +79,7 @@ public final class MesaSetupRun {
             MesaFirstSetup.Phase stored = MesaFirstSetup.phaseOf(store.getString(KEY_PHASE, null));
             MesaFirstSetup.Phase phase = MesaFirstSetup.onStart(stored, installedBootstrapNow);
             if (phase != stored) store.edit().putString(KEY_PHASE, phase.name()).commit();
-            if (phase == MesaFirstSetup.Phase.PENDING) check(app, runner);
+            if (phase == MesaFirstSetup.Phase.PENDING) checkAndTell(app, runner);
         });
     }
 
@@ -99,7 +99,7 @@ public final class MesaSetupRun {
             if (stored == MesaFirstSetup.Phase.NOT_ARMED || stored == MesaFirstSetup.Phase.GAVE_UP)
                 store.edit().putString(KEY_PHASE, MesaFirstSetup.Phase.PENDING.name())
                     .remove(KEY_FAILED_AT).putInt(KEY_TRIES, 0).commit();
-            check(app, runner);
+            checkAndTell(app, runner);
         });
     }
 
@@ -124,8 +124,17 @@ public final class MesaSetupRun {
         return MesaFirstSetup.downloadSize(text.toString());
     }
 
+    /** Whoever shows what setup still has going looks again after it. */
+    private static void checkAndTell(@NonNull Context app, @NonNull InstallRun runner) {
+        try {
+            check(app, runner);
+        } finally {
+            com.termux.app.setup.progress.SetupProgress.checkSoon(app);
+        }
+    }
+
     private static void recheck(@NonNull Context app, @NonNull InstallRun runner) {
-        if (!RUNNING.get()) EXECUTOR.execute(() -> check(app, runner));
+        if (!RUNNING.get()) EXECUTOR.execute(() -> checkAndTell(app, runner));
     }
 
     private static void check(@NonNull Context app, @NonNull InstallRun runner) {
@@ -146,7 +155,7 @@ public final class MesaSetupRun {
                 return;
             case WAIT:
                 if (!online) watchNetwork(app, runner);
-                else if (busy) EXECUTOR.schedule(() -> check(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
+                else if (busy) EXECUTOR.schedule(() -> checkAndTell(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
                 return;
             case INSTALL:
                 break;
@@ -158,7 +167,7 @@ public final class MesaSetupRun {
             // Another install may have started since the check: wait behind it rather than queue.
             if (runner.isRunning()) {
                 RUNNING.set(false);
-                EXECUTOR.schedule(() -> check(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
+                EXECUTOR.schedule(() -> checkAndTell(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
                 return;
             }
             runner.start(InstallJob.of(InstallJob.Kind.GRAPHICS, MesaFirstSetup.command())

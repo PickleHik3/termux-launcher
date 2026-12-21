@@ -419,6 +419,8 @@ public final class TrmxSettingsTree {
 
     /** The key of System's Tips row (#443): a row of its own, not a declared setting. */
     public static final String TIPS_KEY = "terl_tips";
+    /** The row that opens what setup still has going (#529). */
+    public static final String SETUP_PROGRESS_KEY = "setup_progress";
 
     /** The groups, in root order. */
     @NonNull

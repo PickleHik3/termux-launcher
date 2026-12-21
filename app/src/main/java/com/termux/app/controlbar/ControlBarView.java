@@ -2365,6 +2365,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // The press band is the rows' own: the letters' thin band at the foot is not one of them.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
+        if (mPlacedListener != null) mPlacedListener.run();
         updateCapsuleRadii();
         mButtonDrawer.setNames(mNames);
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
@@ -2444,6 +2445,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // The columns' band is where buttons take a press, all along the rail.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
         if (mAzPlaced != null) mAzPlaced.run();
+        if (mPlacedListener != null) mPlacedListener.run();
         updateCapsuleRadii();
         // Names stand under icons across a bar; a rail's cells have no room for them.
         mButtonDrawer.setNames(false);
@@ -4576,6 +4578,46 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A new height may round the top spot's corner differently: its glass is dressed again.
         if (mTopSpot != null) mTopSpot.dressGlass();
         place();
+    }
+
+    @Nullable private Runnable mPlacedListener;
+
+    /** Runs after the items were placed anew: what stands between them follows. */
+    void setPlacedListener(@Nullable Runnable listener) {
+        mPlacedListener = listener;
+    }
+
+    /** The widest room across the bar no item stands in, as tall as the items, in own px. */
+    void widestFree(@NonNull Rect out) {
+        List<Integer> ids = new ArrayList<>();
+        mAccess.getVisibleVirtualViews(ids);
+        List<RectF> taken = new ArrayList<>();
+        for (int id : ids) {
+            RectF bounds = boundsOf(id);
+            if (bounds != null && !bounds.isEmpty()) taken.add(bounds);
+        }
+        float top = Float.MAX_VALUE;
+        float bottom = 0f;
+        for (RectF rect : taken) {
+            top = Math.min(top, rect.top);
+            bottom = Math.max(bottom, rect.bottom);
+        }
+        // The camera's gap is no room either.
+        if (mGapToPx > mGapFromPx) taken.add(new RectF(mGapFromPx, 0f, mGapToPx, getHeight()));
+        java.util.Collections.sort(taken, (a, b) -> Float.compare(a.left, b.left));
+        float from = 0f;
+        // A Docked bar reaches up behind Android's status bar: its items stand under that.
+        int own = Math.round(contentTopPx());
+        if (bottom > top) out.set(0, own + (int) top, 0, own + (int) Math.ceil(bottom));
+        else out.set(0, mTopInsetPx, 0, getHeight());
+        for (int i = 0; i <= taken.size(); i++) {
+            float to = i < taken.size() ? taken.get(i).left : getWidth();
+            if (to - from > out.width()) {
+                out.left = (int) Math.ceil(from);
+                out.right = (int) to;
+            }
+            if (i < taken.size()) from = Math.max(from, taken.get(i).right);
+        }
     }
 
     /** The top spot's own part (glass, standing under the status bar); null for the Dock. */

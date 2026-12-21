@@ -72,8 +72,12 @@ final class TrmxSettingsIndex {
                 }
             }
         }
-        // Tips, the one row of System that is no declared setting (#443).
+        // Setup progress and Tips, the rows of System that are no declared setting (#529, #443).
         if (TrmxSettings.shows(context, TrmxSettingsTree.Group.SYSTEM)) {
+            entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
+                context.getString(R.string.setup_progress_title), null,
+                context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
+                TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_PROGRESS_KEY, null, null));
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
                 context.getString(R.string.tips_settings_title),
                 context.getString(R.string.tips_settings_summary),

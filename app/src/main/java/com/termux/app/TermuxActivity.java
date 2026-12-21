@@ -3339,6 +3339,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomePress.onResume();
         // Glass takes the widget behind the subject's new pictures only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
+        com.termux.app.setup.progress.SetupProgress setup = com.termux.app.setup.progress.SetupProgress.get(this);
+        setup.setTerminalFailed(TermuxInstaller::hasFailed);
+        setup.watch(mSetupChanged);
+        if (com.termux.app.setup.progress.SetupProgress.takeExplainTerminal() && TermuxInstaller.hasFailed()) {
+            explainFailedSetup();
+        }
+        if (mControlBar != null) mControlBar.view().post(mSetupChanged);
         if (mFirstRunTips != null && mControlBar != null) {
             dropHintTip();
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
@@ -3747,6 +3754,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void onBootstrapSettled() {
         mBootstrapInstalling = false;
         mBootstrapSettled = true;
+        com.termux.app.setup.progress.SetupProgress.get(this).check();
         // The terminal panes say when the setup failed, or stop saying it.
         if (mTilingDesktop != null) mArrangementAutosaveHandler.post(mTilingDesktop::onShellsReady);
         if (!mSetupWizardAwaitsBootstrap) return;
@@ -12740,6 +12748,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onStop() {
         super.onStop();
+        com.termux.app.setup.progress.SetupProgress.get(this).unwatch(mSetupChanged);
         mStatusBar.setBatteryWindowStarted(false);
         if (mControlBar != null) mControlBar.setInFront(false);
         releaseKeyboardFrost();
@@ -13515,6 +13524,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         closeAppDrawerForLinuxLaunch();
         TermuxInstaller.explainFailure(this, () -> {
             TermuxInstaller.forgetFailure();
+            com.termux.app.setup.progress.SetupProgress.get(this).check();
             mTerminalWantedAfterSetup = mTilingDesktop == null || !mTilingDesktop.hasTerminal();
             startBootstrapAndSession(null);
         });
@@ -37172,7 +37182,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             },
             new com.termux.app.tips.FirstRunTips.Surface() {
-                @Override public boolean homeInFront() { return bar.homeInFront(); }
+                @Override public boolean homeInFront() {
+                    // Setup's status stands where a hint would, and goes first.
+                    return bar.homeInFront() && (mSetupCard == null || !mSetupCard.stands());
+                }
                 @Override public boolean aiPageInFront() { return aiPagePlace().inFront(); }
                 @Override public boolean busy() {
                     // A sheet of the bar (quick reply, a window's menu, a card) holds it too.
@@ -37231,9 +37244,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onFrontChanged() {
                 // After the pass the front changed in: the card stands against the bar as laid out.
                 bar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
+                if (mSetupCard != null) mSetupCard.placeSoon();
             }
         });
         bar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
+    }
+
+    /** What setup still has going (#529); made the first time there is something to say. */
+    @Nullable private com.termux.app.setup.progress.SetupStatusCard mSetupCard;
+    private final Runnable mSetupChanged = this::showSetupStatus;
+
+    private void showSetupStatus() {
+        com.termux.app.controlbar.ControlBar bar = mControlBar;
+        if (bar == null) return;
+        com.termux.app.setup.progress.SetupProgress progress =
+            com.termux.app.setup.progress.SetupProgress.get(this);
+        com.termux.app.setup.progress.SetupStatus status = progress.shown();
+        if (mSetupCard == null) {
+            if (status == null) return;
+            ControlBarHost style = new ControlBarHost();
+            mSetupCard = new com.termux.app.setup.progress.SetupStatusCard(this,
+                new com.termux.app.tips.TipCardView.Style() {
+                    @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                        return trmxFramedSheetGlass(radiusPx, anchor);
+                    }
+                    @Override public float cornerRadiusPx() { return style.cornerRadiusPx(); }
+                    @Override public int ink() {
+                        return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
+                    }
+                    @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
+                },
+                new com.termux.app.setup.progress.SetupStatusCard.Place() {
+                    @NonNull @Override public View bar() { return bar.view(); }
+                    @Override public boolean homeInFront() { return bar.homeInFront(); }
+                    @Override public boolean away() {
+                        return bar.isFullScreen() || aiPagePlace().inFront();
+                    }
+                    @Override public boolean topRoom(@NonNull Rect out) {
+                        return bar.topBarRoom(out, mSetupCard == null ? null : mSetupCard::placeSoon);
+                    }
+                },
+                opened -> {
+                    if (opened.about == com.termux.app.setup.progress.SetupStatus.About.TERMINAL) explainFailedSetup();
+                    else com.termux.app.setup.progress.SetupProgress.open(this, opened);
+                },
+                progress::dismiss);
+        }
+        mSetupCard.show(status);
+        // A hint waits while the status stands in its place.
+        if (mFirstRunTips != null) mFirstRunTips.refresh();
     }
 
     /**

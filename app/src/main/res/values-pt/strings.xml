@@ -344,7 +344,7 @@
     <string name="install_close">Fechar</string>
     <string name="install_copy_log">Copiar registro</string>
     <string name="install_copied">Copiado</string>
-    <string name="install_notifications_off">As notificações estão desligadas, então o progresso não aparece depois que você sair.</string>
+    <string name="install_notifications_off">As notificações estão desligadas, então o progresso aparece só no Trmx.</string>
     <string name="install_notifications_turn_on">Ligar</string>
     <string name="install_stop_title">Parar a instalação?</string>
     <string name="install_stop_message">O que terminou continua instalado. Tentar depois termina o resto.</string>
