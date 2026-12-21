@@ -2728,12 +2728,10 @@ public final class EditModeController {
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             label.setTextColor(MaterialColors.getColor(context,
                 com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-            label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             // A long name at a large font scale shrinks rather than truncates.
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(label,
-                8, 12, 1, TypedValue.COMPLEX_UNIT_SP);
+            ChipFit.apply(label, 8, 12);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(20));
             labelParams.topMargin = dp(4);
