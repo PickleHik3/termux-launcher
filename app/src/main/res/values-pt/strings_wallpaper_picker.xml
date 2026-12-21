@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_title">Aparência</string>
+    <string name="wallpaper_picker_slot_lock">Bloquear a tela</string>
+    <string name="wallpaper_picker_slot_home">Tela inicial</string>
+    <string name="wallpaper_picker_back">Voltar</string>
+    <string name="wallpaper_picker_same_as_home">Igual ao Início</string>
+    <string name="wallpaper_picker_photo">Escolher foto</string>
+    <string name="wallpaper_picker_glass_hint">Defina seu papel de parede aqui para ver um vidro mais bonito.</string>
+    <string name="wallpaper_picker_recent_photo">Foto recente %1$d</string>
+    <string name="wallpaper_picker_apply_failed">Não foi possível aplicar o fundo</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_already_has_app">Уже на Dock</string>
+    <string name="dock_item_removed">Убрано с Dock</string>
+    <string name="dock_item_moved">Перемещено на Dock</string>
+    <string name="dock_item_into_folder">Добавлено в папку</string>
+    <string name="item_undo_moved_since">Не отменить: уже перемещено</string>
+    <string name="deck_pin_move_left">Сдвинуть влево</string>
+    <string name="deck_pin_move_right">Сдвинуть вправо</string>
+    <string name="deck_pin_move_home">На главный экран</string>
+    <string name="deck_pin_remove">Убрать с Dock</string>
+    <string name="control_bar_more_apps">Ещё приложения</string>
+    <string name="control_bar_reel_workspace">Workspace %1$d из %2$d</string>
+</resources>

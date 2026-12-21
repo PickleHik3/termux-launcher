@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layered_photo_download">Скачать и создать</string>
+    <string name="layered_photo_step_starting">Запуск</string>
+    <string name="layered_photo_step_download">Скачивание</string>
+    <string name="layered_photo_step_depth">Определение глубины</string>
+    <string name="layered_photo_step_subject">Поиск главного объекта</string>
+    <string name="layered_photo_step_objects">Поиск объектов</string>
+    <string name="layered_photo_step_fill">Заполнение фона</string>
+    <string name="layered_photo_step_save">Сохранение</string>
+    <string name="layered_photo_failed_connection">Скачивание не завершилось. Проверьте подключение и повторите.</string>
+    <string name="layered_photo_failed_space">Недостаточно свободного места.</string>
+    <string name="layered_photo_failed_wifi">Скачивание ждёт Wi-Fi.</string>
+    <string name="layered_photo_failed_busy">Телефон занят другим снимком. Повторите чуть позже.</string>
+    <string name="layered_photo_failed_memory">Не хватает свободной памяти. Закройте часть приложений и повторите.</string>
+    <string name="layered_photo_failed_photo">Не удалось прочитать фото.</string>
+    <string name="layered_photo_failed_save">Не удалось сохранить фото. Проверьте свободное место.</string>
+    <string name="layered_photo_failed_other">Что-то пошло не так. Повторите.</string>
+    <string name="layered_photo_stop">Остановить</string>
+    <string name="layered_photo_retry">Повторить</string>
+    <string name="layered_photo_tap_hint">Нажмите на объект, чтобы вывести его вперёд. Нажмите на него ещё раз, чтобы убрать.</string>
+    <string name="layered_photo_tap_finding">Поиск выбранного</string>
+    <string name="layered_photo_tap_objects">Поиск объектов на фото</string>
+    <string name="layered_photo_tap_failed_nothing">Там ничего не найдено. Нажмите в середину объекта.</string>
+    <string name="layered_photo_tap_failed_missing">Для выбора переднего плана нужны данные, которых нет на телефоне. Выберите фото ещё раз, чтобы скачать их.</string>
+    <string name="layered_photo_tap_failed_too_many">Больше касаний для одного фото не сохранить. Отмените одно, чтобы нажать снова.</string>
+    <string name="layered_photo_tap_failed_other">Не сработало. Повторите.</string>
+    <string name="layered_photo_tilt">Наклон</string>
+    <string name="layered_photo_parallax_strength">Сила</string>
+    <string name="layered_photo_lock">Заблокировать экран</string>
+    <string name="layered_photo_notice_channel">Фото по слоям</string>
+    <string name="layered_photo_notice_channel_description">Сообщает, когда готово фото по слоям</string>
+    <string name="layered_photo_notice_ready">Фото по слоям готово</string>
+    <string name="layered_photo_notice_ready_text">Нажмите, чтобы посмотреть и установить.</string>
+    <string name="layered_photo_notice_failed">Фото по слоям не создано</string>
+</resources>

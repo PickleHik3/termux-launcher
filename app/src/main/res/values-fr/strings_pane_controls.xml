@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pane_controls_edit_widgets">Modifier les widgets</string>
+    <string name="pane_controls_add_page">Ajouter une page</string>
+    <string name="app_drawer_corner_edit">Modifier</string>
+    <string name="app_drawer_corner_done">Terminé</string>
+    <string name="app_drawer_corner_reset_order">Réinitialiser l’ordre</string>
+    <string name="app_drawer_corner_grid_size">Taille de la grille</string>
+    <string name="pane_controls_wallpaper_style">Apparence</string>
+    <string name="pane_controls_auto_tiling_on_title">Disposition auto activée</string>
+    <string name="pane_controls_auto_tiling_on_sub">Les nouveaux panneaux se rangent tout seuls</string>
+    <string name="pane_controls_auto_tiling_off_title">Disposition auto désactivée</string>
+    <string name="pane_controls_auto_tiling_off_sub">Divisez et ajustez les panneaux vous-même</string>
+    <string name="pane_controls_open_settings">Ouvrir les paramètres</string>
+    <string name="pane_controls_turn_display_on">Activer l’affichage</string>
+    <string name="pane_controls_turn_display_off">Désactiver l’affichage</string>
+    <string name="pane_controls_help">Aide</string>
+</resources>

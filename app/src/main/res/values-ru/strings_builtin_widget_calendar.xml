@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_calendar_allow_access">Разрешить доступ к календарю</string>
+    <string name="bw_calendar_allow_short">Разрешить</string>
+    <string name="bw_calendar_nothing_else_today">На сегодня всё</string>
+    <string name="bw_calendar_no_events">Нет событий</string>
+    <plurals name="bw_calendar_events_count">
+        <item quantity="one">%1$d событие</item>
+        <item quantity="few">%1$d события</item>
+        <item quantity="many">%1$d событий</item>
+        <item quantity="other">%1$d события</item>
+    </plurals>
+    <string name="bw_calendar_now">сейчас</string>
+    <string name="bw_calendar_in_minutes">через %1$d мин</string>
+    <string name="bw_calendar_in_hours">через %1$d ч</string>
+    <string name="bw_calendar_tomorrow">Завтра</string>
+    <string name="bw_calendar_all_day">Весь день</string>
+    <string name="bw_calendar_today">Сегодня</string>
+    <string name="bw_calendar_previous_month">Предыдущий месяц</string>
+    <string name="bw_calendar_next_month">Следующий месяц</string>
+    <string name="bw_calendar_this_month">К текущему месяцу</string>
+    <string name="bw_calendar_untitled">(Без названия)</string>
+    <string name="bw_calendar_next_up">Дальше</string>
+    <string name="bw_calendar_view">При 2×2</string>
+    <string name="bw_calendar_view_events">События</string>
+    <string name="bw_calendar_view_month">Месяц</string>
+    <string name="bw_calendar_cd_next">Дальше: %1$s, %2$s</string>
+    <string name="bw_calendar_cd_access">Нет доступа к календарю. Нажмите, чтобы разрешить.</string>
+    <string name="bw_calendar_cd_open_event">%1$s, %2$s. Открывает событие.</string>
+    <string name="bw_calendar_sample_standup">Планёрка</string>
+    <string name="bw_calendar_sample_standup_place">Google Meet</string>
+    <string name="bw_calendar_sample_library">Встреча в библиотеке</string>
+    <string name="bw_calendar_sample_library_place">Кампус Шувайх</string>
+    <string name="bw_calendar_sample_gym">Спортзал</string>
+    <string name="bw_calendar_sample_gym_place">Сальмия</string>
+    <string name="bw_calendar_sample_dentist">Стоматолог</string>
+</resources>

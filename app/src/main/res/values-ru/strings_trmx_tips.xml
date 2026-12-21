@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tips_full_screen">Полный экран · проведите снизу вверх, чтобы увидеть панель</string>
+    <string name="tips_navigation">Тяните, чтобы осмотреться · удерживайте окно, чтобы переместить</string>
+    <string name="tips_bar_hold">Удерживайте панель, чтобы увидеть всё открытое.</string>
+    <string name="tips_mark_slide">Ведите пальцем по меткам, чтобы переходить между ними.</string>
+    <string name="tips_home_hold">Удерживайте пустое место главного экрана, чтобы открыть меню: правка, виджеты, обои или плавающий терминал.</string>
+    <string name="tips_dismiss">Скрыть подсказку</string>
+    <string name="tips_settings_title">Подсказки</string>
+    <string name="tips_settings_summary">Снова показать подсказки на главном экране</string>
+    <string name="tips_settings_done">Подсказки снова появятся на главном экране</string>
+</resources>

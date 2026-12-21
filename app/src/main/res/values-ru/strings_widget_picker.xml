@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_picker_title">Добавить виджет</string>
+    <string name="widget_picker_close">Закрыть выбор виджетов</string>
+    <string name="widget_picker_loading">Загрузка виджетов…</string>
+    <string name="widget_picker_empty">Нет доступных виджетов</string>
+    <string name="widget_picker_grid_full_title">Сетка заполнена</string>
+    <string name="widget_picker_grid_full">Ни один виджет не помещается в сетку.</string>
+    <string name="widget_picker_no_room_on_page">На этой странице нет места. Удерживайте виджет, чтобы поставить его на другую.</string>
+    <string name="widget_picker_card_span">%1$d × %2$d ячеек</string>
+    <string name="widget_picker_card_span_minimum">%1$d × %2$d ячеек · минимум %3$d × %4$d</string>
+    <string name="widget_picker_card_description">%1$s, %2$s, удерживайте, чтобы поставить на страницу</string>
+    <string name="widget_picker_card_description_too_big">%1$s, %2$s, слишком велик для этой сетки</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_setup_engine_title">Motor do terminal</string>
+    <string name="first_setup_engine_termux">Termux</string>
+    <string name="first_setup_engine_libghostty">libghostty</string>
+    <string name="first_setup_section_recommended">Recomendado</string>
+    <string name="first_setup_section_ai">Recursos de IA</string>
+    <string name="first_setup_section_quick">Início rápido</string>
+    <string name="first_setup_gui_title">Apps gráficos</string>
+    <string name="first_setup_gui_line">Apps de desktop do Termux, em uma janela</string>
+    <string name="first_setup_display_wayland">Wayland</string>
+    <string name="first_setup_display_x11">X11</string>
+    <string name="first_setup_android_title">Integração com o Android</string>
+    <string name="first_setup_android_line">Dispensa o Termux:API</string>
+    <string name="first_setup_voice_title">Ditado por voz</string>
+    <string name="first_setup_voice_line">Fale em qualquer shell</string>
+    <string name="first_setup_voice_english">Só inglês</string>
+    <string name="first_setup_voice_all">Todos os idiomas</string>
+    <string name="first_setup_read_title">Ler em voz alta</string>
+    <string name="first_setup_read_line">Ouça textos em quatro vozes em inglês</string>
+    <string name="first_setup_agents_title">Agentes de código</string>
+    <string name="first_setup_agents_line">Claude Code, Codex e OpenCode, prontos para entrar</string>
+    <string name="first_setup_agent_claude">Claude Code</string>
+    <string name="first_setup_agent_codex">Codex</string>
+    <string name="first_setup_agent_opencode">OpenCode</string>
+    <string name="first_setup_agents_hint">Escolha quais instalar. Você entra pela linha de comando.</string>
+    <string name="first_setup_assistant_title">Assistente</string>
+    <string name="first_setup_assistant_line">Local ou uma API externa</string>
+    <string name="first_setup_assistant_local">Local</string>
+    <string name="first_setup_assistant_external">API externa</string>
+    <string name="first_setup_assistant_local_hint">Roda neste celular, sem chave.</string>
+    <string name="first_setup_key_hint">Copie sua chave e toque aqui para colá-la</string>
+    <string name="first_setup_key_pasted">Chave colada, final %1$s. Toque para colar outra.</string>
+    <string name="first_setup_key_page">Onde obter uma chave grátis</string>
+    <string name="first_setup_shell_title">Ferramentas do shell</string>
+    <string name="first_setup_shell_line">shell fish com o tema Material</string>
+    <string name="first_setup_fastfetch_title">fastfetch</string>
+    <string name="first_setup_fastfetch_line">fastfetch com suporte a .gif</string>
+    <string name="first_setup_unavailable_edition">Não há nesta edição.</string>
+    <string name="first_setup_unavailable_engine">Este celular não consegue carregá-lo.</string>
+    <string name="first_setup_unavailable_models">Este celular não consegue rodar modelos.</string>
+    <string name="first_setup_unavailable_64bit">Precisa de um celular de 64 bits.</string>
+    <string name="first_setup_installed_note">Instalado</string>
+    <string name="first_setup_installed">Já configurado.</string>
+    <string name="install_title_first_setup">Primeira configuração</string>
+</resources>

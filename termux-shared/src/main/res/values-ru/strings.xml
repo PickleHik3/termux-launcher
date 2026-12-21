@@ -1,80 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
-<!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-<!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-<!ENTITY TERMUX_API_APP_NAME "Termux:API">
-<!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
-<!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
-<!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
-<!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
-<!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
+    <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
+    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
-    <string name="msg_directory_absolute_path">%1$s Абсолютный путь к каталогу: «%2$s»</string>
+    <string name="msg_directory_absolute_path">Полный путь к папке %1$s: «%2$s»</string>
     <string name="error_app_not_installed_or_disabled_warning">Приложение %1$s (%2$s) не установлено или отключено.</string>
     <string name="error_get_package_context_failed_title">Не удалось получить контекст пакета</string>
-    <string name="error_attempted_to_check_for_permissions_not_requested">Попытка проверить разрешения, которые не были запрошены в манифесте приложения: %1$s</string>
-    <string name="error_attempted_to_ask_for_permissions_not_requested">Попытка запросить разрешения, которые не были запрошены в манифесте приложения: %1$s</string>
-    <string name="msg_requires_dump_and_package_usage_stats_permissions">Требуется разрешение DUMP и PACKAGE_USAGE_STATS</string>
-    <string name="error_allow_external_apps_ungranted">%1$s требует, чтобы для свойства `allow-external-apps` было установлено значение `true` в файле `%2$s`.</string>
-    <string name="title_report_text">Текст отчета</string>
-    <string name="msg_report_truncated">**Отчет сокращен**
-\n
-\nОтчет слишком велик для просмотра здесь. Используйте опцию «Сохранить в файл» в меню параметров (3 точки вверху справа) и просмотрите ее во внешнем текстовом редакторе.
-\n
-\n##
-\n
-\n</string>
-    <string name="title_share_with">Поделиться с</string>
-    <string name="title_open_url_with">Открыть URL с помощью</string>
-    <string name="error_sending_sigkill_to_process">Отправка SIGKILL для обработки по запросу пользователя или из-за того, что Android убивает службу выполнения</string>
-    <string name="error_executable_unset">Исполняемый файл не установлен \"%1$s\" для команды оболочки</string>
-    <string name="error_execution_cancelled">Выполнение было отменено, так как служба выполнения уничтожается</string>
-    <string name="error_failed_to_execute_termux_session_command">Не удалось выполнить \"%1$s\" &TERMUX_APP_NAME; команда сеанса</string>
-    <string name="msg_termux_app_required_by_app">&TERMUX_APP_NAME; требуется приложению %1$s для запуска &TERMUX_APP_NAME; команды.</string>
-    <string name="error_termux_app_package_context_not_accessible">&TERMUX_APP_NAME; приложение (контекст пакета) недоступно.</string>
+    <string name="error_get_package_context_failed_message">Не удалось получить контекст пакета «%1$s». Возможно, приложение не установлено или его подпись APK отличается от подписи этого приложения.</string>
+    <string name="error_get_package_context_failed_help_url_message">Подробности: %1$s.</string>
+    <string name="error_get_component_state_failed">Не удалось узнать состояние компонента %1$s/%2$s</string>
+    <string name="error_enable_component_failed">Не удалось включить компонент %1$s/%2$s</string>
+    <string name="error_disable_component_failed">Не удалось отключить компонент %1$s/%2$s</string>
+    <string name="error_failed_to_request_permissions">Не удалось запросить разрешения с кодом %1$d: %2$s</string>
+    <string name="error_attempted_to_check_for_permissions_not_requested">Проверка разрешений, которых нет в манифесте приложения: %1$s</string>
+    <string name="error_attempted_to_ask_for_permissions_not_requested">Запрос разрешений, которых нет в манифесте приложения: %1$s</string>
+    <string name="error_has_not_requested_legacy_external_storage">Пакет «%1$s» собран с targetSdkVersion %2$d и работает на Android SDK %3$d, но в манифесте не задано `requestLegacyExternalStorage` = `true`</string>
+    <string name="msg_requires_dump_and_package_usage_stats_permissions">Нужны разрешения `DUMP` и `PACKAGE_USAGE_STATS`</string>
+    <string name="error_display_over_other_apps_permission_not_granted">Для запуска действий и служб из фона на Android &gt;= 10 приложению %1$s нужно разрешение «Поверх других приложений». Выдайте его: Настройки Android -&gt; Приложения -&gt; %1$s -&gt; Дополнительно -&gt; Поверх других приложений. На разных устройствах название отличается: например, на Xiaomi это «Отображать всплывающие окна в фоновом режиме». Об особенностях устройств: https://dontkillmyapp.com.</string>
+    <string name="error_allow_external_apps_ungranted">Для %1$s нужно задать свойство `allow-external-apps` = `true` в файле `%2$s`.</string>
+    <string name="title_report_text">Текст отчёта</string>
+    <string name="msg_report_truncated">**Отчёт обрезан**\n\nОтчёт слишком велик для просмотра здесь. Выберите `Сохранить в файл` в меню (три точки справа вверху) и откройте его во внешнем текстовом редакторе.\n\n##\n\n</string>
+    <string name="title_share_with">Поделиться через</string>
+    <string name="title_open_url_with">Открыть URL в</string>
+    <string name="msg_storage_permission_not_granted">Разрешение на доступ к хранилищу не выдано.</string>
+    <string name="msg_file_saved_successfully">Файл %1$s сохранён в «%2$s»</string>
+    <string name="error_sending_sigkill_to_process">Процессу отправляется SIGKILL по запросу пользователя или потому, что Android завершает службу выполнения</string>
+    <string name="error_executable_unset">Не задан исполняемый файл «%1$s» для команды оболочки</string>
+    <string name="error_execution_cancelled">Выполнение отменено: служба выполнения завершается</string>
+    <string name="error_failed_to_execute_termux_session_command">Не удалось выполнить команду сеанса &TERMUX_APP_NAME; «%1$s»</string>
+    <string name="error_failed_to_execute_app_shell_command">Не удалось выполнить команду «%1$s» в оболочке приложения</string>
+    <string name="error_exception_received_while_executing_app_shell_command">Исключение при выполнении команды «%1$s» в оболочке приложения.\nИсключение: %2$s</string>
+    <string name="msg_report_issue">Чтобы сообщить об этой проблеме, скопируйте текст через меню (три точки справа вверху) и создайте issue по одной из ссылок ниже. \n\nЕсли это отчёт о сбое, опишите, что вы делали в этот момент, и, если можно, как его повторить. \n\nСоздавайте issue в том репозитории, к которому относится отчёт. Issue со **снимками экрана (частичными)** вместо скопированного текста или файла отчёта **скорее всего, будут закрыты**. Сведения об устройстве, которые вы считаете личными или не относящимися к делу, можно удалить. \n\nО проблемах этого приложения сообщайте в его репозиторий, github.com/PickleHik3/termux-launcher, а не в репозитории Termux: это неофициальный форк, и исходный проект с ним не поможет.</string>
+    <string name="msg_termux_app_required_by_app">Приложению %1$s нужен &TERMUX_APP_NAME;, чтобы выполнять команды &TERMUX_APP_NAME;.</string>
+    <string name="error_termux_app_package_context_not_accessible">Приложение &TERMUX_APP_NAME; (контекст пакета) недоступно.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">Папка $PREFIX приложения &TERMUX_APP_NAME; недоступна приложению %1$s. Возможно, &TERMUX_APP_NAME; не установлено или не настроено либо у &TERMUX_APP_NAME; и %1$s разные подписи APK, потому что они установлены из разных источников. Возможно также, что папки $PREFIX приложения &TERMUX_APP_NAME;, «&TERMUX_PREFIX_DIR_PATH;», нет или у неё нет прав на чтение, запись и выполнение.</string>
     <string name="action_yes">Да</string>
     <string name="action_no">Нет</string>
     <string name="action_copy">Копировать</string>
-    <string name="action_share">Поделится</string>
+    <string name="action_share">Поделиться</string>
     <string name="action_cancel">Отмена</string>
     <string name="action_save_to_file">Сохранить в файл</string>
-    <string name="action_enable_launcher_icon">Включить значок запуска</string>
-    <string name="action_disable_launcher_icon">Отключить значок запуска</string>
-    <string name="msg_enabling_launcher_icon">Включение значка запуска приложения %1$s</string>
-    <string name="msg_disabling_launcher_icon">Отключение значка запуска приложений %1$s</string>
-    <string name="setting_launcher_icon_title">Значок запуска включен</string>
-    <string name="log_level_debug">Отлаживать</string>
+    <string name="msg_storage_permission_granted_on_request">Пользователь разрешил доступ к хранилищу</string>
+    <string name="msg_storage_permission_not_granted_on_request">Пользователь не разрешил доступ к хранилищу</string>
+    <string name="log_level_off">Выкл.</string>
+    <string name="log_level_normal">Обычный</string>
+    <string name="log_level_debug">Отладка</string>
     <string name="log_level_verbose">Подробный</string>
-    <string name="log_level_unknown">*Неизвестный*</string>
-    <string name="log_level_value">Уровень журнала Logcat установлен на \"%1$s\"</string>
-    <string name="error_get_package_context_failed_message">Не удалось получить контекст пакета для пакета «%1$s». Это может быть связано с тем, что пакет приложения не установлен или его подпись APK отличается от текущего приложения.</string>
-    <string name="error_get_component_state_failed">Не удалось получить %1$s/%2$s состояние компонента</string>
-    <string name="error_enable_component_failed">Не удалось включить компонент %1$s/%2$s</string>
-    <string name="error_get_package_context_failed_help_url_message">Проверьте %1$s для более подробной информации.</string>
-    <string name="error_disable_component_failed">Не удалось отключить компонент %1$s/%2$s</string>
-    <string name="message_sudo_please_grant_permissions">Предоставьте запрошенное разрешение(s)</string>
-    <string name="error_failed_to_request_permissions">Не удалось запросить разрешения с кодом запроса %1$d: %2$s</string>
-    <string name="error_has_not_requested_legacy_external_storage">Пакет «%1$s» нацелен на targetSdkVersion %2$d и работает на Android SDK %3$d, но не установил для requestLegacyExternalStorage значение true в манифесте приложения</string>
-    <string name="error_display_over_other_apps_permission_not_granted">%1$s требует разрешения «Отображать поверх других приложений» для запуска действий и служб в фоновом режиме на Android &gt;= 10. Предоставляется в настройках Android -&gt; Приложения -&gt; %1$s -&gt; Дополнительно -&gt; Рисовать поверх других приложений. Имя разрешения может отличаться на разных устройствах, например, на Xiaomi, оно называется «Отображать всплывающие окна во время работы в фоновом режиме», проверьте https://dontkillmyapp.com для конкретных проблем устройства.</string>
-    <string name="msg_storage_permission_not_granted">Разрешение на хранение не предоставлено.</string>
-    <string name="msg_file_saved_successfully">Файл %1$s успешно сохранен в \"%2$s\"</string>
-    <string name="error_failed_to_execute_app_shell_command">Не удалось выполнить команду оболочки приложения «%1$s»</string>
-    <string name="error_exception_received_while_executing_termux_session_command">Получено исключение при выполнении \"%1$s\" &TERMUX_APP_NAME; команда сеанса.
-\nИсключение: %2$s</string>
-    <string name="error_exception_received_while_executing_app_shell_command">Исключение получено при выполнении команды оболочки приложения «%1$s».
-\nИсключение: %2$s</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">Каталог &TERMUX_APP_NAME; app $PREFIX недоступен для приложения %1$s. \u0020Это может быть связано с тем, что вы не установили или не настроили &TERMUX_APP_NAME; app или &TERMUX_APP_NAME; app и %1$s app имеют разные APK-подписи, потому что вам удалось установить оба приложения из разных источников. \u0020Это также может быть связано с тем, что каталог &TERMUX_APP_NAME; $PREFIX \"&TERMUX_PREFIX_DIR_PATH;\" не существует или не имеет прав на чтение, запись и выполнение.</string>
-    <string name="msg_storage_permission_granted_on_request">Разрешение на хранение, предоставленное пользователем по запросу</string>
-    <string name="msg_storage_permission_not_granted_on_request">Разрешение на хранение не предоставлено пользователем по запросу</string>
-    <string name="setting_launcher_icon_enabled_off">Значок запуска будет отключен.</string>
-    <string name="setting_launcher_icon_enabled_on">Значок запуска будет включен. (По умолчанию)</string>
-    <string name="log_level_title">Уровень журнала</string>
-    <string name="log_level_off">Выключенный</string>
-    <string name="log_level_normal">Нормальный</string>
-    <string name="msg_about_termux_launcher">Вы используете неофициальный, модифицированный форк Termux, с реализацией, сделанной сообществом, и отмененными/не запланированными функциями. Имейте в виду, что это приложение нестабильно и не поддерживается Termux.</string>
-    <string name="a11y_special_key_off">отключить</string>
-    <string name="a11y_special_key_latched_on">включено, заблокировано</string>
-    <string name="a11y_special_key_on">на</string>
+    <string name="log_level_unknown">*Неизвестно*</string>
+    <string name="log_level_value">Уровень журнала logcat: «%1$s»</string>
+    <string name="a11y_special_key_latched_on">включено, зафиксировано</string>
+    <string name="a11y_special_key_off">выкл.</string>
+    <string name="a11y_special_key_on">вкл.</string>
 </resources>

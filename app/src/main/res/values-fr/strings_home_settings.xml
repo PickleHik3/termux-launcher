@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_gesture_swipe_up">Balayer vers le haut</string>
+    <string name="settings_home_gesture_swipe_down">Balayer vers le bas</string>
+    <string name="settings_home_gesture_double_tap">Double appui</string>
+    <string name="settings_home_gesture_two_finger_up">Deux doigts vers le haut</string>
+    <string name="settings_home_gesture_two_finger_down">Deux doigts vers le bas</string>
+    <string name="settings_home_gesture_action_none">Ne rien faire</string>
+    <string name="settings_home_gesture_action_palette">Palette de commandes</string>
+    <string name="settings_home_gesture_action_drawer">Tiroir d’applis</string>
+    <string name="settings_home_gesture_action_notifications">Notifications</string>
+    <string name="settings_home_gesture_action_quick_settings">Réglages rapides</string>
+    <string name="settings_home_gesture_action_lock">Verrouiller l’écran</string>
+    <string name="settings_home_gesture_action_terminal">Aller au Workspace</string>
+    <string name="settings_home_gesture_action_floating_terminal">Ouvrir un terminal flottant</string>
+    <string name="settings_home_gesture_action_app">Ouvrir une appli…</string>
+    <string name="settings_home_gesture_opens_app">Ouvre %1$s</string>
+    <string name="settings_home_gesture_pick_app">Choisir une appli</string>
+    <string name="settings_home_gestures_helper_title">Plus de gestes</string>
+    <string name="settings_home_gestures_helper_summary">Activez le service d’accessibilité du lanceur, ou connectez Shizuku, pour verrouiller l’écran ou ouvrir notifications et réglages rapides d’un geste</string>
+    <string name="home_gesture_needs_helper">Activez le service d’accessibilité du lanceur ou connectez Shizuku pour ce geste</string>
+    <string name="home_gesture_shade_failed">Shizuku n’a pas pu l’ouvrir. Vérifiez qu’il est lancé.</string>
+    <string name="home_gesture_no_app">Choisissez une appli pour ce geste dans Paramètres › Accueil</string>
+    <string name="settings_home_icon_scale_title">Taille des icônes</string>
+    <string name="settings_home_label_size_title">Taille des libellés</string>
+    <string name="settings_home_label_two_lines_title">Libellés sur deux lignes</string>
+    <string name="settings_home_label_shadow_title">Ombre des libellés</string>
+    <string name="settings_home_page_indicator_title">Barre de pages</string>
+    <string name="settings_home_layout_locked_title">Verrouiller l’accueil</string>
+    <string name="settings_home_labels_title">Libellés</string>
+    <string name="settings_home_labels_summary">Affiche les noms sous les icônes et dossiers de l’accueil.</string>
+    <string name="settings_home_layout_locked_summary">Empêche de déplacer icônes et widgets par accident. Un appui les ouvre toujours</string>
+    <string name="home_actions_lock_layout">Verrouiller la disposition</string>
+    <string name="home_actions_unlock_layout">Déverrouiller la disposition</string>
+    <string name="home_actions_locked_note">Disposition verrouillée. Déverrouillez-la pour ajouter ou modifier des éléments.</string>
+    <string name="home_layout_locked_refusal">L’accueil est verrouillé. Appuyez longuement sur un endroit vide pour le déverrouiller.</string>
+    <string name="settings_home_edit_pages_title">Vue d’ensemble</string>
+    <string name="settings_home_edit_pages_summary">Voir, réordonner, ajouter ou supprimer pages et Workspaces</string>
+    <string name="home_actions_edit_widgets">Modifier les widgets</string>
+    <string name="page_overview_assistant_removed">Page Assistant supprimée. Vos chats sont conservés.</string>
+    <string name="assistant_page_added">Page Assistant ajoutée</string>
+    <string name="tai_chats_category_title">Chats</string>
+    <string name="tai_delete_all_chats_title">Supprimer tous les chats</string>
+    <string name="tai_chats_none">Aucun chat</string>
+    <plurals name="tai_chats_on_phone">
+        <item quantity="one">%d chat sur ce téléphone</item>
+        <item quantity="many">%d chats sur ce téléphone</item>
+        <item quantity="other">%d chats sur ce téléphone</item>
+    </plurals>
+    <string name="tai_delete_all_chats_dialog_title">Supprimer tous les chats ?</string>
+    <plurals name="tai_delete_all_chats_dialog_message">
+        <item quantity="one">Le chat est supprimé de ce téléphone. C’est irréversible.</item>
+        <item quantity="many">Les %d chats sont supprimés de ce téléphone. C’est irréversible.</item>
+        <item quantity="other">Les %d chats sont supprimés de ce téléphone. C’est irréversible.</item>
+    </plurals>
+    <string name="tai_delete_all_chats_confirm">Tout supprimer</string>
+    <string name="page_overview_page_removed">Page %1$d supprimée</string>
+    <string name="page_overview_undo">Annuler</string>
+    <string name="page_overview_menu_set_home">Définir comme accueil</string>
+    <string name="page_overview_menu_rename">Renommer</string>
+    <string name="page_overview_menu_remove">Retirer</string>
+    <string name="page_overview_rename_title">Renommer la page</string>
+    <string name="page_overview_rename_confirm">Renommer</string>
+    <string name="home_pages_editor_remove_pending">Un widget est encore en cours d’ajout sur cette page</string>
+    <string name="settings_home_edit_pages_locked">Déverrouillez l’accueil pour modifier les pages</string>
+    <string name="settings_home_folder_density_title">Densité des dossiers</string>
+</resources>

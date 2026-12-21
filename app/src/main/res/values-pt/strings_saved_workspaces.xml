@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_menu_save">Salvar Workspace</string>
+    <string name="saved_workspace_save_title">Salvar Workspace</string>
+    <string name="saved_workspace_name_hint">Nome</string>
+    <string name="saved_workspace_save">Salvar</string>
+    <string name="saved_workspace_saved">Salvo como %1$s</string>
+    <string name="saved_workspace_replace_title">Substituir %1$s?</string>
+    <string name="saved_workspace_replace_message">Já existe um Workspace salvo com esse nome.</string>
+    <string name="saved_workspace_replace">Substituir</string>
+    <string name="saved_workspace_name_invalid">Os nomes começam com letra ou número e podem ter espaços, _ - e .</string>
+    <string name="saved_workspace_name_taken">Já existe um Workspace salvo chamado %1$s</string>
+    <string name="saved_workspace_not_saved">Não foi possível salvar o Workspace</string>
+    <string name="saved_workspace_not_opened">Não foi possível abrir %1$s</string>
+    <string name="saved_workspace_app_not_found">%1$s não foi encontrado para reabrir</string>
+    <string name="saved_workspace_not_changed">Não foi possível alterar %1$s</string>
+    <string name="saved_workspace_rename">Renomear</string>
+    <string name="saved_workspace_rename_title">Renomear %1$s</string>
+    <string name="saved_workspace_delete">Excluir</string>
+    <string name="saved_workspace_delete_title">Excluir %1$s?</string>
+    <string name="saved_workspace_delete_message">As janelas dele continuam abertas onde estão.</string>
+    <string name="saved_workspace_open_at_start">Abrir ao iniciar</string>
+    <string name="saved_workspace_resume_line">O %1$s começará uma nova conversa quando você abrir isto</string>
+    <string name="saved_workspace_resume_set_up">Configurar retomada</string>
+    <string name="saved_workspace_resume_failed">Não foi possível configurar a retomada</string>
+    <string name="saved_workspace_resume_codex">Abra o Codex e execute /hooks uma vez para confiar no novo hook.</string>
+    <string name="workspace_restore_program_missing">O %1$s não iniciou: não está instalado.</string>
+    <string name="workspace_restore_agent_fresh">O %1$s começou uma nova conversa.</string>
+    <string name="workspace_restore_folder_missing">A pasta %1$s não existe mais, então isto abriu na sua pasta padrão.</string>
+    <string name="workspace_restore_folder_missing_program">O %1$s não iniciou: a pasta %2$s não existe mais.</string>
+</resources>

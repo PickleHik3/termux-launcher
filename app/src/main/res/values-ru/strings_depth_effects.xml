@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="depth_effects">Эффекты глубины</string>
+    <string name="depth_effects_download_text">Нужно один раз скачать %1$s.</string>
+    <string name="depth_effects_needs_photo">Для этого поставьте на обои фотографию.</string>
+    <string name="depth_effects_step">%1$d из %2$d</string>
+    <string name="depth_effects_choose_front">Что будет впереди</string>
+    <string name="depth_effects_undo">Отменить</string>
+    <string name="depth_effects_start_over">Начать заново</string>
+    <string name="depth_effects_done">Готово</string>
+    <string name="depth_effects_about">Поместите виджет за главный объект фотографии.</string>
+    <string name="depth_effects_make">Создать</string>
+    <string name="depth_effects_taps_unavailable">На этом фото касанием нельзя изменить передний план.</string>
+    <string name="depth_effects_can_leave">Можно уйти. О готовности сообщит уведомление.</string>
+    <string name="depth_effects_behind">За объектом</string>
+    <string name="depth_effects_behind_none">Нет</string>
+    <string name="depth_effects_behind_widget">Виджет</string>
+    <string name="depth_effects_behind_settings">Настройки виджета</string>
+    <string name="depth_effects_behind_replace">Заменить</string>
+    <string name="depth_effects_behind_remove">Убрать</string>
+</resources>

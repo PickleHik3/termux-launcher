@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_model_engine_whisper">Whisper</string>
+    <string name="speech_model_engine_parakeet_ram_warning">В телефоне %1$s ОЗУ: Parakeet может не загрузиться или вытеснить другие приложения из памяти.</string>
+</resources>

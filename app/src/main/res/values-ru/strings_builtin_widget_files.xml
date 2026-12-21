@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_files_path_label">Файл</string>
+    <string name="bw_files_notes_files_label">Другие файлы для переключения, через запятую</string>
+    <string name="bw_files_editor_unavailable">Сейчас не удалось открыть редактор</string>
+    <string name="bw_files_save">Сохранить</string>
+    <string name="bw_files_tasks_header_open">Сегодня · осталось %1$d</string>
+    <string name="bw_files_tasks_header_open_short">осталось %1$d</string>
+    <string name="bw_files_tasks_open_label">осталось</string>
+    <string name="bw_files_tasks_writes_to">Сохраняется в %1$s</string>
+    <string name="bw_files_tasks_empty">Задач пока нет</string>
+    <string name="bw_files_tasks_add_description">Добавить задачу</string>
+    <string name="bw_files_tasks_new_title">Новая задача</string>
+    <string name="bw_files_tasks_new_hint">Что нужно сделать?</string>
+    <string name="bw_files_task_open">%1$s, не выполнено</string>
+    <string name="bw_files_task_done">%1$s, выполнено</string>
+    <string name="bw_files_tasks_save_failed">Не удалось сохранить изменение задач</string>
+    <plurals name="bw_files_tasks_description">
+        <item quantity="one">осталась %d задача</item>
+        <item quantity="few">осталось %d задачи</item>
+        <item quantity="many">осталось %d задач</item>
+        <item quantity="other">осталось %d задачи</item>
+    </plurals>
+    <string name="bw_files_tasks_description_done">%1$s, выполнено %2$d</string>
+    <string name="bw_files_notes_new">новая заметка</string>
+    <string name="bw_files_notes_note">Заметка</string>
+    <string name="bw_files_notes_open">Изменить: %1$s</string>
+    <string name="bw_files_notes_show">Показать: %1$s</string>
+    <string name="bw_files_notes_empty">Нажмите, чтобы писать</string>
+    <string name="bw_files_notes_description_empty">%1$s %2$s, пусто</string>
+    <string name="bw_files_age_now">только что</string>
+    <string name="bw_files_age_minutes">%d мин</string>
+    <string name="bw_files_age_hours">%d ч</string>
+    <string name="bw_files_age_label_now">только что</string>
+    <string name="bw_files_age_label_minutes">%d мин назад</string>
+    <string name="bw_files_age_label_hours">%d ч назад</string>
+    <string name="bw_files_edited_now">изменено только что</string>
+    <string name="bw_files_edited_on">изменено %1$s</string>
+    <plurals name="bw_files_edited_minutes_spoken">
+        <item quantity="one">изменено %d минуту назад</item>
+        <item quantity="few">изменено %d минуты назад</item>
+        <item quantity="many">изменено %d минут назад</item>
+        <item quantity="other">изменено %d минуты назад</item>
+    </plurals>
+    <plurals name="bw_files_edited_hours_spoken">
+        <item quantity="one">изменено %d час назад</item>
+        <item quantity="few">изменено %d часа назад</item>
+        <item quantity="many">изменено %d часов назад</item>
+        <item quantity="other">изменено %d часа назад</item>
+    </plurals>
+</resources>

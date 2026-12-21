@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_stack_home">Главный экран</string>
+    <string name="overview_stack_home_page">Страница %1$d</string>
+    <string name="overview_stack_remove_page">Удалить %1$s?</string>
+    <string name="overview_stack_remove_page_message">Её приложения, виджеты и плавающие окна тоже удалятся.</string>
+    <plurals name="overview_saved_windows">
+        <item quantity="one">%d окно</item>
+        <item quantity="few">%d окна</item>
+        <item quantity="many">%d окон</item>
+        <item quantity="other">%d окна</item>
+    </plurals>
+    <string name="overview_stack_workspace">Workspace %1$d</string>
+    <string name="overview_stack_workspace_named">Workspace %1$d · %2$s</string>
+    <string name="overview_stack_new_workspace">Новый Workspace</string>
+    <string name="overview_stack_drop_here">Перетащите сюда окно</string>
+    <string name="overview_stack_saved_empty">Нет сохранённых Workspace</string>
+    <string name="overview_stack_go_to">Перейти: %1$s</string>
+    <string name="overview_stack_card">%1$s, %2$s</string>
+    <string name="overview_stack_close">Закрыть</string>
+    <string name="overview_stack_trash_description">Отпустите здесь, чтобы закрыть</string>
+    <string name="overview_stack_move_to">Переместить: %1$s</string>
+    <string name="pages_view_workspaces">Workspaces</string>
+    <string name="pages_view_add_home_page">Добавить страницу</string>
+    <string name="pages_view_add_workspace">Добавить Workspace</string>
+    <string name="pages_view_kind_home_page">Страница главного экрана</string>
+    <string name="pages_view_kind_workspace">Workspace</string>
+    <string name="display_place_name">Дисплей</string>
+    <string name="display_place_empty">Открыть приложение Linux</string>
+    <string name="overview_place_ai_page">Добавить страницу ИИ</string>
+    <string name="overview_place_display">Добавить дисплей</string>
+    <string name="overview_ai_page_hide">Скрыть</string>
+    <string name="pages_view_close_workspace">Закрыть %1$s?</string>
+    <string name="pages_view_close_workspace_message">Окна закроются, работающее в них завершится. Отмена их не вернёт.</string>
+    <string name="pages_view_remove_page_undoable">Вместе с ней уйдут приложения и папки. Отмена их вернёт.</string>
+    <string name="pages_view_remove_page_final">Виджеты удалятся насовсем вместе с приложениями и папками. Отмена их не вернёт.</string>
+</resources>

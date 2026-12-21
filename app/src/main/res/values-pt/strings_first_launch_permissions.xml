@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_perm_files">Acesso a todos os arquivos</string>
+    <string name="first_launch_perm_files_line">Necessário para papel de parede e desfoque. Também cria os links de armazenamento do Termux</string>
+    <string name="first_launch_perm_notifications">Permitir notificações</string>
+    <string name="first_launch_perm_notifications_line">Permite notificações do Trmx Launcher</string>
+    <string name="first_launch_perm_notification_access">Acesso às notificações</string>
+    <string name="first_launch_perm_notification_access_line">Lê notificações para pontos nos ícones, resposta rápida e controles de mídia</string>
+    <string name="first_launch_perm_location">Local</string>
+    <string name="first_launch_perm_location_line">Para o clima</string>
+    <string name="first_launch_perm_privileged">Backend privilegiado</string>
+    <string name="first_launch_perm_privileged_line">Usado para ler dados do sistema e, se quiser, bloquear a tela</string>
+    <string name="first_launch_perm_shizuku">Shizuku</string>
+    <string name="first_launch_perm_root">Root</string>
+    <string name="first_launch_perm_shizuku_unavailable">O Shizuku não está em execução</string>
+    <string name="first_launch_perm_home_app">App de início padrão</string>
+    <string name="first_launch_perm_home_app_line">O botão de início abre este launcher</string>
+    <string name="first_launch_perm_microphone">Microfone</string>
+    <string name="first_launch_perm_microphone_line">Para o ditado por voz</string>
+</resources>

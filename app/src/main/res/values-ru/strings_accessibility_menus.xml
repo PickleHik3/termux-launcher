@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_a11y_pane">Палитра команд</string>
+    <string name="palette_a11y_search">Поиск</string>
+    <string name="palette_a11y_argument">Значение</string>
+    <string name="palette_a11y_call">Позвонить</string>
+    <string name="app_menu_a11y_pane">Меню приложения</string>
+    <string name="layer_popup_a11y_pane">Всплывающее окно</string>
+</resources>

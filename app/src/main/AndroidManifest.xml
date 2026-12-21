@@ -113,6 +113,7 @@
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/application_name"
+        android:localeConfig="@xml/locales_config"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
@@ -121,7 +122,7 @@
         android:usesCleartextTraffic="${TERMUX_APP_USES_CLEARTEXT_TRAFFIC}"
         android:supportsRtl="true"
         android:theme="@style/Theme.TermuxApp.DayNight.DarkActionBar"
-        tools:targetApi="o">
+        tools:targetApi="tiramisu">
 
         <uses-native-library
             android:name="libvndksupport.so"

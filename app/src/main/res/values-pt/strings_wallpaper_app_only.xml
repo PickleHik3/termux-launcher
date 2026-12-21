@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_launcher">Trmx Launcher</string>
+    <string name="wallpaper_picker_also_set_phone">Definir também como papel de parede do celular</string>
+    <string name="wallpaper_picker_also_set_phone_line">Define o papel de parede da tela de bloqueio e da tela inicial.</string>
+    <string name="wallpaper_picker_also_set_phone_hint">As telas inicial e de bloqueio mantêm o próprio papel de parede se isto não estiver marcado.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_launcher">Trmx Launcher</string>
+    <string name="wallpaper_picker_also_set_phone">Définir aussi comme fond d’écran du téléphone</string>
+    <string name="wallpaper_picker_also_set_phone_line">Définit le fond de l’écran de verrouillage et d’accueil.</string>
+    <string name="wallpaper_picker_also_set_phone_hint">Vos écrans d’accueil et de verrouillage gardent leur fond si cette case n’est pas cochée.</string>
+</resources>

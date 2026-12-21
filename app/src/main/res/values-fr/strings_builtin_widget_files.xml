@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_files_path_label">Fichier</string>
+    <string name="bw_files_notes_files_label">D’autres fichiers à parcourir, séparés par des virgules</string>
+    <string name="bw_files_editor_unavailable">Impossible d’ouvrir l’éditeur pour l’instant</string>
+    <string name="bw_files_save">Enregistrer</string>
+    <string name="bw_files_tasks_header_open">Aujourd’hui · %1$d à faire</string>
+    <string name="bw_files_tasks_header_open_short">%1$d à faire</string>
+    <string name="bw_files_tasks_open_label">à faire</string>
+    <string name="bw_files_tasks_writes_to">Écrit dans %1$s</string>
+    <string name="bw_files_tasks_empty">Aucune tâche pour l’instant</string>
+    <string name="bw_files_tasks_add_description">Ajouter une tâche</string>
+    <string name="bw_files_tasks_new_title">Nouvelle tâche</string>
+    <string name="bw_files_tasks_new_hint">Que faut-il faire ?</string>
+    <string name="bw_files_task_open">%1$s, à faire</string>
+    <string name="bw_files_task_done">%1$s, faite</string>
+    <string name="bw_files_tasks_save_failed">Impossible d’enregistrer la modification des tâches</string>
+    <plurals name="bw_files_tasks_description">
+        <item quantity="one">%d tâche restante</item>
+        <item quantity="many">%d tâches restantes</item>
+        <item quantity="other">%d tâches restantes</item>
+    </plurals>
+    <string name="bw_files_tasks_description_done">%1$s, %2$d faites</string>
+    <string name="bw_files_notes_new">nouvelle note</string>
+    <string name="bw_files_notes_note">Note</string>
+    <string name="bw_files_notes_open">Modifier %1$s</string>
+    <string name="bw_files_notes_show">Afficher %1$s</string>
+    <string name="bw_files_notes_empty">Appuyez pour écrire</string>
+    <string name="bw_files_notes_description_empty">%1$s %2$s, vide</string>
+    <string name="bw_files_age_now">à l’instant</string>
+    <string name="bw_files_age_minutes">%d min</string>
+    <string name="bw_files_age_hours">%d h</string>
+    <string name="bw_files_age_label_now">à l’instant</string>
+    <string name="bw_files_age_label_minutes">il y a %d min</string>
+    <string name="bw_files_age_label_hours">il y a %d h</string>
+    <string name="bw_files_edited_now">modifiée à l’instant</string>
+    <string name="bw_files_edited_on">modifiée %1$s</string>
+    <plurals name="bw_files_edited_minutes_spoken">
+        <item quantity="one">modifiée il y a %d minute</item>
+        <item quantity="many">modifiée il y a %d minutes</item>
+        <item quantity="other">modifiée il y a %d minutes</item>
+    </plurals>
+    <plurals name="bw_files_edited_hours_spoken">
+        <item quantity="one">modifiée il y a %d heure</item>
+        <item quantity="many">modifiée il y a %d heures</item>
+        <item quantity="other">modifiée il y a %d heures</item>
+    </plurals>
+</resources>

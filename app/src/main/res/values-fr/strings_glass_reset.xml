@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_layout_cancel">Annuler</string>
+    <string name="editor_reset_everything">Tout réinitialiser</string>
+    <string name="editor_reset_everything_title">Tout réinitialiser ?</string>
+    <string name="editor_reset_everything_line">Le verre et les couleurs reviennent par défaut, avec le préréglage Cristal. Dispositions, fond d’écran, icônes et dispositions de clavier restent.</string>
+    <string name="editor_reset_everything_confirm">Réinitialiser</string>
+    <string name="glass_reset_nudge_title">Options du verre</string>
+    <string name="glass_reset_nudge_line">Il est conseillé de réinitialiser les options du verre pour passer sans risque à la nouvelle version. Choisissez ci-dessous.</string>
+    <string name="glass_reset_nudge_decline">Refuser</string>
+    <string name="glass_reset_nudge_accept">Accepter</string>
+</resources>

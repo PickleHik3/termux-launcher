@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_feeds_weather_empty">Погоды пока нет</string>
+    <string name="bw_feeds_weather_no_location">Для погоды нужно местоположение</string>
+    <string name="bw_feeds_weather_tap_refresh">Нажмите, чтобы обновить</string>
+    <string name="bw_feeds_weather_set_place">Указать место</string>
+    <string name="bw_feeds_weather_updated_ago">Обновлено %1$d мин назад</string>
+    <string name="bw_feeds_weather_place_unknown">Текущее место</string>
+    <string name="bw_feeds_weather_high_low">Макс. %1$s · мин. %2$s</string>
+    <string name="bw_feeds_weather_rain">дождь %1$d%%</string>
+    <string name="bw_feeds_weather_sunrise">Восход %1$s</string>
+    <string name="bw_feeds_weather_sunset">Закат %1$s</string>
+    <plurals name="bw_feeds_weather_next_days">
+        <item quantity="one">Завтра</item>
+        <item quantity="few">Следующие %d дня</item>
+        <item quantity="many">Следующие %d дней</item>
+        <item quantity="other">Следующие %d дня</item>
+    </plurals>
+    <string name="bw_feeds_weather_cd_place">Погода, %1$s: %2$s градусов</string>
+    <string name="bw_feeds_weather_cd">Погода: %1$s градусов</string>
+    <string name="bw_feeds_weather_cd_range">макс. %1$s мин. %2$s</string>
+    <string name="bw_feeds_weather_cd_empty">Погода: %1$s. Нажмите, чтобы обновить</string>
+    <string name="bw_feeds_media_nothing_playing">Ничего не играет</string>
+    <string name="bw_feeds_media_resume">Продолжить: %1$s</string>
+    <string name="bw_feeds_media_allow_access">Разрешить доступ к уведомлениям</string>
+    <string name="bw_feeds_media_allow_access_hint">Нажмите, чтобы видеть, что играет</string>
+    <string name="bw_feeds_media_play">Воспроизвести</string>
+    <string name="bw_feeds_media_pause">Пауза</string>
+    <string name="bw_feeds_media_previous">Назад</string>
+    <string name="bw_feeds_media_next">Далее</string>
+    <string name="bw_feeds_media_cd_playing">Играет %1$s, %2$s</string>
+    <string name="bw_feeds_media_cd_playing_title">Играет %1$s</string>
+    <string name="bw_feeds_media_cd_paused">На паузе %1$s, %2$s</string>
+    <string name="bw_feeds_media_cd_paused_title">На паузе %1$s</string>
+    <string name="bw_feeds_media_cd_nothing">Медиа: ничего не играет</string>
+    <string name="bw_feeds_media_cd_access">Медиа: разрешите доступ к уведомлениям, чтобы видеть, что играет</string>
+</resources>
