@@ -81,7 +81,7 @@ public final class AppDrawerCuratedCategoryMap {
             String mode = fields[2].trim();
             if (!isValidPackage(packageName) || !packageName.equals(packageName.toLowerCase(Locale.US)))
                 continue;
-            AppDrawerCategory category = AppDrawerCategory.fromSlug(slug);
+            AppDrawerCategory category = AppDrawerCategory.builtInFromSlug(slug);
             if (category == null || category.synthetic) continue;
             boolean force = MODE_FORCE.equals(mode);
             if (!force && !MODE_FILL.equals(mode)) continue;

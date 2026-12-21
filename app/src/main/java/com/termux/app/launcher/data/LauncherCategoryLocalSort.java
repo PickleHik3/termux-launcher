@@ -2,6 +2,8 @@ package com.termux.app.launcher.data;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
+
 import com.termux.app.launcher.data.LauncherCategoryRemoteSort.Answer;
 import com.termux.app.launcher.data.LauncherCategorySortPrompt.AppEntry;
 
@@ -76,7 +78,7 @@ public final class LauncherCategoryLocalSort {
      * large as fits the window, order kept. An app too long to share a window still goes, alone.
      */
     @NonNull
-    static List<List<AppEntry>> batches(@NonNull List<AppEntry> apps) {
+    static List<List<AppEntry>> batches(@NonNull AppDrawerCategoryList list, @NonNull List<AppEntry> apps) {
         List<List<AppEntry>> batches = new ArrayList<>();
         List<AppEntry> current = new ArrayList<>();
         for (AppEntry app : apps) {
@@ -84,7 +86,7 @@ public final class LauncherCategoryLocalSort {
                 List<AppEntry> grown = new ArrayList<>(current);
                 grown.add(app);
                 if (current.size() >= LauncherCategorySortPrompt.BATCH_SIZE
-                    || !LauncherCategorySortPrompt.fitsWindow(grown)) {
+                    || !LauncherCategorySortPrompt.fitsWindow(list, grown)) {
                     batches.add(current);
                     current = new ArrayList<>();
                 }
@@ -97,10 +99,11 @@ public final class LauncherCategoryLocalSort {
 
     /** Sorts {@code pending}: each batch, then each app its reply missed, alone. */
     @NonNull
-    public static Result run(@NonNull List<AppEntry> pending, @NonNull Requests requests) {
+    public static Result run(@NonNull AppDrawerCategoryList list, @NonNull List<AppEntry> pending,
+                             @NonNull Requests requests) {
         int sent = 0;
         Breaker breaker = new Breaker();
-        for (List<AppEntry> batch : batches(pending)) {
+        for (List<AppEntry> batch : batches(list, pending)) {
             if (requests.cancelled() || breaker.tripped()) break;
             sent++;
             Answer answer = requests.batch(batch);

@@ -75,7 +75,7 @@ public final class LauncherCategoryPendingApps {
      * platform category or a default role, never a keyword guess or the fall to Other.
      */
     public static boolean placedConfidently(@NonNull AppDrawerCategoryAssignment assignment) {
-        if (assignment.category == AppDrawerCategory.OTHER) return false;
+        if (assignment.category.equals(AppDrawerCategory.OTHER)) return false;
         switch (assignment.source) {
             case USER:
             case LINUX_APP:
@@ -129,7 +129,9 @@ public final class LauncherCategoryPendingApps {
     public static Placement placement(@NonNull Context context) {
         LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
         LauncherCategoryFile file = parseQuietly(LauncherCategoryFile.defaultFile());
-        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(curated(context.getResources()));
+        LauncherCategoryListStore list = new LauncherCategoryListStore(context);
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            curated(context.getResources()), null, list::current);
         Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
         int sdk = Build.VERSION.SDK_INT;
         return new Placement() {
@@ -144,6 +146,32 @@ public final class LauncherCategoryPendingApps {
                 return classifier.assign(entry, sdk, roles);
             }
         };
+    }
+
+    /**
+     * Where the drawer shows each app now, by package (slug), drags and the config file included:
+     * what a proposed move is a move from. One entry per package, Linux apps left out. Blocking.
+     */
+    @WorkerThread
+    @NonNull
+    public static Map<String, String> categoryNow(@NonNull Context context,
+                                                  @NonNull List<LauncherAppEntry> catalogue) {
+        LauncherCategoryListStore list = new LauncherCategoryListStore(context);
+        LauncherCategoryAssignmentSource user = new LauncherCategoryAssignmentSource(
+            new LauncherCategoryOverrideStore(context), list);
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            curated(context.getResources()), user, list::current);
+        user.beforePass();
+        Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(context);
+        int sdk = Build.VERSION.SDK_INT;
+        Map<String, String> now = new java.util.LinkedHashMap<>();
+        for (LauncherAppEntry entry : catalogue) {
+            if (entry == null || X11Apps.isLinuxApp(entry.appRef)
+                || com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) continue;
+            if (now.containsKey(entry.appRef.packageName)) continue;
+            now.put(entry.appRef.packageName, classifier.assign(entry, sdk, roles).category.slug);
+        }
+        return now;
     }
 
     /**

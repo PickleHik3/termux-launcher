@@ -43,6 +43,7 @@ import com.termux.app.Spring;
 import com.termux.app.SuggestionBarView;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherCategoryAssignmentSource;
+import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategoryOrderStore;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
 import com.termux.app.launcher.data.LauncherUsageStatsStore;
@@ -241,10 +242,16 @@ public final class AppDrawerContentView extends FrameLayout
     private final LauncherUsageStatsStore mUsageStats;
     private final LauncherCategoryOverrideStore mCategoryOverrides;
     private final LauncherCategoryAssignmentSource mCategoryAssignments;
+    private final LauncherCategoryListStore mCategoryList;
+    private final AppDrawerCategoryEditing mCategoryEditing;
+    @Nullable private Runnable mTypingHook;
+    /** The apps (by id) the AI offer last found none in. */
+    @Nullable private List<String> mAiCheckedIds;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
     @Nullable private List<String> mClassifiedIds;
     private long mClassifiedUsageVersion = -1L;
+    private int mClassifiedListVersion = -1;
     private long mClassifiedAtMs;
     private static final long CLASSIFY_REUSE_WINDOW_MS = 60_000L;
     private final AppDrawerCloseArmingPolicy mPolicy = new AppDrawerCloseArmingPolicy();
@@ -355,8 +362,8 @@ public final class AppDrawerContentView extends FrameLayout
     @NonNull private AppDrawerSectionIndex mSectionIndex = AppDrawerSectionIndex.build(null);
     @NonNull private List<LauncherAppEntry> mVisibleResults = Collections.emptyList();
     @NonNull private List<AppDrawerCategoryBucket> mCategoryBuckets = Collections.emptyList();
-    /** stableId → category label res, rebuilt with the buckets; the search rows' second line. */
-    @NonNull private final HashMap<String, Integer> mCategoryLabelIds =
+    /** stableId → category, rebuilt with the buckets; the search rows' second line. */
+    @NonNull private final HashMap<String, AppDrawerCategory> mCategoryLabelIds =
         new HashMap<>();
     /** Vertical grid columns, retained so the search-row presentation can restore the span. */
     private int mVerticalColumns = AppDrawerGridMetrics.MIN_COLUMNS;
@@ -518,9 +525,30 @@ public final class AppDrawerContentView extends FrameLayout
         mUsageStats = LauncherUsageStatsStore.getInstance(context);
         mCategoryOverrides = new LauncherCategoryOverrideStore(context);
         mCategoryOrderStore = new LauncherCategoryOrderStore(context);
-        mCategoryAssignments = new LauncherCategoryAssignmentSource(mCategoryOverrides);
+        mCategoryList = new LauncherCategoryListStore(context);
+        mCategoryAssignments = new LauncherCategoryAssignmentSource(mCategoryOverrides, mCategoryList);
         mCategoryClassifier = new AppDrawerCategoryClassifier(loadCuratedMap(context.getResources()),
-            mCategoryAssignments);
+            mCategoryAssignments, mCategoryList::current);
+        mCategoryEditing = new AppDrawerCategoryEditing(context, new AppDrawerCategoryEditing.Host() {
+            @Nullable @Override public SuggestionBarView dock() {
+                return mDock;
+            }
+
+            @NonNull @Override public List<LauncherAppEntry> catalogue() {
+                return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext())
+                    .getAllApps();
+            }
+
+            @Override public void beforeTyping() {
+                Runnable hook = mTypingHook;
+                if (hook != null) hook.run();
+            }
+
+            @Override public void reclassify() {
+                reclassifyCategories();
+            }
+        }, mCategoryList, mCategoryOverrides, new com.termux.app.launcher.data.LauncherCategoryEdits(
+            context, mCategoryList, mCategoryOrderStore, mCategoryOverrides));
         setClipChildren(false);
         setClipToPadding(false);
 
@@ -714,6 +742,7 @@ public final class AppDrawerContentView extends FrameLayout
         mCategoryView = new AppDrawerCategoryView(context, dock);
         mCategoryView.setFrameRequestListener(this::requestFrames);
         mCategoryView.setPopupDismissCallback(this::dismissContextPopups);
+        mCategoryView.setHeaderHoldListener(mCategoryEditing::hold);
         hideKeyboardWhenDragged(mCategoryView.getOverview());
         hideKeyboardWhenDragged(mCategoryView.getDetailList());
         mCategoryView.getDetailAdapter().setCategoryChoiceListener(
@@ -836,20 +865,74 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
-    /** Long-press on a category app icon: pick a category for it, or go back to auto. */
+    /** Long-press on a category app icon: pick a category for it, go back to auto, or make one. */
     private void showCategoryOverrideDialog(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
-        SuggestionBarView dock = mDock;
-        if (dock == null) return;
-        List<AppDrawerCategory> choices = new ArrayList<>();
-        for (AppDrawerCategory category : AppDrawerCategory.values())
-            if (!category.synthetic) choices.add(category);
-        AppDrawerCategory current = AppDrawerCategory.fromSlug(
-            mCategoryOverrides.get(entry.appRef.packageName));
-        dock.showCategoryPickerPopup(entry, anchor, choices, current, picked -> {
-            if (picked == null) mCategoryOverrides.clear(entry.appRef.packageName);
-            else mCategoryOverrides.set(entry.appRef.packageName, picked.slug);
-            reclassifyCategories();
-        });
+        mCategoryEditing.pick(entry, anchor);
+    }
+
+    /** Runs before a drawer dialog's name field asks for the system keyboard. */
+    public void setTypingHook(@Nullable Runnable hook) {
+        mTypingHook = hook;
+    }
+
+    /**
+     * Whether this open should offer "Suggest categories" (once ever): a default not taken yet, or
+     * one category crowded with apps. Reads the buckets the categories layout shows now.
+     */
+    public boolean wantsCategorySuggestions() {
+        if (mCategoryList.suggestOffered()) return false;
+        AppDrawerCategoryList list = mCategoryList.current();
+        List<Integer> counts = new ArrayList<>();
+        for (AppDrawerCategoryBucket bucket : mCategoryBuckets)
+            if (list.offeredToModel().contains(bucket.category)) counts.add(bucket.entries().size());
+        return AppDrawerSuggestNudgePolicy.shouldOffer(counts, false);
+    }
+
+    /**
+     * The apps the AI category would take if this phone added it (an install from before it), or
+     * null when it is not on offer: the phone has it, turned it down, or was already asked.
+     */
+    @Nullable
+    public List<LauncherAppEntry> appsForOfferedAi() {
+        AppDrawerCategoryList list = mCategoryList.current();
+        if (!list.pending().contains(AppDrawerCategory.AI.slug) || mCategoryList.aiOffered()) return null;
+        List<LauncherAppEntry> catalogue =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext()).getAllApps();
+        // The same apps already found to hold none: no pass on every open. Keyed on the apps, not
+        // the list: the provider hands out a new list each call when any app is hidden.
+        List<String> ids = new ArrayList<>(catalogue.size());
+        for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
+        if (ids.equals(mAiCheckedIds)) return null;
+        AppDrawerCategoryList withAi = list.adopting(AppDrawerCategory.AI.slug);
+        // Hand placements hold; a model's earlier answers in the file do not, since they were given
+        // without an AI category to choose (Claude filed under Work & School).
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            loadCuratedMap(getResources()), (pkg, l) -> l.fromSlug(mCategoryOverrides.get(pkg)), () -> withAi);
+        List<LauncherAppEntry> apps = new ArrayList<>();
+        for (LauncherAppEntry entry : catalogue)
+            if (AppDrawerCategory.AI.equals(classifier.taxonomy(entry, android.os.Build.VERSION.SDK_INT))) apps.add(entry);
+        mAiCheckedIds = apps.isEmpty() ? ids : null;
+        return apps;
+    }
+
+    /** The drawer offered the AI category: it does not again. */
+    public void markAiOffered() {
+        mCategoryList.markAiOffered();
+    }
+
+    /** "Add an AI category?", naming the apps that would move into it. */
+    public void confirmAiCategory(@NonNull List<LauncherAppEntry> apps) {
+        mCategoryEditing.offerAi(apps);
+    }
+
+    /** The drawer offered "Suggest categories": it does not again. */
+    public void markCategorySuggestionsOffered() {
+        mCategoryList.markSuggestOffered();
+    }
+
+    /** Shows the category moves waiting for review, if any. */
+    public void reviewCategoryMoves() {
+        mCategoryEditing.review();
     }
 
     /** Reruns the pipeline over the live catalogue after an override mutation; no data reload. */
@@ -875,7 +958,9 @@ public final class AppDrawerContentView extends FrameLayout
     private void classifyCatalogue(@NonNull List<LauncherAppEntry> catalogue, boolean force) {
         long now = System.currentTimeMillis();
         long usageVersion = mUsageStats.version();
+        int listVersion = LauncherCategoryListStore.version();
         if (!force && mClassifiedIds != null && usageVersion == mClassifiedUsageVersion
+            && listVersion == mClassifiedListVersion
             && now - mClassifiedAtMs >= 0 && now - mClassifiedAtMs < CLASSIFY_REUSE_WINDOW_MS
             && sameCatalogue(catalogue, mClassifiedIds))
             return;
@@ -886,6 +971,7 @@ public final class AppDrawerContentView extends FrameLayout
         for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
         mClassifiedIds = ids;
         mClassifiedUsageVersion = usageVersion;
+        mClassifiedListVersion = listVersion;
         mClassifiedAtMs = now;
     }
 
@@ -2012,8 +2098,8 @@ public final class AppDrawerContentView extends FrameLayout
     /** The classified bucket's label for a search row's category line, or null when unknown. */
     @Nullable
     private CharSequence categoryLabelFor(@NonNull LauncherAppEntry entry) {
-        Integer labelRes = mCategoryLabelIds.get(entry.appRef.stableId());
-        return labelRes == null ? null : getResources().getString(labelRes);
+        AppDrawerCategory category = mCategoryLabelIds.get(entry.appRef.stableId());
+        return category == null ? null : category.label(getResources());
     }
 
     /** The buckets in the user's tile order; nothing stored leaves them as they came. */
@@ -2023,11 +2109,12 @@ public final class AppDrawerContentView extends FrameLayout
         if (stored.isEmpty() || in.size() < 2) return in;
         List<AppDrawerCategory> present = new ArrayList<>(in.size());
         for (AppDrawerCategoryBucket bucket : in) present.add(bucket.category);
-        List<AppDrawerCategory> ordered = new AppDrawerCategoryOrder(stored).apply(present);
+        List<AppDrawerCategory> ordered = new AppDrawerCategoryOrder(stored, mCategoryList.current())
+            .apply(present);
         List<AppDrawerCategoryBucket> out = new ArrayList<>(in.size());
         for (AppDrawerCategory category : ordered) {
             for (AppDrawerCategoryBucket bucket : in) {
-                if (bucket.category == category) {
+                if (bucket.category.equals(category)) {
                     out.add(bucket);
                     break;
                 }
@@ -2047,7 +2134,7 @@ public final class AppDrawerContentView extends FrameLayout
             for (LauncherAppEntry entry : bucket.entries()) {
                 String stableId = entry.appRef.stableId();
                 if (!mCategoryLabelIds.containsKey(stableId))
-                    mCategoryLabelIds.put(stableId, bucket.category.labelRes);
+                    mCategoryLabelIds.put(stableId, bucket.category);
             }
         }
     }
@@ -3319,8 +3406,8 @@ public final class AppDrawerContentView extends FrameLayout
     /** The drop's answer: the new order is stored, and the tiles are bound once in it. */
     private void onCategoryReordered(@NonNull AppDrawerCategory what,
                                      @Nullable AppDrawerCategory before) {
-        mCategoryOrderStore.write(new AppDrawerCategoryOrder(mCategoryOrderStore.read())
-            .moved(what, before));
+        mCategoryOrderStore.write(new AppDrawerCategoryOrder(mCategoryOrderStore.read(),
+            mCategoryList.current()).moved(what, before));
         setCategoryBuckets(mCategoryBuckets);
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
         mCornerTab.refreshButtons();

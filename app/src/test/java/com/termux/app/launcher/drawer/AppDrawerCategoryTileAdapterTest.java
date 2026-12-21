@@ -40,8 +40,8 @@ public class AppDrawerCategoryTileAdapterTest {
         AppDrawerCategoryBucket utilities = bucket(AppDrawerCategory.UTILITIES, 2);
         adapter.submit(Arrays.asList(social, utilities));
         assertEquals(2, adapter.getItemCount());
-        assertEquals(AppDrawerCategory.SOCIAL.ordinal(), adapter.getItemId(0));
-        assertEquals(AppDrawerCategory.UTILITIES.ordinal(), adapter.getItemId(1));
+        assertEquals(AppDrawerCategoryTileAdapter.stableId("social"), adapter.getItemId(0));
+        assertEquals(AppDrawerCategoryTileAdapter.stableId("utilities"), adapter.getItemId(1));
         assertEquals(7, adapter.bucketAt(0).previews().size());
         for (int i = 0; i < 7; i++)
             assertEquals("App " + i, adapter.bucketAt(0).previews().get(i).label);

@@ -44,7 +44,7 @@ public class AppDrawerCuratedCategoryMapTest {
             assertTrue("duplicate package: " + packageName, packages.add(packageName));
             if (previous != null) assertTrue("rows not lexical", previous.compareTo(packageName) < 0);
             previous = packageName;
-            AppDrawerCategory category = AppDrawerCategory.fromSlug(fields[1]);
+            AppDrawerCategory category = AppDrawerCategory.builtInFromSlug(fields[1]);
             assertNotNull("unknown category: " + fields[1], category);
             assertFalse("synthetic category in curated map", category.synthetic);
             assertTrue("unknown mode: " + fields[2],

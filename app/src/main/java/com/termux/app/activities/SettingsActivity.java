@@ -80,6 +80,8 @@ public class SettingsActivity extends AppCompatActivity implements
     public static final String EXTRA_FROM_EDITOR = "settings_from_editor";
     /** Words the Settings search opens with; read by {@link #deepLinkArguments}. */
     public static final String EXTRA_SEARCH_QUERY = "settings_search_query";
+    /** Open the drawer page with "Suggest categories" over it. */
+    public static final String EXTRA_SUGGEST_CATEGORIES = "settings_suggest_categories";
 
     /** SharedPreferences key for the JSON stack {@link SettingsBackStackState} serializes. */
     static final String PREFS_KEY_BACK_STACK_STATE = "settings_back_stack_state_v1";
@@ -133,9 +135,15 @@ public class SettingsActivity extends AppCompatActivity implements
      * page all run this one action. A Context that is not an Activity needs a new task.
      */
     public static void openAppDrawerSettings(@NonNull Context context) {
+        openAppDrawerSettings(context, false);
+    }
+
+    /** The drawer page; with {@code suggest}, with "Suggest categories" open over it. */
+    public static void openAppDrawerSettings(@NonNull Context context, boolean suggest) {
         Intent intent = createFragmentIntent(context,
             com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment.class,
             com.termux.R.string.trmx_settings_drawer_title);
+        if (suggest) intent.putExtra(EXTRA_SUGGEST_CATEGORIES, true);
         if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             context.startActivity(intent);

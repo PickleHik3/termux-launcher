@@ -44,7 +44,10 @@ final class AppDrawerSameList {
         return true;
     }
 
-    /** The same categories in the same order, each with the same apps and the same previews. */
+    /**
+     * The same categories in the same order, under the same names, each with the same apps and the
+     * same previews.
+     */
     static boolean buckets(@NonNull List<AppDrawerCategoryBucket> shown,
                            @NonNull List<AppDrawerCategoryBucket> next) {
         if (shown.size() != next.size()) return false;
@@ -52,7 +55,9 @@ final class AppDrawerSameList {
             AppDrawerCategoryBucket a = shown.get(i);
             AppDrawerCategoryBucket b = next.get(i);
             if (a == b) continue;
-            if (a.category != b.category || !entries(a.entries(), b.entries())
+            if (!a.category.equals(b.category)
+                || !java.util.Objects.equals(a.category.title, b.category.title)
+                || !entries(a.entries(), b.entries())
                 || !entries(a.previews(), b.previews())) return false;
         }
         return true;

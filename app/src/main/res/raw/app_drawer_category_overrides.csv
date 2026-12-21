@@ -1,13 +1,16 @@
 # schema=2
 # package_name,category_slug,mode  (mode: fill = only when nothing better; force = beats platform)
+ai.perplexity.app.android,ai,force
 bbc.mobile.news.ww,information_reading,fill
 com.adobe.lrmobile,photo_video,fill
 com.airbnb.android,travel,fill
 com.amazon.mshop.android.shopping,shopping_food,fill
+com.anthropic.claude,ai,force
 com.aurora.store,utilities,fill
 com.binance.dev,finance,fill
 com.booking,travel,fill
 com.canva.editor,photo_video,fill
+com.deepseek.chat,ai,force
 com.deliveroo.orderapp,shopping_food,fill
 com.discord,social,fill
 com.dropbox.android,productivity,fill
@@ -15,6 +18,8 @@ com.duolingo,productivity,fill
 com.ebay.mobile,shopping_food,fill
 com.facebook.katana,social,fill
 com.facebook.orca,social,fill
+com.google.ai.edge.gallery,ai,force
+com.google.android.apps.bard,ai,force
 com.google.android.apps.docs,productivity,fill
 com.google.android.apps.magazines,information_reading,fill
 com.google.android.apps.maps,travel,fill
@@ -28,11 +33,13 @@ com.instagram.android,social,fill
 com.instapaper.android,information_reading,fill
 com.linkedin.android,productivity,fill
 com.mcdonalds.app,shopping_food,fill
+com.microsoft.copilot,ai,force
 com.microsoft.office.outlook,productivity,fill
 com.microsoft.teams,productivity,fill
 com.mojang.minecraftpe,games,fill
 com.myfitnesspal.android,health,fill
 com.netflix.mediaclient,entertainment,fill
+com.openai.chatgpt,ai,force
 com.paypal.android.p2pmobile,finance,fill
 com.pinterest,social,fill
 com.reddit.frontpage,social,fill

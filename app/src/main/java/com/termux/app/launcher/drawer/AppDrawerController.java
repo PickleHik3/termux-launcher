@@ -30,6 +30,7 @@ import com.termux.app.dock.DockLayout;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherCategoryPendingApps;
+import com.termux.app.launcher.data.LauncherCategoryReviewStore;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 import com.termux.app.terminal.ClipboardText;
@@ -129,6 +130,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          *     home screen as a gesture they never made.
          */
         default void onDrawerOpenSettled(boolean open, boolean userDriven) {}
+
+        /** A name field in a drawer dialog is about to ask for the system keyboard. */
+        default void onSystemImeRequested() {}
 
         /**
          * The card's own glass for the section switch's refracting slab, held (its blur frame
@@ -420,6 +424,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         new com.termux.app.controlbar.KeyboardMoveChannel(0f);
     private final AppDrawerSearchController mSearch;
     private final AppDrawerCategoryNudgePolicy mCategoryNudge = new AppDrawerCategoryNudgePolicy();
+    /** Held here: the review store keeps only a weak reference to it. */
+    private final Runnable mReviewReady = this::offerCategoryReview;
     /** Read per open: the Android-keyboard search, through the content's own text field. */
     private boolean mTextFieldSearch;
     /** True from the host being asked to focus the field until it is asked to let it go. */
@@ -806,8 +812,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (open) {
             mHost.onDrawerOpenSettled(true, true);
             requestSearchKeyboardOnOpenIfEnabled();
+            LauncherCategoryReviewStore.setReadyListener(mReviewReady);
             nudgeCategorizationIfPending();
         } else {
+            LauncherCategoryReviewStore.setReadyListener(null);
             beginLoweringIfKeyboardGoes();
             endTextFieldSearchIfBegun();
         }
@@ -1226,21 +1234,81 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     private void nudgeCategorizationIfPending() {
         if (!presentsCategories()) return;
+        // Moves waiting for review come first: they are the answer to something the person asked.
+        if (offerCategoryReview()) return;
         Context context = mHost.context();
         LauncherCategoryPendingApps.countWaitingAsync(context,
             LauncherAppDataProvider.getInstance(context).getAllApps(), waiting -> {
-                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED) {
-                    mCategoryNudge.reset();
+                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED) mCategoryNudge.reset();
+                if (!mOpen || !presentsCategories()) return;
+                if (waiting == LauncherCategoryPendingApps.NEVER_SORTED || !mCategoryNudge.onDrawerOpened(waiting)) {
+                    if (!offerAiCategory()) offerCategorySuggestions();
                     return;
                 }
-                if (!mOpen || !presentsCategories()) return;
-                if (!mCategoryNudge.onDrawerOpened(waiting)) return;
                 AppNotice.shell(context,
                     context.getResources().getQuantityString(R.plurals.app_drawer_category_pending_notice,
                         waiting, waiting),
                     context.getString(R.string.app_drawer_category_pending_notice_hint), null, false,
                     () -> CategorySortNow.start(context));
             });
+    }
+
+    /**
+     * An install from before the AI category, with apps that would go in it: "Add an AI category?
+     * N apps would move", once ever. The tap names them before anything moves.
+     *
+     * @return true when the notice was shown
+     */
+    private boolean offerAiCategory() {
+        AppDrawerContentView content = mContent;
+        if (content == null) return false;
+        java.util.List<com.termux.app.launcher.model.LauncherAppEntry> apps = content.appsForOfferedAi();
+        if (apps == null || apps.isEmpty()) return false;
+        content.markAiOffered();
+        Context context = mHost.context();
+        AppNotice.shell(context,
+            context.getResources().getQuantityString(R.plurals.app_drawer_category_ai_notice, apps.size(), apps.size()),
+            context.getString(R.string.app_drawer_category_ai_notice_hint), null, false, () -> {
+                AppDrawerContentView current = mContent;
+                if (current != null) current.confirmAiCategory(apps);
+            });
+        return true;
+    }
+
+    /**
+     * Once ever, when the categories do not fit this drawer's apps (one crowded category): "Get
+     * categories that fit your apps".
+     */
+    private void offerCategorySuggestions() {
+        AppDrawerContentView content = mContent;
+        if (content == null || !content.wantsCategorySuggestions()) return;
+        content.markCategorySuggestionsOffered();
+        Context context = mHost.context();
+        AppNotice.shell(context, context.getString(R.string.app_drawer_category_suggest_notice),
+            context.getString(R.string.app_drawer_category_suggest_notice_hint), null, false,
+            () -> com.termux.app.activities.SettingsActivity.openAppDrawerSettings(context, true));
+    }
+
+    /**
+     * Moves a model proposed (a fill, a deleted category's apps) wait for review: an open drawer on
+     * the categories layout says so, and a tap shows them. Also called the moment they arrive.
+     *
+     * @return true when the notice was shown
+     */
+    private boolean offerCategoryReview() {
+        if (!mOpen || !presentsCategories()) return false;
+        Context context = mHost.context();
+        com.termux.app.launcher.data.LauncherCategoryMoves.Review review =
+            new LauncherCategoryReviewStore(context).pending();
+        if (review == null) return false;
+        int count = review.moves.size();
+        AppNotice.shell(context,
+            context.getResources().getQuantityString(R.plurals.app_drawer_category_review_notice, count, count),
+            context.getString(R.string.app_drawer_category_review_notice_hint), null, false, () -> {
+                AppDrawerContentView content = mContent;
+                if (content != null) content.reviewCategoryMoves();
+            });
+        return true;
     }
 
     /**
@@ -1560,6 +1628,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = new AppDrawerContentView(mHost.context(),
             mHost.suggestionBar());
         content.setCallbacks(this);
+        content.setTypingHook(mHost::onSystemImeRequested);
         content.setSwitchGlassSource(mHost::drawerSwitchGlass);
         content.setSearchGlassHost(new AppDrawerContentView.SearchGlassHost() {
             @Nullable @Override public com.termux.app.chrome.LivePicture wear(@NonNull View slab,
@@ -3030,6 +3099,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void onClosed(boolean userDriven, boolean homePress) {
         // A close before the slide finished still puts the keyboard the scroll sent away down.
         if (mKeyboardDownOwed) payKeyboardDown();
+        // The static slot must not hold this controller (and its activity) past the drawer.
+        LauncherCategoryReviewStore.setReadyListener(null);
         mHost.onDrawerOpenSettled(false, userDriven);
         try {
             // First, and before anything that can throw: a full-screen grid left interactive and

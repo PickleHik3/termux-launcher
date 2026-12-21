@@ -1,0 +1,107 @@
+# Drawer categories: natural and user-made
+
+21 December 2026 · Decided in a grilling session with the developer · Built 21 December 2026; suggestions from the on-device model stay off until a test on the developer's phone
+
+The app drawer files every app into one of twelve fixed, store-style categories, sorted by a model
+(on-device, online, or a prompt pasted into an AI chat). This note records what changes so the list
+can fit the person's phone: an AI default, categories you make yourself, and a model pass that
+proposes a better list from your installed apps.
+
+## Why
+
+A look at pong's 110 launchable apps against `~/.termux/app-categories.conf` (21 December):
+
+- **Utilities is a dump.** It holds 25+ apps: settings, browsers, Shizuku and other root tools,
+  wallpapers, icon packs, launchers, voice input, weather, recorder.
+- **AI has no home.** The prompt describes Work & School (`productivity`) as including "AI
+  assistants", so Claude, ChatGPT and Gemini sit beside Excel. Edge Gallery lands in Photo.
+- **Clear misfiles.** Mobilism is in Travel, GitHub Store and Petzone are in Social, and Google
+  Home is in Media.
+- **The groups that make a phone personal can't exist.** On pong those are audio gear (FiiO,
+  iBasso, EarFun, JamesDSP), Kuwait services (Sahel, PACI Mobile ID, Zain, Wataniya), self-hosted
+  apps (Immich, Nextcloud, Hoarder), tinkering (Hail, Installer X, Obtainium, Morphe) and
+  look-and-feel apps (Kustom, wallpapers, icon packs).
+
+Rating of the defaults: about 6/10 for a general user and 4/10 on pong. They are a safe start, but
+they are store shelves, not the way people think of their phone.
+
+A grouping fitted to pong's own apps, for reference: AI · Chats & Calls · Social · Terminal & Dev ·
+Tinkering · Look & Feel · Audio · Self-hosted · Kuwait services · Watch & Listen · Work · Games.
+Pets has only two apps, so under decision 13 it would be folded into a neighbour unless made by
+hand.
+
+The code already expects this. `LauncherCategoryOverrideStore` stores slugs opaquely, and
+`LauncherCategoryFile` keeps unknown sections "because free-form category titles are coming". What
+holds it back is the fixed `AppDrawerCategory` enum and the prompt. The prompt's 78.8% accuracy was
+benchmarked only on the fixed list and its tuned descriptions.
+
+## Decisions
+
+1. **Hybrid list.** The defaults keep shipping. "Suggest categories for my apps" asks the model to
+   propose changes to the list from the installed apps. You can also add, rename and delete
+   categories by hand.
+2. **AI becomes a default.** "AI assistants" is removed from the Work & School description, and the
+   on-device benchmark is run again before release.
+3. **Preview, then apply.** Any change to the list first shows the moves it would make
+   ("App: old → new"), with a tick box per app and one tap to apply them all. Apps you placed by hand
+   never move, unless their category is deleted.
+4. **Where suggestions are offered.** "Suggest categories" is a row in the "Sort apps into
+   categories" sheet. The drawer also nudges once when a single category holds more than about a
+   fifth of your apps.
+5. **Making a category by hand.** "New category…" sits at the bottom of the app menu's Category
+   picker: name it, and the app goes there. Rename and delete go on the long-press of a category
+   header in the drawer.
+6. **The model fills hand-made categories.** Making one offers "Fill with matching apps?", and the
+   moves go through the preview.
+7. **What a suggestion may change.** It may add, split, rename and merge categories, each change as
+   its own tick box in the preview.
+8. **Which model routes can suggest.** The online model and "Copy a prompt for an AI chat" can do
+   it from day one. The on-device model joins only after a test on pong shows its suggestions are
+   sensible, since proposing a list from about 110 apps at once is much harder than sorting one
+   app. Until then the row says it needs an online model or an AI chat.
+9. **Deleting a category.** Its apps are sorted again by the model and the built-in rules, and the
+   result is shown as a preview. They are never dropped into Other.
+10. **New installs.** A new app is filed into any category, yours included, as soon as it is
+    sorted, with no preview. This is today's behaviour.
+11. **Language.** Suggested names are written in the phone's language. The defaults stay
+    translated as they are today.
+12. **AI on phones that already sorted.** Shipped defaults are pinned for existing installs, so
+    there the AI category arrives as a suggestion ("Add an AI category? N apps would move") through
+    the one-time nudge and the preview. New installs get it from the start.
+13. **Size limit.** A suggestion stops at about 14 categories in total, and folds groups of one or
+    two apps into a neighbour. There is no limit on categories made by hand.
+14. **Order.** An accepted suggestion goes where the model places it (for example, AI near Work). A
+    category you make goes last, above Other. Dragging headers to reorder works as today.
+15. **The category file.** A new `[section]` in `~/.termux/app-categories.conf` creates that
+    category, so categories can be made over ssh as well as in the drawer.
+
+## Assumed, confirmed with the design
+
+- Suggestions, Recently added, Linux apps, Desktops and Other stay fixed: they can't be renamed or
+  deleted, and the model is never offered them. Linux apps and Desktops can still be reached by
+  drag, as today.
+- A default you rename becomes your own text and is no longer translated. A default can be deleted
+  like any other category.
+
+## Left to the implementation
+
+These are code decisions, not product ones:
+
+- the prompt for proposing a list, and how each custom category gets the one-line description the
+  sorting prompt needs;
+- the benchmark set for custom categories, and the on-device test that unlocks decision 8;
+- how custom categories are stored next to the enum's stable slugs, which stay as they are for
+  stored overrides;
+- removing entries for uninstalled apps from `app-categories.conf` (pong's file lists apps that are
+  no longer installed).
+
+## Code today
+
+- `drawer/AppDrawerCategory`: the fixed enum (slug, label resource, synthetic flag).
+- `drawer/AppDrawerCategoryClassifier`: the order of precedence is user override, Linux identity,
+  curated force, platform category, curated fill, system role, keyword heuristics, then Other.
+- `data/LauncherCategorySortPrompt`: the benchmarked prompt and the category descriptions.
+- `data/LauncherCategoryRemoteSort`, `LauncherCategorySortService`, `LauncherCategoryPasteImporter`:
+  the three ways a sort runs.
+- `data/LauncherCategoryOverrideStore` (placements made by drag) and `data/LauncherCategoryFile`
+  (the hand-editable file).

@@ -113,6 +113,15 @@ public class AppDrawerCategoryDetailViewTest {
         return (view.getTop() + view.getBottom()) / 2;
     }
 
+    @Test public void aCategoryRenamedWhileOpenShowsItsNewName() {
+        AppDrawerCategoryView view = expanded(8, 640);
+
+        view.submitBuckets(java.util.Collections.singletonList(AppDrawerCategoryTileAdapterTest.bucket(
+            AppDrawerCategory.SOCIAL.titled("Chats"), 8)));
+
+        assertEquals("Chats", view.getDetailHeader().getText().toString());
+    }
+
     @Test public void singleAppCategoryCountsWithoutThePlural() {
         AppDrawerCategoryView view = expanded(1, 640);
         assertEquals("1 APP", view.getDetailCount().getText().toString());
@@ -120,7 +129,7 @@ public class AppDrawerCategoryDetailViewTest {
 
     @Test public void scrollingOverviewAndDetailDismissesAnchoredContextPopups() {
         List<AppDrawerCategoryBucket> buckets = new ArrayList<>();
-        for (AppDrawerCategory category : AppDrawerCategory.values())
+        for (AppDrawerCategory category : AppDrawerCategory.builtIns())
             buckets.add(AppDrawerCategoryTileAdapterTest.bucket(category, 1));
         AppDrawerCategoryView overview = AppDrawerCategoryTileAdapterTest.categoryView(buckets);
         AppDrawerCategoryTileAdapterTest.layout(overview, 360, 160);

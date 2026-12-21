@@ -131,6 +131,10 @@ public class TermuxApplication extends Application {
             surfacePreferences.pinDrawerViewType(freshInstall);
             // An upgrade starts the Drawer's Bottom search bar from its default, once.
             surfacePreferences.forgetDrawerSearchBottom(freshInstall);
+            // An upgrade keeps the drawer categories it had; a newer default is offered, not added.
+            if (surfacePreferences.getSharedPreferences() != null)
+                com.termux.app.launcher.data.LauncherCategoryListStore.pinForUpgrade(
+                    surfacePreferences.getSharedPreferences(), freshInstall);
             // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
             if (surfacePreferences.getSharedPreferences() != null)
                 com.termux.app.tiling.desktop.PaneLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);

@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.termux.app.activities.SettingsActivity;
@@ -57,6 +58,50 @@ public final class CategorySortNow {
             intent.putExtra(LauncherCategorySortService.EXTRA_ACCELERATOR, plan.accelerator);
         }
         return intent;
+    }
+
+    /**
+     * Asks the model for moves to review ({@link LauncherCategorySortService#ACTION_PROPOSE}), or
+     * opens the drawer's settings when no model can run; {@code extras} names what to ask.
+     */
+    public static void propose(@NonNull Context context, @NonNull java.util.function.Consumer<Intent> extras) {
+        propose(context, extras, null);
+    }
+
+    /**
+     * As {@link #propose(Context, java.util.function.Consumer)}, but {@code started} hears whether
+     * the model was asked, on the main thread, in place of opening the settings when it was not.
+     */
+    public static void propose(@NonNull Context context, @NonNull java.util.function.Consumer<Intent> extras,
+                               @Nullable java.util.function.Consumer<Boolean> started) {
+        Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            LauncherCategorySortPlan plan = null;
+            boolean runnable = false;
+            try {
+                plan = CategorySortDialogs.resolvePlan(app);
+                // A run already going would drop this start without a word: say it did not start.
+                runnable = isRunnable(app, plan) && !LauncherCategorySortService.isRunning();
+            } catch (RuntimeException ignored) {
+            }
+            final LauncherCategorySortPlan resolved = plan;
+            final boolean go = runnable;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (go && resolved != null) {
+                    Intent intent = sortIntent(app, resolved, false)
+                        .setAction(LauncherCategorySortService.ACTION_PROPOSE);
+                    extras.accept(intent);
+                    try {
+                        ContextCompat.startForegroundService(app, intent);
+                        if (started != null) started.accept(true);
+                        return;
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+                if (started != null) started.accept(false);
+                else SettingsActivity.openAppDrawerSettings(app);
+            });
+        });
     }
 
     /**

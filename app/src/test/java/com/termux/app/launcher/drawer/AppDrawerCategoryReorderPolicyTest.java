@@ -155,7 +155,7 @@ public class AppDrawerCategoryReorderPolicyTest {
 
     @Test public void theAnswerFeedsTheOrderStore() {
         AppDrawerCategoryOrder order = new AppDrawerCategoryOrder(null);
-        List<AppDrawerCategory> all = order.apply(Arrays.asList(AppDrawerCategory.values()));
+        List<AppDrawerCategory> all = order.apply(AppDrawerCategory.builtIns());
         int source = 4;
         AppDrawerCategoryReorderPolicy p = grid(all.size(), source);
         p.hover(cx(0, 0.1f), cy(0));

@@ -195,7 +195,7 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         this.expansionListener = listener;
         this.clickGate = clickGate;
         this.categoryChoiceListener = categoryChoiceListener;
-        String label = getResources().getString(bucket.category.labelRes);
+        String label = bucket.category.label(getResources());
         heading.setText(label);
         heading.setClickable(true);
         // 90% of the launcher text colour, per the mock's card titles.

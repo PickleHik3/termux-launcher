@@ -85,7 +85,18 @@ public final class AppDrawerCategoryTileAdapter
         return null;
     }
 
-    @Override public long getItemId(int position) { return buckets.get(position).category.ordinal(); }
+    /** Stable per category: the slug's own id, so a category made today keeps its tile's identity. */
+    @Override public long getItemId(int position) { return stableId(buckets.get(position).category.slug); }
+
+    /** A 64-bit FNV-1a of the slug: stable across runs, unlike {@code hashCode} widening by chance. */
+    static long stableId(@NonNull String slug) {
+        long hash = 0xcbf29ce484222325L;
+        for (int i = 0; i < slug.length(); i++) {
+            hash ^= slug.charAt(i);
+            hash *= 0x100000001b3L;
+        }
+        return hash;
+    }
     @Override public int getItemCount() { return buckets.size(); }
 
     @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {

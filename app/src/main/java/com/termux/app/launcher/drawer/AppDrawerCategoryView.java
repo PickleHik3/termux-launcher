@@ -59,6 +59,7 @@ public final class AppDrawerCategoryView extends ViewGroup
     private final RecyclerView overview;
     private final RecyclerView detailList;
     private final TextView detailHeader;
+    @Nullable private java.util.function.BiConsumer<AppDrawerCategory, View> headerHoldListener;
     private final ImageView collapseChevron;
     private final TextView detailCount;
     private final TextView emptyState;
@@ -172,6 +173,15 @@ public final class AppDrawerCategoryView extends ViewGroup
         detailHeader.setVisibility(INVISIBLE);
         detailHeader.setOnClickListener(view -> {
             if (!headerMoved && !clickGate.suppressCellClick()) collapse();
+        });
+        // Holding an open category's name offers its own actions (rename, fill, delete).
+        detailHeader.setOnLongClickListener(view -> {
+            AppDrawerCategoryBucket bucket = selectedBucket;
+            java.util.function.BiConsumer<AppDrawerCategory, View> listener = headerHoldListener;
+            if (headerMoved || bucket == null || listener == null) return false;
+            clickGate.suppress();
+            listener.accept(bucket.category, view);
+            return true;
         });
         detailHeader.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
@@ -312,6 +322,12 @@ public final class AppDrawerCategoryView extends ViewGroup
         popupDismissCallback = callback;
     }
 
+    /** Who hears a hold on the open category's name, with the name's view as the anchor. */
+    public void setHeaderHoldListener(
+            @Nullable java.util.function.BiConsumer<AppDrawerCategory, View> listener) {
+        headerHoldListener = listener;
+    }
+
     @NonNull
     private RecyclerView.OnScrollListener popupDismissScrollListener() {
         return new RecyclerView.OnScrollListener() {
@@ -420,6 +436,7 @@ public final class AppDrawerCategoryView extends ViewGroup
             abortToOverview();
         } else if (selectedBucket != null && expansion.detailBound()) {
             detailAdapter.submit(selectedBucket.entries());
+            bindDetailTitle(selectedBucket);
             bindDetailCount(selectedBucket);
             int anchorPosition = detailAdapter.positionOfStableId(firstAppId);
             detailLayout.scrollToPositionWithOffset(Math.max(0, anchorPosition), firstAppOffset);
@@ -432,6 +449,14 @@ public final class AppDrawerCategoryView extends ViewGroup
         applyEmptyState();
         overview.setVisibility(buckets.isEmpty() ? GONE : VISIBLE);
         requestLayout();
+    }
+
+    /** The open category's name: also rebound when it is renamed while open. */
+    private void bindDetailTitle(@NonNull AppDrawerCategoryBucket bucket) {
+        String label = bucket.category.label(getResources());
+        detailHeader.setText(label);
+        detailHeader.setContentDescription(getResources().getString(R.string.app_drawer_category_collapse, label));
+        collapseChevron.setContentDescription(detailHeader.getContentDescription());
     }
 
     @Override
@@ -448,11 +473,7 @@ public final class AppDrawerCategoryView extends ViewGroup
         morph.setFrames(sourceFrame, destination, radius, radius);
         morph.setVisibility(VISIBLE);
         morph.setClickable(true); // consumes transition-body touches without parent interception.
-        detailHeader.setText(getResources().getString(bucket.category.labelRes));
-        detailHeader.setContentDescription(getResources().getString(
-            R.string.app_drawer_category_collapse,
-            getResources().getString(bucket.category.labelRes)));
-        collapseChevron.setContentDescription(detailHeader.getContentDescription());
+        bindDetailTitle(bucket);
         bindDetailCount(bucket);
         detailHeader.setVisibility(VISIBLE);
         collapseChevron.setVisibility(VISIBLE);
