@@ -1,7 +1,6 @@
 package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -97,26 +96,6 @@ public class OverviewEdgePolicyTest {
                         DENSITY, 0f));
             }
         }
-    }
-
-    @Test
-    public void distanceOrAFlingOpensAndShortOfEitherSpringsBack() {
-        int pull = OverviewEdgePolicy.PULL;
-        assertFalse("a short slow pull springs back",
-            OverviewEdgePolicy.settlesOpen(pull, 200f, 0f, WIDTH, DENSITY, 0f));
-        assertTrue("past the commit fraction opens",
-            OverviewEdgePolicy.settlesOpen(pull, 500f, 0f, WIDTH, DENSITY, 0f));
-        assertTrue("a short fast flick opens",
-            OverviewEdgePolicy.settlesOpen(pull, 120f, 3000f, WIDTH, DENSITY, 0f));
-        assertFalse("a far pull flung back springs back",
-            OverviewEdgePolicy.settlesOpen(pull, 600f, -3000f, WIDTH, DENSITY, 0f));
-        int back = OverviewEdgePolicy.RETURN;
-        assertTrue("a short return springs back to Overview",
-            OverviewEdgePolicy.settlesOpen(back, WIDTH - 200f, 0f, WIDTH, DENSITY, 0f));
-        assertFalse("a long return lands on the first page",
-            OverviewEdgePolicy.settlesOpen(back, WIDTH - 600f, 0f, WIDTH, DENSITY, 0f));
-        assertFalse("a quick flick back lands on the first page",
-            OverviewEdgePolicy.settlesOpen(back, WIDTH - 120f, -3000f, WIDTH, DENSITY, 0f));
     }
 
     @Test

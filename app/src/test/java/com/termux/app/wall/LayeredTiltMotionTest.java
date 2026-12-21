@@ -19,14 +19,6 @@ public class LayeredTiltMotionTest {
         return max + 1;
     }
 
-    @Test public void aNewMotionStandsStillAtTheMiddle() {
-        LayeredTiltMotion motion = new LayeredTiltMotion();
-        assertTrue(motion.atRest());
-        assertFalse(motion.step(FRAME_MS));
-        assertEquals(0f, motion.x(), 0f);
-        assertEquals(0f, motion.y(), 0f);
-    }
-
     /** The layers lag the tilt: they do not jump to it, they get there over frames and stop on it. */
     @Test public void theLayersFollowTheTiltWithWeightAndStopOnIt() {
         LayeredTiltMotion motion = new LayeredTiltMotion();

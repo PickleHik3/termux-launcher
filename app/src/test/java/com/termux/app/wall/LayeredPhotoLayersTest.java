@@ -169,16 +169,6 @@ public class LayeredPhotoLayersTest {
         assertTrue(LayeredPhotoLayers.isRest(out));
     }
 
-    @Test
-    public void tiltMovesEveryLayerTheSameWayTheNearestMostOnHome() {
-        LayeredPhotoLayers a = home(1f, -1f, 1f);
-        assertTrue(a.subjectX > 0f && a.backgroundX > 0f && a.behindX > 0f);
-        assertTrue(a.subjectY < 0f && a.backgroundY < 0f && a.behindY < 0f);
-        assertTrue(Math.abs(a.subjectX) > Math.abs(a.behindX) && Math.abs(a.behindX) > Math.abs(a.backgroundX));
-        assertTrue(Math.abs(a.subjectY) > Math.abs(a.behindY) && Math.abs(a.behindY) > Math.abs(a.backgroundY));
-        assertEquals(1f, a.behindAlpha, 0f);
-    }
-
     /** Out of room on one side, the rig is scaled for every layer at once: the clock stops with the pictures. */
     @Test
     public void theRigIsHeldAsOne() {

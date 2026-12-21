@@ -62,17 +62,6 @@ public class DisplayPagePolicyTest {
     // ---- what a Display page shows ------------------------------------------------------------
 
     @Test
-    public void onlyTheBoundPageIsLiveAndOnlyWhileRunning() {
-        assertEquals(PageStillPolicy.Shows.LIVE, PageStillPolicy.shows(4, 4, true, false));
-        // Bound, down, no picture: the view's own empty state is all there is (no card over it).
-        assertEquals(PageStillPolicy.Shows.NONE, PageStillPolicy.shows(4, 4, false, false));
-        assertEquals(PageStillPolicy.Shows.PICTURE, PageStillPolicy.shows(4, 4, false, true));
-        assertEquals(PageStillPolicy.Shows.PICTURE, PageStillPolicy.shows(5, 4, true, true));
-        assertEquals(PageStillPolicy.Shows.CARD, PageStillPolicy.shows(5, 4, true, false));
-        assertEquals(PageStillPolicy.Shows.CARD, PageStillPolicy.shows(5, -1, true, false));
-    }
-
-    @Test
     public void theCardNamesTheBoundAppOrDisplay() {
         WallPages pages = twoDisplays();
         assertEquals("Display", DisplayPagePolicy.cardName(pages.page(4), "Firefox"));

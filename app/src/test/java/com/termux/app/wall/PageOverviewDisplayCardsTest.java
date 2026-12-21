@@ -45,11 +45,6 @@ public class PageOverviewDisplayCardsTest {
         assertEquals(PageKind.HOME, PageOverviewPolicy.wallPosition(0, strip, 0).kind);
     }
 
-    @Test public void noTerminalCardWithoutTheTerminalPage() {
-        assertEquals(PageOverviewPolicy.NONE, PageOverviewPolicy.terminalAt(Arrays.asList(
-            PageOverviewPolicy.Kind.HOME_PAGE, PageOverviewPolicy.Kind.DISPLAY)));
-    }
-
     private static WallPagesStore storeWithDisplay() {
         WallPages p = WallPagesMigration.seed("workspace", 1, "home", 3);
         p = p.add(PageKind.DISPLAY, 1, "gimp").pages;

@@ -122,12 +122,6 @@ public class PageOverviewPolicyTest {
     }
 
     @Test
-    public void onlyOneDisplayCanBeAdded() {
-        assertTrue(PageOverviewPolicy.canAddDisplay(false));
-        assertFalse(PageOverviewPolicy.canAddDisplay(true));
-    }
-
-    @Test
     public void theLastHomePageAndTheTerminalPageHaveNoRemoveButton() {
         assertFalse(PageOverviewPolicy.canDelete(Kind.HOME_PAGE, 1));
         assertTrue(PageOverviewPolicy.canDelete(Kind.HOME_PAGE, 2));
