@@ -9,7 +9,7 @@
 #
 # Exit 0: merged, checked, pushed (or kept local with --no-push).
 # Exit 2: conflicts; resolve them, commit, then run scripts/contract-tests.sh --build yourself.
-# Exit 1: merged but a check failed; the merge stays local and unpushed. Fix on top, or drop it
+# Exit 1: merged but a check or the push failed; the merge stays local. Fix on top, or drop it
 #         with the `git reset --hard` line printed below.
 # Exit 3: a pre-release drop is cut from this branch and not published (its vX.Y.Z-pre.N tag is
 #         here and not on origin). A merge now is left out of that drop unless it is cut again,
@@ -78,17 +78,24 @@ fi
 
 after=$(git rev-parse --short HEAD)
 
-# Issue numbers the merged commits close the way GitHub reads closing keywords.
+# Issue numbers the merged commits close the way GitHub reads closing keywords. Commits already on
+# another long-lived branch or upstream are left out: they closed their issues where they landed,
+# and an issue opened again since stays open. Read before the push, which moves origin/$here.
 closed_by_merge() {
-    git log --format=%B "$before..HEAD" \
+    local ref skip=()
+    for ref in main dev v2-redesign nix-edition io-vaj-package; do
+        [ "$ref" != "$here" ] && git rev-parse -q --verify "origin/$ref" > /dev/null && skip+=("^origin/$ref")
+    done
+    git log --format=%B "$before..HEAD" "${skip[@]}" --not --remotes=upstream \
         | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(PickleHik3/termux-launcher)?#[0-9]+' \
         | grep -oE '[0-9]+$' | sort -un
 }
+fixed=$(closed_by_merge | sed "s/^/#/" | tr "\n" " ")
 
 # The push already happened: a failure here is reported and never fails the merge.
 close_issues() {
     local n state repo=PickleHik3/termux-launcher
-    for n in $(closed_by_merge); do
+    for n in ${fixed//#/}; do
         state=$(timeout 20 gh issue view "$n" --repo "$repo" --json state -q .state 2> /dev/null)
         case "$state" in
             OPEN) ;;
@@ -106,6 +113,12 @@ close_issues() {
 }
 if [ "$push" = 1 ]; then
     git push origin "$here" 2>&1 | tail -1
+    if [ "${PIPESTATUS[0]}" != 0 ]; then
+        echo "merged $branch into $here at $after; the push FAILED, so it is local only"
+        echo "pull and push again, or drop it: git reset --hard $before"
+        [ -z "$fixed" ] || echo "issues left open (close them once the merge is on origin): $fixed"
+        exit 1
+    fi
     read -r tests url <<< "$(scripts/unit-tests-status.sh --branch "$here")"
     case "$tests" in
         red) echo "CI's unit tests are RED on $here: $url (read it before the next merge)" ;;
@@ -115,6 +128,5 @@ if [ "$push" = 1 ]; then
     close_issues
 else
     echo "merged $branch into $here at $after (not pushed)"
-    open=$(closed_by_merge | sed 's/^/#/' | tr '\n' ' ')
-    [ -z "$open" ] || echo "left open until a push: $open"
+    [ -z "$fixed" ] || echo "issues left open (a later git push does not close them): $fixed"
 fi
