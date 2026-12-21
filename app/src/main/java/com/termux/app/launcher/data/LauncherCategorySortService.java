@@ -863,7 +863,7 @@ public final class LauncherCategorySortService extends Service {
         PendingIntent pendingIntent = settingsIntent();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
-            .setContentTitle("Sorting apps into categories")
+            .setContentTitle(getString(R.string.category_sort_notification_title))
             .setContentText(text)
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)
@@ -878,8 +878,8 @@ public final class LauncherCategorySortService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "App categorization", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Progress for on-device app categorization");
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.category_sort_channel_name), NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription(getString(R.string.category_sort_channel_description));
         manager.createNotificationChannel(channel);
     }
 }

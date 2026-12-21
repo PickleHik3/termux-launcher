@@ -121,7 +121,7 @@ public class WeatherWidgetModelTest {
     }
 
     @Test public void theSampleIsTheDesignsCard() {
-        WeatherWidgetModel sample = WeatherWidgetModel.sample();
+        WeatherWidgetModel sample = WeatherWidgetModel.sample("Clear");
         assertEquals("34°", sample.temp);
         assertEquals(5, sample.hours.size());
         assertEquals("14", sample.hours.get(0).label);

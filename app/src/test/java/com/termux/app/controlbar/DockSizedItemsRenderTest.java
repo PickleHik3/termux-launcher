@@ -126,7 +126,7 @@ public class DockSizedItemsRenderTest {
         Calendar at = Calendar.getInstance();
         at.clear();
         at.set(2026, Calendar.DECEMBER, 9, 13, 40);
-        view.setDockWeather(DockWeather.of(weather, false, at));
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, at));
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

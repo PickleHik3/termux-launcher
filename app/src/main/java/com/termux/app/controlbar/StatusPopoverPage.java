@@ -36,7 +36,7 @@ public final class StatusPopoverPage {
         CPU_IN_USE, TEMPERATURE, CORES, TOP_SPEED,
         MEMORY_USED, UTILIZATION, USED, FREE, TOTAL,
         CHARGE, STATUS, REMAINING, UNTIL_FULL, DRAIN_RATE, CHARGE_RATE, POWER_SOURCE,
-        NOW, CONDITION, HIGH_LOW, FEELS_LIKE, HUMIDITY, PLACE
+        NOW, HIGH_LOW, FEELS_LIKE, HUMIDITY, PLACE
     }
 
     /** A reading that is a word rather than a number. */
@@ -337,8 +337,6 @@ public final class StatusPopoverPage {
             : Stat.missing(Label.HUMIDITY, Missing.NOT_EXPOSED);
         Builder b = new Builder(ReadingKind.WEATHER, now, highLow);
         b.foot = new Stat[] {feels, humidity};
-        b.note = valid ? Stat.of(Label.CONDITION, WeatherController.describe(w.currentCode))
-            : Stat.missing(Label.CONDITION, Missing.NOT_YET);
         b.extra = valid && !w.locationName.isEmpty() ? Stat.of(Label.PLACE, w.locationName)
             : Stat.missing(Label.PLACE, valid ? Missing.NOT_EXPOSED : Missing.NOT_YET);
         if (valid) {

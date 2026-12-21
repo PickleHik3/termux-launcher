@@ -85,7 +85,7 @@ public final class HomeAppPicker {
 
         final TextInputLayout searchLayout = new TextInputLayout(context);
         final TextInputEditText search = new TextInputEditText(searchLayout.getContext());
-        search.setHint("Search apps");
+        search.setHint(R.string.launcher_search_apps);
         search.setSingleLine(true);
         searchLayout.addView(search, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

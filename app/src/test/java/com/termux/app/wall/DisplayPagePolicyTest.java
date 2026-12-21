@@ -76,10 +76,10 @@ public class DisplayPagePolicyTest {
     @Test
     public void theCardNamesTheBoundAppOrDisplay() {
         WallPages pages = twoDisplays();
-        assertEquals("Display", DisplayPagePolicy.cardName(pages.page(4), "Firefox"));
-        assertEquals("Firefox", DisplayPagePolicy.cardName(pages.page(5), "Firefox"));
-        assertEquals("Display", DisplayPagePolicy.cardName(pages.page(5), null));
-        assertEquals("Display", DisplayPagePolicy.cardName(pages.page(5), " "));
+        assertEquals("Display", DisplayPagePolicy.cardName(pages.page(4), "Firefox", "Display"));
+        assertEquals("Firefox", DisplayPagePolicy.cardName(pages.page(5), "Firefox", "Display"));
+        assertEquals("Display", DisplayPagePolicy.cardName(pages.page(5), null, "Display"));
+        assertEquals("Display", DisplayPagePolicy.cardName(pages.page(5), " ", "Display"));
     }
 
     @Test

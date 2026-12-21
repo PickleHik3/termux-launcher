@@ -93,7 +93,7 @@ public final class SystemStatsCardView extends LinearLayout {
         mGpuLine = hardwareLine();
         addView(mGpuLine, lp(dp(2)));
 
-        mMemHeader = sectionHeader("Memory", mSecondary);
+        mMemHeader = sectionHeader(context.getString(R.string.stats_card_memory), mSecondary);
         addView(mMemHeader, lp(dp(10)));
         mMemBar = new BarView(context);
         LayoutParams barParams = new LayoutParams(LayoutParams.MATCH_PARENT, dp(10));
@@ -103,7 +103,7 @@ public final class SystemStatsCardView extends LinearLayout {
         mMemMetrics.setOrientation(VERTICAL);
         addView(mMemMetrics, lp(dp(5)));
 
-        mTopHeader = sectionHeader("Processes", mTertiary);
+        mTopHeader = sectionHeader(context.getString(R.string.stats_card_processes), mTertiary);
         addView(mTopHeader, lp(dp(10)));
         mTopColumn = new LinearLayout(context);
         mTopColumn.setOrientation(VERTICAL);
@@ -119,13 +119,13 @@ public final class SystemStatsCardView extends LinearLayout {
     }
 
     public void bind(@NonNull SystemStatsController.Stats stats) {
-        String load = stats.load1 >= 0 ? String.format(Locale.ROOT, "  load %.2f", stats.load1) : "";
+        String load = stats.load1 >= 0 ? "  " + getContext().getString(R.string.stats_card_load, String.format(Locale.ROOT, "%.2f", stats.load1)) : "";
         String cpuPct = stats.cpuPercent >= 0 ? stats.cpuPercent + "%" : "--";
         // Say the values are old rather than blank them: a blank reading is indistinguishable from
         // a reading of zero, and the last good numbers are still worth showing.
-        String staleness = stats.stale ? "  ·  stale" : "";
-        mCpuHeader.setText(String.format(Locale.ROOT, "CPU  %s  ·  %d cores%s%s",
-            cpuPct, stats.cores, load, staleness));
+        String staleness = stats.stale ? "  ·  " + getContext().getString(R.string.stats_card_stale) : "";
+        mCpuHeader.setText("CPU  " + cpuPct + "  ·  " + getResources().getQuantityString(R.plurals.stats_card_cores,
+            stats.cores, stats.cores) + load + staleness);
         mCpuHeader.setAlpha(stats.stale ? 0.7f : 1f);
 
         mCoreColumn.removeAllViews();
@@ -152,7 +152,7 @@ public final class SystemStatsCardView extends LinearLayout {
 
         double totalGb = stats.memTotalKb / 1048576.0;
         double usedGb = stats.memUsedKb / 1048576.0;
-        mMemHeader.setText(String.format(Locale.ROOT, "Memory  %.1f / %.1f GB", usedGb, totalGb));
+        mMemHeader.setText(getContext().getString(R.string.stats_card_memory) + String.format(Locale.ROOT, "  %.1f / %.1f GB", usedGb, totalGb));
         if (stats.memTotalKb > 0) {
             float used = clampFraction(stats.memUsedKb, stats.memTotalKb);
             long cacheKb = stats.cachedKb + stats.buffersKb;
@@ -160,16 +160,16 @@ public final class SystemStatsCardView extends LinearLayout {
             mMemBar.setSingle(used, mSecondary);
             mMemMetrics.removeAllViews();
             LinearLayout first = metricRow();
-            first.addView(memoryMetric("USED", fmt(stats.memUsedKb), used, mSecondary),
+            first.addView(memoryMetric(getContext().getString(R.string.stats_card_used), fmt(stats.memUsedKb), used, mSecondary),
                 metricParams(true));
-            first.addView(memoryMetric("AVAILABLE", fmt(stats.memAvailKb),
+            first.addView(memoryMetric(getContext().getString(R.string.stats_card_available), fmt(stats.memAvailKb),
                 clampFraction(stats.memAvailKb, stats.memTotalKb), mPrimary), metricParams(false));
             mMemMetrics.addView(first);
             LinearLayout second = metricRow();
-            second.addView(memoryMetric("CACHE", fmt(cacheKb),
+            second.addView(memoryMetric(getContext().getString(R.string.stats_card_cache), fmt(cacheKb),
                 clampFraction(cacheKb, stats.memTotalKb), mTertiary), metricParams(true));
-            second.addView(memoryMetric("SWAP", stats.swapTotalKb > 0
-                    ? fmt(swapUsedKb) + " / " + fmt(stats.swapTotalKb) : "off",
+            second.addView(memoryMetric(getContext().getString(R.string.stats_card_swap), stats.swapTotalKb > 0
+                    ? fmt(swapUsedKb) + " / " + fmt(stats.swapTotalKb) : getContext().getString(R.string.stats_card_swap_off),
                 clampFraction(swapUsedKb, stats.swapTotalKb), mError), metricParams(false));
             LayoutParams secondParams = new LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
@@ -181,7 +181,7 @@ public final class SystemStatsCardView extends LinearLayout {
             mMemBar.setVisibility(GONE);
             mMemMetrics.removeAllViews();
             mMemMetrics.addView(mono(9, mOnSurfaceVariant));
-            ((TextView) mMemMetrics.getChildAt(0)).setText("unavailable");
+            ((TextView) mMemMetrics.getChildAt(0)).setText(R.string.stats_card_unavailable);
         }
 
         if (stats.top.isEmpty()) {

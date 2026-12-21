@@ -1,5 +1,7 @@
 package com.termux.app.controlbar;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -53,9 +55,10 @@ final class DockWeather {
 
     /** {@code weather} read at {@code now}; {@link #NONE} for no answer or a failed one. */
     @NonNull
-    static DockWeather of(@Nullable WeatherController.Weather weather, boolean fahrenheit, @NonNull Calendar now) {
+    static DockWeather of(@NonNull Context context, @Nullable WeatherController.Weather weather,
+                          boolean fahrenheit, @NonNull Calendar now) {
         if (weather == null || !weather.valid) return NONE;
-        String condition = WeatherController.describe(weather.currentCode);
+        String condition = WeatherController.describe(context, weather.currentCode);
         String highLow = "";
         if (!weather.daily.isEmpty()) {
             WeatherController.Daily today = weather.daily.get(0);

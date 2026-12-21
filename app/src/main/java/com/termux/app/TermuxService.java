@@ -1043,13 +1043,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // "session".
         int sessionCount = mVisibleSessionCount >= 0 ? mVisibleSessionCount : getTermuxSessionsSize();
         int taskCount = mShellManager.mTermuxTasks.size();
-        String notificationText = sessionCount + " session" + (sessionCount == 1 ? "" : "s");
+        String notificationText = res.getQuantityString(R.plurals.service_notification_sessions, sessionCount, sessionCount);
         if (taskCount > 0) {
-            notificationText += ", " + taskCount + " task" + (taskCount == 1 ? "" : "s");
+            notificationText += ", " + res.getQuantityString(R.plurals.service_notification_tasks, taskCount, taskCount);
         }
         final boolean wakeLockHeld = mWakeLock != null;
         if (wakeLockHeld)
-            notificationText += " (wake lock held)";
+            notificationText += " " + res.getString(R.string.service_notification_wake_lock);
         // Set notification priority
         // If holding a wake or wifi lock consider the notification of high priority since it's using power,
         // otherwise use a low priority

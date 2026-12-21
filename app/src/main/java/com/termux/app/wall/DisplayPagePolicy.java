@@ -18,17 +18,15 @@ public final class DisplayPagePolicy {
 
     private DisplayPagePolicy() {}
 
-    /** The card's name for an unbound page, or a bound one whose app could not be named. */
-    public static final String UNBOUND_NAME = "Display";
-
     /**
      * The name on a Display page's card: the bound app's ({@code appName}, as the caller resolved
-     * the binding), else {@link #UNBOUND_NAME}. The page's own name is the chip's, not the card's.
+     * the binding), else {@code unboundName}. The page's own name is the chip's, not the card's.
      */
     @NonNull
-    public static String cardName(@NonNull WallPages.Page page, @Nullable String appName) {
+    public static String cardName(@NonNull WallPages.Page page, @Nullable String appName,
+                                  @NonNull String unboundName) {
         if (page.binding != null && appName != null && !appName.trim().isEmpty()) return appName;
-        return UNBOUND_NAME;
+        return unboundName;
     }
 
     /**

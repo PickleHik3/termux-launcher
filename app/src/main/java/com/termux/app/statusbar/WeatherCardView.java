@@ -372,8 +372,9 @@ public final class WeatherCardView extends LinearLayout {
     /** "Clear night · feels 35°", dropping the feels-like clause when the provider omitted it. */
     @NonNull
     private String conditionLine(@NonNull WeatherController.Weather weather) {
-        String condition = WeatherController.describe(weather.currentCode);
-        if (!weather.currentIsDay) condition = condition + " night";
+        String condition = WeatherController.describe(getContext(), weather.currentCode);
+        if (!weather.currentIsDay)
+            condition = getContext().getString(R.string.weather_condition_night, condition);
         if (Double.isNaN(weather.feelsLikeC)) return condition;
         // A feels-like within a degree of the reading is noise, and saying it twice invites the
         // reader to look for a difference that is not there.

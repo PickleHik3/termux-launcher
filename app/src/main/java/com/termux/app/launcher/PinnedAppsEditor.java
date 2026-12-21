@@ -178,15 +178,15 @@ public final class PinnedAppsEditor {
         root.addView(new BottomSheetDragHandleView(context), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.addView(textView("Edit pinned apps",
+        root.addView(textView(context.getString(R.string.pinned_editor_title),
             com.google.android.material.R.attr.textAppearanceHeadlineSmall, colorText, false));
         TextView subtitle = textView(
-            "Choose apps, drag to reorder, or create a folder from the selected pins.",
+            context.getString(R.string.pinned_editor_subtitle),
             com.google.android.material.R.attr.textAppearanceBodyMedium, colorSubtle, false);
         subtitle.setPadding(0, dp(6), 0, dp(16));
         root.addView(subtitle);
 
-        root.addView(sectionHeader("Pinned order"));
+        root.addView(sectionHeader(context.getString(R.string.pinned_editor_order)));
 
         final PinnedOrderAdapter orderAdapter = new PinnedOrderAdapter();
         RecyclerView orderedRecycler = new RecyclerView(context);
@@ -232,7 +232,7 @@ public final class PinnedAppsEditor {
         // Most used section.
         final List<LauncherAppEntry> mostUsed = computeMostUsed();
         final LinearLayout mostUsedRow = new LinearLayout(context);
-        TextView mostUsedHeader = sectionHeader("Most used");
+        TextView mostUsedHeader = sectionHeader(context.getString(R.string.pinned_editor_most_used));
         mostUsedHeader.setPadding(0, dp(18), 0, dp(8));
         if (!mostUsed.isEmpty()) {
             root.addView(mostUsedHeader);
@@ -243,11 +243,11 @@ public final class PinnedAppsEditor {
             root.addView(scroller, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        root.addView(sectionHeader("Apps", dp(18)));
+        root.addView(sectionHeader(context.getString(R.string.pinned_editor_apps), dp(18)));
 
         final TextInputLayout searchLayout = new TextInputLayout(context);
         final TextInputEditText searchInput = new TextInputEditText(searchLayout.getContext());
-        searchInput.setHint("Search apps");
+        searchInput.setHint(R.string.launcher_search_apps);
         searchInput.setSingleLine(true);
         searchLayout.addView(searchInput, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -312,16 +312,16 @@ public final class PinnedAppsEditor {
         final MaterialButton folderAction = new MaterialButton(context, null,
             com.google.android.material.R.attr.materialIconButtonFilledTonalStyle);
         folderAction.setIconResource(R.drawable.ic_create_new_folder_24);
-        folderAction.setContentDescription("Create folder from selection");
+        folderAction.setContentDescription(context.getString(R.string.pinned_editor_create_folder));
         folderAction.setCheckable(true);
 
-        MaterialButton cancel = textButton("Close");
+        MaterialButton cancel = textButton(context.getString(R.string.home_actions_close));
         cancel.setOnClickListener(v -> dialog.dismiss());
         final MaterialButton save = new MaterialButton(context);
-        save.setText("Done");
+        save.setText(R.string.pinned_editor_done);
 
         final Runnable refreshFolderUi = () -> {
-            save.setText(folderMode[0] ? "Create" : "Done");
+            save.setText(folderMode[0] ? R.string.pinned_editor_create : R.string.pinned_editor_done);
             folderAction.setChecked(folderMode[0]);
         };
         folderAction.setOnClickListener(v -> {
@@ -432,7 +432,7 @@ public final class PinnedAppsEditor {
         List<PinnedItem> result = new ArrayList<>();
         if (folderMode[0]) {
             // Collapse all selected app pins into one folder, preserving existing folders.
-            PinnedFolderItem folder = new PinnedFolderItem(newFolderId(), "Folder");
+            PinnedFolderItem folder = new PinnedFolderItem(newFolderId(), context.getString(R.string.folder_unnamed));
             for (PinnedItem item : orderedSelected) {
                 if (item instanceof PinnedFolderItem) {
                     result.add(clonePinnedItem(item));
@@ -584,7 +584,7 @@ public final class PinnedAppsEditor {
                 com.google.android.material.R.attr.materialIconButtonStyle);
             delete.setIconResource(R.drawable.ic_delete_sweep_24);
             delete.setIconTint(ColorStateList.valueOf(colorSubtle));
-            delete.setContentDescription("Remove from pinned apps");
+            delete.setContentDescription(context.getString(R.string.pinned_editor_remove));
             row.addView(delete, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -637,7 +637,7 @@ public final class PinnedAppsEditor {
         }
         if (item instanceof PinnedFolderItem) {
             String title = ((PinnedFolderItem) item).title;
-            return title == null || title.isEmpty() ? "Folder" : title;
+            return title == null || title.isEmpty() ? context.getString(R.string.folder_unnamed) : title;
         }
         return "";
     }

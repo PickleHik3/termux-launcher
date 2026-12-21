@@ -204,7 +204,7 @@ public final class DisplayPageBinding implements WallDisplay {
             }
         }
         frame.showPageStill(null, icon, DisplayPagePolicy.cardName(page,
-            app == null ? null : app.name));
+            app == null ? null : app.name, mContext.getString(R.string.display_place_name)));
     }
 
     /** The Linux app catalog and the bound Display pages' cards, read off the main thread. */

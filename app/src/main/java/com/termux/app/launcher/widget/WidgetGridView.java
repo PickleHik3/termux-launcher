@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.termux.R;
 import com.termux.app.haptics.Haptics;
 
 /** Non-scrolling exact-cell host. Provider collections retain their own nested scrolling. */
@@ -179,7 +180,7 @@ public final class WidgetGridView extends ViewGroup {
                 TextView placeholder = new TextView(getContext());
                 placeholder.setGravity(Gravity.CENTER);
                 placeholder.setText(record.state == LauncherWidgetRecord.State.PROVIDER_MISSING
-                    ? "Widget unavailable" : "Widget couldn’t load");
+                    ? R.string.widget_unavailable : R.string.widget_load_failed);
                 placeholder.setContentDescription(placeholder.getText());
                 content = placeholder;
             }

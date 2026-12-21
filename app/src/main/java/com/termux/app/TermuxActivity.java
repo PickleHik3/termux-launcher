@@ -19712,7 +19712,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable @Override public String pageName(int pageId) {
                 com.termux.app.wall.WallPages pages = wallPages();
                 com.termux.app.wall.WallPages.Page page = pages.page(pageId);
-                return page == null ? null : pages.displayName(page, null);
+                return page == null ? null : com.termux.app.wall.PageNames.of(TermuxActivity.this, pages, page);
             }
         });
     }

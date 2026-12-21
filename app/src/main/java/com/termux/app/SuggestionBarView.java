@@ -5077,7 +5077,7 @@ public final class SuggestionBarView extends GridLayout
                 break;
             }
         }
-        String title = TextUtils.isEmpty(folder.title) ? "Folder" : folder.title;
+        String title = TextUtils.isEmpty(folder.title) ? getContext().getString(R.string.folder_unnamed) : folder.title;
         return new LauncherAppEntry(new AppRef("folder", buildFolderRenderKey(folder)), title, icon);
     }
 
@@ -5371,7 +5371,7 @@ public final class SuggestionBarView extends GridLayout
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(getContext());
-        title.setText(TextUtils.isEmpty(folder.title) ? "Folder Apps" : folder.title);
+        title.setText(TextUtils.isEmpty(folder.title) ? getContext().getString(R.string.folder_apps_title) : folder.title);
         com.termux.app.material.M3.textAppearance(title, com.google.android.material.R.attr.textAppearanceTitleMedium);
         title.setTextColor(com.termux.app.material.M3.onSurface(getContext()));
 
@@ -5393,7 +5393,7 @@ public final class SuggestionBarView extends GridLayout
         final List<String> labels = buildDisplayLabels(source);
 
         com.google.android.material.textfield.TextInputLayout folderSearchLayout = new com.google.android.material.textfield.TextInputLayout(getContext());
-        folderSearchLayout.setHint("Search apps");
+        folderSearchLayout.setHint(R.string.launcher_search_apps);
         EditText searchInput = new com.google.android.material.textfield.TextInputEditText(folderSearchLayout.getContext());
         searchInput.setSingleLine(true);
         folderSearchLayout.addView(searchInput, new LinearLayout.LayoutParams(
@@ -5454,7 +5454,7 @@ public final class SuggestionBarView extends GridLayout
         com.google.android.material.button.MaterialButton delete = new com.google.android.material.button.MaterialButton(getContext(), null,
             com.google.android.material.R.attr.materialIconButtonStyle);
         delete.setIconResource(R.drawable.ic_delete_sweep_24);
-        delete.setContentDescription("Delete folder");
+        delete.setContentDescription(getContext().getString(R.string.folder_delete));
         delete.setOnClickListener(v -> {
             if (folderIndex >= 0) {
                 removePinnedAt(folderIndex);
@@ -5473,11 +5473,11 @@ public final class SuggestionBarView extends GridLayout
 
         com.google.android.material.button.MaterialButton cancel = new com.google.android.material.button.MaterialButton(getContext(), null,
             androidx.appcompat.R.attr.borderlessButtonStyle);
-        cancel.setText("Cancel");
+        cancel.setText(android.R.string.cancel);
         cancel.setOnClickListener(v -> dialog.dismiss());
 
         com.google.android.material.button.MaterialButton save = new com.google.android.material.button.MaterialButton(getContext());
-        save.setText("Save");
+        save.setText(R.string.launcher_save);
         save.setOnClickListener(v -> {
             List<PinnedAppItem> selectedApps = collectSelectedFolderApps(folder, source, selectedIds);
             dialog.dismiss();
@@ -5646,7 +5646,8 @@ public final class SuggestionBarView extends GridLayout
         dismissIconPickerPopup();
         List<IconPackInfo> packs = getIconPackRepository().discoverIconPacks();
         if (packs.isEmpty()) {
-            showIconPickerMessagePopup("Change icon", "No compatible icon packs are installed.");
+            showIconPickerMessagePopup(getContext().getString(R.string.icon_picker_change_icon),
+                getContext().getString(R.string.icon_picker_no_packs));
             return;
         }
 
@@ -5655,7 +5656,7 @@ public final class SuggestionBarView extends GridLayout
             labels[i] = packs.get(i).label;
         }
         iconPickerDialog = new MaterialAlertDialogBuilder(getContext())
-            .setTitle("Icon pack")
+            .setTitle(R.string.icon_pack_page_title)
             .setItems(labels, (dialog, which) -> {
                 if (which < 0 || which >= packs.size()) return;
                 dialog.dismiss();
@@ -5691,7 +5692,7 @@ public final class SuggestionBarView extends GridLayout
         }
         IconPack pack = lookup.pack;
         if (pack == null || pack.drawableItems().isEmpty()) {
-            showIconPickerMessagePopup(packInfo.label, "This icon pack does not expose selectable icons.");
+            showIconPickerMessagePopup(packInfo.label, getContext().getString(R.string.icon_picker_no_icons));
             return;
         }
 
@@ -5713,7 +5714,7 @@ public final class SuggestionBarView extends GridLayout
         root.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         com.google.android.material.textfield.TextInputLayout searchLayout = new com.google.android.material.textfield.TextInputLayout(getContext());
-        searchLayout.setHint("Search icons");
+        searchLayout.setHint(R.string.icon_picker_search);
         EditText search = new com.google.android.material.textfield.TextInputEditText(searchLayout.getContext());
         search.setSingleLine(true);
         searchLayout.addView(search, new LinearLayout.LayoutParams(
@@ -5965,7 +5966,7 @@ public final class SuggestionBarView extends GridLayout
         // The panel's ink, as Home's folder popup takes it: legible on this glass in every look.
         title.setTextColor(com.termux.app.launcher.folder.FolderPanelInk.resolve(getContext(),
             menuTheme, overlayBase));
-        title.bind(new FolderRenameModel(TextUtils.isEmpty(folder.title) ? "Folder" : folder.title),
+        title.bind(new FolderRenameModel(TextUtils.isEmpty(folder.title) ? getContext().getString(R.string.folder_unnamed) : folder.title),
             false);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         title.setClickable(true);
@@ -7042,7 +7043,7 @@ public final class SuggestionBarView extends GridLayout
         activeAppMenuShortcuts = null;
 
         TextView header = new TextView(getContext());
-        String title = TextUtils.isEmpty(folder.title) ? "Folder" : folder.title;
+        String title = TextUtils.isEmpty(folder.title) ? getContext().getString(R.string.folder_unnamed) : folder.title;
         header.setText(title);
         header.setTextColor(resolveLauncherTextColor());
         header.setTextSize(12f);
@@ -7053,7 +7054,7 @@ public final class SuggestionBarView extends GridLayout
         int tintBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         menuHighlight.setTintBase(tintBase);
 
-        TextView renameRow = menuRows.addActionRow(shell, "Rename", tintBase, () -> {
+        TextView renameRow = menuRows.addActionRow(shell, getContext().getString(R.string.folder_rename), tintBase, () -> {
             dismissAppContextPopup();
             showFolderPopup(folder, anchor, true, deck);
         });
@@ -7062,7 +7063,7 @@ public final class SuggestionBarView extends GridLayout
             showFolderPopup(folder, anchor, true, deck);
         }, false));
 
-        TextView chooseAppsRow = menuRows.addActionRow(shell, "Choose apps", tintBase, () -> {
+        TextView chooseAppsRow = menuRows.addActionRow(shell, getContext().getString(R.string.folder_choose_apps), tintBase, () -> {
             dismissAppContextPopup();
             int folderIndex = pinnedIndex >= 0 ? pinnedIndex : findPinnedFolderIndex(folder);
             if (folderIndex >= 0) {
@@ -7089,7 +7090,7 @@ public final class SuggestionBarView extends GridLayout
                 removePinnedAt(folderIndex);
             }
         };
-        TextView deleteRow = menuRows.addActionRow(shell, "Delete", tintBase, delete);
+        TextView deleteRow = menuRows.addActionRow(shell, getContext().getString(R.string.launcher_delete), tintBase, delete);
         pendingMenuRows.add(new MenuRow(deleteRow, delete, false));
 
         int rowWidth = MenuRowWidths.normalize(pendingMenuRows);
@@ -8747,7 +8748,7 @@ public final class SuggestionBarView extends GridLayout
     private PinnedFolderItem dockFolderOf(@NonNull PinnedAppItem target,
                                           @Nullable PinnedAppItem added) {
         AppRef targetRef = resolveForSelectionRef(target.appRef);
-        PinnedFolderItem folder = new PinnedFolderItem(UUID.randomUUID().toString(), "Folder");
+        PinnedFolderItem folder = new PinnedFolderItem(UUID.randomUUID().toString(), getContext().getString(R.string.folder_unnamed));
         folder.apps.add(new PinnedAppItem(targetRef, target.iconOverride));
         if (added != null) {
             AppRef addedRef = resolveForSelectionRef(added.appRef);
