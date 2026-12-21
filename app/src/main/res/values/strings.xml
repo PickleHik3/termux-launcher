@@ -969,6 +969,8 @@
         <item quantity="other">%1$d apps can move to better categories</item>
     </plurals>
     <string name="app_drawer_category_review_notice_hint">Tap to review</string>
+    <string name="app_drawer_category_suggest_notice">Get categories that fit your apps</string>
+    <string name="app_drawer_category_suggest_notice_hint">Tap to see suggestions</string>
     <string name="app_drawer_category_suggest_title">Suggest categories</string>
     <string name="app_drawer_category_suggest_summary">Get categories that fit the apps you have. You choose which to keep</string>
     <string name="app_drawer_category_suggest_online">Ask %1$s</string>

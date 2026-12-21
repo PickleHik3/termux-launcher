@@ -1242,13 +1242,30 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                     return;
                 }
                 if (!mOpen || !presentsCategories()) return;
-                if (!mCategoryNudge.onDrawerOpened(waiting)) return;
+                if (!mCategoryNudge.onDrawerOpened(waiting)) {
+                    offerCategorySuggestions();
+                    return;
+                }
                 AppNotice.shell(context,
                     context.getResources().getQuantityString(R.plurals.app_drawer_category_pending_notice,
                         waiting, waiting),
                     context.getString(R.string.app_drawer_category_pending_notice_hint), null, false,
                     () -> CategorySortNow.start(context));
             });
+    }
+
+    /**
+     * Once ever, when the categories do not fit this drawer's apps (one crowded category) or a new
+     * default waits (AI on an existing install): "Get categories that fit your apps".
+     */
+    private void offerCategorySuggestions() {
+        AppDrawerContentView content = mContent;
+        if (content == null || !content.wantsCategorySuggestions()) return;
+        content.markCategorySuggestionsOffered();
+        Context context = mHost.context();
+        AppNotice.shell(context, context.getString(R.string.app_drawer_category_suggest_notice),
+            context.getString(R.string.app_drawer_category_suggest_notice_hint), null, false,
+            () -> com.termux.app.activities.SettingsActivity.openAppDrawerSettings(context, true));
     }
 
     /**

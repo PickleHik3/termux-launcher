@@ -873,6 +873,24 @@ public final class AppDrawerContentView extends FrameLayout
         mTypingHook = hook;
     }
 
+    /**
+     * Whether this open should offer "Suggest categories" (once ever): a default not taken yet, or
+     * one category crowded with apps. Reads the buckets the categories layout shows now.
+     */
+    public boolean wantsCategorySuggestions() {
+        if (mCategoryList.suggestOffered()) return false;
+        AppDrawerCategoryList list = mCategoryList.current();
+        List<Integer> counts = new ArrayList<>();
+        for (AppDrawerCategoryBucket bucket : mCategoryBuckets)
+            if (list.offeredToModel().contains(bucket.category)) counts.add(bucket.entries().size());
+        return AppDrawerSuggestNudgePolicy.shouldOffer(counts, !list.pending().isEmpty(), false);
+    }
+
+    /** The drawer offered "Suggest categories": it does not again. */
+    public void markCategorySuggestionsOffered() {
+        mCategoryList.markSuggestOffered();
+    }
+
     /** Shows the category moves waiting for review, if any. */
     public void reviewCategoryMoves() {
         mCategoryEditing.review();

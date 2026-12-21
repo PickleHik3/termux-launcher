@@ -44,6 +44,8 @@ public final class LauncherCategoryListStore {
     @Nullable private static volatile AppDrawerCategoryList sCurrent;
     private static volatile int sVersion;
 
+    private static final String PREFS_KEY_SUGGEST_OFFERED_V1 = "app_launcher_category_suggest_offered_v1";
+
     private final SharedPreferences preferences;
 
     public LauncherCategoryListStore(@NonNull Context context) {
@@ -66,6 +68,15 @@ public final class LauncherCategoryListStore {
             if (sCurrent == null) sCurrent = read(preferences);
             return sCurrent;
         }
+    }
+
+    /** True once the drawer has offered "Suggest categories": it offers it once ever. */
+    public boolean suggestOffered() {
+        return preferences.getBoolean(PREFS_KEY_SUGGEST_OFFERED_V1, false);
+    }
+
+    public void markSuggestOffered() {
+        preferences.edit().putBoolean(PREFS_KEY_SUGGEST_OFFERED_V1, true).apply();
     }
 
     /** Bumped on every write: what the drawer's classify memo compares. */
