@@ -8,7 +8,6 @@
 <resources>
     <string name="shared_user_label">مستخدم Termux</string>
     <string name="permission_run_command_label">تشغيل الأوامر في &amp;TERMUX_APP_NAME؛ بيئة</string>
-    <string name="bootstrap_error_abort">إلغاء</string>
     <string name="action_new_session">فصل جديد</string>
     <string name="title_max_terminals_reached">تم الوصول للحد الأقصى من الترمنل</string>
     <string name="title_rename_session">حدد إسمًا للفصل</string>
@@ -39,9 +38,7 @@
     <string name="notification_action_exit">خروج</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; يتطلب أذونات ”العرض فوق التطبيقات” لبدأ الطرفية من الخلفية على إصدار Android &gt;=10. يمكن تفعيله من خلال الذهاب إلى -&gt; التطبيقات -&gt; &TERMUX_APP_NAME; -&gt; متقدم</string>
     <string name="permission_run_command_description">تنفيذ أوامر عشوائية داخل بيئة &TERMUX_APP_NAME; والوصول إلى الملفات</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; غير قادر على تثبيت حزم التهيئة.</string>
     <string name="bootstrap_installer_body">تثبيت حزم التهيئة…</string>
-    <string name="bootstrap_error_title">غير قادر على تثبيت حزم التهيئة</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; يمكن تشغيله فقط من قبل المستخدم الرئيسي. تم تجميع الملفات التنفيذية للتهيئة الخاصة بـ &TERMUX_APP_NAME; بمسار $PREFIX مدمج ولا يمكن تثبيتها تحت أي مسار آخر غير: %1$s.</string>
     <string name="action_new_session_failsafe">وضع الأمان</string>
     <string name="action_share_transcript">مشاركة النص المترجم</string>

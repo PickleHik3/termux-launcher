@@ -4448,6 +4448,32 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             setWillNotDraw(false);
         }
 
+        @Nullable private TerminalNotReady mNotReady;
+
+        /** Says the terminal is not ready, {@code explain} behind its button; null takes that away. */
+        void setNotReady(@Nullable Runnable explain) {
+            if ((explain != null) == (mNotReady != null)) return;
+            if (explain == null) {
+                removeView(mNotReady);
+                mNotReady = null;
+            } else {
+                TerminalNotReady notReady = new TerminalNotReady(getContext(), explain);
+                mNotReady = notReady;
+                addView(notReady, TerminalNotReady.place(getContext()));
+                // Panes are bound while the page lays out, where a request is lost.
+                post(notReady::requestLayout);
+            }
+            offerHeaderAccess();
+        }
+
+        /**
+         * The drawn header's parts for a screen reader. Android then passes over a view's real
+         * children, so they stand back while the pane says it is not ready: its button is the way on.
+         */
+        private void offerHeaderAccess() {
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mNotReady == null ? mHeaderAccess : null);
+        }
+
         // The pane look (#423): the card every kind wears. Drawn once per change, never per frame.
         private int mLinuxOpacity = -1;
         @Nullable private GradientDrawable mGlass;
@@ -5105,7 +5131,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
                 mTabBar = new TilingTabStrip(this, listener, ink, BorderGrabber.accent(getContext()));
                 mHeaderAccess = new PaneHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
-                androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
+                offerHeaderAccess();
             }
             boolean changed = mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
@@ -5126,7 +5152,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         protected boolean dispatchHoverEvent(MotionEvent event) {
-            if (mHeaderAccess != null && hasTabBar() && mHeaderAccess.dispatchHoverEvent(event)) return true;
+            if (mHeaderAccess != null && mNotReady == null && hasTabBar() && mHeaderAccess.dispatchHoverEvent(event)) return true;
             return super.dispatchHoverEvent(event);
         }
 
