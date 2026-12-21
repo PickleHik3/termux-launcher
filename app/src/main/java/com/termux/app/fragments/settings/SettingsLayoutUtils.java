@@ -189,8 +189,9 @@ public final class SettingsLayoutUtils {
         if (ACTION_ROW_KEYS.contains(preference.getKey())) return false;
         String key = preference.getKey();
         // A group page's action rows (Reset usage ranking, Tips) run something too.
-        if (key != null && key.startsWith(
-                com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX)) {
+        if (key != null && (key.startsWith(
+                com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX)
+                || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.TIPS_KEY))) {
             return false;
         }
         if (key != null && key.startsWith(

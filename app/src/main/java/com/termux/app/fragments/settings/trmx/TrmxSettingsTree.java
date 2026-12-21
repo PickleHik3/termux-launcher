@@ -157,8 +157,6 @@ public final class TrmxSettingsTree {
     /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
     public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
 
-    /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
-    @Nullable
     /**
      * The key of Workspace's Linux apps heading: where the Display's own settings button lands,
      * Linux apps having one page in Settings.
@@ -168,6 +166,8 @@ public final class TrmxSettingsTree {
         return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
     }
 
+    /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
+    @Nullable
     public static String hostedPage(@NonNull Group group) {
         return null;
     }
