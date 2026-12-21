@@ -13457,6 +13457,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();
             TermuxShellIntegrationInstaller.ensureInstalled(this);
             TermuxLauncherConfigInstaller.ensureInstalled(this);
+            AptLockWait.ensure();
             // Same for the display's and the tool store's commands: their start-up pass found no
             // prefix to write into.
             if (com.termux.app.x11.X11ServerSupport.isAvailable(this)) {

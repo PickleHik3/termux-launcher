@@ -46,7 +46,7 @@ public class InstallScriptTest {
 
     /** A prefix to run the script in: which tools it has, what its resolver says, a held lock. */
     private final class Prefix {
-        boolean pacman, dpkg, pacmanLock, aptGet;
+        boolean pacman, dpkg, pacmanLock, aptGet, listsBusy;
         int dpkgExit;
         String resolver;
 
@@ -56,6 +56,8 @@ public class InstallScriptTest {
         Prefix resolver(String text) { resolver = text; return this; }
         Prefix pacmanLock() { pacmanLock = true; return this; }
         Prefix aptGet() { aptGet = true; return this; }
+        /** Another refresh holds the package lists the first two times pkg's own apt asks. */
+        Prefix listsBusy() { listsBusy = true; return this; }
 
         String run() throws Exception { return run(COMMAND); }
 
@@ -90,6 +92,14 @@ public class InstallScriptTest {
             }
             if (dpkg) write(new File(bin, "dpkg"), record + "exit " + dpkgExit + "\n");
             if (aptGet) write(new File(bin, "apt-get"), record);
+            if (listsBusy) {
+                for (String tool : new String[]{"mktemp", "grep", "cat", "rm", "bash"})
+                    Files.createSymbolicLink(new File(bin, tool).toPath(), new File("/usr/bin", tool).toPath());
+                write(new File(bin, "pkg"), "#!/usr/bin/bash\nset -eu\necho \"pkg $*\" >> '" + log
+                    + "'\nshift\napt update\napt install \"$@\"\n");
+                write(new File(bin, "apt"), record + "[ \"$1\" != update ] || [ $(grep -c 'apt update' '" + log
+                    + "') -ge 3 ] || { echo 'E: Could not get lock lists/lock' >&2; exit 100; }\n");
+            }
             if (resolver != null) write(new File(prefix, "bin/termux-setup-package-manager"), resolver);
             if (pacmanLock) assertTrue(lock.createNewFile());
             File script = new File(root, "run.sh");
@@ -181,6 +191,12 @@ public class InstallScriptTest {
     @Test public void aptGetWaitsForTheLock() throws Exception {
         String calls = new Prefix().aptGet().run("apt-get install -y xwayland");
         assertEquals("apt-get " + LOCK + " install -y xwayland\n", calls);
+    }
+
+    /** Termux's pkg is a bash script under set -e that calls apt itself: its refresh waits too, "command pkg" included. */
+    @Test public void aRefreshOfThePackageListsInsidePkgWaitsForAnotherOne() throws Exception {
+        assertEquals("pkg install -y mesa\napt update\napt update\napt update\napt install -y mesa\n",
+            new Prefix().listsBusy().run("command pkg install -y mesa"));
     }
 
     private static boolean pacmanRunsHere() throws IOException {
