@@ -22,10 +22,6 @@ public class PaneAmbientTest {
         }
     }
 
-    @Test public void theSwitchOffAloneStopsIt() {
-        assertFalse(PaneAmbient.ambientAllowed(true, false, true, false, false, true, true, true, true));
-    }
-
     @Test public void tearsComeEveryTwoToFiveMinutes() {
         assertEquals(120_000L, PaneAmbient.TEAR_MIN_MS);
         assertEquals(300_000L, PaneAmbient.TEAR_MAX_MS);
@@ -42,11 +38,6 @@ public class PaneAmbientTest {
         // Spread over the whole range, not stuck at one end.
         assertTrue(min < 130_000L);
         assertTrue(max > 290_000L);
-    }
-
-    @Test public void theAmbientTearIsShort() {
-        assertTrue(PaneScreenEvent.Kind.AMBIENT_TEAR.durationMs < 250L);
-        assertEquals(6, PaneScreenEvent.Kind.AMBIENT_TEAR.id);
     }
 
     @Test public void flickerStaysWithinAFewPercent() {

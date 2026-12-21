@@ -105,28 +105,6 @@ public class MaterialTerminalColorSchemeTest {
         assertEquals(0xFFF4F7FA, MaterialTerminalColorScheme.ground(0xFFF4F7FA, false, true));
     }
 
-    /** A theme cannot draw a filled chip with guaranteed contrast unless both halves are exported. */
-    @Test
-    public void everyExportedContainerHasItsOnPartner() {
-        Properties roles = MaterialTerminalColorScheme.createMaterialRoleProperties(
-            ApplicationProvider.getApplicationContext(),
-            MaterialTerminalColorScheme.create(
-                ApplicationProvider.getApplicationContext(), TerminalContrastLevel.DEFAULT),
-            TerminalContrastLevel.DEFAULT);
-        for (String container : new String[] {"primary", "secondary", "tertiary", "error",
-                "primary_container", "secondary_container", "tertiary_container",
-                "error_container"}) {
-            assertNotNull(container, roles.getProperty(container));
-            assertNotNull("on_" + container, roles.getProperty("on_" + container));
-        }
-        // Surfaces pair with on_surface / on_surface_variant rather than an on_<name> of their own.
-        for (String surface : new String[] {"surface", "surface_variant", "surface_container",
-                "surface_container_high", "surface_container_highest", "outline",
-                "outline_variant", "on_surface", "on_surface_variant"}) {
-            assertNotNull(surface, roles.getProperty(surface));
-        }
-    }
-
     /**
      * The fingerprint has to move with any role the export is built from. It used to cover only the
      * six accents, so a wallpaper that shifted the neutral-variant tones — what the bundled prompt

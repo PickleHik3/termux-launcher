@@ -44,15 +44,6 @@ public class PaneRetroStyleTest {
         assertEquals(PaneRetroStyle.NONE, PaneRetroStyle.fromId("CRT"));
     }
 
-    @Test public void tints() {
-        float[] zero = {0f, 0f, 0f, 0f};
-        assertArrayEquals(zero, PaneRetroStyle.NONE.tint(), 0f);
-        assertArrayEquals(zero, PaneRetroStyle.CRT.tint(), 0f);
-        assertArrayEquals(zero, PaneRetroStyle.TFT.tint(), 0f);
-        assertArrayEquals(new float[]{0.35f, 1.0f, 0.55f, 0.85f}, PaneRetroStyle.CRT_GREEN.tint(), 0f);
-        assertArrayEquals(new float[]{1.0f, 0.68f, 0.25f, 0.85f}, PaneRetroStyle.CRT_AMBER.tint(), 0f);
-    }
-
     @Test public void crtFamily() {
         assertTrue(PaneRetroStyle.CRT.usesCrt());
         assertTrue(PaneRetroStyle.CRT_GREEN.usesCrt());

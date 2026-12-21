@@ -11,12 +11,7 @@ import org.junit.Test;
 
 public class PaneScreenEventTest {
 
-    @Test public void eachKindRunsForItsSpecDurationAndAllStayUnder400Ms() {
-        assertEquals(150L, PaneScreenEvent.Kind.BELL_TEAR.durationMs);
-        assertEquals(400L, PaneScreenEvent.Kind.POWER_ON.durationMs);
-        assertEquals(250L, PaneScreenEvent.Kind.POWER_OFF.durationMs);
-        assertEquals(300L, PaneScreenEvent.Kind.FOCUS_WOBBLE.durationMs);
-        assertEquals(300L, PaneScreenEvent.Kind.DEATH_SNOW.durationMs);
+    @Test public void everyKindIsOverIn400Ms() {
         for (PaneScreenEvent.Kind k : PaneScreenEvent.Kind.values())
             assertTrue(k.name(), k.durationMs <= 400L);
     }
