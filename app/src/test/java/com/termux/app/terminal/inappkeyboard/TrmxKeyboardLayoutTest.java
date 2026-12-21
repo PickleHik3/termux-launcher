@@ -38,13 +38,6 @@ public class TrmxKeyboardLayoutTest {
             InAppKeyboardExtraKeys.resolve(InAppKeyboardExtraKeys.defaultStoredValue()));
     }
 
-    private KeyboardData.Row bottomRow() {
-        KeyboardData data = InAppKeyboardLayoutSource.load(resources, home.getRoot(), null,
-            defaults());
-        assertNotNull(data);
-        return data.rows.get(data.rows.size() - 1);
-    }
-
     @Test
     public void theSpaceBarKeepsTypingGesturesAndTheEditKeysAreOn() {
         KeyboardData trmx = InAppKeyboardLayoutSource.load(resources, home.getRoot(), null,
