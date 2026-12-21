@@ -926,6 +926,18 @@ public final class SettingDeclarations {
             "The face the clock in the dock wears when it is two or three rows tall.")
         .saidAs("change the dock clock", "analog clock in the dock");
 
+    /** How the Dock's navigation item looks; chosen in its card. */
+    @NonNull
+    public static final SettingDeclaration DOCK_NAVIGATION_LOOK = SettingDeclaration.choice(
+        "dock.navigation_look", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK,
+        Arrays.asList(TERMUX_APP.TRMX_DOCK_NAVIGATION_ARROWS, TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE),
+        Arrays.asList(TERMUX_APP.TRMX_DOCK_NAVIGATION_ARROWS, TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK, false, SettingRefresh.LISTENER)
+        .described("Navigation button look",
+            "Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe.")
+        .saidAs("make the dock arrows a line", "change the four arrows in the dock");
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
@@ -945,6 +957,7 @@ public final class SettingDeclarations {
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
+            DOCK_NAVIGATION_LOOK,
             LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT));

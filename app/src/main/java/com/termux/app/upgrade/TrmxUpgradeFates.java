@@ -179,6 +179,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WORKSPACES_PLACE.id, Fate.FRESH);
         // The Dock clock's face is new with sized Dock items.
         m.put(SettingDeclarations.DOCK_CLOCK_FACE.id, Fate.FRESH);
+        m.put(SettingDeclarations.DOCK_NAVIGATION_LOOK.id, Fate.FRESH);
         m.put(SettingDeclarations.KEYBOARD_LAYOUT.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYS_LEADER.id, Fate.CARRY);
         m.put(LeaderChordSettingAdapter.ID, Fate.CARRY);

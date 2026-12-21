@@ -344,6 +344,8 @@ public final class EditSession {
         String FOLD_TABS = "fold_tabs";
         /** The Dock clock's face key (choice, {@code dock.clock_face}); its card's Face row. */
         String DOCK_CLOCK_FACE = "dock_clock_face";
+        /** How the Dock's navigation item looks: "arrows" or "line" (choice, {@code dock.navigation_look}). */
+        String DOCK_NAVIGATION_LOOK = "dock_navigation_look";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
         /** How much an unfocused pane is dimmed, in percent (number). */

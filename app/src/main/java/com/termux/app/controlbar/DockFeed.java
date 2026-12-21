@@ -131,6 +131,7 @@ final class DockFeed {
     final Slot<Inks> inks;
     final Slot<Integer> tint;
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);
+    final Slot<String> navigationLook = slot(ControlBarView::setNavigationLook);
     /** The Dock's deck and the top spot's, when Pinned apps stand in the top row, wear one look. */
     final Slot<AppIconLook> appIconLook = slot((view, look) -> view.setAppIconLook(look.scale, look.gapDp));
     final Slot<ControlBarView.PaneIcons> paneIcons = slot(ControlBarView::setPaneIcons);

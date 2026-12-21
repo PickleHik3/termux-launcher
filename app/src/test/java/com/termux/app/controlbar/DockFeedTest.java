@@ -98,6 +98,7 @@ public class DockFeedTest {
         values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFF00FF00));
         values.put(feed.tint, 0x22000000);
         values.put(feed.clockFace, "face");
+        values.put(feed.navigationLook, "line");
         values.put(feed.appIconLook, new DockFeed.AppIconLook(1.1f, 8));
         values.put(feed.paneIcons, (ControlBarView.PaneIcons) paneId -> null);
         values.put(feed.rows, ControlBarRows.of(ControlBarFront.home(2, 0)));
