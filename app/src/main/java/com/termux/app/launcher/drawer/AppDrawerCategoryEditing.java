@@ -220,13 +220,33 @@ final class AppDrawerCategoryEditing {
         new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.app_drawer_category_ai_title)
             .setMessage(context.getString(R.string.app_drawer_category_ai_body, String.join(", ", names)))
-            .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> {
-                list.write(list.current().adopting(AppDrawerCategory.AI.slug));
-                host.reclassify();
-            })
+            .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> addAi(apps))
             .setNegativeButton(R.string.app_drawer_category_ai_decline, (d, which) ->
                 list.write(list.current().declining(AppDrawerCategory.AI.slug)))
             .show();
+    }
+
+    /**
+     * Takes the AI category and files the apps the person was shown under it: a model's older
+     * answer in the file would otherwise keep them where they were.
+     */
+    private void addAi(@NonNull List<LauncherAppEntry> apps) {
+        list.write(list.current().adopting(AppDrawerCategory.AI.slug));
+        host.reclassify();
+        List<com.termux.app.launcher.data.LauncherCategoryMoves.Move> moves = new ArrayList<>();
+        for (LauncherAppEntry app : apps)
+            moves.add(new com.termux.app.launcher.data.LauncherCategoryMoves.Move(app.appRef.packageName,
+                String.valueOf(app.label), AppDrawerCategory.OTHER.slug, AppDrawerCategory.AI.slug));
+        Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            try {
+                new com.termux.app.launcher.data.LauncherCategoryReviewStore(app).file(moves);
+            } catch (Exception ignored) {
+                // The rules already place the curated AI apps; a file that cannot be written leaves
+                // only a model's older answers where they were.
+            }
+            main.post(host::reclassify);
+        });
     }
 
     /** Shows the moves waiting for review, if any. */

@@ -245,6 +245,8 @@ public final class AppDrawerContentView extends FrameLayout
     private final LauncherCategoryListStore mCategoryList;
     private final AppDrawerCategoryEditing mCategoryEditing;
     @Nullable private Runnable mTypingHook;
+    /** The catalogue the AI offer last found no apps in. */
+    @Nullable private List<LauncherAppEntry> mAiCheckedCatalogue;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
     @Nullable private List<String> mClassifiedIds;
@@ -894,12 +896,19 @@ public final class AppDrawerContentView extends FrameLayout
     public List<LauncherAppEntry> appsForOfferedAi() {
         AppDrawerCategoryList list = mCategoryList.current();
         if (!list.pending().contains(AppDrawerCategory.AI.slug) || mCategoryList.aiOffered()) return null;
+        List<LauncherAppEntry> catalogue =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext()).getAllApps();
+        // The same apps already found to hold none: no pass on every open.
+        if (catalogue == mAiCheckedCatalogue) return null;
         AppDrawerCategoryList withAi = list.adopting(AppDrawerCategory.AI.slug);
+        // Hand placements hold; a model's earlier answers in the file do not, since they were given
+        // without an AI category to choose (Claude filed under Work & School).
         AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            loadCuratedMap(getResources()), mCategoryAssignments, () -> withAi);
+            loadCuratedMap(getResources()), (pkg, l) -> l.fromSlug(mCategoryOverrides.get(pkg)), () -> withAi);
         List<LauncherAppEntry> apps = new ArrayList<>();
-        for (LauncherAppEntry entry : com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext()).getAllApps())
+        for (LauncherAppEntry entry : catalogue)
             if (AppDrawerCategory.AI.equals(classifier.taxonomy(entry, android.os.Build.VERSION.SDK_INT))) apps.add(entry);
+        mAiCheckedCatalogue = apps.isEmpty() ? catalogue : null;
         return apps;
     }
 

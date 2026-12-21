@@ -154,10 +154,6 @@ public final class AppDrawerCategoryList {
     }
 
     /**
-     * What a hand-written name means: a slug, or a name typed the way it reads ("Kuwait services"
-     * for {@code kuwait_services}), or the title a category shows. Null when it names none.
-     */
-    /**
      * The shipped English names whose words are not their id ("Work & School" is productivity), so
      * a section typed under the name the drawer shows finds the category it names.
      */
@@ -175,6 +171,10 @@ public final class AppDrawerCategoryList {
         SHOWN_LABEL_SLUGS = java.util.Collections.unmodifiableMap(shown);
     }
 
+    /**
+     * What a hand-written name means: a slug, or a name typed the way it reads ("Kuwait services"
+     * for {@code kuwait_services}), or the title a category shows. Null when it names none.
+     */
     @Nullable
     public AppDrawerCategory resolveName(@Nullable String name) {
         // (Matches, in order: the id, the name's words as an id, a built-in's shown English name,

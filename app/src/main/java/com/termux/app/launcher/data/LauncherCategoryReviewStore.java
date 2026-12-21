@@ -86,6 +86,16 @@ public final class LauncherCategoryReviewStore {
         LauncherAppDataProvider.getInstance(context).invalidate();
     }
 
+    /**
+     * Files moves the person accepted outside a review (the AI offer named them), leaving any
+     * review that waits as it is.
+     */
+    @androidx.annotation.WorkerThread
+    public void file(@NonNull List<Move> accepted) throws IOException {
+        apply(LauncherCategoryFile.defaultFile(), accepted);
+        LauncherAppDataProvider.getInstance(context).invalidate();
+    }
+
     static void apply(@NonNull File file, @NonNull List<Move> accepted) throws IOException {
         if (accepted.isEmpty()) return;
         LauncherCategoryFile existing;

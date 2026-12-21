@@ -1254,10 +1254,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * Once ever, when the categories do not fit this drawer's apps (one crowded category) or a new
-     * default waits (AI on an existing install): "Get categories that fit your apps".
-     */
-    /**
      * An install from before the AI category, with apps that would go in it: "Add an AI category?
      * N apps would move", once ever. The tap names them before anything moves.
      *
@@ -1279,6 +1275,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         return true;
     }
 
+    /**
+     * Once ever, when the categories do not fit this drawer's apps (one crowded category): "Get
+     * categories that fit your apps".
+     */
     private void offerCategorySuggestions() {
         AppDrawerContentView content = mContent;
         if (content == null || !content.wantsCategorySuggestions()) return;
