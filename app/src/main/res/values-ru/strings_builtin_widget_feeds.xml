@@ -11,10 +11,10 @@
     <string name="bw_feeds_weather_sunrise">Восход %1$s</string>
     <string name="bw_feeds_weather_sunset">Закат %1$s</string>
     <plurals name="bw_feeds_weather_next_days">
-        <item quantity="one">Завтра</item>
-        <item quantity="few">Следующие %d дня</item>
-        <item quantity="many">Следующие %d дней</item>
-        <item quantity="other">Следующие %d дня</item>
+        <item quantity="one">Прогноз на %d день</item>
+        <item quantity="few">Прогноз на %d дня</item>
+        <item quantity="many">Прогноз на %d дней</item>
+        <item quantity="other">Прогноз на %d дня</item>
     </plurals>
     <string name="bw_feeds_weather_cd_place">Погода, %1$s: %2$s градусов</string>
     <string name="bw_feeds_weather_cd">Погода: %1$s градусов</string>

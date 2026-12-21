@@ -11,9 +11,9 @@
     <string name="bw_feeds_weather_sunrise">Lever %1$s</string>
     <string name="bw_feeds_weather_sunset">Coucher %1$s</string>
     <plurals name="bw_feeds_weather_next_days">
-        <item quantity="one">Demain</item>
-        <item quantity="many">%d prochains jours</item>
-        <item quantity="other">%d prochains jours</item>
+        <item quantity="one">%d jour à venir</item>
+        <item quantity="many">%d jours à venir</item>
+        <item quantity="other">%d jours à venir</item>
     </plurals>
     <string name="bw_feeds_weather_cd_place">Météo à %1$s : %2$s degrés</string>
     <string name="bw_feeds_weather_cd">Météo : %1$s degrés</string>

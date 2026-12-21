@@ -11,9 +11,9 @@
     <string name="bw_feeds_weather_sunrise">Nascer do sol %1$s</string>
     <string name="bw_feeds_weather_sunset">Pôr do sol %1$s</string>
     <plurals name="bw_feeds_weather_next_days">
-        <item quantity="one">Amanhã</item>
-        <item quantity="many">Próximos %d dias</item>
-        <item quantity="other">Próximos %d dias</item>
+        <item quantity="one">%d dia à frente</item>
+        <item quantity="many">%d dias à frente</item>
+        <item quantity="other">%d dias à frente</item>
     </plurals>
     <string name="bw_feeds_weather_cd_place">Clima em %1$s: %2$s graus</string>
     <string name="bw_feeds_weather_cd">Clima: %1$s graus</string>

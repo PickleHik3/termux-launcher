@@ -78,13 +78,11 @@ def problems_in(kind, english, translated, forms):
         found = {i.get("quantity"): text(i) for i in translated}
         if set(found) != forms:
             yield f"plural forms {sorted(found)}, not {sorted(forms)}"
-        # English "one" may spell the number out; the others carry every placeholder.
-        allowed = placeholders(" ".join(text(i) for i in english))
+        # Every form, "one" too: it also counts 0 in French and 21 in Russian.
+        wanted = placeholders(" ".join(text(i) for i in english))
         for quantity, form in found.items():
-            if not set(placeholders(form)) <= set(allowed):
-                yield f"{quantity}: placeholders {placeholders(form)}, not {allowed}"
-        if placeholders(found.get("other", "")) != allowed:
-            yield f"other: placeholders {placeholders(found.get('other', ''))}, not {allowed}"
+            if placeholders(form) != wanted:
+                yield f"{quantity}: placeholders {placeholders(form)}, not {wanted}"
     elif len(translated) != len(english):
         yield f"{len(translated)} items, not {len(english)}"
     for item in [translated, *translated]:

@@ -49,7 +49,7 @@
     </plurals>
     <string name="tai_delete_all_chats_dialog_title">Supprimer tous les chats ?</string>
     <plurals name="tai_delete_all_chats_dialog_message">
-        <item quantity="one">Le chat est supprimé de ce téléphone. C’est irréversible.</item>
+        <item quantity="one">%d chat est supprimé de ce téléphone. C’est irréversible.</item>
         <item quantity="many">Les %d chats sont supprimés de ce téléphone. C’est irréversible.</item>
         <item quantity="other">Les %d chats sont supprimés de ce téléphone. C’est irréversible.</item>
     </plurals>

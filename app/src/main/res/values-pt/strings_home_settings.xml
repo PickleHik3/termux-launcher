@@ -49,7 +49,7 @@
     </plurals>
     <string name="tai_delete_all_chats_dialog_title">Excluir todos os chats?</string>
     <plurals name="tai_delete_all_chats_dialog_message">
-        <item quantity="one">O chat é removido deste celular. Isso não pode ser desfeito.</item>
+        <item quantity="one">%d chat é removido deste celular. Isso não pode ser desfeito.</item>
         <item quantity="many">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
         <item quantity="other">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
     </plurals>
