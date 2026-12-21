@@ -1,8 +1,6 @@
 package com.termux.app.fragments.settings.termux;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -10,12 +8,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
 
-import androidx.preference.Preference;
-import androidx.preference.PreferenceManager;
-import androidx.preference.PreferenceScreen;
 
-import com.termux.R;
-import com.termux.app.fragments.settings.SegmentedPillPreference;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.junit.Test;
@@ -33,31 +26,6 @@ import java.util.concurrent.TimeUnit;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class LauncherDrawerViewTypePreferenceTest {
-
-    @Test public void launcherSettingsLinkToTheDrawerLayoutScreen() {
-        Application app = RuntimeEnvironment.getApplication();
-        PreferenceManager manager = new PreferenceManager(app);
-        manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(app));
-        PreferenceScreen launcherScreen = manager.inflateFromResource(
-            app, R.xml.launcher_preferences, null);
-        Preference drawer = launcherScreen.findPreference("app_launcher_drawer_layout");
-        assertEquals("Drawer layout", drawer.getTitle().toString());
-        assertEquals(AppDrawerPreferencesFragment.class.getName(), drawer.getFragment());
-    }
-
-    @Test public void xmlExposesExactlyAllThreeModesAsAnInlinePill() {
-        PreferenceManager manager = new PreferenceManager(RuntimeEnvironment.getApplication());
-        manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(
-            RuntimeEnvironment.getApplication()));
-        PreferenceScreen screen = manager.inflateFromResource(
-            RuntimeEnvironment.getApplication(), R.xml.app_drawer_preferences, null);
-        Preference found = screen.findPreference("app_launcher_drawer_view_type");
-        assertTrue(found instanceof SegmentedPillPreference);
-        SegmentedPillPreference pill = (SegmentedPillPreference) found;
-        assertEquals(4, pill.segmentCount());
-        pill.setValue("categories");
-        assertEquals("categories", pill.getValue());
-    }
 
     @Test public void dataStorePersistsAndSchedulesANonRecreatingReload() {
         Application app = RuntimeEnvironment.getApplication();

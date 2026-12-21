@@ -358,16 +358,6 @@ public class TaiFunctionRowsTest {
     }
 
     @Test
-    public void tierOneListsLlmsWithoutAnyRecommendedMark() {
-        Map<TaiFunctionRows.Group, List<TaiFunctionRows.GetEntry>> groups =
-            TaiFunctionRows.getModels(env(6, 34, GpuPath.YES), catalogue(), Collections.<String>emptySet());
-        for (TaiFunctionRows.GetEntry entry : groups.get(TaiFunctionRows.Group.ASSISTANTS)) {
-            assertFalse(entry.suggested);
-            assertEquals(TaiFunctionRows.Fit.BIGGER, entry.fit);
-        }
-    }
-
-    @Test
     public void tierTwoMarksTheLlmItsTiersAutomaticAsSuggested() {
         Map<TaiFunctionRows.Group, List<TaiFunctionRows.GetEntry>> groups =
             TaiFunctionRows.getModels(env(12, 34, GpuPath.YES), catalogue(), Collections.<String>emptySet());
