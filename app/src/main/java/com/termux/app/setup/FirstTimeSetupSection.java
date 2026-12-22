@@ -63,6 +63,7 @@ final class FirstTimeSetupSection implements SetupSection {
     @Nullable private SetupState mState;
     /** The Linux apps row's size line, while the card is up. */
     @Nullable private TextView mSize;
+    @Nullable private FlowRows.Row mLinux;
     private final Runnable mSized = this::showSize;
     private boolean mLeftForGuide;
     private boolean mOpenLinux;
@@ -110,6 +111,7 @@ final class FirstTimeSetupSection implements SetupSection {
     public void onHidden() {
         PackageEstimates.get().unwatch(mSized);
         mSize = null;
+        mLinux = null;
         stopDemos();
         if (mGroup != null) mGroup.closeAll();
     }
@@ -130,7 +132,10 @@ final class FirstTimeSetupSection implements SetupSection {
         SharedPreferences guide = GuiAppsSetupGuide.preferences(context);
         if (facts.linuxOnTheWay) {
             row.setLine(context.getString(R.string.first_setup_linux_on_the_way));
-            row.onTap(() -> InstallRunFragment.open(context));
+            row.onTap(() -> {
+                mLeftForGuide = true;
+                InstallRunFragment.open(context);
+            });
             return;
         }
         if (facts.linuxNeedsAccount) {
@@ -148,6 +153,8 @@ final class FirstTimeSetupSection implements SetupSection {
                 box.setChecked(choices.starters.contains(app));
                 box.setOnCheckedChangeListener((button, on) -> {
                     guide.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on).apply();
+                    // Ticking an app is asking for it.
+                    if (on && row.toggle != null) row.toggle.setChecked(true);
                     showSize();
                 });
                 row.inside.addView(box, SetupUi.matchWrap(0));
@@ -157,7 +164,6 @@ final class FirstTimeSetupSection implements SetupSection {
                     context.getString(R.string.settings_gui_apps_starter_desktop), choices.desktop.name), 6);
             mSize = FlowRows.body(row.inside, "", 6);
             ViewCompat.setAccessibilityLiveRegion(mSize, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
-            showSize();
             boolean wayland = GuiAppsSetupGuide.chosenDisplay(context) == LinuxDisplayBackend.WAYLAND;
             FlowRows.body(row.inside, context.getString(wayland
                 ? R.string.settings_gui_apps_display_wayland_summary
@@ -175,7 +181,11 @@ final class FirstTimeSetupSection implements SetupSection {
         });
         row.inside.addView(more, SetupUi.matchWrap(0));
         DemoClipView clip = demo(row, "gui-wayland");
-        row.expandable(group, () -> start(clip), () -> stop(clip));
+        mLinux = row;
+        row.expandable(group, () -> {
+            start(clip);
+            showSize();
+        }, () -> stop(clip));
         row.withSwitch(picks.guiApps, (button, on) -> {
             picks.guiApps = on;
             // What it would install shows as soon as it is asked for.
@@ -186,10 +196,10 @@ final class FirstTimeSetupSection implements SetupSection {
         mOpenLinux = false;
     }
 
-    /** What the Linux apps picked would download. */
+    /** What the Linux apps picked would download. Asked only while the row is open: working it out fetches lists. */
     private void showSize() {
         TextView view = mSize;
-        if (view == null) return;
+        if (view == null || mLinux == null || !mLinux.isOpen()) return;
         Context context = view.getContext();
         List<String> packages = GuiAppsSetupGuide.packages(context);
         view.setText(packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
@@ -206,7 +216,11 @@ final class FirstTimeSetupSection implements SetupSection {
     @Override
     public void onResumed() {
         SetupState.Actions actions = mState == null ? null : mState.actions();
-        if (!mLeftForGuide || actions == null) return;
+        if (!mLeftForGuide || actions == null) {
+            // The network may have come back.
+            showSize();
+            return;
+        }
         mLeftForGuide = false;
         mOpenLinux = true;
         PackageEstimates.get().forget();

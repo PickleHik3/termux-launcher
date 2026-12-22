@@ -52,6 +52,29 @@ public class InstallRunRestoreTest {
             store.contains(InstallRun.KEY_RUNNING_INTERRUPTS) || store.contains(InstallRun.KEY_RUNNING_KIND));
     }
 
+    /** The launcher ended while the first of two ran: the second never started, and must not vanish. */
+    @Test public void aJobThatWasOnlyWaitingIsOfferedAfterARestart() {
+        Context context = ApplicationProvider.getApplicationContext();
+        InstallRun run = InstallRun.get(context);
+        run.start(InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools"));
+        run.start(InstallJob.of(InstallJob.Kind.LINUX_APPS, "apps").named("Apps", "k").limit(5L));
+        run.start(InstallJob.of(InstallJob.Kind.DESKTOP_INSTALL, "echo hunter2").secret("hunter2"));
+        SharedPreferences store = TermuxAppSharedPreferences.build(context, false).getSharedPreferences();
+        assertFalse("no password on disk", store.getAll().toString().contains("hunter2"));
+        InstallRun.forgetForTest();
+
+        run = InstallRun.get(context);
+
+        assertEquals(InstallJob.Kind.FIRST_SETUP, run.job().kind);
+        assertEquals(2, run.unfinished().size());
+        run.recall(run.unfinished().get(0));
+        assertEquals("apps", run.job().command);
+        assertEquals("it did not fail: the launcher closed", InstallRun.State.INTERRUPTED, run.state());
+        assertEquals("k", run.job().key);
+        assertEquals(5L, run.job().limitMs);
+        assertTrue(run.canRetry());
+    }
+
     /** No shell exists here, so every run fails: what happens to a failed one when the next takes over. */
     @Test public void aJobThatFailedBeforeTheNextOneStaysToBeTriedAgain() throws Exception {
         InstallRun run = InstallRun.get(ApplicationProvider.getApplicationContext());

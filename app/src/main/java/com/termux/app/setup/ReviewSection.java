@@ -194,7 +194,7 @@ final class ReviewSection implements SetupSection {
             if (size != null && size.state == PackageEstimate.State.SIZED) {
                 sized++;
                 bytes += size.downloadBytes;
-            } else {
+            } else if (size == null || size.state != PackageEstimate.State.INSTALLED) {
                 unsized = true;
             }
         }
