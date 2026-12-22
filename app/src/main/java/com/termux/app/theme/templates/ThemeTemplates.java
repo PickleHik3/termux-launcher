@@ -190,8 +190,14 @@ public final class ThemeTemplates {
                     Logger.logWarn(LOG_TAG, "No exported palette to render templates from yet");
                     return;
                 }
-                applier.apply(PaletteSet.of(palette, exportedPalette(DARK_PALETTE_FILE_PATH),
-                    exportedPalette(LIGHT_PALETTE_FILE_PATH)), enabled, pass);
+                // A scheme is one palette for both modes; the mode files on disk are then left over
+                // from the last wallpaper pass.
+                TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(application);
+                boolean wallpaper = preferences == null || preferences.isTerminalDynamicColorsEnabled();
+                applier.apply(wallpaper
+                    ? PaletteSet.of(palette, exportedPalette(DARK_PALETTE_FILE_PATH),
+                        exportedPalette(LIGHT_PALETTE_FILE_PATH))
+                    : PaletteSet.of(palette), enabled, pass);
             } catch (Exception e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Error applying theme templates", e);
             }

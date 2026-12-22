@@ -1079,7 +1079,16 @@ public final class MaterialTerminalColorScheme {
             props.setProperty("terminal_" + key, terminalProps.getProperty(key));
         }
 
-        // noctalia's terminal_* names, as byte-identical aliases of the keys above.
+        addDerivedKeys(props);
+        return props;
+    }
+
+    /**
+     * The keys every export carries on top of its roles and {@code terminal_} colours, which must
+     * already be in {@code props}: noctalia's names for the terminal palette, and the mode.
+     */
+    static void addDerivedKeys(@NonNull Properties props) {
+        // noctalia's terminal_* names, as byte-identical aliases of the keys already there.
         String[] ansiNames = {"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"};
         for (int i = 0; i < ansiNames.length; i++) {
             props.setProperty("terminal_normal_" + ansiNames[i], props.getProperty("terminal_color" + i));
@@ -1089,13 +1098,11 @@ public final class MaterialTerminalColorScheme {
         props.setProperty("terminal_selection_fg", props.getProperty("on_surface_variant"));
         props.setProperty("terminal_selection_bg", props.getProperty("surface_variant"));
 
-        // dark below tone 50, light at or above it — the same split MaterialTerminalColorScheme
-        // already uses internally via perceivedBrightness, but expressed in HCT tone since that is
-        // what the rest of this export is built from.
-        double backgroundTone = Hct.fromInt(Color.parseColor(terminalProps.getProperty("background"))).getTone();
+        // dark below tone 50, light at or above it — the same split this class already uses
+        // internally via perceivedBrightness, but expressed in HCT tone since that is what the
+        // rest of the export is built from.
+        double backgroundTone = Hct.fromInt(Color.parseColor(props.getProperty("terminal_background"))).getTone();
         props.setProperty("mode", backgroundTone < 50 ? "dark" : "light");
-
-        return props;
     }
 
     /**
