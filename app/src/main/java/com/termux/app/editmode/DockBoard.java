@@ -124,7 +124,7 @@ public interface DockBoard {
         return 0;
     }
 
-    /** Which one-of-a-kind blocks stand on the Dock now, as bits: the shelf dims their tiles, and redraws when it changes. */
+    /** Moves when what the Dock takes no more of changes: the shelf dims those tiles, and redraws when it does. */
     default int standingKey() {
         return 0;
     }

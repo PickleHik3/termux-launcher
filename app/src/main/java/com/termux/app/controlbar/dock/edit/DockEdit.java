@@ -520,11 +520,7 @@ public final class DockEdit {
         DockItem item = pageOf(layout, spot.row, spot.page).get(at);
         DockRow band = layout.rows().get(spot.row);
         if (height <= item.height()) {
-            Result shorter = setHeight(layouts, kind, spot, height);
-            if (!shorter.isOk()) return shorter;
-            int parted = shorter.layouts().of(kind).rows().size() - layout.rows().size();
-            for (int i = parted; i >= 1; i--) shorter = withoutEmptied(shorter, kind, spot.row + i);
-            return shorter;
+            return withoutEmptied(setHeight(layouts, kind, spot, height), layouts, kind);
         }
         DockLayouts base = layouts;
         for (int lines = band.lines(); lines < item.line() + height; lines++) {
@@ -1494,27 +1490,40 @@ public final class DockEdit {
     }
 
     /**
-     * {@code step} without row {@code row} (an index after the step), {@code lines} lines tall before it, when the step left it empty; the
-     * step itself while the row holds anything on any page, is the top row, or is the last row the
-     * Dock has.
+     * {@code step} without the rows it left empty: those empty now that were not waiting empty in
+     * {@code before}, except the top row and the last row the Dock has. Rows are told by their lines:
+     * a step joins and parts rows, so their numbers change, but it keeps every line in its order, and
+     * a row it adds goes on top.
      */
     @NonNull
-    public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row, int lines) {
-        // A band a tall item left is cut into its lines: each that is empty now goes.
-        for (int i = row + Math.max(1, lines) - 1; i > row; i--) step = withoutEmptied(step, kind, i);
-        return withoutEmptied(step, kind, row);
+    public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayouts before, @NonNull DockLayoutKind kind) {
+        if (!step.isOk()) return step;
+        List<Boolean> waiting = new ArrayList<>();
+        for (DockRow row : before.of(kind).rows()) {
+            for (int line = 0; line < row.lines(); line++) waiting.add(row.isEmpty());
+        }
+        List<DockRow> rows = step.layouts().of(kind).rows();
+        // From the last line up, so a row taken out moves none still to come.
+        int end = waiting.size();
+        for (int r = rows.size() - 1; r >= 0; r--) {
+            DockRow row = rows.get(r);
+            int first = end - row.lines();
+            boolean waited = first >= 0 && !waiting.subList(first, end).contains(false);
+            if (row.isEmpty() && !row.isTop() && !waited) step = withoutRow(step, kind, r);
+            end = Math.max(0, first);
+        }
+        return step;
     }
 
-    /** {@link #withoutEmptied(Result, DockLayoutKind, int, int)} for one row as it stands after the step. */
+    /** {@code step} without row {@code row}; the step itself while no other row stands on the board. */
     @NonNull
-    private static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row) {
-        if (!step.isOk()) return step;
+    private static Result withoutRow(@NonNull Result step, @NonNull DockLayoutKind kind, int row) {
         DockLayout layout = step.layouts().of(kind);
-        DockRow at = row(layout, row);
-        if (at == null || at.isTop()) return step;
-        for (List<DockItem> page : at.pages()) if (!page.isEmpty()) return step;
         int others = 0;
-        for (DockRow each : layout.rows()) if (each != at && !each.isTop() && layout.standsOnBoard(each)) others++;
+        for (int r = 0; r < layout.rows().size(); r++) {
+            DockRow each = layout.rows().get(r);
+            if (r != row && !each.isTop() && layout.standsOnBoard(each)) others++;
+        }
         if (others == 0) return step;
         Result gone = removeRow(step.layouts(), kind, row);
         Spot spot = step.spot();

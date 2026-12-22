@@ -1385,6 +1385,58 @@ public class DockEditorControllerTest {
         assertTrue(controller.selection().isEmpty());
     }
 
+    /** A two-row group dragged up past other rows leaves nothing behind. */
+    @Test
+    public void onEditDockATallGroupMovedUpLeavesNoEmptyRow() {
+        DockRow tall = new DockRow(Collections.singletonList(Arrays.asList(key("esc", 5), key("tab", 5).withLine(1))),
+            DockRow.Show.KEYBOARD_DOWN, false).withLines(2);
+        com.termux.app.controlbar.dock.DockGroup group = new com.termux.app.controlbar.dock.DockGroup(0, 5 * C, 2, C);
+        storeTerminal(new DockRow(Collections.singletonList(Collections.singletonList(key("a", 0))), DockRow.Show.KEYBOARD_DOWN, false),
+            new DockRow(Collections.singletonList(Collections.singletonList(key("b", 0))), DockRow.Show.KEYBOARD_DOWN, false),
+            tall.withTrim(0, tall.trim(0).withGroups(Collections.singletonList(group))));
+        controller.open();
+        controller.setBoard(true);
+        controller.moveGroup(DockEdit.Spot.of(2, 0, 5 * C), 0, 0, 5 * C);
+        List<DockRow> rows = stored.of(DockLayoutKind.TERMINAL).rows();
+        assertEquals("the group's two lines on the two rows", 2, rows.get(0).lines());
+        assertEquals(4, rows.get(0).itemsOf(0).size());
+        assertEquals("the group stays picked", Selection.group(DockEdit.Spot.of(0, 0, 5 * C)), controller.selection());
+        for (DockRow row : rows) assertTrue(row.toString(), row.isTop() || !row.isEmpty());
+    }
+
+    /** The row an item leaves empty goes; one that already waited empty stays. */
+    @Test
+    public void onEditDockARowThatWaitedEmptyStaysWhenAnotherIsEmptied() {
+        storeTerminal(new DockRow(Collections.singletonList(Collections.singletonList(key("a", 0))), DockRow.Show.ALWAYS, false),
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList()),
+            new DockRow(Collections.singletonList(Collections.singletonList(key("z", 0))), DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        int rows = stored.of(DockLayoutKind.TERMINAL).rows().size();
+        assertTrue(controller.move(DockEdit.Spot.of(2, 0, 0), new DockEditorGestures.Drop(0, 0, 5 * C, 0)));
+        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().get(1).isEmpty());
+    }
+
+    /** Undo of a row's move: what is picked is the same row, and the same item, not what stands at its old number. */
+    @Test
+    public void anUndoOfARowMoveKeepsThePickOnWhatWasPicked() {
+        storeTerminal(new DockRow(Collections.singletonList(Collections.singletonList(key("a", 0))), DockRow.Show.ALWAYS, false),
+            new DockRow(Collections.singletonList(Collections.singletonList(key("b", 0))), DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        com.termux.app.journal.EditJournal journal = new com.termux.app.journal.EditJournal();
+        controller.session().attachJournal(journal);
+        assertTrue(controller.moveRow(0, 1));
+        assertEquals(Selection.row(1), controller.selection());
+        assertTrue(journal.undo());
+        assertEquals(Selection.row(0), controller.selection());
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        assertTrue(controller.moveRow(0, 1));
+        assertTrue(journal.undo());
+        assertEquals("a", controller.itemAt(controller.selection().single()).button().tap().value());
+    }
+
     /** A band is cut into its lines when the tall item leaves: none of them stays behind empty. */
     @Test
     public void onEditDockATallItemTakenOutLeavesNoEmptyRow() {
