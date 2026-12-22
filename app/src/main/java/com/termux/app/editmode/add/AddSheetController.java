@@ -526,6 +526,33 @@ public final class AddSheetController implements EditModeController.AddSheet {
         parent.addView(ghost);
     }
 
+    /** The widget held on the shelf; its place there stands faint until it is let go. */
+    @Nullable private DockShelfFlow.WidgetTile mLiftedWidget;
+    /** Where on the lifted widget the finger holds it, px; NaN for a picture held by its middle. */
+    private float mGrabX = Float.NaN;
+    private float mGrabY = Float.NaN;
+
+    /** A widget comes off the shelf as it stands there, held where the finger is: nothing jumps. */
+    private void liftWidget(@NonNull ViewGroup fallback, @NonNull DockShelfFlow.WidgetTile widget, float rawX,
+                            float rawY) {
+        ViewGroup layer = mHost.layer();
+        ViewGroup parent = layer != null ? layer : fallback;
+        android.graphics.Picture picture = widget.face.picture();
+        android.widget.TextView ghost = new android.widget.TextView(parent.getContext());
+        ghost.setBackground(new android.graphics.drawable.PictureDrawable(picture));
+        ghost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ghost.setLayoutParams(new FrameLayout.LayoutParams(picture.getWidth(), picture.getHeight()));
+        ghost.setVisibility(View.INVISIBLE);
+        widget.face.getLocationOnScreen(mViewLocation);
+        float inset = (widget.face.getWidth() - picture.getWidth()) / 2f;
+        mGrabX = Math.max(0f, Math.min(picture.getWidth(), rawX - mViewLocation[0] - inset));
+        mGrabY = Math.max(0f, Math.min(picture.getHeight(), rawY - mViewLocation[1]));
+        mLiftedWidget = widget;
+        widget.setAlpha(DockShelfFlow.STANDS_ALPHA);
+        mGhost = ghost;
+        parent.addView(ghost);
+    }
+
     private void carryEvent(@NonNull MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_MOVE:
@@ -557,7 +584,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         // Targets measure the desktop: the finger is carried through edit mode's miniature, and off
         // the picture no target is under it.
         float[] at = mPoint;
-        boolean onPicture = mHost.toDesktop(rawX, rawY, at);
+        boolean onPicture = mHost.toDesktop(middleX(rawX), rawY, at);
         // The order is the hold's; whether each still takes the entry is asked live.
         for (int i = 0; onPicture && i < mCarryOrder.size(); i++) {
             AddTarget target = mCarryOrder.get(i);
@@ -574,8 +601,14 @@ public final class AddSheetController implements EditModeController.AddSheet {
         // where it would land.
         ghost.setVisibility(View.VISIBLE);
         ((View) ghost.getParent()).getLocationOnScreen(mViewLocation);
-        ghost.setTranslationX(rawX - mViewLocation[0] - ghost.getWidth() / 2f);
-        ghost.setTranslationY(rawY - mViewLocation[1] - ghost.getHeight() / 2f);
+        ghost.setTranslationX(rawX - mViewLocation[0] - (Float.isNaN(mGrabX) ? ghost.getWidth() / 2f : mGrabX));
+        ghost.setTranslationY(rawY - mViewLocation[1] - (Float.isNaN(mGrabY) ? ghost.getHeight() / 2f : mGrabY));
+    }
+
+    /** The middle of what is carried, across: where it lands is read from there, wherever it is held. */
+    private float middleX(float rawX) {
+        DockShelfFlow.WidgetTile widget = mLiftedWidget;
+        return widget == null || Float.isNaN(mGrabX) ? rawX : rawX - mGrabX + widget.face.picture().getWidth() / 2f;
     }
 
     private void carryDrop(float rawX, float rawY) {
@@ -585,7 +618,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddTarget target = mCarryTarget;
         mCarryTarget = null;
         float[] at = mPoint;
-        boolean onPicture = mHost.toDesktop(rawX, rawY, at);
+        boolean onPicture = mHost.toDesktop(middleX(rawX), rawY, at);
         String placed = item == null || target == null || !onPicture ? null : target.dropAt(item, at[0], at[1]);
         endCarry();
         if (placed != null && target.picksDropped()) mHost.select(placed);
@@ -599,6 +632,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mCarryTarget = null;
         mCarryOrder.clear();
         if (item != null && target != null) target.carryLeft(item);
+        if (mLiftedWidget != null) mLiftedWidget.setAlpha(1f);
+        mLiftedWidget = null;
+        mGrabX = Float.NaN;
+        mGrabY = Float.NaN;
         android.widget.TextView ghost = mGhost;
         mGhost = null;
         if (ghost != null && ghost.getParent() instanceof ViewGroup) {
@@ -835,12 +872,20 @@ public final class AddSheetController implements EditModeController.AddSheet {
         boolean picks = target != null && target.tablePicks();
         java.util.function.Predicate<AddItem> placeable = item -> target != null
             && (picks ? target.tableOffers(item) : target.canPlace(item, null));
-        List<String> sections = DockShelf.sections(items, placeable);
-        String section = DockShelf.shown(sections, keptSection());
         boolean searching = !mShelfQuery.trim().isEmpty();
+        // What stands once and stands already leaves the list; a search still finds it and says where it is.
+        java.util.function.Predicate<AddItem> offers = picks || searching ? placeable
+            : item -> placeable.test(item) && !target.stands(item);
+        List<String> suggested = picks || target == null ? Collections.<String>emptyList() : target.suggested();
+        List<String> sections = DockShelf.sections(items, offers, suggested);
+        String section = DockShelf.shown(sections, keptSection());
         showChips(context, sections, section, searching);
-        List<DockTable.Cell> cells = DockShelf.cells(items, placeable, mShelfQuery, section);
+        List<DockTable.Cell> cells = DockShelf.SUGGESTED.equals(section) && !searching
+            ? DockShelf.cells(DockShelf.suggested(items, offers, suggested), offers)
+            : DockShelf.cells(items, offers, mShelfQuery, section);
         flow.removeAllViews();
+        mShelfWidgets.clear();
+        boolean widgetRow = false;
         for (DockTable.Cell cell : cells) {
             AddItem item = cell.item;
             if (item == null) {
@@ -848,13 +893,24 @@ public final class AddSheetController implements EditModeController.AddSheet {
                 flow.addView(DockShelfFlow.heading(context, DockShelf.groupName(context, group)));
                 continue;
             }
-            Drawable glyph = mHost.iconOf(item);
-            if (glyph == null) glyph = com.termux.app.controlbar.dock.editor.DockAddEntries.glyphOf(context, item);
+            android.graphics.Picture picture = picks || target == null ? null : target.picture(item);
+            if (widgetRow && picture == null) flow.addView(DockShelfFlow.rowEnd(context));
+            widgetRow = picture != null;
+            Drawable glyph = picture != null ? null : mHost.iconOf(item);
+            if (glyph == null && picture == null) glyph = com.termux.app.controlbar.dock.editor.DockAddEntries.glyphOf(context, item);
             if (glyph != null && AddItem.KIND_DOCK.equals(item.kind)) {
                 glyph = glyph.mutate();
                 glyph.setTint(com.termux.app.surfaces.EditSurfaceLook.ink(context));
             }
-            View tile = DockShelfFlow.tile(context, glyph, item.label);
+            View tile;
+            if (picture != null) {
+                DockShelfFlow.WidgetTile widget =
+                    new DockShelfFlow.WidgetTile(context, picture, target.pictureInk(), item.label);
+                mShelfWidgets.put(item, widget);
+                tile = widget;
+            } else {
+                tile = DockShelfFlow.tile(context, glyph, item.label);
+            }
             boolean stands = !picks && target != null && target.stands(item);
             String unavailable = picks || target == null ? null : target.unavailable(context, item);
             if (unavailable != null) {
@@ -904,6 +960,20 @@ public final class AddSheetController implements EditModeController.AddSheet {
         }
     }
 
+    /** The widgets the shelf shows now, each as the Dock draws it. */
+    private final java.util.Map<AddItem, DockShelfFlow.WidgetTile> mShelfWidgets = new java.util.LinkedHashMap<>();
+
+    @Override
+    public void refreshShelfPictures() {
+        // Not under a finger that carries one: the Dock is showing where it would land.
+        AddTarget target = mCarried != null || mShelfWidgets.isEmpty() ? null : dockTarget();
+        if (target == null) return;
+        for (java.util.Map.Entry<AddItem, DockShelfFlow.WidgetTile> each : mShelfWidgets.entrySet()) {
+            android.graphics.Picture picture = target.picture(each.getKey());
+            if (picture != null) each.getValue().face.show(picture);
+        }
+    }
+
     /** The shelf's tile views now, for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
@@ -935,7 +1005,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mCarryOrder.clear();
         mCarryOrder.add(target);
         // Its picture follows the finger out of the table; over the board the Dock marks where it would land.
-        showGhost(frame, item);
+        DockShelfFlow.WidgetTile widget = mShelfWidgets.get(item);
+        if (widget != null) liftWidget(frame, widget, rawX, rawY);
+        else showGhost(frame, item);
         frame.forwardCarryTo(this::carryEvent);
         carryMove(rawX, rawY);
     }

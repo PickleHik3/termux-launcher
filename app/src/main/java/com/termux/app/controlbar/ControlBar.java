@@ -1787,6 +1787,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncNotes(front, top);
         boolean dockReadings = false;
         for (com.termux.app.controlbar.dock.DockBlock block : dock) dockReadings |= block.isReading();
+        // The editor's sheet offers each reading with its value. The weather and the graphics processor
+        // are read only where they stand: one asks a server, the other needs Shizuku or root.
+        if (mStageBoard) {
+            dockReadings = true;
+            java.util.Collections.addAll(placed, com.termux.app.controlbar.dock.DockBlock.CPU,
+                com.termux.app.controlbar.dock.DockBlock.MEMORY, com.termux.app.controlbar.dock.DockBlock.BATTERY,
+                com.termux.app.controlbar.dock.DockBlock.MEDIA);
+        }
         mDockReadings = dockReadings;
         mTopReadings = topReadings;
         boolean topHeld = !com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty();
@@ -1918,7 +1926,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void clearStage() {
         if (mStageKind == null) return;
         mStageKind = null;
-        mStageBoard = false;
+        if (mStageBoard) {
+            mStageBoard = false;
+            syncStatusItems();
+            syncStatusOnScreen();
+        }
         mStagePreview = null;
         mView.holdStageGeometry(false);
         if (mStageRaised) {
@@ -2000,6 +2012,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         public void setBoard(boolean board) {
             if (mStageBoard == board) return;
             mStageBoard = board;
+            syncStatusItems();
+            syncStatusOnScreen();
             syncStage();
         }
 
@@ -2032,6 +2046,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         @Override
         public boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
             return mView.drawStagedPart(box.left, box.top, canvas);
+        }
+
+        @Nullable
+        @Override
+        public android.graphics.Picture picture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+            return mView.blockPicture(block, width);
         }
 
         @Override
@@ -2761,6 +2781,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 holds |= (row.isTop() == top || (!top && kind == mStageKind))
                     && row.holds(com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS);
             }
+            // The editor's sheet shows the item with its apps before it is added.
+            holds |= !top && mStageBoard && kind == mStageKind;
             if (!holds) continue;
             com.termux.app.controlbar.dock.FrequentShow show =
                 com.termux.app.controlbar.dock.FrequentShow.of(layout.frequent(), kind);

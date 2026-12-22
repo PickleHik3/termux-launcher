@@ -216,13 +216,14 @@
     <string name="dock_board_link">Дисплей использует раскладку терминала</string>
     <string name="dock_board_hint">Удерживайте элемент и тяните, чтобы переместить. Тяните за угол, чтобы изменить размер. Отпустите на корзине, чтобы убрать.</string>
     <string name="dock_editor_number">Номер</string>
-    <string name="dock_table_items">Состояние и виджеты</string>
+    <string name="dock_table_items">Виджеты</string>
     <string name="dock_table_multiplexer">Окна и панели</string>
     <string name="dock_table_launcher">Лаунчер</string>
     <string name="dock_table_terminal">Терминал и клавиатура</string>
     <string name="dock_table_extra_keys">Доп. клавиши</string>
     <string name="dock_table_macro">Макросы и своё</string>
-    <string name="dock_chip_items">Состояние</string>
+    <string name="dock_chip_suggested">Рекомендуемые</string>
+    <string name="dock_chip_items">Виджеты</string>
     <string name="dock_chip_multiplexer">Окна</string>
     <string name="dock_chip_terminal">Терминал</string>
     <string name="dock_chip_extra_keys">Клавиши</string>

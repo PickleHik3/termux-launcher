@@ -1004,7 +1004,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
             icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         mDeckDrawer = new DeckDrawer(mKit);
-        mFrequent = new FrequentDeck(context, mKit, this::invalidate);
+        mFrequent = new FrequentDeck(context, mKit, () -> {
+            invalidate();
+            picturesMoved();
+        });
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
             invalidate();
@@ -1481,6 +1484,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mGlyphs = glyphs;
         mReadingDrawer.prepareSky(glyphs);
         invalidate();
+        if (mStaged) {
+            int known = (glyphs.cpu() >= 0 ? 1 : 0) | (glyphs.ram() >= 0 ? 2 : 0) | (glyphs.battery() >= 0 ? 4 : 0)
+                | (glyphs.gpu() >= 0 ? 8 : 0) | (glyphs.media() ? 16 : 0) | (glyphs.sky() != null ? 32 : 0);
+            if (known != mKnownGlyphs) picturesMoved();
+            mKnownGlyphs = known;
+        }
     }
 
     /** Apps a deck page holds (#501): 0 is as many as fit; never past what fits. Places again when it moved. */
@@ -1753,6 +1762,68 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             picture.endRecording();
         }
         return picture;
+    }
+
+    /** Which readings had a value when the editor's sheet was last told to draw its pictures again. */
+    private int mKnownGlyphs;
+    /** Icons and first values arrive in bursts: the sheet is told once, after them. */
+    private static final long PICTURES_SETTLE_MS = 120L;
+    @NonNull private final Runnable mTellPictures = this::tellPictures;
+
+    private void tellPictures() {
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (mStaged && listener != null) listener.onPicturesChanged();
+    }
+
+    /** What {@link #blockPicture} draws changed: an icon or a first value arrived. */
+    private void picturesMoved() {
+        if (!mStaged || mStageListener == null) return;
+        mMainHandler.removeCallbacks(mTellPictures);
+        mMainHandler.postDelayed(mTellPictures, PICTURES_SETTLE_MS);
+    }
+
+    /**
+     * {@code block} drawn by this Dock as it would stand {@code width} units wide in a row of its own:
+     * the cells are placed for that one row, recorded, and placed again for the rows that stand, in
+     * one go, so nothing of it is seen. Only while staged; null where it cannot be drawn.
+     */
+    @Nullable
+    android.graphics.Picture blockPicture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+        if (!mStaged || getWidth() <= 0 || mKit.form.isRail() || mTopSpot != null) return null;
+        int units = Math.max(block.leastWidth(), Math.min(com.termux.app.controlbar.dock.DockLayout.UNITS, width));
+        com.termux.app.controlbar.dock.DockItem item =
+            com.termux.app.controlbar.dock.DockItem.block(block, 0, units);
+        DockButtonRows rows = mButtonRows;
+        int page = mDockPage;
+        int pages = mDockPages;
+        int appPage = mAppPage;
+        float pagePos = mPagePos;
+        Runnable azPlaced = mAzPlaced;
+        Runnable placed = mPlacedListener;
+        mAzPlaced = null;
+        mPlacedListener = null;
+        try {
+            mButtonRows = DockButtonRows.staged(com.termux.app.controlbar.dock.DockLayout.of(
+                Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
+                    com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, Collections.singletonList(item)))), false);
+            mDockPage = 0;
+            mDockPages = 1;
+            placeCells();
+            if (mStageRowRects.isEmpty()) return null;
+            RectF band = mStageRowRects.get(0);
+            com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid(band.left,
+                band.right, dp(DockButtonRows.CELL_GAP_DP), com.termux.app.controlbar.dock.DockLayout.UNITS).span(item);
+            return itemPicture(new RectF(span.from, band.top, span.to, band.bottom));
+        } finally {
+            mButtonRows = rows;
+            mDockPage = page;
+            mDockPages = pages;
+            mAppPage = appPage;
+            mPagePos = pagePos;
+            mAzPlaced = azPlaced;
+            mPlacedListener = placed;
+            placeCells();
+        }
     }
 
     private void carryItem(@NonNull MotionEvent event) {

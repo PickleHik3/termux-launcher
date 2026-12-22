@@ -2985,6 +2985,10 @@ public final class EditModeController {
         /** The shelf's tiles again, for the Dock in front now. */
         default void refreshShelf() {
         }
+
+        /** The shelf's widgets drawn again where they stand; no tile is made anew. */
+        default void refreshShelfPictures() {
+        }
     }
 
     /** Every surface's things; edit mode's own (the Global look, the Keyboard…) are always in it. */
@@ -3369,6 +3373,8 @@ public final class EditModeController {
     @NonNull private final android.graphics.RectF mBinRect = new android.graphics.RectF();
     /** The free cells and the Dock the shelf was last filled for, so it is refilled only on a change. */
     private int mShelfFor = Integer.MIN_VALUE;
+    /** The {@link DockBoard#picturesKey} the shelf's widgets were last drawn for. */
+    private int mPicturesFor;
 
     /** The Dock's board among the providers, or null while no Dock is registered. */
     @Nullable
@@ -3707,7 +3713,11 @@ public final class EditModeController {
         if (mShelfCard != null && mShelfCard.getVisibility() == View.VISIBLE && shelfFor != mShelfFor
             && mAddSheet != null) {
             mShelfFor = shelfFor;
+            mPicturesFor = board.picturesKey();
             mAddSheet.refreshShelf();
+        } else if (mAddSheet != null && board.picturesKey() != mPicturesFor) {
+            mPicturesFor = board.picturesKey();
+            mAddSheet.refreshShelfPictures();
         }
     }
 

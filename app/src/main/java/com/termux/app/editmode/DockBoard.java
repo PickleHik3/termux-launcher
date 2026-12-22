@@ -149,6 +149,11 @@ public interface DockBoard {
         return 0;
     }
 
+    /** Moves when the widgets on the shelf would be drawn differently: an icon or a first value arrived. */
+    default int picturesKey() {
+        return 0;
+    }
+
     /** Whether the Dock's grip can add ({@code by} 1) or take away ({@code by} -1) a row. */
     default boolean canStepRows(int by) {
         return false;

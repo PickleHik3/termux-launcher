@@ -93,6 +93,8 @@ public final class DockEditorController {
         /** Opens the "Add button" sheet; {@link #picking()} says whether it picks for a card. */
         void showSheet();
         void closeSheet();
+        /** The Dock would draw its items' pictures differently now ({@link DockEditorStage#picture}). */
+        default void picturesChanged() { }
         /** Takes the views away. */
         void dispose();
         /**
@@ -153,7 +155,15 @@ public final class DockEditorController {
     @Nullable private DockBlock mHeldBlock;
     @Nullable private Placement mHeldPlace;
     @Nullable private DockLayouts mHeldPlaceFor;
-    private final DockEditorStage.Listener mGeometryListener = this::onGeometryChanged;
+    private final DockEditorStage.Listener mGeometryListener = new DockEditorStage.Listener() {
+        @Override public void onGeometryChanged() {
+            DockEditorController.this.onGeometryChanged();
+        }
+
+        @Override public void onPicturesChanged() {
+            if (mScreen != null) mScreen.picturesChanged();
+        }
+    };
 
     public DockEditorController(@NonNull Host host) {
         mHost = host;

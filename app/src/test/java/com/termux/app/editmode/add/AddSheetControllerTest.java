@@ -79,6 +79,69 @@ public class AddSheetControllerTest {
         assertEquals(Collections.singletonList("Needs something this phone lacks"), f.notices);
     }
 
+    /** What stands on the Dock leaves the list; a search still finds it, and says it is on the Dock. */
+    @Test public void aPlacedItemLeavesTheListAndASearchStillFindsIt() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.standsKey = ESC.key;
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        assertNull(tile(f, ESC.label));
+        assertNotNull(tile(f, TAB.label));
+        java.util.Objects.requireNonNull(editor(shelf)).setText("esc");
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        View found = tile(f, ESC.label);
+        assertNotNull(found);
+        assertEquals(f.activity.getString(R.string.dock_shelf_stands, ESC.label), found.getContentDescription());
+    }
+
+    /** A widget is shown as the Dock draws it and lifts from where it is held: nothing jumps to the finger. */
+    @Test public void aWidgetLiftsFromWhereItIsHeldAndLandsByItsMiddle() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.reach = 5000f;
+        dock.picture = new android.graphics.Picture();
+        dock.picture.beginRecording(200, 60);
+        dock.picture.endRecording();
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        f.layer.addView(shelf, new FrameLayout.LayoutParams(1000, ViewGroup.LayoutParams.WRAP_CONTENT));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        DockShelfFlow.WidgetTile widget = (DockShelfFlow.WidgetTile) tile(f, ESC.label);
+        assertNotNull(widget);
+        assertEquals("at the size it will stand", 200, widget.face.getWidth());
+        int[] at = new int[2];
+        widget.face.getLocationOnScreen(at);
+        f.sheet.shelfHoldForTest(shelf, ESC, at[0] + 20f, at[1] + 10f);
+        assertEquals("the Dock is asked about its middle", at[0] + 100f, dock.lastX, 1f);
+        View ghost = f.layer.getChildAt(f.layer.getChildCount() - 1);
+        int[] layer = new int[2];
+        f.layer.getLocationOnScreen(layer);
+        assertEquals("it has not moved yet", at[0] - layer[0], ghost.getTranslationX(), 1f);
+        assertEquals(at[1] - layer[1], ghost.getTranslationY(), 1f);
+    }
+
+    @Nullable
+    private static View tile(@NonNull Fixture f, @NonNull String label) {
+        ViewGroup flow = f.sheet.shelfFlowForTest();
+        for (int i = 0; i < flow.getChildCount(); i++) {
+            CharSequence said = flow.getChildAt(i).getContentDescription();
+            if (said != null && said.toString().startsWith(label)) return flow.getChildAt(i);
+        }
+        return null;
+    }
+
+    @Nullable
+    private static android.widget.EditText editor(@NonNull View in) {
+        if (in instanceof android.widget.EditText) return (android.widget.EditText) in;
+        if (!(in instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) in).getChildCount(); i++) {
+            android.widget.EditText found = editor(((ViewGroup) in).getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     /** A target that shows its drops itself (the Dock) is not made to pick them; the others are. */
     @Test public void aDropIsPickedOnlyWhereTheTargetAsks() {
         Fixture f = new Fixture();
@@ -375,6 +438,15 @@ public class AddSheetControllerTest {
             this.replacing.add(replacing);
             return prefix + item.key;
         }
+
+        /** The key of an item that stands already. */
+        @Nullable String standsKey;
+        /** Every item as a widget drawn so, or null for glyph tiles. */
+        @Nullable android.graphics.Picture picture;
+
+        @Override public boolean stands(@NonNull AddItem item) { return item.key.equals(standsKey); }
+
+        @Nullable @Override public android.graphics.Picture picture(@NonNull AddItem item) { return picture; }
 
         /** The key of an item this phone cannot use now, greyed with a hint on the shelf. */
         @Nullable String unavailableKey;

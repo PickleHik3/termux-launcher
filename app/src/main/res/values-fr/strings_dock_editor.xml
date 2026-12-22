@@ -213,13 +213,14 @@
     <string name="dock_board_link">Le Display utilise la disposition du terminal</string>
     <string name="dock_board_hint">Maintenez un élément, puis faites-le glisser pour le déplacer. Tirez son coin pour le redimensionner. Déposez-le sur la corbeille pour le retirer.</string>
     <string name="dock_editor_number">Numéro</string>
-    <string name="dock_table_items">État et widgets</string>
+    <string name="dock_table_items">Widgets</string>
     <string name="dock_table_multiplexer">Fenêtres et panneaux</string>
     <string name="dock_table_launcher">Lanceur</string>
     <string name="dock_table_terminal">Terminal et clavier</string>
     <string name="dock_table_extra_keys">Touches suppl.</string>
     <string name="dock_table_macro">Macros et personnalisés</string>
-    <string name="dock_chip_items">État</string>
+    <string name="dock_chip_suggested">Suggestions</string>
+    <string name="dock_chip_items">Widgets</string>
     <string name="dock_chip_multiplexer">Fenêtres</string>
     <string name="dock_chip_terminal">Terminal</string>
     <string name="dock_chip_extra_keys">Touches</string>

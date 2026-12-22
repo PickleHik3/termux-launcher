@@ -279,14 +279,15 @@
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
-    <string name="dock_table_items">Status and widgets</string>
+    <string name="dock_table_items">Widgets</string>
     <string name="dock_table_multiplexer">Windows and panes</string>
     <string name="dock_table_launcher">Launcher</string>
     <string name="dock_table_terminal">Terminal and keyboard</string>
     <string name="dock_table_extra_keys">Extra keys</string>
     <string name="dock_table_macro">Macros and custom</string>
     <!-- The table's section chips: one short word each, six share a row. -->
-    <string name="dock_chip_items">Status</string>
+    <string name="dock_chip_suggested">Suggested</string>
+    <string name="dock_chip_items">Widgets</string>
     <string name="dock_chip_multiplexer">Windows</string>
     <string name="dock_chip_terminal">Terminal</string>
     <string name="dock_chip_extra_keys">Keys</string>

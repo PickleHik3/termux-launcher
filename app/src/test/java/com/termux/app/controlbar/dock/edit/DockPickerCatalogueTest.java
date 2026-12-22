@@ -60,6 +60,23 @@ public class DockPickerCatalogueTest {
             ids(DockPickerCatalogue.table(DockLayout.empty(), DockLayoutKind.TERMINAL)).contains("block:az"));
     }
 
+    /** Every suggestion is an entry of the sheet, and one the Dock holds already is not suggested. */
+    @Test
+    public void whatIsSuggestedIsOfferedAndNotOnTheDockYet() {
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            List<String> offered = ids(DockPickerCatalogue.table(DockLayout.empty(), kind));
+            for (String id : DockPickerCatalogue.suggested(DockLayout.empty(), kind)) {
+                assertTrue(kind + " offers " + id, offered.contains(id));
+            }
+        }
+        assertTrue(DockPickerCatalogue.suggested(DockLayout.empty(), DockLayoutKind.HOME).contains("block:clock"));
+        DockLayout clock = DockLayout.of(java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
+                java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockItem.block(
+                    com.termux.app.controlbar.dock.DockBlock.CLOCK, 0, 420)))));
+        assertFalse(DockPickerCatalogue.suggested(clock, DockLayoutKind.HOME).contains("block:clock"));
+    }
+
     @Test
     public void theCutButtonsAreNotOffered() {
         Set<String> offered = new HashSet<>(ids(DockPickerCatalogue.table(null, DockLayoutKind.TERMINAL)));

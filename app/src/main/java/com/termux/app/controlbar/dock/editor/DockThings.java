@@ -1723,6 +1723,44 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return DockAddEntries.shelf(context, controller.layout(), controller.kind());
     }
 
+    /** A widget as the Dock itself draws it, at the width it is added; a button and a key have their tile. */
+    @Nullable
+    @Override
+    public android.graphics.Picture picture(@NonNull AddItem item) {
+        LauncherDockEditorHost host = mHost;
+        DockBlock block = blockOf(item);
+        if (host == null || block == null || !mArranging) return null;
+        return host.stage().picture(block, block.addWidth());
+    }
+
+    @Override
+    public int pictureInk() {
+        LauncherDockEditorHost host = mHost;
+        return host == null ? 0xFFFFFFFF : host.dockInk();
+    }
+
+    @NonNull
+    @Override
+    public List<String> suggested() {
+        DockEditorController controller = mController;
+        return controller == null || !controller.isOpen() ? Collections.emptyList()
+            : DockPickerCatalogue.suggested(controller.layout(), controller.kind());
+    }
+
+    /** How often the widgets' pictures changed: edit mode draws them again when it moved. */
+    private int mPictures;
+
+    @Override
+    public int picturesKey() {
+        return mPictures;
+    }
+
+    @Override
+    public void picturesChanged() {
+        mPictures++;
+        if (mArranging && mChanged != null) mChanged.run();
+    }
+
     @Nullable
     @Override
     public String unavailable(@NonNull Context context, @NonNull AddItem item) {

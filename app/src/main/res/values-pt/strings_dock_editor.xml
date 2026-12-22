@@ -213,13 +213,14 @@
     <string name="dock_board_link">O Display usa o layout do Terminal</string>
     <string name="dock_board_hint">Segure um item e arraste para movê-lo. Puxe o canto para redimensionar. Solte na lixeira para remover.</string>
     <string name="dock_editor_number">Número</string>
-    <string name="dock_table_items">Status e widgets</string>
+    <string name="dock_table_items">Widgets</string>
     <string name="dock_table_multiplexer">Janelas e painéis</string>
     <string name="dock_table_launcher">Launcher</string>
     <string name="dock_table_terminal">Terminal e teclado</string>
     <string name="dock_table_extra_keys">Teclas extras</string>
     <string name="dock_table_macro">Macros e personalizados</string>
-    <string name="dock_chip_items">Status</string>
+    <string name="dock_chip_suggested">Sugestões</string>
+    <string name="dock_chip_items">Widgets</string>
     <string name="dock_chip_multiplexer">Janelas</string>
     <string name="dock_chip_terminal">Terminal</string>
     <string name="dock_chip_extra_keys">Teclas</string>
