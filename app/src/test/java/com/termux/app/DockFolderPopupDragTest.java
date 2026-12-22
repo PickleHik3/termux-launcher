@@ -84,8 +84,11 @@ public class DockFolderPopupDragTest {
             View.MeasureSpec.makeMeasureSpec(2 * CELL, View.MeasureSpec.EXACTLY));
         panel.layout(0, 0, COLUMNS * CELL, 2 * CELL);
         drag = new DockFolderPopupDrag(new DockFolderDeck() {
-            @Override public void reorder(@NonNull String folderId, @NonNull AppRef app, int to) {
-                heard.add("reorder " + app.packageName + " to " + to);
+            @Override public void reorder(@NonNull String folderId, @NonNull AppRef app,
+                                          @NonNull List<AppRef> shown) {
+                StringBuilder order = new StringBuilder("reorder " + app.packageName + ":");
+                for (AppRef ref : shown) order.append(' ').append(ref.packageName);
+                heard.add(order.toString());
             }
 
             @Override public void delete(@NonNull String folderId) {
@@ -138,7 +141,7 @@ public class DockFolderPopupDragTest {
         // The apps between stepped back a slot to make room.
         assertEquals(-CELL, grid.findViewHolderForAdapterPosition(1).itemView.getTranslationX(), 0.5f);
         drag.onTouch(event(MotionEvent.ACTION_UP, to[0], to[1]));
-        assertEquals(Arrays.asList("reorder pkg.0 to 2"), heard);
+        assertEquals(Arrays.asList("reorder pkg.0: pkg.1 pkg.2 pkg.0 pkg.3 pkg.4"), heard);
         assertEquals("App 0", entries.get(2).label);
         assertFalse(drag.holds(held));
     }
