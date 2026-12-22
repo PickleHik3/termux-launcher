@@ -60,7 +60,6 @@ public final class LauncherAppDataProvider {
     private final Map<String, LauncherAppEntry> cachedFirstByPackage = new HashMap<>();
     private final Map<String, LauncherAppEntry> cachedDefaultByPackage = new HashMap<>();
     private final Map<Character, List<LauncherAppEntry>> letterBuckets = new HashMap<>();
-    private final Map<String, Long> cachedLastUpdateByPackage = new HashMap<>();
     private final List<Runnable> pendingRefreshCallbacks = new ArrayList<>();
     private final List<WeakReference<IconArtworkListener>> artworkListeners = new ArrayList<>();
     private final LauncherHiddenAppsStore hiddenAppsStore;
@@ -235,17 +234,14 @@ public final class LauncherAppDataProvider {
             app = com.termux.app.x11.LinuxAppCatalog.find(
                 com.termux.app.x11.LinuxAppCatalog.scan(com.termux.app.x11.LinuxAppCatalog.roots()), id);
         }
-        return linuxAppIcon(app);
+        return linuxAppIcon(app == null ? null : com.termux.app.x11.LinuxAppIcons.find(app));
     }
 
     @Nullable
-    private Drawable linuxAppIcon(@Nullable com.termux.app.x11.LinuxAppCatalog.LinuxApp app) {
-        if (app != null) {
-            java.io.File file = com.termux.app.x11.LinuxAppIcons.find(app);
-            Drawable icon = file == null ? null
-                : com.termux.app.x11.LinuxAppIcons.load(context.getResources(), file);
-            if (icon != null) return icon;
-        }
+    private Drawable linuxAppIcon(@Nullable java.io.File file) {
+        Drawable icon = file == null ? null
+            : com.termux.app.x11.LinuxAppIcons.load(context.getResources(), file);
+        if (icon != null) return icon;
         return androidx.core.content.ContextCompat.getDrawable(context, com.termux.R.drawable.ic_symbol_terminal);
     }
 
@@ -384,9 +380,11 @@ public final class LauncherAppDataProvider {
             byId.put(app.id, app);
             AppRef ref = com.termux.app.x11.X11Apps.ref(app.id);
             if (snapshot.byId.containsKey(ref.stableId())) continue;
-            iconStore.prime(ref, linuxAppIcon(app));
+            java.io.File icon = com.termux.app.x11.LinuxAppIcons.find(app);
+            iconStore.prime(ref, linuxAppIcon(icon));
             LauncherAppEntry entry = new LauncherAppEntry(ref, app.name, null, false,
-                ApplicationInfo.CATEGORY_UNDEFINED, 0L);
+                ApplicationInfo.CATEGORY_UNDEFINED, 0L,
+                icon == null ? 0L : 31L * icon.getPath().hashCode() + icon.lastModified());
             snapshot.apps.add(entry);
             snapshot.byId.put(ref.stableId(), entry);
             char key = normalizeLetter(app.name.isEmpty() ? '#' : app.name.charAt(0));
@@ -474,7 +472,6 @@ public final class LauncherAppDataProvider {
         cachedFirstByPackage.clear();
         cachedDefaultByPackage.clear();
         letterBuckets.clear();
-        cachedLastUpdateByPackage.clear();
         pendingRefreshCallbacks.clear();
         // A caller waiting on the abandoned load scans for itself now.
         notifyAll();
@@ -521,7 +518,15 @@ public final class LauncherAppDataProvider {
      * gone away is not a reason to keep it alive, and the provider outlives every view.
      */
     public interface IconArtworkListener {
+        /** All the artwork changed (an icon pack, a larger icon size): nothing held is good. */
         void onIconArtworkInvalidated();
+
+        /**
+         * An app was updated or installed, and the catalogue lists it now. Drawings are filed by
+         * {@link LauncherAppEntry#artworkId}, so asking again with the new entries is all it takes.
+         * For a surface that no refresh of its own redraws.
+         */
+        default void onAppIconsUpdated() {}
     }
 
     public synchronized void addIconArtworkListener(@NonNull IconArtworkListener listener) {
@@ -539,6 +544,10 @@ public final class LauncherAppDataProvider {
     }
 
     private void notifyIconArtworkInvalidated() {
+        tellArtworkListeners(IconArtworkListener::onIconArtworkInvalidated);
+    }
+
+    private void tellArtworkListeners(@NonNull java.util.function.Consumer<IconArtworkListener> what) {
         List<IconArtworkListener> live = new ArrayList<>();
         synchronized (this) {
             for (int i = artworkListeners.size() - 1; i >= 0; i--) {
@@ -547,7 +556,7 @@ public final class LauncherAppDataProvider {
                 else live.add(held);
             }
         }
-        for (IconArtworkListener listener : live) listener.onIconArtworkInvalidated();
+        for (IconArtworkListener listener : live) what.accept(listener);
     }
 
     public synchronized boolean hasLoadedApps() {
@@ -631,7 +640,6 @@ public final class LauncherAppDataProvider {
     public void refreshAsync(@Nullable Set<String> changedPackages, @Nullable Runnable callback) {
         boolean cold;
         Map<String, LauncherAppEntry> previousById = null;
-        Map<String, Long> previousLastUpdate = null;
         int generationToLoad = -1;
         synchronized (this) {
             if (callback != null) {
@@ -643,7 +651,6 @@ public final class LauncherAppDataProvider {
                 refreshing = true;
                 if (changedPackages != null) {
                     previousById = new LinkedHashMap<>(cachedById);
-                    previousLastUpdate = new HashMap<>(cachedLastUpdateByPackage);
                 }
             }
         }
@@ -655,10 +662,9 @@ public final class LauncherAppDataProvider {
         }
         final int capturedGeneration = generationToLoad;
         final Map<String, LauncherAppEntry> reusableById = previousById;
-        final Map<String, Long> reusableLastUpdate = previousLastUpdate;
         final Set<String> changed = changedPackages;
         executor.execute(() -> {
-            Snapshot snapshot = loadSnapshot(reusableById, reusableLastUpdate, changed);
+            Snapshot snapshot = loadSnapshot(reusableById, changed);
             List<Runnable> callbacks;
             synchronized (LauncherAppDataProvider.this) {
                 if (capturedGeneration != refreshGeneration) {
@@ -683,24 +689,29 @@ public final class LauncherAppDataProvider {
      * dock's own refresh does.
      */
     public void refreshAfterPackageChange(@Nullable Set<String> changedPackages) {
-        Set<String> scope = changedPackages;
-        if (scope != null) {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-            if (preferences != null && CatalogueRefreshPlan.touchesIconPack(scope,
-                    preferences.getAppLauncherIconPackPackage(),
-                    preferences.getAppLauncherPinnedIconPackPackage())) {
-                scope = null;
-            }
-        }
-        if (scope == null) {
+        if (changedPackages == null || touchesIconPackInUse(changedPackages)) {
             iconResolver.clearCache();
             refreshAsync(null, this::notifyIconArtworkInvalidated);
         } else {
-            refreshAsync(scope, null);
+            refreshAsync(changedPackages, null);
         }
     }
 
+    /** Whether one of {@code changedPackages} is an icon pack that dresses any app's icon now. */
+    public boolean touchesIconPackInUse(@NonNull Set<String> changedPackages) {
+        Set<String> packs = new java.util.HashSet<>();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
+        if (preferences != null) {
+            packs.add(preferences.getAppLauncherIconPackPackage());
+            packs.add(preferences.getAppLauncherPinnedIconPackPackage());
+        }
+        LauncherConfigRepository.getInstance(context).loadSnapshot().addIconPacks(packs);
+        return CatalogueRefreshPlan.touchesIconPack(changedPackages, packs);
+    }
+
     private void applySnapshotLocked(@NonNull Snapshot snapshot) {
+        if (loaded && bringsArtwork(cachedById, snapshot.byId))
+            mainHandler.post(() -> tellArtworkListeners(IconArtworkListener::onAppIconsUpdated));
         cachedApps = immutableEntryList(snapshot.apps);
         cachedById.clear();
         cachedById.putAll(snapshot.byId);
@@ -709,13 +720,21 @@ public final class LauncherAppDataProvider {
         cachedDefaultByPackage.clear();
         cachedDefaultByPackage.putAll(snapshot.defaultByPackage);
         cacheLetterBuckets(snapshot.letterBuckets);
-        cachedLastUpdateByPackage.clear();
-        cachedLastUpdateByPackage.putAll(snapshot.lastUpdateByPackage);
         catalogueHasStandIns = snapshot.hasStandIns;
         loaded = true;
         loading = false;
         refreshing = false;
         notifyAll();
+    }
+
+    /** Whether {@code next} lists an app {@code previous} did not, or another version of one it did. */
+    private static boolean bringsArtwork(@NonNull Map<String, LauncherAppEntry> previous,
+                                         @NonNull Map<String, LauncherAppEntry> next) {
+        for (Map.Entry<String, LauncherAppEntry> listed : next.entrySet()) {
+            LauncherAppEntry before = previous.get(listed.getKey());
+            if (before == null || before.artworkVersion != listed.getValue().artworkVersion) return true;
+        }
+        return false;
     }
 
     /**
@@ -889,12 +908,11 @@ public final class LauncherAppDataProvider {
 
     @NonNull
     private Snapshot loadSnapshot() {
-        return loadSnapshot(null, null, null);
+        return loadSnapshot(null, null);
     }
 
     @NonNull
     private Snapshot loadSnapshot(@Nullable Map<String, LauncherAppEntry> previousById,
-                                  @Nullable Map<String, Long> previousLastUpdate,
                                   @Nullable Set<String> changedPackages) {
         PackageManager packageManager = context.getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN, null);
@@ -915,9 +933,8 @@ public final class LauncherAppDataProvider {
             AppRef ref = new AppRef(info.packageName, info.name);
             PackageTimes times = packageTimesByPackage.valueFor(ref.packageName,
                 packageName -> readPackageTimes(packageManager, packageName));
-            snapshot.lastUpdateByPackage.put(ref.packageName, times.lastUpdateEpochMs);
-            LauncherAppEntry entry = reusableEntry(previousById, previousLastUpdate,
-                changedPackages, ref, label, times.lastUpdateEpochMs);
+            LauncherAppEntry entry = reusableEntry(previousById, changedPackages, ref, label,
+                times.lastUpdateEpochMs);
             if (entry == null) {
                 LauncherIconResolver.ResolvedIcon resolvedIcon = iconResolver.resolveDetailed(ref, null, null);
                 // Resolved on this worker, so the first paint is as warm as it ever was — but the
@@ -931,7 +948,8 @@ public final class LauncherAppDataProvider {
                     ? gameNormalizedCategory(info.applicationInfo)
                     : ApplicationInfo.CATEGORY_UNDEFINED;
                 entry = new LauncherAppEntry(ref, label, null,
-                    resolvedIcon.iconPackArtwork, category, times.firstInstallEpochMs);
+                    resolvedIcon.iconPackArtwork, category, times.firstInstallEpochMs,
+                    times.lastUpdateEpochMs);
             }
             snapshot.apps.add(entry);
             snapshot.byId.put(ref.stableId(), entry);
@@ -966,23 +984,20 @@ public final class LauncherAppDataProvider {
 
     /**
      * The previous snapshot's entry for {@code ref}, if the package broadcast scope and the
-     * package's update time both say its label and icon cannot have changed. Reuse skips icon-pack
+     * version of its artwork both say its label and icon cannot have changed. Reuse skips icon-pack
      * resolution and drawable loading — the dominant cost of a snapshot build.
      */
     @Nullable
     private static LauncherAppEntry reusableEntry(@Nullable Map<String, LauncherAppEntry> previousById,
-                                                  @Nullable Map<String, Long> previousLastUpdate,
                                                   @Nullable Set<String> changedPackages,
                                                   @NonNull AppRef ref,
                                                   @NonNull String label,
-                                                  long lastUpdateEpochMs) {
+                                                  long artworkVersion) {
         if (previousById == null || changedPackages == null) return null;
         if (changedPackages.contains(ref.packageName)) return null;
         LauncherAppEntry previous = previousById.get(ref.stableId());
-        if (previous == null || !previous.label.equals(label)) return null;
-        Long previousUpdate = previousLastUpdate == null ? null : previousLastUpdate.get(ref.packageName);
-        if (previousUpdate == null || previousUpdate != lastUpdateEpochMs) return null;
-        return previous;
+        return previous != null && previous.label.equals(label)
+            && previous.artworkVersion == artworkVersion ? previous : null;
     }
 
     private void addProfileApps(@NonNull Snapshot snapshot,
@@ -1052,18 +1067,9 @@ public final class LauncherAppDataProvider {
                     ? activity.getLabel().toString() : packageName;
                 String label = rawLabel + suffix;
                 AppRef ref = new AppRef(packageName, activityName, userId, serial, true, suffix.trim());
-                // Cross-user package update times are not readable from here, so profile reuse
-                // leans on the broadcast scope plus the label alone; a profile app update reaches
-                // us as a LauncherApps callback naming its package, which lands it in
-                // changedPackages and forces a rebuild of exactly its entries.
-                LauncherAppEntry reused = null;
-                if (previousById != null && changedPackages != null
-                    && !changedPackages.contains(packageName)) {
-                    LauncherAppEntry previous = previousById.get(ref.stableId());
-                    if (previous != null && previous.label.equals(label)) {
-                        reused = previous;
-                    }
-                }
+                EntryMetadata metadata = readProfileMetadata(activity, Build.VERSION.SDK_INT);
+                LauncherAppEntry reused = reusableEntry(previousById, changedPackages, ref, label,
+                    metadata.artworkVersion);
                 if (reused != null) {
                     addEntry(snapshot, packageManager, defaultComponentsByPackage, reused);
                     continue;
@@ -1078,14 +1084,19 @@ public final class LauncherAppDataProvider {
                 LauncherIconResolver.ResolvedIcon resolvedIcon = iconResolver.resolveDetailed(ref, null, icon);
                 if (resolvedIcon.provisional) snapshot.hasStandIns = true;
                 else iconStore.prime(ref, resolvedIcon.drawable);
-                EntryMetadata metadata = readProfileMetadata(activity, Build.VERSION.SDK_INT);
                 addEntry(snapshot, packageManager, defaultComponentsByPackage,
                     new LauncherAppEntry(ref, label, null, resolvedIcon.iconPackArtwork,
-                        metadata.applicationCategory, metadata.firstInstallTimeEpochMs));
+                        metadata.applicationCategory, metadata.firstInstallTimeEpochMs,
+                        metadata.artworkVersion));
             }
         } catch (SecurityException ignored) {
         } catch (Throwable ignored) {
         }
+    }
+
+    /** {@link LauncherAppEntry#artworkVersion} of an app of this profile: when it was last updated. */
+    public static long artworkVersionOf(@NonNull PackageManager packageManager, @NonNull String packageName) {
+        return readPackageTimes(packageManager, packageName).lastUpdateEpochMs;
     }
 
     private static PackageTimes readPackageTimes(@NonNull PackageManager packageManager,
@@ -1112,28 +1123,33 @@ public final class LauncherAppDataProvider {
     @NonNull
     static EntryMetadata readProfileMetadata(@NonNull LauncherActivityInfo activity, int sdkInt) {
         int category = ApplicationInfo.CATEGORY_UNDEFINED;
-        if (sdkInt >= Build.VERSION_CODES.O) {
-            try {
-                ApplicationInfo applicationInfo =
-                    activity.getApplicationInfo();
-                if (applicationInfo != null) category = gameNormalizedCategory(applicationInfo);
-            } catch (Throwable ignored) {
+        long artworkVersion = 0L;
+        try {
+            ApplicationInfo applicationInfo = activity.getApplicationInfo();
+            if (applicationInfo != null) {
+                if (sdkInt >= Build.VERSION_CODES.O) category = gameNormalizedCategory(applicationInfo);
+                // Another profile's update times are not readable from here; where the app is
+                // installed is, and every update installs it somewhere else.
+                if (applicationInfo.sourceDir != null) artworkVersion = applicationInfo.sourceDir.hashCode();
             }
+        } catch (Throwable ignored) {
         }
         long firstInstallTime = 0L;
         try {
             firstInstallTime = Math.max(0L, activity.getFirstInstallTime());
         } catch (Throwable ignored) {
         }
-        return new EntryMetadata(category, firstInstallTime);
+        return new EntryMetadata(category, firstInstallTime, artworkVersion);
     }
 
     static final class EntryMetadata {
         final int applicationCategory;
         final long firstInstallTimeEpochMs;
-        EntryMetadata(int applicationCategory, long firstInstallTimeEpochMs) {
+        final long artworkVersion;
+        EntryMetadata(int applicationCategory, long firstInstallTimeEpochMs, long artworkVersion) {
             this.applicationCategory = applicationCategory;
             this.firstInstallTimeEpochMs = firstInstallTimeEpochMs;
+            this.artworkVersion = artworkVersion;
         }
     }
 
@@ -1268,7 +1284,6 @@ public final class LauncherAppDataProvider {
         final Map<String, LauncherAppEntry> firstByPackage = new HashMap<>();
         final Map<String, LauncherAppEntry> defaultByPackage = new HashMap<>();
         final Map<Character, List<LauncherAppEntry>> letterBuckets = new HashMap<>();
-        final Map<String, Long> lastUpdateByPackage = new HashMap<>();
         /** An entry was resolved from a stand-in: only a load on the main thread gets one. */
         boolean hasStandIns;
     }
