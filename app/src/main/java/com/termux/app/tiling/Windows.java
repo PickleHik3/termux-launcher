@@ -1363,6 +1363,8 @@ public final class Windows {
                 if (avail <= 0f) return mStart;
                 float[] r = tradeRange(avail);
                 float size = Math.max(r[0], Math.min(r[1], home1 + travel));
+                // At its stop, or not moved: nothing changes, and a size step that would do nothing is not offered.
+                if (Math.abs(size - home1) < 0.01f) return mStart;
                 return withSplit(mStart, mEdge, split.withPush(size / avail, 0f, 0f, false));
             }
             float home2 = avail - home1;

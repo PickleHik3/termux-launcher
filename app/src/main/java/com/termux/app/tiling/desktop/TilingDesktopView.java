@@ -5942,8 +5942,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int airBottom = mBox[3] >= mWindowBottom - PushedEdge.EPS ? mAirBottomPx : 0;
             boolean any = false;
             LayoutParams params = getLayoutParams() instanceof LayoutParams ? (LayoutParams) getLayoutParams() : null;
-            int w = Math.max(params == null ? getWidth() : params.width, Math.round(shownWidth()));
-            int h = Math.max(params == null ? getHeight() : params.height, Math.round(shownHeight()));
+            // Under a gap drag the box is the pane: one made smaller that stays inside its part is not cut.
+            boolean dragged = mDragWidth >= 0f;
+            int w = dragged || params == null ? Math.round(shownWidth()) : Math.max(params.width, getWidth());
+            int h = dragged || params == null ? Math.round(shownHeight()) : Math.max(params.height, getHeight());
             mClip.set(0, 0, Math.max(0, w), Math.max(0, h));
             int cut = PushedEdge.NONE;
             if (boxed && params != null) {

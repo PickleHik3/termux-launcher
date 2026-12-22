@@ -1093,4 +1093,20 @@ public class WindowsTest {
         assertTrue("the gap was pushed out of the window", hidden.handleY() > hidden.clip.bottom);
         assertEquals(0f, hidden.shownLength(), EPS);
     }
+
+    @Test
+    public void aGapPushedUnderTheWindowBesideTakesNoFinger() {
+        // Two windows in view: 2 beside 3 over nothing, 3 split again, and 4 in the window to the right.
+        Windows.Metrics wide = new Windows.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        Windows.State state = Windows.split(open(2), 2, 3, true, wide);
+        state = Windows.newWindow(Windows.split(state, 3, 6, true, wide), 4);
+        Windows.Drag drag = dragOf(state, 2, 3, wide);
+        state = drag.to(drag.maxTravel());
+        Windows.Arranged pushed = Windows.arrange(state, wide);
+        Windows.Edge hidden = Windows.edgeBetween(state, 3, 6, wide);
+        assertTrue("under the window beside", hidden.handleX() > at(pushed, 4).left);
+        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), 400f, 1000f, -50f, 850f,
+            0f, 0f, 1000f, 800f, pushed.edges, 0f, 24f);
+        assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
+    }
 }

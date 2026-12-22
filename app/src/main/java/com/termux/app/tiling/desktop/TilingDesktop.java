@@ -1291,7 +1291,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean over = mStack.fullScreenPane(currentLevel()) != null
                 || maximisedOf(workspace) != TilingStack.NO_PANE;
             if (!over && !pane.isMinimised()) {
-                Windows.Metrics metrics = metrics();
+                Windows.Metrics metrics = metrics(workspace);
                 Windows.State state = windowsOf(workspace, metrics);
                 for (PaneMove.Kind kind : TILE_STEPS) {
                     if (tileMoved(state, paneId, kind, metrics) != state) out.add(PaneMove.of(kind));
@@ -1342,7 +1342,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return reorderPane(paneId, PaneMoves.reorderTarget(workspace, paneId, step));
         }
         if (mView.isResizingGap()) endDragOnChange();
-        Windows.Metrics metrics = metrics();
+        Windows.Metrics metrics = metrics(workspace);
         Windows.State state = windowsOf(workspace, metrics);
         Windows.State next = tileMoved(state, paneId, move.kind, metrics);
         if (next == state) return false;
@@ -1588,6 +1588,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity);
     }
 
+    /** {@link #metrics()} with {@code workspace}'s Fit panes: what every resize of its panes goes by. */
+    @NonNull
+    private Windows.Metrics metrics(@NonNull TilingWorkspace workspace) {
+        return metrics().withFits(workspace.fitPanes());
+    }
+
     /** The least pane a manual split leaves (Proposed): about 20 columns by 6 rows. */
     private static final int MIN_PANE_COLUMNS = 20;
     private static final int MIN_PANE_ROWS = 6;
@@ -1675,7 +1681,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         Windows.State state = mWindows.get(workspace);
         if (state == null) return;
-        Windows.Metrics metrics = metrics().withFits(workspace.fitPanes());
+        Windows.Metrics metrics = metrics(workspace);
         float across = NUDGE * metrics.width / Math.max(1, Windows.windowsShown(metrics.width, mDensity, metrics.gap));
         float down = NUDGE * metrics.height;
         Windows.State next;
@@ -3457,7 +3463,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mGapPlan == null) {
             float along = mGapEdge.horizontal ? dy : dx;
             if (along == 0f) return;
-            Windows.Metrics metrics = metrics().withFits(mGapWorkspace.fitPanes());
+            Windows.Metrics metrics = metrics(mGapWorkspace);
             mGapDrag = Windows.beginDrag(mGapBase, mGapEdge, along > 0f ? 1 : -1, metrics);
             mGapPlan = PushPreview.of(mGapDrag, mGapBase, metrics);
             mView.beginGapPreview(mGapPlan, mGapScaleY);
