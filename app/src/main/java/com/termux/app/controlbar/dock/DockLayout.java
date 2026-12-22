@@ -137,6 +137,14 @@ public final class DockLayout {
     }
 
     /**
+     * Whether Edit Dock shows {@code row} among the Dock's own rows: those of both keyboard states
+     * together, less the typing ones of a layout that stands still ({@link #atRest}).
+     */
+    public boolean standsOnBoard(@NonNull DockRow row) {
+        return row.shows(false) || (row.show() == DockRow.Show.TYPING && !mSteady);
+    }
+
+    /**
      * The rows that show while {@code typing} or with the keyboard down, top to bottom. A new list
      * each call: ask when the state changes, not per frame.
      */

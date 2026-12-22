@@ -69,7 +69,9 @@ final class DockShelfFlow extends ViewGroup {
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             boolean whole = child.getLayoutParams().width == LayoutParams.MATCH_PARENT;
-            child.measure(whole ? MeasureSpec.makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY) : unbounded,
+            // A widget is as wide as it stands on the Dock, or as its name.
+            child.measure(isWidget(child) ? MeasureSpec.makeMeasureSpec(Math.max(0, width), MeasureSpec.AT_MOST)
+                : whole ? MeasureSpec.makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY) : unbounded,
                 MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             mWidths[i] = child.getVisibility() == GONE ? 0 : whole ? -1 : child.getMeasuredWidth();
             mHeights[i] = child.getVisibility() == GONE ? 0 : child.getMeasuredHeight();
@@ -77,7 +79,131 @@ final class DockShelfFlow extends ViewGroup {
         float density = getResources().getDisplayMetrics().density;
         int height = DockShelf.flow(mWidths, mHeights, count, Math.max(0, width),
             Math.round(GAP_ACROSS_DP * density), Math.round(GAP_DOWN_DP * density), mAt);
+        standOnOneLine(count);
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), height + getPaddingTop() + getPaddingBottom());
+    }
+
+    /** The widgets of a row stand on one line, their names under it, however tall each is. */
+    private void standOnOneLine(int count) {
+        for (int from = 0; from < count; ) {
+            int top = mAt[2 * from + 1];
+            int to = from;
+            int tallest = 0;
+            for (; to < count && mAt[2 * to + 1] == top; to++) tallest = Math.max(tallest, mHeights[to]);
+            for (int i = from; i < to; i++) {
+                if (isWidget(getChildAt(i))) mAt[2 * i + 1] = top + tallest - mHeights[i];
+            }
+            from = to;
+        }
+    }
+
+    private static boolean isWidget(@NonNull View child) {
+        return child instanceof WidgetTile;
+    }
+
+    /** Ends a row: what follows starts under it. */
+    @NonNull
+    static View rowEnd(@NonNull Context context) {
+        View end = new View(context);
+        end.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, 0));
+        end.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return end;
+    }
+
+    /**
+     * A widget as the Dock draws it, at the size it will stand there, with its name under it. Its
+     * ground is dark or light, whichever shows the Dock's ink.
+     */
+    @SuppressLint("ViewConstructor")
+    static final class WidgetTile extends LinearLayout {
+        /** The ground's corner, dp: the Dock's own plates'. */
+        private static final int CORNER_DP = 18;
+        @NonNull final WidgetFace face;
+
+        WidgetTile(@NonNull Context context, @NonNull android.graphics.Picture picture, int dockInk,
+                   @NonNull CharSequence name) {
+            super(context);
+            setOrientation(VERTICAL);
+            float density = context.getResources().getDisplayMetrics().density;
+            setMinimumHeight(Math.round(TOUCH_DP * density));
+            face = new WidgetFace(context, picture, dockInk);
+            addView(face, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+            TextView label = new TextView(context);
+            label.setText(name);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
+            // Quieter than what the widget itself says: "Battery" never competes with its 100%.
+            label.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(EditSurfaceLook.ink(context), 0xB3));
+            label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LayoutParams at = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            at.topMargin = Math.round(5 * density);
+            addView(label, at);
+            // A name wider than its widget starts where the widget does, so the widgets keep one edge.
+            boolean longer = label.getPaint().measureText(name.toString()) > picture.getWidth();
+            setGravity(longer ? android.view.Gravity.START : android.view.Gravity.CENTER_HORIZONTAL);
+            setClickable(true);
+            setFocusable(true);
+        }
+    }
+
+    /** The Dock's own drawing of a widget on its ground. */
+    @SuppressLint("ViewConstructor")
+    static final class WidgetFace extends View {
+        @NonNull private final Paint mGround = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @NonNull private final Paint mRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @NonNull private final RectF mRect = new RectF();
+        @NonNull private android.graphics.Picture mPicture;
+        private boolean mPlated;
+
+        WidgetFace(@NonNull Context context, @NonNull android.graphics.Picture picture, int dockInk) {
+            super(context);
+            mPicture = picture;
+            // A step off the sheet, so the widget stands out of it; where the Dock's ink would not read
+            // on that (a dark Dock over a light sheet), the ground the ink was made for.
+            int ink = dockInk | 0xFF000000;
+            int raised = EditSurfaceLook.raisedFill(context) | 0xFF000000;
+            boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(ink) > 0.4;
+            mGround.setColor(androidx.core.graphics.ColorUtils.calculateContrast(ink, raised) >= 4.5 ? raised
+                : lightInk ? 0xFF131419 : 0xFFF3F2F9);
+            mRim.setColor((dockInk & 0x00FFFFFF) | (EditSurfaceLook.HAIRLINE_ALPHA << 24));
+            mRim.setStyle(Paint.Style.STROKE);
+            mRim.setStrokeWidth(Math.max(1f, context.getResources().getDisplayMetrics().density));
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @NonNull
+        android.graphics.Picture picture() {
+            return mPicture;
+        }
+
+        /** {@code plated}: the picture holds a plate of its own, so none stands behind it. */
+        void show(@NonNull android.graphics.Picture picture, boolean plated) {
+            mPlated = plated;
+            boolean resized = picture.getWidth() != mPicture.getWidth() || picture.getHeight() != mPicture.getHeight();
+            mPicture = picture;
+            if (resized) requestLayout();
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            setMeasuredDimension(resolveSize(mPicture.getWidth(), widthSpec), mPicture.getHeight());
+        }
+
+        @Override
+        protected void onDraw(@NonNull Canvas canvas) {
+            float half = mRim.getStrokeWidth() / 2f;
+            float corner = Math.min(WidgetTile.CORNER_DP * getResources().getDisplayMetrics().density, getHeight() / 2f);
+            mRect.set(half, half, getWidth() - half, getHeight() - half);
+            if (!mPlated) {
+                canvas.drawRoundRect(mRect, corner, corner, mGround);
+                canvas.drawRoundRect(mRect, corner, corner, mRim);
+            }
+            int saved = canvas.save();
+            canvas.translate((getWidth() - mPicture.getWidth()) / 2f, 0f);
+            canvas.drawPicture(mPicture);
+            canvas.restoreToCount(saved);
+        }
     }
 
     @Override

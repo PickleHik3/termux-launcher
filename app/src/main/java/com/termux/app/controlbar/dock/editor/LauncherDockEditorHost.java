@@ -1,8 +1,6 @@
 package com.termux.app.controlbar.dock.editor;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
@@ -90,12 +88,6 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull @Override public DockLayoutKind frontKind() { return mFrontKind.get(); }
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
     @Override public int dockInk() { return mDockInk.getAsInt(); }
-
-    @Override
-    public void copyText(@NonNull String text) {
-        ClipboardManager clipboard = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
-    }
 
     @Override
     public void readExtraKeys(@NonNull Consumer<DockExtraKeysSource.Pages> answer) {

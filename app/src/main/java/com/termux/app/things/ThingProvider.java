@@ -111,6 +111,15 @@ public interface ThingProvider {
         return false;
     }
 
+    /**
+     * Whether {@code thing} is carried as soon as the finger travels, selected or not, and nothing
+     * is selected for it (Edit Dock): a press alone lifts nothing, however long, and travel is never
+     * the provider's swipe.
+     */
+    default boolean carriesOnTravel(@NonNull Thing thing) {
+        return false;
+    }
+
     /** The hold fired on {@code thing} with the finger still down: tick it. */
     default void held(@NonNull Thing thing) {
     }

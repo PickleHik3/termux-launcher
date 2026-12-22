@@ -8,11 +8,12 @@ apps and pages. It opens on what fits the selection; a replace keeps the place, 
 it replaces. A tap places an item and a hold carries it to the place under the finger.
 _Avoid_: widget picker (a view it uses), Add widget, picker
 
-**Board** (edit mode, decided 2026-12-07):
-The live **Dock** on the **Layout tab**, at its real size: one smooth surface with a dot in each free
-cell and row numbers at its left edge (a tap selects the row). Items are tapped to select, held then
-dragged to carry, sized by the corner handle; a tap on a free cell aims the **table** at it.
-_Avoid_: grid, dashed rows
+**Board** (edit mode, decided 2026-12-07, redrawn 2026-12-22):
+The **Dock** as **Edit Dock** shows it, at the bottom of the page, with its top bar just over it.
+Each item stands on a quiet plate. A drag picks an item up at once and shows a New row slot over the
+Dock; a tap picks it for its **card**, and bars at its sides and top edge size it. Rows of both
+keyboard states stand together, those shown only while typing with a small keyboard at their side.
+_Avoid_: grid, dashed rows, grip, corner bracket
 
 **Card** (edit mode, ADR 0052):
 What rises low on the screen when a **thing** is selected, holding everything about it. In code a
@@ -24,6 +25,17 @@ The one list of the buttons the **table** offers (`DockCatalogue`): each states 
 its section and the value it carries, once. The table, its search, a placed button's face and its
 form read it. A button the catalogue does not list is not offered; one already stored still runs.
 _Avoid_: picker list, action list, quick add
+
+**Edit Dock** (edit mode, 2026-12-22; the Dock card's Layout tab until then):
+The one page where the Dock is laid out, opened by the Edit Dock row of the **Dock**'s card, Settings ›
+Dock layout, the "extra keys moved" card, `extrakeys.edit` and a tap on a Dock item. The bar holds
+Back, Home | Terminal | Display, Undo and Done. The **board** stands at the bottom, and the sheet
+over it holds the **table** or, while something is picked, that thing's card alone: an item's (its
+options, Group with, Divider, its row), a group's (its items, Ungroup) or a row's (when it shows, its
+pages). Back goes to the card it was opened from, then to the table; Close, or a second tap on what is
+picked, goes to the table at once. The whole sheet is the bin while an item is carried. On Display,
+"Same as Terminal" shares Terminal's layout, and the table goes while it is on.
+_Avoid_: Layout tab, Arrange (both retired), Dock editor (retired), inventory screen
 
 **Edit journal** (ADR 0052):
 The one list of steps behind edit mode's Undo and Revert, bounded at 50. Each step names the domain
@@ -66,12 +78,9 @@ switch (the theme and Colours from wallpaper are on the Global card's Colour tab
 and the Depth effects layers, show in the launcher at once and are kept only on Done (a tried video
 plays from a staging copy until then); Back leaves and puts the old wallpaper back. Every other
 change stays as soon as it is made.
-The Dock card (the **control bar**, ADR 0038) holds Opacity, Blur, Cells across, Row height, Form
-(Docked or Floating), the pages, the link and keyboard glyphs and Copy as terl.conf. A Dock row's
-card holds when it shows and On every page; a drag on its left handle reorders it. A Dock button's
-card holds Tap, Swipe up, Label and Hold, with a replace glyph and a bin; several held things get
-Group in pill and Ungroup. A widget's card holds its own options, with replace and bin glyphs. The
-status bar has no card of its own: its parts are **status items** on the Dock's Layout tab. Dropping a
+The Dock card (the **control bar**, ADR 0038) holds the Edit Dock row, Opacity and Blur; what stands
+on the Dock is **Edit Dock**'s. A widget's card holds its own options, with replace and bin glyphs. The
+status bar has no card of its own: its parts are **status items**, placed on Edit Dock. Dropping a
 widget or button where it cannot go shows the reason at the drop point.
 In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic by default
 with a Custom setting for a phone that reports its cutout wrongly.
@@ -84,19 +93,6 @@ own values, after asking first if any surface holds one. Every edit surface take
 helper (glass from the sheets' kind for the bar, cards and sheets, the **Physical surface** for
 chips and pills), so it follows the theme and the scheme chrome.
 _Avoid_: customise mode, widget editing (it is edit mode on a widget)
-
-**Layout tab** (edit mode, decided 2026-12-08, spec `dock-editor-polish-2026-12-08.md`):
-The second tab of the **Dock**'s card (Appearance | Layout), and the one place the Dock is laid out:
-the **board** takes the **miniature**'s place with the **strip** still under it, a head on the dark
-ground over it switches Home | Terminal (and links Terminal's layout to Linux apps'), and the sheet
-holds the folded Grid row (Cells, Rows, Row height) and the **table**, or, while an item is picked,
-that item's card alone (decided 2026-12-16): its rows grouped (Size; the Apps item's Apps and Look), with
-Replace, Remove and Close in its head. Close or Back lets the item go and the table stands again.
-Every door into Dock editing opens it: Settings › Dock layout, the "extra keys moved" card,
-`extrakeys.edit`, and a tap on a Dock item. Back lets go of
-a selected item; with nothing selected it leaves edit mode. While an item is carried a bin stands in
-the bar's place.
-_Avoid_: Arrange (retired 2026-12-08: the pose and its word), Dock editor (retired), inventory screen
 
 **Miniature** (edit mode, decided 2026-12-07):
 The whole live desktop drawn small at the top of **edit mode**, under the bar, with rounded corners:
@@ -130,25 +126,23 @@ The one-piece Dock item that held the place chip, the marks and the readings. Re
 **Strip** (edit mode, decided 2026-12-07):
 The one row under the **miniature** naming the seven things edit mode changes: Global, Wallpaper,
 Home, Workspace, Dock, Status, Keyboard. A tap selects that thing; it scrolls sideways where it does
-not fit. It stays on the Dock's **Layout tab**.
+not fit. **Edit Dock** has no strip.
 _Avoid_: tabs (a card's own tab row), chips bar
 
 **Sub-page** (edit mode, decided 2026-12-08):
-Replace, Tap or Swipe up for the selected Dock item: the **table** in the same sheet under the
-editor's back arrow. A tile fills the item's place or slot and the sub-page closes; the arrow or
-Back closes it and changes nothing.
+Tap or Swipe up of the picked Dock button: the **table** in the same sheet under the editor's back
+arrow. A tile fills the slot and the sub-page closes; the arrow or Back closes it and changes nothing.
 _Avoid_: picking sheet, action sheet, replace mode (the Add sheet's, which widgets keep)
 
 **Table** (edit mode, decided 2026-12-08; the shelf of 2026-12-07):
-The sheet of the **Layout tab** while nothing on the **board** is selected: everything the Dock can
-hold, as tiles in four fixed columns under a search bar. Its sections are Status and widgets (the
-blocks), Launcher, Windows and panes, Terminal, Extra keys and Macros, one chip each; one section's
-tiles show at a time and the chosen one is kept (decided 2026-12-16; folding headings retired). A
-search spans every section, a heading over each one's matches. Launcher's first tile is **App…**:
-any app of the drawer's index (Android, Linux or the launcher's own) as one button. A tap places a tile at the aimed cell or the first free place, where it flashes
-once and is not selected; a hold then drag carries it onto the board. The one place Dock items are
-added: the **Add sheet** has no Dock section. Its buttons come from the **catalogue**.
-_Avoid_: shelf, palette, add menu, quick add
+The sheet of **Edit Dock** while nothing on the **board** is picked: everything the Dock can hold
+under a search bar, one section at a time by its chip: Suggested, Widgets, Launcher, Windows, Terminal,
+Keys and Macros. A widget stands there as it looks on the Dock, live, with its name; a button or key is
+a tile. A search spans every section. Launcher's first tile is **App…**: any app of the drawer's index
+(Android, Linux or the launcher's own) as one button. A tap places a tile at the first free place,
+where it flashes once and is not picked; a hold then drag carries it onto the board. Reset this Dock
+ends the list. The one place Dock items are added: the **Add sheet** has no Dock section. Its buttons
+come from the **catalogue**.
 
 **Thing** (edit mode, ADR 0052):
 Anything on the screen that edit mode can select: the wallpaper, a widget, the

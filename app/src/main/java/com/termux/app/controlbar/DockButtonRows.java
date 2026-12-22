@@ -87,7 +87,7 @@ public final class DockButtonRows {
         boolean board = drawn == null;
         mStaged = true;
         mBoard = board;
-        mPagesDown = DockPages.pageCount(layout, typing);
+        mPagesDown = board ? DockPages.boardPageCount(layout) : DockPages.pageCount(layout, typing);
         mPagesTyping = mPagesDown;
         mCaseDown = DockPlacement.Case.CHANGED;
         mCaseTyping = DockPlacement.Case.CHANGED;
@@ -101,7 +101,7 @@ public final class DockButtonRows {
             DockRow row = rows.get(i);
             boolean onBoard = board && row.isTop();
             // Off the board a row stands only if the Dock draws something in it (drawn has the same rows).
-            if (!onBoard && (!row.shows(typing) || (!board && (i >= drawn.rows().size()
+            if (!onBoard && ((board ? !layout.standsOnBoard(row) : !row.shows(typing)) || (!board && (i >= drawn.rows().size()
                 || !DockPlacement.hasItems(drawn.rows().get(i)))))) continue;
             float dp = DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.

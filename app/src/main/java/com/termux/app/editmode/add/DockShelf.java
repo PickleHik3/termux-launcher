@@ -27,6 +27,9 @@ public final class DockShelf {
 
     private DockShelf() {}
 
+    /** The section of what fits the Dock edited best, before any other; its tiles are other sections' own. */
+    public static final String SUGGESTED = "SUGGESTED";
+
     /** A section's heading: its name in the table's words. */
     @NonNull
     static String groupName(@NonNull Context context, String group) {
@@ -47,6 +50,7 @@ public final class DockShelf {
     static String chipName(@NonNull Context context, String group) {
         if (group == null) return "";
         switch (group) {
+            case SUGGESTED: return context.getString(R.string.dock_chip_suggested);
             case "ITEMS": return context.getString(R.string.dock_chip_items);
             case "MULTIPLEXER": return context.getString(R.string.dock_chip_multiplexer);
             case "LAUNCHER": return context.getString(R.string.dock_table_launcher);
@@ -63,10 +67,33 @@ public final class DockShelf {
      */
     @NonNull
     public static List<String> sections(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable) {
+        return sections(items, placeable, java.util.Collections.<String>emptyList());
+    }
+
+    /** As above, {@link #SUGGESTED} first while one of the entries keyed {@code suggested} is offered. */
+    @NonNull
+    public static List<String> sections(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable,
+                                        @NonNull List<String> suggested) {
         List<String> out = new ArrayList<>();
+        if (!suggested(items, placeable, suggested).isEmpty()) out.add(SUGGESTED);
         for (AddItem item : items) {
             if (item.group == null || out.contains(item.group) || !placeable.test(item)) continue;
             out.add(item.group);
+        }
+        return out;
+    }
+
+    /** The entries of {@code items} keyed {@code suggested}, in that order, that {@code placeable} lets through. */
+    @NonNull
+    static List<AddItem> suggested(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable,
+                                   @NonNull List<String> suggested) {
+        List<AddItem> out = new ArrayList<>(suggested.size());
+        for (String key : suggested) {
+            for (AddItem item : items) {
+                if (!item.key.equals(key)) continue;
+                if (placeable.test(item)) out.add(item);
+                break;
+            }
         }
         return out;
     }
@@ -103,6 +130,14 @@ public final class DockShelf {
             }
             out.add(DockTable.cellOf(item));
         }
+        return out;
+    }
+
+    /** The cells of {@code items} in their order, no headings: what is suggested. */
+    @NonNull
+    static List<DockTable.Cell> cells(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable) {
+        List<DockTable.Cell> out = new ArrayList<>(items.size());
+        for (AddItem item : items) if (placeable.test(item)) out.add(DockTable.cellOf(item));
         return out;
     }
 

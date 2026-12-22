@@ -50,6 +50,18 @@ public class DockShelfTest {
             DockShelf.sections(TABLE, item -> !item.key.equals("key:esc")));
     }
 
+    /** Suggested comes first, in its own order, and goes when nothing suggested is left to offer. */
+    @Test
+    public void suggestedIsTheFirstChipWhileItHasAnEntry() {
+        List<String> suggested = Arrays.asList("key:esc", "block:apps");
+        assertEquals(Arrays.asList(DockShelf.SUGGESTED, "ITEMS", "MULTIPLEXER", "EXTRA_KEYS"),
+            DockShelf.sections(TABLE, item -> true, suggested));
+        assertEquals(Arrays.asList("key:esc", "block:apps"),
+            lines(DockShelf.cells(DockShelf.suggested(TABLE, item -> true, suggested), item -> true)));
+        assertEquals(Arrays.asList("ITEMS", "MULTIPLEXER"),
+            DockShelf.sections(TABLE, item -> !item.key.equals("key:esc"), Arrays.asList("key:esc")));
+    }
+
     @Test
     public void theChosenSectionIsTheKeptOneOrElseTheFirst() {
         List<String> sections = Arrays.asList("ITEMS", "LAUNCHER", "MULTIPLEXER");

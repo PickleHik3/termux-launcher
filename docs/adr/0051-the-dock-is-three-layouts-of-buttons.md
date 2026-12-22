@@ -132,3 +132,14 @@ terminal and others only on Home), and each answer was wrong for someone.
   On the live Dock a held button (its hint up) slid along the Dock lifts the same way; up is still the
   hint card's, or Search's letters. Each such move offers Undo. With Button hints off a hold is the
   key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.
+- **Edit Dock is one page (2026-12-22).** The Dock stands at the bottom of the page, where it is in
+  use, and the sheet over it lists what can be added, a widget drawn as it looks on the Dock. A drag
+  picks an item up at once: the page has nothing to swipe, so the hold guarded against nothing.
+  Rows come and go with what stands in them: let go over the Dock, an item gets a row, and a row left
+  empty goes in the same step. Every thing picked has one card. A group is made from an item's card
+  with the item beside it, so no new group spans two rows; those that exist stay. Height is pulled
+  at an item's top edge, since the Dock grows upwards: the Dock adds the line, and takes it back when
+  the item shrinks out of it. Same as Terminal turns on at once, with Undo in place of a question. Gone: the Group and
+  Divider tools, Replace, the Width and Height steppers (the edges size; a screen reader has Wider,
+  Narrower, Taller and Shorter), the row grip, Revert, Help, aiming the table at a free cell, and Copy
+  as terl.conf on this page.

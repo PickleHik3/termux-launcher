@@ -110,6 +110,37 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
 
+    /** What stands in the path's place while one page has a choice of its own there ({@link #setCentre}). */
+    @Nullable private View mCentre;
+
+    /**
+     * Puts {@code centre} (Edit Dock's Home, Terminal, Display) in the path's place, between Back and
+     * Undo; Revert goes with the path, Undo alone takes steps back there. Null brings both back.
+     */
+    public void setCentre(@Nullable View centre) {
+        if (centre == mCentre || mPath == null) return;
+        if (mCentre != null) mCentre.setVisibility(GONE);
+        mCentre = centre;
+        if (centre != null) {
+            if (centre.getParent() != mStrip) {
+                mStrip.addView(centre, mStrip.indexOfChild(mPath) + 1, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            centre.setVisibility(VISIBLE);
+        }
+        mPath.setVisibility(centre == null ? VISIBLE : GONE);
+        mRevert.setVisibility(centre == null ? VISIBLE : GONE);
+        mStrip.bindFlexible(centre == null ? mPath : centre);
+        mStrip.requestLayout();
+    }
+
+    /** What stands in the path's place, for a test; null for the path. */
+    @VisibleForTesting
+    @Nullable
+    View centre() {
+        return mCentre;
+    }
+
     /** Shows or hides the Add chip (edit mode's bar has none); compares first. */
     public void setAddShown(boolean shown) {
         int wanted = shown ? VISIBLE : GONE;
@@ -397,29 +428,6 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setContentDescription(
             context.getString(R.string.widget_edit_grid_chip_label, columns, rows));
     }
-
-    /**
-     * Shows edit mode's Help beside Undo while the Dock's board stands (its gestures want
-     * explaining); elsewhere edit mode's bar has none. Sets only on a change.
-     */
-    public void showHelp(boolean shown, boolean open) {
-        int visibility = shown ? VISIBLE : GONE;
-        if (mHelp.getVisibility() != visibility) mHelp.setVisibility(visibility);
-        // Lit while its card is open: the same button closes it.
-        if (open != mHelpOpen) {
-            mHelpOpen = open;
-            if (open) mHelp.fill();
-            else mHelp.dim(true);
-            mHelp.setSelected(open);
-        }
-    }
-
-    /** Whether Help shows its card open (lit). */
-    boolean helpOpen() {
-        return mHelpOpen;
-    }
-
-    private boolean mHelpOpen;
 
     /**
      * Words the bar's own users other than widget editing put on it (the Dock editor: "Button" on

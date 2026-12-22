@@ -13,18 +13,6 @@ import androidx.annotation.Nullable;
 public interface DockBoard {
 
     int TOOL_NONE = 0;
-    /** A drag across the board's cells makes a group; the tool ends with the drag. */
-    int TOOL_GROUP = 1;
-    /** A tap on a line between two cells puts a divider there or takes it away; it stays on. */
-    int TOOL_DIVIDER = 2;
-
-    /** The tool that is on: {@link #TOOL_NONE}, {@link #TOOL_GROUP} or {@link #TOOL_DIVIDER}. */
-    default int tool() {
-        return TOOL_NONE;
-    }
-
-    default void setTool(int tool) { }
-
     /** The bin that stands in the bar's place while an item is carried. */
     interface Bin {
         /** An item is picked up ({@code carrying}) or let go. */
@@ -86,13 +74,9 @@ public interface DockBoard {
     default void tapLink() {
     }
 
-    /** The head's Reset: asks, then puts the layout in front back to how the Dock came. */
-    default void askReset() {
-    }
-
     /**
-     * Fills {@code holder} with the rows that end the Layout tab (the extra keys card while it is
-     * offered, then Copy as terl.conf). Called on every refresh: it builds
+     * Fills {@code holder} with what ends Edit Dock's sheet (the extra keys card while it is
+     * offered). Called on every refresh: it builds
      * again only when what it shows changed.
      */
     default void layoutFooter(@NonNull android.view.ViewGroup holder) {
@@ -127,15 +111,6 @@ public interface DockBoard {
     void showTyping(boolean typing);
 
 
-    /** The bar's Help: opens the card on how the board works, or closes it when it is open. */
-    default void toggleHelp() {
-    }
-
-    /** Whether the help card is open: the bar's Help is lit, and a tap on it closes the card. */
-    default boolean helpShown() {
-        return false;
-    }
-
     /** The board's free room now, in units: the table refreshes when it changes. */
     int freeRoom();
 
@@ -149,13 +124,10 @@ public interface DockBoard {
         return 0;
     }
 
-    /** Whether the Dock's grip can add ({@code by} 1) or take away ({@code by} -1) a row. */
-    default boolean canStepRows(int by) {
-        return false;
+    /** Moves when the widgets on the shelf would be drawn differently: an icon or a first value arrived. */
+    default int picturesKey() {
+        return 0;
     }
-
-    /** One step of the Dock's grip: an empty row at the bottom, or the empty bottom row goes. */
-    default void stepRows(int by) { }
 
     /** Back's step when the Dock holds it (its picking sheet, a form or a question); false when not. */
     default boolean dockBack() {
@@ -174,16 +146,15 @@ public interface DockBoard {
     }
 
     /**
-     * Whether the picked item's card stands open: the sheet then shows the card alone, in place of
+     * Whether the card of what is picked stands open: the sheet then shows the card alone, in place of
      * the table.
      */
     default boolean itemFormOpen() {
         return false;
     }
 
-    /** Opens the selected item's card (a second tap on it); false when no single item is selected. */
-    default boolean openItemForm() {
-        return false;
+    /** Lets go of what is picked: a second tap on it. */
+    default void unpick() {
     }
 
     /** What edit mode runs when the form comes up or goes away in Arrange; null takes it away. */

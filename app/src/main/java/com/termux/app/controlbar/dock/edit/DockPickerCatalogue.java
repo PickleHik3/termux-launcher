@@ -23,6 +23,58 @@ import java.util.List;
  */
 public final class DockPickerCatalogue {
 
+    /**
+     * The widgets in the order the sheet shows them: the tall ones first and together, so a row holds
+     * widgets of one height.
+     * Text size is not among them: the Switch text size button does it. A placed one stays.
+     */
+    static final List<DockBlock> WIDGETS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+        DockBlock.PINNED_APPS, DockBlock.FREQUENT_APPS, DockBlock.MEDIA, DockBlock.CLOCK, DockBlock.BATTERY,
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.NOTIFICATIONS, DockBlock.PLACE,
+        DockBlock.MARKS, DockBlock.GPU, DockBlock.AZ));
+
+    /** What the sheet offers first on Home's Dock, and on a Workspace's: an entry's {@link Entry#id} each. */
+    private static final List<String> SUGGESTED_HOME = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+        "block:frequent", "block:media", "block:clock", "block:battery", "block:notifications", "action:app.launch",
+        "action:drawer", "action:search", "action:wall.assistant", "action:wall.terminal", "action:wall.display",
+        "action:app.open_settings", "action:overview.toggle"));
+    private static final List<String> SUGGESTED_WORKSPACE = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+        "block:frequent", "block:clock", "block:battery", "key:esc", "key:tab", "mod:ctrl", "action:clipboard.paste",
+        "action:pane.split", "action:clipboard.copy_selected", "action:voice.dictate", "action:pane.fullscreen",
+        "action:terminal.search_scrollback", "key:left", "key:right"));
+
+    /** The entries the sheet offers first for the layout of {@code kind}: those {@code editing} does not hold yet. */
+    @NonNull
+    public static List<String> suggested(@Nullable DockLayout editing, @NonNull DockLayoutKind kind) {
+        List<String> out = new ArrayList<>(kind == DockLayoutKind.HOME ? SUGGESTED_HOME : SUGGESTED_WORKSPACE);
+        if (editing == null) return out;
+        for (DockRow row : editing.rows()) {
+            for (List<DockItem> page : row.pages()) {
+                for (DockItem item : page) {
+                    if (item.isBlock()) {
+                        out.remove("block:" + item.block().id());
+                        continue;
+                    }
+                    DockAct tap = item.button().tap();
+                    switch (tap.kind()) {
+                        case ACTION:
+                            out.remove("action:" + ToolAliases.canonical(tap.value()));
+                            break;
+                        case KEY:
+                            out.remove("key:" + tap.value());
+                            break;
+                        case MODIFIER:
+                            out.remove("mod:" + tap.value());
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** The sheet's groups, in the order they are shown. */
     public enum Group {
         KEYS, MODIFIERS, ACTIONS, BLOCKS, CUSTOM
@@ -86,9 +138,7 @@ public final class DockPickerCatalogue {
     @NonNull
     public static List<Entry> table(@Nullable DockLayout editing, @NonNull DockLayoutKind kind) {
         List<Entry> out = new ArrayList<>();
-        for (DockBlock block : DockBlock.values()) {
-            // Text size is the Switch text size button's: one entry does it. A placed one stays.
-            if (block == DockBlock.TEXT_SIZE) continue;
+        for (DockBlock block : WIDGETS) {
             if (addable(null, kind, block)) {
                 out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
             }

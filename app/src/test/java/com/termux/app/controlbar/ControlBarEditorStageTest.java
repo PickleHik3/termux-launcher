@@ -161,6 +161,45 @@ public class ControlBarEditorStageTest {
         }
     }
 
+    /**
+     * The editor's sheet asks for a widget the Dock does not hold: it is drawn at the width it will
+     * stand at, and the Dock itself is as it was, with nobody told of a change.
+     */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void aWidgetIsDrawnForTheSheetWithoutMovingTheDock() {
+        front(Place.home(0), shipped);
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        String before = spots();
+        int[] told = {0};
+        stage.setListener(() -> told[0]++);
+        for (DockBlock block : new DockBlock[] {DockBlock.CLOCK, DockBlock.CPU, DockBlock.MEDIA, DockBlock.PINNED_APPS}) {
+            android.graphics.Picture picture = stage.picture(block, block.addWidth());
+            assertNotNull(block.toString(), picture);
+            float share = block.addWidth() / (float) DockLayout.UNITS;
+            assertEquals(block + " width", view.getWidth() * share, picture.getWidth(), view.getWidth() * 0.06f);
+            assertTrue(block + " height", picture.getHeight() > 20);
+        }
+        ShadowLooper.idleMainLooper();
+        assertEquals("the Dock stands as it did", before, spots());
+        assertEquals("and nobody is told it moved", 0, told[0]);
+        stage.setListener(null);
+        stage.clear();
+        stage.setBoard(false);
+        assertNull("off the stage there is nothing to draw for", stage.picture(DockBlock.CLOCK, DockLayout.STANDARD_WIDTH));
+    }
+
+    @NonNull
+    private String spots() {
+        StringBuilder out = new StringBuilder();
+        for (DockEditorStage.Row row : stage.geometry().rows) {
+            for (DockEditorStage.Item item : row.items) out.append(item.bounds).append(' ');
+        }
+        return out.toString();
+    }
+
     /** The bar's outline as a path: the card the glass is cut to. */
     @NonNull
     private android.graphics.Path outlinePath() {

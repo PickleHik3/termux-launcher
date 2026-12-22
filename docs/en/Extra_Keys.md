@@ -12,5 +12,5 @@ any other item, and everything the old extra-keys editor did is in edit mode. Se
 - [Three layouts](Dock.md#three-layouts): different keys for Home, terminals and Linux apps (Display).
 
 Extra keys written in `~/.termux/termux.properties` (`extra-keys = …`) are no longer read by the
-Dock. The Dock's Layout tab offers **Add them to the Dock** once, which turns them into a row of the
+Dock. Edit Dock offers **Add them to the Dock** once, which turns them into a row of the
 Terminal layout.

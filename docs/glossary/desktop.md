@@ -24,7 +24,7 @@ _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
 **A–Z index**:
 An item of the **Dock** like any other, placed in any row among its neighbours and given a width in
-cells (three at the least), added from the Layout tab's table, moved, carried and resized like a
+cells (three at the least), added from **Edit Dock**'s table, moved, carried and resized like a
 button. The Dock draws the letters in the item's own cells and owns its touch; a row holding only
 the item is a thin band that does not count toward the Dock's row limit. With too few cells for all
 the letters the item **folds** them: every few letters stand with a dot between, and the letters

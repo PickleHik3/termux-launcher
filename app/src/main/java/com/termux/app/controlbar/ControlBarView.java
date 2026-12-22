@@ -1004,10 +1004,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
             icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         mDeckDrawer = new DeckDrawer(mKit);
-        mFrequent = new FrequentDeck(context, mKit, this::invalidate);
+        mFrequent = new FrequentDeck(context, mKit, () -> {
+            invalidate();
+            picturesMoved();
+        });
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
             invalidate();
+            picturesMoved();
         });
         // App buttons' icons load their misses on the pinned apps' art thread.
         final DeckArtFeed artFeed = mArtFeed;
@@ -1481,6 +1485,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mGlyphs = glyphs;
         mReadingDrawer.prepareSky(glyphs);
         invalidate();
+        if (mStaged) {
+            int known = (glyphs.cpu() >= 0 ? 1 : 0) | (glyphs.ram() >= 0 ? 2 : 0) | (glyphs.battery() >= 0 ? 4 : 0)
+                | (glyphs.gpu() >= 0 ? 8 : 0) | (glyphs.media() ? 16 : 0) | (glyphs.sky() != null ? 32 : 0);
+            if (known != mKnownGlyphs) picturesMoved();
+            mKnownGlyphs = known;
+        }
     }
 
     /** Apps a deck page holds (#501): 0 is as many as fit; never past what fits. Places again when it moved. */
@@ -1753,6 +1763,86 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             picture.endRecording();
         }
         return picture;
+    }
+
+    /** Which readings had a value when the editor's sheet was last told to draw its pictures again. */
+    private int mKnownGlyphs;
+    /** Icons and first values arrive in bursts: the sheet is told once, after them. */
+    private static final long PICTURES_SETTLE_MS = 120L;
+    @NonNull private final Runnable mTellPictures = this::tellPictures;
+    /** The Clock's picture holds the minute it was drawn in: the next one asks for it again. */
+    @NonNull private final Runnable mPictureMinute = this::tellPictures;
+    private static final long MINUTE_MS = 60_000L;
+
+    private void tellPictures() {
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (mStaged && listener != null) listener.onPicturesChanged();
+    }
+
+    /** What {@link #blockPicture} draws changed: an icon or a first value arrived. */
+    private void picturesMoved() {
+        if (!mStaged || mStageListener == null) return;
+        mMainHandler.removeCallbacks(mTellPictures);
+        mMainHandler.postDelayed(mTellPictures, PICTURES_SETTLE_MS);
+    }
+
+    /** Whether {@code block} draws a plate of its own now: a deck of apps does while it holds any. */
+    boolean platesItself(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        if (block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) return !mPinned.isEmpty();
+        return block == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS && !mFrequent.empty();
+    }
+
+    /**
+     * {@code block} drawn by this Dock as it would stand {@code width} units wide in a row of its own:
+     * the cells are placed for that one row, recorded, and placed again for the rows that stand, in
+     * one go, so nothing of it is seen. Only while staged; null where it cannot be drawn.
+     */
+    @Nullable
+    android.graphics.Picture blockPicture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+        if (!mStaged || getWidth() <= 0 || mKit.form.isRail() || mTopSpot != null) return null;
+        if (block == com.termux.app.controlbar.dock.DockBlock.CLOCK) {
+            mMainHandler.removeCallbacks(mPictureMinute);
+            mMainHandler.postDelayed(mPictureMinute, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS);
+        }
+        int units = Math.max(block.leastWidth(), Math.min(com.termux.app.controlbar.dock.DockLayout.UNITS, width));
+        com.termux.app.controlbar.dock.DockItem item =
+            com.termux.app.controlbar.dock.DockItem.block(block, 0, units);
+        DockButtonRows rows = mButtonRows;
+        int page = mDockPage;
+        int pages = mDockPages;
+        int appPage = mAppPage;
+        float pagePos = mPagePos;
+        Runnable azPlaced = mAzPlaced;
+        Runnable placed = mPlacedListener;
+        mAzPlaced = null;
+        mPlacedListener = null;
+        // A deck that stands keeps its icons at the size it stands at; DeckDrawer scales them for the picture.
+        mArtFeed.holdDensity(mDeckShown);
+        mFrequent.holdArt(mFrequent.onDeck());
+        try {
+            mButtonRows = DockButtonRows.staged(com.termux.app.controlbar.dock.DockLayout.of(
+                Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
+                    com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, Collections.singletonList(item)))), false);
+            mDockPage = 0;
+            mDockPages = 1;
+            placeCells();
+            if (mStageRowRects.isEmpty()) return null;
+            RectF band = mStageRowRects.get(0);
+            com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid(band.left,
+                band.right, dp(DockButtonRows.CELL_GAP_DP), com.termux.app.controlbar.dock.DockLayout.UNITS).span(item);
+            return itemPicture(new RectF(span.from, band.top, span.to, band.bottom));
+        } finally {
+            mButtonRows = rows;
+            mDockPage = page;
+            mDockPages = pages;
+            mAppPage = appPage;
+            mPagePos = pagePos;
+            mAzPlaced = azPlaced;
+            mPlacedListener = placed;
+            mArtFeed.holdDensity(false);
+            mFrequent.holdArt(false);
+            placeCells();
+        }
     }
 
     private void carryItem(@NonNull MotionEvent event) {
@@ -5724,6 +5814,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawEmptyNote(canvas, mEmptyDeckGlyph, mDeck);
     }
 
+    @Nullable private Drawable mEmptyMarksGlyph;
+
     /** The Frequent apps' glyph in its place, as {@link #drawEmptyDeckNote}: no app was opened yet. */
     private void drawEmptyFrequentNote(@NonNull Canvas canvas) {
         if (mEmptyFrequentGlyph == null) {
@@ -5733,8 +5825,22 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawEmptyNote(canvas, mEmptyFrequentGlyph, mFrequent.geometry);
     }
 
+    /** The open windows' glyph in its place on Edit Dock, while no window or page has a mark to show. */
+    private void drawEmptyMarksNote(@NonNull Canvas canvas) {
+        if (mEmptyMarksGlyph == null) {
+            mEmptyMarksGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
+                com.termux.app.controlbar.dock.DockBlock.MARKS.glyphRes());
+        }
+        mEmptyDeckCell.set(mStripStart, mStripBandFrom, mStripStart + mStripRoom, mStripBandTo);
+        drawEmptyNote(canvas, mEmptyMarksGlyph);
+    }
+
     private void drawEmptyNote(@NonNull Canvas canvas, @Nullable Drawable glyph, @NonNull AppDeckLayout.Geometry deck) {
         mEmptyDeckCell.set(deck.plateLeft, deck.deckTop, deck.deckRight, deck.deckBottom);
+        drawEmptyNote(canvas, glyph);
+    }
+
+    private void drawEmptyNote(@NonNull Canvas canvas, @Nullable Drawable glyph) {
         mTools.drawIcon(canvas, glyph, mEmptyDeckCell, dp(ToolDrawer.TOOL_ICON_DP),
             androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, ReadingDrawer.READING_TRACK_ALPHA));
     }
@@ -5945,6 +6051,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         else if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
         else mCapsule.draw(canvas, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (mStaged && !mStripRail && mStrip.count() == 0 && mStripRoom > 0f && mStripBandTo > mStripBandFrom) {
+            drawEmptyMarksNote(canvas);
+        }
         if (rows.home) {
             mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
                 mPillChrome, mPillLitInk);

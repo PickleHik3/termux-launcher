@@ -462,24 +462,19 @@ public class MiniatureShellTest {
     }
 
     /**
-     * The Layout tab has its own head over the board (the Home | Terminal switch, no keyboard
-     * preview): the preview column goes; on the Appearance tab the column returns.
+     * Edit Dock has no keyboard preview and none of the other surfaces: the preview column goes, and
+     * comes back with the Dock's own card.
      */
-    @Test public void theLayoutTabTradesThePreviewColumnForItsHead() {
+    @Test public void editDockHasNoPreviewColumn() {
         openAndLayOut();
         assertNotNull(controller.previewKeyboardButton());
         controller.leave();
         arrange();
-        assertFalse("no preview column on the Layout tab", controller.previewColumn().isShown());
-        View head = controller.layoutHead();
-        assertNotNull(head);
-        assertTrue("the head shows", head.isShown());
-        assertTrue("the strip of cards stays", controller.thingStrip().isShown());
+        assertFalse("no preview column on Edit Dock", controller.previewColumn().isShown());
         controller.setDockTab(0);
         ShadowLooper.idleMainLooper();
-        assertFalse("Appearance leaves the board", controller.isArranging());
+        assertFalse("its card leaves the board", controller.isArranging());
         assertTrue("back on the stage the column returns", controller.previewColumn().isShown());
-        assertFalse(head.isShown());
         assertEquals("the Dock card stays", ThingIds.DOCK, controller.selectedThing());
     }
 
@@ -629,8 +624,8 @@ public class MiniatureShellTest {
         }
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
-        int itemForms;
-        @Override public boolean openItemForm() { itemForms++; return true; }
+        int unpicked;
+        @Override public void unpick() { unpicked++; }
         @Override public boolean dockBack() {
             if (!form) return false;
             form = false;
@@ -658,10 +653,6 @@ public class MiniatureShellTest {
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
-        int resets;
-        @Override public void askReset() { resets++; }
-        int helps;
-        @Override public void toggleHelp() { helps++; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
@@ -731,50 +722,14 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         assertTrue(search.requestFocus());
         int windowHeight = search.getRootView().getHeight();
-        // The keyboard's top just under the sheet's: the least card is all the room there is.
-        int ime = windowHeight - controller.pose().sheetTop - 20;
+        // A keyboard over the Dock and half of the sheet.
+        int ime = windowHeight / 2;
         controller.onImeMoved(ime);
         ShadowLooper.idleMainLooper();
         android.graphics.Rect seen = new android.graphics.Rect();
         assertTrue("the search shows", search.getGlobalVisibleRect(seen));
         assertEquals("the search shows whole", search.getHeight(), seen.height());
         assertTrue("above the keyboard's top: " + seen.bottom, seen.bottom <= windowHeight - ime);
-        controller.leave();
-    }
-
-    /**
-     * A field of the selected item's form in the strip over the table is no search: the sheet
-     * stands only as tall as it needs, never up to the edit bar over the board (review 12-12).
-     */
-    @Test public void anItemFormsFieldOverTheTableDoesNotTakeTheWholeRoom() {
-        arrange();
-        android.widget.ScrollView shelf = controller.shelfScroll();
-        assertNotNull(shelf);
-        ViewGroup column = (ViewGroup) shelf.getParent();
-        android.widget.ScrollView strip = null;
-        for (int i = 0; i < column.getChildCount(); i++) {
-            if (column.getChildAt(i) instanceof android.widget.ScrollView && column.getChildAt(i) != shelf) {
-                strip = (android.widget.ScrollView) column.getChildAt(i);
-            }
-        }
-        assertNotNull(strip);
-        strip.setVisibility(View.VISIBLE);
-        ViewGroup holder = (ViewGroup) strip.getChildAt(0);
-        android.widget.EditText label = new android.widget.EditText(strip.getContext());
-        holder.addView(label, new android.widget.FrameLayout.LayoutParams(-1, 60));
-        ShadowLooper.idleMainLooper();
-        assertTrue(label.requestFocus());
-        int ime = label.getRootView().getHeight() / 4;
-        controller.onImeMoved(ime);
-        ShadowLooper.idleMainLooper();
-        int[] at = new int[2];
-        column.getLocationInWindow(at);
-        MiniatureGeometry.Pose pose = controller.pose();
-        int whole = pose.cardTop(controller.room(), ime, Integer.MAX_VALUE);
-        int[] overlay = new int[2];
-        ((View) column.getParent()).getLocationInWindow(overlay);
-        assertTrue("the sheet stands lower than the whole room's top: " + (at[1] - overlay[1]) + " vs " + whole,
-            at[1] - overlay[1] > whole);
         controller.leave();
     }
 
@@ -914,21 +869,28 @@ public class MiniatureShellTest {
         controller.touchTarget().select(hit);
         ShadowLooper.idleMainLooper();
         assertEquals(board.key.id, controller.selectedThing());
-        assertEquals("the first press only selects", 0, board.itemForms);
+        assertEquals("the first press picks", 0, board.unpicked);
         controller.touchTarget().select(hit);
-        assertEquals("the second press opens the card", 1, board.itemForms);
+        assertEquals("the second press lets go", 1, board.unpicked);
     }
 
-    /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */
-    @Test public void theLayoutTabKeepsItsPathWhenSelectionChanges() {
-        FakeBoard board = arrange();
-        assertTrue("the Dock", says(layer, "Layout"));
-        controller.select(board.key.id);
-        ShadowLooper.idleMainLooper();
-        assertTrue("an item selected", says(layer, "Layout"));
+    /** Edit Dock opened from the Dock's card: Back goes to that card, and edit mode stays. */
+    @Test public void backFromEditDockGoesToTheCardItWasOpenedFrom() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
         controller.select(ThingIds.DOCK);
+        controller.openDockFromCard();
         ShadowLooper.idleMainLooper();
-        assertTrue("the Dock again", says(layer, "Layout"));
+        assertTrue(controller.isArranging());
+        assertFalse("the page is the Dock's alone", controller.thingStrip().isShown());
+        controller.onBack();
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isArranging());
+        assertTrue("edit mode stays", controller.isOpen());
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        assertTrue("and the other surfaces are back", controller.thingStrip().isShown());
+        controller.leave();
     }
 
     @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {
@@ -974,14 +936,20 @@ public class MiniatureShellTest {
         assertFalse(board.arranging);
     }
 
-    @Test public void theBinTakesTheBarsPlaceWhileCarryingAndTheControlsReturn() {
+    @Test public void theSheetIsTheBinWhileCarryingAndComesBack() {
         arrange();
         View bin = controller.binView();
         assertNotNull(bin);
         assertEquals(View.GONE == bin.getVisibility() || View.INVISIBLE == bin.getVisibility(), true);
         controller.bin().onCarry(true);
         assertEquals(View.VISIBLE, bin.getVisibility());
-        assertNotNull("the bar's rect in the desktop's px", controller.bin().binRect());
+        ShadowLooper.idleMainLooper();
+        View sheet = (View) controller.shelfScroll().getParent();
+        assertEquals("over the whole sheet", sheet.getTop(), bin.getTop());
+        assertEquals(sheet.getHeight(), bin.getHeight());
+        RectF rect = controller.bin().binRect();
+        assertNotNull("the sheet's rect in the desktop's px", rect);
+        assertTrue("it ends over the Dock's panel", bin.getBottom() <= controller.pose().top);
         controller.bin().onCarry(false);
         assertTrue(bin.getVisibility() != View.VISIBLE);
     }
@@ -1019,30 +987,7 @@ public class MiniatureShellTest {
         assertTrue("let go: it goes", ghost.getVisibility() != View.VISIBLE);
     }
 
-    /** On a 411 dp phone with the link showing, every glyph of the board's head stands whole inside it. */
-    @Test public void theHeadFitsWithTheLinkShowing() {
-        FakeBoard linked = new FakeBoard();
-        linked.link = DockBoard.LINK_ON;
-        arrange(linked);
-        ViewGroup head = (ViewGroup) controller.layoutHead();
-        assertNotNull(head);
-        layer.measure(View.MeasureSpec.makeMeasureSpec(layer.getWidth(), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(layer.getHeight(), View.MeasureSpec.EXACTLY));
-        layer.layout(layer.getLeft(), layer.getTop(), layer.getRight(), layer.getBottom());
-        float density = layer.getResources().getDisplayMetrics().density;
-        for (int i = 0; i < head.getChildCount(); i++) {
-            View child = head.getChildAt(i);
-            if (child.getVisibility() != View.VISIBLE) continue;
-            assertTrue("child " + i + " ends inside the head", child.getRight() <= head.getWidth() - head.getPaddingRight());
-            if (child instanceof EditGlyphButton) {
-                assertTrue("glyph " + i + " keeps its touch width: " + child.getWidth(),
-                    child.getWidth() >= Math.round(40 * density));
-            }
-        }
-        controller.leave();
-    }
-
-    /** A rotation or a theme change on the Layout tab: the board stands again on that tab, and Appearance still answers. */
+    /** A rotation or a theme change on Edit Dock: the page stands again. */
     @Test public void theLayoutTabSurvivesARebuild() {
         arrange();
         String carried = controller.carry();
@@ -1051,14 +996,7 @@ public class MiniatureShellTest {
         controller.reopen(carried);
         ShadowLooper.idleMainLooper();
         assertTrue("the board stands again", controller.isArranging());
-        assertEquals("on the Layout tab", 1, controller.dockTab());
-        EditCardTabs tabs = controller.layoutTabs();
-        assertNotNull(tabs);
-        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
-        ShadowLooper.idleMainLooper();
-        assertFalse("the Appearance chip leaves the board", controller.isArranging());
-        assertEquals(0, controller.dockTab());
-        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        assertEquals("on Edit Dock", 1, controller.dockTab());
         controller.leave();
     }
 }

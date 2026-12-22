@@ -41,6 +41,31 @@ public interface AddTarget {
     }
 
     /**
+     * {@code item} as it will stand once placed, at that very size, for the shelf to show in place of
+     * a glyph tile; null for one that has a glyph tile (a button, a key).
+     */
+    @Nullable
+    default android.graphics.Picture picture(@NonNull AddItem item) {
+        return null;
+    }
+
+    /** Whether {@link #picture} of {@code item} holds a plate of its own, so the shelf puts none behind it. */
+    default boolean picturePlated(@NonNull AddItem item) {
+        return false;
+    }
+
+    /** The ink {@link #picture} is drawn in, so the shelf stands it on a ground that shows it. */
+    default int pictureInk() {
+        return 0xFFFFFFFF;
+    }
+
+    /** The keys of the entries offered first, before any section is chosen; empty for none. */
+    @NonNull
+    default java.util.List<String> suggested() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
      * Why {@code item} cannot work on this phone now, in the words a tap on its greyed tile shows;
      * null when it can. The GPU reading, where only Shizuku or root could read it and neither is up.
      */

@@ -12,13 +12,13 @@ arranged in edit mode; see [The Dock](Dock.md).)
 ## The Dock's form
 <!-- asked: how do i make the dock float instead of docked | my dock is stuck to the bottom of the screen | dock form floating -->
 
-On the Dock card's **Appearance** tab in edit mode, **Form** chooses:
+On the **Global** card in edit mode, **Form** chooses:
 
 - **Docked**: the Dock runs flush to the screen's sides and bottom, square at rest.
 - **Floating**: the Dock is a card with a margin of air around it.
 
-The Dock's rows, and which of them show with the keyboard down and while typing, are on its
-**Layout** tab; see [Arrange the Dock](Dock.md#arrange-the-dock).
+The Dock's rows, and which of them show with the keyboard down and while typing, are in
+**Edit Dock**; see [Arrange the Dock](Dock.md#arrange-the-dock).
 
 ## Corners and margin
 <!-- asked: how do i round the corners on my windows | my window corners are too sharp and blocky -->

@@ -124,6 +124,7 @@ public class DockCardsSweepTest extends SweepBase {
                 new DockThings.EditMode() {
                     @Override public void selectThings(@NonNull List<String> ids) { controller.selectThings(ids); }
                     @Nullable @Override public android.view.View lookRows() { return controller.dockLookRows(); }
+                    @Override public void openEditDock() { controller.openDockFromCard(); }
                 });
             stage.things = things;
             controller.registerProvider(things);

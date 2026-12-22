@@ -193,6 +193,13 @@ final class DeckArtFeed {
         });
     }
 
+    /** Whether the size the art is drawn at stays as it is: the deck is placed for a picture of itself. */
+    private boolean mDensityHeld;
+
+    void holdDensity(boolean held) {
+        mDensityHeld = held;
+    }
+
     /**
      * Renders the art at {@code density} from now on ({@link AppDeckLayout.Geometry#iconDensity}):
      * a tall apps block draws bigger icons. Art at the old size is dropped from the cache, so the
@@ -201,6 +208,7 @@ final class DeckArtFeed {
      * is unchanged, so a one-line deck holds what it did.
      */
     void setDensity(float density) {
+        if (mDensityHeld) return;
         if (!(density > 0f) || density == mDensity) return;
         mDensity = density;
         mSize++;

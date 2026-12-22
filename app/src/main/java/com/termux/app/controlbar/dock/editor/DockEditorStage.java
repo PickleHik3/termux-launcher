@@ -40,6 +40,13 @@ public interface DockEditorStage {
          * main thread; the editor reads {@link #geometry()} again and redraws.
          */
         void onGeometryChanged();
+
+        /**
+         * {@link #picture} would answer differently: a first value or an icon arrived. Not told of
+         * each new value, so nothing is drawn again and again while the editor stands.
+         */
+        default void onPicturesChanged() {
+        }
     }
 
     /**
@@ -79,6 +86,20 @@ public interface DockEditorStage {
      * carried ghost. False where the Dock cannot.
      */
     default boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
+        return false;
+    }
+
+    /**
+     * {@code block} as the Dock would draw it {@code width} units wide on a line of its own, whether
+     * or not it stands on the Dock: how the editor's sheet offers it. Null where the Dock cannot.
+     */
+    @Nullable
+    default android.graphics.Picture picture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+        return null;
+    }
+
+    /** Whether {@link #picture} of {@code block} holds a plate of its own now: a deck of apps, while it has any. */
+    default boolean picturePlated(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
         return false;
     }
 

@@ -505,6 +505,40 @@ public final class DockEdit {
     }
 
     /**
+     * {@link #setHeight} as Edit Dock's top edge asks it: the Dock grows by the lines the item needs, so
+     * the bottom row can grow too, and a row the item shrank out of goes when nothing stands in it. On
+     * a Dock with no room for more rows, the item grows into the ones under it.
+     */
+    @NonNull
+    public static Result pullHeight(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                    @Nullable Spot spot, int height) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
+        DockItem item = pageOf(layout, spot.row, spot.page).get(at);
+        DockRow band = layout.rows().get(spot.row);
+        if (height <= item.height()) {
+            Result shorter = setHeight(layouts, kind, spot, height);
+            if (!shorter.isOk()) return shorter;
+            int parted = shorter.layouts().of(kind).rows().size() - layout.rows().size();
+            for (int i = parted; i >= 1; i--) shorter = withoutEmptied(shorter, kind, spot.row + i);
+            return shorter;
+        }
+        DockLayouts base = layouts;
+        for (int lines = band.lines(); lines < item.line() + height; lines++) {
+            Result added = addRow(base, kind, spot.row, band.show());
+            if (!added.isOk()) {
+                Result under = setHeight(layouts, kind, spot, height);
+                return under.isOk() ? under : added;
+            }
+            base = added.layouts();
+        }
+        return setHeight(base, kind, spot, height);
+    }
+
+    /**
      * {@code next}, the layout a change made of {@code before}, with each band cut between two lines
      * an item crossed in {@code before} and none crosses now: the step every change ends with, so a
      * band holds together only while something spans it. Bands are matched by index, which a change
@@ -1096,6 +1130,73 @@ public final class DockEdit {
         return finish(layouts, kind, setRow(layout, spot.row, found.withTrim(spot.page, trim.withGroups(groups))), spot);
     }
 
+    /**
+     * The item standing right against the one at {@code spot}, on its first line: the one before it
+     * ({@code left}) or after it. Null with free room there, or nothing at {@code spot}.
+     */
+    @Nullable
+    public static Spot beside(@Nullable DockLayout layout, @Nullable Spot spot, boolean left) {
+        DockRow found = layout == null || spot == null ? null : row(layout, spot.row);
+        if (found == null || spot.page < 0 || spot.page >= found.pages().size()) return null;
+        DockItem item = found.itemAt(spot.page, spot.line, spot.first);
+        if (item == null) return null;
+        int cell = left ? item.first() - 1 : item.end();
+        if (cell < 0 || cell >= DockLayout.UNITS) return null;
+        DockItem next = found.itemAt(spot.page, item.line(), cell);
+        return next == null ? null : Spot.of(spot.row, spot.page, next.first(), next.line());
+    }
+
+    /**
+     * Groups the item at {@code spot} with the one beside it, each bringing the group it stands in;
+     * or parts them again, where what is left on either side stays a group while it holds two.
+     */
+    @NonNull
+    public static Result groupWithBeside(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                         @Nullable Spot spot, boolean left, boolean together) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        Spot beside = beside(layout, spot, left);
+        if (beside == null) return Result.refused(DockRefusal.NO_ITEM);
+        DockRow found = layout.rows().get(spot.row);
+        if (together) {
+            DockGroup all = plateOf(found, spot).spanning(plateOf(found, beside));
+            return group(layouts, kind, Spot.of(spot.row, spot.page, all.first(), all.line()),
+                Spot.of(spot.row, spot.page, all.end() - 1, all.bottom() - 1));
+        }
+        DockTrim trim = found.trim(spot.page);
+        DockGroup plate = trim.groupAt(spot.line, spot.first);
+        if (plate == null || !plate.contains(beside.line, beside.first)) return Result.refused(DockRefusal.NOT_GROUPED);
+        int cut = Math.max(spot.first, beside.first);
+        List<DockItem> items = found.pages().get(spot.page);
+        List<DockGroup> groups = new ArrayList<>(trim.groups());
+        groups.remove(plate);
+        for (DockGroup side : new DockGroup[] {
+            new DockGroup(plate.line(), plate.first(), plate.lines(), cut - plate.first()),
+            new DockGroup(plate.line(), cut, plate.lines(), plate.end() - cut)}) {
+            // An item over the cut, on another line of a tall group, leaves neither side a plate; nor does one left alone.
+            DockGroup kept = crosses(items, plate, cut) ? null : side.wrapping(items);
+            int held = 0;
+            for (DockItem item : items) if (kept != null && kept.holds(item)) held++;
+            if (held > 1) groups.add(kept);
+        }
+        return finish(layouts, kind, setRow(layout, spot.row, found.withTrim(spot.page, trim.withGroups(groups))), spot);
+    }
+
+    /** The group at {@code spot}, or the cells of the item there as one. */
+    @NonNull
+    private static DockGroup plateOf(@NonNull DockRow row, @NonNull Spot spot) {
+        DockGroup group = row.trim(spot.page).groupAt(spot.line, spot.first);
+        if (group != null) return group;
+        DockItem item = row.itemAt(spot.page, spot.line, spot.first);
+        return new DockGroup(item.line(), item.first(), item.height(), item.width());
+    }
+
+    private static boolean crosses(@NonNull List<DockItem> items, @NonNull DockGroup plate, int cell) {
+        for (DockItem item : items) if (plate.holds(item) && item.first() < cell && item.end() > cell) return true;
+        return false;
+    }
+
     /** The group covering {@code spot}'s cell, or null. */
     @Nullable
     public static DockGroup groupAt(@Nullable DockLayout layout, @Nullable Spot spot) {
@@ -1373,6 +1474,52 @@ public final class DockEdit {
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.add(afterRow + 1, DockRow.of(show, false, Collections.<DockItem>emptyList()));
         return finish(layouts, kind, layout.withRows(rows), Spot.of(afterRow + 1, 0, 0));
+    }
+
+    /**
+     * A row of its own on top of the Dock, {@code lines} lines tall and with pages up to {@code page}:
+     * what a drop on the New row slot lands in. Every other row's index is one more after it.
+     */
+    @NonNull
+    public static Result addTopRow(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                   @Nullable DockRow.Show show, int lines, int page) {
+        Result made = addRow(layouts, kind, -1, show);
+        if (!made.isOk()) return made;
+        DockLayout layout = made.layouts().of(kind);
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        DockRow row = rows.get(0).withLines(Math.max(1, lines));
+        while (row.pageCount() <= page) row = row.withPage(row.pageCount(), Collections.<DockItem>emptyList());
+        rows.set(0, row);
+        return check(made.layouts().with(kind, layout.withRows(rows)), Spot.of(0, page, 0));
+    }
+
+    /**
+     * {@code step} without row {@code row} (an index after the step), {@code lines} lines tall before it, when the step left it empty; the
+     * step itself while the row holds anything on any page, is the top row, or is the last row the
+     * Dock has.
+     */
+    @NonNull
+    public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row, int lines) {
+        // A band a tall item left is cut into its lines: each that is empty now goes.
+        for (int i = row + Math.max(1, lines) - 1; i > row; i--) step = withoutEmptied(step, kind, i);
+        return withoutEmptied(step, kind, row);
+    }
+
+    /** {@link #withoutEmptied(Result, DockLayoutKind, int, int)} for one row as it stands after the step. */
+    @NonNull
+    private static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row) {
+        if (!step.isOk()) return step;
+        DockLayout layout = step.layouts().of(kind);
+        DockRow at = row(layout, row);
+        if (at == null || at.isTop()) return step;
+        for (List<DockItem> page : at.pages()) if (!page.isEmpty()) return step;
+        int others = 0;
+        for (DockRow each : layout.rows()) if (each != at && !each.isTop() && layout.standsOnBoard(each)) others++;
+        if (others == 0) return step;
+        Result gone = removeRow(step.layouts(), kind, row);
+        Spot spot = step.spot();
+        return !gone.isOk() ? step
+            : Result.ok(gone.layouts(), spot == null || spot.row < row ? spot : spot.withRow(spot.row - 1));
     }
 
     @NonNull

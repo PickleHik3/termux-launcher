@@ -19,8 +19,8 @@ The Dock has three layouts you arrange yourself:
 - **Display**: shown when a Linux app or a whole Linux desktop is in front, on the X11 or the
   Wayland Display.
 
-Terminal and Display start linked as one arrangement; split them in the Dock card's Layout tab
-to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
+Terminal and Display start linked as one arrangement; turn off **Same as
+Terminal** on Edit Dock's **Display** page to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
 use the launcher (**Home screen**, **Terminal Home screen** or **Terminal**), replacing a Dock saved by an older build.
 
 A layout is rows on a grid of cells. Each row says when it shows (**always**, **keyboard down** or
@@ -47,7 +47,7 @@ removed, the whole Dock included.
 Items can be several cells wide and tall, and each shows the richest form its size holds: Now
 playing grows into a cover with title, artist, buttons and progress, and the Clock wears any of the
 Clock widget's faces. **Groups** put several items on one plate, and **dividers** draw a short
-line between two cells.
+line between two items.
 
 ## Where you are
 <!-- asked: how do I switch workspaces from the dock | tapping workspace numbers does nothing | workspace switcher -->
@@ -135,7 +135,8 @@ width (three cells at the least).
 One row of a layout can stand at the top of the screen, under Android's status bar: Home's over
 Home, Terminal's over a Workspace. It is a Dock row like any other, one line tall, holding buttons,
 tools, status items, groups and dividers (pinned apps are too tall for it). An item stands once,
-either at the top or in the Dock. Drag a row by its handle onto the top row to swap them.
+either at the top or in the Dock. Drag an item onto the top bar in Edit Dock, or choose **On top**
+on a row's card to move the whole row there.
 
 ## With the keyboard up
 <!-- asked: how do I use dock tabs with the keyboard up | dock turns into tabs when I type | keyboard dock tabs -->
@@ -147,32 +148,28 @@ everything back. See [Workspaces, windows and panes](Panes_Windows_And_Sessions.
 ## Arrange the Dock
 <!-- asked: how do I edit the dock layout | I cannot resize items in the dock | edit dock layout -->
 
-Arrange the Dock in [edit mode](Edit_Mode.md): tap the Dock, then the **Layout** tab of its card.
-**Settings → Keyboard & input → Dock layout** opens the same tab. The layout you edit is the one for
-the page in front. The head over the Dock switches between **Home**, **Terminal** and **Display**,
-whatever is in front, and on Display links it to Terminal or splits the two. The rows that show
-only while typing are on the board when you open it with the keyboard up.
+In [edit mode](Edit_Mode.md), tap the Dock, then **Edit Dock** on its card. **Settings → Keyboard &
+input → Dock layout** opens the same page. Your Dock stands at the bottom, and everything it can hold
+is in the list above it. **Home**, **Terminal** and **Display** at the top choose which Dock you
+edit.
 
-- The Dock is drawn at its real size, with a dot in each free cell.
-- **Tap** an item to select it; its card takes the sheet and has the item's own options. **Close**
-  (or Back) lets it go. A button's card has **Tap**,
-  **Swipe up**, **Label** and **Hold**, a replace glyph and a bin.
-- **Hold** an item, then drag, to carry it; a bin stands in the bar while you carry. **Drag a
-  corner** to size it.
-- **Tap a free cell** to aim the table at it.
-- With nothing selected, the sheet holds the **Grid** row (cells, rows, row height) and the
-  **table**: everything the Dock can hold, under a search bar, one section at a time (Status,
-  Launcher, Windows, Terminal, Keys and Macros chips). Tap a tile to place it, or hold it and drag
-  it onto the Dock. **App…**, first in Launcher, adds any app as its own button.
-- A row's card sets when it shows and whether it is the same on every page; drag the row's left
-  handle to reorder it.
-- The Group tool makes a plate by one drag across cells; **Ungroup** takes it apart. The Divider
-  tool places dividers, and a tap with the tool on takes one away.
-- **Reset this layout** puts the default back.
+- **Add.** Tap something in the list, or hold it and drag it down to where you want it. The chips and
+  the search bar find the rest: Suggested, Widgets, Launcher, Windows, Terminal, Keys and Macros.
+  **App…**, first in Launcher, adds any app as its own button.
+- **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,
+  gives it a row of its own. A row left empty goes away.
+- **Remove.** Drag an item up onto the list. The notice that follows brings it back with a tap.
+- **Resize.** Tap an item, then drag the bars at its sides, or pull the one at its top edge up to make
+  it taller.
+- **Change.** Tap an item for its card. A button has **Tap**, **Swipe up** and **Label**. **Group
+  with** puts it on one plate with the item to its left or right, and **Divider** draws a line between
+  them. **This row** sets when the row shows and its pages. Tap the item again to close its card.
+- **Rows that show only while typing** have a small keyboard at their side.
+- **Undo** takes back one step at a time. **Reset this Dock**, at the end of the list, puts the
+  default back.
 
-The **Appearance** tab holds the Dock's **Opacity** and **Blur**, and its **Form**: **Docked** runs
-flush to the screen's sides and bottom, **Floating** keeps a margin of air around it.
+The Dock's card holds its **Opacity** and **Blur**.
 
-**Your old extra keys.** If you wrote extra keys in `~/.termux/termux.properties`, the Layout tab
+**Your old extra keys.** If you wrote extra keys in `~/.termux/termux.properties`, Edit Dock
 offers **Add them to the Dock**: they become a row of the Terminal layout. Keys the Dock has no
 button for are listed as left out. The properties file is not read again after that.

@@ -23,7 +23,7 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
-import com.termux.app.controlbar.dock.DockLimits;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
@@ -42,53 +42,139 @@ final class DockThingCards {
 
     private DockThingCards() {}
 
-    /** The card of what is selected in the Dock: one item, one row, or several items. */
+    /**
+     * The card of what is picked on Edit Dock, titled with its name: an item's, its group's or its
+     * row's. {@code open} shows another of these in its place.
+     */
     static void selection(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
-                          @NonNull DockEditorApps apps, @NonNull Runnable replace,
-                          @NonNull DockThings.EditMode editMode, boolean arranging,
-                          @NonNull Runnable close) {
+                          @NonNull DockEditorApps apps, @NonNull DockThings.EditMode editMode,
+                          @NonNull Runnable close, @NonNull java.util.function.Consumer<Selection> open) {
         Context context = holder.getContext();
         Selection selection = controller.selection();
+        DockEdit.Spot single = selection.single();
+        Runnable remove = controller::removeSelected;
         if (selection.row >= 0) {
             DockEditorCards.build(Card.ROW, holder, controller, apps);
-            head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
-                controller::removeSelected));
-            return;
-        }
-        if (selection.group != null) {
-            com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(selection.group);
-            if (group == null) return;
-            groupStrip(context, holder, group, glyph(context, R.drawable.ic_ms_edit, R.string.dock_editor_group_edit,
-                controller::editGroup), glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_group_delete,
-                controller::ungroup));
-            return;
-        }
-        DockEdit.Spot single = selection.single();
-        if (single != null) {
+        } else if (selection.group != null) {
+            DockEdit.Spot group = selection.group;
+            groupCard(context, holder, controller, group, open);
+            remove = () -> controller.removeGroup(group);
+        } else if (single != null) {
             DockItem item = controller.itemAt(single);
             if (item == null) return;
-            ImageButton replaceGlyph = glyph(context, R.drawable.ic_ms_find_replace, R.string.dock_things_replace, replace);
-            ImageButton removeGlyph = glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
-                controller::removeSelected);
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
             else {
                 DockEditorCards.build(Card.BUTTON, holder, controller, apps);
                 if (isNavigation(item)) navigationLook(context, holder, editMode);
             }
-            if (arranging) {
-                // The picked item's card stands alone in the sheet; Close lets it go and the table is back.
-                ImageButton closeGlyph = glyph(context, R.drawable.ic_rl_close, R.string.dock_board_close, close);
-                head(holder, replaceGlyph, removeGlyph, closeGlyph);
-            } else {
-                head(holder, replaceGlyph, removeGlyph);
+            LinearLayout column = firstColumn(holder);
+            if (column != null) standing(context, column, controller, single, item, open);
+        } else if (!selection.isEmpty()) {
+            int count = selection.items.size();
+            DockEditorLook.card(context, holder,
+                context.getResources().getQuantityString(R.plurals.dock_editor_selected, count, count));
+        } else return;
+        head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, remove),
+            glyph(context, R.drawable.ic_rl_close, R.string.dock_board_close, close));
+    }
+
+    /** What an item's card ends with: its group and dividers with the items beside it, then the row it stands in. */
+    private static void standing(@NonNull Context context, @NonNull LinearLayout column,
+                                 @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
+                                 @NonNull DockItem item, @NonNull java.util.function.Consumer<Selection> open) {
+        DockEdit.Spot left = controller.beside(spot, true);
+        DockEdit.Spot right = controller.beside(spot, false);
+        if (item.block() != DockBlock.PINNED_APPS && (left != null || right != null)) {
+            LinearLayout rows = run(context, column);
+            boolean leftJoins = left != null && !isApps(controller, left);
+            boolean rightJoins = right != null && !isApps(controller, right);
+            if (leftJoins || rightJoins) {
+                sides(context, rows, R.string.dock_card_group_with, leftJoins, rightJoins,
+                    side -> controller.groupedWithBeside(spot, side),
+                    side -> controller.groupWithBeside(spot, side, !controller.groupedWithBeside(spot, side)));
             }
-            return;
+            sides(context, rows, R.string.dock_card_divider, left != null, right != null,
+                side -> controller.dividedFromBeside(spot, side), side -> controller.toggleDividerBeside(spot, side));
         }
-        if (selection.items.isEmpty()) return;
-        int count = selection.items.size();
-        LinearLayout column = DockEditorLook.card(context, holder,
-            context.getResources().getQuantityString(R.plurals.dock_editor_selected, count, count));
-        head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
+        DockRow row = controller.layout().rows().get(spot.row);
+        run(context, column).addView(doorRow(context, context.getString(row.isTop() ? R.string.dock_board_top
+            : R.string.dock_card_this_row), context.getString(showWords(row.show())),
+            () -> open.accept(Selection.row(spot.row))));
+    }
+
+    private static boolean isApps(@NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
+        DockItem item = controller.itemAt(spot);
+        return item != null && item.block() == DockBlock.PINNED_APPS;
+    }
+
+    /** A row of two switches, Left and Right; a side with nothing to act on is dimmed. {@code true} is left. */
+    private static void sides(@NonNull Context context, @NonNull LinearLayout rows, int words, boolean left,
+                              boolean right, @NonNull java.util.function.Predicate<Boolean> on,
+                              @NonNull java.util.function.Consumer<Boolean> tap) {
+        String label = context.getString(words);
+        LinearLayout segment = DockEditorLook.row(context, rows, label, true);
+        for (boolean side : new boolean[] {true, false}) {
+            boolean can = side ? left : right;
+            String name = context.getString(side ? R.string.dock_card_left : R.string.dock_card_right);
+            TextView chip = DockEditorLook.chip(context, segment, name, can && on.test(side), v -> tap.accept(side));
+            chip.setContentDescription(label + ", " + name);
+            chip.setEnabled(can);
+            if (!can) chip.setAlpha(DockEditorCards.DISABLED_ALPHA);
+        }
+    }
+
+    /** When a row shows, in its card's words. */
+    static int showWords(@NonNull DockRow.Show show) {
+        switch (show) {
+            case KEYBOARD_DOWN: return R.string.dock_editor_show_keyboard_down;
+            case TYPING: return R.string.dock_editor_show_while_typing;
+            case TOP: return R.string.dock_editor_show_top;
+            default: return R.string.dock_editor_show_always;
+        }
+    }
+
+    /** A group's card: its items, each opening its own card, and Ungroup. */
+    private static void groupCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                  @NonNull DockEditorController controller, @NonNull DockEdit.Spot group,
+                                  @NonNull java.util.function.Consumer<Selection> open) {
+        java.util.List<DockEdit.Spot> members = controller.members(group);
+        LinearLayout column = DockEditorLook.card(context, holder, context.getResources().getQuantityString(
+            R.plurals.dock_card_group_of, members.size(), members.size()));
+        LinearLayout rows = run(context, column);
+        for (DockEdit.Spot member : members) {
+            DockItem item = controller.itemAt(member);
+            if (item != null) rows.addView(doorRow(context, DockThings.nameOf(context, item), null,
+                () -> open.accept(Selection.item(member))));
+        }
+        run(context, column).addView(actionRow(context, R.string.dock_card_ungroup, controller::ungroup));
+    }
+
+    /** A run of capsule rows a gap below what stands over it. */
+    @NonNull
+    static LinearLayout run(@NonNull Context context, @NonNull LinearLayout column) {
+        LinearLayout rows = DockEditorLook.capsuleRows(context, column);
+        ((LinearLayout.LayoutParams) rows.getLayoutParams()).topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
+        return rows;
+    }
+
+    /** A row that does something at once: its words alone. */
+    @NonNull
+    static TextView actionRow(@NonNull Context context, int words, @NonNull Runnable act) {
+        TextView row = DockEditorLook.text(context, context.getString(words), 15);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
+        row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        ripple(row);
+        row.setOnClickListener(v -> act.run());
+        return row;
+    }
+
+    private static void ripple(@NonNull View row) {
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        if (row.getContext().getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+            row.setBackgroundResource(ripple.resourceId);
+        }
     }
 
     /** Whether {@code item} is the navigation button, which draws its glyph itself. */
@@ -123,86 +209,27 @@ final class DockThingCards {
             v -> editMode.setNavigationLook(look));
     }
 
-    /** A selected group's line: its name, its size in cells, Edit (its items one by one) and Delete (the plate, not the items). */
-    private static void groupStrip(@NonNull Context context, @NonNull ViewGroup holder,
-                                   @NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull View... glyphs) {
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = DockEditorLook.dp(context, 16);
-        line.setPadding(pad, DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4));
-        TextView title = DockEditorLook.text(context, context.getString(R.string.dock_editor_group), STRIP_NAME_SP);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView dims = DockEditorLook.text(context, context.getString(R.string.dock_editor_size_tag,
-            sharePercent(group.width()), group.lines()), Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
-        dims.setTextColor(com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
-        LinearLayout.LayoutParams dimsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT);
-        dimsParams.setMarginStart(DockEditorLook.dp(context, 12));
-        dimsParams.setMarginEnd(DockEditorLook.dp(context, 12));
-        line.addView(dims, dimsParams);
-        for (View glyph : glyphs) line.addView(glyph);
-        holder.addView(line, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
-
-    /** {@code units} as a whole percent of the Dock's width, as its card shows a width. */
-    static int sharePercent(int units) {
-        return Math.round(100f * units / com.termux.app.controlbar.dock.DockLayout.UNITS);
-    }
-
-    /** The strip's name, sp, and its size's scale of that. */
-    private static final int STRIP_NAME_SP = 16;
-    private static final float STRIP_SIZE_SCALE = 0.85f;
-
-    /**
-     * A block's card: its Size (the width as a share of the line, stepped a twelfth at a time, and
-     * the height where it may be tall; the corners size it freely), then the Pinned apps' Apps
-     * group. Each group's rows are capsules under a quiet heading. It has no tap to change.
-     */
+    /** A widget's card: its own options, where it has any. */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
                                   @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
         LinearLayout column = DockEditorLook.card(context, holder, DockEditorCards.blockName(context, item.block()));
-        int width = item.width();
-        int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
-        int share = sharePercent(width);
-        groupLabel(context, column, R.string.dock_card_group_size);
-        LinearLayout size = DockEditorLook.capsuleRows(context, column);
-        DockEditorCards.stepper(context, size, R.string.dock_things_width,
-            context.getString(R.string.dock_editor_width_share, share),
-            width > item.block().leastWidth(),
-            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(),
-                Math.max(item.block().leastWidth(), width - step))),
-            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + step)));
-        if (DockLimits.mayBeTall(item.block())) height(context, size, controller, spot, item);
-        if (item.block() == DockBlock.CLOCK && item.height() > 1) {
-            clockFace(context, DockEditorLook.capsuleRows(context, column), editMode);
-        }
-        // On the top row the pins are one line on one page: no A-Z strip and no apps per page, so
-        // their group stays off the card.
+        if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, run(context, column), editMode);
+        // On the top row the pins are one line on one page: no A-Z strip and no apps per page.
         if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
-            groupLabel(context, column, R.string.dock_card_group_apps);
-            LinearLayout apps = DockEditorLook.capsuleRows(context, column);
+            LinearLayout apps = run(context, column);
             moveInto(apps, editMode.appsRows(item.height()));
             azOption(context, apps, controller, spot);
         }
         if (item.block() == DockBlock.FREQUENT_APPS) frequentApps(context, column, controller);
         // The deck draws its plane and reflections on any row, the top one included.
-        if (item.block() == DockBlock.PINNED_APPS) {
-            groupLabel(context, column, R.string.dock_card_group_look);
-            lookOptions(context, DockEditorLook.capsuleRows(context, column), controller);
-        }
+        if (item.block() == DockBlock.PINNED_APPS) lookOptions(context, run(context, column), controller);
     }
 
     /** The Frequent apps' own rows: which apps it shows, then the hidden ones, each a tap from coming back. */
     private static void frequentApps(@NonNull Context context, @NonNull LinearLayout column,
                                      @NonNull DockEditorController controller) {
-        groupLabel(context, column, R.string.dock_card_group_apps);
-        LinearLayout segment = DockEditorLook.row(context, DockEditorLook.capsuleRows(context, column),
+        LinearLayout segment = DockEditorLook.row(context, run(context, column),
             context.getString(R.string.dock_frequent_show), true);
         for (FrequentShow show : FrequentShow.values()) {
             DockEditorLook.chip(context, segment, context.getString(show == FrequentShow.LINUX
@@ -304,7 +331,7 @@ final class DockThingCards {
     }
 
     /** A switch row on an item's card: its words, then the switch at the row's end. */
-    private static void switchRow(@NonNull Context context, @NonNull LinearLayout group, int words, boolean on,
+    static void switchRow(@NonNull Context context, @NonNull LinearLayout group, int words, boolean on,
                                   @NonNull android.widget.CompoundButton.OnCheckedChangeListener changed) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -338,20 +365,6 @@ final class DockThingCards {
     }
 
     /**
-     * The Height stepper of a button's or the Pinned apps' card: rows tall. Reaching down joins the
-     * row under it when that row shows and turns like its own; the refusal says so otherwise.
-     */
-    static void height(@NonNull Context context, @NonNull LinearLayout column,
-                       @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot, @NonNull DockItem item) {
-        int height = item.height();
-        DockEditorCards.stepper(context, column, R.string.dock_things_height,
-            context.getResources().getQuantityString(R.plurals.dock_editor_rows_tall, height, height),
-            height > 1, controller.canSetHeight(spot, height + 1), false, true,
-            () -> controller.setHeight(spot, Math.max(1, height - 1)),
-            () -> controller.setHeight(spot, height + 1));
-    }
-
-    /**
      * The Dock card's section, one card with one title line: the Dock and the layout in front (small
      * and muted); then the tab row. Appearance: the look rows edit mode keeps (Opacity, Blur),
      * then the Dock's side in landscape (Form stands on Global). Layout has no rows here: choosing it stands the
@@ -369,19 +382,50 @@ final class DockThingCards {
         LinearLayout appearance = group(context);
         moveInto(appearance, editMode.lookRows());
         moveInto(appearance, editMode.appearanceRows());
-        LinearLayout layoutTab = group(context);
-        // The tab row under the title line: Layout is answered by edit mode, which stands the board.
-        EditCardTabs tabs = EditCardTabs.build(context, new CharSequence[] {
-            context.getString(R.string.edit_mode_tab_appearance), context.getString(R.string.edit_mode_tab_layout)},
-            new View[] {appearance, layoutTab}, editMode.dockTab(), editMode::setDockTab);
-        EditCardTabs.addTo(stack, stack.getChildCount(), tabs,
-            DockEditorLook.dp(context, TAB_GAP_DP));
-        stack.addView(appearance);
-        stack.addView(layoutTab);
+        // What stands on the Dock is its own page's: one row opens it, first on the card.
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        under.topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
+        stack.addView(doorRow(context, context.getString(R.string.dock_edit_page), null, editMode::openEditDock), under);
+        stack.addView(appearance, new LinearLayout.LayoutParams(under));
     }
 
-    /** The gap under the title line before the tab row, as under every card's title. */
-    private static final int TAB_GAP_DP = 12;
+    /** The gap between a card's title line, its rows and its groups of rows. */
+    private static final int ROW_GAP_DP = 12;
+
+    /** A row that opens something: its label, {@code value} muted at the end, and a chevron. */
+    @NonNull
+    static LinearLayout doorRow(@NonNull Context context, @NonNull CharSequence label, @Nullable CharSequence value,
+                                @NonNull Runnable open) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
+        TextView name = DockEditorLook.text(context, label, 15);
+        // With a value the name keeps its width and the value has the rest: a long one is cut, never the name.
+        row.addView(name, value == null ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (value != null) {
+            TextView says = DockEditorLook.text(context, value, 14);
+            says.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+            says.setSingleLine(true);
+            says.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            says.setGravity(Gravity.END);
+            LinearLayout.LayoutParams rest = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            rest.setMarginStart(DockEditorLook.dp(context, ROW_GAP_DP));
+            row.addView(says, rest);
+        }
+        android.widget.ImageView chevron = new android.widget.ImageView(context);
+        chevron.setImageResource(R.drawable.ic_editor_chevron_right);
+        chevron.setImageTintList(android.content.res.ColorStateList.valueOf(DockEditorLook.ink(context)));
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int size = DockEditorLook.dp(context, 20);
+        row.addView(chevron, new LinearLayout.LayoutParams(size, size));
+        row.setContentDescription(value == null ? label : label + ", " + value);
+        ripple(row);
+        row.setOnClickListener(v -> open.run());
+        return row;
+    }
 
     @NonNull
     private static LinearLayout group(@NonNull Context context) {
@@ -429,8 +473,8 @@ final class DockThingCards {
 
     /** A quiet word-action: plain muted text at the touch height, no pill. */
     /**
-     * The rows that end the Layout tab: the extra keys card while it is offered (Reset this layout
-     * and Copy as terl.conf are on the head's Help). Built again only when the card comes or goes.
+     * What ends Edit Dock's sheet: the extra keys card while it is offered. Built again only when the
+     * card comes or goes.
      */
     static void layoutFooter(@NonNull ViewGroup holder, @NonNull DockEditorController controller) {
         Boolean keys = controller.extraKeysCardShown();
@@ -443,6 +487,15 @@ final class DockThingCards {
         holder.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         if (keys) DockEditorCards.extraKeys(column, controller);
+        TextView reset = DockEditorLook.text(context, context.getString(R.string.dock_editor_reset), 14);
+        reset.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+        reset.setGravity(Gravity.CENTER_VERTICAL);
+        reset.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
+        reset.setOnClickListener(v -> controller.resetNow());
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
+        column.addView(reset, at);
     }
 
     /** A segment's chip side padding when it reckons the width it wants beside its label, dp. */

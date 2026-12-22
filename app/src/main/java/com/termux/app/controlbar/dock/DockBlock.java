@@ -139,11 +139,23 @@ public enum DockBlock {
 
     /**
      * The width the block takes when it is added, in units: a standard item's, or its least when that
-     * is wider. The frequent apps take half the line where it is free: their least holds a single icon.
+     * is wider. Where it is free, a row of apps or letters takes half the line, what plays a third and
+     * the clock a quarter: narrower they hold a single icon, no title, or a time that touches both
+     * ends. The editor's sheet shows each at this width.
      */
     public int addWidth() {
-        if (this == FREQUENT_APPS) return DockLayout.UNITS / 2;
-        return Math.max(DockLayout.STANDARD_WIDTH, leastWidth());
+        switch (this) {
+            case PINNED_APPS:
+            case FREQUENT_APPS:
+            case AZ:
+                return Math.max(DockLayout.UNITS / 2, leastWidth());
+            case MEDIA:
+                return Math.max(DockLayout.UNITS / 3, leastWidth());
+            case CLOCK:
+                return Math.max(DockLayout.UNITS / 4, leastWidth());
+            default:
+                return Math.max(DockLayout.STANDARD_WIDTH, leastWidth());
+        }
     }
 
     /**
