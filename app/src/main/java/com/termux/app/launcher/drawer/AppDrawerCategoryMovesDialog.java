@@ -37,36 +37,62 @@ public final class AppDrawerCategoryMovesDialog {
     private AppDrawerCategoryMovesDialog() {}
 
     /** Shows the waiting review, if any; {@code onApplied} runs on the main thread after a move. */
-    public static void showPending(@NonNull Context context, @Nullable Runnable onApplied) {
+    static void showPending(@NonNull Context context, @Nullable Runnable onApplied) {
         LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
         Review review = store.pending();
-        if (review == null) return;
-        show(context, store, review, onApplied);
+        if (review != null) show(context, review, allTicked(review.moves), onApplied, () -> {});
     }
 
-    static void show(@NonNull Context context, @NonNull LauncherCategoryReviewStore store,
-                     @NonNull Review review, @Nullable Runnable onApplied) {
+    /** Every move starts ticked. */
+    @NonNull
+    public static boolean[] allTicked(@NonNull List<Move> moves) {
+        boolean[] ticked = new boolean[moves.size()];
+        java.util.Arrays.fill(ticked, true);
+        return ticked;
+    }
+
+    /**
+     * Shows {@code review}. {@code ticked} is the caller's, so a page made again by a rotation can
+     * show the review as it was left; {@code onClosed} runs when the person ends it, by any button
+     * or by stepping back.
+     */
+    @NonNull
+    public static AlertDialog show(@NonNull Context context, @NonNull Review review, @NonNull boolean[] ticked,
+                                   @Nullable Runnable onApplied, @NonNull Runnable onClosed) {
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
         AppDrawerCategoryList list = new LauncherCategoryListStore(context).current();
-        CharSequence[] rows = new CharSequence[review.moves.size()];
-        boolean[] ticked = new boolean[review.moves.size()];
-        for (int i = 0; i < rows.length; i++) {
-            Move move = review.moves.get(i);
-            rows[i] = context.getString(R.string.app_drawer_category_review_row, move.label,
-                label(context, list, move.fromSlug), label(context, list, move.toSlug));
-            ticked[i] = true;
-        }
-        AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-            .setTitle(title(context, list, review))
-            .setMultiChoiceItems(rows, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
+        AlertDialog dialog = moves(context, list, title(context, list, review), review.moves, ticked)
             .setPositiveButton(R.string.app_drawer_category_review_apply, (d, which) -> {
+                onClosed.run();
                 List<Move> accepted = new ArrayList<>();
                 for (int i = 0; i < ticked.length; i++) if (ticked[i]) accepted.add(review.moves.get(i));
                 apply(context, store, accepted, onApplied);
             })
-            .setNegativeButton(R.string.app_drawer_category_review_discard, (d, which) -> store.clear())
-            .setNeutralButton(R.string.app_drawer_category_review_later, null)
+            .setNegativeButton(R.string.app_drawer_category_review_discard, (d, which) -> {
+                onClosed.run();
+                store.clear();
+            })
+            .setNeutralButton(R.string.app_drawer_category_review_later, (d, which) -> onClosed.run())
+            .setOnCancelListener(d -> onClosed.run())
             .create();
         dialog.show();
+        return dialog;
+    }
+
+    /** A dialog of moves, one tick each: "FiiO Control: Media → Audio". The buttons are the caller's. */
+    @NonNull
+    static MaterialAlertDialogBuilder moves(@NonNull Context context, @NonNull AppDrawerCategoryList list,
+                                            @NonNull String title, @NonNull List<Move> moves,
+                                            @NonNull boolean[] ticked) {
+        CharSequence[] rows = new CharSequence[moves.size()];
+        for (int i = 0; i < rows.length; i++) {
+            Move move = moves.get(i);
+            rows[i] = context.getString(R.string.app_drawer_category_review_row, move.label,
+                label(context, list, move.fromSlug), label(context, list, move.toSlug));
+        }
+        return new MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setMultiChoiceItems(rows, ticked, (d, which, isChecked) -> ticked[which] = isChecked);
     }
 
     private static void apply(@NonNull Context context, @NonNull LauncherCategoryReviewStore store,

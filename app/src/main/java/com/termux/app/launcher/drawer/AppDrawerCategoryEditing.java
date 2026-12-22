@@ -1,6 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -17,14 +18,19 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.app.SuggestionBarView;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
+import com.termux.app.launcher.data.LauncherCategoryAsk;
 import com.termux.app.launcher.data.LauncherCategoryEdits;
 import com.termux.app.launcher.data.LauncherCategoryListStore;
+import com.termux.app.launcher.data.LauncherCategoryMoves;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
+import com.termux.app.launcher.data.LauncherCategoryPendingApps;
+import com.termux.app.launcher.data.LauncherCategoryReviewStore;
 import com.termux.app.launcher.data.LauncherCategorySortService;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.notice.AppNotice;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -57,6 +63,9 @@ final class AppDrawerCategoryEditing {
 
         /** The categories or a placement changed: classify again and rebind. */
         void reclassify();
+
+        /** What waits for the person changed: read the row above the categories again. */
+        void noticeChanged();
     }
 
     @NonNull private final Context context;
@@ -131,8 +140,7 @@ final class AppDrawerCategoryEditing {
 
     private void fill(@NonNull AppDrawerCategory category) {
         AppNotice.show(context, context.getString(R.string.app_drawer_category_fill_started), false);
-        CategorySortNow.propose(context,
-            intent -> intent.putExtra(LauncherCategorySortService.EXTRA_FILL, category.slug));
+        CategorySortNow.propose(context, LauncherCategoryAsk.fill(category.slug));
     }
 
     private void confirmDelete(@NonNull AppDrawerCategory category, @NonNull String label) {
@@ -167,9 +175,7 @@ final class AppDrawerCategoryEditing {
                 host.reclassify();
                 if (resort.isEmpty()) return;
                 // With no model to ask, the drawer's own rules have already placed the apps.
-                CategorySortNow.propose(app, intent -> intent
-                    .putExtra(LauncherCategorySortService.EXTRA_RESORT, resort.toArray(new String[0]))
-                    .putExtra(LauncherCategorySortService.EXTRA_DELETED, category.slug), started -> {});
+                CategorySortNow.propose(app, LauncherCategoryAsk.deleted(category.slug, resort), outcome -> {});
             });
         });
     }
@@ -213,39 +219,148 @@ final class AppDrawerCategoryEditing {
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
     }
 
-    /** Takes the AI category or turns it down for good; the apps that move are named first. */
-    void offerAi(@NonNull List<LauncherAppEntry> apps) {
-        List<String> names = new ArrayList<>();
-        for (LauncherAppEntry app : apps) names.add(String.valueOf(app.label));
+    /**
+     * Puts what waits for the person in the row above the categories: a sort at work, moves to
+     * review, a sort to ask again, or the AI category. The row stays until it is answered.
+     *
+     * @return what the row says now
+     */
+    @NonNull
+    AppDrawerCategoryNotice showNotice(@NonNull AppDrawerCategoryView view) {
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
+        LauncherCategoryMoves.Review review = store.pending();
+        LauncherCategoryAsk ask = store.asked();
+        int aiApps = aiOnOffer() ? aiMoves.size() : 0;
+        AppDrawerCategoryNotice notice = AppDrawerCategoryNotice.of(LauncherCategorySortService.isProposing(),
+            LauncherCategorySortService.isRunning(), review != null, ask != null, aiApps);
+        Resources resources = context.getResources();
+        switch (notice) {
+            case SORTING:
+                view.setNotice(resources.getString(R.string.app_drawer_category_notice_sorting), null, null);
+                break;
+            case REVIEW:
+                int moves = review == null ? 0 : review.moves.size();
+                view.setNotice(resources.getQuantityString(R.plurals.app_drawer_category_review_notice, moves, moves),
+                    resources.getString(R.string.app_drawer_category_notice_review), this::review);
+                break;
+            case UNFINISHED:
+                view.setNotice(resources.getString(R.string.app_drawer_category_notice_unfinished),
+                    resources.getString(R.string.app_drawer_category_notice_try_again), this::offerAgain);
+                break;
+            case AI_CATEGORY:
+                view.setNotice(resources.getQuantityString(R.plurals.app_drawer_category_ai_notice, aiApps, aiApps),
+                    resources.getString(R.string.app_drawer_category_notice_review), this::offerAi);
+                break;
+            default:
+                view.setNotice(null, null, null);
+                break;
+        }
+        return notice;
+    }
+
+    /** The sort that did not finish, with its reason: ask it again, or let it go. */
+    private void offerAgain() {
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(context);
+        LauncherCategoryAsk ask = store.asked();
+        if (ask == null) return;
+        String why = ask.error == null || ask.error.trim().isEmpty()
+            ? context.getString(R.string.app_drawer_category_unfinished_body) : ask.error;
         new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.app_drawer_category_ai_title)
-            .setMessage(context.getString(R.string.app_drawer_category_ai_body, String.join(", ", names)))
-            .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> addAi(apps))
-            .setNegativeButton(R.string.app_drawer_category_ai_decline, (d, which) ->
-                list.write(list.current().declining(AppDrawerCategory.AI.slug)))
+            .setTitle(R.string.app_drawer_category_unfinished_title)
+            .setMessage(why)
+            .setPositiveButton(R.string.app_drawer_category_notice_try_again,
+                (d, which) -> CategorySortNow.propose(context, ask))
+            .setNegativeButton(R.string.app_drawer_category_unfinished_dismiss, (d, which) -> store.dropAsked())
+            .show();
+    }
+
+    // ------------------------------------------------------------------ the AI category
+
+    /** The apps {@link #aiMoves} was worked out for, by id; null when it has to be again. */
+    @Nullable private List<String> aiCheckedIds;
+    /** What the AI category would take on a phone from before it, each from where it is now. */
+    @NonNull private List<LauncherCategoryMoves.Move> aiMoves = Collections.emptyList();
+
+    /** This phone has no AI category and has not turned it down. */
+    private boolean aiOnOffer() {
+        return list.current().pending().contains(AppDrawerCategory.AI.slug);
+    }
+
+    /** A category or a placement changed: which apps the AI category would take is out of date. */
+    void categoriesChanged() {
+        aiCheckedIds = null;
+        lookForAiApps();
+    }
+
+    /**
+     * Works out what the AI category would take, off the main thread, when it is on offer and the
+     * apps are not the ones already looked at; the drawer hears when that is known.
+     */
+    void lookForAiApps() {
+        if (!aiOnOffer()) return;
+        List<LauncherAppEntry> catalogue = new ArrayList<>(host.catalogue());
+        // Keyed on the apps, not the list: the provider hands out a new list when any app is hidden.
+        List<String> ids = new ArrayList<>(catalogue.size());
+        for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
+        if (ids.equals(aiCheckedIds)) return;
+        aiCheckedIds = ids;
+        Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            List<LauncherCategoryMoves.Move> found;
+            try {
+                found = LauncherCategoryPendingApps.movesInto(app, catalogue, AppDrawerCategory.AI);
+            } catch (RuntimeException e) {
+                found = Collections.emptyList();
+            }
+            List<LauncherCategoryMoves.Move> moves = found;
+            main.post(() -> {
+                if (aiCheckedIds != ids) return;
+                aiMoves = moves;
+                host.noticeChanged();
+            });
+        });
+    }
+
+    /** Takes the AI category or turns it down for good; each app is shown with where it is now. */
+    private void offerAi() {
+        List<LauncherCategoryMoves.Move> moves = aiMoves;
+        boolean[] ticked = AppDrawerCategoryMovesDialog.allTicked(moves);
+        AppDrawerCategoryMovesDialog.moves(context, list.current().adopting(AppDrawerCategory.AI.slug),
+                context.getString(R.string.app_drawer_category_ai_title), moves, ticked)
+            .setPositiveButton(R.string.app_drawer_category_ai_add, (d, which) -> addAi(moves, ticked))
+            .setNegativeButton(R.string.app_drawer_category_ai_decline, (d, which) -> {
+                list.write(list.current().declining(AppDrawerCategory.AI.slug));
+                host.noticeChanged();
+            })
+            .setNeutralButton(R.string.app_drawer_category_review_later, null)
             .show();
     }
 
     /**
-     * Takes the AI category and files the apps the person was shown under it: a model's older
-     * answer in the file would otherwise keep them where they were.
+     * Takes the AI category and files each app the person was shown: a ticked one under it (a
+     * model's older answer in the file would keep it where it was), the others where they are (the
+     * drawer's rules would move them now that the category exists).
      */
-    private void addAi(@NonNull List<LauncherAppEntry> apps) {
-        list.write(list.current().adopting(AppDrawerCategory.AI.slug));
-        host.reclassify();
-        List<com.termux.app.launcher.data.LauncherCategoryMoves.Move> moves = new ArrayList<>();
-        for (LauncherAppEntry app : apps)
-            moves.add(new com.termux.app.launcher.data.LauncherCategoryMoves.Move(app.appRef.packageName,
-                String.valueOf(app.label), AppDrawerCategory.OTHER.slug, AppDrawerCategory.AI.slug));
+    private void addAi(@NonNull List<LauncherCategoryMoves.Move> shown, @NonNull boolean[] ticked) {
+        List<LauncherCategoryMoves.Move> filed = new ArrayList<>();
+        for (int i = 0; i < ticked.length; i++) {
+            LauncherCategoryMoves.Move move = shown.get(i);
+            filed.add(ticked[i] ? move : new LauncherCategoryMoves.Move(move.packageName, move.label,
+                move.fromSlug, move.fromSlug));
+        }
         Context app = context.getApplicationContext();
         IO.execute(() -> {
             try {
-                new com.termux.app.launcher.data.LauncherCategoryReviewStore(app).file(moves);
+                new LauncherCategoryReviewStore(app).file(filed);
             } catch (Exception ignored) {
                 // The rules already place the curated AI apps; a file that cannot be written leaves
                 // only a model's older answers where they were.
             }
-            main.post(host::reclassify);
+            main.post(() -> {
+                list.write(list.current().adopting(AppDrawerCategory.AI.slug));
+                host.reclassify();
+                host.noticeChanged();
+            });
         });
     }
 

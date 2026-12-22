@@ -132,11 +132,11 @@ public final class SettingsBackupFormat {
         "command_palette_query_memory_v1",
         "app_launcher_category_sort_state_v1",
         "app_launcher_category_answered_other_v1",
-        // Category moves waiting for review, and the drawer's once-only category offers
-        // (LauncherCategoryReviewStore, LauncherCategoryListStore): this phone's apps, this phone's offers.
+        // Category moves waiting for review, and the drawer's once-only category offer
+        // (LauncherCategoryReviewStore, LauncherCategoryListStore): this phone's apps, this phone's offer.
         "app_launcher_category_review_v1",
+        "app_launcher_category_asked_v1",
         "app_launcher_category_suggest_offered_v1",
-        "app_launcher_category_ai_offered_v1",
         // Caches and transient state (SettingsActivity, AppearanceReturnState).
         "settings_back_stack_state_v1",
         "appearance_return_state_v1",

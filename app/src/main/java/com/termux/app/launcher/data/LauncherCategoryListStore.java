@@ -45,7 +45,6 @@ public final class LauncherCategoryListStore {
     private static volatile int sVersion;
 
     private static final String PREFS_KEY_SUGGEST_OFFERED_V1 = "app_launcher_category_suggest_offered_v1";
-    private static final String PREFS_KEY_AI_OFFERED_V1 = "app_launcher_category_ai_offered_v1";
 
     private final SharedPreferences preferences;
 
@@ -78,15 +77,6 @@ public final class LauncherCategoryListStore {
 
     public void markSuggestOffered() {
         preferences.edit().putBoolean(PREFS_KEY_SUGGEST_OFFERED_V1, true).apply();
-    }
-
-    /** True once the drawer has offered the AI category to a phone that did not have it. */
-    public boolean aiOffered() {
-        return preferences.getBoolean(PREFS_KEY_AI_OFFERED_V1, false);
-    }
-
-    public void markAiOffered() {
-        preferences.edit().putBoolean(PREFS_KEY_AI_OFFERED_V1, true).apply();
     }
 
     /** Bumped on every write: what the drawer's classify memo compares. */

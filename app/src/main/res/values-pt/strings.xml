@@ -840,13 +840,18 @@
     </plurals>
     <string name="app_drawer_category_review_notice_hint">Toque para conferir</string>
     <plurals name="app_drawer_category_ai_notice">
-        <item quantity="one">Adicionar uma categoria de IA? %1$d app seria movido</item>
-        <item quantity="many">Adicionar uma categoria de IA? %1$d apps seriam movidos</item>
-        <item quantity="other">Adicionar uma categoria de IA? %1$d apps seriam movidos</item>
+        <item quantity="one">%1$d app combina com uma nova categoria de IA</item>
+        <item quantity="many">%1$d apps combinam com uma nova categoria de IA</item>
+        <item quantity="other">%1$d apps combinam com uma nova categoria de IA</item>
     </plurals>
-    <string name="app_drawer_category_ai_notice_hint">Toque para ver quais</string>
+    <string name="app_drawer_category_notice_sorting">Organizando seus apps…</string>
+    <string name="app_drawer_category_notice_review">Conferir</string>
+    <string name="app_drawer_category_notice_unfinished">Seus apps não foram organizados</string>
+    <string name="app_drawer_category_notice_try_again">Tentar de novo</string>
+    <string name="app_drawer_category_unfinished_title">Não foi possível organizar seus apps</string>
+    <string name="app_drawer_category_unfinished_body">A organização parou antes de terminar.</string>
+    <string name="app_drawer_category_unfinished_dismiss">Dispensar</string>
     <string name="app_drawer_category_ai_title">Adicionar uma categoria de IA?</string>
-    <string name="app_drawer_category_ai_body">%1$s iria para ela.</string>
     <string name="app_drawer_category_ai_add">Adicionar</string>
     <string name="app_drawer_category_ai_decline">Não, obrigado</string>
     <string name="app_drawer_category_suggest_notice">Receba categorias que combinam com seus apps</string>
@@ -860,6 +865,7 @@
     <string name="app_drawer_category_suggest_on_device_later">Ainda não disponível no modelo deste aparelho</string>
     <string name="app_drawer_category_suggest_asking">Perguntando a %1$s…</string>
     <string name="app_drawer_category_suggest_failed">Não foi possível obter sugestões. %1$s</string>
+    <string name="app_drawer_category_suggest_unreadable">Não foi possível ler a resposta.</string>
     <string name="app_drawer_category_suggest_none">Suas categorias já combinam com seus apps.</string>
     <string name="app_drawer_category_suggest_review_title">Manter estas mudanças?</string>
     <string name="app_drawer_category_suggest_apply">Manter</string>

@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +27,7 @@ import com.termux.ai.TaiCallerRequests;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiManager;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.data.LauncherCategoryAsk;
 import com.termux.app.launcher.data.LauncherCategoryCatalogue;
 import com.termux.app.launcher.data.LauncherCategoryEdits;
 import com.termux.app.launcher.data.LauncherCategoryListStore;
@@ -53,7 +56,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * "Suggest categories for my apps", from the sort chooser: the ways to ask (an online model, an AI
@@ -71,12 +73,78 @@ final class CategorySuggestDialogs {
     });
     /** A whole drawer's suggestions from a free-plan model: give it time. */
     private static final long REMOTE_TIMEOUT_MS = 180_000L;
-    private static final int REPLY_MAX_TOKENS = 2048;
+    private static final int REPLY_MAX_TOKENS = 4096;
 
     private CategorySuggestDialogs() {}
 
+    // ------------------------------------------------------------------ the page they stand on
+
+    /** One dialog of the flow, opened on whichever page is in front with what it held so far. */
+    private interface Step {
+        @NonNull AlertDialog open(@NonNull Context context);
+    }
+
+    /** The settings page in front, or null; its rotation makes a new one. */
+    @Nullable private static Context sPage;
+    /** Where the flow is, or null when none is under way. It outlives the page a rotation ends. */
+    @Nullable private static Step sStep;
+    @Nullable private static AlertDialog sDialog;
+    /** The apps are being sorted into categories kept on this page: it shows the moves itself. */
+    private static boolean sAwaitingMoves;
+    private static final Runnable MOVES_LISTENER = CategorySuggestDialogs::onMovesChanged;
+
+    /** The page is in front: shows the step the flow had reached before a rotation, if any. */
+    static void attach(@NonNull Context page) {
+        sPage = page;
+        LauncherCategoryReviewStore.setListener(MOVES_LISTENER);
+        if (sStep != null && sDialog == null) sDialog = sStep.open(page);
+        onMovesChanged();
+    }
+
+    /** The page is going: its dialog with it, and the flow too unless the page comes back rotated. */
+    static void detach(@NonNull Context page, boolean comesBack) {
+        if (sPage != page) return;
+        sPage = null;
+        LauncherCategoryReviewStore.removeListener(MOVES_LISTENER);
+        AlertDialog dialog = sDialog;
+        sDialog = null;
+        if (dialog != null) dialog.dismiss();
+        if (comesBack) return;
+        sStep = null;
+        sAwaitingMoves = false;
+    }
+
+    /** Moves the flow on to {@code step}, or ends it with null. */
+    private static void go(@Nullable Step step) {
+        AlertDialog before = sDialog;
+        sDialog = null;
+        sStep = step;
+        if (before != null) before.dismiss();
+        Context page = sPage;
+        if (step != null && page != null) sDialog = step.open(page);
+    }
+
+    private static void onMovesChanged() {
+        Context page = sPage;
+        if (!sAwaitingMoves || page == null || LauncherCategorySortService.isRunning()) return;
+        sAwaitingMoves = false;
+        // What did not finish is in the page's own sort row, and waits in the drawer.
+        LauncherCategoryMoves.Review review = new LauncherCategoryReviewStore(page).pending();
+        if (review != null) showMoves(review);
+    }
+
+    private static void showMoves(@NonNull LauncherCategoryMoves.Review review) {
+        boolean[] ticked = AppDrawerCategoryMovesDialog.allTicked(review.moves);
+        go(context -> AppDrawerCategoryMovesDialog.show(context, review, ticked, null, () -> go(null)));
+    }
+
     /** The ways to ask, as the sort chooser's cards. */
-    static void showRoutes(@NonNull Context context, @NonNull LauncherCategorySortPlan plan) {
+    static void showRoutes(@NonNull LauncherCategorySortPlan plan) {
+        go(context -> routes(context, plan));
+    }
+
+    @NonNull
+    private static AlertDialog routes(@NonNull Context context, @NonNull LauncherCategorySortPlan plan) {
         float density = context.getResources().getDisplayMetrics().density;
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -87,7 +155,8 @@ final class CategorySuggestDialogs {
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.app_drawer_category_suggest_title)
             .setView(scroll)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel, (d, which) -> go(null))
+            .setOnCancelListener(d -> go(null))
             .create();
 
         boolean online = plan.remote && plan.hasModel();
@@ -97,16 +166,13 @@ final class CategorySuggestDialogs {
             context.getString(online ? R.string.app_drawer_category_suggest_online_summary
                 : R.string.app_drawer_category_suggest_online_none_summary),
             online ? context.getString(R.string.settings_app_drawer_category_sort_paste_warning) : null,
-            online, () -> {
-                dialog.dismiss();
-                askOnline(context, plan);
-            }));
+            online, () -> askOnline(context, plan)));
         container.addView(CategorySortDialogs.buildRow(context, R.drawable.ic_symbol_content_copy,
             context.getString(R.string.settings_app_drawer_category_sort_paste),
             context.getString(R.string.settings_app_drawer_category_sort_paste_summary),
             context.getString(R.string.settings_app_drawer_category_sort_paste_warning),
             true, () -> {
-                dialog.dismiss();
+                go(null);
                 askByPaste(context);
             }));
         // Shown, not offered: the on-device model's suggestions are not proven yet.
@@ -115,16 +181,28 @@ final class CategorySuggestDialogs {
             context.getString(R.string.app_drawer_category_suggest_on_device_later),
             null, false, () -> {}));
         dialog.show();
+        return dialog;
     }
 
     /** What a prompt is built from, read off the main thread. */
     private static final class Snapshot {
         final AppDrawerCategoryList list;
+        final Map<String, List<String>> appsBySlug;
+        final Map<String, String> labelBySlug;
         final String prompt;
 
-        Snapshot(@NonNull AppDrawerCategoryList list, @NonNull String prompt) {
+        Snapshot(@NonNull AppDrawerCategoryList list, @NonNull Map<String, List<String>> appsBySlug,
+                 @NonNull Map<String, String> labelBySlug, @NonNull String prompt) {
             this.list = list;
+            this.appsBySlug = appsBySlug;
+            this.labelBySlug = labelBySlug;
             this.prompt = prompt;
+        }
+
+        /** The changes {@code reply} proposes, or null when it cannot be read. */
+        @Nullable
+        List<Change> read(@Nullable String reply) {
+            return LauncherCategorySuggestions.parse(reply, list, appsBySlug, labelBySlug);
         }
     }
 
@@ -145,22 +223,26 @@ final class CategorySuggestDialogs {
         Resources resources = context.getResources();
         for (AppDrawerCategory category : list.all()) labelBySlug.put(category.slug, category.label(resources));
         String language = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH);
-        return new Snapshot(list, LauncherCategorySuggestions.prompt(list, appsBySlug, labelBySlug,
+        return new Snapshot(list, appsBySlug, labelBySlug, LauncherCategorySuggestions.prompt(list, appsBySlug, labelBySlug,
             language.isEmpty() ? "English" : language));
     }
 
-    private static void askOnline(@NonNull Context context, @NonNull LauncherCategorySortPlan plan) {
-        AtomicBoolean cancelled = new AtomicBoolean();
-        AlertDialog waiting = new MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.app_drawer_category_suggest_title)
-            .setMessage(context.getString(R.string.app_drawer_category_suggest_asking, plan.displayId()))
-            .setNegativeButton(android.R.string.cancel, (d, which) -> cancelled.set(true))
-            .setOnCancelListener(d -> cancelled.set(true))
-            .create();
-        waiting.show();
+    private static void askOnline(@NonNull Context page, @NonNull LauncherCategorySortPlan plan) {
+        Context context = page.getApplicationContext();
+        Step asking = shown -> {
+            AlertDialog waiting = new MaterialAlertDialogBuilder(shown)
+                .setTitle(R.string.app_drawer_category_suggest_title)
+                .setMessage(shown.getString(R.string.app_drawer_category_suggest_asking, plan.displayId()))
+                .setNegativeButton(android.R.string.cancel, (d, which) -> go(null))
+                .setOnCancelListener(d -> go(null))
+                .create();
+            waiting.show();
+            return waiting;
+        };
+        go(asking);
         IO.execute(() -> {
             String error = null;
-            List<Change> changes = new ArrayList<>();
+            List<Change> changes = null;
             AppDrawerCategoryList list = null;
             try {
                 Snapshot snapshot = snapshot(context);
@@ -170,7 +252,7 @@ final class CategorySuggestDialogs {
                             TaiCallerRequests.categoryBody(plan.model, snapshot.prompt, REPLY_MAX_TOKENS))
                         .priority(FeatureRequest.Priority.NORMAL)
                         .timeoutMs(Math.max(REMOTE_TIMEOUT_MS, TaiManager.DEFAULT_CHAT_TIMEOUT_MS)));
-                if (response.ok()) changes = LauncherCategorySuggestions.parse(response.text, list);
+                if (response.ok()) changes = snapshot.read(response.text);
                 else error = response.errorMessage == null ? "" : response.errorMessage;
             } catch (Exception e) {
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -179,14 +261,12 @@ final class CategorySuggestDialogs {
             AppDrawerCategoryList read = list;
             List<Change> found = changes;
             MAIN.post(() -> {
-                if (cancelled.get() || !CategorySortDialogs.isContextAlive(context)) return;
-                waiting.dismiss();
-                if (failed != null || read == null) {
-                    AppNotice.show(context, context.getString(R.string.app_drawer_category_suggest_failed,
-                        failed == null ? "" : failed), true);
-                    return;
-                }
-                showReview(context, read, found);
+                // Cancelled, or the page was left: a rotation keeps the step.
+                if (sStep != asking) return;
+                go(null);
+                if (failed != null || read == null) say(failed);
+                else if (found == null) say(context.getString(R.string.app_drawer_category_suggest_unreadable));
+                else showReview(read, found);
             });
         });
     }
@@ -197,22 +277,27 @@ final class CategorySuggestDialogs {
             try {
                 snapshot = snapshot(context);
             } catch (RuntimeException e) {
-                MAIN.post(() -> failed(context, e));
+                MAIN.post(() -> say(e.getMessage()));
                 return;
             }
             MAIN.post(() -> {
-                if (!CategorySortDialogs.isContextAlive(context)) return;
-                copy(context, snapshot.prompt, false);
-                showPasteBack(context, snapshot.prompt, R.string.app_drawer_category_suggest_title, reply ->
-                    showReview(context, snapshot.list, LauncherCategorySuggestions.parse(reply, snapshot.list)));
+                Context page = sPage;
+                if (page == null) return;
+                copy(page, snapshot.prompt, false);
+                showPasteBack(snapshot.prompt, R.string.app_drawer_category_suggest_title, reply -> {
+                    List<Change> found = snapshot.read(reply);
+                    if (found != null) showReview(snapshot.list, found);
+                    else say(context.getString(R.string.app_drawer_category_suggest_unreadable));
+                });
             });
         });
     }
 
-    private static void failed(@NonNull Context context, @NonNull Exception e) {
-        if (!CategorySortDialogs.isContextAlive(context)) return;
-        AppNotice.show(context, context.getString(R.string.app_drawer_category_suggest_failed,
-            e.getMessage() == null ? "" : e.getMessage()), true);
+    /** Why there are no suggestions, on the page in front. */
+    private static void say(@Nullable String why) {
+        Context page = sPage;
+        if (page == null) return;
+        AppNotice.show(page, page.getString(R.string.app_drawer_category_suggest_failed, why == null ? "" : why), true);
     }
 
     /** What a re-sort by the AI chat is asked about and measured against, read off the main thread. */
@@ -255,14 +340,15 @@ final class CategorySuggestDialogs {
                 }
                 resort = new Resort(list, apps, now, labels, dragged);
             } catch (RuntimeException e) {
-                MAIN.post(() -> failed(context, e));
+                MAIN.post(() -> say(e.getMessage()));
                 return;
             }
             MAIN.post(() -> {
-                if (!CategorySortDialogs.isContextAlive(context) || resort.apps.isEmpty()) return;
+                Context page = sPage;
+                if (page == null || resort.apps.isEmpty()) return;
                 String prompt = LauncherCategorySortPrompt.pasteablePrompt(resort.list, resort.apps);
-                copy(context, prompt, false);
-                showPasteBack(context, prompt, R.string.app_drawer_category_suggest_resort_title, reply -> {
+                copy(page, prompt, false);
+                showPasteBack(prompt, R.string.app_drawer_category_suggest_resort_title, reply -> {
                     java.util.Set<String> asked = new java.util.HashSet<>();
                     for (LauncherCategorySortPrompt.AppEntry app : resort.apps) asked.add(app.packageName);
                     Map<String, String> answers = LauncherCategorySortPrompt.parsePastedReply(resort.list, reply, asked);
@@ -272,9 +358,10 @@ final class CategorySuggestDialogs {
                         AppNotice.show(context, R.string.app_drawer_category_review_none, false);
                         return;
                     }
-                    new LauncherCategoryReviewStore(context).offer(
-                        new LauncherCategoryMoves.Review(LauncherCategoryMoves.Reason.LIST, null, moves));
-                    AppDrawerCategoryMovesDialog.showPending(context, null);
+                    LauncherCategoryMoves.Review review =
+                        new LauncherCategoryMoves.Review(LauncherCategoryMoves.Reason.LIST, null, moves);
+                    new LauncherCategoryReviewStore(context).offer(review);
+                    showMoves(review);
                 });
             });
         });
@@ -285,8 +372,17 @@ final class CategorySuggestDialogs {
         if (toast) AppNotice.show(context, R.string.settings_app_drawer_category_sort_paste_copied, false);
     }
 
-    private static void showPasteBack(@NonNull Context context, @NonNull String prompt, @androidx.annotation.StringRes int title,
+    private static void showPasteBack(@NonNull String prompt, @androidx.annotation.StringRes int title,
                                       @NonNull java.util.function.Consumer<String> onReply) {
+        String[] typed = {""};
+        go(context -> pasteBack(context, prompt, title, typed, onReply));
+    }
+
+    /** @param typed what is in the field so far, kept by the caller */
+    @NonNull
+    private static AlertDialog pasteBack(@NonNull Context context, @NonNull String prompt,
+                                         @androidx.annotation.StringRes int title, @NonNull String[] typed,
+                                         @NonNull java.util.function.Consumer<String> onReply) {
         float density = context.getResources().getDisplayMetrics().density;
         TextInputLayout inputLayout = new TextInputLayout(context);
         inputLayout.setHint(context.getString(R.string.settings_app_drawer_category_sort_paste_input_hint));
@@ -298,6 +394,16 @@ final class CategorySuggestDialogs {
         input.setMinLines(6);
         input.setMaxLines(12);
         input.setGravity(Gravity.TOP | Gravity.START);
+        input.setText(typed[0]);
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
+
+            @Override public void afterTextChanged(Editable text) {
+                typed[0] = text.toString();
+            }
+        });
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
         int padH = Math.round(24 * density);
@@ -308,48 +414,58 @@ final class CategorySuggestDialogs {
             .setTitle(title)
             .setMessage(R.string.settings_app_drawer_category_sort_paste_dialog_body)
             .setView(layout)
-            .setPositiveButton(R.string.settings_app_drawer_category_sort_paste_apply, (d, which) ->
-                onReply.accept(String.valueOf(input.getText())))
+            .setPositiveButton(R.string.settings_app_drawer_category_sort_paste_apply, (d, which) -> {
+                go(null);
+                onReply.accept(typed[0]);
+            })
             .setNeutralButton(R.string.settings_app_drawer_category_sort_paste_copy_again, null)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel, (d, which) -> go(null))
+            .setOnCancelListener(d -> go(null))
             .create();
         dialog.show();
         View copyButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
         if (copyButton != null) copyButton.setOnClickListener(v -> copy(context, prompt, true));
+        return dialog;
     }
 
     /**
      * One tick per change, all ticked; the defaults this phone has not taken yet (the AI category)
      * come first. Accepting writes the new list, then asks the model where the apps go now.
      */
-    static void showReview(@NonNull Context context, @NonNull AppDrawerCategoryList list,
-                           @NonNull List<Change> suggested) {
+    static void showReview(@NonNull AppDrawerCategoryList list, @NonNull List<Change> suggested) {
         List<Change> changes = new ArrayList<>();
         for (String slug : list.pending()) changes.add(Change.adopt(slug));
         changes.addAll(suggested);
+        boolean[] ticked = new boolean[changes.size()];
+        java.util.Arrays.fill(ticked, true);
+        go(context -> review(context, list, changes, ticked));
+    }
+
+    /** @param ticked the ticks so far, kept by the caller */
+    @NonNull
+    private static AlertDialog review(@NonNull Context context, @NonNull AppDrawerCategoryList list,
+                                      @NonNull List<Change> changes, @NonNull boolean[] ticked) {
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
+            .setOnCancelListener(d -> go(null));
         if (changes.isEmpty()) {
-            new MaterialAlertDialogBuilder(context)
+            return builder
                 .setTitle(R.string.app_drawer_category_suggest_title)
                 .setMessage(R.string.app_drawer_category_suggest_none)
-                .setPositiveButton(android.R.string.ok, null)
+                .setPositiveButton(android.R.string.ok, (d, which) -> go(null))
                 .show();
-            return;
         }
         CharSequence[] rows = new CharSequence[changes.size()];
-        boolean[] ticked = new boolean[changes.size()];
-        for (int i = 0; i < rows.length; i++) {
-            rows[i] = describe(context, list, changes.get(i));
-            ticked[i] = true;
-        }
-        new MaterialAlertDialogBuilder(context)
+        for (int i = 0; i < rows.length; i++) rows[i] = describe(context, list, changes.get(i));
+        return builder
             .setTitle(R.string.app_drawer_category_suggest_review_title)
             .setMultiChoiceItems(rows, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
             .setPositiveButton(R.string.app_drawer_category_suggest_apply, (d, which) -> {
+                go(null);
                 List<Change> accepted = new ArrayList<>();
                 for (int i = 0; i < ticked.length; i++) if (ticked[i]) accepted.add(changes.get(i));
                 apply(context, accepted);
             })
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel, (d, which) -> go(null))
             .show();
     }
 
@@ -381,12 +497,16 @@ final class CategorySuggestDialogs {
                     AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_failed, ""), false);
                     return;
                 }
-                CategorySortNow.propose(app,
-                    intent -> intent.putExtra(LauncherCategorySortService.EXTRA_RESORT_ALL, true),
-                    started -> {
-                        if (started) AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_sorting), false);
-                        else if (CategorySortDialogs.isContextAlive(context)) resortByPaste(context);
-                    });
+                CategorySortNow.propose(app, LauncherCategoryAsk.everyApp(), outcome -> {
+                    if (outcome == CategorySortNow.Proposed.NO_MODEL) {
+                        resortByPaste(app);
+                        return;
+                    }
+                    // Behind another sort the question waits in the drawer instead.
+                    if (outcome != CategorySortNow.Proposed.STARTED) return;
+                    sAwaitingMoves = sPage != null;
+                    AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_sorting), false);
+                });
             });
         });
     }

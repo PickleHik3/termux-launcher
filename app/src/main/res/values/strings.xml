@@ -976,12 +976,17 @@
     </plurals>
     <string name="app_drawer_category_review_notice_hint">Tap to review</string>
     <plurals name="app_drawer_category_ai_notice">
-        <item quantity="one">Add an AI category? %1$d app would move</item>
-        <item quantity="other">Add an AI category? %1$d apps would move</item>
+        <item quantity="one">%1$d app fits a new AI category</item>
+        <item quantity="other">%1$d apps fit a new AI category</item>
     </plurals>
-    <string name="app_drawer_category_ai_notice_hint">Tap to see which</string>
+    <string name="app_drawer_category_notice_sorting">Sorting your apps…</string>
+    <string name="app_drawer_category_notice_review">Review</string>
+    <string name="app_drawer_category_notice_unfinished">Your apps weren\'t sorted</string>
+    <string name="app_drawer_category_notice_try_again">Try again</string>
+    <string name="app_drawer_category_unfinished_title">Couldn\'t sort your apps</string>
+    <string name="app_drawer_category_unfinished_body">The sort stopped before it finished.</string>
+    <string name="app_drawer_category_unfinished_dismiss">Dismiss</string>
     <string name="app_drawer_category_ai_title">Add an AI category?</string>
-    <string name="app_drawer_category_ai_body">%1$s would move into it.</string>
     <string name="app_drawer_category_ai_add">Add</string>
     <string name="app_drawer_category_ai_decline">No thanks</string>
     <string name="app_drawer_category_suggest_notice">Get categories that fit your apps</string>
@@ -995,6 +1000,7 @@
     <string name="app_drawer_category_suggest_on_device_later">Not available on this device\'s model yet</string>
     <string name="app_drawer_category_suggest_asking">Asking %1$s…</string>
     <string name="app_drawer_category_suggest_failed">Couldn\'t get suggestions. %1$s</string>
+    <string name="app_drawer_category_suggest_unreadable">The answer couldn\'t be read.</string>
     <string name="app_drawer_category_suggest_none">Your categories already fit your apps.</string>
     <string name="app_drawer_category_suggest_review_title">Keep these changes?</string>
     <string name="app_drawer_category_suggest_apply">Keep</string>

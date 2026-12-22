@@ -852,14 +852,19 @@
     </plurals>
     <string name="app_drawer_category_review_notice_hint">Нажмите, чтобы проверить</string>
     <plurals name="app_drawer_category_ai_notice">
-        <item quantity="one">Добавить категорию «ИИ»? Туда перейдёт %1$d приложение</item>
-        <item quantity="few">Добавить категорию «ИИ»? Туда перейдут %1$d приложения</item>
-        <item quantity="many">Добавить категорию «ИИ»? Туда перейдут %1$d приложений</item>
-        <item quantity="other">Добавить категорию «ИИ»? Туда перейдут %1$d приложения</item>
+        <item quantity="one">%1$d приложение подходит для новой категории «ИИ»</item>
+        <item quantity="few">%1$d приложения подходят для новой категории «ИИ»</item>
+        <item quantity="many">%1$d приложений подходят для новой категории «ИИ»</item>
+        <item quantity="other">%1$d приложения подходят для новой категории «ИИ»</item>
     </plurals>
-    <string name="app_drawer_category_ai_notice_hint">Нажмите, чтобы увидеть какие</string>
+    <string name="app_drawer_category_notice_sorting">Раскладываем приложения…</string>
+    <string name="app_drawer_category_notice_review">Проверить</string>
+    <string name="app_drawer_category_notice_unfinished">Приложения не разложены</string>
+    <string name="app_drawer_category_notice_try_again">Повторить</string>
+    <string name="app_drawer_category_unfinished_title">Не удалось разложить приложения</string>
+    <string name="app_drawer_category_unfinished_body">Сортировка остановилась, не закончив.</string>
+    <string name="app_drawer_category_unfinished_dismiss">Закрыть</string>
     <string name="app_drawer_category_ai_title">Добавить категорию «ИИ»?</string>
-    <string name="app_drawer_category_ai_body">Туда перейдёт: %1$s.</string>
     <string name="app_drawer_category_ai_add">Добавить</string>
     <string name="app_drawer_category_ai_decline">Нет, спасибо</string>
     <string name="app_drawer_category_suggest_notice">Категории под ваши приложения</string>
@@ -873,6 +878,7 @@
     <string name="app_drawer_category_suggest_on_device_later">Пока недоступно для модели на этом устройстве</string>
     <string name="app_drawer_category_suggest_asking">Запрос: %1$s…</string>
     <string name="app_drawer_category_suggest_failed">Не удалось получить варианты. %1$s</string>
+    <string name="app_drawer_category_suggest_unreadable">Не удалось прочитать ответ.</string>
     <string name="app_drawer_category_suggest_none">Ваши категории уже подходят к приложениям.</string>
     <string name="app_drawer_category_suggest_review_title">Оставить эти изменения?</string>
     <string name="app_drawer_category_suggest_apply">Оставить</string>

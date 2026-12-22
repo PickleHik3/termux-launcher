@@ -245,8 +245,6 @@ public final class AppDrawerContentView extends FrameLayout
     private final LauncherCategoryListStore mCategoryList;
     private final AppDrawerCategoryEditing mCategoryEditing;
     @Nullable private Runnable mTypingHook;
-    /** The apps (by id) the AI offer last found none in. */
-    @Nullable private List<String> mAiCheckedIds;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
     @Nullable private List<String> mClassifiedIds;
@@ -546,6 +544,11 @@ public final class AppDrawerContentView extends FrameLayout
 
             @Override public void reclassify() {
                 reclassifyCategories();
+                mCategoryEditing.categoriesChanged();
+            }
+
+            @Override public void noticeChanged() {
+                refreshCategoryNotice();
             }
         }, mCategoryList, mCategoryOverrides, new com.termux.app.launcher.data.LauncherCategoryEdits(
             context, mCategoryList, mCategoryOrderStore, mCategoryOverrides));
@@ -889,40 +892,18 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * The apps the AI category would take if this phone added it (an install from before it), or
-     * null when it is not on offer: the phone has it, turned it down, or was already asked.
+     * Reads again what waits for the person and shows it in the row above the categories.
+     *
+     * @return what the row says now
      */
-    @Nullable
-    public List<LauncherAppEntry> appsForOfferedAi() {
-        AppDrawerCategoryList list = mCategoryList.current();
-        if (!list.pending().contains(AppDrawerCategory.AI.slug) || mCategoryList.aiOffered()) return null;
-        List<LauncherAppEntry> catalogue =
-            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(getContext()).getAllApps();
-        // The same apps already found to hold none: no pass on every open. Keyed on the apps, not
-        // the list: the provider hands out a new list each call when any app is hidden.
-        List<String> ids = new ArrayList<>(catalogue.size());
-        for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
-        if (ids.equals(mAiCheckedIds)) return null;
-        AppDrawerCategoryList withAi = list.adopting(AppDrawerCategory.AI.slug);
-        // Hand placements hold; a model's earlier answers in the file do not, since they were given
-        // without an AI category to choose (Claude filed under Work & School).
-        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
-            loadCuratedMap(getResources()), (pkg, l) -> l.fromSlug(mCategoryOverrides.get(pkg)), () -> withAi);
-        List<LauncherAppEntry> apps = new ArrayList<>();
-        for (LauncherAppEntry entry : catalogue)
-            if (AppDrawerCategory.AI.equals(classifier.taxonomy(entry, android.os.Build.VERSION.SDK_INT))) apps.add(entry);
-        mAiCheckedIds = apps.isEmpty() ? ids : null;
-        return apps;
+    @NonNull
+    AppDrawerCategoryNotice refreshCategoryNotice() {
+        return mCategoryEditing.showNotice(mCategoryView);
     }
 
-    /** The drawer offered the AI category: it does not again. */
-    public void markAiOffered() {
-        mCategoryList.markAiOffered();
-    }
-
-    /** "Add an AI category?", naming the apps that would move into it. */
-    public void confirmAiCategory(@NonNull List<LauncherAppEntry> apps) {
-        mCategoryEditing.offerAi(apps);
+    /** Looks for apps the AI category would take, when it is on offer; the row says so if any. */
+    void lookForAiApps() {
+        mCategoryEditing.lookForAiApps();
     }
 
     /** The drawer offered "Suggest categories": it does not again. */

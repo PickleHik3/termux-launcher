@@ -13,10 +13,12 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * "Suggest categories for my apps": a model reads the phone's categories and the apps in each, and
@@ -131,16 +133,20 @@ public final class LauncherCategorySuggestions {
             .append("- At most ").append(MAX_CATEGORIES).append(" categories in total after your changes, ")
             .append("not counting \"other\".\n")
             .append("- A new category must hold at least ").append(MIN_APPS)
-            .append(" of these apps; fold smaller groups into a neighbour.\n")
-            .append("- Never change \"other\".\n")
+            .append(" of these apps; fold smaller groups into a neighbour. List them in \"apps\", ")
+            .append("by the names above.\n")
+            .append("- Never add a category for apps an existing one already groups well.\n")
+            .append("- Rename only a category whose name is wrong for its apps.\n")
+            .append("- Never change \"other\", and merge nothing into it.\n")
             .append("- Write every new name in ").append(language)
             .append(", short: one to three words.\n\n")
             .append("Reply ONLY with JSON in this shape, nothing before or after it:\n")
             .append("{\"changes\": [\n")
             .append("  {\"type\": \"add\", \"name\": \"New name\", \"description\": \"what belongs in it\", ")
-            .append("\"after\": \"id it follows\"},\n")
+            .append("\"after\": \"id it follows\", \"apps\": [\"App name\", \"App name\", \"App name\"]},\n")
             .append("  {\"type\": \"split\", \"id\": \"id\", \"into\": [{\"name\": \"Name\", ")
-            .append("\"description\": \"what belongs in it\"}, {\"name\": \"Name\", \"description\": \"...\"}]},\n")
+            .append("\"description\": \"what belongs in it\", \"apps\": [\"App name\"]}, ")
+            .append("{\"name\": \"Name\", \"description\": \"...\", \"apps\": [\"App name\"]}]},\n")
             .append("  {\"type\": \"rename\", \"id\": \"id\", \"name\": \"New name\"},\n")
             .append("  {\"type\": \"merge\", \"id\": \"id\", \"into\": \"id of the category it joins\"}\n")
             .append("]}\n")
@@ -150,24 +156,33 @@ public final class LauncherCategorySuggestions {
 
     /**
      * The changes a reply proposes that this list can take: ids it holds and may change, names that
-     * are not empty, no change twice to one category, and no more categories than
-     * {@link #MAX_CATEGORIES} (later adds and splits are dropped first). Junk around the JSON is
-     * ignored; a reply with no readable JSON proposes nothing.
+     * are new to the person, no change twice to one category, and no more categories than
+     * {@link #MAX_CATEGORIES} (later adds and splits are dropped first). A new group that names its
+     * apps needs {@link #MIN_APPS} the phone has, and more than a second name for one category's
+     * apps. Junk around the JSON is ignored.
+     *
+     * @param appsBySlug app names per category slug, as in the prompt
+     * @param labelBySlug the name each category shows, in the phone's language
+     * @return null when the reply cannot be read: cut short, or no JSON at all
      */
-    @NonNull
-    public static List<Change> parse(@Nullable String reply, @NonNull AppDrawerCategoryList list) {
-        List<Change> changes = new ArrayList<>();
-        if (reply == null) return changes;
+    @Nullable
+    public static List<Change> parse(@Nullable String reply, @NonNull AppDrawerCategoryList list,
+                                     @NonNull Map<String, List<String>> appsBySlug,
+                                     @NonNull Map<String, String> labelBySlug) {
+        if (reply == null) return null;
         int open = reply.indexOf('{');
         int close = reply.lastIndexOf('}');
-        if (open < 0 || close <= open) return changes;
+        if (open < 0 || close <= open) return null;
         JSONArray array;
         try {
             array = new JSONObject(reply.substring(open, close + 1)).optJSONArray("changes");
         } catch (JSONException e) {
-            return changes;
+            return null;
         }
-        if (array == null) return changes;
+        if (array == null) return null;
+        List<Change> changes = new ArrayList<>();
+        Map<String, String> slugByLabel = new HashMap<>();
+        for (Map.Entry<String, String> shown : labelBySlug.entrySet()) slugByLabel.put(key(shown.getValue()), shown.getKey());
         List<String> touched = new ArrayList<>();
         List<String> addedNames = new ArrayList<>();
         int count = list.editable().size();
@@ -179,12 +194,12 @@ public final class LauncherCategorySuggestions {
             switch (type) {
                 case "add": {
                     String name = item.optString("name", "").trim();
-                    if (name.isEmpty() || list.resolveName(name) != null || addedNames.contains(name.toLowerCase(Locale.ROOT)))
-                        continue;
+                    if (name.isEmpty() || named(list, slugByLabel, name) != null || addedNames.contains(key(name))
+                        || !groups(item, appsBySlug, null)) continue;
                     if (count + 1 > MAX_CATEGORIES) continue;
                     AppDrawerCategory after = list.resolveName(item.optString("after", ""));
                     changes.add(Change.add(name, text(item, "description"), after == null ? null : after.slug));
-                    addedNames.add(name.toLowerCase(Locale.ROOT));
+                    addedNames.add(key(name));
                     count++;
                     break;
                 }
@@ -198,14 +213,15 @@ public final class LauncherCategorySuggestions {
                             String name = part == null ? into.optString(j, "").trim()
                                 : part.optString("name", "").trim();
                             // A part named like a category the phone has is a move, not a new category.
-                            if (name.isEmpty() || addedNames.contains(name.toLowerCase(Locale.ROOT))
-                                || list.resolveName(name) != null) continue;
+                            if (name.isEmpty() || addedNames.contains(key(name))
+                                || named(list, slugByLabel, name) != null
+                                || part != null && !groups(part, appsBySlug, target.slug)) continue;
                             parts.add(new Part(name, part == null ? null : text(part, "description")));
                         }
                     }
                     if (parts.size() < 2 || count - 1 + parts.size() > MAX_CATEGORIES) continue;
                     changes.add(Change.split(target.slug, parts));
-                    for (Part part : parts) addedNames.add(part.name.toLowerCase(Locale.ROOT));
+                    for (Part part : parts) addedNames.add(key(part.name));
                     touched.add(target.slug);
                     count += parts.size() - 1;
                     break;
@@ -213,9 +229,10 @@ public final class LauncherCategorySuggestions {
                 case "rename": {
                     String name = item.optString("name", "").trim();
                     if (target == null || touched.contains(target.slug) || name.isEmpty()) continue;
-                    AppDrawerCategory clash = list.resolveName(name);
-                    if (clash != null && !clash.equals(target)) continue;
-                    if (name.equals(target.title)) continue;
+                    // The name it has already, or another's, is no change to offer.
+                    if (key(name).equals(key(labelBySlug.get(target.slug)))) continue;
+                    AppDrawerCategory clash = named(list, slugByLabel, name);
+                    if (clash != null && !clash.equals(target) || addedNames.contains(key(name))) continue;
                     changes.add(Change.rename(target.slug, name));
                     touched.add(target.slug);
                     break;
@@ -224,9 +241,11 @@ public final class LauncherCategorySuggestions {
                     String into = item.optString("into", "").trim();
                     if (target == null || touched.contains(target.slug) || into.isEmpty()) continue;
                     AppDrawerCategory joined = list.resolveName(into);
-                    boolean intoNew = addedNames.contains(into.toLowerCase(Locale.ROOT));
+                    boolean intoNew = addedNames.contains(key(into));
                     if (joined == null && !intoNew) continue;
-                    if (joined != null && (joined.equals(target) || !list.offered(joined))) continue;
+                    // Joining Other would only delete a category; its apps would have no place.
+                    if (joined != null && (joined.equals(target) || !list.offered(joined)
+                        || AppDrawerCategory.OTHER.equals(joined))) continue;
                     changes.add(Change.merge(target.slug, joined != null ? joined.slug : into));
                     touched.add(target.slug);
                     count--;
@@ -237,6 +256,44 @@ public final class LauncherCategorySuggestions {
             }
         }
         return changes;
+    }
+
+    @NonNull
+    private static String key(@Nullable String name) {
+        return name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** The category {@code name} already means, by its id, its English name or the name it shows. */
+    @Nullable
+    private static AppDrawerCategory named(@NonNull AppDrawerCategoryList list,
+                                           @NonNull Map<String, String> slugByLabel, @NonNull String name) {
+        AppDrawerCategory category = list.resolveName(name);
+        if (category != null) return category;
+        String slug = slugByLabel.get(key(name));
+        return slug == null ? null : list.fromSlug(slug);
+    }
+
+    /**
+     * Whether a proposed group stands: enough of the phone's apps, and not all of one category's
+     * under a second name. A group that lists no apps is taken at its word.
+     *
+     * @param within the category being split, whose apps a part may hold; null for an add
+     */
+    private static boolean groups(@NonNull JSONObject group, @NonNull Map<String, List<String>> appsBySlug,
+                                  @Nullable String within) {
+        JSONArray named = group.optJSONArray("apps");
+        if (named == null) return true;
+        Set<String> asked = new HashSet<>();
+        for (int i = 0; i < named.length(); i++) asked.add(key(named.optString(i, "")));
+        int found = 0;
+        for (Map.Entry<String, List<String>> category : appsBySlug.entrySet()) {
+            int here = 0;
+            for (String app : category.getValue()) if (asked.contains(key(app))) here++;
+            if (!AppDrawerCategory.OTHER.slug.equals(category.getKey()) && !category.getKey().equals(within)
+                && here >= MIN_APPS && here == category.getValue().size()) return false;
+            found += here;
+        }
+        return found >= MIN_APPS;
     }
 
     @Nullable

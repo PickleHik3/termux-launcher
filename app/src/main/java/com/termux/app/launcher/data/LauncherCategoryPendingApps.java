@@ -14,6 +14,7 @@ import com.termux.R;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment;
 import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.drawer.AppDrawerCuratedCategoryMap;
 import com.termux.app.launcher.drawer.AppDrawerSystemRoleResolver;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -23,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -172,6 +174,29 @@ public final class LauncherCategoryPendingApps {
             now.put(entry.appRef.packageName, classifier.assign(entry, sdk, roles).category.slug);
         }
         return now;
+    }
+
+    /**
+     * The apps {@code target} would take if the phone added it, each from where it is now. Hand
+     * placements hold; a model's earlier answers in the file do not, since they were given without
+     * that category to choose. Blocking.
+     */
+    @WorkerThread
+    @NonNull
+    public static List<LauncherCategoryMoves.Move> movesInto(@NonNull Context context,
+                                                             @NonNull List<LauncherAppEntry> catalogue,
+                                                             @NonNull AppDrawerCategory target) {
+        AppDrawerCategoryList with = new LauncherCategoryListStore(context).current().adopting(target.slug);
+        LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            curated(context.getResources()), (pkg, list) -> list.fromSlug(overrides.get(pkg)), () -> with);
+        Map<String, String> labels = LauncherCategoryCatalogue.labelByPackage(catalogue);
+        List<String> members = new ArrayList<>();
+        for (LauncherAppEntry entry : catalogue)
+            if (target.equals(classifier.taxonomy(entry, Build.VERSION.SDK_INT))) members.add(entry.appRef.packageName);
+        if (members.isEmpty()) return Collections.emptyList();
+        return LauncherCategoryMoves.fill(target.slug, members, categoryNow(context, catalogue), labels,
+            overrides.packages());
     }
 
     /**
