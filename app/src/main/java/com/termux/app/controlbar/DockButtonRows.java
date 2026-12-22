@@ -194,10 +194,18 @@ public final class DockButtonRows {
         return (typing ? mGridTypingDp : mGridDownDp).get(index);
     }
 
-    /** Whether these show as many rows as {@code other}, each as tall, in both keyboard states. */
-    boolean sameRoom(@NonNull DockButtonRows other) {
-        return mGridTypingDp.equals(other.mGridTypingDp) && mGridDownDp.equals(other.mGridDownDp)
-            && mGridTypingIndex.equals(other.mGridTypingIndex) && mGridDownIndex.equals(other.mGridDownIndex);
+    /**
+     * {@code layout}'s rows at the heights {@code room} gives them, so a carry shows its outcome with
+     * the Dock standing still; null when it does not show the same rows (one is left empty).
+     */
+    @Nullable
+    static DockButtonRows within(@NonNull DockButtonRows room, @NonNull DockLayout layout,
+                                 @NonNull ControlBarPlacement.Place place) {
+        DockButtonRows rows = new DockButtonRows(layout, place);
+        if (!rows.mGridTypingIndex.equals(room.mGridTypingIndex) || !rows.mGridDownIndex.equals(room.mGridDownIndex)) return null;
+        Collections.copy(rows.mGridTypingDp, room.mGridTypingDp);
+        Collections.copy(rows.mGridDownDp, room.mGridDownDp);
+        return rows;
     }
 
     /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */

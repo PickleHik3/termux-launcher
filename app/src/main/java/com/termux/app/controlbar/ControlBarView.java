@@ -1656,8 +1656,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
     }
 
-    boolean itemCarried() {
-        return mItemCarried;
+    /** The Dock changed under the carry: the button goes back, and the rest of the touch does nothing. */
+    void cancelItemCarry() {
+        if (!mItemCarried) return;
+        endItemCarry(true);
+        mTouchSpent = true;
     }
 
     /** The next rows set hold {@code item}, let go at {@code box} (the stage's coordinates): it slides in from there. */
@@ -1694,7 +1697,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mTouch = TOUCH_NONE;
         cancelButton();
         dropHint();
-        if (!mListener.onItemLift(this, geometry, held, event.getX() + mStageViewX, event.getY() + mStageViewY)) {
+        if (!mListener.onItemLift(this, geometry, held, event.getX() + mStageViewX,
+            event.getY() + top + mStageViewY)) {
             mTouchSpent = true;
             return true;
         }
@@ -1702,7 +1706,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mItemPicture = picture;
         mItemBox.set(cell);
         mItemGrabX = mDownX - cell.left;
-        mItemGrabY = mDownY - top - cell.top;
+        mItemGrabY = mDownY - cell.top;
         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         android.view.ViewParent parent = getParent();
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
@@ -1737,11 +1741,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float height = mItemBox.height();
         // It rides under the finger, inside the card: the Dock is all it can stand on.
         float left = Math.max(0f, Math.min(getWidth() - width, event.getX() - mItemGrabX));
-        float top = Math.max(0f, Math.min(contentHeightPx() - height, event.getY() - contentTopPx() - mItemGrabY));
+        float top = Math.max(0f, Math.min(contentHeightPx() - height, event.getY() - mItemGrabY));
         mItemBox.set(left, top, left + width, top + height);
         // A finger a little off the card still carries along it.
         float near = dp(TOOL_DP);
-        float y = event.getY();
+        // The geometry counts from the view's top; a touch counts from the content's.
+        float y = event.getY() + contentTopPx();
         float on = Math.max(contentTopPx() + 1f, Math.min(getHeight() - 1f, y));
         mListener.onItemCarry(Math.max(1f, Math.min(getWidth() - 1f, event.getX())) + mStageViewX,
             (Math.abs(on - y) <= near ? on : y) + mStageViewY);

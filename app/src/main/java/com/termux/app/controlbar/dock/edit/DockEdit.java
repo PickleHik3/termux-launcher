@@ -572,6 +572,7 @@ public final class DockEdit {
         if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         List<DockItem> source = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem item = source.get(at);
+        DockLayout stood = layout;
         boolean samePage = spot.row == toRow && spot.page == toPage;
         List<DockItem> target;
         if (samePage) {
@@ -601,14 +602,8 @@ public final class DockEdit {
             }
         }
         boolean clear = true;
-        int under = -1;
         for (int i = 0; i < target.size(); i++) {
-            if (samePage && i == at) continue;
-            DockItem other = target.get(i);
-            if (!other.overlaps(landed)) continue;
-            clear = false;
-            int middle = landed.first() + width / 2;
-            if (other.first() <= middle && middle < other.end()) under = i;
+            if (!(samePage && i == at) && target.get(i).overlaps(landed)) clear = false;
         }
         DockLayout next;
         if (clear) {
@@ -626,12 +621,22 @@ public final class DockEdit {
         List<DockItem> rest = without(source, at);
         DockLayout without = samePage ? layout : setPage(layout, spot.row, spot.page, rest);
         Landed among = land(without.rows().get(toRow), toPage, samePage ? rest : target, landed,
-            samePage ? item : null, true);
+            samePage && toLine == item.line() ? item : null, true);
         if (among != null) {
             return finish(layouts, kind, setRow(without, toRow, among.row),
                 Spot.of(toRow, toPage, among.first, toLine));
         }
-        // No room to part in: the one under it, of its size, takes its place.
+        // No room to part in: the one under it, of its size, takes its place, a group's rest as it stood.
+        layout = stood;
+        source = new ArrayList<>(pageOf(layout, spot.row, spot.page));
+        at = source.indexOf(item);
+        target = samePage ? source : new ArrayList<>(pageOf(layout, toRow, toPage));
+        int middle = landed.first() + width / 2;
+        int under = -1;
+        for (int i = 0; i < target.size(); i++) {
+            DockItem over = target.get(i);
+            if (!(samePage && i == at) && over.overlaps(landed) && over.first() <= middle && middle < over.end()) under = i;
+        }
         DockItem other = under < 0 ? null : target.get(under);
         if (other == null || other.width() != width || other.line() != toLine || other.height() != item.height()) {
             return Result.refused(DockRefusal.NO_ROOM_THERE);

@@ -1703,6 +1703,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+        if (mItemMove != null) {
+            // Asked again with nothing changed (a window's mark, another front): the carry goes on.
+            if (mDockKind == mMoveKind && mItemMove.before().equals(mDockLayouts) && rows.equals(mMoveRows)) return;
+            mView.cancelItemCarry();
+        }
         // A shell's Dock with no app deck gives its row to the typed app search's matches.
         mView.setMatchesMayGiveWay(mDockKind == DockLayoutKind.TERMINAL);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
@@ -4499,6 +4504,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private ItemMoves mItemMoves;
     @Nullable private DockItemMove mItemMove;
     @Nullable private DockEditorStage.Item mMovedItem;
+    /** The layout in front and its rows when the button was lifted. */
+    @Nullable private DockLayoutKind mMoveKind;
+    @Nullable private DockButtonRows mMoveRows;
 
     /** Lets a held button be slid along the Dock; null: it stays where Edit Dock put it. */
     public void setItemMoves(@Nullable ItemMoves moves) {
@@ -4513,6 +4521,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (from != mView || mItemMoves == null || mStageKind != null || layouts == null || shown == null) return false;
         mItemMove = DockItemMove.lift(layouts, mDockKind, shown.atRest(), geometry, item, x);
         mMovedItem = item;
+        mMoveKind = mDockKind;
+        mMoveRows = DockButtonRows.of(shown.atRest(), ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         return mItemMove != null;
     }
 
@@ -4523,26 +4533,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The Dock parted for the carried button; as it stands, with a hole, where it would change its rows. */
     private void showItemMove(@NonNull DockItemMove move) {
-        DockLayout front = dockLayout(mDockKind);
-        if (front == null) return;
-        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME);
-        DockButtonRows stored = DockButtonRows.of(front.atRest(), place);
-        DockButtonRows rows = DockButtonRows.of(move.shown().atRest(), place);
-        boolean same = rows.sameRoom(stored);
-        mView.setCarriedRows(same ? rows : stored);
-        mView.setItemHole(same || mMovedItem == null ? null : mMovedItem.bounds);
+        DockButtonRows stored = mMoveRows;
+        if (stored == null) return;
+        DockButtonRows rows = DockButtonRows.within(stored, move.shown().atRest(),
+            ControlBarPlacement.Place.of(mMoveKind == DockLayoutKind.HOME));
+        mView.setCarriedRows(rows != null ? rows : stored);
+        mView.setItemHole(rows != null || mMovedItem == null ? null : mMovedItem.bounds);
     }
 
     @Override
     public void onItemDrop(boolean canceled) {
         DockItemMove move = mItemMove;
         DockEditorStage.Item item = mMovedItem;
+        DockLayoutKind kind = mMoveKind;
         mItemMove = null;
         mMovedItem = null;
+        mMoveRows = null;
         if (move == null) return;
         com.termux.app.controlbar.dock.edit.DockEdit.Result result = canceled ? null : move.result();
-        com.termux.app.controlbar.dock.DockItem carried = item == null || mDockLayouts == null ? null
-            : com.termux.app.controlbar.dock.edit.DockEdit.itemAt(mDockLayouts.of(mDockKind), move.spot());
+        com.termux.app.controlbar.dock.DockItem carried = item == null || kind != mDockKind ? null
+            : com.termux.app.controlbar.dock.edit.DockEdit.itemAt(move.before().of(kind), move.spot());
         if (carried != null) mView.landFrom(carried, mView.itemBox());
         boolean moves = result != null && result.isOk() && !result.layouts().equals(move.before());
         // Its new place is shown at once; the store's own word on it follows.

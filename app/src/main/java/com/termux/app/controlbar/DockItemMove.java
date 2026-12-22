@@ -31,6 +31,7 @@ final class DockItemMove {
     private final int mGrabCell;
     @Nullable private DockEditorGestures.Drop mDrop;
     @Nullable private DockEdit.Result mResult;
+    private boolean mAsked;
 
     private DockItemMove(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull Geometry geometry,
                          @NonNull Item item, @NonNull int[] storedRows, float x) {
@@ -53,6 +54,8 @@ final class DockItemMove {
     @Nullable
     static DockItemMove lift(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout shown,
                              @NonNull Geometry geometry, @NonNull Item item, float x) {
+        // Linux apps while linked is Terminal's layout, and is changed there (as Edit Dock does).
+        if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) kind = DockLayoutKind.TERMINAL;
         java.util.List<DockRow> stored = layouts.of(kind).rows();
         int[] rows = new int[shown.rows().size()];
         int at = 0;
@@ -79,7 +82,9 @@ final class DockItemMove {
     /** The finger is at ({@code x}, {@code y}) of the geometry; true when what is shown may have changed. */
     boolean to(float x, float y) {
         DockEditorGestures.Drop drop = DockEditorGestures.carryDrop(mGeometry, mItem, mGrabCell, mItem.spot.line, x, y);
-        if (java.util.Objects.equals(drop, mDrop) && (drop != null || mResult == null)) return false;
+        // The first place always counts: the Dock is still drawn with the button in it.
+        if (mAsked && java.util.Objects.equals(drop, mDrop)) return false;
+        mAsked = true;
         mDrop = drop;
         mResult = drop == null ? null
             : DockEdit.move(mLayouts, mKind, mSpot, mStoredRows[drop.row], drop.page, drop.first, drop.line);

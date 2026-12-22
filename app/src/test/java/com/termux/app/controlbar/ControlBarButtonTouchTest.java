@@ -141,6 +141,63 @@ public class ControlBarButtonTouchTest {
         assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.CTRL));
     }
 
+    /** What {@link ControlBar.ItemMoves} was handed: Home's last row after each move. */
+    private final List<List<DockItem>> moves = new ArrayList<>();
+
+    /** Esc, tab and left on Home with hints on, and esc held and slid along to beyond tab. */
+    private RectF carryEsc() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        bar.setItemMoves(new ControlBar.ItemMoves() {
+            @Override public boolean moved(@NonNull DockLayouts before, @NonNull DockLayouts after) {
+                List<DockRow> rows = after.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows();
+                moves.add(rows.get(rows.size() - 1).pages().get(0));
+                return true;
+            }
+            @Override public void refused(@NonNull com.termux.app.controlbar.dock.edit.DockEdit.Result why) {
+                heard.add("refused");
+            }
+        });
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.key("tab")), 1), button(DockButton.of(DockAct.key("left")), 2));
+        RectF from = new RectF(cell(0));
+        touch(MotionEvent.ACTION_DOWN, from.centerX(), from.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 0.6f, from.centerY());
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 1.1f, from.centerY());
+        return from;
+    }
+
+    /** A window's mark or another front asks for the same Dock again: the button stays under the finger. */
+    @Test public void aHeldButtonSlidAlongTheDockMovesOnceThoughTheFrontIsAskedAgain() {
+        RectF from = carryEsc();
+        bar.onFrontChanged();
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 1.2f, from.centerY());
+        touch(MotionEvent.ACTION_UP, from.centerX() + from.width() * 1.2f, from.centerY());
+        ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS);
+        assertEquals(Collections.singletonList(Arrays.asList(button(DockButton.of(DockAct.key("tab")), 0),
+            button(DockButton.of(DockAct.key("esc")), 1), button(DockButton.of(DockAct.key("left")), 2))), moves);
+        assertEquals("the press itself sent nothing", Collections.<String>emptyList(), sent);
+    }
+
+    @Test public void aCarryTakenAwayPutsTheButtonBackAndTheDockTakesTheNextTouch() {
+        RectF from = carryEsc();
+        touch(MotionEvent.ACTION_CANCEL, from.centerX(), from.centerY());
+        tap(0);
+        assertEquals(Collections.singletonList("key ESC"), sent);
+
+        // The layouts change under the finger: what is left of that touch moves nothing.
+        touch(MotionEvent.ACTION_DOWN, from.centerX(), from.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width(), from.centerY());
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("tab")), 0));
+        touch(MotionEvent.ACTION_MOVE, from.centerX() + from.width() * 2f, from.centerY());
+        touch(MotionEvent.ACTION_UP, from.centerX() + from.width() * 2f, from.centerY());
+        assertEquals(Collections.<List<DockItem>>emptyList(), moves);
+        tap(0);
+        assertEquals(Arrays.asList("key ESC", "key TAB"), sent);
+    }
+
     private RectF cell(int index) {
         return view.mButtonCells.get(index);
     }

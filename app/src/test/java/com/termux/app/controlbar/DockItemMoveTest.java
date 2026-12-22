@@ -67,6 +67,18 @@ public class DockItemMoveTest {
     }
 
     @Test
+    public void aLinkedDisplayDockChangesTerminals() {
+        DockLayouts stored = steady();
+        DockLayoutKind linked = DockLayoutKind.LINUX_APPS;
+        DockItemMove move = DockItemMove.lift(stored, linked, stored.of(linked).atRest(), ON_SCREEN, item(0), 20);
+        move.to(100, 120);
+        assertTrue(move.result().message(), move.result().isOk());
+        assertEquals(Arrays.asList(key("b", 0), key("c", 1), key("a", 2)),
+            move.result().layouts().of(linked).rows().get(1).pages().get(0));
+        assertTrue(move.result().layouts().isLinked());
+    }
+
+    @Test
     public void offTheDockItGoesBack() {
         DockLayouts stored = steady();
         DockItemMove move = DockItemMove.lift(stored, T, stored.of(T).atRest(), ON_SCREEN, item(0), 20);

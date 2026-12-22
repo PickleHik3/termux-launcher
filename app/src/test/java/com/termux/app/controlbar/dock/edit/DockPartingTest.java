@@ -157,6 +157,10 @@ public class DockPartingTest {
         assertEquals("down@0.0 space@5.0", line(swapped, 1));
         DockLayouts wide = ok(DockEdit.resize(layouts, T, spot(1, 5), 5 * C, 2 * C));
         assertFalse(move(wide, 1, 5, 0, 3f).isOk());
+
+        // Out of a group's middle it swaps too: the rest of the group keeps its places.
+        DockLayouts group = of(row(keys), grouped(row(key("enter", 0), key("space", 1), key("a", 2)), 0, 3));
+        assertEquals("enter@0.0 down@1.0 a@2.0", line(ok(move(group, 1, 1, 0, 3.4f)), 1));
     }
 
     @Test
