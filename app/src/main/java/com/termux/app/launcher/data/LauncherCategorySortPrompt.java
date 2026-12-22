@@ -132,6 +132,9 @@ public final class LauncherCategorySortPrompt {
             + "Answer with the category id only, nothing else.";
     }
 
+    /** A character that continues a word, in any script. */
+    private static final String WORD_CHARACTER = "[\\p{L}\\p{M}\\p{N}_]";
+
     /**
      * Extracts a category id from a free-form model reply.
      *
@@ -149,11 +152,13 @@ public final class LauncherCategorySortPrompt {
         String best = null;
         int bestIndex = Integer.MAX_VALUE;
         for (String slug : categorySlugs(list)) {
-            // \b keeps "social" from matching inside "socialize"; '_' counts as a word character,
-            // so multi-word ids like "photo_video" are still matched as one unit. Unicode classes,
-            // so a category named in another script ends at its own word boundary too.
-            Pattern pattern = Pattern.compile("\\b" + Pattern.quote(slug) + "\\b",
-                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
+            // The edges keep "social" from matching inside "socialize"; '_' counts as a word character,
+            // so multi-word ids like "photo_video" are still matched as one unit. Letters of any
+            // script count too. Spelled out because Android rejects the flag that makes \b do this
+            // on the JDK.
+            Pattern pattern = Pattern.compile(
+                "(?<!" + WORD_CHARACTER + ")" + Pattern.quote(slug) + "(?!" + WORD_CHARACTER + ")",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
             Matcher matcher = pattern.matcher(reply);
             if (!matcher.find()) continue;
             if (matcher.start() < bestIndex) {
