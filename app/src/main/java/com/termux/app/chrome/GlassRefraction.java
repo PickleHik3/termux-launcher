@@ -524,7 +524,7 @@ public final class GlassRefraction {
             return "Look{bend=" + bendDp + "dp, edge=" + edgeWidthDp + "dp, light=" + edgeLightPercent + "%, specular="
                 + specularPercent + "%, dispersion=" + dispersionPercent + "%, clarity=" + clarityPercent
                 + "%, face=" + faceClarityPercent + "%, dim=" + dimPercent
-                + "%, sizeLens=" + sizeLensPercent + "%, shine=" + shine
+                + "%, sizeLens=" + sizeLensPercent + "%, shine=" + shine + ", share=" + edgeSharePercent + "%"
                 + (coloursBackdrop() ? ", vibrancy=" + vibrancyPercent + "%, tint=#"
                     + Integer.toHexString(frameTint) : "")
                 + (concave ? ", concave" : "") + "}";
