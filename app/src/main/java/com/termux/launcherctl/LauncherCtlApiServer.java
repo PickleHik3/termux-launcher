@@ -3569,7 +3569,8 @@ public class LauncherCtlApiServer {
             "  launcherctl clipboard paste\n" +
             "\n" +
             "copy does what the OSC 52 escape does. paste is only answered while the launcher is on\n" +
-            "screen and Settings > Terminal > Let programs read the clipboard is on.\n" +
+            "screen and Let programs read the clipboard is on (Settings > Workspace >\n" +
+            "Clipboard & compatibility).\n" +
             "EOF\n" +
             "      ;;\n" +
             "    notifications) cat <<'EOF'\n" +
