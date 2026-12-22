@@ -1319,20 +1319,23 @@ public final class TerminalEmulator {
 
     private void resizeScreen() {
         final int[] cursor = { mCursorCol, mCursorRow };
-        final boolean onFilledRow = mAboutToAutoWrap && mScreen == mMainBuffer
+        final boolean onFilledRow = mAboutToAutoWrap
             && (mCursorCol == mScreen.mColumns - 1
                 || (mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow));
+        final boolean keptCursorRow;
         if (mScreen == mAltBuffer) {
             // In place, as kitty does: the ring below would wrap the alternate screen's rows at
             // its new, smaller total and show them rotated until the program repaints.
-            mAltBuffer.resizeWithoutRewrap(mColumns, mRows, cursor, getStyle());
+            keptCursorRow = mAltBuffer.resizeWithoutRewrap(mColumns, mRows, cursor, getStyle());
         } else {
-            mScreen.resize(mColumns, mRows, mMainBuffer.mTotalRows, cursor, getStyle(),
+            keptCursorRow = mScreen.resize(mColumns, mRows, mMainBuffer.mTotalRows, cursor, getStyle(),
                 isAlternateBufferActive());
         }
         mCursorCol = cursor[0];
         mCursorRow = cursor[1];
-        final boolean hasRoom = onFilledRow && mCursorCol < mColumns - 1;
+        // The held back wrap was that of the row the cursor was on.
+        if (!keptCursorRow) mAboutToAutoWrap = false;
+        final boolean hasRoom = onFilledRow && keptCursorRow && mCursorCol < mColumns - 1;
         mFilledRowCursorCol = hasRoom ? mCursorCol : -1;
         mFilledRowCursorRow = hasRoom ? mCursorRow : -1;
         resetGraphemeTracking();

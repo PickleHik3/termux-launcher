@@ -450,8 +450,10 @@ public final class TerminalBuffer implements TerminalContent {
      * reflows and nothing rotates, so a full-screen program's frame reads in order until it
      * repaints. Pictures stay on their rows, fitted to the new columns; those on cut rows go with
      * them. The cursor is clamped into the new screen.
+     *
+     * @return false when the row the cursor was on is gone.
      */
-    public void resizeWithoutRewrap(int newColumns, int newRows, int[] cursor, long currentStyle) {
+    public boolean resizeWithoutRewrap(int newColumns, int newRows, int[] cursor, long currentStyle) {
         TerminalRow[] lines = new TerminalRow[newRows];
         int keep = Math.min(mScreenRows, newRows);
         for (int r = 0; r < keep; r++) {
@@ -471,8 +473,10 @@ public final class TerminalBuffer implements TerminalContent {
         mScreenFirstRow = 0;
         mActiveTranscriptRows = 0;
         mColumns = newColumns;
+        boolean keptCursorRow = cursor[1] < newRows;
         cursor[0] = Math.max(0, Math.min(cursor[0], newColumns - 1));
         cursor[1] = Math.max(0, Math.min(cursor[1], newRows - 1));
+        return keptCursorRow;
     }
 
     /**
@@ -482,8 +486,9 @@ public final class TerminalBuffer implements TerminalContent {
      * @param newColumns The number of columns the screen should have.
      * @param newRows    The number of rows the screen should have.
      * @param cursor     An int[2] containing the (column, row) cursor location.
+     * @return false when the row the cursor was on left the screen, which puts the cursor at the top left.
      */
-    public void resize(int newColumns, int newRows, int newTotalRows, int[] cursor,
+    public boolean resize(int newColumns, int newRows, int newTotalRows, int[] cursor,
                        long currentStyle, boolean altScreen) {
         // newRows > mTotalRows should not normally happen since mTotalRows is TRANSCRIPT_ROWS (10000):
         if (newColumns == mColumns && newRows <= mTotalRows) {
@@ -560,6 +565,8 @@ public final class TerminalBuffer implements TerminalContent {
                     // After skipping some blank lines we encounter a non-blank line. Insert the skipped blank lines.
                     for (int i = 0; i < skippedBlankLines; i++) {
                         if (currentOutputExternalRow == mScreenRows - 1) {
+                            if (newCursorPlaced)
+                                newCursorRow--;
                             scrollDownOneLine(0, mScreenRows, currentStyle);
                         } else {
                             currentOutputExternalRow++;
@@ -605,7 +612,10 @@ public final class TerminalBuffer implements TerminalContent {
                     int codePoint = (Character.isHighSurrogate(c)) ? Character.toCodePoint(c, oldLine.mText[++i]) : c;
                     int displayWidth = oldLine.getDisplayWidthAt(
                         i - (Character.isSupplementaryCodePoint(codePoint) ? 1 : 0));
-                    if (justToCursor && newCursorPlaced && displayWidth > 0) break;
+                    // Past the cursor's own cell: a block places the cursor from its first cell,
+                    // and text printed over the cells between is still to come.
+                    if (justToCursor && newCursorPlaced && displayWidth > 0
+                        && currentOldCol > oldCursorColumn) break;
                     int sizeRecord = (displayWidth > 0) ? oldLine.getTextSizeRecord(currentOldCol) : 0;
                     if (sizeRecord != 0) {
                         // A block is replayed as a block: its cells are one column each, its text
@@ -667,6 +677,15 @@ public final class TerminalBuffer implements TerminalContent {
                                     newCursorPlaced = true;
                                 }
                                 currentOutputExternalColumn += placeColumns;
+                            } else if (cursorAtThisRow && oldCursorColumn >= currentOldCol
+                                && oldCursorColumn < currentOldCol + (KittyTextSizing.isDemoted(sizeRecord)
+                                    ? cellWidth : scale * cellWidth)) {
+                                // Too wide for the new screen even at normal size: the block goes,
+                                // and the cursor stays where it was.
+                                newCursorColumn = Math.min(currentOutputExternalColumn
+                                    + oldCursorColumn - currentOldCol, mColumns - 1);
+                                newCursorRow = currentOutputExternalRow;
+                                newCursorPlaced = true;
                             }
                         } else if (KittyTextSizing.offsetYOf(sizeRecord) > 0) {
                             // A cell on one of the block's lower rows: the anchor is not on this
@@ -747,8 +766,11 @@ public final class TerminalBuffer implements TerminalContent {
             cursor[1] = newCursorRow;
         }
         // Handle cursor scrolling off screen:
-        if (cursor[0] < 0 || cursor[1] < 0)
+        if (cursor[0] < 0 || cursor[1] < 0) {
             cursor[0] = cursor[1] = 0;
+            return false;
+        }
+        return true;
     }
 
     /**
