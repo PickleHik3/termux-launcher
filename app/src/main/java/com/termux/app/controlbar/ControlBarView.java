@@ -1769,6 +1769,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Icons and first values arrive in bursts: the sheet is told once, after them. */
     private static final long PICTURES_SETTLE_MS = 120L;
     @NonNull private final Runnable mTellPictures = this::tellPictures;
+    /** The Clock's picture holds the minute it was drawn in: the next one asks for it again. */
+    @NonNull private final Runnable mPictureMinute = this::tellPictures;
+    private static final long MINUTE_MS = 60_000L;
 
     private void tellPictures() {
         com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
@@ -1796,6 +1799,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable
     android.graphics.Picture blockPicture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
         if (!mStaged || getWidth() <= 0 || mKit.form.isRail() || mTopSpot != null) return null;
+        if (block == com.termux.app.controlbar.dock.DockBlock.CLOCK) {
+            mMainHandler.removeCallbacks(mPictureMinute);
+            mMainHandler.postDelayed(mPictureMinute, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS);
+        }
         int units = Math.max(block.leastWidth(), Math.min(com.termux.app.controlbar.dock.DockLayout.UNITS, width));
         com.termux.app.controlbar.dock.DockItem item =
             com.termux.app.controlbar.dock.DockItem.block(block, 0, units);

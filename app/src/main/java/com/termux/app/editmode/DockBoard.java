@@ -129,14 +129,6 @@ public interface DockBoard {
         return 0;
     }
 
-    /** Whether the Dock's grip can add ({@code by} 1) or take away ({@code by} -1) a row. */
-    default boolean canStepRows(int by) {
-        return false;
-    }
-
-    /** One step of the Dock's grip: an empty row at the bottom, or the empty bottom row goes. */
-    default void stepRows(int by) { }
-
     /** Back's step when the Dock holds it (its picking sheet, a form or a question); false when not. */
     default boolean dockBack() {
         return false;

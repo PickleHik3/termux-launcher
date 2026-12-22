@@ -220,10 +220,10 @@ public class DockEditorControllerTest {
         controller.open();
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
         controller.openSheet();
-        controller.openCard(Card.CONFIRM_LINK);
+        controller.openCard(Card.BUTTON);
         assertTrue(controller.onBack());
         assertFalse(controller.sheetOpen());
-        assertEquals(Card.CONFIRM_LINK, controller.card());
+        assertEquals(Card.BUTTON, controller.card());
         assertTrue(controller.onBack());
         assertNull(controller.card());
         assertFalse(controller.selection().isEmpty());
@@ -249,12 +249,12 @@ public class DockEditorControllerTest {
         controller.picked(entry("key:tab"));
         assertEquals(2, stored.of(DockLayoutKind.LINUX_APPS).itemsOf(0, 0).size());
         assertEquals(1, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
-        // Linking again asks first.
+        // Linking again is one step, and Undo brings Display's own back.
+        DockLayouts own = stored;
         controller.tapLink();
-        assertSame(Card.CONFIRM_LINK, controller.card());
-        assertFalse(stored.isLinked());
-        controller.confirmLink();
         assertTrue(stored.isLinked());
+        controller.undo();
+        assertEquals(own, stored);
     }
 
     @Test
@@ -661,7 +661,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.extraKeysCardShown());
         controller.openSheet();
         assertFalse(controller.sheetOpen());
-        controller.openCard(Card.CONFIRM_LINK);
+        controller.openCard(Card.TEXT);
         assertNull(controller.card());
         rail = false;
         stage.listener.onGeometryChanged();
@@ -679,7 +679,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.extraKeysCardShown());
         controller.closeSheet();
         assertTrue(controller.extraKeysCardShown());
-        controller.openCard(Card.CONFIRM_LINK);
+        controller.openCard(Card.TEXT);
         assertFalse(controller.extraKeysCardShown());
         controller.closeCard();
         assertTrue(controller.extraKeysCardShown());
@@ -1292,6 +1292,29 @@ public class DockEditorControllerTest {
         assertEquals(DockRow.Show.ALWAYS, stored.of(DockLayoutKind.HOME).rows().get(rows).show());
         assertTrue(controller.setHeight(apps, 2));
         assertEquals(2, controller.itemAt(apps).height());
+    }
+
+    /** On Edit Dock the bottom row's item grows too: the Dock makes the line, and takes it back. */
+    @Test
+    public void onEditDockAnItemInTheLastRowGrowsAndTheDockTakesTheLineBack() {
+        storeTerminal(new DockRow(Collections.singletonList(Arrays.asList(key("esc", 0), key("tab", 2))),
+            DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        int rows = stored.of(DockLayoutKind.TERMINAL).rows().size();
+        DockLayouts before = stored;
+        int lines = stored.of(DockLayoutKind.TERMINAL).rows().get(0).lines();
+        DockEdit.Spot esc = DockEdit.Spot.of(0, 0, 0);
+        assertTrue(controller.resize(esc, new DockEditorGestures.Size(0, C, lines + 1)));
+        assertEquals(lines + 1, terminalItem(0, 0, "esc").height());
+        assertEquals("the Dock made the line", rows, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(lines + 1, stored.of(DockLayoutKind.TERMINAL).rows().get(0).lines());
+        assertTrue(controller.resize(esc, new DockEditorGestures.Size(0, C, 1)));
+        assertEquals("nothing is left of it", 1, stored.of(DockLayoutKind.TERMINAL).rows().get(0).lines());
+        assertEquals(rows, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        controller.undo();
+        controller.undo();
+        assertEquals("one step each", before, stored);
     }
 
     @Test

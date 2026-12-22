@@ -65,12 +65,8 @@ public final class DockEditorCards {
             case ROW: rowCard(context, holder, controller); break;
             case TEXT: textCard(context, holder, controller, apps); break;
             case COMBINATION: combinationCard(context, holder, controller, apps); break;
-            case APP: appCard(context, holder, controller, apps); break;
-            case CONFIRM_LINK:
-            default:
-                question(context, holder, R.string.dock_editor_link_ask, R.string.dock_editor_link_text,
-                    R.string.dock_editor_link_do, controller::confirmLink, controller);
-                break;
+            case APP:
+            default: appCard(context, holder, controller, apps); break;
         }
     }
 
@@ -524,19 +520,6 @@ public final class DockEditorCards {
         }
         hideIme(anchor);
         controller.placeButton(answer.button);
-    }
-
-    private static void question(@NonNull Context context, @NonNull ViewGroup holder, int ask, int text, int act,
-                                 @NonNull Runnable yes, @NonNull DockEditorController controller) {
-        LinearLayout column = DockEditorLook.card(context, holder, context.getString(ask));
-        column.addView(DockEditorLook.sentence(context, context.getString(text)));
-        LinearLayout actions = new LinearLayout(context);
-        actions.setGravity(android.view.Gravity.END);
-        column.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_cancel), false,
-            v -> controller.closeCard());
-        DockEditorLook.chip(context, actions, context.getString(act), true, v -> yes.run());
     }
 
     /** A field takes the system keyboard through the launcher's Hold, and commits on Done or when it loses focus. */

@@ -76,10 +76,6 @@
     <string name="dock_editor_app_linux">Linux</string>
     <string name="dock_editor_app_launcher">Лаунчер</string>
     <string name="dock_editor_card_help">Как устроить Dock</string>
-    <string name="dock_editor_link_ask">Связать дисплей с терминалом?</string>
-    <string name="dock_editor_link_text">Дисплей откажется от своих кнопок и покажет кнопки терминала.</string>
-    <string name="dock_editor_link_do">Связать</string>
-    <string name="dock_editor_cancel">Отмена</string>
     <string name="dock_editor_no_empty_row">Чтобы убрать ряд, освободите его.</string>
     <string name="dock_editor_button_gone">Этой кнопки уже нет.</string>
     <string name="dock_editor_not_allowed">Такое изменение недопустимо.</string>

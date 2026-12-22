@@ -361,7 +361,7 @@ public final class DockEditorGestures {
     }
 
     /** What a drag that starts on {@code target} does. */
-    public enum Drag { NONE, MOVE, RESIZE_LEFT, RESIZE_RIGHT, RESIZE_CORNER, RESIZE_BOTTOM, MOVE_ROW }
+    public enum Drag { NONE, MOVE, RESIZE_LEFT, RESIZE_RIGHT, RESIZE_CORNER, RESIZE_TOP, MOVE_ROW }
 
     /**
      * A drag carries an item (selected or not) only after its hold has fired ({@code held}), stretches
@@ -485,6 +485,21 @@ public final class DockEditorGestures {
      */
     public static float carryLift(float itemHeightPx, float grabYPx, float gapPx) {
         return Math.max(0f, itemHeightPx - grabYPx) + gapPx;
+    }
+
+    /**
+     * How many lines tall {@code item} is with its top edge pulled up by {@code upPx} (down when
+     * negative): the Dock grows upwards, so the edge stays under the finger. At least one.
+     */
+    public static int pulledHeight(@NonNull Geometry geometry, @NonNull Item item, float upPx) {
+        float line = linePx(geometry, item);
+        return line <= 0f ? item.height : Math.max(1, item.height + Math.round(upPx / line));
+    }
+
+    /** One line of the row {@code item} stands in, px. */
+    public static float linePx(@NonNull Geometry geometry, @NonNull Item item) {
+        Row row = geometry.row(item.spot.row);
+        return row == null ? 0f : (float) (row.bounds.bottom - row.bounds.top) / Math.max(1, row.lines);
     }
 
     /** How many lines tall {@code item} is when its bottom reaches the line under {@code y}; at least one. */

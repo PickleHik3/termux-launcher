@@ -505,6 +505,40 @@ public final class DockEdit {
     }
 
     /**
+     * {@link #setHeight} as Edit Dock's top edge asks it: the Dock grows by the lines the item needs, so
+     * the bottom row can grow too, and a row the item shrank out of goes when nothing stands in it. On
+     * a Dock with no room for more rows, the item grows into the ones under it.
+     */
+    @NonNull
+    public static Result pullHeight(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                    @Nullable Spot spot, int height) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
+        DockItem item = pageOf(layout, spot.row, spot.page).get(at);
+        DockRow band = layout.rows().get(spot.row);
+        if (height <= item.height()) {
+            Result shorter = setHeight(layouts, kind, spot, height);
+            if (!shorter.isOk()) return shorter;
+            int parted = shorter.layouts().of(kind).rows().size() - layout.rows().size();
+            for (int i = parted; i >= 1; i--) shorter = withoutEmptied(shorter, kind, spot.row + i);
+            return shorter;
+        }
+        DockLayouts base = layouts;
+        for (int lines = band.lines(); lines < item.line() + height; lines++) {
+            Result added = addRow(base, kind, spot.row, band.show());
+            if (!added.isOk()) {
+                Result under = setHeight(layouts, kind, spot, height);
+                return under.isOk() ? under : added;
+            }
+            base = added.layouts();
+        }
+        return setHeight(base, kind, spot, height);
+    }
+
+    /**
      * {@code next}, the layout a change made of {@code before}, with each band cut between two lines
      * an item crossed in {@code before} and none crosses now: the step every change ends with, so a
      * band holds together only while something spans it. Bands are matched by index, which a change

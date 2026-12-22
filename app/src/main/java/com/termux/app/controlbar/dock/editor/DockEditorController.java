@@ -99,7 +99,7 @@ public final class DockEditorController {
     }
 
     /** The cards. */
-    public enum Card { BUTTON, ROW, TEXT, COMBINATION, APP, CONFIRM_LINK }
+    public enum Card { BUTTON, ROW, TEXT, COMBINATION, APP }
 
     /** The editor's own sentences (the model's are passed as they are). */
     public enum Say { NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
@@ -572,17 +572,12 @@ public final class DockEditorController {
         refresh();
     }
 
-    /** Linked: unlink at once. Unlinked: linking drops Linux apps' own arrangement, so it asks first. */
+    /** Display shares Terminal's layout, or has its own again; Undo brings back what it had. */
     public void tapLink() {
         if (!isOpen()) return;
-        if (linked()) step(DockEdit.unlink(layouts()), null);
-        else openCard(Card.CONFIRM_LINK);
-    }
-
-    /** The answer to the link card's question. */
-    public void confirmLink() {
         closeCardQuietly();
-        step(DockEdit.link(layouts()), null, row -> -1);
+        if (linked()) step(DockEdit.unlink(layouts()), null);
+        else step(DockEdit.link(layouts()), null, row -> -1);
     }
 
     /** Turns to page {@code page} (0-based) of the rows that turn. */
@@ -629,7 +624,6 @@ public final class DockEditorController {
         int pages = selected.pageCount();
         if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) {
             turnTo(pages);
-            // The row now shows its new page: an aim on the page left behind is no longer in front.
         }
     }
 
@@ -686,7 +680,7 @@ public final class DockEditorController {
         DockItem item = itemAt(spot);
         if (item != null && item.height() == height) return true;
         if (item == null) return step(DockEdit.Result.refused(DockRefusal.NO_ITEM), null);
-        DockEdit.Result result = DockEdit.setHeight(layouts(), mKind, spot, height);
+        DockEdit.Result result = tall(layouts(), spot, height);
         return step(result, result.spot());
     }
 
@@ -822,7 +816,7 @@ public final class DockEditorController {
         // and the new one: the answer is about the final footprint, not a width on the old height.
         boolean linesFirst = lines && size.height < item.height();
         if (linesFirst) {
-            DockEdit.Result result = DockEdit.setHeight(base, mKind, at, size.height);
+            DockEdit.Result result = tall(base, at, size.height);
             if (!result.isOk() || !cells) return result;
             base = result.layouts();
             at = result.spot() != null ? result.spot() : spot;
@@ -834,7 +828,13 @@ public final class DockEditorController {
             base = result.layouts();
             at = result.spot() != null ? result.spot() : spot;
         }
-        return DockEdit.setHeight(base, mKind, at, size.height);
+        return tall(base, at, size.height);
+    }
+
+    /** On Edit Dock the Dock makes the room a taller item needs, and takes back what a shorter one leaves empty. */
+    @NonNull
+    private DockEdit.Result tall(@NonNull DockLayouts base, @NonNull DockEdit.Spot at, int height) {
+        return mBoard ? DockEdit.pullHeight(base, mKind, at, height) : DockEdit.setHeight(base, mKind, at, height);
     }
 
     /** Gives the item at {@code spot} the cells and lines of {@code size}: width and height as one Undo step. */
@@ -1275,7 +1275,6 @@ public final class DockEditorController {
             else if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
             else openCard(Card.APP);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
-            // An Add sheet opened from edit mode's own Add has no aim yet: it aims at the first free cell.
             if (mPick == null && isForm(mCard)) mAddInForm = true;
             return;
         }

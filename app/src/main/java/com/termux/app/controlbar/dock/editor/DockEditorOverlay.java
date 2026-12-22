@@ -199,6 +199,8 @@ final class DockEditorOverlay extends View {
     /** The corner handle's drag: the size it would give, and whether the kind may be tall. */
     @Nullable private DockEditorGestures.Size mSize;
     private boolean mCornerTall;
+    /** The lines the finger asks of the top edge it pulls; 0 while it pulls none. */
+    private int mPulled;
     /** Where a press on an item stands before a carry: down, held, carrying, or spent by a slip. */
     @NonNull private DockEditorGestures.Hold mHold = DockEditorGestures.Hold.PRESSED;
 
@@ -571,7 +573,7 @@ final class DockEditorOverlay extends View {
 
     /** Whether {@code drag} sizes an item by one of its handles. */
     private static boolean sizes(@NonNull Drag drag) {
-        return drag == Drag.RESIZE_CORNER || drag == Drag.RESIZE_BOTTOM || drag == Drag.RESIZE_LEFT
+        return drag == Drag.RESIZE_CORNER || drag == Drag.RESIZE_TOP || drag == Drag.RESIZE_LEFT
             || drag == Drag.RESIZE_RIGHT;
     }
 
@@ -1046,13 +1048,13 @@ final class DockEditorOverlay extends View {
         if (!mDragging && !mController.previewing()) {
             for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), mRingRadii.get(i), mRingRadii.get(i), mRingPaint);
             if (mHasSingle && mBoard) {
-                // Edit Dock: a bar at each side for the width, one under it for the height.
+                // Edit Dock: a bar at each side for the width, one on top of it for the height.
                 float side = Math.min(WidgetEditChrome.HANDLE_LENGTH_DP * mDensity, mSingle.height() * 0.6f);
                 float thick = WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity;
                 drawHandle(canvas, WidgetEditPolicy.Handle.LEFT, side, thick);
                 drawHandle(canvas, WidgetEditPolicy.Handle.RIGHT, side, thick);
                 if (singleMayBeTall()) {
-                    drawHandle(canvas, WidgetEditPolicy.Handle.BOTTOM,
+                    drawHandle(canvas, WidgetEditPolicy.Handle.TOP,
                         Math.min(WidgetEditChrome.HANDLE_LENGTH_DP * mDensity, mSingle.width() * 0.4f), thick);
                 }
             } else if (mHasSingle) {
@@ -1116,7 +1118,7 @@ final class DockEditorOverlay extends View {
 
     /**
      * The edge a press at ({@code x}, {@code y}) pulls on Edit Dock, or null: the picked item's sides
-     * for its width, its lower edge for its height where it may be tall. This view's own px (the space
+     * for its width, its top edge for its height where it may be tall. This view's own px (the space
      * the touch owner hands the Dock's things, before the board's transform): the boxes keep their size
      * on the screen at any board scale, and reach at most a third of the item in, so its body stays
      * there to tap and to drag.
@@ -1131,8 +1133,8 @@ final class DockEditorOverlay extends View {
             if (x >= mSingle.left - reach && x <= mSingle.left + acrossIn) return WidgetEditPolicy.Handle.LEFT;
             if (x >= mSingle.right - acrossIn && x <= mSingle.right + reach) return WidgetEditPolicy.Handle.RIGHT;
         }
-        return singleMayBeTall() && x > mSingle.left && x < mSingle.right && y <= mSingle.bottom + reach
-            && y >= mSingle.bottom - Math.min(reach, mSingle.height() / 3f) ? WidgetEditPolicy.Handle.BOTTOM : null;
+        return singleMayBeTall() && x > mSingle.left && x < mSingle.right && y >= mSingle.top - reach
+            && y <= mSingle.top + Math.min(reach, mSingle.height() / 3f) ? WidgetEditPolicy.Handle.TOP : null;
     }
 
     private boolean singleMayBeTall() {
@@ -1523,15 +1525,24 @@ final class DockEditorOverlay extends View {
                 mGhostValid = mController.trialSize(item.spot, size).isOk();
                 break;
             }
-            case RESIZE_BOTTOM: {
-                if (item == null) return;
-                // The lower edge travels as far as the finger has: the height alone changes.
-                int tall = DockEditorGestures.cornerHeight(mGeometry, item, mCornerTall, item.bounds.bottom - 1 + (y - mDownY));
-                if (mSize != null && mSize.is(item.spot.first, item.width, tall)) return;
-                mSize = new DockEditorGestures.Size(item.spot.first, item.width, tall);
+            case RESIZE_TOP: {
+                if (item == null || !mCornerTall) return;
+                // The top edge travels as far as the finger has: the height alone changes.
+                int wanted = DockEditorGestures.pulledHeight(mGeometry, item, mDownY - y);
+                if (wanted == mPulled) return;
+                mPulled = wanted;
+                // As tall as fits; one line too many shows why it stops.
+                int tall = wanted;
+                DockEditorGestures.Size size = new DockEditorGestures.Size(item.spot.first, item.width, tall);
+                boolean fits = mController.trialSize(item.spot, size).isOk();
+                while (!fits && tall > item.height + 1) {
+                    size = new DockEditorGestures.Size(item.spot.first, item.width, --tall);
+                    fits = mController.trialSize(item.spot, size).isOk();
+                }
+                mSize = size;
                 mGhost = rect(item.bounds);
-                mGhost.bottom = Math.max(mGhost.top, DockEditorGestures.bottomOf(mGeometry, item, tall));
-                mGhostValid = mController.trialSize(item.spot, mSize).isOk();
+                mGhost.top -= (tall - item.height) * DockEditorGestures.linePx(mGeometry, item);
+                mGhostValid = fits;
                 break;
             }
             case RESIZE_LEFT:
@@ -1590,7 +1601,7 @@ final class DockEditorOverlay extends View {
                 else if (item != null && mDrop != null) mController.move(item.spot, mDrop);
                 break;
             case RESIZE_CORNER:
-            case RESIZE_BOTTOM:
+            case RESIZE_TOP:
                 // Only a changed size commits: a corner dragged back to where it began adds no step.
                 if (item != null && mSize != null && !mSize.is(item.spot.first, item.width, item.height)) {
                     mController.resize(item.spot, mSize);
@@ -1627,6 +1638,7 @@ final class DockEditorOverlay extends View {
         mHold = DockEditorGestures.Hold.PRESSED;
         mSize = null;
         mCornerTall = false;
+        mPulled = 0;
         mCarryRefused = false;
         mDown = null;
         mDrag = Drag.NONE;

@@ -3610,6 +3610,9 @@ public final class EditModeController {
         // On, there is nothing of its own to add to: the sentence stands where the list was.
         TextView note = text(context, R.string.dock_board_linked, 14,
             com.google.android.material.R.attr.colorOnSurfaceVariant);
+        note.setSingleLine(false);
+        note.setMaxLines(Integer.MAX_VALUE);
+        note.setEllipsize(null);
         note.setVisibility(View.GONE);
         link.addView(note);
         mLinkNote = note;

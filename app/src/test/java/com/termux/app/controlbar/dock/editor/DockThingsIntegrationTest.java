@@ -885,7 +885,6 @@ public class DockThingsIntegrationTest {
         assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
         // Linking again goes back to the layout Linux apps follows.
         controller().tapLink();
-        controller().confirmLink();
         assertTrue(controller().linked());
         assertEquals(DockLayoutKind.TERMINAL, controller().kind());
     }
@@ -1592,13 +1591,13 @@ public class DockThingsIntegrationTest {
             // The drawn pill's corner in the desktop's own px: the touch owner maps a press back
             // through the board's transform before it asks, so the answer is the same at any scale.
             float x = at[0] + item.drawn.right - 2f;
-            float y = at[1] + item.drawn.bottom - 2f;
+            float y = at[1] + item.drawn.top + 2f;
             ThingProvider.Handle side = things.handleAt(x, (at[1] + item.drawn.centerY()), editMode.selection);
             assertNotNull("the drawn side resizes at scale " + scale, side);
             assertEquals("right", side.handle);
-            ThingProvider.Handle under = things.handleAt(at[0] + item.drawn.centerX(), y, editMode.selection);
-            assertNotNull("the drawn lower edge resizes at scale " + scale, under);
-            assertEquals("bottom", under.handle);
+            ThingProvider.Handle over = things.handleAt(at[0] + item.drawn.centerX(), y, editMode.selection);
+            assertNotNull("the drawn top edge resizes at scale " + scale, over);
+            assertEquals("top", over.handle);
             assertNull("the body is there to drag", things.handleAt(at[0] + item.drawn.centerX(),
                 at[1] + item.drawn.centerY(), editMode.selection));
         }

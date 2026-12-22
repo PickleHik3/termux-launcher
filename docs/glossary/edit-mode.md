@@ -11,7 +11,7 @@ _Avoid_: widget picker (a view it uses), Add widget, picker
 **Board** (edit mode, decided 2026-12-07, redrawn 2026-12-22):
 The **Dock** as **Edit Dock** shows it, at the bottom of the page, with its top bar just over it.
 Each item stands on a quiet plate. A drag picks an item up at once and shows a New row slot over the
-Dock; a tap picks it for its **card**, and bars at its sides and lower edge size it. Rows of both
+Dock; a tap picks it for its **card**, and bars at its sides and top edge size it. Rows of both
 keyboard states stand together, those shown only while typing with a small keyboard at their side.
 _Avoid_: grid, dashed rows, grip, corner bracket
 

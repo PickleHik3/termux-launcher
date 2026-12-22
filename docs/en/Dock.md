@@ -159,8 +159,8 @@ edit.
 - **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,
   gives it a row of its own. A row left empty goes away.
 - **Remove.** Drag an item up onto the list. The notice that follows brings it back with a tap.
-- **Resize.** Tap an item, then drag the bars at its sides, or the one at its lower edge to make it
-  taller.
+- **Resize.** Tap an item, then drag the bars at its sides, or pull the one at its top edge up to make
+  it taller.
 - **Change.** Tap an item for its card. A button has **Tap**, **Swipe up** and **Label**. **Group
   with** puts it on one plate with the item to its left or right, and **Divider** draws a line between
   them. **This row** sets when the row shows and its pages. Tap the item again to close its card.

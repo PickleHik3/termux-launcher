@@ -75,10 +75,6 @@
     <string name="dock_editor_app_linux">Linux</string>
     <string name="dock_editor_app_launcher">Lanceur</string>
     <string name="dock_editor_card_help">Organiser le Dock</string>
-    <string name="dock_editor_link_ask">Lier le Display au terminal ?</string>
-    <string name="dock_editor_link_text">Le Display abandonne ses boutons et montre ceux du terminal.</string>
-    <string name="dock_editor_link_do">Lier</string>
-    <string name="dock_editor_cancel">Annuler</string>
     <string name="dock_editor_no_empty_row">Videz une rangée pour la supprimer.</string>
     <string name="dock_editor_button_gone">Ce bouton n’existe plus.</string>
     <string name="dock_editor_not_allowed">Cette modification n’est pas permise.</string>

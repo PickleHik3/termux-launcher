@@ -106,10 +106,6 @@
 
     <!-- Help and the two questions. -->
     <string name="dock_editor_card_help">Arranging the Dock</string>
-    <string name="dock_editor_link_ask">Link Display to Terminal?</string>
-    <string name="dock_editor_link_text">Display drops its own buttons and shows Terminal\'s.</string>
-    <string name="dock_editor_link_do">Link</string>
-    <string name="dock_editor_cancel">Cancel</string>
 
     <!-- The editor's notices. -->
     <string name="dock_editor_no_empty_row">Empty a row to remove it.</string>

@@ -60,8 +60,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public static final String KIND_ROW = "dock-row";
     /** The corner handle's name in a {@link Handle}: width and, where the kind may be tall, height. */
     static final String HANDLE_CORNER = "corner";
-    /** The lower edge of the item picked on Edit Dock: its height. */
-    static final String HANDLE_BOTTOM = "bottom";
+    /** The top edge of the item picked on Edit Dock: its height. */
+    static final String HANDLE_TOP = "top";
     private static final String ROW_PREFIX = ThingIds.DOCK_ITEM_PREFIX + "row:";
     /** A group: the rectangle's plate, taken by a cell of it that holds nothing. */
     public static final String KIND_GROUP = "dock-group";
@@ -923,9 +923,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return overlay.beginDriven(new Target(Kind.HANDLE_CORNER, spot.row, spot.first, item),
                 Drag.RESIZE_CORNER, x - mAt[0], y - mAt[1]);
         }
-        if (HANDLE_BOTTOM.equals(handle.handle)) {
+        if (HANDLE_TOP.equals(handle.handle)) {
             return overlay.beginDriven(new Target(Kind.HANDLE_CORNER, spot.row, spot.first, item),
-                Drag.RESIZE_BOTTOM, x - mAt[0], y - mAt[1]);
+                Drag.RESIZE_TOP, x - mAt[0], y - mAt[1]);
         }
         boolean left = "left".equals(handle.handle);
         return overlay.beginDriven(new Target(left ? Kind.HANDLE_LEFT : Kind.HANDLE_RIGHT, spot.row, spot.first, item),
@@ -1380,12 +1380,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public boolean canStepRows(int by) {
-        DockEditorController controller = mController;
-        return controller != null && controller.canStepRows(by);
-    }
-
-    @Override
     public int linkState() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen() || controller.kind() == DockLayoutKind.HOME) return LINK_NONE;
@@ -1419,12 +1413,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
         DockThingCards.layoutFooter(holder, controller);
-    }
-
-    @Override
-    public void stepRows(int by) {
-        DockEditorController controller = mController;
-        if (controller != null && controller.isOpen()) controller.stepRows(by);
     }
 
     @Override
