@@ -128,6 +128,8 @@ smoke() {
 }
 # A strip entry's centre as "x y"; the strip scrolls, so a later one may not be there yet.
 chip() { tree | grep "edit_strip_$1" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '; }
+# Taps the strip entry $1 at $2 $3 until it is the one in force: a busy device can miss the first tap.
+strip_on() { tree | grep "edit_strip_$1" | grep -q selected && return 0; a tap $2 $3 >/dev/null 2>&1; sleep 1; return 1; }
 # The pages of each card, by the English names on their tabs; a renamed one fails its step.
 pages() {
     case "$1" in
@@ -143,26 +145,31 @@ tab() { local at; at=$(tree | grep "text=\"$1\".*\[clickable" | grep -o '@[0-9]*
 # The page as it opens and, where it goes on under the screen's end, its end.
 page_shots() {
     sleep 1; shot "$1"
-    a swipe 100 2250 100 1500 300 >/dev/null 2>&1; sleep 1; shot "$1-end"
+    # The first swipe may only raise the card; the next ones scroll it.
+    for _ in 1 2 3; do a swipe 100 2250 100 1500 300 >/dev/null 2>&1; done; sleep 1; shot "$1-end"
     if cmp -s "$OUT/$1.png" "$OUT/$1-end.png"; then rm "$OUT/$1-end.png"; return; fi
-    a swipe 100 1300 100 2300 200 >/dev/null 2>&1
+    # Back to the top until the page's own tab ($2) shows: one swipe more would put the card away.
+    for _ in 1 2 3 4; do
+        [ -n "${2:-}" ] && sees "text=\"$2\".*\[clickable" && break
+        a swipe 100 1600 100 2100 400 >/dev/null 2>&1; sleep 1
+    done
 }
 smoke_edit_in() {
     local look=$1 n=1 c p at first
     home
     a shell am start -n "$ACT" --es com.termux.app.extra.EDIT_MODE_CARD rest >/dev/null 2>&1
-    within 10 editing; step "$look: edit mode opens" $?; shot "edit-$look-0-open"
+    within 30 editing; step "$look: edit mode opens" $?; shot "edit-$look-0-open"
     for c in global wallpaper home workspace dock keyboard; do
         at=$(chip $c)
         if [ -z "$at" ]; then
             first=$(chip dock); [ -z "$first" ] || a swipe $first $((${first% *} - 500)) ${first#* } 500 >/dev/null 2>&1
             sleep 1; at=$(chip $c)
         fi
-        [ -n "$at" ] && a tap $at >/dev/null 2>&1; step "$look: edit strip: $c" $?
+        [ -n "$at" ] && within 8 strip_on $c $at; step "$look: edit strip: $c" $?
         if [ -z "$(pages $c)" ]; then page_shots "edit-$look-$n-$c"; fi
         for p in $(pages $c); do
-            tab "$p"; step "$look: $c: $p" $?
-            page_shots "edit-$look-$n-$c-$p"
+            within 8 tab "$p"; step "$look: $c: $p" $?
+            page_shots "edit-$look-$n-$c-$p" "$p"
         done
         n=$((n + 1))
     done
