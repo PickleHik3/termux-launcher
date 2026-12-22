@@ -31,7 +31,7 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   A pill at the top shows the state of the terminal. The Dock is in the `ui` tree underneath, so
   `control_bar` does not mean the flow is over; tips follow it one after another. `app-driver.sh
   ready` clears all of it. The setup
-  cards sheet reopens only for a never-shown card: Settings > General > Setup, or
+  cards sheet reopens only for a never-shown card: Settings > System > Run setup again, or
   `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; one card
   with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
   A cold start shows about 3 s of splash: poll `ui` before tapping.

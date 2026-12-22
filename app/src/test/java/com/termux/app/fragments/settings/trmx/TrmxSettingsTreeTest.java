@@ -241,4 +241,14 @@ public class TrmxSettingsTreeTest {
         assertEquals(TrmxSettingsTree.Need.NOTHING,
             TrmxSettingsTree.setting(SettingDeclarations.TERMINAL_SCROLLBACK.id).need);
     }
+
+    /** Lost once when Settings was rebuilt: nothing else in the app opens setup again. */
+    @Test
+    public void systemOffersSetupAgain() {
+        boolean offered = false;
+        for (TrmxSettingsTree.Item item : TrmxSettingsTree.items(TrmxSettingsTree.Group.SYSTEM))
+            offered |= item.kind == TrmxSettingsTree.Item.Kind.ACTION
+                && TrmxSettingsTree.ACTION_RERUN_SETUP.equals(item.page);
+        assertTrue(offered);
+    }
 }
