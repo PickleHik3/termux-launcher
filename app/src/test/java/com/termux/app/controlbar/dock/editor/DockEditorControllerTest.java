@@ -1437,6 +1437,41 @@ public class DockEditorControllerTest {
         assertEquals("a", controller.itemAt(controller.selection().single()).button().tap().value());
     }
 
+    /** Undo with two alike on the Dock: the pick stays on the one changed, and never goes to its twin. */
+    @Test
+    public void anUndoNeverPutsThePickOnATwin() {
+        storeTerminal(new DockRow(Collections.singletonList(Arrays.asList(key("3", 0), key("2", 2))), DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        com.termux.app.journal.EditJournal journal = new com.termux.app.journal.EditJournal();
+        controller.session().attachJournal(journal);
+        DockEdit.Spot two = DockEdit.Spot.of(0, 0, 2 * C);
+        // Changed into the other's twin, and back.
+        controller.session().apply(DockEdit.setButton(stored, DockLayoutKind.TERMINAL, two, key("3", 0).button()));
+        controller.select(Selection.item(two));
+        assertTrue(journal.undo());
+        assertEquals("2", controller.itemAt(controller.selection().single()).button().tap().value());
+        // Added beside its twin, and taken off again.
+        controller.session().apply(DockEdit.addAt(stored, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 6 * C), key("3", 0).button()));
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 6 * C)));
+        assertTrue(journal.undo());
+        assertTrue(controller.selection().toString(), controller.selection().isEmpty());
+    }
+
+    /** Of two equal rows the one that moved keeps the pick. */
+    @Test
+    public void anUndoOfAnEqualRowsMoveKeepsThePickOnTheRowMoved() {
+        DockRow x = new DockRow(Collections.singletonList(Collections.singletonList(key("x", 0))), DockRow.Show.ALWAYS, false);
+        storeTerminal(x, x, new DockRow(Collections.singletonList(Collections.singletonList(key("b", 0))), DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        com.termux.app.journal.EditJournal journal = new com.termux.app.journal.EditJournal();
+        controller.session().attachJournal(journal);
+        assertTrue(controller.moveRow(1, 2));
+        assertTrue(journal.undo());
+        assertEquals(Selection.row(1), controller.selection());
+    }
+
     /** A band is cut into its lines when the tall item leaves: none of them stays behind empty. */
     @Test
     public void onEditDockATallItemTakenOutLeavesNoEmptyRow() {
