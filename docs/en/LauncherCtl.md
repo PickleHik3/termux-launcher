@@ -506,7 +506,7 @@ reads the active network again now. With a private DNS host set in Android, the 
 8.8.8.8 instead of the network's servers and `dns` says so.
 
 ## Termux:API commands on top of launcherctl
-<!-- asked: how do I install termux api shims | tlstore refuses because termux-api is installed | install termux api shims -->
+<!-- asked: how do I install termux api shims | tlstore refuses because the Termux:API app is installed | install termux api shims -->
 
 The tlstore item `termux-api-shims` puts the familiar Termux:API commands in `~/.local/bin`, built
 on these commands, so scripts written for Termux:API run without the Termux:API app:
@@ -523,5 +523,5 @@ on these commands, so scripts written for Termux:API run without the Termux:API 
 | `termux-volume` | `volume` |
 | `termux-wallpaper` | `wallpaper set` |
 
-Install them with `tlstore install termux-api-shims`; tlstore refuses while the real `termux-api`
-package is installed. See [Tlstore](Tlstore.md#termux-api-commands).
+Install them with `tlstore install termux-api-shims`; tlstore refuses while the Termux:API
+app is installed. See [Tlstore](Tlstore.md#termux-api-commands).
