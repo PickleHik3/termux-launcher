@@ -592,6 +592,9 @@ public final class TerminalEmulator {
 
     private boolean ESC_P_sixel = false;
 
+    /** Draws the sixel being received; holds a picture only while {@link #ESC_P_sixel} is set. */
+    private final SixelReader mSixelReader = new SixelReader();
+
     private int mOscStringMaxLength = MAX_STRING_SEQUENCE_LENGTH;
     private int mCsiSequenceLength;
     private int mApcSequenceLength;
@@ -1606,6 +1609,13 @@ public final class TerminalEmulator {
                 if (i > start && !mKittyGraphics.streamFeed(buffer, start, i - start)) {
                     startApcAbsorb();
                 }
+                if (i >= length) return;
+            } else if (ESC_P_sixel && mEscapeState == ESC_P && !ESC_P_escape && mUtf8ToFollow == 0) {
+                // A picture's text, up to the escape that ends it, goes to its reader the same way.
+                int start = i;
+                int end = (int) Math.min(length, (long) i + mDcsSequenceMaxLength - mDcsSequenceLength);
+                while (i < end && buffer[i] >= 32) mSixelReader.read(buffer[i++]);
+                mDcsSequenceLength += i - start;
                 if (i >= length) return;
             }
             processByte(buffer[i++]);
@@ -2759,17 +2769,20 @@ public final class TerminalEmulator {
             finishSequence();
             return;
         }
-        boolean firstSixel = false;
-        if (!ESC_P_sixel && (b == '$' || b == '-' || b == '#')) {
-            //Check if sixel sequence that needs breaking
-            String dcs = mOSCOrDeviceControlArgs.toString();
-            if (dcs.matches("[0-9;]*q.*")) {
-                firstSixel = true;
+        if (ESC_P_sixel) {
+            ESC_P_escape = false;
+            if (!stringTerminator) {
+                mSixelReader.read(b);
+                continueSequence(mEscapeState);
+                return;
             }
-        }
-        if (firstSixel || (ESC_P_escape && b == '\\') || (ESC_P_sixel && (b == '$' || b == '-' || b == '#'))) // ESC \ terminates OSC
-        // Sixel sequences may be very long. '$' and '!' are natural for breaking the sequence.
-        {
+            ESC_P_sixel = false;
+            int lines = mScreen.addSixel(mSixelReader.finish(), mCursorRow, mCursorCol, cellW, cellH);
+            for (; lines > 0; lines--) {
+                doLinefeed();
+            }
+            finishSequence();
+        } else if (stringTerminator) { // ESC \ terminates the string
             String dcs = mOSCOrDeviceControlArgs.toString();
             // DCS $ q P t ST. Request Status String (DECRQSS)
             if (dcs.startsWith("$q")) {
@@ -2886,112 +2899,18 @@ public final class TerminalEmulator {
                         Logger.logError(mClient, LOG_TAG, "Invalid device termcap/terminfo name of odd length: " + part);
                     }
                 }
-            } else if (ESC_P_sixel || dcs.matches("[0-9;]*q.*")) {
-                int pos = 0;
-                if (!ESC_P_sixel) {
-                    ESC_P_sixel = true;
-                    mDcsSequenceMaxLength = MAX_IMAGE_SEQUENCE_LENGTH;
-                    mScreen.sixelStart(100, 100);
-                    while (dcs.codePointAt(pos) != 'q') {
-                        pos++;
-                    }
-                    pos++;
-                }
-                if (b == '$' || b == '-') {
-                    // Add to string
-                    dcs = dcs + (char) b;
-                }
-                int rep = 1;
-                while (pos < dcs.length()) {
-                    if (dcs.codePointAt(pos) == '"') {
-                        pos++;
-                        int[] args = { 0, 0, 0, 0 };
-                        int arg = 0;
-                        while (pos < dcs.length() && ((dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') || dcs.codePointAt(pos) == ';')) {
-                            if (dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                                args[arg] = args[arg] * 10 + dcs.codePointAt(pos) - '0';
-                            } else {
-                                arg++;
-                                if (arg > 3) {
-                                    break;
-                                }
-                            }
-                            pos++;
-                        }
-                        if (arg == 3 && args[2] > 0 && args[3] > 0) {
-                            mScreen.sixelResize(args[2], args[3]);
-                        }
-                        if (pos == dcs.length()) {
-                            break;
-                        }
-                    } else if (dcs.codePointAt(pos) == '#') {
-                        int col = 0;
-                        pos++;
-                        while (pos < dcs.length() && dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                            col = col * 10 + dcs.codePointAt(pos++) - '0';
-                        }
-                        if (pos == dcs.length() || dcs.codePointAt(pos) != ';') {
-                            mScreen.sixelSetColor(col);
-                        } else {
-                            pos++;
-                            int[] args = { 0, 0, 0, 0 };
-                            int arg = 0;
-                            while (pos < dcs.length() && ((dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') || dcs.codePointAt(pos) == ';')) {
-                                if (dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                                    args[arg] = args[arg] * 10 + dcs.codePointAt(pos) - '0';
-                                } else {
-                                    arg++;
-                                    if (arg > 3) {
-                                        break;
-                                    }
-                                }
-                                pos++;
-                            }
-                            if (args[0] == 2) {
-                                mScreen.sixelSetRGBColor(col, args[1], args[2], args[3]);
-                            }
-                        }
-                    } else if (dcs.codePointAt(pos) == '!') {
-                        rep = 0;
-                        pos++;
-                        while (pos < dcs.length() && dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                            rep = rep * 10 + dcs.codePointAt(pos++) - '0';
-                        }
-                        if (rep > TerminalSixel.SIXEL__MAX_REPEAT) {
-                            Logger.logError(mClient, LOG_TAG,
-                                "The sixel repeat command Pn value " + rep + " is greater than max repeat value " +
-                                    TerminalSixel.SIXEL__MAX_REPEAT);
-                            mScreen.sixelIgnore();
-                            rep = 1;
-                            break;
-                        }
-                    } else if (dcs.codePointAt(pos) == '$' || dcs.codePointAt(pos) == '-' || (dcs.codePointAt(pos) >= '?' && dcs.codePointAt(pos) <= '~')) {
-                        mScreen.sixelChar(dcs.codePointAt(pos++), rep);
-                        rep = 1;
-                    } else {
-                        pos++;
-                    }
-                }
-                if (b == '\\') {
-                    ESC_P_sixel = false;
-                    int n = mScreen.sixelEnd(mCursorRow, mCursorCol, cellW, cellH);
-                    for (; n > 0; n--) {
-                        doLinefeed();
-                    }
-                } else {
-                    mOSCOrDeviceControlArgs.setLength(0);
-                    if (b == '#') {
-                        mOSCOrDeviceControlArgs.appendCodePoint(b);
-                    }
-                    // Do not finish sequence
-                    continueSequence(mEscapeState);
-                    return;
-                }
             } else {
                 if (LOG_ESCAPE_SEQUENCES)
                     Logger.logError(mClient, LOG_TAG, "Unrecognized device control string: " + dcs);
             }
             finishSequence();
+        } else if (b == 'q' && holdsOnlyNumbers(mOSCOrDeviceControlArgs)) {
+            // DCS P1;P2;P3 q: a sixel picture. It may be very long, so it is drawn as it arrives.
+            ESC_P_escape = false;
+            ESC_P_sixel = true;
+            mDcsSequenceMaxLength = MAX_IMAGE_SEQUENCE_LENGTH;
+            mSixelReader.begin(mClient, TerminalBitmap.MAX_BITMAP_SIZE);
+            continueSequence(mEscapeState);
         } else {
             ESC_P_escape = false;
             if (!appendStringSequenceCodePoint(b)) {
@@ -3000,6 +2919,15 @@ public final class TerminalEmulator {
                 continueSequence(mEscapeState);
             }
         }
+    }
+
+    /** Whether {@code args} is nothing but digits and {@code ;}, which an empty string is too. */
+    private static boolean holdsOnlyNumbers(CharSequence args) {
+        for (int i = 0; i < args.length(); i++) {
+            char c = args.charAt(i);
+            if (c != ';' && (c < '0' || c > '9')) return false;
+        }
+        return true;
     }
 
     /**
@@ -5528,7 +5456,7 @@ public final class TerminalEmulator {
         mDcsSequenceMaxLength = MAX_STRING_SEQUENCE_LENGTH;
         ESC_P_escape = false;
         if (ESC_P_sixel) {
-            mScreen.sixelIgnore();
+            mSixelReader.drop();
             ESC_P_sixel = false;
         }
         clearStringSequenceArgs();
@@ -5893,6 +5821,7 @@ public final class TerminalEmulator {
         mLastReportedDark = isDefaultBackgroundDark();
         ESC_P_escape = false;
         ESC_P_sixel = false;
+        mSixelReader.drop();
         mOscStringMaxLength = MAX_STRING_SEQUENCE_LENGTH;
         mCsiSequenceLength = 0;
         mApcSequenceLength = 0;

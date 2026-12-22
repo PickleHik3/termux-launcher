@@ -50,8 +50,6 @@ public final class TerminalBuffer implements TerminalContent {
 
     public HashMap<Integer, TerminalBitmap> bitmaps;
 
-    public TerminalSixel terminalSixel;
-
     private boolean hasBitmaps;
 
     private long bitmapLastGC;
@@ -1337,7 +1335,6 @@ public final class TerminalBuffer implements TerminalContent {
         mActiveTranscriptRows = 0;
         // Visible bitmap cells still reference their image data after ED 3 clears scrollback.
         collectUnusedBitmaps();
-        terminalSixel = null;
         notifyKittyCellsCollected();
     }
 
@@ -1355,42 +1352,6 @@ public final class TerminalBuffer implements TerminalContent {
         return r;
     }
 
-    public void sixelStart(int width, int height) {
-        terminalSixel = TerminalSixel.build(mClient, width, height);
-    }
-
-    public void sixelChar(int c, int rep) {
-        if (terminalSixel != null && !terminalSixel.readData(c, rep)) {
-            sixelIgnore();
-        }
-    }
-
-    public void sixelSetColor(int col) {
-        if (terminalSixel != null) {
-            terminalSixel.setColor(col);
-        }
-    }
-
-    public void sixelSetColor(int col, int r, int g, int b) {
-        sixelSetRGBColor(col, r, g, b);
-    }
-
-    public void sixelSetRGBColor(int col, int r, int g, int b) {
-        if (terminalSixel != null) {
-            terminalSixel.setRGBColor(col, r, g, b);
-        }
-    }
-
-    public void sixelResize(int width, int height) {
-        if (terminalSixel != null && !terminalSixel.resize(width, height)) {
-            sixelIgnore();
-        }
-    }
-
-    public void sixelIgnore() {
-        terminalSixel = null;
-    }
-
     private int findFreeBitmap() {
         int i = 0;
         while (bitmaps.containsKey(i)) {
@@ -1399,13 +1360,13 @@ public final class TerminalBuffer implements TerminalContent {
         return i;
     }
 
-    public int sixelEnd(int Y, int X, int cellW, int cellH) {
-        if (terminalSixel == null) {
+    /** Place {@code sixel}, which may be null, at row {@code Y} and column {@code X}: how many lines the cursor moves down. */
+    int addSixel(TerminalSixel sixel, int Y, int X, int cellW, int cellH) {
+        if (sixel == null) {
             return 0;
         }
         int num = findFreeBitmap();
-        bitmaps.put(num, new TerminalBitmap(num, terminalSixel, Y, X, cellW, cellH, this));
-        terminalSixel = null;
+        bitmaps.put(num, new TerminalBitmap(num, sixel, Y, X, cellW, cellH, this));
         if (bitmaps.get(num).bitmap == null) {
             bitmaps.remove(num);
             return 0;

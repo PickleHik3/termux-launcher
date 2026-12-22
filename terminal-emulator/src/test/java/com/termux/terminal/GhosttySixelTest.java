@@ -6,9 +6,9 @@ import java.util.List;
 
 /**
  * Sixel on the Ghostty core. The decoder tests run everywhere; the rest run only in builds made
- * with {@code -Pghostty=true}. The Java core cannot draw a sixel on a JVM (its pixels live in an
- * Android Bitmap, which the unit-test stubs do not provide), so the placement and cursor the two
- * cores must agree on are written out here from {@link TerminalBitmap}'s and
+ * with {@code -Pghostty=true}. The Java core cannot place a sixel here (its picture ends in an
+ * Android Bitmap, which the unit-test stubs do not provide; {@code StandardSixelTest} has one), so
+ * the placement and cursor the two cores must agree on are written out here from {@link TerminalBitmap}'s and
  * {@code TerminalEmulator}'s rules: cells 13 x 15 pixels, the image padded to whole cells and no
  * wider than the room right of the cursor, then the cursor on the row below it in the column the
  * sixel started in.

@@ -46,8 +46,9 @@ public class TerminalBitmap {
     private static final String LOG_TAG = "TerminalBitmap";
 
     public TerminalBitmap(int num, TerminalSixel sixel, int Y, int X, int cellW, int cellH, TerminalBuffer screen) {
-        Bitmap bm = sixel.getBitmap();
-        bm = resizeBitmapConstraints(bm, sixel.getWidth(), sixel.getHeight(), cellW, cellH, screen.mColumns - X);
+        int[] size = wholeCells(sixel.getWidth(), sixel.getHeight(), cellW, cellH, screen.mColumns - X);
+        Bitmap bm = size == null ? sixel.toBitmap(sixel.getRasterWidth(), sixel.getRasterHeight())
+            : sixel.toBitmap(size[0], size[1]);
         addBitmap(num, bm, Y, X, cellW, cellH, screen);
     }
 
@@ -172,11 +173,11 @@ public class TerminalBitmap {
         scrollLines = h - s;
     }
 
-    static public Bitmap resizeBitmap(String logTag, String label, TerminalSessionClient client, Bitmap bm, int w, int h) {
+    static public Bitmap resizeBitmap(Bitmap bm, int w, int h) {
         long newBitmapSize = (long) w * (long) h * 4L;
         if (newBitmapSize <= 0 || newBitmapSize > MAX_BITMAP_SIZE) {
-            Logger.logError(client, logTag,
-                "The new " + label + " bitmap after resize with width " + w + " and height " + h +
+            Logger.logError(null, LOG_TAG,
+                "The new terminal bitmap after resize with width " + w + " and height " + h +
                     " has size " + newBitmapSize + " greater than max bitmap size " + MAX_BITMAP_SIZE);
             return null;
         }
@@ -187,7 +188,7 @@ public class TerminalBitmap {
         try {
             newbm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         } catch (OutOfMemoryError e) {
-            Logger.logWarn(client, logTag, "Out of memory resizing " + label + " bitmap");
+            Logger.logWarn(null, LOG_TAG, "Out of memory resizing terminal bitmap");
             return null;
         }
         int newWidth = Math.min(bm.getWidth(), w);
@@ -196,18 +197,23 @@ public class TerminalBitmap {
         return newbm;
     }
 
-    static public Bitmap resizeBitmap(Bitmap bm, int w, int h) {
-        return resizeBitmap(LOG_TAG, "terminal", null, bm, w, h);
+    /**
+     * The size a picture of {@code w} by {@code h} is padded or cut to, so that it covers whole cells
+     * and no more than {@code columns} of them; null when it already does.
+     */
+    private static int[] wholeCells(int w, int h, int cellW, int cellH, int columns) {
+        if (w <= cellW * columns && w % cellW == 0 && h % cellH == 0) return null;
+        return new int[] {
+            Math.min(cellW * columns, ((w - 1) / cellW) * cellW + cellW),
+            ((h - 1) / cellH) * cellH + cellH
+        };
     }
 
     static public Bitmap resizeBitmapConstraints(Bitmap bm, int w, int h, int cellW, int cellH, int Columns) {
-        // Width and height must be multiples of the cell width and height
-        // Bitmap should not extend beyonf screen width
-        if (w > cellW * Columns || (w % cellW) != 0 || (h % cellH) != 0) {
-            int newW = Math.min(cellW * Columns, ((w - 1) / cellW) * cellW + cellW);
-            int newH = ((h - 1) / cellH) * cellH + cellH;
+        int[] size = wholeCells(w, h, cellW, cellH, Columns);
+        if (size != null) {
             try {
-                bm = resizeBitmap(bm, newW, newH);
+                bm = resizeBitmap(bm, size[0], size[1]);
             } catch (OutOfMemoryError e) {
                 // Only a minor display glitch in this case
             }
