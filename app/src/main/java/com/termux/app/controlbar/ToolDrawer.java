@@ -66,26 +66,52 @@ final class ToolDrawer {
     }
 
     /** The names drawn under the glyphs, by tool; none until told. */
-    @NonNull private Map<ControlBarTool, Layout> mNames = java.util.Collections.emptyMap();
+    @NonNull private Map<ControlBarTool, NameLine> mNames = java.util.Collections.emptyMap();
 
-    void setNames(@NonNull Map<ControlBarTool, Layout> names) {
+    void setNames(@NonNull Map<ControlBarTool, NameLine> names) {
         mNames = names;
     }
 
     /** How far the glyph stands between it and its name, dp. */
-    private static final float NAME_GAP_DP = 1f;
+    static final float NAME_GAP_DP = 1f;
 
-    /** {@code icon} in {@code cell} with {@code name} under it, the two centred as one. */
+    /** The room a name keeps from the curve of what it stands on, dp. */
+    static final float NAME_AIR_DP = 1f;
+    @NonNull private final NameFit mFit = new NameFit();
+    @NonNull private final Paint.FontMetrics mNameMetrics = new Paint.FontMetrics();
+    @NonNull private final RectF mNamePlate = new RectF();
+
+    /**
+     * {@code icon} in {@code cell} with {@code name} under it, the two centred as one: in the cell, or
+     * as far in from it as the name needs to keep inside the round end of the plate it stands in and
+     * inside {@code cap}, the button's own ({@code capCorner} its corner), when it has one.
+     */
     void drawNamed(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell, float size, int color,
-                   @NonNull Layout name) {
+                   @NonNull NameLine name, @NonNull List<RectF> plates, @Nullable RectF cap, float capCorner) {
+        Paint.FontMetrics metrics = mNameMetrics;
+        name.paint().getFontMetrics(metrics);
         float gap = dp(NAME_GAP_DP);
-        float shift = (name.getHeight() + gap) / 2f;
+        float height = metrics.descent - metrics.ascent;
+        // The line the letters stand on, the glyph and the name centred as one.
+        float baseline = cell.centerY() + (size + gap - height) / 2f - metrics.ascent;
+        float least = NameFit.minScale(name.paint().getTextSize(), dp(NameFit.MIN_DP));
+        mFit.begin(cell);
+        if (cap != null) mFit.keepIn(cap, capCorner, baseline, dp(NAME_AIR_DP));
+        float plate = DockButtonDrawer.plateOf(cell, plates, dp(DockButtonLook.PLATE_DP), mNamePlate);
+        if (plate >= 0f) mFit.keepIn(mNamePlate, plate, baseline, dp(NAME_AIR_DP));
+        Layout line = name.within(mFit.widest(least));
+        mFit.place(cell.centerX(), line.getLineWidth(0), least);
+
         int save = canvas.save();
-        canvas.translate(0f, -shift);
+        canvas.translate(mFit.centre - cell.centerX(), -(height + gap) / 2f);
         drawIcon(canvas, icon, cell, size, color);
-        canvas.translate(cell.centerX() - name.getWidth() / 2f, cell.centerY() + size / 2f + gap);
-        name.getPaint().setColor(color);
-        name.draw(canvas);
+        canvas.restoreToCount(save);
+        canvas.save();
+        canvas.translate(mFit.centre, baseline);
+        canvas.scale(mFit.scale, mFit.scale);
+        canvas.translate(-line.getLineWidth(0) / 2f - line.getLineLeft(0), -line.getLineBaseline(0));
+        name.paint().setColor(color);
+        line.draw(canvas);
         canvas.restoreToCount(save);
     }
 
@@ -117,9 +143,9 @@ final class ToolDrawer {
               @NonNull Set<String> dotPackages, boolean pinnedToo) {
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = litTools.contains(mToolOrder.get(i));
-            if (lit) drawDisc(canvas, mToolCells.get(i), ColorUtils.setAlphaComponent(mKit.accent, 51));
+            if (lit) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.accent, 51));
             if (i == pressed) {
-                drawDisc(canvas, mToolCells.get(i), ColorUtils.setAlphaComponent(mKit.ink,
+                drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.ink,
                     Math.round(255f * DockButtonLook.PRESSED_PLATE)));
             }
             int ink = lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220);
@@ -133,10 +159,14 @@ final class ToolDrawer {
                 canvas.restoreToCount(save);
                 continue;
             }
-            Layout name = mNames.get(mToolOrder.get(i));
+            NameLine name = mNames.get(mToolOrder.get(i));
             Drawable icon = mToolIcons.get(mToolOrder.get(i));
-            if (name != null) drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name);
-            else drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
+            if (name != null) {
+                float corner = litShape(i, mLit);
+                drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name, mPlates, mLit, corner);
+                continue;
+            }
+            drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
         }
         if (pinnedToo) drawApps(canvas, mPinnedCells, pinned, first, dotPackages);
     }
@@ -164,19 +194,28 @@ final class ToolDrawer {
     }
 
     /**
-     * A tool's own shape over {@code cell}, into {@code out}: the disc it is lit in, the lit inset in
-     * from the cell; returns its corner (half its smaller side). The lit tool is drawn by it and the
-     * Dock editor's ring frames a tool by it.
+     * The shape of the tool at {@code i}, into {@code out}: the disc it is lit in, the lit inset in
+     * from its cell; returns its corner: half its smaller side, or a button's cap's when its name
+     * stands under its glyph, as a disc has no room for the name. The lit tool is drawn by it and the Dock editor's ring frames a tool by it.
      */
-    float litShape(@NonNull RectF cell, @NonNull RectF out) {
+    float litShape(int i, @NonNull RectF out) {
+        RectF cell = mToolCells.get(i);
         out.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
             cell.bottom - mLitInsetPx);
-        return Math.min(out.width(), out.height()) / 2f;
+        float disc = Math.min(out.width(), out.height()) / 2f;
+        return named(i) ? Math.min(disc, dp(DockButtonLook.PLATE_CORNER_DP)) : disc;
     }
 
-    /** A lit or pressed tool's disc over {@code cell}, in {@code color}; cut to the plate it stands in. */
-    private void drawDisc(@NonNull Canvas canvas, @NonNull RectF cell, int color) {
-        float r = litShape(cell, mLit);
+    /** Whether the tool at {@code i} carries its name under its glyph. */
+    private boolean named(int i) {
+        ControlBarTool tool = mToolOrder.get(i);
+        return mToolLabels.get(tool) == null && mNames.get(tool) != null;
+    }
+
+    /** The shape of the lit or pressed tool at {@code i}, in {@code color}; cut to the plate it stands in. */
+    private void drawDisc(@NonNull Canvas canvas, int i, int color) {
+        RectF cell = mToolCells.get(i);
+        float r = litShape(i, mLit);
         mFill.setColor(color);
         float plate = DockButtonDrawer.plateOf(cell, mPlates, dp(DockButtonLook.PLATE_DP), mPlate);
         if (plate < 0f) {

@@ -684,9 +684,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
     /** The Button names setting, and each tool's name under its glyph, made when placing. */
     private boolean mNames;
-    @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolNames = new java.util.EnumMap<>(ControlBarTool.class);
-    /** A tool's whole cell in its row, before it is narrowed to the tool: the room its name has. */
-    @NonNull private final RectF mToolRoom = new RectF();
+    @NonNull private final java.util.Map<ControlBarTool, NameLine> mToolNames = new java.util.EnumMap<>(ControlBarTool.class);
     /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
     @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
     @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
@@ -2363,7 +2361,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             com.termux.app.controlbar.dock.DockButton button = item.button();
             if (button == null || DockButtonLook.toolOf(button.tap()) != mToolOrder.get(i)) continue;
             float part = DockButtonDrawer.pillPart(cell, mButtonPills, dp(DockButtonLook.PLATE_DP), out);
-            return part >= 0f ? part : mTools.litShape(cell, out);
+            return part >= 0f ? part : mTools.litShape(i, out);
         }
         return -1f;
     }
@@ -3099,7 +3097,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             // As thick as a tool across its row (or a rail's column); its cells along it.
             RectF cell = mButtonCells.remove(k);
-            mToolRoom.set(cell);
             if (down) {
                 float half = Math.min(dp(TOOL_DP), cell.width()) / 2f;
                 float centre = cell.centerX();
@@ -3119,8 +3116,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mToolLabels.put(each, mButtonDrawer.toolLabel(button, label,
                     Math.max(1, Math.round(cell.width() - dp(INNER_GAP_DP)))));
             } else if (mNames && !down) {
-                mToolNames.put(each, mButtonDrawer.nameLine(getContext().getString(toolLabel(each)),
-                    Math.max(1, Math.round(mToolRoom.width()))));
+                mToolNames.put(each, mButtonDrawer.nameLine(getContext().getString(toolLabel(each))));
             }
             mButtonItems.remove(k);
         }
