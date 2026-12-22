@@ -48,6 +48,8 @@ public class ControlBarRideViewTest {
     private static final int H = 800;
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
+    /** What the stack keeps under the keyboard, whatever the bar's Margin. */
+    private static final int KEYBOARD_GAP = 6;
     /** The keyboard's peek card under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
     private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
 
@@ -132,6 +134,7 @@ public class ControlBarRideViewTest {
                 return new ControlBarLayout.Stack() {
                     @Override public int emptyTopPx() { return emptyTop; }
                     @Override public int keyboardTopPx() { return glassTop; }
+                    @Override public int keyboardGapPx() { return KEYBOARD_GAP; }
                 };
             }
             @Override public void barMoved() { barMoves++; }
@@ -201,7 +204,7 @@ public class ControlBarRideViewTest {
             assertEquals("at " + reveal, H - KEYBOARD + down + bar.cornerRadiusPx(), cover[0], 0.5f);
         }
         over.ride(KEYBOARD - kept - 1);
-        assertEquals("never below where the keyboard is cut", H - kept - MARGIN, cover[0], 0.5f);
+        assertEquals("never below where the keyboard is cut", H - kept - KEYBOARD_GAP, cover[0], 0.5f);
     }
 
     private float barDrawnBottom() {

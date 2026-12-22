@@ -181,6 +181,11 @@ public final class ControlBarLayout {
             return -1;
         }
 
+        /** The gap the stack keeps between the keyboard and Android's navigation, px: it is cut there. */
+        default int keyboardGapPx() {
+            return 0;
+        }
+
         /** How far the keyboard's glass stands in from each side, in px: the peek card's sides. */
         default int keyboardSidePx() {
             return 0;
@@ -817,9 +822,9 @@ public final class ControlBarLayout {
     /**
      * Tells from where the Dock covers its whole width in the Workspaces' view, when that moved:
      * the outline a row draws now, past its round corners; beside a rail, or where the layout shows
-     * no Dock, the keyboard as it is drawn, down to where it is cut, its margin over Android's
-     * navigation. Asked by every ride and by every frame of a slide through the places, whose morph
-     * changes the outline without one.
+     * no Dock, the keyboard as it is drawn, down to where it is cut ({@link Stack#keyboardGapPx}).
+     * Asked by every ride and by every frame of a slide through the places, whose morph changes the
+     * outline without one.
      */
     public void tellDockCover() {
         View workspaces = mWorkspaces;
@@ -827,9 +832,9 @@ public final class ControlBarLayout {
         float above;
         if (mBar.form().isRail() || mBar.view().getHeight() <= 0) {
             int kept = mLauncher.keptBottomPx();
-            above = Math.max(kept + marginPx(), ControlBarPlacement.bottomAbovePx(kept,
-                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0)
-                - mBar.cornerRadiusPx());
+            float keyboardTop = ControlBarPlacement.bottomAbovePx(kept,
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0);
+            above = Math.max(kept + mLauncher.stack().keyboardGapPx(), keyboardTop - mBar.cornerRadiusPx());
         } else {
             above = drawnOutlineTopAbovePx() - mBar.outlineCornerPx();
         }

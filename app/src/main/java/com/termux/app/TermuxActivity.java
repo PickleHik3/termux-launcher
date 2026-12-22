@@ -37699,6 +37699,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 findViewById(R.id.inapp_keyboard_view_host), mStack, mKeyboardClip);
         }
 
+        @Override public int keyboardGapPx() {
+            return ChromePolicy.bottomEdgeGapPx(arrangement().floating(), mDock.appliedDockLayout().capsuleBottomGapPx);
+        }
+
         @Override public int keyboardSidePx() {
             // The keyboard's glass's left in the stack's parent, walked up its parents (read at a
             // layout, never per frame); the side gap it was dressed in until it has a place.
