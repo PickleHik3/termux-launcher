@@ -41,7 +41,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class LauncherCtlCliScriptTest {
 
-    private static final String[] GROUPS = {"launch", "pane", "window", "agent", "notify", "progress",
+    private static final String[] GROUPS = {"launch", "action", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
         "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media"};
 
@@ -137,6 +137,11 @@ public class LauncherCtlCliScriptTest {
             {"linux-app", "open", ""},
             {"linux-app", "open", "a", "b"},
             {"linux-apps", "--bogus"},
+            {"action", "nonsense"},
+            {"action", "list", "--yaml"},
+            {"action", "run"},
+            {"action", "run", ""},
+            {"action", "run", "wall.go", "display"},
             {"dns", "nonsense"},
             {"dns", "sync", "now"},
             {"media", "gone"},
@@ -176,6 +181,24 @@ public class LauncherCtlCliScriptTest {
         server.answer(200, "text/plain; charset=utf-8", "Following Wi-Fi (wlan0): 10.0.0.1");
         assertEquals(0, run(null, "dns", "sync").code);
         assertEquals("POST /v1/dns/sync", server.requests.poll().line);
+    }
+
+    @Test
+    public void actionRunSendsTheIdAndItsValuesAsJson() throws Exception {
+        server.answer(200, "application/json", "{\"ok\":true}");
+        Run plain = run(null, "action", "run", "wall.widgets");
+        assertEquals(plain.err, 0, plain.code);
+        Request request = server.requests.poll();
+        assertEquals("POST /v1/actions/run", request.line);
+        assertEquals("{\"id\":\"wall.widgets\",\"arguments\":{}}", request.body);
+
+        server.answer(200, "application/json", "{\"ok\":true}");
+        run(null, "action", "run", "pane.rename", "name=a \"b\"=c", "x=1");
+        assertEquals("{\"id\":\"pane.rename\",\"arguments\":{\"name\":\"a \\\"b\\\"=c\",\"x\":\"1\"}}",
+            server.requests.poll().body);
+
+        server.answer(403, "application/json", "{\"ok\":false,\"error\":\"needs_user\"}");
+        assertEquals(1, run(null, "action", "run", "pane.close_focused").code);
     }
 
     @Test

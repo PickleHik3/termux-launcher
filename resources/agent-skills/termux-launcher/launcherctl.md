@@ -80,6 +80,23 @@ launcherctl launch maps
 launcherctl launch com.example.maps
 ```
 
+## Command palette actions
+
+```sh
+launcherctl action list [--json]          # id, its name in the palette, NAME= for each value it takes
+launcherctl action run ID [NAME=VALUE...] # what picking it in the palette does
+```
+
+The way to every place and screen of the launcher: `wall.widgets` (Home), `wall.terminal` (the
+Workspace last used), `workspace.go.N`, `overview.toggle`, `app.open_app_drawer`,
+`app.command_palette`, `edit_mode.open`, `app.open_settings`; the rest act on the focused pane. Names
+follow the phone's language, ids do not. An action works on what the user has in front of them, so for
+your own panes use `pane` and `window`, which take an id.
+
+403 `needs_user`: the palette asks before that one (closing a pane, pasting, sharing, a restart), or it
+would copy the user's selection or open the microphone. Ask the user to pick it; do not look for
+another way. 404 `no_action`: no such id. 409 `activity_not_running`: the launcher is not on screen.
+
 ## Panes
 
 ```sh

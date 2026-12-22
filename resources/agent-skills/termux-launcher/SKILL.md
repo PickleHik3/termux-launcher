@@ -1,6 +1,6 @@
 ---
 name: termux-launcher
-description: Use when running as a coding agent (Claude Code, Codex, OpenCode, pi or any agent) inside Termux Launcher (TERM_PROGRAM=termux-launcher) and you want to run or show something in a pane or window and wait on its output, notify the user, report progress, set your working/blocked/idle status, open an app or a browser on the display, use terminal graphics/text features like kitty images or sized text, use terminal-browser to show or drive a web page beside the user, or change the launcher's settings, look, layout or wallpaper when the user asks. Also use when the user asks for help setting up or configuring Termux Launcher, or asks how something in the launcher works: settings, keyboard, panes, widgets, on-device AI, tlstore, Shizuku, X11, or the Nix or VAJ edition.
+description: Use when running as a coding agent (Claude Code, Codex, OpenCode, pi or any agent) inside Termux Launcher (TERM_PROGRAM=termux-launcher) and you want to run or show something in a pane or window and wait on its output, notify the user, report progress, set your working/blocked/idle status, open an app or a browser on the display, move around the launcher (Home, a Workspace, the app drawer, Overview, Settings) or run any command palette action, use terminal graphics/text features like kitty images or sized text, use terminal-browser to show or drive a web page beside the user, or change the launcher's settings, look, layout or wallpaper when the user asks. Also use when the user asks for help setting up or configuring Termux Launcher, or asks how something in the launcher works: settings, keyboard, panes, widgets, on-device AI, tlstore, Shizuku, X11, or the Nix or VAJ edition.
 ---
 
 # Termux Launcher
@@ -31,7 +31,7 @@ launcherctl --help          # every command, one line each, and the groups
 launcherctl pane --help     # one group: usage, every flag, what it does
 ```
 
-Any group takes `--help`: `launch`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
+Any group takes `--help`: `launch`, `action`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
 `notifications`, `keyboard`, `vibrate`, `torch`, `battery`, `motion-log`, `look`, `config`,
 `layout`, `volume`, `toast`, `wallpaper`, `x11`, `linux-apps`, `linux-app`, `dns`, `media`.
 A group that needs a command, run bare, prints its help and exits 2 without acting. Do not probe a
@@ -59,6 +59,7 @@ pane. Output is JSON; a refusal prints its JSON and exits 1, a command-line mist
 | Run a command in a pane of your own and wait for its output | `launcherctl.md` → *Working in panes and windows* | `id=$(launcherctl pane open --print-id --no-focus)` |
 | Know where you are (your window, your pane's size) | `launcherctl.md` | `launcherctl pane current` |
 | Open/drive a pane or window, launch an app, report agent status, show/hide keyboard | `launcherctl.md` | `launcherctl <group> --help` |
+| Go to a place or open a launcher screen for the user | `launcherctl.md` → *Command palette actions* | `launcherctl action list`, then `launcherctl action run ID` |
 | Notify the user | `launcherctl.md` | `launcherctl notify [--title T] "body"` (or `scripts/notify.sh`) |
 | Show progress | `launcherctl.md` | `launcherctl progress 42` (or `clear`, `error`; `scripts/progress.sh`) |
 | Put text on the clipboard | `launcherctl.md` | `launcherctl clipboard copy "text"` / `cmd \| launcherctl clipboard copy` |
@@ -115,5 +116,7 @@ OSC 99 / OSC 9;4 / OSC 52 escapes run, just reachable over HTTP.
 - Your working/idle/blocked status reports itself: through Claude Code's hooks once
   `launcherctl agent install-hooks` has wired them, and from the window title and screen for
   Codex, OpenCode and the rest. Don't also spam `launcherctl agent` calls by hand.
+- An action moves the user's screen: run one when they asked to go somewhere or see something, not
+  to look around.
 - Settings, the look, layouts and the wallpaper are the user's: change them only when asked, and
   say what you changed.

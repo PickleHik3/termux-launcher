@@ -10,6 +10,8 @@
 #   ready           start the app, wait for the bootstrap, clear the first-run flow and tips
 #   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output
 #   term 'CMD'      run CMD in a new window on screen, print what the window shows; exit 1 if it failed
+#   run ID [N=V]    a command palette action, e.g. workspace.go.2 or overview.toggle; go anywhere
+#                   this way and swipe only when the swipe is the check (sh 'launcherctl action list')
 #   home            Home page 1, with nothing open over it
 #   drawer          the app drawer
 #   settings        Settings
@@ -22,7 +24,7 @@
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
 # ad). The default APK is this checkout's debug x86_64 build (gradle-slot :app:assembleDebug).
 set -u
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -gt 0 ] || usage
 SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
 PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
@@ -92,15 +94,9 @@ home() {
     tshell 'launcherctl motion-log go home:1' >/dev/null; sleep 1
     [[ $(front) == *Home* ]]
 }
-# The first swipe is now and then ignored, so try three times and say so when it took more than one.
-drawer() {
-    local n; home
-    for n in 1 2 3; do
-        a swipe 540 1700 540 900 700 >/dev/null
-        within 3 sees 'id=app_drawer_host' && { [ $n = 1 ] || echo "note the drawer took $n swipes"; return 0; }
-    done
-    return 1
-}
+# By action, not by swipe: a check that is about the gesture makes the gesture itself.
+run() { tshell "launcherctl action run $*"; }
+drawer() { home && run app.open_app_drawer >/dev/null && within 5 sees 'id=app_drawer_host'; }
 # The focused window, not a label: the drawer shows an app called Settings too.
 in_settings() { a top 2>/dev/null | grep -q "mCurrentFocus.*$PKG/.*SettingsActivity"; }
 settings() { a shell am start -n "$PKG/com.termux.app.activities.SettingsActivity" >/dev/null 2>&1; within 10 in_settings; }
@@ -156,6 +152,7 @@ fresh)  install "${2:-}" --fresh ;;
 update) install "${2:-}" ;;
 smoke)  case "${2:-}" in edit) smoke_edit ;; "") smoke ;; *) usage ;; esac ;;
 ready|home|drawer|settings) "$1" ;;
+run)    : "${2:?ID}"; run "$(printf '%q ' "${@:2}")" ;;
 sh)     tshell "${2:?CMD}" ;;
 term)   term "${2:?CMD}" ;;
 shot)   shot "${2:?NAME}" ;;
