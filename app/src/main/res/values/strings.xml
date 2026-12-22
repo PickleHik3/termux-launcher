@@ -3633,10 +3633,10 @@ Try again now, or carry on with your apps and open a terminal when you want to f
     <string name="help_topic_appearance_title">Edit mode</string>
     <string name="help_topic_appearance_summary">Edit mode changes how the launcher looks, on the live screen.</string>
     <string name="help_topic_appearance_action">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
-    <string name="help_topic_appearance_step1">On Global, tap Clear, Frosted, Tinted, Solid, Prism or Custom.</string>
+    <string name="help_topic_appearance_step1">On Global, tap Minimal, Clear, Frosted, Tinted, Solid, Prism or Custom.</string>
     <string name="help_topic_appearance_step2">Opacity, Blur and Tint sit under every Look.</string>
     <string name="help_topic_appearance_back">Undo steps back one change, Revert drops them all, and Done keeps them.</string>
-    <string name="help_topic_appearance_aliases">edit mode, edit, appearance, look, clear, frosted, tinted, solid, prism, custom, glass, blur, colours, colors, editor, customise</string>
+    <string name="help_topic_appearance_aliases">edit mode, edit, appearance, look, minimal, clear, frosted, tinted, solid, prism, custom, glass, blur, colours, colors, editor, customise</string>
     <string name="help_topic_themes_title">Colours, fonts and wallpaper</string>
     <string name="help_topic_themes_summary">Make the launcher\'s colours, wallpaper and fonts your own.</string>
     <string name="help_topic_themes_action">Colours, wallpaper and icons are in edit mode; terminal fonts are in Settings, Workspace, Terminal fonts.</string>
@@ -3778,7 +3778,7 @@ Try again now, or carry on with your apps and open a terminal when you want to f
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
     <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; pull up the edge that peeks to bring it back.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">How the glass reads: Clear, Frosted, Tinted, Solid, Prism, or your own Custom.</string>
+    <string name="help_term_look_definition">How the glass reads: Minimal, Clear, Frosted, Tinted, Solid, Prism, or your own Custom.</string>
     <string name="help_term_style_title">Docked or Floating</string>
     <string name="help_term_style_definition">Docked runs the Dock flush to the screen\'s sides and bottom; Floating makes it a card with a margin of air.</string>
     <string name="help_term_dictation_title">Dictation</string>

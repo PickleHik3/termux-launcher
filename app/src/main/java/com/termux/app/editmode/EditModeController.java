@@ -397,7 +397,7 @@ public final class EditModeController {
     private static final float DISABLED_ALPHA = 0.38f;
     /** A Look tile's height and the room between two tiles, dp. */
     static final int TILE_HEIGHT_DP = 48;
-    static final int TILE_GAP_DP = 6;
+    static final int TILE_GAP_DP = 4;
     /** A row label's least width on the prototype's inline rows, dp. */
     private static final int INLINE_LABEL_DP = 92;
     /** A Tint colour dot's size, dp. */
@@ -2710,7 +2710,7 @@ public final class EditModeController {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
-        List<String> ids = mHost.looks().lookIds();
+        List<String> ids = com.termux.app.look.TrmxLooks.listed(mHost.looks().lookIds());
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             LinearLayout cell = new LinearLayout(context);
@@ -6569,6 +6569,7 @@ public final class EditModeController {
             case TrmxLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
             case TrmxLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
             case TrmxLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
+            case TrmxLooks.MINIMAL: return context.getString(R.string.edit_mode_look_minimal);
             case TrmxLookStore.CUSTOM: return context.getString(R.string.termux_surface_preset_custom);
             default: return lookId;
         }

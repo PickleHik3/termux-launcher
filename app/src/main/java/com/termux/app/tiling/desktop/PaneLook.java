@@ -41,6 +41,9 @@ public final class PaneLook {
         /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
         default boolean frameSinglePane() { return true; }
 
+        /** Whether a pane alone in its Workspace, without a frame, still says its title over it. */
+        default boolean titleOfLonePane() { return true; }
+
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
 
@@ -159,6 +162,7 @@ public final class PaneLook {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
             + look.keyboardMode() + "/" + look.tintKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + "/" + look.titleOfLonePane()
             + "/" + look.floorGeneration();
     }
 

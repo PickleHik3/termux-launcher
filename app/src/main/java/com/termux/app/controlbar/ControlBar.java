@@ -16,6 +16,7 @@ import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
+import com.termux.app.controlbar.dock.MinimalDock;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -1628,6 +1629,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncButtonRows();
     }
 
+    /** Minimal is worn: a Workspace's layouts are drawn as {@link MinimalDock} says. */
+    private boolean mMinimal;
+    /** The Workspace last in front held one pane at most. */
+    private boolean mAlone;
+
+    /** Whether the Minimal Look is worn; the layouts themselves stay as they are stored. */
+    public void setMinimal(boolean minimal) {
+        if (mMinimal == minimal) return;
+        mMinimal = minimal;
+        syncButtonRows();
+        syncAzRow();
+    }
+
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
         mView.setTyping(typing);
@@ -1681,15 +1695,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             syncStage();
             return;
         }
-        DockLayouts layouts = mDockLayouts;
-        DockLayout layout = null;
-        try {
-            // A steady layout keeps its keyboard-down rows while typing (DockLayout#atRest).
-            if (layouts != null) layout = layouts.of(mDockKind).atRest();
-        } catch (RuntimeException e) {
-            // A layout that cannot be read leaves no Dock.
-            layout = null;
-        }
+        // A layout that cannot be read leaves no Dock. A steady layout keeps its keyboard-down rows
+        // while typing (DockLayout#atRest).
+        DockLayout layout = dockLayout(mDockKind);
+        if (layout != null) layout = layout.atRest();
         syncStatusItems();
         mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         DockButtonRows rows = DockButtonRows.of(layout,
@@ -1914,7 +1923,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockLayout staged = dockLayout(kind);
+        DockLayout staged = storedLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
@@ -2044,8 +2053,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind == mDockKind) mView.setDockPage(sDockPages[kind.ordinal()]);
     }
 
+    /** {@code kind}'s layout as the Dock draws it, or null while there is none to read. */
     @Nullable
-    private DockLayout dockLayout(@NonNull DockLayoutKind kind) {
+    public DockLayout dockLayout(@NonNull DockLayoutKind kind) {
+        DockLayout stored = storedLayout(kind);
+        return stored == null || !mMinimal || kind == DockLayoutKind.HOME ? stored
+            : MinimalDock.of(stored, mAlone);
+    }
+
+    @Nullable
+    private DockLayout storedLayout(@NonNull DockLayoutKind kind) {
         DockLayouts layouts = mDockLayouts;
         try {
             return layouts == null ? null : layouts.of(kind);
@@ -2437,6 +2454,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.litTools.refresh();
         ControlBarFront front = front();
         syncPills(front);
+        // On Home the last Workspace's answer stands.
+        if (!front.home) mAlone = front.panes.size() <= 1;
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the pane's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);

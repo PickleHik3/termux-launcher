@@ -79,6 +79,7 @@ final class LookSection implements SetupSection {
         row.setOrientation(LinearLayout.HORIZONTAL);
         // A name on two lines, or shrunk to fit, must not push its button out of the row.
         row.setBaselineAligned(false);
+        TextView minimal = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(page));
         Map<String, TextView> cells = new LinkedHashMap<>();
         for (String id : ids) {
             TextView cell = SetupUi.text(context, 13f, false, SetupUi.onSurface(page));
@@ -97,6 +98,7 @@ final class LookSection implements SetupSection {
                 if (looks != null) looks.wear(id);
                 for (Map.Entry<String, TextView> entry : cells.entrySet())
                     SetupUi.dressChoice(entry.getValue(), entry.getKey().equals(id));
+                minimal.setVisibility(TrmxLooks.MINIMAL.equals(id) ? View.VISIBLE : View.GONE);
                 syncWallpaperOffer();
                 dressStage();
             });
@@ -108,6 +110,10 @@ final class LookSection implements SetupSection {
             row.addView(cell, params);
         }
         page.addView(row, SetupUi.matchWrap(SetupUi.dp(context, 16)));
+        // The launcher behind the sheet stands on Home, where Minimal looks like Solid.
+        minimal.setText(R.string.first_launch_look_minimal_line);
+        minimal.setVisibility(TrmxLooks.MINIMAL.equals(mPicked) ? View.VISIBLE : View.GONE);
+        page.addView(minimal, SetupUi.matchWrap(SetupUi.dp(context, 10)));
         addText(context, page, state);
         addWallpaperOffer(context, page, actions);
         if (mWallpaper != null) state.picks().wallpaperOffered = true;
@@ -300,7 +306,7 @@ final class LookSection implements SetupSection {
 
     /** Whether {@code id} blurs the wallpaper, so it needs its picture. Solid covers it. */
     static boolean blursWallpaper(@NonNull String id) {
-        return !TrmxLooks.SOLID.equals(id);
+        return !TrmxLooks.isOpaque(id);
     }
 
     private void addWallpaperOffer(@NonNull Context context, @NonNull LinearLayout page,
@@ -353,13 +359,14 @@ final class LookSection implements SetupSection {
                 if (!TrmxLookStore.CUSTOM.equals(id)) shipped.add(id);
         }
         if (shipped.isEmpty()) shipped.add(TrmxLooks.CLEAR);
-        return shipped;
+        return TrmxLooks.listed(shipped);
     }
 
-    /** The Look the step starts on: the one worn now when it is a shipped Look, else the first. */
+    /** The Look the step starts on: the one worn now when it is a shipped Look, else Clear. */
     @NonNull
     static String startLook(@NonNull List<String> shipped, @Nullable String worn) {
-        return worn != null && shipped.contains(worn) ? worn : shipped.get(0);
+        if (worn != null && shipped.contains(worn)) return worn;
+        return shipped.contains(TrmxLooks.CLEAR) ? TrmxLooks.CLEAR : shipped.get(0);
     }
 
     @NonNull
@@ -370,6 +377,7 @@ final class LookSection implements SetupSection {
             case TrmxLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
             case TrmxLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
             case TrmxLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
+            case TrmxLooks.MINIMAL: return context.getString(R.string.edit_mode_look_minimal);
             default: return id;
         }
     }

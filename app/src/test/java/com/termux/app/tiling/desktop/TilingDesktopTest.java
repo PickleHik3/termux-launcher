@@ -697,6 +697,39 @@ public class TilingDesktopTest {
         assertEquals("no shift left", 0f, window.getTranslationX(), 0.01f);
     }
 
+    /** Minimal: a pane alone has no title but still runs to the screen's edges; a second window brings both titles. */
+    @Test public void aLonePaneWithoutItsTitleIsStillBareAndASecondWindowBringsTitlesBack() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+            @Override public boolean titleOfLonePane() { return false; }
+        });
+        boolean[] bare = {false};
+        desktop.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        desktop.setTitleLineSink((windows, atBottom) -> { });
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertFalse("no title", frame(desktop, 1).inLine());
+        assertTrue("its ground runs to the edges", bare[0]);
+
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue("another window: titled", frame(desktop, 2).inLine());
+        desktop.split();
+        idle();
+        assertFalse("split: framed", bare[0]);
+    }
+
     @Test public void aSwipeFromABareWindowToASplitOneCutsTheTitleLineWithTheFinger() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(new PaneLook.Source() {

@@ -10,6 +10,7 @@
     <string name="first_launch_look_name">Внешний вид</string>
     <string name="first_launch_done">Готово</string>
     <string name="first_launch_look_title">На ваш вкус</string>
+    <string name="first_launch_look_minimal_line">Look «Простой» оставляет меньше кнопок и показателей вокруг терминала. С другим Look всё вернётся.</string>
     <string name="first_launch_look_line">Нажмите на Look, шрифт или размер, чтобы увидеть его выше.</string>
     <string name="first_launch_look_line_updater">Это заменит текущий вид. Стекло, углы и оттенок начнутся с выбранного Look. Обои, страницы и раскладки останутся.</string>
     <string name="first_launch_look_wallpaper">Размытие обоев</string>

@@ -66,6 +66,7 @@
     <string name="edit_mode_edge_width">Largeur du bord</string>
     <string name="edit_mode_grain">Grain</string>
     <string name="edit_mode_look_prism">Prisme</string>
+    <string name="edit_mode_look_minimal">Minimal</string>
     <string name="edit_mode_all_settings">Tous les paramètres</string>
     <string name="edit_mode_readable_glass">Verre plus épais derrière le texte</string>
     <string name="edit_mode_android_high_contrast">Le texte à contraste élevé est activé dans les paramètres Android : le texte garde le contraste maximal et un verre plus épais.</string>
