@@ -91,6 +91,8 @@ final class CategorySuggestDialogs {
     @Nullable private static AlertDialog sDialog;
     /** The apps are being sorted into categories kept on this page: it shows the moves itself. */
     private static boolean sAwaitingMoves;
+    /** The moves that already waited when that sort began: not its answer. */
+    @Nullable private static List<LauncherCategoryMoves.Move> sOlderMoves;
     private static final Runnable MOVES_LISTENER = CategorySuggestDialogs::onMovesChanged;
 
     /** The page is in front: shows the step the flow had reached before a rotation, if any. */
@@ -131,9 +133,9 @@ final class CategorySuggestDialogs {
         // What did not finish is in the page's own sort row, and waits in the drawer.
         LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(page);
         LauncherCategoryMoves.Review review = store.pending();
-        // An older review that still waits is not this sort's answer.
-        if (review != null && store.asked() == null && review.reason == LauncherCategoryMoves.Reason.LIST)
-            showMoves(review);
+        List<LauncherCategoryMoves.Move> older = sOlderMoves;
+        sOlderMoves = null;
+        if (review != null && !review.moves.equals(older)) showMoves(review);
     }
 
     private static void showMoves(@NonNull LauncherCategoryMoves.Review review) {
@@ -509,6 +511,8 @@ final class CategorySuggestDialogs {
                     }
                     // Behind another sort the question waits in the drawer instead.
                     if (outcome != CategorySortNow.Proposed.STARTED) return;
+                    LauncherCategoryMoves.Review waiting = new LauncherCategoryReviewStore(app).pending();
+                    sOlderMoves = waiting == null ? null : waiting.moves;
                     sAwaitingMoves = sPage != null;
                     AppNotice.show(app, app.getString(R.string.app_drawer_category_suggest_sorting), false);
                 });

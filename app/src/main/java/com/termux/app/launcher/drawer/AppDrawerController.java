@@ -1283,12 +1283,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void onCategoryNoticeChanged() {
         AppDrawerContentView content = mContent;
         if (content == null) return;
-        // Default's Categories page is a swipe away from its Apps page, with no new open between.
-        if (!presentsCategories() && !content.isDefaultPagesActive()) return;
         AppDrawerCategoryNotice before = mCategoryNotice;
         AppDrawerCategoryNotice now = content.refreshCategoryNotice();
         mCategoryNotice = now;
-        content.lookForAiApps();
+        // Default's Categories page is a swipe away from its Apps page, with no new open between.
+        if (presentsCategories() || content.isDefaultPagesActive()) content.lookForAiApps();
         if (before != AppDrawerCategoryNotice.SORTING || now == before || !mOpen || !presentsCategories()) return;
         Context context = mHost.context();
         if (now == AppDrawerCategoryNotice.REVIEW) {

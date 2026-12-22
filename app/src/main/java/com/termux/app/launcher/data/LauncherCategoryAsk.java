@@ -21,6 +21,8 @@ import java.util.List;
  */
 public final class LauncherCategoryAsk {
 
+    /** Tells one asking from the next: every app can be asked about twice, for two different lists. */
+    @NonNull private final String id;
     /** The category to fill, or null. */
     @Nullable public final String fill;
     /** The deleted category whose apps are sorted again, or null. */
@@ -30,8 +32,9 @@ public final class LauncherCategoryAsk {
     /** Why the last run ended without an answer, or null when none has. */
     @Nullable public final String error;
 
-    private LauncherCategoryAsk(@Nullable String fill, @Nullable String deleted,
+    private LauncherCategoryAsk(@NonNull String id, @Nullable String fill, @Nullable String deleted,
                                 @NonNull Collection<String> packages, @Nullable String error) {
+        this.id = id;
         this.fill = fill;
         this.deleted = deleted;
         this.packages = Collections.unmodifiableList(new ArrayList<>(packages));
@@ -41,30 +44,34 @@ public final class LauncherCategoryAsk {
     /** Which apps belong in the category {@code slug}. */
     @NonNull
     public static LauncherCategoryAsk fill(@NonNull String slug) {
-        return new LauncherCategoryAsk(slug, null, Collections.emptyList(), null);
+        return new LauncherCategoryAsk(newId(), slug, null, Collections.emptyList(), null);
     }
 
     /** Where the apps of the deleted category {@code slug} go. */
     @NonNull
     public static LauncherCategoryAsk deleted(@NonNull String slug, @NonNull Collection<String> packages) {
-        return new LauncherCategoryAsk(null, slug, packages, null);
+        return new LauncherCategoryAsk(newId(), null, slug, packages, null);
     }
 
     /** Where every app not placed by hand goes, now that the categories changed. */
     @NonNull
     public static LauncherCategoryAsk everyApp() {
-        return new LauncherCategoryAsk(null, null, Collections.emptyList(), null);
+        return new LauncherCategoryAsk(newId(), null, null, Collections.emptyList(), null);
     }
 
     @NonNull
     LauncherCategoryAsk failed(@Nullable String why) {
-        return new LauncherCategoryAsk(fill, deleted, packages, why == null ? "" : why);
+        return new LauncherCategoryAsk(id, fill, deleted, packages, why == null ? "" : why);
     }
 
-    /** The same question, whether or not either has failed. */
-    boolean asksSameAs(@Nullable LauncherCategoryAsk other) {
-        return other != null && java.util.Objects.equals(fill, other.fill)
-            && java.util.Objects.equals(deleted, other.deleted) && packages.equals(other.packages);
+    /** The same asking, whether or not either has failed. */
+    boolean isSameAs(@Nullable LauncherCategoryAsk other) {
+        return other != null && id.equals(other.id);
+    }
+
+    @NonNull
+    private static String newId() {
+        return java.util.UUID.randomUUID().toString();
     }
 
     private static final String EXTRA = "ask";
@@ -82,7 +89,7 @@ public final class LauncherCategoryAsk {
     @NonNull
     String encode() {
         try {
-            return new JSONObject().putOpt("fill", fill).putOpt("deleted", deleted).putOpt("error", error)
+            return new JSONObject().put("id", id).putOpt("fill", fill).putOpt("deleted", deleted).putOpt("error", error)
                 .put("packages", new JSONArray(packages)).toString();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -97,7 +104,7 @@ public final class LauncherCategoryAsk {
             JSONArray array = root.getJSONArray("packages");
             List<String> packages = new ArrayList<>();
             for (int i = 0; i < array.length(); i++) packages.add(array.getString(i));
-            return new LauncherCategoryAsk(text(root, "fill"), text(root, "deleted"), packages, text(root, "error"));
+            return new LauncherCategoryAsk(root.getString("id"), text(root, "fill"), text(root, "deleted"), packages, text(root, "error"));
         } catch (JSONException e) {
             return null;
         }

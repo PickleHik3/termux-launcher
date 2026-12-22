@@ -100,6 +100,19 @@ public class LauncherCategorySortServiceStartTest {
         assertNull(kept.fill);
     }
 
+    /** Suggestions kept twice: the first sort read the older list, so its end answers only itself. */
+    @Test
+    public void everyAppAskedTwice_isTwoQuestions() {
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(RuntimeEnvironment.getApplication());
+        LauncherCategoryAsk first = LauncherCategoryAsk.everyApp();
+        store.keepAsked(first);
+        store.keepAsked(LauncherCategoryAsk.everyApp());
+
+        store.dropAsked(first);
+
+        assertNotNull(store.asked());
+    }
+
     /** A delete during a fill: the fill's end must not take the newer question with it. */
     @Test
     public void aQuestionAskedDuringAnotherRun_outlivesThatRun() throws Exception {

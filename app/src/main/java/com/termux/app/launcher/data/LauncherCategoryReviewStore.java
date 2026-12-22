@@ -87,7 +87,7 @@ public final class LauncherCategoryReviewStore {
     /** {@code ask} was answered, or the person let it go; one asked since is kept. */
     public void dropAsked(@NonNull LauncherCategoryAsk ask) {
         synchronized (LauncherCategoryReviewStore.class) {
-            if (ask.asksSameAs(asked())) preferences.edit().remove(PREFS_KEY_ASKED_V1).apply();
+            if (ask.isSameAs(asked())) preferences.edit().remove(PREFS_KEY_ASKED_V1).apply();
         }
         notifyChanged();
     }
@@ -95,7 +95,7 @@ public final class LauncherCategoryReviewStore {
     /** {@code ask} ended without an answer: kept with its reason, unless another was asked since. */
     void failAsked(@NonNull LauncherCategoryAsk ask, @Nullable String why) {
         synchronized (LauncherCategoryReviewStore.class) {
-            if (ask.asksSameAs(asked()))
+            if (ask.isSameAs(asked()))
                 preferences.edit().putString(PREFS_KEY_ASKED_V1, ask.failed(why).encode()).apply();
         }
         notifyChanged();
