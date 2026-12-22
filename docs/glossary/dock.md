@@ -31,8 +31,9 @@ _App icons carry a notification dot (no count) here, on Home and in the drawer; 
 **Button hint** (decided 2026-12-22, setting `gestures.dock_hints`, on by default):
 The card a held **Dock button** raises over itself: its name, what it does, and one row. For a key that
 can be held the row, reached by sliding onto the card, holds it (a modifier stays on, an arrow repeats);
-for any other it is Edit Dock. With the setting off a hold is the key's own, as in Termux. The Dock's
-own hold (Overview) is gone. Code: `DockHintCard`, `DockHintText`.
+for any other it is Edit Dock. Slid along the Dock instead, the held button lifts and the others part
+for it (ADR 0051, 2026-12-22). With the setting off a hold is the key's own, as in Termux. The Dock's
+own hold (Overview) is gone. Code: `DockHintCard`, `DockHintText`, `DockItemMove`.
 _Avoid_: tooltip, hint card (the first Home's)
 
 **Button names** (decided 2026-12-22, setting `dock.button_names`):
@@ -125,7 +126,8 @@ _Avoid_: chips, tab group (panes sharing one tile), tab strip, minimised
 **Group** (ADR 0051 as amended 2026-12-09):
 A rectangle of cells of a **Dock layout**, in one row or across rows that show together, drawn as
 one plate. It holds nothing itself: what stands in its cells belongs to it, so an item moved off
-the plate leaves the group and the plate moved carries all that stands on it. Made with the Layout
+the plate leaves the group and the plate moved carries all that stands on it. A hold lifts the button
+under the finger; a tap selects the group, which a drag then moves. Made with the Layout
 tab's Group tool by one drag across cells; taken apart with Ungroup. Groups do not overlap. A
 layout saved with a pill reads as a one-row group. Code: `DockGroup`, `DockTrim`.
 _Avoid_: pill (the old one-row drawing; also the dictation pill and the Home pill), cluster

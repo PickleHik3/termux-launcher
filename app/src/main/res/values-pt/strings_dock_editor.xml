@@ -123,7 +123,7 @@
     <string name="dock_refusal_no_item">Não há nada nesse lugar.</string>
     <string name="dock_refusal_first_page">Os blocos ficam na primeira página.</string>
     <string name="dock_refusal_no_room">Sem espaço nesta linha. Abra espaço ou use outra página.</string>
-    <string name="dock_refusal_no_room_there">Sem espaço ali. Solte em um espaço livre ou sobre algo da mesma largura para trocar.</string>
+    <string name="dock_refusal_no_room_there">Sem espaço ali. Primeiro deixe algo nessa linha mais estreito.</string>
     <string name="dock_refusal_too_tall_there">Alto demais para ficar ali. Solte mais acima ou diminua a altura antes.</string>
     <string name="dock_editor_step_unavailable">Não disponível</string>
     <string name="dock_refusal_rows_show_apart">Ele só pode crescer para uma linha com as mesmas opções de Aparece e de página.</string>
@@ -224,4 +224,5 @@
     <string name="dock_editor_value_layout">Layout</string>
     <string name="dock_no_display_open">Nenhum display aberto</string>
     <string name="dock_shelf_stands">%1$s está no Dock</string>
+    <string name="dock_button_moved">Botão movido</string>
 </resources>

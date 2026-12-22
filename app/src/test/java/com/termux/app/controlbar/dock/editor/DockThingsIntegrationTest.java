@@ -686,6 +686,42 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void aHoldOnAGroupedButtonLiftsItUntilATapSelectedTheGroup() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayouts grouped = DockEdit.group(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b", null, "c")),
+            DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C)).layouts();
+        store(grouped);
+        openAsStored();
+        things.arrange(true, null);
+        stage.land();
+        // The hold picks up the button, though a tap there answers for the group.
+        Thing group = things.hitTest(cellX(1), rowY());
+        assertNotNull(DockThings.groupOf(group.id));
+        things.held(group);
+        editMode.select(group.id);
+        assertTrue(things.beginMove(group, cellX(1), rowY()));
+        things.move(cellX(5), rowY());
+        things.endMove(false);
+        assertEquals(DockButton.of(DockAct.key("b")), at(DockLayoutKind.TERMINAL, 5).button());
+        assertEquals(DockButton.of(DockAct.key("a")), at(DockLayoutKind.TERMINAL, 0).button());
+
+        store(grouped);
+        controller().undo();
+        store(grouped);
+        stage.land();
+        group = things.hitTest(cellX(1), rowY());
+        editMode.select(group.id);
+        things.held(group);
+        // The board draws the Dock smaller than it is; a carry's points are the Dock's own all the same.
+        things.overlay().setBoardTransform(0.8f, 0f, 0f, 0f, 0f);
+        assertTrue(things.beginMove(group, cellX(1), rowY()));
+        things.move(cellX(6), rowY());
+        things.endMove(false);
+        assertEquals(DockButton.of(DockAct.key("a")), at(DockLayoutKind.TERMINAL, 5).button());
+        assertEquals(DockButton.of(DockAct.key("b")), at(DockLayoutKind.TERMINAL, 6).button());
+    }
+
+    @Test
     public void theBinIsDecidedWhereTheFingerLiftedNotWhereItLastMoved() {
         open();
         String b = id(0, 0, 1);

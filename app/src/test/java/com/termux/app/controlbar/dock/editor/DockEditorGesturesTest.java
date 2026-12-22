@@ -192,63 +192,10 @@ public class DockEditorGesturesTest {
     }
 
     @Test
-    public void anItemDroppedOnOthersSlidesIntoTheNearestFreeRoomItFits() {
+    public void overAnotherItemItStaysUnderTheFinger() {
         Geometry g = geometry();
-        Row row = g.row(0);
-        // Esc 0..C and the wide item 3C..5C: free are C..3C and 5C..the end. 1.7 cells wide, put
-        // over the wide item's near half, it goes to the room before it (flush to its start)...
-        int width = 17 * C / 10;
-        assertEquals(3 * C - width, DockEditorGestures.settle(g, row, 0, 1, 2 * C + C / 2, width, null));
-        // ...and put over its far half, to the room after it.
-        assertEquals(5 * C, DockEditorGestures.settle(g, row, 0, 1, 4 * C - C / 2, width, null));
-    }
-
-    @Test
-    public void anItemDroppedOnOneItemAsWideSwapsOntoIt() {
-        Geometry g = geometry();
-        Row row = g.row(0);
-        int wide = 2 * C;
-        // Well off the snap distance of its edges, but over the wide item and nothing else.
-        assertEquals(3 * C, DockEditorGestures.settle(g, row, 0, 1, 3 * C + C / 2, wide, null));
-        // An item not as wide does not swap: it slides to free room instead.
-        int narrower = C + C / 2;
-        int landed = DockEditorGestures.settle(g, row, 0, 1, 3 * C + C / 2, narrower, null);
-        assertTrue(landed + narrower <= 3 * C || landed >= 5 * C);
-    }
-
-    /** Whether free room of {@code width} units starts within {@code width} of {@code at}. */
-    private static boolean roomNear(Row row, int at, int width) {
-        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
-        for (int p = Math.max(0, at - width); p <= Math.min(units - width, at + width); p++) {
-            boolean clear = true;
-            for (Item item : row.items) {
-                if (p < item.end() && item.spot.first < p + width) clear = false;
-            }
-            if (clear) return true;
-        }
-        return false;
-    }
-
-    @Test
-    public void nothingLandsOnAnotherItemWhereFreeRoomFits() {
-        Geometry g = geometry();
-        Row row = g.row(0);
-        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
-        for (int width : new int[] {com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH, C, 3 * C / 2, 2 * C + 3, 4 * C}) {
-            for (int first = -C; first <= units; first += 13) {
-                int landed = DockEditorGestures.settle(g, row, 0, 1, first, width, null);
-                assertTrue(width + "@" + first + " -> " + landed, landed >= 0 && landed + width <= units);
-                for (Item item : row.items) {
-                    boolean swap = item.width == width && landed == item.spot.first;
-                    // An item with no free room within its own width stays where it was put and
-                    // the edit is refused; that is the only way two may overlap here.
-                    boolean overlaps = landed < item.end() && item.spot.first < landed + width;
-                    if (!swap && overlaps && roomNear(row, landed, width)) {
-                        throw new AssertionError(width + "@" + first + " -> " + landed + " lands on " + item.spot);
-                    }
-                }
-            }
-        }
+        // Well off the snap distance of any edge: the model parts the others for it there.
+        assertEquals(3 * C + C / 2, DockEditorGestures.settle(g, g.row(0), 0, 1, 3 * C + C / 2, 2 * C, null));
     }
 
     @Test
@@ -259,10 +206,6 @@ public class DockEditorGesturesTest {
         DockEditorGestures.Drop drop = DockEditorGestures.place(g, width, px(7 * C + C / 2), 190);
         assertEquals(2, drop.row);
         assertEquals(7 * C + C / 2 - width / 2, drop.first, 3);
-        // Over an occupied place it slides to the free room beside it, never onto the item.
-        DockEditorGestures.Drop over = DockEditorGestures.place(g, width, px(3 * C + 80), 130);
-        assertEquals(0, over.row);
-        assertTrue(over.first >= C && over.first + width <= 3 * C);
         // Between the rows' bounds but inside the card: the nearest row.
         assertEquals(0, DockEditorGestures.place(g, width, 100, 105).row);
     }

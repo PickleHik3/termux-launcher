@@ -121,3 +121,14 @@ terminal and others only on Home), and each answer was wrong for someone.
   the line (`esc*16.67%`), `.cells` and `.row_height` are gone, and a
   format-3 layout is read in cells and converted exactly. The Cells, Rows and Row height controls
   are removed (`project-docs/active/dock-canvas-2026-12-11.md`).
+- **Neighbours part, and a held button moves (2026-12-22).** Something let go among others is let in:
+  each neighbour moves aside no further than it must, a group moves in one piece, and what has room
+  stays where it is (`DockParting`). On a full line the Apps item gives up the width, down to its least,
+  and the apps that no longer fit go to its next page. Without an Apps item to give, an item of the same
+  size swaps places, and anything else is refused. A button leaving the middle of a group closes the
+  group up. The Dock shows all this while the finger carries, over the layout stored: nothing is saved
+  until it lifts.
+  A hold on a grouped button lifts that button. A tap selects its group, and a drag then moves the group.
+  On the live Dock a held button (its hint up) slid along the Dock lifts the same way; up is still the
+  hint card's, or Search's letters. Each such move offers Undo. With Button hints off a hold is the
+  key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.

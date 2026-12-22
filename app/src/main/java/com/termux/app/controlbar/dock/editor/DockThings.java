@@ -547,6 +547,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The hold fired on a key: a tick, so the finger knows it is picked up. */
     @Override
     public void held(@NonNull Thing thing) {
+        // Read before the carry selects what it lifts.
+        DockEdit.Spot selected = mController == null ? null : mController.selection().group;
+        mHeldGroupSelected = selected != null && groupId(selected).equals(thing.id);
         if (mOverlay != null && (spotOf(thing.id) != null || groupOf(thing.id) != null)) mOverlay.tick();
     }
 
@@ -652,12 +655,14 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         float lx = x - mAt[0];
         float ly = y - mAt[1];
         DockEdit.Spot group = groupOf(thing.id);
-        if (group != null) return beginGroupCarry(group, lx, ly);
+        // A hold on a grouped button lifts that button; the group itself moves once a tap selected it.
+        DockEdit.Spot held = group == null || mHeldGroupSelected ? null : itemUnder(lx, ly);
+        if (group != null && held == null) return beginGroupCarry(group, lx, ly);
         int row = rowOf(thing.id);
         if (row >= 0) {
             return overlay.beginDriven(new Target(Kind.ROW_HANDLE, row, -1, null), Drag.MOVE_ROW, lx, ly);
         }
-        DockEdit.Spot spot = spotOf(thing.id);
+        DockEdit.Spot spot = held != null ? held : spotOf(thing.id);
         Item item = spot == null ? null : geometry().item(spot);
         if (item == null) return false;
         DockEditorStage.Row shown = geometry().row(spot.row);
@@ -677,6 +682,18 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mOverlay.dragDriven(x - mAt[0], y - mAt[1]);
     }
 
+    /** The hold in flight began on a group that a tap had already selected. */
+    private boolean mHeldGroupSelected;
+
+    /** The item under ({@code lx}, {@code ly}) of the overlay, or null on free room. */
+    @Nullable
+    private DockEdit.Spot itemUnder(float lx, float ly) {
+        DockEditorGestures gestures = mGestures;
+        if (gestures == null) return null;
+        Target target = gestures.withoutRowGrips().hit(geometry(), Selection.NONE, lx, ly);
+        return target.kind == Kind.ITEM && target.item != null ? target.item.spot : null;
+    }
+
     // A group carried by its plate: where it was taken, and where it would land now.
     @Nullable private DockEdit.Spot mGroupCarried;
     private int mGroupGrabLines;
@@ -692,7 +709,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorOverlay overlay = mOverlay;
         if (controller == null || overlay == null || controller.groupAt(first) == null) return false;
         Geometry geometry = geometry();
-        Target under = DockEditorGestures.cellTarget(geometry, overlay.boardX(lx, ly), overlay.boardY(lx, ly));
+        // The provider's point is the Dock's own already, as for one item: no board transform.
+        Target under = DockEditorGestures.nearestCell(geometry, lx, ly);
         int origin = DockEditorGestures.lineIndex(geometry, first.row, first.line);
         if (origin < 0) return false;
         mGroupCarried = first;
@@ -700,6 +718,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mGroupGrabCells = under == null ? 0 : under.cell - first.first;
         mGroupToRow = -1;
         mGroupFits = false;
+        com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(first);
+        DockEditorStage.Box plate = DockEditorGestures.cellsBox(geometry, first.row, group.line(), group.first(),
+            group.lines(), group.width());
+        if (plate != null) overlay.beginGroupGhost(first, plate, group.width(), group.lines(), lx, ly);
         carryGroup(lx, ly);
         return true;
     }
@@ -711,34 +733,56 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         com.termux.app.controlbar.dock.DockGroup group = controller == null || first == null ? null : controller.groupAt(first);
         if (overlay == null || group == null) return;
         Geometry geometry = geometry();
-        Target under = DockEditorGestures.cellTarget(geometry, overlay.boardX(lx, ly), overlay.boardY(lx, ly));
+        // The provider's point is the Dock's own already, as for one item: no board transform.
+        Target under = DockEditorGestures.nearestCell(geometry, lx, ly);
         DockEditorStage.Row row = under == null ? null : DockEditorGestures.rowOfLine(geometry,
             DockEditorGestures.lineIndex(geometry, under.row, under.line) - mGroupGrabLines, mGroupLine);
         if (row == null) {
             mGroupToRow = -1;
             mGroupFits = false;
             overlay.setGroupAim(null, false);
+            controller.previewCarry(first, null, true);
+            overlay.moveGroupGhost(lx, ly, true);
             return;
         }
         int toFirst = Math.max(0, Math.min(under.cell - mGroupGrabCells, com.termux.app.controlbar.dock.DockLayout.UNITS - group.width()));
-        if (row.index == mGroupToRow && mGroupLine[0] == mGroupToLine && toFirst == mGroupToFirst) return;
+        if (row.index == mGroupToRow && mGroupLine[0] == mGroupToLine && toFirst == mGroupToFirst) {
+            overlay.moveGroupGhost(lx, ly, !mGroupFits);
+            return;
+        }
         mGroupToRow = row.index;
         mGroupToLine = mGroupLine[0];
         mGroupToFirst = toFirst;
-        mGroupFits = controller.canMoveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
-        overlay.setGroupAim(DockEditorGestures.cellsBox(geometry, mGroupToRow, mGroupToLine, mGroupToFirst,
+        DockEdit.Result trial = controller.trialMoveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
+        mGroupFits = trial.isOk();
+        int lands = trial.isOk() && trial.spot() != null ? trial.spot().first : mGroupToFirst;
+        overlay.setGroupAim(DockEditorGestures.cellsBox(geometry, mGroupToRow, mGroupToLine, lands,
             group.lines(), group.width()), mGroupFits);
+        controller.previewCarry(first, trial, true);
+        overlay.moveGroupGhost(lx, ly, !mGroupFits);
     }
 
     /** Lets the carried group go: it lands where it fits, and stays where it was when it does not. */
     private void endGroupCarry(boolean canceled) {
         DockEdit.Spot first = mGroupCarried;
         mGroupCarried = null;
+        float[] by = mOverlay == null ? null : mOverlay.endGroupGhost();
         if (mOverlay != null) mOverlay.setGroupAim(null, false);
         DockEditorController controller = mController;
-        if (canceled || first == null || controller == null || mGroupToRow < 0) return;
+        if (first == null || controller == null) return;
+        com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(first);
+        DockEditorStage.Row stood = geometry().row(first.row);
+        if (by != null && group != null && stood != null) {
+            for (Item item : stood.items) {
+                DockItem on = controller.itemAt(item.spot);
+                if (on == null || !group.holds(on)) continue;
+                controller.landFrom(on, item.bounds.left + by[0], item.bounds.top + by[1],
+                    item.bounds.right + by[0], item.bounds.bottom + by[1]);
+            }
+        }
         // A refusal is said in the Dock's own words by the step itself.
-        controller.moveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
+        if (!canceled && mGroupToRow >= 0) controller.moveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
+        controller.endPreview();
     }
 
     @Override

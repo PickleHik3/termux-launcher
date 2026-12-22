@@ -74,6 +74,21 @@ public class DockButtonRowsTest {
             DockButtonLook.face(rows.gridRows(false).get(1).itemsOf(0).get(2).button()));
     }
 
+    /** A carry takes the Pinned apps, the tallest thing in its row, off it: the Dock stands as tall till the drop. */
+    @Test
+    public void aCarrysRowsKeepTheRoomTheDockHas() {
+        DockLayout stood = DockLayoutDefaults.terminal();
+        DockLayout lifted = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
+            Collections.singletonList(key("esc", 0)))));
+        DockButtonRows room = DockButtonRows.of(stood, ControlBarPlacement.Place.WORKSPACE);
+        DockButtonRows rows = DockButtonRows.within(room, lifted, ControlBarPlacement.Place.WORKSPACE);
+        org.junit.Assert.assertNotEquals(room.layoutDp(false),
+            DockButtonRows.of(lifted, ControlBarPlacement.Place.WORKSPACE).layoutDp(false), 0f);
+        assertEquals(room.layoutDp(false), rows.layoutDp(false), 0f);
+        org.junit.Assert.assertNull("a row left empty is not shown", DockButtonRows.within(room,
+            DockLayout.of(Collections.<DockRow>emptyList()), ControlBarPlacement.Place.WORKSPACE));
+    }
+
     @Test
     public void eachKeyboardStateStandsItsOwnRows() {
         DockButtonRows rows = DockButtonRows.of(terminalWithKeys());

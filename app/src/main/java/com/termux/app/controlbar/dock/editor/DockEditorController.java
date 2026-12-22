@@ -528,8 +528,10 @@ public final class DockEditorController {
     }
 
     /** Whether the group at {@code spot} may land with its first cell at {@code toFirst} on line {@code toLine} of row {@code toRow}. */
-    public boolean canMoveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
-        return !railed() && DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst).isOk();
+    @NonNull
+    public DockEdit.Result trialMoveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
+        if (railed()) return DockEdit.Result.refused(DockRefusal.NO_ROOM_THERE);
+        return DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst);
     }
 
     /** Moves the group at {@code spot} with all that stands on it, and keeps it selected. */
@@ -756,6 +758,51 @@ public final class DockEditorController {
         DockItem item = itemAt(spot);
         if (item == null) return DockEdit.Result.refused(DockRefusal.NO_ITEM);
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
+    }
+
+    /**
+     * Shows the Dock as a carry would leave it, without what is carried: the rest parted for it where
+     * {@code trial} would take it, else as they stand. {@code from} is where it was lifted from (null
+     * for a new one from the table); {@code group} for a whole group.
+     */
+    public void previewCarry(@Nullable DockEdit.Spot from, @Nullable DockEdit.Result trial, boolean group) {
+        if (!isOpen()) return;
+        DockLayout stored = layout();
+        DockLayout shown = null;
+        if (trial != null && trial.isOk() && trial.spot() != null) {
+            DockLayout tried = trial.layouts().of(mKind);
+            if (sameRows(stored, tried)) shown = DockEdit.lifted(tried, trial.spot(), group);
+        }
+        mPreviewing = true;
+        mStage.preview(shown != null ? shown : from == null ? stored : DockEdit.lifted(stored, from, group));
+    }
+
+    private boolean mPreviewing;
+
+    /** Whether the Dock shows a carry's outcome, its items away from the places {@link #geometry} gives. */
+    public boolean previewing() {
+        return mPreviewing;
+    }
+
+    /** {@code item} was let go where it is drawn: it slides from there to its place as the preview ends. */
+    public void landFrom(@NonNull DockItem item, float left, float top, float right, float bottom) {
+        mStage.landFrom(item, left, top, right, bottom);
+    }
+
+    /** The carry is over: the Dock stands as it is stored. */
+    public void endPreview() {
+        mPreviewing = false;
+        mStage.preview(null);
+    }
+
+    /** Whether the two stand on the same rows: a tall item leaving or arriving changes them, which is not shown early. */
+    private static boolean sameRows(@NonNull DockLayout a, @NonNull DockLayout b) {
+        if (a.rows().size() != b.rows().size()) return false;
+        for (int i = 0; i < a.rows().size(); i++) {
+            if (a.rows().get(i).lines() != b.rows().get(i).lines()
+                || a.rows().get(i).pageCount() != b.rows().get(i).pageCount()) return false;
+        }
+        return true;
     }
 
     /** Whether the kind of the item at {@code spot} may be more than one line tall: the corner handle then sets height too. */
@@ -1033,14 +1080,17 @@ public final class DockEditorController {
     /** Where a held button or block would land, and whether the model takes it. */
     public static final class Placement {
         @NonNull public final DockEditorGestures.Drop drop;
+        /** The first unit it lands on: beside {@code drop}'s when its neighbours hold it there. */
+        public final int first;
         /** The cells the held thing covers. */
         public final int width;
         public final boolean valid;
         /** The model's words when not {@link #valid}. */
         @Nullable public final String why;
 
-        Placement(@NonNull DockEditorGestures.Drop drop, int width, boolean valid, @Nullable String why) {
+        Placement(@NonNull DockEditorGestures.Drop drop, int first, int width, boolean valid, @Nullable String why) {
             this.drop = drop;
+            this.first = first;
             this.width = width;
             this.valid = valid;
             this.why = why;
@@ -1082,11 +1132,19 @@ public final class DockEditorController {
         if (!holding()) return null;
         int width = mHeldBlock != null ? mHeldBlock.addWidth() : DockEdit.DEFAULT_BUTTON_WIDTH;
         DockEditorGestures.Drop drop = DockEditorGestures.place(geometry(), width, x, y);
-        if (drop == null) return null;
+        if (drop == null) {
+            mHeldPlace = null;
+            previewCarry(null, null, false);
+            return null;
+        }
         Placement last = mHeldPlace;
         if (last != null && last.drop.equals(drop) && mHeldPlaceFor == layouts()) return last;
         DockEdit.Result result = tryPlace(drop);
-        mHeldPlace = new Placement(drop, width, result.isOk(), result.message());
+        DockItem landed = !result.isOk() || result.spot() == null ? null
+            : DockEdit.itemAt(result.layouts().of(mKind), result.spot());
+        mHeldPlace = new Placement(drop, landed == null ? drop.first : landed.first(),
+            landed == null ? width : landed.width(), result.isOk(), result.message());
+        previewCarry(null, result, false);
         mHeldPlaceFor = layouts();
         return mHeldPlace;
     }
@@ -1118,26 +1176,18 @@ public final class DockEditorController {
         mHeldButton = null;
         mHeldBlock = null;
         mHeldPlace = null;
+        endPreview();
     }
 
-    /**
-     * Adds the held thing into the row and page of {@code drop} and moves it to the cell: the model's
-     * {@code add} takes the first free run, so a cell asks for add then move, kept as one step.
-     */
+    /** Adds the held thing where {@code drop} has it, the others there parting for it. */
     @NonNull
     private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
         // The same path as tapping an entry: a shorter turning row gets the page in front made as part of the
         // same step, and the model refuses what it cannot show.
         Grown grown = grow(layouts(), drop.row, drop.page);
         if (grown.failed != null) return grown.failed;
-        DockEdit.Result added = mHeldBlock != null
-            ? DockEdit.add(grown.base, mKind, drop.row, drop.page, mHeldBlock)
-            : DockEdit.add(grown.base, mKind, drop.row, drop.page, mHeldButton);
-        DockEdit.Spot at = added.spot();
-        if (!added.isOk() || at == null) return added;
-        int line = drop.line == DockEdit.KEEP_LINE ? at.line : drop.line;
-        if (at.first == drop.first && at.line == line) return added;
-        return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first, line);
+        DockEdit.Spot at = DockEdit.Spot.of(drop.row, drop.page, drop.first, Math.max(0, drop.line));
+        return DockEdit.addOnto(grown.base, mKind, at, mHeldButton, mHeldBlock);
     }
 
     /** What {@link #grow} made: the layouts with the page there, or the refusal that stopped it. */
@@ -1214,7 +1264,8 @@ public final class DockEditorController {
             if (mPick != null) return;
             DockBlock block = entry.block;
             place((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
-                (base, at) -> DockEdit.addAt(base, mKind, at, block));
+                (base, at) -> DockEdit.addAt(base, mKind, at, block),
+            (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, null, block));
             return;
         }
         if (entry.button != null) placeButton(entry.button);
@@ -1260,7 +1311,8 @@ public final class DockEditorController {
             return done;
         }
         boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button),
-            (base, at) -> DockEdit.addAt(base, mKind, at, button));
+            (base, at) -> DockEdit.addAt(base, mKind, at, button),
+            (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, button, null));
         if (done) closeCardQuietly();
         return done;
     }
@@ -1269,7 +1321,8 @@ public final class DockEditorController {
     public boolean placeBlock(@NonNull DockBlock block) {
         if (!isOpen()) return false;
         return place((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
-            (base, at) -> DockEdit.addAt(base, mKind, at, block));
+            (base, at) -> DockEdit.addAt(base, mKind, at, block),
+            (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, null, block));
     }
 
     /**
@@ -1301,15 +1354,15 @@ public final class DockEditorController {
     }
 
     /**
-     * {@link #place(Adding)}, or at the empty cell the Add sheet was opened on: the item lands
+     * {@link #place(Adding, Adding)}, or at the empty cell the Add sheet was opened on: the item lands
      * there, or the refusal says why. A shorter turning row gets the page in front made as part of
      * the same step. The aim is used once it places something; a refusal keeps it for the next
      * pick, and the sheet closing drops it ({@link #endAdd}).
      */
-    private boolean place(@NonNull Adding adding, @NonNull AddingAt addingAt) {
+    private boolean place(@NonNull Adding adding, @NonNull AddingAt addingAt, @NonNull Adding beside) {
         DockEdit.Spot aim = mAdd == null ? null : mAdd.at;
         if (aim == null) {
-            boolean done = place(adding);
+            boolean done = place(adding, beside);
             if (done) mAdd = null;
             return done;
         }
@@ -1342,7 +1395,7 @@ public final class DockEditorController {
      * of the same step), never on another page. When no row shows here, or none has room, it is said.
      * The new item is selected.
      */
-    private boolean place(@NonNull Adding adding) {
+    private boolean place(@NonNull Adding adding, @NonNull Adding beside) {
         List<DockRow> all = layout().rows();
         int preferred = mBoard ? -1 : mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
@@ -1365,6 +1418,13 @@ public final class DockEditorController {
             DockEdit.Result result = grown.failed != null ? grown.failed : adding.into(grown.base, row, page);
             if (result.isOk()) return step(result, result.spot());
             if (last == null || !all.get(row).isTop()) last = result;
+        }
+        // Every row is full: the Apps item gives up the width, in the first row that has one with some to give.
+        for (int row : rows) {
+            Grown grown = grow(layouts(), row, pageOf(row));
+            if (grown.failed != null) continue;
+            DockEdit.Result result = beside.into(grown.base, row, pageOf(row));
+            if (result.isOk()) return step(result, result.spot());
         }
         return step(last, null);
     }

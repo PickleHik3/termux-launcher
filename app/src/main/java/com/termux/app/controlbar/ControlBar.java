@@ -1703,6 +1703,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+        if (mItemMove != null) {
+            // Asked again with nothing changed (a window's mark, another front): the carry goes on.
+            if (mDockKind == mMoveKind && mItemMove.before().equals(mDockLayouts) && rows.equals(mMoveRows)) return;
+            mView.cancelItemCarry();
+        }
         // A shell's Dock with no app deck gives its row to the typed app search's matches.
         mView.setMatchesMayGiveWay(mDockKind == DockLayoutKind.TERMINAL);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
@@ -1710,7 +1715,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sDockPages[mDockKind.ordinal()] = page;
         if (!rows.equals(mView.buttonRows())) {
             // The App buttons' icons follow what the view places (DockButtonArt).
-            mView.setButtonRows(rows);
+            mView.setButtonRows(rows, mLandsItem);
             syncAzRow();
         }
         mView.setDockPage(page);
@@ -1910,6 +1915,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mStageKind == null) return;
         mStageKind = null;
         mStageBoard = false;
+        mStagePreview = null;
+        mView.holdStageGeometry(false);
         if (mStageRaised) {
             mStageRaised = false;
             lower();
@@ -1919,11 +1926,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncAzRow();
     }
 
+    /** The staged Dock with a drop tried out ({@link DockEditorStage#preview}); null for the stored one. */
+    @Nullable private DockLayout mStagePreview;
+    /** The next staged rows slide to their places. */
+    private boolean mStageGlides;
+
     /** The staged layout to the view, read from the store again (each editor step saves through it). */
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockLayout staged = storedLayout(kind);
+        DockLayout staged = mStagePreview != null ? mStagePreview : storedLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
@@ -1933,7 +1945,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
         mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
-        mView.setButtonRows(rows);
+        mView.setButtonRows(rows, mStageGlides);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
 
@@ -1982,6 +1994,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mStageBoard == board) return;
             mStageBoard = board;
             syncStage();
+        }
+
+        @Override
+        public void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+                             float right, float bottom) {
+            mView.landFrom(item, new android.graphics.RectF(left, top, right, bottom));
+        }
+
+        @Override
+        public void preview(@Nullable DockLayout layout) {
+            if (mStageKind == null || java.util.Objects.equals(layout, mStagePreview)) return;
+            if (layout != null) mView.holdStageGeometry(true);
+            mStagePreview = layout;
+            mStageGlides = true;
+            try {
+                syncStage();
+            } finally {
+                mStageGlides = false;
+            }
+            if (layout == null) mView.holdStageGeometry(false);
         }
 
         @NonNull
@@ -4457,6 +4489,88 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mWatch != null) mWatch.onButtonHint();
         return true;
     }
+
+    // ---- a button moved along the live Dock ------------------------------------------------------
+
+    /** Who stores a move made on the Dock itself and offers its Undo. */
+    public interface ItemMoves {
+        /** A button was moved: {@code after} replaces {@code before}. False when it could not be stored. */
+        boolean moved(@NonNull DockLayouts before, @NonNull DockLayouts after);
+
+        /** The drop was refused, in the Dock's words. */
+        void refused(@NonNull com.termux.app.controlbar.dock.edit.DockEdit.Result why);
+    }
+
+    @Nullable private ItemMoves mItemMoves;
+    @Nullable private DockItemMove mItemMove;
+    @Nullable private DockEditorStage.Item mMovedItem;
+    /** The layout in front and its rows when the button was lifted. */
+    @Nullable private DockLayoutKind mMoveKind;
+    @Nullable private DockButtonRows mMoveRows;
+
+    /** Lets a held button be slid along the Dock; null: it stays where Edit Dock put it. */
+    public void setItemMoves(@Nullable ItemMoves moves) {
+        mItemMoves = moves;
+    }
+
+    @Override
+    public boolean onItemLift(@NonNull ControlBarView from, @NonNull DockEditorStage.Geometry geometry,
+                              @NonNull DockEditorStage.Item item, float x, float y) {
+        DockLayouts layouts = mDockLayouts;
+        DockLayout shown = dockLayout(mDockKind);
+        if (from != mView || mItemMoves == null || mStageKind != null || layouts == null || shown == null) return false;
+        mItemMove = DockItemMove.lift(layouts, mDockKind, shown.atRest(), geometry, item, x);
+        mMovedItem = item;
+        mMoveKind = mDockKind;
+        mMoveRows = DockButtonRows.of(shown.atRest(), ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+        return mItemMove != null;
+    }
+
+    @Override
+    public void onItemCarry(float x, float y) {
+        if (mItemMove != null && mItemMove.to(x, y)) showItemMove(mItemMove);
+    }
+
+    /** The Dock parted for the carried button; as it stands, with a hole, where it would change its rows. */
+    private void showItemMove(@NonNull DockItemMove move) {
+        DockButtonRows stored = mMoveRows;
+        if (stored == null) return;
+        DockButtonRows rows = DockButtonRows.within(stored, move.shown().atRest(),
+            ControlBarPlacement.Place.of(mMoveKind == DockLayoutKind.HOME));
+        mView.setCarriedRows(rows != null ? rows : stored);
+        mView.setItemHole(rows != null || mMovedItem == null ? null : mMovedItem.bounds);
+    }
+
+    @Override
+    public void onItemDrop(boolean canceled) {
+        DockItemMove move = mItemMove;
+        DockEditorStage.Item item = mMovedItem;
+        DockLayoutKind kind = mMoveKind;
+        mItemMove = null;
+        mMovedItem = null;
+        mMoveRows = null;
+        if (move == null) return;
+        com.termux.app.controlbar.dock.edit.DockEdit.Result result = canceled ? null : move.result();
+        com.termux.app.controlbar.dock.DockItem carried = item == null || kind != mDockKind ? null
+            : com.termux.app.controlbar.dock.edit.DockEdit.itemAt(move.before().of(kind), move.spot());
+        if (carried != null) mView.landFrom(carried, mView.itemBox());
+        boolean moves = result != null && result.isOk() && !result.layouts().equals(move.before());
+        // Its new place is shown at once; the store's own word on it follows.
+        if (moves) mDockLayouts = result.layouts();
+        mLandsItem = true;
+        try {
+            syncButtonRows();
+        } finally {
+            mLandsItem = false;
+        }
+        if (mItemMoves == null) return;
+        if (moves) {
+            if (!mItemMoves.moved(move.before(), result.layouts())) setDockLayouts(move.before());
+        } else if (result != null && !result.isOk()) mItemMoves.refused(result);
+    }
+
+    /** The next rows are a drop's: the button slides in from the finger, the rest to their places. */
+    private boolean mLandsItem;
 
     @Override
     public boolean onHintMove(float rawX, float rawY) {

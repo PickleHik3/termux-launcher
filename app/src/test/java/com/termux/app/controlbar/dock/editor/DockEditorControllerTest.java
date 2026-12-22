@@ -135,7 +135,7 @@ public class DockEditorControllerTest {
         assertEquals(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups().get(0));
         // The plate carries Esc with it and stays selected where it lands.
-        assertTrue(controller.canMoveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C));
+        assertTrue(controller.trialMoveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C).isOk());
         controller.moveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C);
         assertEquals(Selection.group(DockEdit.Spot.of(0, 0, 5 * C)), controller.selection());
         assertEquals("esc", stored.of(DockLayoutKind.TERMINAL).rows().get(0).itemAt(0, 0, 5 * C).button().tap().value());
@@ -1211,7 +1211,11 @@ public class DockEditorControllerTest {
 
     @Test
     public void swappingLaterPageButtonWithBlockIsRefused() {
-        storeBlockAndButtonRow();
+        // A full line that cannot part: only the swap is left, and it would take the block to page 2.
+        storeTerminal(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2 * C),
+            DockItem.button(DockButton.of(DockAct.key("tab")), 2 * C, com.termux.app.controlbar.dock.DockLayout.UNITS - 2 * C)))
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2 * C))));
         controller.open();
         DockLayouts before = stored;
         assertFalse(controller.move(DockEdit.Spot.of(0, 1, 0), new DockEditorGestures.Drop(0, 0, 0)));
