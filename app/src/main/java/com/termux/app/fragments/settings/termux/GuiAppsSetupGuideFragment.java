@@ -44,6 +44,7 @@ import com.termux.app.AppEdition;
 import com.termux.app.x11.DistroSetupStore;
 import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallRun;
+import com.termux.app.install.PackageEstimate;
 import com.termux.app.x11.GuiAppsSetup;
 import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.app.x11.GuiAppsSetupGuide;
@@ -110,6 +111,17 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     /** Distros already installed, read off the main thread; empty until the read lands. */
     private java.util.Set<GuiAppsSetup.Distro> mInstalled = java.util.Collections.emptySet();
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    /** What the picks would download, over Back and Next: beside the action, wherever the list stands. */
+    @Nullable private TextView mEstimateView;
+    /** Sizes worked out since the guide was last in front, by the packages they are for. */
+    private final java.util.Map<java.util.List<String>, PackageEstimate> mEstimates = new java.util.HashMap<>();
+    private boolean mEstimating;
+    /** Its own thread: the first estimate fetches package lists, and the others must not wait for it. */
+    private final ExecutorService mEstimateExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "gui-apps-estimate");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final OnBackPressedCallback mBackCallback = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() { back(); }
     };
@@ -189,6 +201,14 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         footer.addView(mNext, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         mFooter = footer;
+        mEstimateView = new TextView(context);
+        mEstimateView.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        mEstimateView.setTextColor(M3.onSurfaceVariant(context));
+        mEstimateView.setPadding(dp(context, 16), dp(context, 8), dp(context, 16), 0);
+        mEstimateView.setVisibility(View.GONE);
+        ViewCompat.setAccessibilityLiveRegion(mEstimateView, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        root.addView(mEstimateView, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(footer, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -219,6 +239,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (mStep == Step.GRAPHICS) probeGpu();
         // Back from the install screen: the step says how the run went, or that it goes on.
         updateStage();
+        // Something may have been installed, or the network come back, since.
+        mEstimates.clear();
+        showEstimate();
         if (getContext() != null) InstallRun.get(getContext()).addListener(mRunChanged);
         loadInstalled();
     }
@@ -236,13 +259,21 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     }
 
     private void updateStage() {
+        TextView size = mEstimateView;
+        if (mStep == Step.STARTERS && size != null
+            && (size.getVisibility() == View.VISIBLE) == settingUp(size.getContext())) {
+            mEstimates.clear();
+            showEstimate();
+        }
         if (mStep != Step.COMMAND || mBody == null || stage(mBody.getContext()) == mStage) return;
+        mEstimates.clear();
         render();
     }
 
     @Override
     public void onDestroy() {
         mProbeExecutor.shutdownNow();
+        mEstimateExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -346,6 +377,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mProgress.setVisibility(View.VISIBLE);
         int at = steps.indexOf(mStep);
         mBackCallback.setEnabled(at > 0);
+        showEstimate();
         for (int i = 0; i < steps.size(); i++) mProgress.addView(pill(context, steps, i, at));
         boolean last = at == steps.size() - 1;
         mNext.setText(last ? R.string.settings_gui_apps_done : R.string.settings_gui_apps_next);
@@ -357,6 +389,13 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             default: renderGraphics(context); break;
         }
         if (mScroll != null) mScroll.scrollTo(0, 0);
+    }
+
+    /** Draws the step again where the user has scrolled to: a pick on it, not another step. */
+    private void renderInPlace() {
+        int scrollY = mScroll == null ? 0 : mScroll.getScrollY();
+        render();
+        if (mScroll != null) mScroll.post(() -> mScroll.scrollTo(0, scrollY));
     }
 
     /** completed = primary, current = primary container with its label, upcoming = outline. */
@@ -492,18 +531,24 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         for (GuiAppsSetup.StarterApp app
             : GuiAppsSetupGuide.startersOffered(mEdition, choices.route)) {
             boolean ticked = choices.starters.contains(app);
-            String title = context.getString(app == GuiAppsSetup.StarterApp.BROWSER
-                ? R.string.settings_gui_apps_starter_browser
-                : app == GuiAppsSetup.StarterApp.DESKTOP
-                ? R.string.settings_gui_apps_starter_desktop
-                : R.string.settings_gui_apps_starter_files);
+            String title = context.getString(starterTitle(app));
             // The app the command would actually fetch: Firefox ESR on Debian, Falkon on Ubuntu.
             String summary = GuiAppsSetup.starterAppName(choices.route, choices.distro, app);
             mBody.addView(optionCard(context, title, summary, null, ticked, true, v -> {
                 mPrefs.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, !ticked)
                     .apply();
-                render();
+                renderInPlace();
             }));
+        }
+        for (GuiAppsSetup.StarterApp app
+            : GuiAppsSetupGuide.startersUnavailable(mEdition, choices.route)) {
+            View card = optionCard(context, context.getString(starterTitle(app)),
+                context.getString(R.string.settings_gui_apps_starter_unavailable,
+                    context.getString(R.string.settings_gui_apps_source_linux)), null, false, true, v -> { });
+            card.setEnabled(false);
+            card.setClickable(false);
+            card.setAlpha(0.6f);
+            mBody.addView(card);
         }
         // Termux's route picks one desktop, or none, from what this build offers.
         java.util.List<com.termux.app.x11.DesktopCatalogue.Desktop> desktops =
@@ -520,9 +565,20 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         }
     }
 
+    private static int starterTitle(@NonNull GuiAppsSetup.StarterApp app) {
+        switch (app) {
+            case BROWSER: return R.string.settings_gui_apps_starter_browser;
+            case FILE_MANAGER: return R.string.settings_gui_apps_starter_files;
+            case TEXT_EDITOR: return R.string.settings_gui_apps_starter_editor;
+            case IMAGE_VIEWER: return R.string.settings_gui_apps_starter_images;
+            case PDF_VIEWER: return R.string.settings_gui_apps_starter_pdf;
+            default: return R.string.settings_gui_apps_starter_desktop;
+        }
+    }
+
     private void pickDesktop(@NonNull String id) {
         mPrefs.edit().putString(GuiAppsSetupGuide.KEY_DESKTOP, id).apply();
-        render();
+        renderInPlace();
     }
 
     private void renderCommand(@NonNull Context context) {
@@ -946,11 +1002,50 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 mInstalled = found;
                 // Only the two steps that show it, and where the user was scrolled to.
                 if (mStep != Step.DISTRO && mStep != Step.COMMAND) return;
-                int scrollY = mScroll == null ? 0 : mScroll.getScrollY();
-                render();
-                if (mScroll != null) mScroll.post(() -> mScroll.scrollTo(0, scrollY));
+                renderInPlace();
             });
         });
+    }
+
+    /** The size of what is picked, on the two steps before Install runs; works it out when it is not known. */
+    private void showEstimate() {
+        TextView view = mEstimateView;
+        if (view == null) return;
+        Context context = view.getContext();
+        boolean shown = (mStep == Step.STARTERS || mStep == Step.COMMAND) && !settingUp(context);
+        view.setVisibility(shown ? View.VISIBLE : View.GONE);
+        if (!shown) return;
+        java.util.List<String> packages = GuiAppsSetupGuide.packages(mPrefs, mEdition,
+            GuiAppsSetupGuide.chosenDisplay(context), new java.io.File(X11GpuProbe.KGSL_DEVICE).exists());
+        PackageEstimate estimate = packages == null ? null : mEstimates.get(packages);
+        view.setText(packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
+            : estimate == null ? context.getString(R.string.settings_gui_apps_size_working)
+            : sizeText(context, estimate));
+        if (packages == null || estimate != null || mEstimating || mEstimateExecutor.isShutdown()) return;
+        mEstimating = true;
+        Context app = context.getApplicationContext();
+        mEstimateExecutor.execute(() -> {
+            PackageEstimate found = PackageEstimate.of(app, packages);
+            mHandler.post(() -> {
+                mEstimating = false;
+                mEstimates.put(packages, found);
+                // Picks changed meanwhile are worked out next.
+                if (isAdded()) showEstimate();
+            });
+        });
+    }
+
+    @VisibleForTesting
+    @NonNull
+    static String sizeText(@NonNull Context context, @NonNull PackageEstimate estimate) {
+        switch (estimate.state) {
+            case SIZED: return context.getString(R.string.settings_gui_apps_size,
+                android.text.format.Formatter.formatShortFileSize(context, estimate.downloadBytes),
+                android.text.format.Formatter.formatShortFileSize(context, estimate.diskBytes));
+            case INSTALLED: return context.getString(R.string.settings_gui_apps_size_installed);
+            case OFFLINE: return context.getString(R.string.settings_gui_apps_size_offline);
+            default: return context.getString(R.string.settings_gui_apps_size_unknown);
+        }
     }
 
     /** The Graphics step's text: the pick and its last result, read off the main thread. */

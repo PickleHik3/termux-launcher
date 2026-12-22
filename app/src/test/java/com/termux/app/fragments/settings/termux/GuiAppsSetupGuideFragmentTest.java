@@ -77,11 +77,38 @@ public class GuiAppsSetupGuideFragmentTest {
     }
 
     @Test public void vajsOwnAppsOfferNoBrowser() {
-        assertEquals(Arrays.asList(GuiAppsSetup.StarterApp.FILE_MANAGER),
+        assertEquals(Arrays.asList(GuiAppsSetup.StarterApp.FILE_MANAGER, GuiAppsSetup.StarterApp.TEXT_EDITOR),
             GuiAppsSetupGuide.startersOffered(AppEdition.VAJ, GuiAppsSetup.Route.X11_REPO));
         assertEquals(Arrays.asList(GuiAppsSetup.StarterApp.BROWSER, GuiAppsSetup.StarterApp.FILE_MANAGER,
-                GuiAppsSetup.StarterApp.DESKTOP),
+                GuiAppsSetup.StarterApp.TEXT_EDITOR, GuiAppsSetup.StarterApp.IMAGE_VIEWER,
+                GuiAppsSetup.StarterApp.PDF_VIEWER, GuiAppsSetup.StarterApp.DESKTOP),
             GuiAppsSetupGuide.startersOffered(AppEdition.VAJ, GuiAppsSetup.Route.DISTRO));
+    }
+
+    /** An app the source lacks is still named, says where to get it, and cannot be ticked. */
+    @Test public void anAppTheSourceLacksSaysWhereToGetIt() {
+        Context context = themed(1f);
+        GuiAppsSetupGuideFragment guide = guide(AppEdition.VAJ, context);
+        View root = build(guide, context);
+        guide.goTo(Step.STARTERS);
+        assertTrue(texts(root).contains("Not available here. Choose “A full Linux” as the source to get one."));
+    }
+
+    /** The editor joined the guide later: an install that never asked for it still reads as installed. */
+    @Test public void theEditorStartsTickedOnlyInAFreshGuideAndStaysAsInstalled() {
+        SharedPreferences prefs = prefs();
+        assertTrue(GuiAppsSetupGuide.read(prefs, AppEdition.TERMUX).starters
+            .contains(GuiAppsSetup.StarterApp.TEXT_EDITOR));
+        GuiAppsSetupGuide.markerTime = System::currentTimeMillis;
+        com.termux.app.wayland.LinuxDisplayBackend display = com.termux.app.wayland.LinuxDisplayBackend.X11;
+        GuiAppsSetupGuide.asked(prefs, AppEdition.TERMUX, display);
+        assertEquals(GuiAppsSetupGuide.Stage.INSTALLED,
+            GuiAppsSetupGuide.stage(prefs, AppEdition.TERMUX, display, false));
+
+        prefs.edit().clear().putString(GuiAppsSetupGuide.KEY_ASKED, "x11||[BROWSER, FILE_MANAGER]||X11")
+            .putLong(GuiAppsSetupGuide.KEY_ASKED_AT, 1L).commit();
+        assertEquals(GuiAppsSetupGuide.Stage.INSTALLED,
+            GuiAppsSetupGuide.stage(prefs, AppEdition.TERMUX, display, false));
     }
 
     @Test public void termuxsRoutePicksItsDesktopFromTheCatalogue() {
@@ -161,13 +188,13 @@ public class GuiAppsSetupGuideFragmentTest {
         } finally {
             GuiAppsSetupGuide.fcitx5Installed = GuiAppsSetupGuide.FCITX5_ON_DISK;
         }
-        assertEquals("Debian with a browser and a file manager",
+        assertEquals("Debian with Firefox ESR, PCManFM",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
         GuiAppsSetupGuide.markerPresent = () -> true;
-        assertEquals("Debian with a browser and a file manager",
+        assertEquals("Debian with Firefox ESR, PCManFM",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
         prefs.edit().putBoolean("gui_apps_starter_browser", false).commit();
-        assertEquals("Debian with a file manager",
+        assertEquals("Debian with PCManFM",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
     }
 
@@ -356,7 +383,8 @@ public class GuiAppsSetupGuideFragmentTest {
     }
 
     private static LinearLayout footer(View root) {
-        return (LinearLayout) ((ViewGroup) root).getChildAt(2);
+        ViewGroup group = (ViewGroup) root;
+        return (LinearLayout) group.getChildAt(group.getChildCount() - 1);
     }
 
     private static GuiAppsSetupGuideFragment.FlowRow findFlowRow(View view) {
