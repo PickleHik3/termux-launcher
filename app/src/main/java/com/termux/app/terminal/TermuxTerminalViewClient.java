@@ -1589,9 +1589,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /** Show the keyboard-addressable URL/path/hash/line-reference hint picker. */
     public void showHintsOverlay() {
         TerminalSession session = mHost.currentSession();
-        if (session == null) return;
-        String text = ShellUtils.getTerminalSessionTranscriptText(session, true, true);
-        mHost.showHintsOverlay(text == null ? "" : text);
+        if (session == null || session.getEmulator() == null) return;
+        mHost.showHintsOverlay(session.getEmulator().getContent());
     }
 
     /**

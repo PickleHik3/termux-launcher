@@ -17,6 +17,7 @@ import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
+import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
@@ -208,7 +209,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Raises the scrollback find strip. */
     boolean beginScrollbackFind();
 
-    void showHintsOverlay(@NonNull String transcript);
+    void showHintsOverlay(@NonNull TerminalContent content);
 
     void showScrollbackSearchOverlay(@NonNull TerminalView view);
 

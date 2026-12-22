@@ -465,7 +465,7 @@ class FakeTerminalHost implements TerminalHost {
         return false;
     }
 
-    @Override public void showHintsOverlay(@NonNull String transcript) {
+    @Override public void showHintsOverlay(@NonNull com.termux.terminal.TerminalContent content) {
         record("showHintsOverlay");
     }
 

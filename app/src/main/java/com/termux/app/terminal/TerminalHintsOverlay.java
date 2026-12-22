@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.shared.interact.ShareUtils;
+import com.termux.terminal.TerminalContent;
 
 import java.util.List;
 import java.util.Locale;
@@ -41,8 +42,8 @@ public final class TerminalHintsOverlay {
 
     private TerminalHintsOverlay() {}
 
-    public static void show(@NonNull TermuxActivity activity, @NonNull String transcript) {
-        List<TerminalHintsModel.Hint> hints = TerminalHintsModel.extract(transcript);
+    public static void show(@NonNull TermuxActivity activity, @NonNull TerminalContent content) {
+        List<TerminalHintsModel.Hint> hints = TerminalHintsModel.extract(content);
         TerminalSheetController sheet = activity.getTerminalSheetController();
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout body = TerminalSheetViews.body(activity);

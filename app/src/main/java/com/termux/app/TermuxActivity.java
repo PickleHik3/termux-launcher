@@ -39821,8 +39821,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.beginScrollbackFind();
         }
 
-        @Override public void showHintsOverlay(@NonNull String transcript) {
-            com.termux.app.terminal.TerminalHintsOverlay.show(TermuxActivity.this, transcript);
+        @Override public void showHintsOverlay(@NonNull com.termux.terminal.TerminalContent content) {
+            com.termux.app.terminal.TerminalHintsOverlay.show(TermuxActivity.this, content);
         }
 
         @Override public void showScrollbackSearchOverlay(@NonNull TerminalView view) {
