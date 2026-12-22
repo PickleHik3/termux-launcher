@@ -137,6 +137,8 @@ const VSYNC_NICE: libc::c_int = -4;
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
 const LOG_INTERVAL: Duration = Duration::from_secs(1);
+/// The damage of a commit that changed no pixel; None is a commit that changed any of them.
+const NO_DAMAGE: Rect = (0, 0, 0, 0);
 /// Titles and app ids longer than this are cut before they cross to Java.
 const MAX_NAME_CHARS: usize = 256;
 
@@ -2066,7 +2068,7 @@ impl State {
                     continue;
                 }
                 // Its damage was not kept while it waited: all of it, and final.
-                self.toplevels[i].tree.commit(&surface, None, None);
+                self.toplevels[i].tree.commit(&surface, None);
                 self.place_part(i, &surface, ready.buffer, ready.state);
                 self.toplevels[i].paced.part_changed();
             }
@@ -2096,10 +2098,12 @@ impl State {
         let frames_before = self.toplevels[i].stats.frames;
         // A settle re-copy re-reads a buffer whose pixels changed without a commit: all of it.
         let damage = if fresh { self.toplevels[i].paced.take_damage() } else { None };
-        let posted = if self.toplevels[i].parts.is_empty() {
-            // One surface: the client's pixels straight into the window, as always. After a frame
-            // composed with others over it, all of them: its own damage does not say those went.
-            let damage = if self.toplevels[i].tree.leave() { None } else { damage };
+        let alone = self.toplevels[i].parts.is_empty();
+        // The first frame after one composed with others over it is of all its pixels: its own
+        // damage does not say those went. A retry of this frame has to know that too.
+        let damage = if alone && self.toplevels[i].tree.leave() { None } else { damage };
+        let posted = if alone {
+            // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
             let output = self.output_size;
             let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes(), l.stride));
@@ -2114,7 +2118,7 @@ impl State {
             self.schedule();
             return;
         }
-        if matches!(posted, Ok(Posted::Nowhere)) && fresh {
+        if matches!(posted, Ok(Posted::Nowhere)) && (fresh || damage.is_none()) {
             // Its damage was shown nowhere: the next frame copies the whole buffer.
             self.toplevels[i].paced.damage_lost();
         }
@@ -2323,8 +2327,8 @@ impl State {
                 if !t.parts.is_empty() {
                     // Subsurface positions and order apply with this commit.
                     t.paced.part_changed();
-                    if let Some(root) = t.shell.wl_surface().filter(|_| damage.is_some()) {
-                        t.tree.commit(&root, damage, None);
+                    if let Some(root) = t.shell.wl_surface().filter(|_| damage != Some(NO_DAMAGE)) {
+                        t.tree.commit(&root, damage);
                     }
                 }
                 let xdg = matches!(t.shell, Shell::Xdg(_));
@@ -2396,8 +2400,10 @@ impl State {
         match assignment {
             Some(BufferAssignment::NewBuffer(buffer)) => {
                 let draw = DrawState::of(&buffer, scale, viewport);
-                let settles = source::may_settle(&buffer).then(|| Instant::now() + SETTLE_WINDOW);
-                t.tree.commit(surface, damage, settles);
+                t.tree.commit(surface, damage);
+                if source::may_settle(&buffer) {
+                    t.tree.settle(surface, Instant::now() + SETTLE_WINDOW);
+                }
                 self.place_part(i, surface, buffer, draw);
             }
             Some(BufferAssignment::Removed) => {
@@ -2411,8 +2417,8 @@ impl State {
                     let p = &mut t.parts[k];
                     p.draw = DrawState::of(&p.buffer, scale, viewport);
                     // A client may draw into the buffer it has here and only say where.
-                    if damage.is_some() {
-                        t.tree.commit(surface, damage, None);
+                    if damage != Some(NO_DAMAGE) {
+                        t.tree.commit(surface, damage);
                     }
                 }
             }
@@ -2773,21 +2779,27 @@ impl State {
         t.posted_corner = corner.map_or(0, |c| opaque::corner_px(c, scale));
         t.content = content;
         t.shown = shown;
-        match (damage, t.shell.wl_surface()) {
+        let now = Instant::now();
+        let root = t.shell.wl_surface();
+        match (damage, &root) {
             // The root's own damage, unless it committed nothing since.
             (Some(d), Some(root)) => {
                 if d.2 > 0 && d.3 > 0 {
-                    let settles = t.paced.current().filter(|b| source::may_settle(b)).and_then(|_| t.paced.settles_at());
-                    t.tree.commit(&root, damage, settles);
+                    t.tree.commit(root, damage);
                 }
             }
             _ => t.tree.forget(),
+        }
+        // Its buffer may have been committed just before the others came over it.
+        let settles = t.paced.current().filter(|b| source::may_settle(b)).and_then(|_| t.paced.settles_at());
+        if let (Some(root), Some(until)) = (&root, settles.filter(|&until| now < until)) {
+            t.tree.settle(root, until);
         }
         let drawn = scene.iter().map(|l| {
             let (src, dst) = source::buffer_size(&l.buffer).map_or(((0, 0, 0, 0), (0, 0, 0, 0)), |size| layer_rects(l, size, origin, k));
             Drawn { surface: l.surface.clone(), buffer: l.buffer.clone(), src, dst }
         });
-        let changed = t.tree.next(canvas, drawn.collect(), Instant::now());
+        let changed = t.tree.next(canvas, drawn.collect(), now);
         let told = before == (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown);
         if told && changed.is_some_and(|c| c.2 <= 0 || c.3 <= 0) {
             // Nothing differs from the frame on show (the window only asked for its next frame):
@@ -2801,6 +2813,8 @@ impl State {
         });
         if matches!(result, Ok(Posted::Busy)) {
             t.tree.owe(changed);
+            // The frame on show is still the one before: what this one is told of it stays untold.
+            (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown) = before;
         } else if !complete {
             // A buffer that could not be read left a hole: the next frame tries all of it again.
             t.tree.forget();
@@ -3825,6 +3839,7 @@ impl CompositorHandler for State {
                 let attrs = guard.current();
                 frames.append(&mut attrs.frame_callbacks);
                 // Damage piles up from commit to commit until taken: taken with every commit.
+                let none_named = attrs.damage.is_empty();
                 let transformed = attrs.buffer_transform != smithay::reexports::wayland_server::protocol::wl_output::Transform::Normal;
                 let rects = attrs.damage.drain(..).map(|d| match d {
                     Damage::Surface(r) => DamageRect::Surface((r.loc.x, r.loc.y, r.size.w, r.size.h)),
@@ -3832,6 +3847,9 @@ impl CompositorHandler for State {
                 });
                 let has_viewport = viewport.0.is_some() || viewport.1.is_some();
                 let damage = geometry::buffer_damage(rects, attrs.buffer_scale, has_viewport, transformed);
+                // With no new buffer, a commit that names no damage changed no pixel.
+                let new_buffer = matches!(attrs.buffer, Some(BufferAssignment::NewBuffer(_)));
+                let damage = if none_named && !new_buffer { Some(NO_DAMAGE) } else { damage };
                 (attrs.buffer.take(), attrs.buffer_scale, damage)
             };
             let mut guard = states.cached_state.get::<super::acquire_fence::AcquireFence>();

@@ -29,25 +29,20 @@ pub struct Drawn<S, B> {
     pub dst: Rect,
 }
 
-struct Shown<S, B> {
-    drawn: Drawn<S, B>,
-    /// It was drawn before this time, until which its buffer may still have been written.
-    settles: Option<Instant>,
-}
-
 struct Commit<S> {
     surface: S,
     /// Buffer pixels; None for all of it.
     damage: Option<Rect>,
-    /// Until when its buffer may still be written; None when it was complete at the commit.
-    settles: Option<Instant>,
 }
 
 pub struct TreeDamage<S, B> {
     canvas: (i32, i32),
     /// The last frame's surfaces, back to front; empty when the next frame is drawn whole.
-    shown: Vec<Shown<S, B>>,
+    shown: Vec<Drawn<S, B>>,
     commits: Vec<Commit<S>>,
+    /// The surfaces whose buffer may still be written, each until when. Kept apart from what was
+    /// drawn, and past `forget`: a frame drawn whole reads such a buffer too early as well.
+    settling: Vec<(S, Instant)>,
     /// The damage of a frame that did not reach the screen, in canvas pixels.
     owed: Rect,
     /// The window's last frame was one of its whole view, however it was shown.
@@ -56,23 +51,28 @@ pub struct TreeDamage<S, B> {
 
 impl<S, B> Default for TreeDamage<S, B> {
     fn default() -> Self {
-        TreeDamage { canvas: (0, 0), shown: Vec::new(), commits: Vec::new(), owed: NOTHING, entered: false }
+        TreeDamage { canvas: (0, 0), shown: Vec::new(), commits: Vec::new(), settling: Vec::new(), owed: NOTHING, entered: false }
     }
 }
 
 impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
     /// `surface` committed: `damage` is what changed in its buffer (buffer pixels, None for all of
-    /// it), `settles` until when the buffer may still be written (None: complete already).
-    pub fn commit(&mut self, surface: &S, damage: Option<Rect>, settles: Option<Instant>) {
+    /// it).
+    pub fn commit(&mut self, surface: &S, damage: Option<Rect>) {
         if self.shown.is_empty() {
             return;
         }
         match self.commits.iter_mut().find(|c| c.surface == *surface) {
-            Some(c) => {
-                c.damage = c.damage.zip(damage).map(|(a, b)| union(a, b));
-                c.settles = settles;
-            }
-            None => self.commits.push(Commit { surface: surface.clone(), damage, settles }),
+            Some(c) => c.damage = c.damage.zip(damage).map(|(a, b)| union(a, b)),
+            None => self.commits.push(Commit { surface: surface.clone(), damage }),
+        }
+    }
+
+    /// The buffer `surface` shows may still be written until `until`.
+    pub fn settle(&mut self, surface: &S, until: Instant) {
+        match self.settling.iter_mut().find(|(s, _)| s == surface) {
+            Some((_, at)) => *at = until.max(*at),
+            None => self.settling.push((surface.clone(), until)),
         }
     }
 
@@ -92,6 +92,7 @@ impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
     /// view: that buffer's own damage does not say what lay over it.
     pub fn leave(&mut self) -> bool {
         self.forget();
+        self.settling.clear();
         std::mem::take(&mut self.entered)
     }
 
@@ -111,29 +112,28 @@ impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
         // Cut to the canvas one by one: a surface far off it adds nothing.
         let mut add = |r: Rect| damage = union(damage, clip(r, canvas));
         for s in &self.shown {
-            if !layers.iter().any(|l| l.surface == s.drawn.surface) {
-                add(s.drawn.dst);
+            if !layers.iter().any(|l| l.surface == s.surface) {
+                add(s.dst);
             }
         }
-        let mut shown = Vec::with_capacity(layers.len());
-        for l in layers {
-            let before = self.shown.iter().find(|s| s.drawn.surface == l.surface);
+        for l in &layers {
+            let before = self.shown.iter().find(|s| s.surface == l.surface);
             let commit = self.commits.iter().find(|c| c.surface == l.surface);
             match (before, commit) {
                 (None, _) => add(l.dst),
-                (Some(b), _) if b.drawn.src != l.src || b.drawn.dst != l.dst => {
-                    add(b.drawn.dst);
+                (Some(b), _) if b.src != l.src || b.dst != l.dst => {
+                    add(b.dst);
                     add(l.dst);
                 }
-                (Some(b), _) if b.settles.is_some() => add(l.dst),
-                (Some(b), None) if b.drawn.buffer == l.buffer => {}
-                (Some(_), Some(Commit { damage: Some(d), settles: None, .. })) => add(compose::damage_on_canvas(*d, l.src, l.dst)),
+                _ if self.settling.iter().any(|(s, _)| *s == l.surface) => add(l.dst),
+                (Some(b), None) if b.buffer == l.buffer => {}
+                (Some(_), Some(Commit { damage: Some(d), .. })) => add(compose::damage_on_canvas(*d, l.src, l.dst)),
                 (Some(_), _) => add(l.dst),
             }
-            let settles = commit.map_or(before.and_then(|b| b.settles), |c| c.settles).filter(|&at| now < at);
-            shown.push(Shown { drawn: l, settles });
         }
-        self.shown = shown;
+        // This frame draws every one of them; one drawn before its time ended is drawn again.
+        self.settling.retain(|&(_, until)| now < until);
+        self.shown = layers;
         self.canvas = canvas;
         self.commits.clear();
         known.then_some(damage)
@@ -142,12 +142,12 @@ impl<S: PartialEq + Clone, B: PartialEq> TreeDamage<S, B> {
     /// Whether the surfaces in both frames lie in the same order, over the same bottom one.
     fn same_stack(&self, layers: &[Drawn<S, B>]) -> bool {
         let (Some(old), Some(new)) = (self.shown.first(), layers.first()) else { return false };
-        if old.drawn.surface != new.surface {
+        if old.surface != new.surface {
             return false;
         }
         let mut from = 0;
         for l in layers {
-            if let Some(at) = self.shown.iter().position(|s| s.drawn.surface == l.surface) {
+            if let Some(at) = self.shown.iter().position(|s| s.surface == l.surface) {
                 if at < from {
                     return false;
                 }
@@ -186,10 +186,10 @@ mod tests {
     fn a_caret_beside_an_open_menu_draws_the_caret_alone() {
         let now = Instant::now();
         let mut t = window_and_menu(now);
-        t.commit(&1, Some((5, 6, 2, 10)), None);
+        t.commit(&1, Some((5, 6, 2, 10)));
         assert_eq!(t.next(CANVAS, both(11, 20), now), Some((5, 6, 2, 10)));
         // A menu row lights up: its rectangle where the menu lies.
-        t.commit(&2, Some((0, 10, 40, 8)), None);
+        t.commit(&2, Some((0, 10, 40, 8)));
         assert_eq!(t.next(CANVAS, both(11, 21), now), Some((30, 30, 40, 8)));
         assert_eq!(t.next(CANVAS, both(11, 21), now), Some(NOTHING));
     }
@@ -219,8 +219,8 @@ mod tests {
         assert_eq!(window_and_menu(now).next(CANVAS, vec![layer(2, 20, (30, 20, 40, 50))], now), None);
         // A commit without damage, and a new buffer nobody told about: that surface, whole.
         let mut t = window_and_menu(now);
-        t.commit(&2, Some((0, 0, 1, 1)), None);
-        t.commit(&2, None, None);
+        t.commit(&2, Some((0, 0, 1, 1)));
+        t.commit(&2, None);
         assert_eq!(t.next(CANVAS, both(10, 21), now), Some((30, 20, 40, 50)));
         assert_eq!(t.next(CANVAS, both(10, 22), now), Some((30, 20, 40, 50)));
     }
@@ -230,7 +230,8 @@ mod tests {
         let start = Instant::now();
         let ms = |n: u64| start + Duration::from_millis(n);
         let mut t = window_and_menu(start);
-        t.commit(&2, Some((0, 0, 4, 4)), Some(ms(60)));
+        t.commit(&2, Some((0, 0, 4, 4)));
+        t.settle(&2, ms(60));
         // Drawn 8 ms after its commit: the client's GPU may not have finished it.
         assert_eq!(t.next(CANVAS, both(10, 21), ms(8)), Some((30, 20, 40, 50)));
         // The next frames, whatever they are for, draw it again until one comes after its window.
@@ -240,13 +241,48 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_frame_reads_such_a_buffer_too_early_as_well() {
+        let start = Instant::now();
+        let ms = |n: u64| start + Duration::from_millis(n);
+        let menu = Some((30, 20, 40, 50));
+        // The menu's first commit came before any frame of the tree.
+        let mut t = TreeDamage::default();
+        t.commit(&2, None);
+        t.settle(&2, ms(60));
+        assert_eq!(t.next(CANVAS, both(10, 20), ms(8)), None);
+        t.commit(&1, Some((5, 6, 2, 10)));
+        assert_eq!(t.next(CANVAS, both(11, 20), ms(30)), Some((5, 6, 65, 64)), "the caret and the menu");
+        // The window cannot say what changed, or a frame found no free buffer: whole again.
+        t.forget();
+        let lost = t.next(CANVAS, both(12, 20), ms(40));
+        assert_eq!(lost, None);
+        t.owe(lost);
+        assert_eq!(t.next(CANVAS, both(12, 20), ms(50)), None);
+        assert_eq!(t.next(CANVAS, both(12, 20), ms(70)), menu);
+        assert_eq!(t.next(CANVAS, both(12, 20), ms(80)), Some(NOTHING));
+    }
+
+    #[test]
+    fn a_later_commit_does_not_end_the_time_of_the_buffer_before_it() {
+        let start = Instant::now();
+        let ms = |n: u64| start + Duration::from_millis(n);
+        let mut t = window_and_menu(start);
+        t.commit(&2, Some((0, 0, 4, 4)));
+        t.settle(&2, ms(60));
+        // The same buffer, drawn into again.
+        t.commit(&2, Some((0, 0, 1, 1)));
+        assert_eq!(t.next(CANVAS, both(10, 20), ms(8)), Some((30, 20, 40, 50)));
+        assert_eq!(t.next(CANVAS, both(10, 20), ms(30)), Some((30, 20, 40, 50)));
+    }
+
+    #[test]
     fn a_frame_that_never_reached_the_screen_is_added_to_the_next() {
         let now = Instant::now();
         let mut t = window_and_menu(now);
-        t.commit(&1, Some((0, 0, 5, 5)), None);
+        t.commit(&1, Some((0, 0, 5, 5)));
         let lost = t.next(CANVAS, both(11, 20), now);
         t.owe(lost);
-        t.commit(&1, Some((8, 8, 2, 2)), None);
+        t.commit(&1, Some((8, 8, 2, 2)));
         assert_eq!(t.next(CANVAS, both(12, 20), now), Some((0, 0, 10, 10)));
         t.owe(None);
         assert_eq!(t.next(CANVAS, both(12, 20), now), None);
@@ -356,7 +392,7 @@ mod tests {
                             let (x, y) = (dice.between(0, s.size.0), dice.between(0, s.size.1));
                             let r = (x, y, dice.between(1, s.size.0 - x + 1), dice.between(1, s.size.1 - y + 1));
                             s.paint(r, &mut dice);
-                            tree.commit(&s.id, Some(r), None);
+                            tree.commit(&s.id, Some(r));
                         }
                     }
                 }
