@@ -26038,6 +26038,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this;
         }
 
+        @Override public boolean pickerStandsAlone() {
+            return mSetupWizard != null && mSetupWizard.isSuspended();
+        }
+
         @Nullable @Override public ViewGroup content() {
             return com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
         }
@@ -30784,6 +30788,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.chrome.TrmxBackPolicy#keyboardTakesBack}).
      */
     private boolean closeKeyboardForBack() {
+        // The wallpaper picker covers the keyboard: a press spent on it would seem to do nothing.
+        if (mAppearance.isWallpaperShown()) return false;
         boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
