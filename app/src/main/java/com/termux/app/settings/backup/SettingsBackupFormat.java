@@ -157,6 +157,8 @@ public final class SettingsBackupFormat {
         TERMUX_APP.KEY_IN_APP_KEYBOARD_FONT_PATH)));
 
     static final List<String> MAIN_EXCLUDED_PREFIXES = Collections.unmodifiableList(Arrays.asList(
+        // What an install on this phone is doing or did.
+        "launcher_install_running_", "gui_apps_setup_asked",
         "extra_key_glyph_recents",
         "app_launcher_use_case_snapshot",
         // Restore slots for values wallpaper mode set aside.

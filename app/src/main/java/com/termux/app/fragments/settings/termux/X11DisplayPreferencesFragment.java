@@ -77,7 +77,7 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
         Preference setup = findPreference("x11_gui_apps_setup");
         Context context = getContext();
         if (setup == null || context == null) return;
-        mSetupRow.refresh(setup, com.termux.app.x11.GuiAppsSetupGuide.rowSummary(context,
+        mSetupRow.refresh(setup, () -> com.termux.app.x11.GuiAppsSetupGuide.rowSummary(context,
             com.termux.app.x11.GuiAppsSetupGuide.preferences(context),
             com.termux.app.AppEdition.of(context.getPackageName())), display);
     }
