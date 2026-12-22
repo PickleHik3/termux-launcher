@@ -19,7 +19,6 @@
     <string name="first_launch_look_font_now">Текущий шрифт</string>
     <string name="first_launch_look_font_download">Это образец. Шрифт загрузится после настройки, %1$s.</string>
     <string name="first_launch_look_picture">Обои</string>
-    <string name="first_launch_look_picture_line">Выберите другую картинку</string>
     <string name="first_launch_look_foot">Сменить можно в любой момент в разделе «Оформление».</string>
 
     <string name="first_launch_review_name">Проверка</string>

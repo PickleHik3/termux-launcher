@@ -260,8 +260,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             unsetTermuxTerminalSessionClient(client);
         // Only rebuilt (a font size, a language): the next one binds in a moment, and a service that
         // stopped meanwhile for having no shell yet would close it.
-        if (mActivityReturns) {
-            mActivityReturns = false;
+        if (sActivityReturns) {
+            sActivityReturns = false;
             return false;
         }
         // An empty service kept running for the Home it showed has no reason to stay once the
@@ -270,12 +270,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return false;
     }
 
-    /** The activity that is unbinding is being rebuilt, not closed. */
-    private boolean mActivityReturns;
+    /**
+     * The activity that is unbinding is being rebuilt, not closed. Static, because a start that is
+     * rebuilt at once (the launcher's night mode differs from the phone's) goes before the service
+     * it asked for exists, and the service then meets that unbinding first.
+     */
+    private static boolean sActivityReturns;
 
     /** The activity goes for a configuration change: its unbinding leaves an empty service running. */
-    void expectActivityBack() {
-        mActivityReturns = true;
+    static void expectActivityBack() {
+        sActivityReturns = true;
     }
 
     /**
@@ -1040,7 +1044,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * implements the {@link TerminalSessionClient} interface.
      */
     public synchronized void setTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
-        mActivityReturns = false;
+        sActivityReturns = false;
         mActivityClientRoster.attach(termuxTerminalSessionActivityClient);
         applyActivityClient(termuxTerminalSessionActivityClient);
     }

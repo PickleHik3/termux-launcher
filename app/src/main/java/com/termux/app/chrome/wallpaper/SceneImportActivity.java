@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,15 +19,18 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
+import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.app.chrome.FramedPicture;
+import com.termux.app.chrome.LiveBlurPolicy;
 import com.termux.app.chrome.scene.ScenePackage;
 import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
+import com.termux.app.theme.TermuxThemeManager;
 import com.termux.shared.logger.Logger;
 
 import java.io.ByteArrayInputStream;
@@ -46,7 +50,7 @@ import java.util.concurrent.Executors;
  * {@link #EXTRA_SHA256} the bytes must match it. Every check runs before anything is saved, and
  * Add makes the scene the wallpaper as a tile's tap does.
  */
-public final class SceneImportActivity extends Activity {
+public final class SceneImportActivity extends AppCompatActivity {
 
     /** The sha256 the gallery's index gives the package; absent for a file from elsewhere. */
     public static final String EXTRA_SHA256 = "com.termux.app.extra.SCENE_SHA256";
@@ -100,6 +104,9 @@ public final class SceneImportActivity extends Activity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        // The launcher's own colours and night mode: the card wears them, and the still set on the
+        // phone's Home and Lock is drawn from this activity's theme (ShaderLook).
+        TermuxThemeManager.wearLauncherTheme(this);
         super.onCreate(savedInstanceState);
         final Uri uri = getIntent().getData();
         if (uri == null) {
@@ -150,6 +157,11 @@ public final class SceneImportActivity extends Activity {
     @NonNull
     static Read read(@NonNull Context app, @NonNull Uri uri, @Nullable String sha) {
         Read out = new Read();
+        // Where the wallpaper page offers no Shader, one would be saved that never plays.
+        if (!LiveBlurPolicy.offered(Build.VERSION.SDK_INT)) {
+            out.message = R.string.scene_import_needs_android_13;
+            return out;
+        }
         byte[] bytes;
         try (InputStream in = app.getContentResolver().openInputStream(uri)) {
             if (in == null) return out;
@@ -295,8 +307,13 @@ public final class SceneImportActivity extends Activity {
                     finish();
                 } else {
                     LiveWallpaperApplier.useMotion(this, WallpaperMotion.shader(id), isHome, alsoPhone, result -> {
-                        Toast.makeText(app, app.getString(R.string.scene_import_added, c.scene.name),
-                            Toast.LENGTH_SHORT).show();
+                        // Added either way; what the phone refused is said instead of "added".
+                        CharSequence said = result == LiveWallpaperApplier.Result.FAILED
+                            ? app.getString(R.string.wallpaper_picker_apply_failed)
+                            : result == LiveWallpaperApplier.Result.STILL_FAILED
+                                ? app.getString(R.string.live_still_failed)
+                                : app.getString(R.string.scene_import_added, c.scene.name);
+                        Toast.makeText(app, said, Toast.LENGTH_SHORT).show();
                         finish();
                     });
                 }
@@ -336,7 +353,7 @@ public final class SceneImportActivity extends Activity {
             ShaderStore.Meta m = c.scene.meta();
             ShaderStore.writeSource(app, id, c.source);
             ShaderStore.writeMeta(app, id, new ShaderStore.Meta(name, m.quality, m.rateHz, photo, null,
-                m.keepMoving, m.knobs));
+                m.keepMoving, m.knobs, m.about));
             return id;
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Saving the scene failed", e);

@@ -23,6 +23,10 @@ reaches it. Each distro gets a matching drop-in pointing at `127.0.0.1:4713` wit
 cookie, which also works in an isolated login. Read `SoundFiles` before proposing sound work.
 Termux's PulseAudio has no `module-x11-publish`; PipeWire is not used.
 
+Most desktops and browsers in Termux's repositories pull `pulseaudio` in (`xfce4` through
+`libcanberra`). The launcher starts its server when that install lands (`ServerArrival`), because
+the terminal it was typed in has no `PULSE_SERVER` and any client there would autospawn Termux's own.
+
 Termux's `module-aaudio-sink` deadlocks when the sink suspends after a pause (5 s idle), and the
 server stops answering until the launcher next restarts it. tlstore's `pulse-aaudio-sink` item
 holds the fixed module (`recipes/cross/build-pulse-aaudio-sink.sh` there); `SoundOverlay` uses it

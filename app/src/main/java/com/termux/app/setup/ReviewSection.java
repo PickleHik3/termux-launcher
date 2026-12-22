@@ -133,7 +133,7 @@ final class ReviewSection implements SetupSection {
         if (actions != null)
             FlowRows.choice(FlowRows.row(choices, R.string.flow_review_starts, 0),
                 context.getString(LayoutSection.nameOf(state.useAs())), () -> actions.change(LayoutSection.class));
-        CustomizeSection.addChoices(context, choices, state, facts);
+        CustomizeSection.addChoices(context, choices, state, facts, true);
         addUnderWay(context, page, outstanding);
         addInstalls(context, page, state, facts, jobs);
         addAccess(context, page, state, facts, jobs);
@@ -197,11 +197,12 @@ final class ReviewSection implements SetupSection {
         FlowRows.body(page, context.getString(R.string.first_launch_permissions_line), 10);
     }
 
-    /** The Look blurs the wallpaper and Android has kept it back: offered here once, and not again on Home. */
+    /** The Look blurs the phone's wallpaper and Android has kept it back: offered here once, and not again on Home. */
     private static boolean offersBlur(@NonNull SetupState state) {
         FlowPicks picks = state.picks();
         SetupState.Actions actions = state.actions();
-        if (picks.lookId == null || !LookSection.blursWallpaper(picks.lookId)) return false;
+        if (picks.lookId == null || !LookSection.blursWallpaper(picks.lookId)
+            || !FlowWallpaper.isPhones(picks)) return false;
         if (actions != null && actions.wallpaperRefused()) picks.wallpaperOffered = true;
         return picks.wallpaperOffered;
     }

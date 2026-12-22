@@ -2409,7 +2409,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.registerProvider(mEditWallpaper);
         // A wallpaper-colour recreate waits while edit mode is open or its wallpaper still
         // settles: it would end the visit and put its tried photo back.
-        TermuxThemeManager.setRecreateGate(this, () -> mEditMode.isOpen() || mEditWallpaperSettling);
+        // So does one on the first launch's pages that try one wallpaper after another.
+        TermuxThemeManager.setRecreateGate(this, () -> mEditMode.isOpen() || mEditWallpaperSettling
+            || (mSetupWizard != null && mSetupWizard.holdsColours()));
+        // Someone new sees the first launch on its starting wallpaper, in that picture's colours.
+        if (isFirstLaunch()) {
+            com.termux.app.chrome.wallpaper.SetupWallpaper.begin(this, true);
+            com.termux.app.chrome.wallpaper.SetupWallpaper.await(FIRST_WALLPAPER_WAIT_MS);
+        }
         // Depth effects and the widget behind the subject: after the wallpaper, so Done sets it after the photo.
         mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
             new DepthEffectsHost(), mEditWallpaper);
@@ -2810,6 +2817,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (contentView == null) return;
         boolean cardsWereShowing = mSetupCardsWereShowing;
         mSetupCardsWereShowing = false;
+        // A first launch under way is the rebuilt window's first frame, never the launcher behind it.
+        if (mPreferences != null) setupWizard().resumePage();
         contentView.post(() -> {
             if (isFinishing() || isDestroyed() || mPreferences == null) return;
             if (openSetupWizardIfDue()) return;
@@ -3506,6 +3515,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsOnResumeAfterOnCreate = false;
     }
 
+    /** The longest the very first window waits for its picture; past it the picture comes a moment later. */
+    private static final long FIRST_WALLPAPER_WAIT_MS = 600L;
+
     @Nullable private com.termux.app.setup.SetupWizardController mSetupWizard;
 
     private com.termux.app.setup.SetupWizardController setupWizard() {
@@ -3546,8 +3558,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             new String[] {android.Manifest.permission.POST_NOTIFICATIONS},
                             REQUEST_CODE_SETUP_NOTIFICATIONS);
                     }
-                    @Override public boolean wallpaperRefused() {
-                        return mWallpaperStillRefused;
+                    @NonNull @Override public com.termux.app.setup.SetupWizardController.WallpaperScreen wallpaper() {
+                        return new com.termux.app.setup.SetupWizardController.WallpaperScreen() {
+                            @Override public boolean refused() {
+                                return mWallpaperStillRefused && !shouldUseManagedWallpaperBlurSource();
+                            }
+                            @Override public void changed(boolean set) {
+                                if (set) {
+                                    applyHomeWallpaperInPlace(true);
+                                    return;
+                                }
+                                refreshWallpaperPicture();
+                                onEditWallpaperChanged();
+                                if (!shouldUseManagedWallpaperBlurSource()) learnWhetherWallpaperIsRefused();
+                            }
+                            @Override public void takeColours() {
+                                TermuxThemeManager.gateOpened(TermuxActivity.this);
+                            }
+                        };
                     }
                     @Override public boolean isAppearanceEditorOpen() {
                         return mAppearance.isOpen() || mAppearanceHandover.pending() != null;
@@ -8221,6 +8249,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWallpaperStillRefused = refused;
         View root = findViewById(R.id.activity_termux_root_view);
         if (root == null) return;
+        // The first launch offers the access where it matters.
+        if (refused && mSetupWizard != null) root.post(mSetupWizard::onWallpaperPermissionResult);
         root.post(this::updateTerminalGlassFrost);
         // The keyboard's glass is built in the chrome's accessory pass, not the frame-ready one.
         if (mChrome != null) root.post(() -> mChrome.requestSync(
@@ -10327,6 +10357,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.WallpaperSourceFacts refreshWallpaperSourceFacts() {
         File exact = getManagedWallpaperExactFile();
+        mWallpaperFactsFile = exact;
         boolean present = exact.isFile();
         int width = 0, height = 0;
         if (present && mManagedWallpaperSource.readSize(exact, mManagedWallpaperSize)) {
@@ -10336,7 +10367,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The home view record moves with the picture (ADR 0047); one that does not fit it is none.
         mWallCanvasRecord = width > 0 && height > 0
             ? com.termux.app.chrome.WallCanvasRecord.read(exact, width, height) : null;
-        if (width > 0 && height > 0) {
+        // The landscape picture of one of the app's own is shown whole: it has no framing to fit.
+        if (width > 0 && height > 0 && exact.equals(managedWallpaperCopy())) {
             mWallCanvasRecord = refitWallCanvasRecord(exact, width, height, mWallCanvasRecord);
         }
         com.termux.app.chrome.WallpaperSourceFacts facts = com.termux.app.chrome.WallpaperSourceFacts.of(
@@ -10807,6 +10839,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Bitmap decodeSystemWallpaperBackdrop(@NonNull WallpaperManager wallpaperManager,
                                                  @NonNull Rect targetRect, @NonNull Rect frameRect,
                                                  float zoom) {
+        Drawable wallpaper = readSystemWallpaper(wallpaperManager);
+        if (wallpaper == null) {
+            return null;
+        }
+        try {
+            return drawWallpaperBackdrop(wallpaper, targetRect, frameRect, zoom);
+        } finally {
+            forgetSystemWallpaper(wallpaperManager);
+        }
+    }
+
+    /** Worker thread. The system wallpaper, or null; whether Android refused it is kept. */
+    @Nullable
+    private Drawable readSystemWallpaper(@NonNull WallpaperManager wallpaperManager) {
         Drawable wallpaper;
         try {
             wallpaper = wallpaperManager.getDrawable();
@@ -10819,19 +10865,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWallpaperReadPermissionDenied = false;
             setWallpaperStillRefused(false);
         });
-        if (wallpaper == null) {
-            return null;
-        }
+        return wallpaper;
+    }
+
+    /**
+     * getDrawable() leaves the framework holding the decoded wallpaper in WallpaperManager's
+     * globals; once it is copied, or was only asked for, it goes.
+     */
+    private static void forgetSystemWallpaper(@NonNull WallpaperManager wallpaperManager) {
         try {
-            return drawWallpaperBackdrop(wallpaper, targetRect, frameRect, zoom);
-        } finally {
-            // getDrawable() leaves the framework holding the decoded wallpaper in
-            // WallpaperManager's globals; it is copied into our frame now, so let it go.
-            try {
-                wallpaperManager.forgetLoadedWallpaper();
-            } catch (Exception ignored) {
-            }
+            wallpaperManager.forgetLoadedWallpaper();
+        } catch (Exception ignored) {
         }
+    }
+
+    /**
+     * Asks Android for the phone's wallpaper once, for the answer alone: behind the first launch's
+     * pages no glass may ask for it, and its offer to allow the access belongs on them.
+     */
+    private void learnWhetherWallpaperIsRefused() {
+        final WallpaperManager wallpaperManager = WallpaperManager.getInstance(this);
+        new Thread(() -> {
+            readSystemWallpaper(wallpaperManager);
+            forgetSystemWallpaper(wallpaperManager);
+        }, "wallpaper-access").start();
     }
 
     /** Any thread: pure drawing from geometry the caller read on the main thread. */
@@ -13205,8 +13262,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSuggestionBarView != null) {
             mSuggestionBarView.releaseResources();
         }
+        if (isChangingConfigurations()) TermuxService.expectActivityBack();
         if (mTermuxService != null) {
-            if (isChangingConfigurations()) mTermuxService.expectActivityBack();
             // Do not leave service and session clients with references to activity.
             mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
@@ -13347,6 +13404,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         restoreInAppKeyboardTypingClaim();
         if (mSheets.commandPaletteIfBuilt() != null)
             mSheets.commandPaletteIfBuilt().refreshAppearance();
+        // One of the app's own wallpapers has a picture for each way the screen stands.
+        if (mWallpaperFactsFile != null && !mWallpaperFactsFile.equals(getManagedWallpaperExactFile()))
+            refreshWallpaperSourceFacts();
         mChrome.onConfigurationChanged();
         // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
         mSurfaceEditor.onPlaceOrientationChanged();
@@ -18499,6 +18559,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
+                // A fixed scheme's text stands on the windows' own Opacity and Tint.
+                if (isFixedTerminalScheme() && mTermuxTerminalSessionActivityClient != null)
+                    mTermuxTerminalSessionActivityClient.onTerminalTextGroundMoving();
                 askForRefusedWallpaper();
                 // A new Tint colour rebuilds the keys' palette too, as any other tint change does;
                 // only then, as an Opacity drag tick leaves the palette as it is.
@@ -22685,8 +22748,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** The file the managed wallpaper is drawn from: the copy, or its landscape picture on a screen on its side. */
     @NonNull
     private File getManagedWallpaperExactFile() {
+        return mTrmxWallpaperForScreen.file(this, managedWallpaperCopy(),
+            getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+    }
+
+    private final com.termux.app.chrome.wallpaper.TrmxWallpapers.ForScreen mTrmxWallpaperForScreen =
+        new com.termux.app.chrome.wallpaper.TrmxWallpapers.ForScreen();
+    /** The file {@link #mWallpaperSourceFacts} describes. */
+    @Nullable private File mWallpaperFactsFile;
+
+    @NonNull
+    private File managedWallpaperCopy() {
         // One statement of the path, shared with the settings page's own check. Resolved once:
         // the reader makes the directory on every call, and the writers make it themselves.
         File exact = mManagedWallpaperExactFile;
@@ -26722,7 +26797,43 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null || mChrome == null || !shouldUseWallpaperPassthroughMode()) {
             return Color.TRANSPARENT;
         }
-        return mChrome.ink().terminalPaneSurface(paneSurfaceStyle().paneGlassTintColor());
+        return isFixedTerminalScheme() ? fixedSchemeGround().surface
+            : mChrome.ink().terminalPaneSurface(paneSurfaceStyle().paneGlassTintColor());
+    }
+
+    /** Whether the terminal wears a colour scheme of its own instead of the wallpaper's colours. */
+    private boolean isFixedTerminalScheme() {
+        return mPreferences != null && !mPreferences.isTerminalDynamicColorsEnabled();
+    }
+
+    /** Whether the panes' text is held pale: the dark theme's, or a fixed scheme's where that reads. */
+    private boolean paneInkHeldPale() {
+        if (isFixedTerminalScheme()) return fixedSchemeGround().heldPale;
+        return com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(
+            (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    /** What a pane in a fixed scheme shows behind its text. Not the pane band's answer, whose tint is the theme's. */
+    @NonNull
+    private com.termux.app.tiling.desktop.FixedSchemeGround fixedSchemeGround() {
+        int background = com.termux.terminal.TerminalColors.COLOR_SCHEME
+            .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND];
+        int wallpaper = Color.TRANSPARENT;
+        View root = findViewById(R.id.activity_termux_root_view);
+        if (mPaneLook != null && mChrome != null && shouldUseWallpaperPassthroughMode()
+                && root != null && root.getWidth() > 0 && root.getHeight() > 0) {
+            int[] at = new int[2];
+            root.getLocationOnScreen(at);
+            wallpaper = mChrome.ink().wallpaperBehindWindows(
+                new Rect(at[0], at[1], at[0] + root.getWidth(), at[1] + root.getHeight()));
+        }
+        return com.termux.app.tiling.desktop.FixedSchemeGround.of(paneGroundTint().shell(background),
+            com.termux.app.tiling.desktop.PaneGroundTint.paletteForeground(), wallpaper,
+            mPaneLook == null ? 255
+                : com.termux.app.tiling.desktop.PaneLook.glassAlpha(mPaneLook.glassOpacity()),
+            trmxLooks().floorShare());
     }
 
     /** Whether wallpaper passthrough is currently on. */
@@ -27035,7 +27146,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : mTermuxTerminalSessionActivityClient.getCurrentStoredSession();
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell,
+            if (canBecomeTile(shell)) adoptShellIntoTile(shell,
                 com.termux.app.terminal.ServiceShellAdoption.opensFocused(shell, current));
         }
     }
@@ -35831,7 +35942,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
             // shell is no window of this kind.
             if (!canBecomeTile(session)) return false;
-            if (mTilingDesktop == null || !mTilingDesktop.adoptShell(session, true)) return false;
+            if (!adoptShellIntoTile(session, true)) return false;
             if (getTermuxTerminalSessionClient() != null) {
                 getTermuxTerminalSessionClient().checkForFontAndColors();
                 getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
@@ -36035,17 +36146,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean seedTrmxPaneSize(@NonNull TerminalSession shell) {
         if (shell.getEmulator() != null) return true;
-        if (mTilingDesktop != null) {
-            for (com.termux.app.tiling.TilingPane pane : mTilingDesktop.panes()) {
-                TerminalSession reference = mTilingDesktop.paneShell(pane.id());
-                TerminalEmulator emulator = reference == null || reference == shell ? null : reference.getEmulator();
-                if (emulator == null) continue;
-                shell.updateSize(emulator.mColumns, emulator.mRows, emulator.getCellWidthPixels(),
-                    emulator.getCellHeightPixels());
-                return true;
-            }
-        }
-        return seedWindowSize(shell);
+        return mTilingDesktop != null && mTilingDesktop.borrowSize(shell) || seedWindowSize(shell);
+    }
+
+    /** Takes a shell nobody drew yet into a tile. False when the desktop did not take it. */
+    private boolean adoptShellIntoTile(@NonNull TerminalSession shell, boolean focus) {
+        return mTilingDesktop != null && mTilingDesktop.adoptShell(shell, focus);
     }
 
     private boolean seedWindowSize(@NonNull TerminalSession shell) {
@@ -36288,10 +36394,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return trmxLooks().floorShare();
             }
 
-            @Override public boolean night() {
-                return (getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            @Override public boolean holdsPaleInk() {
+                return paneInkHeldPale();
             }
         }, this::applyPaneLook);
 
@@ -39291,11 +39395,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             view.setContrastBackdrop(terminalTextSurface());
             view.setContrastFloor(com.termux.app.terminal.TermuxTerminalSessionActivityClient
                 .terminalContrastFloor(getPreferences()));
-            // The dark theme's panes wear pale ink: the floor never darkens it (round 6).
-            view.setContrastHeldPale(com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(
-                (getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                    == android.content.res.Configuration.UI_MODE_NIGHT_YES));
+            // Panes held to pale ink: the floor never darkens it (round 6).
+            view.setContrastHeldPale(paneInkHeldPale());
             // A pane created while the key inspector is open must report through it too.
             com.termux.app.terminal.TerminalKeyInspector.attachTo(view);
             view.setUseTransparentFrameClear(false);
@@ -39947,8 +40048,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void adoptShellQuietly(TerminalSession session) {
-            if (mTilingDesktop == null || !canBecomeTile(session)) return;
-            mTilingDesktop.adoptShell(session, false);
+            if (canBecomeTile(session)) adoptShellIntoTile(session, false);
         }
 
         @Override public void captureTerminalDeparture() {
@@ -40079,7 +40179,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPreferences == null || !shouldUseWallpaperPassthroughMode()) {
                 return Color.TRANSPARENT;
             }
-            return mChrome.ink().terminalPaneGround(paneSurfaceStyle().paneGlassTintColor());
+            return isFixedTerminalScheme() ? fixedSchemeGround().surface
+                : mChrome.ink().terminalPaneGround(paneSurfaceStyle().paneGlassTintColor());
         }
 
         @Override @Nullable public com.termux.app.chrome.ChromeInk.Polarity terminalBandPolarity() {
@@ -40091,8 +40192,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.terminalTextSurface();
         }
 
+        @Override public boolean terminalInkHeldPale() {
+            return paneInkHeldPale();
+        }
+
         @Override public void setTerminalTextGroundListener(@Nullable Runnable listener) {
             mChrome.ink().setOnTerminalPaneGroundChanged(listener);
+            // A fixed scheme's ground is read off the wallpaper, not off the pane band: asked again
+            // for a new picture, and once the window has a size to read it at (a wallpaper ready
+            // before the first layout is announced by nothing else).
+            Runnable fixed = listener == null ? null : () -> {
+                if (isFixedTerminalScheme()) listener.run();
+            };
+            mChrome.ink().setOnWallpaperMoved(fixed);
+            View root = findViewById(R.id.activity_termux_root_view);
+            if (root == null || fixed == null) return;
+            root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot) fixed.run();
+            });
         }
 
         @Override public void seedTerminalTextGround(int ground) {

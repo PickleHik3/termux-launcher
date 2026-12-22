@@ -24,6 +24,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.termux.R;
 import com.termux.app.HomeAppChooser;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.chrome.wallpaper.SetupWallpaper;
 import com.termux.app.fragments.settings.termux.EssentialNotificationRulesFragment;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.privileged.PrivilegedBackendManager;
@@ -56,6 +57,18 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         void explain();
     }
 
+    /** The launcher's screen under the pages, as far as its wallpaper goes. */
+    public interface WallpaperScreen {
+        /** Whether Android keeps the wallpaper's picture from the launcher, so glass cannot blur it. */
+        boolean refused();
+
+        /** The picture on the screen is another one: tried by the flow, or {@code set} for good at its end. */
+        void changed(boolean set);
+
+        /** The pages that try wallpapers are left ({@link #holdsColours}): their colours may come now. */
+        void takeColours();
+    }
+
     /** What the wizard needs from the activity. */
     public interface Host {
         @NonNull Context context();
@@ -75,8 +88,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
          */
         void openWallpaperPicker();
 
-        /** Whether Android keeps the wallpaper's picture from the launcher, so glass cannot blur it. */
-        boolean wallpaperRefused();
+        @NonNull WallpaperScreen wallpaper();
 
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
@@ -193,6 +205,12 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         return mOpen;
     }
 
+    /** As {@link #resumeRun}, at once, for a run whose own pages are up and not the wallpaper picker. */
+    public void resumePage() {
+        if (!FlowResume.isPicking())
+            resumeRun();
+    }
+
     /** Opens the Getting around card by itself (Settings); its button closes it. */
     public void openGettingAround() {
         if (mOpen)
@@ -238,6 +256,9 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 if (isActive())
                     suspendForPicker();
             }
+            @Override public void wearWallpaper() {
+                SetupWizardController.this.wearWallpaper();
+            }
             @Override public void change(@NonNull Class<? extends SetupSection> page) {
                 openOver(pageOf(page));
             }
@@ -262,7 +283,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 mHost.terminalSetup().explain();
             }
             @Override public boolean wallpaperRefused() {
-                return mHost.wallpaperRefused();
+                return mHost.wallpaper().refused();
             }
         });
         root.addOnLayoutChangeListener(mRootResized);
@@ -288,6 +309,9 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mLayer.setClickable(true);
         mLayer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mFlow = new SetupFlowView(mHost.context(), this);
+        // A rebuilt window learns of the system's bars after its first frame: until then, as it was.
+        if (resumed)
+            mFlow.setInsets(FlowResume.covered());
         mLayer.addView(mFlow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         com.termux.app.window.WindowLayers.hostIn(content, com.termux.app.window.WindowLayer.EDITOR)
@@ -298,11 +322,18 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             return insets;
         });
         hideLauncher(content);
+        if (!guideOnly) {
+            SetupWallpaper.begin(mHost.context(), mState.newHome());
+            startWallpaper(mState);
+        }
         show(false);
         // The activity was rebuilt under the picker, which comes back by itself: the flow waits again.
         if (resumed && FlowResume.isPicking()) {
             if (mHost.isAppearanceEditorOpen()) stepAside();
-            else FlowResume.picking(false);
+            else {
+                FlowResume.picking(false);
+                settlePickerTrip();
+            }
         }
     }
 
@@ -382,17 +413,21 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             return;
         if (mCards != null)
             layoutCards();
-        else if (mFlow != null)
-            mFlow.setInsets(covered());
+        else if (mFlow != null) {
+            Insets covered = covered();
+            if (covered == null) return;
+            FlowResume.covered(covered);
+            mFlow.setInsets(covered);
+        }
     }
 
-    /** What the system covers of the window at each edge: its bars, a cutout, its keyboard. */
-    @NonNull
+    /** What the system covers of the window at each edge: its bars, a cutout, its keyboard; null before the window has a size. */
+    @Nullable
     private Insets covered() {
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         WindowInsetsCompat insets = content == null ? null : ViewCompat.getRootWindowInsets(content);
-        if (insets == null)
-            return Insets.NONE;
+        if (insets == null || content.getHeight() == 0)
+            return null;
         Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
             | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
         int[] at = new int[2];
@@ -432,6 +467,9 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     private void stepAside() {
         mSuspended = true;
+        // A window rebuilt under the picker steps aside again: the trip began with the first.
+        if (mState != null && mState.picks().wallpaperMark == null)
+            mState.picks().wallpaperMark = SetupWallpaper.mark(mHost.context());
         FlowResume.picking(true);
         FrameLayout layer = mLayer;
         if (layer != null)
@@ -453,7 +491,64 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         if (content != null)
             hideLauncher(content);
+        settlePickerTrip();
         show(true);
+    }
+
+    // ------------------------------------------------------------------------------- wallpaper
+
+    /** The picker is gone: a wallpaper set in it is the newer pick; with none set the draft's is worn again. */
+    private void settlePickerTrip() {
+        SetupState state = mState;
+        String mark = state == null ? null : state.picks().wallpaperMark;
+        if (mark == null) return;
+        state.picks().wallpaperMark = null;
+        if (mark.equals(SetupWallpaper.mark(mHost.context()))) {
+            wearWallpaper();
+            return;
+        }
+        state.picks().wallpaper = null;
+        SetupWallpaper.reread(mHost.context(), () -> {
+            if (!isActive() || mState != state) return;
+            wearWallpaper();
+            show(true);
+        });
+    }
+
+    /** Picks what a run starts on, once what Home wears is known, and puts the draft's on the screen. */
+    private void startWallpaper(@NonNull SetupState state) {
+        boolean waits = SetupWallpaper.now() == null;
+        SetupWallpaper.whenKnown(() -> {
+            SetupWallpaper.Now now = SetupWallpaper.now();
+            if (mState != state || now == null) return;
+            FlowPicks picks = state.picks();
+            if (!picks.wallpaperSeeded) {
+                picks.wallpaperSeeded = true;
+                if (state.newHome()) picks.wallpaper = SetupWallpaper.startingPick(now);
+            }
+            // Under the picker the screen is the picker's.
+            if (!FlowResume.isPicking()) wearWallpaper();
+            // A page drawn before the answer shows no picture as picked.
+            if (waits && isActive() && mFlow != null) show(true);
+        });
+    }
+
+    private void wearWallpaper() {
+        SetupState state = mState;
+        if (state != null)
+            SetupWallpaper.wear(mHost.context(), state.picks().wallpaper, () -> {
+                mHost.wallpaper().changed(false);
+                resumeShown();
+            });
+    }
+
+    /**
+     * Whether the window waits with a wallpaper's colours: taking them builds it anew, which on the
+     * pages where one picture after another is tried would blank the page at each.
+     */
+    public boolean holdsColours() {
+        return isActive() && !mGuideOnly && mCards == null && mFlow != null && !mSections.isEmpty()
+            && (current() instanceof CustomizeSection || current() instanceof LookSection);
     }
 
     /**
@@ -499,11 +594,13 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         page.secondary = section.secondary(context, state);
         page.primary = primary(section, state);
         page.primaryEnabled = section.primaryEnabled(state);
-        flow.setInsets(covered());
+        Insets covered = covered();
+        if (covered != null) flow.setInsets(covered);
         flow.setTerminal(mGuideOnly ? TerminalState.READY : state.terminal());
         flow.bind(page, again);
         mShown = section;
         section.onShown();
+        if (!mGuideOnly && !holdsColours()) mHost.wallpaper().takeColours();
     }
 
     @NonNull
@@ -586,16 +683,30 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     /** One of the launcher's layers, with what showing it again takes. */
     private static final class HiddenLayer {
-        @NonNull final ViewGroup view;
+        @NonNull final View view;
         final float alpha;
         final int important;
         final int focus;
 
-        HiddenLayer(@NonNull ViewGroup view) {
+        HiddenLayer(@NonNull View view) {
             this.view = view;
             alpha = view.getAlpha();
             important = view.getImportantForAccessibility();
-            focus = view.getDescendantFocusability();
+            focus = view instanceof ViewGroup ? ((ViewGroup) view).getDescendantFocusability() : 0;
+        }
+
+        void hide() {
+            view.setAlpha(0f);
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            if (view instanceof ViewGroup)
+                ((ViewGroup) view).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        }
+
+        void show() {
+            view.setAlpha(alpha);
+            view.setImportantForAccessibility(important);
+            if (view instanceof ViewGroup)
+                ((ViewGroup) view).setDescendantFocusability(focus);
         }
     }
 
@@ -615,27 +726,29 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             if (host == content)
                 continue;
             mHidden.add(new HiddenLayer(host));
-            host.setAlpha(0f);
-            host.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            host.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         }
+        // The sheets under the bars, the Dock and a keyboard that was up stand behind the pages'
+        // layer, on the wallpaper itself.
+        for (int id : new int[] {R.id.ground_frost, R.id.ground_strip, R.id.docked_frame_glass,
+                R.id.terminal_status_bar_background, R.id.deck_status_band}) {
+            View sheet = mHost.findView(id);
+            if (sheet != null)
+                mHidden.add(new HiddenLayer(sheet));
+        }
+        for (HiddenLayer layer : mHidden) layer.hide();
         if (mFlow != null)
             mFlow.requestFocus();
         // The flow's ground is the theme's surface, so its icons have to read on that.
         WindowInsetsControllerCompat bars = bars();
         if (bars != null) {
-            mIconsWereDark = bars.isAppearanceLightStatusBars();
+            mIconsWereDark = FlowResume.launcherIcons(bars.isAppearanceLightStatusBars());
             bars.setAppearanceLightStatusBars(androidx.core.graphics.ColorUtils.calculateLuminance(
                 SetupUi.surface(content)) > 0.5);
         }
     }
 
     private void showLauncher() {
-        for (HiddenLayer layer : mHidden) {
-            layer.view.setAlpha(layer.alpha);
-            layer.view.setImportantForAccessibility(layer.important);
-            layer.view.setDescendantFocusability(layer.focus);
-        }
+        for (HiddenLayer layer : mHidden) layer.show();
         mHidden.clear();
         View before = mFocusBefore;
         mFocusBefore = null;
@@ -781,15 +894,17 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         FirstLaunchJobs.start(context, picks, state.terminal());
         FlowResume.clear();
         markDone(true);
+        boolean phones = FlowWallpaper.isPhones(picks);
         String look = picks.lookId;
         int textPx = LookSection.textPx(context, picks);
         // Appearance and Review offer the access a glass Look blurs the wallpaper with: leaving it is an
         // answer, and Settings has it from here. Solid needs none, so it leaves the question open.
         TermuxAppSharedPreferences prefs = mHost.preferences();
-        if (look != null && LookSection.blursWallpaper(look) && picks.wallpaperOffered
+        if (look != null && LookSection.blursWallpaper(look) && picks.wallpaperOffered && phones
             && prefs != null)
             prefs.setWallpaperReadPermissionPrompted(true);
         close(true);
+        SetupWallpaper.finish(context, picks.wallpaper, () -> mHost.wallpaper().changed(true));
         mHost.applyLook(look, textPx);
         mHost.land(home);
     }
@@ -900,7 +1015,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             });
             return;
         }
-        sheet.setNavInset(covered().bottom);
+        Insets covered = covered();
+        sheet.setNavInset(covered == null ? 0 : covered.bottom);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) sheet.getLayoutParams();
         int height = Math.round(content.getHeight() * CARDS_FRACTION);
         if (params.height != height) {

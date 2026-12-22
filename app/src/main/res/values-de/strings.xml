@@ -1780,7 +1780,6 @@
     <string name="tai_bench_pref_summary">Welche Modelle auf diesem Handy gut laufen</string>
     <string name="tai_bench_pref_summary_run">Bester Wert %1$s Tok/s · letzter Test %2$s</string>
     <string name="tai_bench_choose_title">Modelle wählen</string>
-    <string name="tai_bench_run_title">Test läuft</string>
     <string name="tai_bench_result_title">Ergebnis</string>
     <string name="tai_bench_loading">Wird gelesen…</string>
     <string name="tai_bench_tps">%1$s Tok/s</string>
@@ -1822,6 +1821,7 @@
     <string name="tai_bench_mark_not_installed">nicht installiert</string>
     <string name="tai_bench_new_best">Neuer Bestwert</string>
     <string name="tai_bench_banner_running">Test läuft · %1$d von %2$d Modellen</string>
+    <string name="tai_bench_banner_paused">Test pausiert · %1$d von %2$d Modellen</string>
     <string name="tai_bench_banner_open">Öffnen</string>
     <string name="tai_bench_device_title">Dieses Handy</string>
     <string name="tai_bench_device_reading">Handy wird ausgelesen…</string>

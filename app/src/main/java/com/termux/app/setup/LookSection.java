@@ -37,13 +37,12 @@ final class LookSection implements SetupSection {
 
     @Nullable private FlowPreview mPreview;
     @Nullable private TextView mFontNote;
-    /** The offer to read the wallpaper, under a Look that blurs it; null when it can be read. */
+    /** The offer to read the phone's wallpaper, shown while a Look that blurs is over it and Android refuses. */
     @Nullable private FlowRows.Row mWallpaper;
     @Nullable private View mWallpaperSection;
     /** The Look the page shows as picked: the draft's, or the one worn. */
     @Nullable private String mShown;
-    /** The offer was made in this flow: once allowed it stays, with its tick. */
-    private boolean mWallpaperOffered;
+    @Nullable private SetupState mState;
     /** Android's box was shown once; a second tap goes to the app's page, as it may not return. */
     private boolean mWallpaperAsked;
 
@@ -162,11 +161,8 @@ final class LookSection implements SetupSection {
         replaces.setVisibility(!state.newHome() && picks.lookId != null ? View.VISIBLE : View.GONE);
         page.addView(replaces, SetupUi.matchWrap(SetupUi.dp(context, 10)));
         addText(context, page, state);
-        addWallpaperOffer(context, page, actions);
-        if (mWallpaper != null) picks.wallpaperOffered = true;
-        if (actions != null)
-            FlowRows.row(FlowRows.section(page, 0), R.string.first_launch_look_picture,
-                R.string.first_launch_look_picture_line).onTap(actions::pickWallpaper);
+        FlowWallpaper.add(context, page, state, SetupUi.dp(context, 14), this::syncWallpaperOffer);
+        addWallpaperOffer(context, page, state);
         FlowRows.body(page, context.getString(R.string.first_launch_look_foot), 14);
         return page;
     }
@@ -309,12 +305,12 @@ final class LookSection implements SetupSection {
     }
 
     private void addWallpaperOffer(@NonNull Context context, @NonNull LinearLayout page,
-                                   @Nullable SetupState.Actions actions) {
+                                   @NonNull SetupState state) {
+        mState = state;
         mWallpaper = null;
         mWallpaperSection = null;
+        SetupState.Actions actions = state.actions();
         if (actions == null) return;
-        mWallpaperOffered |= actions.wallpaperRefused();
-        if (!mWallpaperOffered) return;
         LinearLayout section = FlowRows.section(page, 0);
         mWallpaperSection = section;
         mWallpaper = FlowRows.row(section, R.string.first_launch_look_wallpaper,
@@ -334,14 +330,22 @@ final class LookSection implements SetupSection {
     private void syncWallpaperOffer() {
         FlowRows.Row row = mWallpaper;
         View section = mWallpaperSection;
-        if (row == null || section == null) return;
+        SetupState state = mState;
+        if (row == null || section == null || state == null || state.actions() == null) return;
+        FlowPicks picks = state.picks();
         row.setTicked(PermissionActions.wallpaperGranted(row.root.getContext()));
-        section.setVisibility(mShown != null && blursWallpaper(mShown) ? View.VISIBLE : View.GONE);
+        // Once offered in this flow it stays, with its tick when allowed.
+        boolean offers = mShown != null && blursWallpaper(mShown) && FlowWallpaper.isPhones(picks)
+            && (picks.wallpaperOffered || state.actions().wallpaperRefused());
+        if (offers) picks.wallpaperOffered = true;
+        section.setVisibility(offers ? View.VISIBLE : View.GONE);
     }
 
     @Override
     public void onResumed() {
         syncWallpaperOffer();
+        // What the glass can show turns on the wallpaper there is now.
+        if (mPreview != null) mPreview.refresh();
     }
 
     /** The Looks the step offers: every shipped one, in filmstrip order. Custom is not a pick. */

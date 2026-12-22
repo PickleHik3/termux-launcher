@@ -756,7 +756,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
                 TaiBenchChooseFragment::start);
         TaiBenchSession.get().prepare(ready);
         if (getActivity() instanceof SettingsActivity) {
-            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
+            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_title, null);
         }
     }
 
@@ -783,6 +783,12 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
     /** A bench run's Start: the board's top speed, read off the main thread, is what a "New best" beats. */
     private static void start(@NonNull Context context, @NonNull TaiBenchSession.Plan plan) {
         Context app = context.getApplicationContext();
+        // Begun at the tap, so leaving the screen at once pauses it as at any other time; the
+        // board's figure is wanted only when the first entry finishes.
+        if (!TaiBenchSession.get().start(app, plan, 0.0)) {
+            AppNotice.show(app, R.string.tai_bench_already_running, true);
+            return;
+        }
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Thread thread = new Thread(() -> {
             double best = 0.0;
@@ -791,9 +797,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             } catch (JSONException | RuntimeException ignored) {
             }
             double finalBest = best;
-            main.post(() -> {
-                if (!TaiBenchSession.get().start(app, plan, finalBest)) AppNotice.show(app, R.string.tai_bench_already_running, true);
-            });
+            main.post(() -> TaiBenchSession.get().state().bestTpsBeforeRun = finalBest);
         }, "tai-bench-best");
         thread.setDaemon(true);
         thread.start();

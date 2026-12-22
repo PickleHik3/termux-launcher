@@ -22,7 +22,6 @@
     <string name="first_launch_look_font_now">The font you have now</string>
     <string name="first_launch_look_font_download">A sample. The font downloads after setup, %1$s.</string>
     <string name="first_launch_look_picture">Wallpaper</string>
-    <string name="first_launch_look_picture_line">Choose another picture</string>
     <string name="first_launch_look_foot">You can change it any time in Appearance.</string>
 
     <string name="first_launch_review_name">Review</string>

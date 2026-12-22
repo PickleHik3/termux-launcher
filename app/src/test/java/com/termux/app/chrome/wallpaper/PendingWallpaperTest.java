@@ -557,4 +557,24 @@ public class PendingWallpaperTest {
     @Test public void theCandidateBoundIsTheJournalBound() {
         assertEquals(com.termux.app.journal.EditJournal.MAX_ENTRIES, PendingWallpaper.MAX_CANDIDATES);
     }
+
+    @Test public void thePhonesWallpaperIsTriedUndoneAndCommittedWithoutAPicture() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        port.requireFiles = true;
+        PendingWallpaper p = new PendingWallpaper(port);
+        assertNull(p.show(PendingWallpaper.PHONE, null));
+        assertEquals("phone's", port.onScreen);
+        assertNull(p.show(pic("a"), pic("a")));
+        assertTrue(p.undo());
+        assertEquals("phone's", port.onScreen);
+        assertTrue(p.discard());
+        assertEquals("committed", port.onScreen);
+
+        assertNull(p.show(PendingWallpaper.PHONE, null));
+        assertNull(p.commitAppOnly());
+        assertEquals("phone's", port.onScreen);
+        assertNull("no photo of the launcher's is left to edit", port.original);
+        assertEquals("Android's wallpaper is not written", 0, port.phoneSets);
+        assertNull(port.record);
+    }
 }

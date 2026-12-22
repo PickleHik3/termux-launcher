@@ -86,6 +86,7 @@
     <string name="scene_import_unknown_entry">This file holds more than a shader wallpaper, so it was not opened.</string>
     <string name="scene_import_too_large">This shader wallpaper is too large to open.</string>
     <string name="scene_import_needs_newer">This shader wallpaper needs a newer version of the launcher.</string>
+    <string name="scene_import_needs_android_13">Shader wallpapers need Android 13 or newer.</string>
     <string name="scene_import_mismatch">The download did not match the gallery\'s copy, so it was not opened.</string>
     <string name="scene_import_unreadable">This shader wallpaper could not be read.</string>
     <string name="scene_import_does_not_build">This shader wallpaper does not run on this phone.</string>

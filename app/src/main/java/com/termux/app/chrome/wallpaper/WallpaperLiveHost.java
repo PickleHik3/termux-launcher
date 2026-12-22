@@ -1300,8 +1300,7 @@ public final class WallpaperLiveHost {
         mEditor.showSendNote(R.string.photo_shader_sent);
         // Only a shader never saved: a saved one's settings change on Apply alone.
         if (!draft.isNew || mEditorSaved) return;
-        final ShaderStore.Meta meta = new ShaderStore.Meta(draft.name, draft.quality, draft.rateHz, draft.texture,
-            draft.depth, draft.keepMoving, draft.knobs);
+        final ShaderStore.Meta meta = draft.meta();
         IO.execute(() -> {
             try {
                 ShaderStore.writeMeta(app, draft.id, meta);
@@ -1405,7 +1404,7 @@ public final class WallpaperLiveHost {
             return;
         }
         applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality, meta.rateHz, meta.texture,
-            meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving, meta.knobs), id);
+            meta.texture, meta.depth, meta.depth, false, false, meta.keepMoving, meta.knobs, meta.about), id);
     }
 
     /**
@@ -1422,7 +1421,7 @@ public final class WallpaperLiveHost {
         final String source = example.source;
         if (!example.overPhoto()) {
             applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality,
-                meta.rateHz, null, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+                meta.rateHz, null, null, null, null, true, true, meta.keepMoving, meta.knobs, meta.about), slug);
             return;
         }
         final Context app = mContext.getApplicationContext();
@@ -1454,7 +1453,7 @@ public final class WallpaperLiveHost {
                     return;
                 }
                 applyShader(new ShaderEditorPage.Draft(id, meta.name, source, meta.quality,
-                    meta.rateHz, photo, null, null, null, true, true, meta.keepMoving, meta.knobs), slug);
+                    meta.rateHz, photo, null, null, null, true, true, meta.keepMoving, meta.knobs, meta.about), slug);
             });
         });
     }
@@ -1515,8 +1514,7 @@ public final class WallpaperLiveHost {
     private static boolean saveShader(@NonNull Context app, @NonNull ShaderEditorPage.Draft d) {
         try {
             ShaderStore.writeSource(app, d.id, d.source);
-            ShaderStore.writeMeta(app, d.id, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
-                d.depth, d.keepMoving, d.knobs));
+            ShaderStore.writeMeta(app, d.id, d.meta());
             if (d.savedTexture != null && !d.savedTexture.equals(d.texture)) {
                 ShaderStore.removeTexture(app, d.id, d.savedTexture);
             }
@@ -1766,8 +1764,7 @@ public final class WallpaperLiveHost {
         final ShaderLook look = ShaderLook.resolve(mContext);
         setBusy(true);
         IO.execute(() -> {
-            File file = SceneExport.write(app, new ShaderStore.Meta(d.name, d.quality, d.rateHz, d.texture,
-                d.depth, d.keepMoving, d.knobs), d.source, look);
+            File file = SceneExport.write(app, d.meta(), d.source, look);
             Uri uri = null;
             if (file != null) {
                 try {

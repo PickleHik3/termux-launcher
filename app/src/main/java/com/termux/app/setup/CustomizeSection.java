@@ -28,21 +28,38 @@ final class CustomizeSection implements SetupSection {
         return true;
     }
 
+    @Nullable private FlowPreview mPreview;
+
+    @Override
+    public void onResumed() {
+        // What the glass can show turns on the wallpaper there is now.
+        if (mPreview != null) mPreview.refresh();
+    }
+
+    @Override
+    public void onHidden() {
+        mPreview = null;
+    }
+
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
         LinearLayout page = FlowRows.page(context);
         SetupUi.headline(page, R.string.flow_customize_title, 38f);
-        page.addView(new FlowPreview(context, state, FlowPreview.opensOn(state.useAs())),
-            WelcomeSection.preview(context));
+        mPreview = new FlowPreview(context, state, FlowPreview.opensOn(state.useAs()));
+        page.addView(mPreview, WelcomeSection.preview(context));
+        FlowWallpaper.add(context, page, state, SetupUi.dp(context, 12), null);
         addChoices(context, FlowRows.section(page, 0), state,
-            FirstTimeSetupFacts.read(context, state.updater()));
+            FirstTimeSetupFacts.read(context, state.updater()), false);
         return page;
     }
 
-    /** The four choices with what they are set to, each opening its page. Review shows the same. */
+    /**
+     * The choices with what they are set to, each opening its page. Review shows the same, and the
+     * {@code wallpaper}, which stands in pictures on this page.
+     */
     static void addChoices(@NonNull Context context, @NonNull LinearLayout rows, @NonNull SetupState state,
-                           @NonNull FirstTimeSetupPlan.Facts facts) {
+                           @NonNull FirstTimeSetupPlan.Facts facts, boolean wallpaper) {
         SetupState.Actions actions = state.actions();
         if (actions == null) return;
         FlowPicks picks = state.picks();
@@ -50,6 +67,9 @@ final class CustomizeSection implements SetupSection {
             TerminalSection.value(context, picks, facts), () -> actions.change(TerminalSection.class));
         FlowRows.choice(FlowRows.row(rows, R.string.first_launch_look_name, 0),
             LookSection.value(context, state), () -> actions.change(LookSection.class));
+        if (wallpaper)
+            FlowRows.choice(FlowRows.row(rows, R.string.first_launch_look_picture, 0),
+                FlowWallpaper.value(context, picks), () -> actions.change(LookSection.class));
         if (FlowDock.holdsPins(context, state.useAs()))
             FlowRows.choice(FlowRows.row(rows, R.string.flow_dock_name, 0), pinned(context, picks.pins),
                 () -> actions.change(DockSection.class));

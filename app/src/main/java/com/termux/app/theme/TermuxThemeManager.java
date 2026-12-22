@@ -71,6 +71,17 @@ public final class TermuxThemeManager {
     }
 
     /**
+     * The launcher's night mode and colours on a small screen of its own (a confirm card opened over
+     * another app), before its {@code super.onCreate}; without it the card wears the phone's.
+     */
+    public static void wearLauncherTheme(@NonNull androidx.appcompat.app.AppCompatActivity activity) {
+        com.termux.shared.termux.theme.TermuxThemeUtils.setAppNightMode(activity);
+        com.termux.shared.activity.media.AppCompatActivityUtils.setNightMode(activity,
+            com.termux.shared.theme.NightMode.getAppNightMode().getName(), true);
+        applyThemeOverlays(activity);
+    }
+
+    /**
      * Every activity's last theming step, called straight after {@code setTheme}.
      *
      * <p>Dynamic Material remains the default path. When the user has handed the chrome to the
