@@ -407,15 +407,6 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         boolean[] actions = drawerActions();
         if (hideButton != null) hideButton.setVisibility(actions[0] ? View.VISIBLE : View.GONE);
         if (showButton != null) showButton.setVisibility(actions[1] ? View.VISIBLE : View.GONE);
-        // The last rows scroll clear of the bar while it shows.
-        RecyclerView list = getListView();
-        if (list != null) {
-            bar.post(() -> {
-                int base = Math.round(24f * list.getResources().getDisplayMetrics().density);
-                int extra = bar.getVisibility() == View.VISIBLE ? bar.getHeight() : 0;
-                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), base + extra);
-            });
-        }
     }
 
     /** The bar shows while apps are selected and it leaves the list at least its own height. */
@@ -425,6 +416,14 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         int room = ((View) bar.getParent()).getHeight();
         boolean fits = room == 0 || room >= 2 * bar.getHeight();
         bar.setVisibility(selected.isEmpty() ? View.GONE : fits ? View.VISIBLE : View.INVISIBLE);
+        // The last rows scroll clear of the bar while it shows.
+        RecyclerView list = getListView();
+        if (list == null) return;
+        bar.post(() -> {
+            int base = Math.round(24f * list.getResources().getDisplayMetrics().density);
+            int extra = bar.getVisibility() == View.VISIBLE ? bar.getHeight() : 0;
+            list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), base + extra);
+        });
     }
 
     /** A row that shows whether it is selected. */
