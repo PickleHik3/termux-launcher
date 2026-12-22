@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tai_fn_segment_functions">Funktionen</string>
-    <string name="tai_fn_segment_get">Modelle holen</string>
+    <string name="tai_fn_segment_get">Holen</string>
     <string name="tai_fn_segments_desc">Zeigt, was jede Funktion nutzt, die installierten Modelle oder weitere zum Holen</string>
     <string name="tai_fn_name_assistant">Standardmodell</string>
     <string name="tai_fn_name_voice_typing">Spracheingabe</string>
@@ -32,7 +32,7 @@
     <string name="tai_fn_use_for_title">%1$s verwenden für</string>
     <string name="tai_fn_use_for_none">Dieses Modell dient auf diesem Handy keiner Funktion.</string>
     <string name="tai_fn_delete_in_use">Verwendet von %1$s. Wenn du es löschst:</string>
-    <string name="tai_fn_empty_installed_summary">Hol dir ein Modell unter „Modelle holen“ oder füge dort einen Link ein.</string>
+    <string name="tai_fn_empty_installed_summary">Hol dir ein Modell unter „Holen“ oder füge dort einen Link ein.</string>
     <string name="tai_fn_group_assistants">Assistenten</string>
     <string name="tai_fn_group_speech">Sprache</string>
     <string name="tai_fn_group_voice">Sprachausgabe</string>
@@ -67,4 +67,5 @@
     <string name="tai_fn_speed_title">Tempo</string>
     <string name="tai_fn_window_title">Fenster der Spracheingabe</string>
     <string name="tai_fn_window_value">%1$d Sekunden · Ändern</string>
+    <string name="tai_fn_device_tier">Stufe %1$d</string>
 </resources>

@@ -76,7 +76,7 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
             mAfterReset = afterReset;
             setKey(mId);
             setPersistent(false);
-            setTitle(setting.declaration.title);
+            setTitle(TrmxSettingWords.name(context, setting.declaration));
             setSummary(context.getString(R.string.trmx_settings_changed_value,
                 TrmxSettings.label(context, setting.declaration, setting.value),
                 TrmxSettings.label(context, setting.declaration, setting.declaration.defaultValue())));

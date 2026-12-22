@@ -101,6 +101,14 @@
         <item>Automatisch</item>
         <item>Eigener Wert</item>
     </string-array>
+    <string-array name="trmx_settings_keyboard_layout_labels">
+        <item>QWERTY</item>
+        <item>QWERTZ</item>
+        <item>AZERTY</item>
+        <item>Dvorak</item>
+        <item>Colemak</item>
+        <item>Eigenes</item>
+    </string-array>
     <string-array name="trmx_settings_animation_speed_labels">
         <item>Langsamer</item>
         <item>Normal</item>
@@ -110,7 +118,7 @@
     <string name="trmx_settings_search_hint">Einstellungen durchsuchen</string>
     <string name="trmx_settings_edit_summary">Aussehen von Home und Fenstern ändern</string>
     <string name="trmx_settings_changed_title">Geändert</string>
-    <string name="trmx_settings_changed_row_title">Geänderte Einstellungen</string>
+    <string name="trmx_settings_changed_row_title">Geänderte Werte</string>
     <string name="trmx_settings_changed_row_summary">Sehen, was vom Standard abweicht, und zurücksetzen</string>
     <string name="trmx_settings_changed_none">Alle Einstellungen stehen auf Standard</string>
     <plurals name="trmx_settings_changed_count">

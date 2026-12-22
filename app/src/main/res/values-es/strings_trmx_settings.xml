@@ -84,12 +84,12 @@
     </string-array>
     <string-array name="trmx_settings_label_size_labels">
         <item>Pequeño</item>
-        <item>Predeterminado</item>
+        <item>Normal</item>
         <item>Grande</item>
     </string-array>
     <string-array name="trmx_settings_folders_labels">
         <item>Compactas</item>
-        <item>Predeterminadas</item>
+        <item>Normales</item>
         <item>Amplias</item>
     </string-array>
     <string-array name="trmx_settings_bell_labels">
@@ -100,6 +100,14 @@
     <string-array name="trmx_settings_cutout_labels">
         <item>Automático</item>
         <item>Personalizado</item>
+    </string-array>
+    <string-array name="trmx_settings_keyboard_layout_labels">
+        <item>QWERTY</item>
+        <item>QWERTZ</item>
+        <item>AZERTY</item>
+        <item>Dvorak</item>
+        <item>Colemak</item>
+        <item>Personalizada</item>
     </string-array>
     <string-array name="trmx_settings_animation_speed_labels">
         <item>Más lenta</item>

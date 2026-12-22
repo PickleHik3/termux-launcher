@@ -433,7 +433,9 @@ public class TaiModelCentreFragment extends Fragment
             final TaiFunction gpuCheckFor = gpuCheck;
             TaiDeviceCapabilities capabilities = TaiDeviceCapabilities.detect(app);
             String soc = capabilities.socModel == null || capabilities.socModel.trim().isEmpty() ? capabilities.model : capabilities.socModel;
-            String device = TaiFunctionRows.deviceLine(models.env(), soc, Build.VERSION.RELEASE);
+            String device = TaiFunctionRows.deviceLine(
+                app.getString(R.string.tai_fn_device_tier, models.env().tier.number()),
+                models.env(), soc, Build.VERSION.RELEASE);
             Map<String, String> used = new HashMap<>();
             Map<String, String> warnings = new HashMap<>();
             for (String id : installed.keySet()) {

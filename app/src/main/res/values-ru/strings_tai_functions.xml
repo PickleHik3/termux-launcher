@@ -67,4 +67,5 @@
     <string name="tai_fn_speed_title">Скорость</string>
     <string name="tai_fn_window_title">Окно голосового ввода</string>
     <string name="tai_fn_window_value">%1$d с · Сменить</string>
+    <string name="tai_fn_device_tier">Уровень %1$d</string>
 </resources>

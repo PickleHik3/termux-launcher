@@ -134,10 +134,10 @@ public class TaiFunctionRowsTest {
     @Test
     public void theDeviceLineNamesTierRamSocAndAndroid() {
         assertEquals("Tier 2 · 12 GB · Snapdragon 8+ Gen 1 · Android 16",
-            TaiFunctionRows.deviceLine(env(12, 36, GpuPath.YES), "Snapdragon 8+ Gen 1", "16"));
+            TaiFunctionRows.deviceLine("Tier 2", env(12, 36, GpuPath.YES), "Snapdragon 8+ Gen 1", "16"));
         // A part the phone does not know is left out, not printed empty.
-        assertEquals("Tier 1 · 6 GB · Android 14", TaiFunctionRows.deviceLine(env(6, 34, GpuPath.YES), " ", "14"));
-        assertEquals("Tier 3 · 16 GB", TaiFunctionRows.deviceLine(env(16, 34, GpuPath.YES), null, null));
+        assertEquals("Tier 1 · 6 GB · Android 14", TaiFunctionRows.deviceLine("Tier 1", env(6, 34, GpuPath.YES), " ", "14"));
+        assertEquals("Tier 3 · 16 GB", TaiFunctionRows.deviceLine("Tier 3", env(16, 34, GpuPath.YES), null, null));
     }
 
     // ------------------------------------------------------------------------------ row text
