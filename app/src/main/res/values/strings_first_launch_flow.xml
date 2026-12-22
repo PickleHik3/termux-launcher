@@ -98,6 +98,7 @@
     <string name="flow_fish_suggest">Suggestions</string>
     <string name="flow_fish_suggest_line">Commands you used before appear in grey as you type. The right arrow takes one.</string>
     <string name="flow_scene_store_title">Find more tools</string>
+    <string name="flow_store_offer">See what you can install.</string>
     <string name="flow_scene_store_line">Type tlstore in a terminal to browse and install them.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d pinned app</item>

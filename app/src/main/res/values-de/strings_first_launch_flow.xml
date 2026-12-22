@@ -88,6 +88,7 @@
     <string name="flow_fish_suggest">Vorschläge</string>
     <string name="flow_fish_suggest_line">Schon benutzte Befehle erscheinen beim Tippen in Grau. Die Pfeiltaste nach rechts übernimmt einen.</string>
     <string name="flow_scene_store_title">Weitere Werkzeuge finden</string>
+    <string name="flow_store_offer">Sieh dir an, was du installieren kannst.</string>
     <string name="flow_scene_store_line">Gib tlstore in einem Terminal ein, um sie anzusehen und zu installieren.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d angeheftete App</item>

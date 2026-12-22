@@ -13139,7 +13139,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass lets go of its entries, pictures and frames with the window.
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().releaseAll();
         if (mTipCard != null) mTipCard.close();
-        if (mSetupWizard != null) mSetupWizard.release();
+        if (mSetupWizard != null) {
+            if (isFinishing()) mSetupWizard.onActivityFinished();
+            mSetupWizard.release();
+        }
         if (mDrawerToolStore != null && mDrawerToolListener != null) {
             mDrawerToolStore.unregisterOnSharedPreferenceChangeListener(mDrawerToolListener);
         }
@@ -13544,6 +13547,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // ended mid-relaunch wants its window manager back) runs now that this one can.
         if (mLinuxApps != null) mLinuxApps.onHostReady();
         adoptServiceShells();
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onServiceConnected();
         rebuildDrawerSessions();
         final Intent intent = getIntent();
         if (mLauncherTransitionController != null) {

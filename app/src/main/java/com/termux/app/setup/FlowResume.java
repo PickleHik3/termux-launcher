@@ -19,6 +19,12 @@ final class FlowResume {
     /** The wallpaper picker has the screen, the flow waiting behind it. */
     private static boolean sPicking;
     @Nullable private static FlowPicks sPicks;
+    /**
+     * The state of the activity that showed the run last: two can have it open. Weak, since it leads
+     * to its activity and a run outlives the window it was in.
+     */
+    @NonNull private static java.lang.ref.WeakReference<SetupState> sHolder =
+        new java.lang.ref.WeakReference<>(null);
 
     /** What the system covered of the window the pages last stood in. */
     @NonNull private static Insets sCovered = Insets.NONE;
@@ -39,6 +45,15 @@ final class FlowResume {
         sUpdater = updater;
         sPicks = picks;
         sEditor = null;
+    }
+
+    /** The activity with {@code state} shows the run now. */
+    static void heldBy(@NonNull SetupState state) {
+        if (pending()) sHolder = new java.lang.ref.WeakReference<>(state);
+    }
+
+    static boolean isHeldBy(@NonNull SetupState state) {
+        return pending() && sHolder.get() == state;
     }
 
     /** The run is on this step. */
@@ -103,6 +118,7 @@ final class FlowResume {
         sUpdater = false;
         sPicking = false;
         sPicks = null;
+        sHolder.clear();
         sEditor = null;
         sIconsWereDark = null;
     }

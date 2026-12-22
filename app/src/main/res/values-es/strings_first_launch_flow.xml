@@ -88,6 +88,7 @@
     <string name="flow_fish_suggest">Sugerencias</string>
     <string name="flow_fish_suggest_line">Los comandos que ya usaste aparecen en gris mientras escribes. La flecha derecha acepta uno.</string>
     <string name="flow_scene_store_title">Encuentra más herramientas</string>
+    <string name="flow_store_offer">Mira lo que puedes instalar.</string>
     <string name="flow_scene_store_line">Escribe tlstore en una terminal para verlas e instalarlas.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d app fijada</item>

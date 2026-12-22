@@ -88,6 +88,7 @@
     <string name="flow_fish_suggest">Подсказки</string>
     <string name="flow_fish_suggest_line">Прежние команды появляются серым при вводе. Стрелка вправо принимает подсказку.</string>
     <string name="flow_scene_store_title">Больше инструментов</string>
+    <string name="flow_store_offer">Посмотрите, что можно установить.</string>
     <string name="flow_scene_store_line">Введите tlstore в терминале, чтобы посмотреть и установить.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d закреплённое</item>

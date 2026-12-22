@@ -88,6 +88,7 @@
     <string name="flow_fish_suggest">Suggestions</string>
     <string name="flow_fish_suggest_line">Les commandes déjà utilisées apparaissent en gris pendant la saisie. La flèche droite les accepte.</string>
     <string name="flow_scene_store_title">Trouver d’autres outils</string>
+    <string name="flow_store_offer">Voyez ce que vous pouvez installer.</string>
     <string name="flow_scene_store_line">Saisissez tlstore dans un terminal pour les parcourir et les installer.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d appli épinglée</item>
