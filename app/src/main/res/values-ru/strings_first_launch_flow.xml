@@ -79,7 +79,7 @@
     <string name="flow_fish_prompt">Приглашение</string>
     <string name="flow_fish_prompt_line">Показывает папку, ветку Git и ошибку последней команды.</string>
     <string name="flow_fish_cd">Переход по папкам</string>
-    <string name="flow_fish_cd_line">cd Music открывает папку. Потом z music вернёт в неё откуда угодно.</string>
+    <string name="flow_fish_cd_line">cd Music открывает папку. Потом cd music вернёт в неё откуда угодно.</string>
     <string name="flow_fish_list">Список файлов</string>
     <string name="flow_fish_list_line">ls показывает сначала папки, со значками и цветами.</string>
     <string name="flow_fish_suggest">Подсказки</string>

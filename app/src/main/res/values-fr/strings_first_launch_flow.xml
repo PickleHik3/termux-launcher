@@ -79,7 +79,7 @@
     <string name="flow_fish_prompt">L’invite</string>
     <string name="flow_fish_prompt_line">Affiche le dossier, la branche Git et l’échec éventuel de la dernière commande.</string>
     <string name="flow_fish_cd">Changer de dossier</string>
-    <string name="flow_fish_cd_line">cd Music ouvre un dossier. Ensuite, z music y revient de partout.</string>
+    <string name="flow_fish_cd_line">cd Music ouvre un dossier. Ensuite, cd music y revient de partout.</string>
     <string name="flow_fish_list">Lister les fichiers</string>
     <string name="flow_fish_list_line">ls affiche les dossiers d’abord, avec icônes et couleurs.</string>
     <string name="flow_fish_suggest">Suggestions</string>
