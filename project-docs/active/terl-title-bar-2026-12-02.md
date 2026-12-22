@@ -88,7 +88,7 @@ a content whose own top row is solid, so the bar now joins it (`TitleBarJoin`, p
   that colour exactly as a shell's does (same rule, `TitleBarJoin`; no second copy), no fade, ink by
   luminance. The Wayland host reads it (below).
 - **Linux window otherwise** (a gradient or rounded client-drawn header, a translucent row, any window
-  with subsurfaces or popups, or a row the host cannot read) and **X11 Display, always** (a single
+  with subsurfaces, or a row the host cannot read) and **X11 Display, always** (a single
   pane): the bar ends in a straight edge, no fade, no hairline; colour unchanged (the window tint). A
   floated window's backing drops its matching ground fade.
 - **Assistant card:** unchanged.

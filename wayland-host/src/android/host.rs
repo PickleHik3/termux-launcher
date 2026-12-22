@@ -518,7 +518,7 @@ pub struct Toplevel {
     /// The side of the corner squares the last post leaves see-through, launcher pixels (0: none).
     posted_corner: u32,
     /// The solid colours of the last post's first and last row (`edge_rows`, 0 for not solid); a
-    /// composed tree has none. Told to the launcher when they change, like the opacity.
+    /// tree with parts of its own has none, menus over the window leave them. Told to the launcher when they change, like the opacity.
     posted_edges: (u32, u32),
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
