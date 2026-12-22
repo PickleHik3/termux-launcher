@@ -15,6 +15,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
@@ -686,10 +687,17 @@ public final class SuggestionBarView extends GridLayout
      * The icon pack changed somewhere this row cannot see — the settings screen. Drop what is
      * held and repaint; the rendered caches live here, not in the provider.
      */
-    private final LauncherAppDataProvider.IconArtworkListener iconArtworkListener = () -> {
-        invalidateIconArtwork();
-        scheduleCatalogRefreshRender();
-    };
+    private final LauncherAppDataProvider.IconArtworkListener iconArtworkListener =
+        new LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() {
+                invalidateIconArtwork();
+                scheduleCatalogRefreshRender();
+            }
+
+            @Override public void onAppIconsUpdated() {
+                // The refresh that brought them renders the row (refreshAllApps).
+            }
+        };
     /** The icons the last config chose; null before the first. */
     @Nullable private String configIconSignature;
     private final LauncherConfigRepository.Listener configListener = snapshot -> post(() -> {
@@ -2608,11 +2616,14 @@ public final class SuggestionBarView extends GridLayout
             if (iconResolver != null) iconResolver.clearCache();
             if (iconPackRepository != null) iconPackRepository.clearCache();
         }
+        final boolean everyIcon = changedPackages == null;
         appDataProvider.refreshAsync(changedPackages, () -> {
             allApps = appDataProvider.getAllApps();
             resolvedRefCache.clear();
             shortcutCache.clear();
-            invalidateIconArtwork();
+            // An updated app's icon is found under its new version; the others' still hold.
+            if (everyIcon) invalidateIconArtwork();
+            else lastSurfaceRenderSignature = 0;
             pruneUnavailablePinnedItems();
             invalidateAzRankCache();
             invalidateAzRenderState();
@@ -4996,7 +5007,7 @@ public final class SuggestionBarView extends GridLayout
             && resolvedIcon.iconPackArtwork == entry.iconPackArtwork) {
             return entry;
         }
-        return new LauncherAppEntry(entry.appRef, entry.label, pinnedIcon, resolvedIcon.iconPackArtwork);
+        return entry.withIcon(pinnedIcon, resolvedIcon.iconPackArtwork);
     }
 
     /**
@@ -5022,16 +5033,19 @@ public final class SuggestionBarView extends GridLayout
 
     private LauncherAppEntry folderSyntheticEntry(@NonNull PinnedFolderItem folder) {
         Drawable icon = null;
+        long artworkVersion = 0L;
         for (PinnedAppItem folderApp : folder.apps) {
             LauncherAppEntry entry = resolvePinnedApp(folderApp);
             Drawable folderAppIcon = artworkOrNull(entry);
             if (folderAppIcon != null) {
                 icon = folderAppIcon;
+                artworkVersion = entry.artworkVersion;
                 break;
             }
         }
         String title = TextUtils.isEmpty(folder.title) ? getContext().getString(R.string.folder_unnamed) : folder.title;
-        return new LauncherAppEntry(new AppRef("folder", buildFolderRenderKey(folder)), title, icon);
+        return new LauncherAppEntry(new AppRef("folder", buildFolderRenderKey(folder)), title, icon,
+            false, ApplicationInfo.CATEGORY_UNDEFINED, 0L, artworkVersion);
     }
 
     @NonNull
@@ -5148,7 +5162,9 @@ public final class SuggestionBarView extends GridLayout
 
         // A stand-in is not carried on the entry, where its render would be kept: the store
         // draws it instead and keeps nothing until the pack lands.
-        return new LauncherAppEntry(resolvedRef, label, provisional ? null : icon, iconPackArtwork);
+        return new LauncherAppEntry(resolvedRef, label, provisional ? null : icon, iconPackArtwork,
+            ApplicationInfo.CATEGORY_UNDEFINED, 0L,
+            LauncherAppDataProvider.artworkVersionOf(packageManager, resolvedRef.packageName));
     }
 
     @NonNull

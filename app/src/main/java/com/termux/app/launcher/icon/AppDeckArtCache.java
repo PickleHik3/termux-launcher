@@ -92,7 +92,7 @@ public final class AppDeckArtCache {
         return "deck" + RENDER_VERSION
             + (entry.iconPackArtwork ? "p" : "")
             + "[" + (iconPackIdentity == null ? "" : iconPackIdentity) + "]"
-            + entry.appRef.stableId() + "@" + diameterPx;
+            + entry.artworkId() + "@" + diameterPx;
     }
 
     /** Held art for {@code entry} at {@code density}; never loads or renders. Main thread. */
