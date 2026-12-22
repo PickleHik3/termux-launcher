@@ -155,8 +155,7 @@ public final class LauncherSound {
 
             @Override public void arrived() {
                 Logger.logInfo(LOG_TAG, "pulseaudio was installed; starting the launcher's server");
-                status = Status.IDLE;
-                ensureRunning();
+                ensureRunning(true);
             }
         });
     }
@@ -281,6 +280,11 @@ public final class LauncherSound {
     // ---- The worker -----------------------------------------------------------------------------
 
     private void ensureRunning() {
+        ensureRunning(false);
+    }
+
+    /** @param evenIfBroken start a server that does not run too, so that its failure is reported. */
+    private void ensureRunning(boolean evenIfBroken) {
         try {
             if (!soundEnabled()) {
                 stopAwaitingServer();
@@ -296,8 +300,9 @@ public final class LauncherSound {
                 awaitServer();
                 return;
             }
-            if (status == Status.NOT_INSTALLED && !serverRuns()) {
+            if (!server.isWanted() && !evenIfBroken && status != Status.GAVE_UP && !serverRuns()) {
                 // Its package is still being installed.
+                status = Status.NOT_INSTALLED;
                 arrival.appeared();
                 return;
             }

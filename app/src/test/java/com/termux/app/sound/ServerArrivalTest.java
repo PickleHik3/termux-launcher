@@ -53,7 +53,7 @@ public class ServerArrivalTest {
     @Test
     public void aServerThatNeverRunsIsStartedInTheEndSoItsFailureShows() {
         arrival.appeared();
-        for (int i = 0; i < 100 && !host.tasks.isEmpty(); i++) host.runNext();
+        for (int i = 0; i < 10_000 && !host.tasks.isEmpty(); i++) host.runNext();
         assertTrue(host.tasks.isEmpty());
         assertEquals(1, host.started);
     }
