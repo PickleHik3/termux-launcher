@@ -218,7 +218,7 @@ public final class LauncherCategorySortService extends Service {
                 String error = t.getMessage() == null ? t.toString() : t.getMessage();
                 update(s -> s.withErrorMessage(error).withOutcome(
                     getString(R.string.settings_app_drawer_category_sort_failed, error)));
-                if (ask != null) new LauncherCategoryReviewStore(this).keepAsked(ask.failed(error));
+                if (ask != null) new LauncherCategoryReviewStore(this).failAsked(ask, error);
             } finally {
                 mainHandler.post(this::finishRun);
             }
@@ -350,7 +350,7 @@ public final class LauncherCategorySortService extends Service {
         }
         update(s -> s.withTotal(apps.size()));
         if (apps.isEmpty()) {
-            store.dropAsked();
+            store.dropAsked(ask);
             update(s -> s.withOutcome(getString(R.string.app_drawer_category_review_none)));
             return;
         }
@@ -363,7 +363,7 @@ public final class LauncherCategorySortService extends Service {
         String loadFailure = loadModel(manager, modelId, userAsked, accelerator);
         if (loadFailure != null) {
             update(s -> s.withOutcome(getString(R.string.settings_app_drawer_category_sort_load_failed, loadFailure)));
-            store.keepAsked(ask.failed(loadFailure));
+            store.failAsked(ask, loadFailure);
             return;
         }
         update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_SORTING));
@@ -416,7 +416,7 @@ public final class LauncherCategorySortService extends Service {
             // from the drawer rather than called "no apps to move".
             String failed = getString(R.string.settings_app_drawer_category_sort_failed, stopError);
             update(s -> s.withOutcome(failed));
-            store.keepAsked(ask.failed(stopError));
+            store.failAsked(ask, stopError);
             return;
         }
         LauncherCategoryMoves.Review review = new LauncherCategoryMoves.Review(
@@ -424,7 +424,7 @@ public final class LauncherCategorySortService extends Service {
                 : ask.deleted != null ? LauncherCategoryMoves.Reason.RESORT : LauncherCategoryMoves.Reason.LIST,
             fill != null ? fill.slug : ask.deleted, moves);
         store.offer(review);
-        store.dropAsked();
+        store.dropAsked(ask);
         if (moves.isEmpty() && state.cancelRequested) return;
         String done = moves.isEmpty()
             ? getString(R.string.app_drawer_category_review_none)

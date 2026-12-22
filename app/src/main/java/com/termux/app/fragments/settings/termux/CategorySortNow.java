@@ -9,11 +9,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.launcher.data.LauncherCategoryAsk;
 import com.termux.app.launcher.data.LauncherCategoryReviewStore;
 import com.termux.app.launcher.data.LauncherCategorySortPlan;
 import com.termux.app.launcher.data.LauncherCategorySortService;
+import com.termux.app.notice.AppNotice;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -100,6 +102,7 @@ public final class CategorySortNow {
                 if (go && LauncherCategorySortService.isRunning()) {
                     new LauncherCategoryReviewStore(app).keepAsked(ask);
                     how = Proposed.WAITING;
+                    AppNotice.show(app, app.getString(R.string.app_drawer_category_sort_busy), true);
                 } else if (go && resolved != null) {
                     Intent intent = ask.into(sortIntent(app, resolved, false)
                         .setAction(LauncherCategorySortService.ACTION_PROPOSE));

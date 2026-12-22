@@ -816,6 +816,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mHost.onDrawerOpenSettled(true, true);
             requestSearchKeyboardOnOpenIfEnabled();
             LauncherCategoryReviewStore.setListener(mCategoryNoticeListener);
+            // A sort that ended while the drawer was being pulled open told nobody.
+            onCategoryNoticeChanged();
             nudgeCategorizationIfPending();
         } else {
             LauncherCategoryReviewStore.removeListener(mCategoryNoticeListener);
@@ -1236,9 +1238,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * or left the categories layout is dropped and asked again on the next open.
      */
     private void nudgeCategorizationIfPending() {
-        AppDrawerContentView content = mContent;
-        // Default's Categories page is a swipe away from its Apps page, with no new open between.
-        if (content != null && (presentsCategories() || content.isDefaultPagesActive())) content.lookForAiApps();
         if (!presentsCategories()) return;
         // The row above the categories is about something the person asked: nothing else beside it.
         if (mCategoryNotice != AppDrawerCategoryNotice.NONE
@@ -1284,9 +1283,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void onCategoryNoticeChanged() {
         AppDrawerContentView content = mContent;
         if (content == null) return;
+        // Default's Categories page is a swipe away from its Apps page, with no new open between.
+        if (!presentsCategories() && !content.isDefaultPagesActive()) return;
         AppDrawerCategoryNotice before = mCategoryNotice;
         AppDrawerCategoryNotice now = content.refreshCategoryNotice();
         mCategoryNotice = now;
+        content.lookForAiApps();
         if (before != AppDrawerCategoryNotice.SORTING || now == before || !mOpen || !presentsCategories()) return;
         Context context = mHost.context();
         if (now == AppDrawerCategoryNotice.REVIEW) {

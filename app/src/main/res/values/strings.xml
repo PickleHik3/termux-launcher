@@ -983,6 +983,7 @@
     <string name="app_drawer_category_notice_review">Review</string>
     <string name="app_drawer_category_notice_unfinished">Your apps weren\'t sorted</string>
     <string name="app_drawer_category_notice_try_again">Try again</string>
+    <string name="app_drawer_category_sort_busy">Another sort is running. Try again from the drawer when it\'s done</string>
     <string name="app_drawer_category_unfinished_title">Couldn\'t sort your apps</string>
     <string name="app_drawer_category_unfinished_body">The sort stopped before it finished.</string>
     <string name="app_drawer_category_unfinished_dismiss">Dismiss</string>

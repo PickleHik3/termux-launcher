@@ -861,6 +861,7 @@
     <string name="app_drawer_category_notice_review">Проверить</string>
     <string name="app_drawer_category_notice_unfinished">Приложения не разложены</string>
     <string name="app_drawer_category_notice_try_again">Повторить</string>
+    <string name="app_drawer_category_sort_busy">Идёт другая сортировка. Когда она закончится, повторите в меню приложений</string>
     <string name="app_drawer_category_unfinished_title">Не удалось разложить приложения</string>
     <string name="app_drawer_category_unfinished_body">Сортировка остановилась, не закончив.</string>
     <string name="app_drawer_category_unfinished_dismiss">Закрыть</string>

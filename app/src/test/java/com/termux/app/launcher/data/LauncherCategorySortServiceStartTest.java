@@ -17,11 +17,14 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPackageManager;
 import org.robolectric.shadows.ShadowService;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
+
+import java.util.Collections;
 
 /** A second start while a sort runs (the row tapped again) must leave the run and its service up. */
 @RunWith(RobolectricTestRunner.class)
@@ -90,15 +93,38 @@ public class LauncherCategorySortServiceStartTest {
             new Intent(LauncherCategorySortService.ACTION_PROPOSE)), 0, 1);
         assertTrue(LauncherCategorySortService.isProposing());
 
+        awaitRunEnd();
+        LauncherCategoryAsk kept = new LauncherCategoryReviewStore(app).asked();
+        assertNotNull("the failed question was lost", kept);
+        assertNotNull("its reason was lost", kept.error);
+        assertNull(kept.fill);
+    }
+
+    /** A delete during a fill: the fill's end must not take the newer question with it. */
+    @Test
+    public void aQuestionAskedDuringAnotherRun_outlivesThatRun() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        LauncherCategorySortService service =
+            (controller = Robolectric.buildService(LauncherCategorySortService.class).create()).get();
+        // No app to fill it with: the first run ends answered.
+        service.onStartCommand(LauncherCategoryAsk.fill("no_such").into(
+            new Intent(LauncherCategorySortService.ACTION_PROPOSE)), 0, 1);
+        service.onStartCommand(LauncherCategoryAsk.deleted("games", Collections.singletonList("com.example.game"))
+            .into(new Intent(LauncherCategorySortService.ACTION_PROPOSE)), 0, 2);
+
+        awaitRunEnd();
+
+        LauncherCategoryAsk kept = new LauncherCategoryReviewStore(app).asked();
+        assertNotNull("the newer question was lost with the run", kept);
+        assertEquals("games", kept.deleted);
+    }
+
+    private static void awaitRunEnd() throws InterruptedException {
         long until = System.currentTimeMillis() + 20_000L;
         while (LauncherCategorySortService.isRunning() && System.currentTimeMillis() < until) {
             shadowOf(Looper.getMainLooper()).idle();
             Thread.sleep(20L);
         }
-        LauncherCategoryAsk kept = new LauncherCategoryReviewStore(app).asked();
-        assertNotNull("the failed question was lost", kept);
-        assertNotNull("its reason was lost", kept.error);
-        assertNull(kept.fill);
     }
 
     private static IntentFilter launcherFilter() {

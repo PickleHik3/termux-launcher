@@ -848,6 +848,7 @@
     <string name="app_drawer_category_notice_review">Conferir</string>
     <string name="app_drawer_category_notice_unfinished">Seus apps não foram organizados</string>
     <string name="app_drawer_category_notice_try_again">Tentar de novo</string>
+    <string name="app_drawer_category_sort_busy">Outra organização está em andamento. Tente de novo na gaveta quando ela terminar</string>
     <string name="app_drawer_category_unfinished_title">Não foi possível organizar seus apps</string>
     <string name="app_drawer_category_unfinished_body">A organização parou antes de terminar.</string>
     <string name="app_drawer_category_unfinished_dismiss">Dispensar</string>

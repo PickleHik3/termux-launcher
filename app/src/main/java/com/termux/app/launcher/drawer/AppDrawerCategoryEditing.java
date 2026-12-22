@@ -20,6 +20,7 @@ import com.termux.app.SuggestionBarView;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 import com.termux.app.launcher.data.LauncherCategoryAsk;
 import com.termux.app.launcher.data.LauncherCategoryEdits;
+import com.termux.app.launcher.data.LauncherCategoryFile;
 import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategoryMoves;
 import com.termux.app.launcher.data.LauncherCategoryOverrideStore;
@@ -139,8 +140,12 @@ final class AppDrawerCategoryEditing {
     }
 
     private void fill(@NonNull AppDrawerCategory category) {
-        AppNotice.show(context, context.getString(R.string.app_drawer_category_fill_started), false);
-        CategorySortNow.propose(context, LauncherCategoryAsk.fill(category.slug));
+        CategorySortNow.propose(context, LauncherCategoryAsk.fill(category.slug), outcome -> {
+            if (outcome == CategorySortNow.Proposed.STARTED)
+                AppNotice.show(context, context.getString(R.string.app_drawer_category_fill_started), false);
+            else if (outcome == CategorySortNow.Proposed.NO_MODEL)
+                com.termux.app.activities.SettingsActivity.openAppDrawerSettings(context);
+        });
     }
 
     private void confirmDelete(@NonNull AppDrawerCategory category, @NonNull String label) {
@@ -270,13 +275,13 @@ final class AppDrawerCategoryEditing {
             .setMessage(why)
             .setPositiveButton(R.string.app_drawer_category_notice_try_again,
                 (d, which) -> CategorySortNow.propose(context, ask))
-            .setNegativeButton(R.string.app_drawer_category_unfinished_dismiss, (d, which) -> store.dropAsked())
+            .setNegativeButton(R.string.app_drawer_category_unfinished_dismiss, (d, which) -> store.dropAsked(ask))
             .show();
     }
 
     // ------------------------------------------------------------------ the AI category
 
-    /** The apps {@link #aiMoves} was worked out for, by id; null when it has to be again. */
+    /** The apps, by id, and the file's state {@link #aiMoves} was worked out for; null to do it again. */
     @Nullable private List<String> aiCheckedIds;
     /** What the AI category would take on a phone from before it, each from where it is now. */
     @NonNull private List<LauncherCategoryMoves.Move> aiMoves = Collections.emptyList();
@@ -302,6 +307,9 @@ final class AppDrawerCategoryEditing {
         // Keyed on the apps, not the list: the provider hands out a new list when any app is hidden.
         List<String> ids = new ArrayList<>(catalogue.size());
         for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
+        // A sort or a review writes the file, from Settings too, and moves where the apps are now.
+        java.io.File file = LauncherCategoryFile.defaultFile();
+        ids.add(file.lastModified() + ":" + file.length());
         if (ids.equals(aiCheckedIds)) return;
         aiCheckedIds = ids;
         Context app = context.getApplicationContext();

@@ -54,12 +54,9 @@ public final class LauncherCategoryReviewStore {
         return review == null || review.moves.isEmpty() ? null : review;
     }
 
-    /** Keeps {@code review} for the person; an empty one clears instead. */
+    /** Keeps {@code review} for the person; an empty one leaves a review already waiting as it is. */
     public void offer(@NonNull Review review) {
-        if (review.moves.isEmpty()) {
-            clear();
-            return;
-        }
+        if (review.moves.isEmpty()) return;
         preferences.edit().putString(PREFS_KEY_REVIEW_V1, LauncherCategoryMoves.encode(review)).apply();
         notifyChanged();
     }
@@ -79,14 +76,28 @@ public final class LauncherCategoryReviewStore {
         }
     }
 
+    /** Keeps {@code ask}, the newest question, in place of any other. */
     public void keepAsked(@NonNull LauncherCategoryAsk ask) {
-        preferences.edit().putString(PREFS_KEY_ASKED_V1, ask.encode()).apply();
+        synchronized (LauncherCategoryReviewStore.class) {
+            preferences.edit().putString(PREFS_KEY_ASKED_V1, ask.encode()).apply();
+        }
         notifyChanged();
     }
 
-    /** It was answered, or the person let it go. */
-    public void dropAsked() {
-        preferences.edit().remove(PREFS_KEY_ASKED_V1).apply();
+    /** {@code ask} was answered, or the person let it go; one asked since is kept. */
+    public void dropAsked(@NonNull LauncherCategoryAsk ask) {
+        synchronized (LauncherCategoryReviewStore.class) {
+            if (ask.asksSameAs(asked())) preferences.edit().remove(PREFS_KEY_ASKED_V1).apply();
+        }
+        notifyChanged();
+    }
+
+    /** {@code ask} ended without an answer: kept with its reason, unless another was asked since. */
+    void failAsked(@NonNull LauncherCategoryAsk ask, @Nullable String why) {
+        synchronized (LauncherCategoryReviewStore.class) {
+            if (ask.asksSameAs(asked()))
+                preferences.edit().putString(PREFS_KEY_ASKED_V1, ask.failed(why).encode()).apply();
+        }
         notifyChanged();
     }
 

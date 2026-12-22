@@ -129,8 +129,11 @@ final class CategorySuggestDialogs {
         if (!sAwaitingMoves || page == null || LauncherCategorySortService.isRunning()) return;
         sAwaitingMoves = false;
         // What did not finish is in the page's own sort row, and waits in the drawer.
-        LauncherCategoryMoves.Review review = new LauncherCategoryReviewStore(page).pending();
-        if (review != null) showMoves(review);
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(page);
+        LauncherCategoryMoves.Review review = store.pending();
+        // An older review that still waits is not this sort's answer.
+        if (review != null && store.asked() == null && review.reason == LauncherCategoryMoves.Reason.LIST)
+            showMoves(review);
     }
 
     private static void showMoves(@NonNull LauncherCategoryMoves.Review review) {
@@ -271,7 +274,9 @@ final class CategorySuggestDialogs {
         });
     }
 
-    private static void askByPaste(@NonNull Context context) {
+    private static void askByPaste(@NonNull Context from) {
+        // The answer's step outlives the page it was asked from.
+        Context context = from.getApplicationContext();
         IO.execute(() -> {
             Snapshot snapshot;
             try {

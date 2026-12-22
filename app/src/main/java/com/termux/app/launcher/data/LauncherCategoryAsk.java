@@ -61,6 +61,12 @@ public final class LauncherCategoryAsk {
         return new LauncherCategoryAsk(fill, deleted, packages, why == null ? "" : why);
     }
 
+    /** The same question, whether or not either has failed. */
+    boolean asksSameAs(@Nullable LauncherCategoryAsk other) {
+        return other != null && java.util.Objects.equals(fill, other.fill)
+            && java.util.Objects.equals(deleted, other.deleted) && packages.equals(other.packages);
+    }
+
     private static final String EXTRA = "ask";
 
     @NonNull
