@@ -88,6 +88,7 @@
     <string name="flow_fish_suggest">Sugestões</string>
     <string name="flow_fish_suggest_line">Comandos já usados aparecem em cinza enquanto você digita. A seta para a direita aceita.</string>
     <string name="flow_scene_store_title">Encontre mais ferramentas</string>
+    <string name="flow_store_offer">Veja o que você pode instalar.</string>
     <string name="flow_scene_store_line">Digite tlstore em um terminal para ver e instalar.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d app fixado</item>

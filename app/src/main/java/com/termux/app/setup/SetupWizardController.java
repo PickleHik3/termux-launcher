@@ -253,6 +253,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             mState.picks().homeClock = mState.newHome();
             FlowResume.begin(updater, mState.picks());
         }
+        if (!guideOnly)
+            FlowResume.heldBy(mState);
         mState.setActions(new SetupState.Actions() {
             @Override public @NonNull android.app.Activity activity() {
                 return mHost.activity();
@@ -857,6 +859,19 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             leaveUnchanged();
     }
 
+    /**
+     * The activity is gone for good: swiped away, or finished. A repeat run it was the last to show
+     * is given up with it, as Back on the first step does; a first launch is still due and comes back.
+     */
+    public void onActivityFinished() {
+        if (!mOpen || !mRepeat || mState == null || !FlowResume.isHeldBy(mState))
+            return;
+        FlowResume.clear();
+        close(false);
+        // No screen to tell: the next window reads the wallpaper as it finds it.
+        SetupWallpaper.finish(mHost.context(), null, () -> {});
+    }
+
     /** Back out of a repeat run: the draft goes, and a wallpaper that was tried gives way to the old one. */
     private void leaveUnchanged() {
         Context context = mHost.context();
@@ -1057,6 +1072,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             close(false);
             return;
         }
+        if (mOpen && mCards == null && !mGuideOnly && mState != null)
+            FlowResume.heldBy(mState);
         refreshCards();
         resumeShown();
     }

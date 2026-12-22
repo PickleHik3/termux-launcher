@@ -97,6 +97,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private final android.graphics.Rect mPaneVisibleRect = new android.graphics.Rect();
     private boolean mForegroundRefreshPending;
     private int mLastMaterialTerminalPaletteSignature;
+
+    /**
+     * The palette moved with no service bound, so the shells it keeps still wear the old one. For
+     * the process, as the palette is: a window rebuilt before it is bound leaves this to the next.
+     */
+    private static boolean sSessionsOweColors;
     /** The ink the live palette wears, so the next build keeps it near the crossover. */
     @Nullable private com.termux.app.chrome.ChromeInk.Polarity mTerminalInkPolarity;
     /**
@@ -188,6 +194,15 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mHost.seedTerminalTextGround(MaterialTerminalColorScheme.lastGroundColor(mContext));
         // Set terminal fonts and colors
         checkForFontAndColors();
+    }
+
+    /** The running shells are at hand: they take a palette that was built before they were. */
+    public void onServiceConnected() {
+        if (!sSessionsOweColors) return;
+        sSessionsOweColors = false;
+        resetAllSessionColors();
+        for (com.termux.view.TerminalView view : mHost.paneViews())
+            view.invalidate();
     }
 
     /**
@@ -1298,6 +1313,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * from disk and rebuilding typefaces, which is what the combined path did on every refresh.
      */
     public void applyTerminalColors() {
+        int[] worn = TerminalColors.COLOR_SCHEME.mDefaultColors.clone();
         try {
             boolean dynamic = mHost.preferences() != null
                 && mHost.preferences().isTerminalDynamicColorsEnabled();
@@ -1356,6 +1372,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (!dynamic) mLastSchemeSignature = schemeSignature(
                 com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
                 mHost.terminalTextGround());
+            // A new activity takes its palette before it is bound to the shells of the last one.
+            sSessionsOweColors = mHost.service() == null && (sSessionsOweColors
+                || !java.util.Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors));
             resetAllSessionColors();
             // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
             // window background. Every other door here (resume, a configuration change, a return
