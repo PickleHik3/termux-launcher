@@ -3710,12 +3710,21 @@ public class TilingDesktopTest {
         boolean atBottom = frame.mTabBar.atBottom();
 
         desktop.linuxEdgeRows(70, 0xFF112233, 0xFF445566);
+        rowStands();
         assertEquals("the row facing the bar", atBottom ? 0xFF445566 : 0xFF112233, frame.mTabBar.barColour());
         assertFalse("no fade", frame.mTabBar.fades());
 
         desktop.linuxEdgeRows(70, 0, 0);
+        assertFalse("a frame without it is not worth a change", tint == frame.mTabBar.barColour());
+        rowStands();
         assertEquals("the tint is back", tint, frame.mTabBar.barColour());
         assertFalse("and still straight", frame.mTabBar.fades());
+    }
+
+    /** Long enough for the row facing a bar to be taken at its word ({@link SteadyRow}); it says nothing more. */
+    private static void rowStands() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(SteadyRow.RESTLESS_HOLD_MS));
     }
 
     @Test public void aShellBoundAfterItsBarWasSetIsWatchedForItsRow() {
@@ -3726,6 +3735,34 @@ public class TilingDesktopTest {
         assertNotNull(terminal);
         assertSame("the bar watches the terminal bound after it", terminal, frame.joinedTerminal());
         assertTrue(terminal.hasEdgeRowListener());
+    }
+
+    /** A tab switched to, or a Workspace come back to, shows a new terminal view that has drawn nothing yet. */
+    @Test public void aShellNewlyShownWearsTheRowItFirstDrawsAtOnce() {
+        TilingDesktop desktop = start();
+        idle();
+        TilingDesktopView.PaneFrame frame = frame(desktop, 1);
+        TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(1)));
+        int tint = frame.mTabBar.barColour();
+
+        drewEdgeRows(terminal, 0xFF112233);
+        assertEquals("no blink of glass first", 0xFF112233, frame.mTabBar.barColour());
+
+        drewEdgeRows(terminal, 0);
+        assertEquals("one frame without it changes nothing", 0xFF112233, frame.mTabBar.barColour());
+        rowStands();
+        assertEquals(tint, frame.mTabBar.barColour());
+    }
+
+    /** {@code terminal} drew a frame whose top and bottom rows are {@code colour}, as its sampler tells it. */
+    private static void drewEdgeRows(TerminalView terminal, int colour) {
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeTopColors", new int[] {colour});
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeBottomColors", new int[] {colour});
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeColorsColumns", 1);
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeColorsRows", 1);
+        TerminalView.EdgeRowListener told =
+            org.robolectric.util.ReflectionHelpers.getField(terminal, "mEdgeRowListener");
+        told.onEdgeRowsChanged();
     }
 
     @Test public void aDetachedFrameLeavesNoListenerOnItsTerminalAndJoinsAgainOnAttach() {
