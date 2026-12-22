@@ -171,7 +171,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
-        /** Whether the panes of the Workspace in front always fit (ADR 0068); true on Home. */
+        /** Whether the panes of the Workspace in front always fit (ADR 0069); true on Home. */
         default boolean frontFitPanes() {
             return true;
         }

@@ -3738,7 +3738,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.getContext().getString(on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off));
     }
 
-    // ---- Fit panes (ADR 0068) --------------------------------------------------------------------
+    // ---- Fit panes (ADR 0069) --------------------------------------------------------------------
 
     /** Whether Workspace {@code number}'s Fit panes is on; true for no such Workspace (the default). */
     public boolean isFitPanes(int number) {

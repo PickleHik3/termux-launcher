@@ -22,7 +22,7 @@ A **Workspace**'s switch, on by default and kept with it: on, a new pane splits 
 by hand. leader+T flips it for the Workspace in front. Code: `WindowPlacement`, `TilingDesktop.setAutoTile`.
 _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
-**Fit panes** (ADR 0068):
+**Fit panes** (ADR 0069):
 A **Workspace**'s switch, on by default and kept with it: on, dragging a border gives one side what the
 other loses and every pane stays in view; off, a **window**'s outermost border pushes the panes beyond it
 off the window at their own size. A border inside a grid trades space either way. The `pane.fit` action

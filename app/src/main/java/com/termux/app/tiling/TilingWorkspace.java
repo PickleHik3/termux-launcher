@@ -19,7 +19,7 @@ public final class TilingWorkspace {
     @Nullable String layoutState;
     /** Whether new windows tile where the user is (ADR 0050); off, each opens a window of its own. */
     boolean autoTile = true;
-    /** Whether its panes always fit (ADR 0068); off, a window's outermost edge pushes panes aside. */
+    /** Whether its panes always fit (ADR 0069); off, a window's outermost edge pushes panes aside. */
     boolean fitPanes = true;
     @Nullable String name;
     /** The saved Workspace it was saved as or loaded from (#431), by its id; null for none. */
@@ -94,7 +94,7 @@ public final class TilingWorkspace {
         return autoTile;
     }
 
-    /** Whether its Fit panes is on (the default): resizing trades space and no pane leaves its window (ADR 0068). */
+    /** Whether its Fit panes is on (the default): resizing trades space and no pane leaves its window (ADR 0069). */
     public boolean fitPanes() {
         return fitPanes;
     }

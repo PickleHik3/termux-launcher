@@ -26,7 +26,7 @@ import java.util.Map;
  * rotating turns a T into left, top right, bottom right and back. Manual splits go further, down to
  * a minimum pane size. Closing a window lets its neighbour take its space; an empty window goes away.
  *
- * <p><b>Trade</b> (ADR 0068). An edge inside a part of a window (a grid over one long pane), and every
+ * <p><b>Trade</b> (ADR 0069). An edge inside a part of a window (a grid over one long pane), and every
  * edge of a Workspace whose Fit panes is on, moves space from one side to the other: home moves, each
  * pane keeps a least size, and nothing is ever hidden.
  *
@@ -88,7 +88,7 @@ public final class Windows {
         @Nullable final float[] bleed;
         /** One Linux app at a time: a Linux app is placed in a window of its own, and nothing is placed beside one. */
         final boolean linuxAlone;
-        /** The Workspace's Fit panes switch (ADR 0068): every edge trades space, and nothing is pushed off the window. */
+        /** The Workspace's Fit panes switch (ADR 0069): every edge trades space, and nothing is pushed off the window. */
         final boolean fits;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
