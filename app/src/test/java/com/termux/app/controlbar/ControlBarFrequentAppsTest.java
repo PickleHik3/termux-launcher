@@ -198,6 +198,10 @@ public class ControlBarFrequentAppsTest {
         touch(MotionEvent.ACTION_DOWN, x, y, 0);
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ViewConfiguration.getLongPressTimeout() + 50L));
         assertEquals(Collections.singletonList("menu a"), heard);
+        // In a full run the wait above now and then lays the window out at no size, and a lift needs one.
+        View window = view.getRootView();
+        if (window.getWidth() == 0) window.layout(0, 0, WIDTH, HEIGHT);
+        lay();
         // To the right of the last pin: after it.
         float toX = deck.slotLeft(1) + deck.targetPx * 0.98f, toY = deck.iconCentreY;
         for (int i = 1; i <= 8; i++) touch(MotionEvent.ACTION_MOVE, x + (toX - x) * i / 8f, y + (toY - y) * i / 8f, 600L + 16L * i);
@@ -205,7 +209,6 @@ public class ControlBarFrequentAppsTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000L));
         List<String> pinned = new ArrayList<>();
         for (PinnedItem item : storedPins()) pinned.add(((PinnedAppItem) item).appRef.packageName);
-        View window = view.getRootView();
         // A refused lift leaves the pins alone too: it needs the bar in a window that has a size.
         assertEquals("attached " + view.isAttachedToWindow() + ", " + window + " " + window.getWidth() + "x"
             + window.getHeight(), Arrays.asList("p", "q", "a"), pinned);
