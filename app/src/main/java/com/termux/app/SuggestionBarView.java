@@ -688,7 +688,7 @@ public final class SuggestionBarView extends GridLayout
      * held and repaint; the rendered caches live here, not in the provider.
      */
     private final LauncherAppDataProvider.IconArtworkListener iconArtworkListener = () -> {
-        invalidateIconArtwork();
+        dropRendersOfOldArtwork();
         scheduleCatalogRefreshRender();
     };
     /** The icons the last config chose; null before the first. */
@@ -1901,6 +1901,11 @@ public final class SuggestionBarView extends GridLayout
     private void invalidateIconArtwork() {
         LauncherAppDataProvider existing = LauncherAppDataProvider.peekInstance();
         if (existing != null) existing.icons().invalidateAll();
+        dropRendersOfOldArtwork();
+    }
+
+    /** The provider changed all the artwork and holds the new: only what this row rendered is old. */
+    private void dropRendersOfOldArtwork() {
         invalidateRenderedIconCaches();
         syncIconPackIdentity();
     }
@@ -2601,7 +2606,7 @@ public final class SuggestionBarView extends GridLayout
             shortcutCache.clear();
             // An updated app's icon is found under its new version; the others' still hold, unless
             // the packs moved. Asked here too: a row off its page is not listening.
-            if (!iconCache.iconPackIdentity().equals(appDataProvider.iconPackIdentity())) invalidateIconArtwork();
+            if (!iconCache.iconPackIdentity().equals(appDataProvider.iconPackIdentity())) dropRendersOfOldArtwork();
             else lastSurfaceRenderSignature = 0;
             pruneUnavailablePinnedItems();
             invalidateAzRankCache();

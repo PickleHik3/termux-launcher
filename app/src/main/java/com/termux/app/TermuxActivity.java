@@ -31015,13 +31015,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // to put it on screen: the drawer had already read the old catalogue in bind() on the way
         // open. It turned up on the next open, or when `termux-reload-settings` came through the
         // package path, which is what made this look like a reload was required.
+        //
+        // No package changed: Linux apps are listed anew on every refresh, each with its icon's own
+        // version, so the other apps keep their entries and nothing else is drawn again.
+        java.util.Set<String> noPackage = java.util.Collections.emptySet();
         if (isLauncherCatalogEnabled() && mSuggestionBarView != null) {
-            mSuggestionBarView.refreshAllApps(null);
+            mSuggestionBarView.refreshAllApps(noPackage);
         } else {
             // The drawer's catalogue is not the dock's: it refreshes even with the suggestion bar
             // switched off or its view not built yet.
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
-                .refreshAsync(null, this::refreshFrequentApps);
+                .refreshAsync(noPackage, this::refreshFrequentApps);
         }
         if (mSheets.appDrawerControllerIfBuilt() != null) {
             mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();

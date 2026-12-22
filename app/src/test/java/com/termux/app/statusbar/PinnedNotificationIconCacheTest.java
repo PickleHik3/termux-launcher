@@ -59,5 +59,9 @@ public class PinnedNotificationIconCacheTest {
 
         assertEquals("the card is drawn again", 1, told[0]);
         assertEquals(Color.BLUE, ((ColorDrawable) icons.get(PKG)).getColor());
+
+        packages.setApplicationIcon(PKG, new ColorDrawable(Color.GREEN));
+        icons.onAppIconsUpdated();
+        assertEquals("an updated app", Color.GREEN, ((ColorDrawable) icons.get(PKG)).getColor());
     }
 }

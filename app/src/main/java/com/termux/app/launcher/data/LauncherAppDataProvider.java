@@ -434,6 +434,8 @@ public final class LauncherAppDataProvider {
         artworkRevision++;
         iconPackIdentity = null;
         iconStore.invalidateAll();
+        // Named now, so what the coming scan puts in the store is already filed under it.
+        iconPackIdentity();
     }
 
     /**
