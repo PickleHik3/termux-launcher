@@ -5073,8 +5073,10 @@ public final class SuggestionBarView extends GridLayout
             }
         }
         // The launcher's entries share one made-up package: the by-package fallbacks below would
-        // answer a Display pin the catalogue does not list with the Terminal entry.
-        if (com.termux.app.launcher.LauncherEntries.isEntry(ref)) return null;
+        // answer a Display pin the catalogue does not list with the Terminal entry. So do the Linux
+        // apps: a removed one would come back as another.
+        if (com.termux.app.launcher.LauncherEntries.isEntry(ref)
+            || com.termux.app.x11.X11Apps.isLinuxApp(ref)) return null;
         if (injectedSuggestionButtons == null) {
             LauncherAppEntry resolved = appDataProvider.findDefaultByPackage(ref.packageName);
             if (resolved != null) {

@@ -176,6 +176,23 @@ public class SuggestionBarPinnedRowTest {
         assertEquals(beta.appRef.stableId(), ((PinnedAppItem) left.get(1)).appRef.stableId());
     }
 
+    /** Every Linux app is listed under one package, so looking one up by its package finds any of them. */
+    @Test public void aRemovedLinuxAppsPinNeverBecomesAnotherLinuxApp() {
+        AppRef kept = com.termux.app.x11.X11Apps.ref("kept.desktop");
+        LauncherConfigRepository store = new LauncherConfigRepository(new Store());
+        store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(new PinnedAppItem(LauncherEntries.terminal()),
+            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("removed.desktop"))));
+        bar.setConfigRepository(store);
+        ReflectionHelpers.setField(bar, "allApps", new ArrayList<>(Collections.singletonList(
+            new com.termux.app.launcher.model.LauncherAppEntry(kept, "Kept", null))));
+
+        ReflectionHelpers.callInstanceMethod(bar, "pruneUnavailablePinnedItems");
+
+        List<PinnedItem> left = store.loadPinnedItems();
+        assertEquals(1, left.size());
+        assertEquals(LauncherEntries.terminal().stableId(), ((PinnedAppItem) left.get(0)).appRef.stableId());
+    }
+
     @Test public void uninstallingAPinnedAppLeavesAFolderWhereItWasPutInTheDrawer() {
         PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
         folder.apps.add(new PinnedAppItem(LauncherEntries.terminal()));
