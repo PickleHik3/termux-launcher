@@ -30,9 +30,10 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   around, Review. The bottom button goes on; on Getting around, Skip beside it leaves the practice.
   A pill at the top shows the state of the terminal. The Dock is in the `ui` tree underneath, so
   `control_bar` does not mean the flow is over; tips follow it one after another. `app-driver.sh
-  ready` clears all of it. The setup
-  cards sheet reopens only for a never-shown card: Settings > System > Run setup again, or
-  `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; one card
+  ready` clears all of it. The whole
+  flow opens again from Settings > System > Run setup again, or
+  `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; Back on
+  its first step then leaves it. The setup cards sheet reopens only for a never-shown card; one card
   with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
   A cold start shows about 3 s of splash: poll `ui` before tapping.
 

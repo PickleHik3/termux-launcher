@@ -151,7 +151,7 @@ public final class SettingsEditorDoors {
         return intent;
     }
 
-    /** Setup's pages over the launcher, with the choices as they stand; Settings closes under them. */
+    /** Setup's pages over the launcher, with the choices as they stand. */
     @NonNull
     public static Intent rerunSetupIntent(@NonNull Context context) {
         return new Intent(context, TermuxActivity.class)
