@@ -27106,7 +27106,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : mTermuxTerminalSessionActivityClient.getCurrentStoredSession();
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell,
+            if (canBecomeTile(shell)) adoptShellIntoTile(shell,
                 com.termux.app.terminal.ServiceShellAdoption.opensFocused(shell, current));
         }
     }
@@ -35902,7 +35902,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
             // shell is no window of this kind.
             if (!canBecomeTile(session)) return false;
-            if (mTilingDesktop == null || !mTilingDesktop.adoptShell(session, true)) return false;
+            if (!adoptShellIntoTile(session, true)) return false;
             if (getTermuxTerminalSessionClient() != null) {
                 getTermuxTerminalSessionClient().checkForFontAndColors();
                 getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
@@ -36117,6 +36117,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         return seedWindowSize(shell);
+    }
+
+    /**
+     * Takes a shell nobody drew yet into a tile, with a starting size: its command runs only once
+     * it has one, and a tile out of view (a Workspace behind, a stopped launcher) is never laid
+     * out. False when the desktop did not take it.
+     */
+    private boolean adoptShellIntoTile(@NonNull TerminalSession shell, boolean focus) {
+        if (mTilingDesktop == null || !mTilingDesktop.adoptShell(shell, focus)) return false;
+        // With no terminal to borrow a size from, a standard one; its view gives it its own later.
+        if (!seedTrmxPaneSize(shell)) shell.updateSize(80, 24, 10, 20);
+        return true;
     }
 
     private boolean seedWindowSize(@NonNull TerminalSession shell) {
@@ -40018,8 +40030,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void adoptShellQuietly(TerminalSession session) {
-            if (mTilingDesktop == null || !canBecomeTile(session)) return;
-            mTilingDesktop.adoptShell(session, false);
+            if (canBecomeTile(session)) adoptShellIntoTile(session, false);
         }
 
         @Override public void captureTerminalDeparture() {
