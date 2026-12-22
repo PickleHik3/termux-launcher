@@ -46,9 +46,8 @@ public class TerminalBitmap {
     private static final String LOG_TAG = "TerminalBitmap";
 
     public TerminalBitmap(int num, TerminalSixel sixel, int Y, int X, int cellW, int cellH, TerminalBuffer screen) {
-        Bitmap bm = sixel.getBitmap();
-        bm = resizeBitmapConstraints(bm, sixel.getWidth(), sixel.getHeight(), cellW, cellH, screen.mColumns - X);
-        addBitmap(num, bm, Y, X, cellW, cellH, screen);
+        int wide = sixel.cellsWide(cellW, screen.mColumns - X);
+        addBitmap(num, sixel.toBitmap(wide * cellW, sixel.cellsHigh(cellH) * cellH), Y, X, cellW, cellH, screen);
     }
 
     public TerminalBitmap(int num, byte[] image, int Y, int X, int cellW, int cellH, int width, int height, boolean aspect, TerminalBuffer screen) {
@@ -172,11 +171,11 @@ public class TerminalBitmap {
         scrollLines = h - s;
     }
 
-    static public Bitmap resizeBitmap(String logTag, String label, TerminalSessionClient client, Bitmap bm, int w, int h) {
+    static public Bitmap resizeBitmap(Bitmap bm, int w, int h) {
         long newBitmapSize = (long) w * (long) h * 4L;
         if (newBitmapSize <= 0 || newBitmapSize > MAX_BITMAP_SIZE) {
-            Logger.logError(client, logTag,
-                "The new " + label + " bitmap after resize with width " + w + " and height " + h +
+            Logger.logError(null, LOG_TAG,
+                "The new terminal bitmap after resize with width " + w + " and height " + h +
                     " has size " + newBitmapSize + " greater than max bitmap size " + MAX_BITMAP_SIZE);
             return null;
         }
@@ -187,17 +186,13 @@ public class TerminalBitmap {
         try {
             newbm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         } catch (OutOfMemoryError e) {
-            Logger.logWarn(client, logTag, "Out of memory resizing " + label + " bitmap");
+            Logger.logWarn(null, LOG_TAG, "Out of memory resizing terminal bitmap");
             return null;
         }
         int newWidth = Math.min(bm.getWidth(), w);
         int newHeight = Math.min(bm.getHeight(), h);
         newbm.setPixels(pixels, 0, bm.getWidth(), 0, 0, newWidth, newHeight);
         return newbm;
-    }
-
-    static public Bitmap resizeBitmap(Bitmap bm, int w, int h) {
-        return resizeBitmap(LOG_TAG, "terminal", null, bm, w, h);
     }
 
     static public Bitmap resizeBitmapConstraints(Bitmap bm, int w, int h, int cellW, int cellH, int Columns) {

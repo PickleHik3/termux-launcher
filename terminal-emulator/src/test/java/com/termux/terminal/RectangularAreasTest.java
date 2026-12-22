@@ -120,6 +120,15 @@ public class RectangularAreasTest extends TerminalTestCase {
         assertEffectAttributesSet(effectLine(b, u, 0), effectLine(bu, bu, 0), effectLine(0, 0, 0));
     }
 
+    /** A picture's cell holds the picture's number, not colours and effects to change. */
+    public void testChangedAttributesLeaveAPictureAlone() {
+        withTerminalSized(3, 3);
+        long picture = TextStyle.encodeBitmap(300, 0, 0);
+        mTerminal.getScreen().setChar(1, 0, '+', picture);
+        enterString("\033[2*x\033[1;1;1;3;1$r\033[1;1;1;3;7$t");
+        assertEquals(picture, mTerminal.getScreen().getStyleAt(0, 1));
+    }
+
     /** The area is the one named, inside the margins in origin mode, however far its numbers reach. */
     public void testChangedAttributesStayInTheNamedArea() {
         final int b = TextStyle.CHARACTER_ATTRIBUTE_BOLD;

@@ -107,7 +107,7 @@ public final class TextStyle {
     /**
      * Normal foreground and background colors and no effects.
      */
-    final static long NORMAL = encode(COLOR_INDEX_FOREGROUND, COLOR_INDEX_BACKGROUND, 0);
+    public final static long NORMAL = encode(COLOR_INDEX_FOREGROUND, COLOR_INDEX_BACKGROUND, 0);
 
     static long encode(int foreColor, int backColor, int effect) {
         return encode(foreColor, backColor, effect, UNDERLINE_STYLE_NONE);

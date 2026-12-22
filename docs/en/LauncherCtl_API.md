@@ -482,7 +482,9 @@ Answers `{"ok": true, "pane": "…", "state": "normal", "percent": 42}`. A pane 
 started yet is 409 `pane_not_ready`. Rate limit: 600 a minute, the same as agent status reports,
 since a build prints a percentage often.
 
-`POST /v1/clipboard` takes `{"text": "…"}` and answers `{"ok": true, "length": 12}`.
+`POST /v1/clipboard` takes `{"text": "…"}` and answers `{"ok": true, "length": 12}`. The clipboard
+holds 102,400 characters: of a longer text it gets the start, `length` says how much, and the answer
+has `"truncated": true`.
 `GET /v1/clipboard` answers `{"ok": true, "text": "…"}` (`""` when the clipboard holds no text).
 
 The clipboard is the one place a signal can *take* something from the user or replace what they

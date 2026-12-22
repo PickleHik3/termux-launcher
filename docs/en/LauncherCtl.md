@@ -204,6 +204,8 @@ launcherctl clipboard paste
 Writes or reads the Android clipboard, the one the terminal, the keyboard, the display and every
 app share. `copy` works whether or not the launcher is on screen. `paste` only answers while the
 launcher is on screen and **Settings → Workspace → Clipboard → Let programs read the clipboard** is on.
+The clipboard holds 102,400 characters; `copy` keeps the start of a longer text and answers
+`"truncated": true`.
 
 ```sh
 git diff | launcherctl clipboard copy
