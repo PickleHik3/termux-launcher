@@ -327,6 +327,14 @@ public class HostedFloatTest {
         assertTrue("risen: " + lift, lift > 0f);
         assertTrue("no higher than the grid's top", CELL_TOP - lift >= GRID_TOP);
 
+        // Told again while the page still slides in from below: it is lifted for where it will rest,
+        // not by what the slide has left, which would stand it over the pane above it.
+        mController.setHomeFloatObstructions(page + 80, page + 880, -1);
+        mGrid.setTranslationY(700f);
+        mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
+        assertEquals("the same lift part-way through a slide", -lift, mCell.getTranslationY(), 0f);
+        mGrid.setTranslationY(0f);
+
         mController.setHomeFloatObstructions(page + 80, page + 880, -1);
         assertEquals("the keyboard down: back where the grid put it", 0f,
             mCell.getTranslationY(), 0f);

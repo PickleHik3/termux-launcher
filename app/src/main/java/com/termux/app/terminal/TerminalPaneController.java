@@ -1662,7 +1662,8 @@ public class TerminalPaneController {
         /**
          * How far the widget rises: what the cursor row's bottom past the keyboard's top asks, but
          * never above the room's top nor the top of the grid that clips it. In screen pixels, read
-         * without the lift already applied.
+         * where all of it is laid out: without the lift already applied, and without the slide that
+         * is carrying its page, whose end is where it meets the keyboard.
          */
         private int liftPx(@NonNull View target) {
             if (mHomeKeyboardTopOnScreenPx < 0 || mWindow.active == null || !target.isShown())
@@ -1672,17 +1673,17 @@ public class TerminalPaneController {
             if (emulator == null || emulator.mRows <= 0) return 0;
             int row = Math.max(0, Math.min(emulator.mRows - 1, emulator.getCursorRow()));
             float rowBottom = view.getRowTopPixels(row) + view.getTerminalCellHeightPixels();
-            float liftedBy = mLifted == target ? target.getTranslationY() : 0f;
             int[] at = new int[2];
-            view.getLocationOnScreen(at);
-            int cursorBottom = Math.round(at[1] - liftedBy + rowBottom);
-            target.getLocationOnScreen(at);
-            int widgetTop = Math.round(at[1] - liftedBy);
+            int[] root = new int[2];
+            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(view, at, root);
+            int cursorBottom = Math.round(at[1] + rowBottom);
+            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(target, at, root);
+            int widgetTop = at[1];
             int ceiling = mHomeRoomTopOnScreenPx == Integer.MIN_VALUE ? 0
                 : mHomeRoomTopOnScreenPx + mHomeFloatMarginPx;
             if (target.getParent() instanceof View) {
                 View parent = (View) target.getParent();
-                parent.getLocationOnScreen(at);
+                com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(parent, at, root);
                 ceiling = Math.max(ceiling, at[1] + parent.getPaddingTop());
             }
             return HomeFloatPolicy.hostedLiftPx(true, cursorBottom, mHomeKeyboardTopOnScreenPx,
