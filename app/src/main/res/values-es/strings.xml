@@ -697,7 +697,7 @@
     <string name="settings_source_code_title">Código fuente</string>
     <string name="settings_source_code_summary">GitHub</string>
     <string name="settings_restart_launcher_title">Reiniciar el launcher</string>
-    <string name="settings_restart_launcher_summary">Vuelve a cargar las pantallas del launcher. Las sesiones de terminal siguen en marcha</string>
+    <string name="settings_restart_launcher_summary">Vuelve a cargar las pantallas del launcher. Las sesiones de terminal siguen en marcha.</string>
     <string name="settings_restart_launcher_confirm">¿Volver a cargar el launcher? Regresa en un momento y tus sesiones de terminal siguen en marcha.</string>
     <string name="settings_restart_launcher_action">Reiniciar</string>
     <string name="settings_whats_new_title">Novedades</string>

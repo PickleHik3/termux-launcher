@@ -697,7 +697,7 @@
     <string name="settings_source_code_title">Code source</string>
     <string name="settings_source_code_summary">GitHub</string>
     <string name="settings_restart_launcher_title">Redémarrer le lanceur</string>
-    <string name="settings_restart_launcher_summary">Recharge les écrans du lanceur. Les sessions du terminal continuent</string>
+    <string name="settings_restart_launcher_summary">Recharge les écrans du lanceur. Les sessions du terminal continuent.</string>
     <string name="settings_restart_launcher_confirm">Recharger le lanceur ? Il revient dans un instant et vos sessions du terminal continuent.</string>
     <string name="settings_restart_launcher_action">Redémarrer</string>
     <string name="settings_whats_new_title">Nouveautés</string>

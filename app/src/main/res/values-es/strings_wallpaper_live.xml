@@ -4,7 +4,7 @@
     <string name="wallpaper_kind_video">Vídeo</string>
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Tipo de fondo de pantalla</string>
-    <string name="wallpaper_moving_needs_live_blur">Los fondos en movimiento funcionan con Desenfoque en vivo activado, en Ajustes › Sistema › Batería y rendimiento.</string>
+    <string name="wallpaper_moving_needs_live_blur">Los fondos en movimiento funcionan con Desenfoque en vivo activado, en Ajustes › Sistema › Cristal.</string>
     <string name="shader_gallery_heading">Galería</string>
     <string name="shader_gallery_offline">Ahora mismo no se puede acceder a la galería</string>
     <string name="shader_gallery_tile">%1$s, de la galería</string>

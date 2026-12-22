@@ -4,7 +4,7 @@
     <string name="wallpaper_kind_video">Vidéo</string>
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Type de fond d’écran</string>
-    <string name="wallpaper_moving_needs_live_blur">Les fonds animés s’animent si Flou en direct est activé, dans Paramètres › Système › Batterie et vitesse.</string>
+    <string name="wallpaper_moving_needs_live_blur">Les fonds animés s’animent si Flou en direct est activé, dans Paramètres › Système › Verre.</string>
     <string name="shader_gallery_heading">Galerie</string>
     <string name="shader_gallery_offline">La galerie est injoignable pour l’instant</string>
     <string name="shader_gallery_tile">%1$s, de la galerie</string>

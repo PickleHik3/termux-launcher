@@ -690,7 +690,7 @@
     <string name="settings_source_code_title">Quellcode</string>
     <string name="settings_source_code_summary">GitHub</string>
     <string name="settings_restart_launcher_title">Launcher neu starten</string>
-    <string name="settings_restart_launcher_summary">Lädt die Oberfläche des Launchers neu. Terminalsitzungen laufen weiter</string>
+    <string name="settings_restart_launcher_summary">Lädt die Oberfläche des Launchers neu. Terminalsitzungen laufen weiter.</string>
     <string name="settings_restart_launcher_confirm">Launcher neu laden? Er ist gleich wieder da, und deine Terminalsitzungen laufen weiter.</string>
     <string name="settings_restart_launcher_action">Neu starten</string>
     <string name="settings_whats_new_title">Neuigkeiten</string>
