@@ -227,6 +227,27 @@ public class ResizeTest extends TerminalTestCase {
 		resize(5, 4).assertLinesAre("a" + flag + "b ", flag + "   ", "     ", "     ");
 	}
 
+	/** A wide character that fills the row leaves the cursor on its second half. */
+	public void testResizeKeepsTheCursorOnTheSecondHalfOfAWideCharacter() {
+		withTerminalSized(6, 4).enterString("one\r\nabcd\u6f22").assertCursorAt(1, 5);
+		resize(8, 4).assertLinesAre("one     ", "abcd\u6f22  ", "        ", "        ").assertCursorAt(1, 5);
+		resize(4, 4).assertLinesAre("one ", "abcd", "\u6f22  ", "    ").assertCursorAt(2, 1);
+		// With text after it, as when a program moves the cursor there.
+		withTerminalSized(6, 4).enterString("one\r\na\u6f22bc\033[2;3H").assertCursorAt(1, 2);
+		resize(8, 4).assertCursorAt(1, 2);
+	}
+
+	/** The same for a cursor on any cell of an enlarged block, whose text all sits in its first cell. */
+	public void testResizeKeepsTheCursorInsideASizedBlock() {
+		withTerminalSized(8, 5).enterString("one\r\n\033]66;s=2:w=2;ab\033\\\033[2;3H").assertCursorAt(1, 2);
+		resize(10, 5).assertCursorAt(1, 2);
+		withTerminalSized(8, 5).enterString("one\r\n\033]66;s=2:w=2;ab\033\\\033[3;3H").assertCursorAt(2, 2);
+		resize(10, 5).assertCursorAt(2, 2);
+		// Too wide for the new screen even at normal size, so the block itself goes.
+		withTerminalSized(8, 5).enterString("one\r\n\033]66;s=1:w=6;ab\033\\\033[2;3H").assertCursorAt(1, 2);
+		resize(4, 5).assertCursorAt(1, 2);
+	}
+
 	/** The bottom-anchored resize the host surfaces use: it may only anchor an actual bottom prompt. */
 	public void testBottomAnchoredResizeAnchorsOnlyAPromptNearTheBottomEdge() {
 		final int cols = 3;

@@ -657,8 +657,12 @@ public final class TerminalBuffer implements TerminalContent {
                                 writeTextBlock(currentOutputExternalColumn, currentOutputExternalRow,
                                     blockText, KittyTextSizing.withDemoted(sizeRecord, !fits),
                                     blockStyle, blockDecoration, blockHyperlink);
-                                if (oldCursorRow == externalOldRow && oldCursorColumn == currentOldCol) {
-                                    newCursorColumn = currentOutputExternalColumn;
+                                int coveredColumns = KittyTextSizing.isDemoted(sizeRecord)
+                                    ? cellWidth : scale * cellWidth;
+                                if (cursorAtThisRow && oldCursorColumn >= currentOldCol
+                                    && oldCursorColumn < currentOldCol + coveredColumns) {
+                                    newCursorColumn = currentOutputExternalColumn
+                                        + Math.min(oldCursorColumn - currentOldCol, placeColumns - 1);
                                     newCursorRow = currentOutputExternalRow;
                                     newCursorPlaced = true;
                                 }
@@ -667,6 +671,11 @@ public final class TerminalBuffer implements TerminalContent {
                         } else if (KittyTextSizing.offsetYOf(sizeRecord) > 0) {
                             // A cell on one of the block's lower rows: the anchor is not on this
                             // row, so keep the column it took so following text stays put.
+                            if (cursorAtThisRow && oldCursorColumn == currentOldCol) {
+                                newCursorColumn = Math.min(currentOutputExternalColumn, mColumns - 1);
+                                newCursorRow = currentOutputExternalRow;
+                                newCursorPlaced = true;
+                            }
                             currentOutputExternalColumn++;
                         }
                         currentOldCol++;
@@ -703,14 +712,24 @@ public final class TerminalBuffer implements TerminalContent {
                             .appendCodePointToCell(outputColumn, codePoint);
                     }
                     if (displayWidth > 0) {
-                        if (oldCursorRow == externalOldRow && oldCursorColumn == currentOldCol) {
-                            newCursorColumn = currentOutputExternalColumn;
+                        // The cursor may stand on any cell the character covers: one that fills
+                        // the row leaves it on the second.
+                        if (cursorAtThisRow && oldCursorColumn >= currentOldCol
+                            && oldCursorColumn < currentOldCol + displayWidth) {
+                            newCursorColumn = currentOutputExternalColumn + oldCursorColumn - currentOldCol;
                             newCursorRow = currentOutputExternalRow;
                             newCursorPlaced = true;
                         }
                         currentOldCol += displayWidth;
                         currentOutputExternalColumn += displayWidth;
                     }
+                }
+                if (cursorAtThisRow && !newCursorPlaced) {
+                    // What it stood on was not carried over, as a block too wide for the new
+                    // screen is not. Leave it at the end of what is left of its row, never at the top left.
+                    newCursorColumn = Math.min(currentOutputExternalColumn, mColumns - 1);
+                    newCursorRow = currentOutputExternalRow;
+                    newCursorPlaced = true;
                 }
                 // Old row has been copied. Check if we need to insert newline if old line was not wrapping:
                 if (externalOldRow != (oldScreenRows - 1) && !oldLine.mLineWrap) {
