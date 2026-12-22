@@ -149,6 +149,15 @@ public class LauncherCategorySortPromptTest {
         assertEquals("travel", result.get("com.example.maps"));
     }
 
+    /** What Gemma answers: category ids alone on their lines, and a tail that lists apps again. */
+    @Test public void parsePastedReplyReadsHeadingsWithoutBracketsAndKeepsTheFirstAnswer() {
+        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST,
+            "social\ncom.whatsapp\n**finance**:\ncom.bank\n\n[other]\ncom.whatsapp\ncom.bank\n",
+            new java.util.HashSet<>(java.util.Arrays.asList("com.whatsapp", "com.bank")));
+        assertEquals("social", result.get("com.whatsapp"));
+        assertEquals("finance", result.get("com.bank"));
+    }
+
     @Test public void parsePastedReplyDropsPackageNotInKnownSet() {
         Set<String> known = new HashSet<>(Arrays.asList("com.example.chat"));
         Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(LIST, 

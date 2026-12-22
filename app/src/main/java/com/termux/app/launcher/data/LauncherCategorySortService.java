@@ -758,11 +758,26 @@ public final class LauncherCategorySortService extends Service {
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer batch(@NonNull List<String> packages) {
-            List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
-            for (String packageName : packages) apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label(packageName)));
+            List<LauncherCategorySortPrompt.AppEntry> apps = entries(packages);
             return ask(manager, modelId, LauncherCategorySortPrompt.pasteablePrompt(list, apps),
                 LauncherCategoryRemoteSort.maxTokens(packages.size()), REMOTE_BLOCK_TIMEOUT_MS, false,
                 content -> LauncherCategorySortPrompt.parsePastedReply(list, content, new HashSet<>(packages)));
+        }
+
+        @NonNull
+        @Override
+        public LauncherCategoryRemoteSort.Answer lines(@NonNull List<String> packages) {
+            List<LauncherCategorySortPrompt.AppEntry> apps = entries(packages);
+            return ask(manager, modelId, LauncherCategorySortPrompt.batchPrompt(list, apps),
+                LauncherCategorySortPrompt.batchMaxTokens(list, apps), REMOTE_BLOCK_TIMEOUT_MS, false,
+                content -> LauncherCategorySortPrompt.parseBatchReply(list, content, apps));
+        }
+
+        @NonNull
+        private List<LauncherCategorySortPrompt.AppEntry> entries(@NonNull List<String> packages) {
+            List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
+            for (String packageName : packages) apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label(packageName)));
+            return apps;
         }
 
         @NonNull

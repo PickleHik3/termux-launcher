@@ -376,7 +376,7 @@ public final class LauncherCategorySortPrompt {
 
         LauncherCategoryFile parsed;
         try {
-            parsed = LauncherCategoryFile.parse(new StringReader(reply));
+            parsed = LauncherCategoryFile.parse(new StringReader(withHeadings(list, reply)));
         } catch (IOException ignored) {
             // Unreachable for a StringReader, but the signature declares it.
             return slugByPackage;
@@ -394,10 +394,25 @@ public final class LauncherCategorySortPrompt {
             for (String packageName : section.getValue()) {
                 String known = knownByLowercase.get(packageName.trim().toLowerCase(Locale.US));
                 if (known == null) continue;
-                slugByPackage.put(known, category.slug);
+                slugByPackage.putIfAbsent(known, category.slug);
             }
         }
         return slugByPackage;
+    }
+
+    /**
+     * The reply with a line that is only a category id ("utilities", "**utilities**:") made the
+     * {@code [utilities]} heading it stands for: small models leave the brackets off.
+     */
+    @NonNull
+    private static String withHeadings(@NonNull AppDrawerCategoryList list, @NonNull String reply) {
+        List<String> slugs = categorySlugs(list);
+        StringBuilder out = new StringBuilder(reply.length());
+        for (String line : reply.split("\n")) {
+            String name = line.replaceAll("[*`#:]", " ").trim().toLowerCase(Locale.ROOT);
+            out.append(slugs.contains(name) ? "[" + name + "]" : line).append('\n');
+        }
+        return out.toString();
     }
 
     /**
