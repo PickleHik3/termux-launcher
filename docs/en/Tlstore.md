@@ -35,7 +35,7 @@ Ten items; each brings whatever it needs along with it. Ask about any of them fi
 | --- | --- |
 | `btop` | A resource monitor that sees the whole phone, run as the shell user through [Shizuku](Shizuku.md#the-privileged-lane). Launcher only. |
 | `claude-code` | Claude Code, Anthropic's coding agent for the terminal. About 200 MB. Sign in by running `claude`. |
-| `codex` | Codex, OpenAI's coding agent, as built for Android by the codex-termux port. About 275 MB. Sign in by running `codex`. |
+| `codex` | Codex, OpenAI's coding agent, from Termux's own package. About 400 MB. Sign in by running `codex`. |
 | `dawn` | A writing pad for the terminal: your markdown takes shape as you type. |
 | `fastfetch` | System information beside an animated logo. Launcher only. |
 | `fish-shell` | The fish shell with the launcher's setup: a prompt that follows your wallpaper colours, `eza`, `zoxide` and two plugins. |
@@ -66,8 +66,8 @@ set up from **Settings → Workspace → TUI app themes** (or run
 | `tlstore remove kitten` | Remove an item tlstore installed |
 | `tlstore update` | Fetch the newest item list and show what can be upgraded, tlstore included; installs nothing. `--offline` uses the item list you already have |
 | `tlstore upgrade` | Bring everything up to date, tlstore itself too; `tlstore upgrade codex` does just that item |
-| `tlstore rollback codex` | Go back one version and hold the item there |
-| `tlstore hold codex` / `tlstore unhold codex` | Keep an item at its version when you upgrade, or let it upgrade again |
+| `tlstore rollback opencode` | Go back one version and hold the item there |
+| `tlstore hold opencode` / `tlstore unhold opencode` | Keep an item at its version when you upgrade, or let it upgrade again |
 | `tlstore refresh` | Fetch the newest item list without changing anything installed |
 | `tlstore display` | Set up graphics for Linux apps on the display |
 | `tlstore doctor` | Check that everything is in place |
