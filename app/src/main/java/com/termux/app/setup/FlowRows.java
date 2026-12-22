@@ -206,6 +206,23 @@ final class FlowRows {
         }
     }
 
+    /** Puts the choice made at the row's end, in the accent colour, and a tap on the row changes it. */
+    static void choice(@NonNull Row row, @NonNull CharSequence value, @NonNull Runnable change) {
+        Context context = row.root.getContext();
+        TextView view = SetupUi.text(context, 14.5f, false, SetupUi.accent(row.root));
+        view.setText(value);
+        view.setGravity(Gravity.END);
+        view.setMaxWidth(SetupUi.dp(context, 190));
+        row.end.addView(view, 0, wrap(SetupUi.dp(context, 4)));
+        ImageView chevron = new ImageView(context);
+        chevron.setImageResource(R.drawable.ic_editor_chevron_right);
+        chevron.setColorFilter(SetupUi.onSurfaceVariant(row.root));
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int size = SetupUi.dp(context, 20);
+        row.end.addView(chevron, new LinearLayout.LayoutParams(size, size));
+        row.onTap(change);
+    }
+
     /** A card's page: a vertical column the sheet scrolls. */
     @NonNull
     static LinearLayout page(@NonNull Context context) {
@@ -217,9 +234,7 @@ final class FlowRows {
     /** The card's heading, with an optional line under it. */
     static void heading(@NonNull LinearLayout page, @StringRes int titleRes, @StringRes int lineRes) {
         Context context = page.getContext();
-        TextView title = SetupUi.text(context, 22f, true, SetupUi.onSurface(page));
-        title.setText(titleRes);
-        page.addView(title, SetupUi.matchWrap(0));
+        SetupUi.headline(page, titleRes, 32f);
         if (lineRes != 0) {
             TextView line = SetupUi.text(context, 14f, false, SetupUi.onSurfaceVariant(page));
             line.setText(lineRes);
@@ -326,8 +341,10 @@ final class FlowRows {
             pill.setFocusable(true);
             final int index = i;
             pill.setOnClickListener(view -> {
-                if (current[0] == index) {
-                    if (everyTap) onPick.onPick(index);
+                if (current[0] == index) return;
+                if (everyTap) {
+                    // An action, not a choice: nothing stays picked.
+                    onPick.onPick(index);
                     return;
                 }
                 current[0] = index;

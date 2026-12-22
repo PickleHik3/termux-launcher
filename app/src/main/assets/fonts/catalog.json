@@ -629,6 +629,82 @@
           "sizeBytes": 2396148
         }
       }
+    },
+    {
+      "id": "dotmatrix-code",
+      "displayName": "DotMatrix Code",
+      "summary": "Letters built from dots, like an old printer or station sign, with a programming ligature set.",
+      "recommended": false,
+      "variable": false,
+      "releaseTag": "2.000",
+      "homepageUrl": "https://github.com/Gissio/font_DotMatrix",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://github.com/Gissio/font_DotMatrix/blob/2.000/OFL.txt",
+      "licenseNotice": "Copyright 2026 The DotMatrix Project Authors (https://github.com/Gissio/font_DotMatrix). This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+      "defaultLigatures": "cursor",
+      "defaultFontFeatures": "",
+      "weightAxis": null,
+      "archives": [],
+      "faces": {
+        "regular": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCode-Regular.ttf",
+          "sha256": "a2a1374abe24f0300b980992478dfef02b5185ba763d8468d5eb64383d753aa2",
+          "sizeBytes": 970196
+        },
+        "bold": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCode-Bold.ttf",
+          "sha256": "a6a281cd1e50751f306e1e7dca1e95b79e7bdc3354321886069d285aa0f8a5f5",
+          "sizeBytes": 1712880
+        },
+        "italic": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCode-Italic.ttf",
+          "sha256": "703f30ae7be13df88d0d8ddfda9a682f2615e9ddbfb537e19e375e195fc3a295",
+          "sizeBytes": 955264
+        },
+        "bold_italic": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCode-BoldItalic.ttf",
+          "sha256": "cba6fb3bdf7a4ffbf2ad22d2660ebd0ad2a64ff8b334f51b0f3cd5204adf8fad",
+          "sizeBytes": 1682960
+        }
+      }
+    },
+    {
+      "id": "dotmatrix-code-condensed",
+      "displayName": "DotMatrix Code Condensed",
+      "summary": "DotMatrix Code in narrower letters, so more columns fit across the screen.",
+      "recommended": false,
+      "variable": false,
+      "releaseTag": "2.000",
+      "homepageUrl": "https://github.com/Gissio/font_DotMatrix",
+      "license": "SIL Open Font License 1.1",
+      "licenseUrl": "https://github.com/Gissio/font_DotMatrix/blob/2.000/OFL.txt",
+      "licenseNotice": "Copyright 2026 The DotMatrix Project Authors (https://github.com/Gissio/font_DotMatrix). This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+      "defaultLigatures": "cursor",
+      "defaultFontFeatures": "",
+      "weightAxis": null,
+      "archives": [],
+      "faces": {
+        "regular": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCodeCondensed-Regular.ttf",
+          "sha256": "d456376c6e94d6e1cd20de12f92edddbc8fbfccd6e0f1fd7b809ec09c439f7f8",
+          "sizeBytes": 970244
+        },
+        "bold": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCodeCondensed-Bold.ttf",
+          "sha256": "4675bcf80fd2ce356ff720507247deca6ef0c82a9fba6a77d9d8f38ebb924e48",
+          "sizeBytes": 1712920
+        },
+        "italic": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCodeCondensed-Italic.ttf",
+          "sha256": "9e07ff3c18bf3b9ddaf81b597c863ec879092a10e64c4aca84162190463d68e9",
+          "sizeBytes": 955304
+        },
+        "bold_italic": {
+          "url": "https://raw.githubusercontent.com/Gissio/font_DotMatrix/2.000/fonts/ttf/DotMatrixCodeCondensed-BoldItalic.ttf",
+          "sha256": "d7d85c1156e20f9d63c56d304e8b504a0f5591276d07d04d8d0f17f68881f379",
+          "sizeBytes": 1683016
+        }
+      }
     }
   ]
 }

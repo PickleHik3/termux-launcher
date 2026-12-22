@@ -53,4 +53,6 @@
     <string name="tiling_trackpad_off">Touchpad aus</string>
     <string name="tiling_auto_tile_on">Automatisches Kacheln an</string>
     <string name="tiling_auto_tile_off">Automatisches Kacheln aus</string>
+    <string name="tiling_fit_panes_on">Bereiche einpassen an</string>
+    <string name="tiling_fit_panes_off">Bereiche einpassen aus</string>
 </resources>

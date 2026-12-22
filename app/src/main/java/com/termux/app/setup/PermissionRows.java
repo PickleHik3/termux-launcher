@@ -8,30 +8,47 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Which rows the Permissions card shows, and in what order. Pure; the card builds what it says. */
+/** What Android has to allow, by where the first launch asks for it. Pure; {@link AccessRows} shows it. */
 final class PermissionRows {
 
     private PermissionRows() {}
 
-    /** The card's rows, in the developer's order. */
-    enum Id { FILES, NOTIFICATIONS, NOTIFICATION_ACCESS, LOCATION, PRIVILEGED, HOME_APP, MICROPHONE }
+    enum Id { FILES, NOTIFICATIONS, NOTIFICATION_ACCESS, LOCATION, PRIVILEGED, HOME_APP, MICROPHONE, ACCESSIBILITY, WALLPAPER }
 
-    /**
-     * @param useAs the picked layout
-     * @param weatherShown whether the status shows weather
-     * @param voiceDictate whether Voice Dictate was picked on First time setup
-     */
+    /** Beside the shortcuts on Home; a layout without Home has none. */
     @NonNull
-    static List<Id> rows(@NonNull UseAs useAs, boolean weatherShown, boolean voiceDictate) {
-        boolean home = useAs != UseAs.TERMINAL;
+    static List<Id> home(@NonNull UseAs useAs, boolean weatherShown) {
+        List<Id> rows = new ArrayList<>();
+        if (!useAs.showsHomePage()) return rows;
+        rows.add(Id.NOTIFICATION_ACCESS);
+        if (weatherShown) rows.add(Id.LOCATION);
+        return rows;
+    }
+
+    /** Beside the terminal's tools; the weather stands in the top bar, so it is here without a Home. */
+    @NonNull
+    static List<Id> terminal(@NonNull UseAs useAs, boolean weatherShown) {
         List<Id> rows = new ArrayList<>();
         rows.add(Id.FILES);
-        rows.add(Id.NOTIFICATIONS);
-        if (home) rows.add(Id.NOTIFICATION_ACCESS);
-        if (weatherShown) rows.add(Id.LOCATION);
+        if (weatherShown && !useAs.showsHomePage()) rows.add(Id.LOCATION);
         rows.add(Id.PRIVILEGED);
-        if (home) rows.add(Id.HOME_APP);
-        if (voiceDictate) rows.add(Id.MICROPHONE);
+        return rows;
+    }
+
+    /**
+     * What the choices made need before they work, for the last page: never the whole inventory.
+     *
+     * @param blur the Look blurs a wallpaper Android keeps from the launcher
+     * @param working something installs or downloads once the flow ends, which notifications tell of
+     */
+    @NonNull
+    static List<Id> chosen(@NonNull UseAs useAs, boolean blur, boolean working, boolean dictation, boolean sleep) {
+        List<Id> rows = new ArrayList<>();
+        if (useAs.showsHomePage()) rows.add(Id.HOME_APP);
+        if (blur) rows.add(Id.WALLPAPER);
+        if (working) rows.add(Id.NOTIFICATIONS);
+        if (dictation) rows.add(Id.MICROPHONE);
+        if (sleep && useAs.showsHomePage()) rows.add(Id.ACCESSIBILITY);
         return Collections.unmodifiableList(rows);
     }
 }

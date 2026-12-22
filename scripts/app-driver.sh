@@ -51,12 +51,11 @@ shot() { mkdir -p "$OUT"; a shot "$OUT/$1.png"; }
 apk() { echo "$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk"; }
 
 bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
-# One move through the first run: Skip where a page has it, else Continue, else Finish; then the
-# tips, which come one after another. The Dock is in the tree under the sheet, so its presence
+# One move through the first run: Skip where a page has it, else its one button; then the tips, which come one after another. The Dock is in the tree under the sheet, so its presence
 # alone does not mean the flow is over.
 settled() {
     local t b; t=$(tree)
-    for b in Skip Continue Finish; do
+    for b in Skip "Get started" Continue "Open Home" "Open terminal"; do
         if grep -q "Button text=\"$b\"" <<<"$t"; then a tap "$b" >/dev/null; return 1; fi
     done
     if grep -q 'desc="Dismiss tip"' <<<"$t"; then a tap "Dismiss tip" >/dev/null; return 1; fi

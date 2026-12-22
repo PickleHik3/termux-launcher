@@ -1,8 +1,6 @@
 package com.termux.app.setup;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -13,7 +11,6 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.termux.R;
-import com.termux.app.setup.progress.SetupProgress;
 import com.termux.app.wall.UseAs;
 
 import org.junit.Before;
@@ -32,6 +29,7 @@ public class ReviewSectionTest {
 
     private Context context;
     private SetupState state;
+    private TerminalState terminal = TerminalState.READY;
 
     @Before
     public void setUp() {
@@ -39,7 +37,8 @@ public class ReviewSectionTest {
             R.style.Theme_TermuxApp_DayNight_NoActionBar);
         state = new SetupState(context, false);
         state.setActions((SetupState.Actions) Proxy.newProxyInstance(getClass().getClassLoader(),
-            new Class<?>[] {SetupState.Actions.class}, (proxy, method, arguments) -> null));
+            new Class<?>[] {SetupState.Actions.class}, (proxy, method, arguments) ->
+                method.getName().equals("terminal") ? terminal : null));
         state.setUseAs(UseAs.HOME);
         state.picks().seeded = true;
         state.picks().shellSeeded = true;
@@ -64,11 +63,12 @@ public class ReviewSectionTest {
     }
 
     @Test
-    public void withoutExtrasNothingInstallsAndTheresNoProgressToFollow() {
+    public void withoutExtrasNothingInstalls() {
         says(true, R.string.first_launch_review_installs_none);
-        says(false, R.string.first_launch_review_follow);
         says(false, R.string.first_launch_review_under_way);
-        assertTrue(review().contains("New terminals open in Bash."));
+        says(false, R.string.flow_extras_tools);
+        says(true, R.string.flow_extras_none);
+        says(true, R.string.first_setup_shell_stock_title);
     }
 
     @Test
@@ -77,12 +77,11 @@ public class ReviewSectionTest {
         state.picks().fastfetch = true;
         says(true, R.string.first_launch_review_shell_installs);
         says(true, R.string.first_setup_fastfetch_title);
-        says(true, R.string.first_launch_review_follow);
+        says(false, R.string.first_launch_review_installs_none);
 
         state.picks().trmxShell = false;
+        state.picks().fastfetch = false;
         says(false, R.string.first_launch_review_shell_installs);
-        state.picks().skipped = true;
-        says(false, R.string.first_setup_fastfetch_title);
         says(true, R.string.first_launch_review_installs_none);
     }
 
@@ -92,40 +91,54 @@ public class ReviewSectionTest {
         state.picks().assistantLocal = false;
         state.picks().voiceDictate = true;
         says(true, R.string.first_launch_review_key);
-        says(true, R.string.first_launch_review_microphone);
-        says(true, R.string.first_launch_perm_notification_access);
+        says(true, R.string.first_launch_perm_microphone);
+        says(true, R.string.first_launch_perm_home_app);
+        // Notification dots were not asked about, so they are not brought up here either.
+        says(false, R.string.first_launch_perm_notification_access);
 
         state.picks().assistantKey = "k";
         state.picks().voiceDictate = false;
         state.setUseAs(UseAs.TERMINAL);
         says(false, R.string.first_launch_review_key);
-        says(false, R.string.first_launch_review_microphone);
-        says(false, R.string.first_launch_perm_notification_access);
-        assertFalse(review().contains(context.getString(R.string.first_launch_review_apps)));
+        says(false, R.string.first_launch_perm_microphone);
+        says(false, R.string.first_launch_perm_home_app);
     }
 
     @Test
-    public void aFailedTerminalNeedsAttentionAndIsToldOfWhenItIsMended() {
-        SetupProgress progress = SetupProgress.get(context);
-        boolean[] failed = {true};
-        int[] told = {0};
-        Runnable watcher = () -> told[0]++;
-        progress.setTerminalFailed(() -> failed[0]);
-        try {
-            says(true, R.string.first_launch_review_attention);
-            says(true, R.string.bootstrap_error_title);
-            says(false, R.string.first_launch_review_terminal_preparing);
+    public void theButtonSaysWhereItLeadsAndWaitsOnlyWhereThereIsNothingToOpen() {
+        button(UseAs.HOME, TerminalState.PREPARING, R.string.flow_review_open_home, true);
+        button(UseAs.TERMINAL_HOME, TerminalState.PREPARING, R.string.flow_review_open_home, true);
+        button(UseAs.TERMINAL_HOME, TerminalState.FAILED, R.string.flow_review_open_home, true);
+        button(UseAs.TERMINAL_HOME, TerminalState.READY, R.string.flow_review_open_terminal, true);
+        button(UseAs.TERMINAL, TerminalState.READY, R.string.flow_review_open_terminal, true);
+        button(UseAs.TERMINAL, TerminalState.PREPARING, R.string.flow_terminal_preparing, false);
+        button(UseAs.TERMINAL, TerminalState.FAILED, R.string.flow_try_again, true);
+        button(UseAs.TERMINAL, TerminalState.UNSUPPORTED, R.string.flow_review_open_anyway, true);
+    }
 
-            progress.watch(watcher);
-            progress.dismiss(progress.shown());
-            told[0] = 0;
-            failed[0] = false;
-            progress.check();
-            assertEquals("Home shows nothing either way, the Review step does", 1, told[0]);
-        } finally {
-            progress.unwatch(watcher);
-            progress.setTerminalFailed(() -> false);
-        }
-        says(false, R.string.bootstrap_error_title);
+    private void button(UseAs useAs, TerminalState now, int words, boolean enabled) {
+        state.setUseAs(useAs);
+        terminal = now;
+        ReviewSection review = new ReviewSection();
+        String when = useAs + " " + now;
+        assertEquals(when, context.getString(words), review.primary(context, state));
+        assertEquals(when, enabled, review.primaryEnabled(state));
+        boolean opens = words == R.string.flow_review_open_home || words == R.string.flow_review_open_terminal
+            || words == R.string.flow_review_open_anyway;
+        assertEquals(when, opens, review.onContinue(state));
+        assertEquals("nobody is held on the last page: " + when, !opens, review.secondary(context, state) != null);
+    }
+
+    @Test
+    public void aTerminalThatIsNotThereIsNeverCalledReady() {
+        terminal = TerminalState.READY;
+        says(true, R.string.flow_review_title);
+        terminal = TerminalState.PREPARING;
+        says(false, R.string.flow_review_title);
+        says(true, R.string.flow_review_preparing_home);
+        terminal = TerminalState.FAILED;
+        says(false, R.string.flow_review_title);
+        says(true, R.string.flow_review_failed_home);
+        says(true, R.string.flow_details);
     }
 }

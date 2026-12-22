@@ -25,13 +25,15 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   `~/.local/state/ad/leases/<slot>`. Never take a lease over; ask the holding session.
 - Owed checks: `project-docs/device-checks.md` (agent-drivable) and `project-docs/developer-checks.md`
   (the developer's hand; never worked by an agent).
-- A fresh install downloads the bootstrap (only "Installing bootstrap packages…" until then, and no
-  shell), then opens an eight-page setup flow: Skip on most pages, Continue on Appearance, Finish on the
-  last. The Dock is in the `ui` tree underneath it, so `control_bar` does not mean it is over. Tips
-  follow one after another. `app-driver.sh ready` clears all of it. The setup
-  flow starts again with
-  `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`, and one card
-  of the cards sheet opens with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
+- A fresh install opens the first-launch flow at once, before the terminal is downloaded: Welcome,
+  Choose where to start, Make it yours (Terminal, Appearance, Dock and Extras open over it), Getting
+  around, Review. The bottom button goes on; on Getting around, Skip beside it leaves the practice.
+  A pill at the top shows the state of the terminal. The Dock is in the `ui` tree underneath, so
+  `control_bar` does not mean the flow is over; tips follow it one after another. `app-driver.sh
+  ready` clears all of it. The setup
+  cards sheet reopens only for a never-shown card: Settings > General > Setup, or
+  `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; one card
+  with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
   A cold start shows about 3 s of splash: poll `ui` before tapping.
 
 ## Running commands inside the app

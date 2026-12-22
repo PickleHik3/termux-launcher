@@ -156,7 +156,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
 
             @Override public void bringToFront(@NonNull TerminalSession session) {
-                if (!mHost.goToShell(session)) setCurrentSession(session);
+                goToShellOf(session);
             }
         });
         this.mClipboard = TerminalClipboard.create(context, mSignals);
@@ -843,6 +843,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (view != null) view.setRequestedPointerShape(shape);
     }
 
+    /** A tapped notice: to the shell's pane, or to the Terminal when the shell has closed since. */
+    private void goToShellOf(@NonNull TerminalSession session) {
+        if (mHost.goToShell(session)) return;
+        if (session.isRunning()) setCurrentSession(session);
+        else mHost.goToWallPage("terminal");
+    }
+
     /**
      * A bell from a shell the user is not looking at gets a notice they can act on: it is drawn in
      * the attention accent, and tapping it goes to that pane or window.
@@ -859,7 +866,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         AppNotice.shell(mContext,
             mContext.getString(R.string.notice_shell_wants_attention, title),
-            null, R.drawable.ic_rl_bell, true, () -> setCurrentSession(session));
+            null, R.drawable.ic_rl_bell, true, () -> goToShellOf(session));
     }
 
     @Override

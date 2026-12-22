@@ -66,6 +66,8 @@ final class FirstTimeSetupPlan {
         /** Store items and models on their way already, from an earlier setup: never asked for twice. */
         @NonNull final Set<String> onTheWay = new HashSet<>();
         boolean linuxOnTheWay;
+        /** This phone cannot run the terminal ({@link TerminalState#UNSUPPORTED}), nor what runs in it. */
+        boolean noTerminal;
         /** The shell new terminals open in, by name. */
         @NonNull String loginShell = LoginShell.STOCK;
         /** That shell is Fish with the store's setup. */
@@ -208,23 +210,27 @@ final class FirstTimeSetupPlan {
     @NonNull
     static Jobs jobs(@NonNull FlowPicks picks, @NonNull Facts facts) {
         Jobs jobs = new Jobs();
-        // The terminal step has its own Skip. Its shell comes first: it is what a terminal waits for.
-        if (picks.shellSeeded && !picks.shellSkipped) {
+        // The shell comes first: it is what a terminal waits for.
+        if (picks.shellSeeded) {
             if (!picks.trmxShell) jobs.stockShell = otherShell(facts) == OtherShell.BACK_TO_STOCK;
             else if (unavailable(RowId.SHELL, facts) == Unavailable.NONE && !done(RowId.SHELL, facts, picks))
                 jobs.storeItems.add(ITEM_FISH);
         }
-        // No step asks about the engine, so no Skip passes it.
         if (facts.ghosttyAvailable && picks.fastEngine != facts.storedFast)
             jobs.engine = picks.fastEngine ? "ghostty" : "standard";
-        // A skipped card starts nothing, whatever its rows were switched to.
-        if (!picks.skipped) addCard(jobs, picks, facts);
+        addExtras(jobs, picks, facts);
         jobs.storeItems.removeAll(facts.onTheWay);
         jobs.models.removeAll(facts.onTheWay);
+        if (facts.noTerminal) {
+            // They would wait for a terminal that never comes.
+            jobs.storeItems.clear();
+            jobs.stockShell = false;
+            jobs.linuxApps = false;
+        }
         return jobs;
     }
 
-    private static void addCard(@NonNull Jobs jobs, @NonNull FlowPicks picks, @NonNull Facts facts) {
+    private static void addExtras(@NonNull Jobs jobs, @NonNull FlowPicks picks, @NonNull Facts facts) {
         boolean gui = picks.guiApps && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE
             && !done(RowId.GUI_APPS, facts, picks);
         jobs.linuxApps = gui && !facts.linuxNeedsAccount && !facts.linuxOnTheWay;
@@ -259,13 +265,13 @@ final class FirstTimeSetupPlan {
 
     /** Linux apps were asked for in a way that needs the guide: a full Linux and its account. */
     static boolean linuxLacksAccount(@NonNull FlowPicks picks, @NonNull Facts facts) {
-        return !picks.skipped && picks.guiApps && facts.linuxNeedsAccount && !facts.linuxOnTheWay
+        return picks.guiApps && facts.linuxNeedsAccount && !facts.linuxOnTheWay
             && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE && !done(RowId.GUI_APPS, facts, picks);
     }
 
     /** An outside service was picked for the Assistant and nothing pasted to use it with. */
     static boolean assistantLacksKey(@NonNull FlowPicks picks) {
-        return !picks.skipped && picks.assistant && !picks.assistantLocal
+        return picks.assistant && !picks.assistantLocal
             && picks.assistantKey.trim().isEmpty();
     }
 

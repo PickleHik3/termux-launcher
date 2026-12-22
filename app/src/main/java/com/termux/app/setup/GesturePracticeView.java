@@ -86,31 +86,38 @@ final class GesturePracticeView extends LinearLayout {
         setOrientation(VERTICAL);
         mCount = SetupUi.text(context, 13f, false, SetupUi.accent(this));
         addView(mCount, SetupUi.matchWrap(0));
-        mTitle = SetupUi.text(context, 18f, true, SetupUi.onSurface(this));
+        mTitle = SetupUi.text(context, ownNext ? 20f : 34f, false, SetupUi.onSurface(this));
+        mTitle.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        androidx.core.view.ViewCompat.setAccessibilityHeading(mTitle, true);
         addView(mTitle, SetupUi.matchWrap(dp(2)));
-        mHelp = SetupUi.text(context, 14f, false, SetupUi.onSurfaceVariant(this));
+        mHelp = SetupUi.text(context, ownNext ? 14f : 16f, false, SetupUi.onSurface(this));
         mHelp.setMinLines(2);
         mHelp.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         addView(mHelp, SetupUi.matchWrap(dp(4)));
 
         mSurface = new FrameLayout(context);
-        mSurface.setBackground(round(ColorUtils.blendARGB(SetupUi.surface(this),
-            SetupUi.accent(this), 0.14f), 24));
-        mSurface.setClipToOutline(true);
+        // In the guide it is one thing among rows; in the flow the wallpaper is its ground.
+        if (ownNext) {
+            mSurface.setBackground(round(ColorUtils.blendARGB(SetupUi.surface(this),
+                SetupUi.accent(this), 0.14f), 24));
+            mSurface.setClipToOutline(true);
+        }
         LinearLayout launcher = new LinearLayout(context);
         launcher.setOrientation(VERTICAL);
         mTop = new LinearLayout(context);
         mTop.setPadding(dp(8), dp(4), dp(8), 0);
         launcher.addView(mTop, SetupUi.matchWrap(0));
         mScene = new FrameLayout(context);
-        launcher.addView(mScene, new LayoutParams(LayoutParams.MATCH_PARENT, dp(SCENE_DP)));
+        mScene.setMinimumHeight(dp(SCENE_DP));
+        launcher.addView(mScene, ownNext ? new LayoutParams(LayoutParams.MATCH_PARENT, dp(SCENE_DP))
+            : new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
         mKeys = new LinearLayout(context);
         mDock = new DockView(context);
         launcher.addView(mDock, new LayoutParams(LayoutParams.MATCH_PARENT, dp(DOCK_DP)));
         mKeys.setPadding(dp(6), dp(6), dp(6), dp(8));
         launcher.addView(mKeys, SetupUi.matchWrap(0));
         mSurface.addView(launcher, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,
-            LayoutParams.WRAP_CONTENT));
+            ownNext ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT));
         mFinger = new View(context);
         GradientDrawable dot = new GradientDrawable();
         dot.setShape(GradientDrawable.OVAL);
@@ -118,7 +125,12 @@ final class GesturePracticeView extends LinearLayout {
         mFinger.setBackground(dot);
         mFinger.setVisibility(INVISIBLE);
         mSurface.addView(mFinger, new FrameLayout.LayoutParams(dp(32), dp(32)));
-        addView(mSurface, SetupUi.matchWrap(dp(12)));
+        LayoutParams surface = SetupUi.matchWrap(dp(12));
+        if (!ownNext) {
+            surface.height = 0;
+            surface.weight = 1f;
+        }
+        addView(mSurface, surface);
 
         mShow = new MaterialButton(context, null,
             com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -148,6 +160,10 @@ final class GesturePracticeView extends LinearLayout {
         }
         addView(buttons, SetupUi.matchWrap(dp(8)));
         refresh();
+    }
+
+    boolean isLast() {
+        return mPractice.isLast();
     }
 
     /** The next exercise; false on the last. */
@@ -466,7 +482,7 @@ final class GesturePracticeView extends LinearLayout {
             super(context);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(dp(8), dp(4), dp(8), dp(4));
-            setBackgroundColor(ColorUtils.setAlphaComponent(SetupUi.surface(this), 170));
+            setBackground(round(ColorUtils.setAlphaComponent(SetupUi.surface(this), 200), 20));
         }
 
         void draw() {

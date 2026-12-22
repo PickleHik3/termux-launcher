@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.wall.UseAs;
 import com.termux.privileged.PrivilegedChoice;
 import com.termux.privileged.PrivilegedPolicyStore;
 import com.termux.privileged.PrivilegedBackendManager;
@@ -24,11 +25,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Permissions step, all of it optional: one row per thing a grant gives the layout and the picks, in {@link PermissionRows}'
- * order, each with a tick for what the phone allows now. A tap opens the phone's own screen or box
- * at once; the ticks are read again when the step is in front again. Nothing asks by itself.
+ * What Android has to allow, one row per feature that needs it, each standing with the feature it
+ * serves: {@link PermissionRows} says which. A row has a tick for what the phone allows now; a tap
+ * opens the phone's own screen or box at once, and the ticks are read again when the page is in
+ * front again. Nothing asks by itself.
  */
-final class PermissionsSection implements SetupSection {
+final class AccessRows {
 
     @Nullable private SetupState mState;
     @NonNull private final Map<PermissionRows.Id, FlowRows.Row> mRows =
@@ -36,38 +38,32 @@ final class PermissionsSection implements SetupSection {
     /** Rows whose box was shown once; a second tap goes to the page, as the box will not return. */
     @NonNull private final Set<PermissionRows.Id> mAsked = EnumSet.noneOf(PermissionRows.Id.class);
 
-    @Override
-    public int nameRes() {
-        return R.string.first_launch_permissions_name;
-    }
-
-    @NonNull
-    @Override
-    public View createView(@NonNull Context context, @NonNull SetupState state) {
+    /** A page is built afresh: its rows are added again. */
+    void begin(@NonNull SetupState state) {
         mState = state;
         mRows.clear();
-        LinearLayout page = FlowRows.page(context);
-        FlowRows.heading(page, R.string.first_launch_permissions_name,
-            R.string.first_launch_permissions_line);
-        LinearLayout section = FlowRows.section(page, 0);
-        for (PermissionRows.Id id : rows(context, state)) {
-            FlowRows.Row row = addRow(context, section, id);
-            mRows.put(id, row);
-        }
-        return page;
     }
 
+    /** What the features on Home need. */
     @NonNull
-    static List<PermissionRows.Id> rows(@NonNull Context context, @NonNull SetupState state) {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        boolean weather = prefs == null || prefs.isStatusWidgetWeatherEnabled();
-        return PermissionRows.rows(state.useAs(), weather, state.picks().voiceDictate);
+    static List<PermissionRows.Id> home(@NonNull Context context, @NonNull UseAs useAs) {
+        return PermissionRows.home(useAs, weather(context));
     }
 
-    @Override
-    public void onResumed() {
-        Context context = mState == null || mState.actions() == null ? null
-            : mState.actions().activity();
+    /** What the terminal's features need. */
+    @NonNull
+    static List<PermissionRows.Id> terminal(@NonNull Context context, @NonNull UseAs useAs) {
+        return PermissionRows.terminal(useAs, weather(context));
+    }
+
+    private static boolean weather(@NonNull Context context) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        return prefs == null || prefs.isStatusWidgetWeatherEnabled();
+    }
+
+    /** The phone's answers are read again. */
+    void refresh() {
+        Context context = activity();
         if (context == null) return;
         for (Map.Entry<PermissionRows.Id, FlowRows.Row> entry : mRows.entrySet())
             entry.getValue().setTicked(granted(context, entry.getKey()));
@@ -75,18 +71,12 @@ final class PermissionsSection implements SetupSection {
 
     // ---- rows -------------------------------------------------------------------------------
 
-    @NonNull
-    private FlowRows.Row addRow(@NonNull Context context, @NonNull LinearLayout section,
-                                @NonNull PermissionRows.Id id) {
+    void add(@NonNull Context context, @NonNull LinearLayout section, @NonNull PermissionRows.Id id) {
         FlowRows.Row row = FlowRows.row(section, titleOf(id), lineOf(id));
-        if (id == PermissionRows.Id.PRIVILEGED) {
-            row.withTick(granted(context, id));
-            addBackendPick(context, row);
-            return row;
-        }
         row.withTick(granted(context, id));
-        row.onTap(() -> ask(id));
-        return row;
+        if (id == PermissionRows.Id.PRIVILEGED) addBackendPick(context, row);
+        else row.onTap(() -> ask(id));
+        mRows.put(id, row);
     }
 
     private void ask(@NonNull PermissionRows.Id id) {
@@ -114,6 +104,14 @@ final class PermissionsSection implements SetupSection {
                 break;
             case HOME_APP:
                 PermissionActions.askHomeApp(activity);
+                break;
+            case ACCESSIBILITY:
+                PermissionActions.askAccessibility(activity);
+                break;
+            case WALLPAPER:
+                mAsked.add(id);
+                PermissionActions.askRuntime(activity, Manifest.permission.READ_EXTERNAL_STORAGE,
+                    PermissionActions.REQUEST_CODE_WALLPAPER, asked);
                 break;
             case MICROPHONE:
                 mAsked.add(id);
@@ -188,7 +186,7 @@ final class PermissionsSection implements SetupSection {
     }
 
     private void refreshTicks() {
-        if (!mRows.isEmpty()) onResumed();
+        refresh();
     }
 
     // ---- what the phone allows --------------------------------------------------------------
@@ -203,6 +201,9 @@ final class PermissionsSection implements SetupSection {
             case LOCATION: return PermissionActions.locationGranted(context);
             case PRIVILEGED: return backendReady();
             case HOME_APP: return SetupCardSystem.isDefaultHome(context);
+            case ACCESSIBILITY:
+                return com.termux.app.launcher.LauncherLockAccessibilityAccess.isEnabled(context);
+            case WALLPAPER: return PermissionActions.wallpaperGranted(context);
             case MICROPHONE: return PermissionActions.microphoneGranted(context);
             default: return false;
         }
@@ -223,6 +224,8 @@ final class PermissionsSection implements SetupSection {
             case LOCATION: return R.string.first_launch_perm_location;
             case PRIVILEGED: return R.string.first_launch_perm_privileged;
             case HOME_APP: return R.string.first_launch_perm_home_app;
+            case ACCESSIBILITY: return R.string.flow_extras_sleep;
+            case WALLPAPER: return R.string.first_launch_look_wallpaper;
             default: return R.string.first_launch_perm_microphone;
         }
     }
@@ -235,6 +238,8 @@ final class PermissionsSection implements SetupSection {
             case LOCATION: return R.string.first_launch_perm_location_line;
             case PRIVILEGED: return R.string.first_launch_perm_privileged_line;
             case HOME_APP: return R.string.first_launch_perm_home_app_line;
+            case ACCESSIBILITY: return R.string.flow_access_sleep_line;
+            case WALLPAPER: return R.string.first_launch_look_wallpaper_line;
             default: return R.string.first_launch_perm_microphone_line;
         }
     }

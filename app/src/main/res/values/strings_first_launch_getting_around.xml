@@ -5,7 +5,6 @@
     <string name="fl_around_section_home">Home screen</string>
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Search</string>
-    <string name="fl_around_foot">You can open this again from Settings.</string>
 
     <string name="fl_around_nav_title">Navigation</string>
     <string name="fl_around_nav_line">Swipe the Dock to move one step that way</string>
