@@ -340,4 +340,36 @@ public class ResizeTest extends TerminalTestCase {
 		assertCursorAt(1, 2).assertLinesAre("111", "$  ", "   ");
 	}
 
+	/** Blank lines between text scroll the cursor's line up like any others when they run out of room. */
+	public void testBlankLinesPushedOffTheTopTakeTheCursorAlong() {
+		withTerminalSized(6, 4).enterString("abcdef\033[4;1Hz\033[1;6H");
+		resize(2, 4).assertLinesAre("ef", "  ", "  ", "z ").assertCursorAt(0, 1);
+	}
+
+	/** A held back wrap belongs to the row it filled, and goes with it when that row leaves the screen. */
+	public void testAFilledRowThatLeftTheScreenHoldsNoWrap() {
+		withTerminalSized(4, 3).enterString("\033[2;1Hbbbb\033[3;1Hcccc\033[1;1Haaaa");
+		resize(2, 3).assertLinesAre("bb", "cc", "cc").assertCursorAt(0, 0)
+			.enterString("x").assertLinesAre("xb", "cc", "cc");
+	}
+
+	/** On the alternate screen too, for a program that does not draw again. */
+	public void testOutputAfterAFullRowIsWidenedOnTheAlternateScreen() {
+		withTerminalSized(6, 2).enterString("\033[?1049h\033[Habcdef");
+		resize(8, 2).enterString("x").assertLinesAre("abcdefx ", "        ");
+	}
+
+	/** A block too wide for the new screen goes, and the cursor inside it stays on that row. */
+	public void testCursorInADroppedBlockStaysOnItsRow() {
+		withTerminalSized(20, 4).enterString("\033]66;w=6;ab\007\033[1;2H");
+		resize(4, 4).assertCursorAt(0, 1);
+	}
+
+	/** Text printed over part of a block survives when the cursor stands on the rest of it. */
+	public void testTextOverABlockIsKeptWithTheCursorInTheBlock() {
+		withTerminalSized(10, 4).enterString("\033]66;s=2:w=2;ab\007\033[1;2HXY");
+		String before = mTerminal.getScreen().getTranscriptText();
+		resize(12, 4);
+		assertEquals(before.contains("XY"), mTerminal.getScreen().getTranscriptText().contains("XY"));
+	}
 }

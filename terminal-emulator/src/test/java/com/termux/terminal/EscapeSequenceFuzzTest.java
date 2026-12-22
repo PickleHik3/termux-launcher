@@ -39,6 +39,57 @@ public class EscapeSequenceFuzzTest extends TerminalTestCase {
         }
     }
 
+    /**
+     * Well formed commands of every kind among text, with margins, origin mode and resizes: none may
+     * throw, which nothing in the app catches, or leave the cursor off the screen.
+     */
+    public void testRandomCommandsNeverThrowOrLoseTheCursor() {
+        String[] text = {"word", "a longer run of text", "\u6f22\u5b57", "e\u0301", "\uD83D\uDE00",
+            "\uD83C\uDDEF\uD83C\uDDF5", "\r\n", "\b", "\t", "\033]66;s=2:w=2;ab\007"};
+        int[] modes = {3, 5, 6, 7, 47, 69, 1047, 1048, 1049};
+        for (int caseIndex = 0; caseIndex < 4000; caseIndex++) {
+            Random random = new Random(DEFAULT_SEED + caseIndex);
+            int columns = 2 + random.nextInt(24), rows = 2 + random.nextInt(8);
+            withTerminalSized(columns, rows);
+            StringBuilder all = new StringBuilder();
+            try {
+                for (int step = 0; step < 60; step++) {
+                    StringBuilder input = new StringBuilder();
+                    int kind = random.nextInt(20);
+                    if (kind < 8) {
+                        input.append(text[random.nextInt(text.length)]);
+                    } else if (kind < 10) {
+                        input.append("\033[?").append(modes[random.nextInt(modes.length)])
+                            .append(random.nextInt(3) == 0 ? 'l' : 'h');
+                    } else if (kind < 11) {
+                        input.append('\033').append((char) ('0' + random.nextInt(0x4F)));
+                    } else if (kind < 12) {
+                        columns = 2 + random.nextInt(24);
+                        rows = 2 + random.nextInt(8);
+                        all.append("<").append(columns).append('x').append(rows).append('>');
+                        mTerminal.resize(columns, rows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS);
+                    } else {
+                        input.append("\033[");
+                        for (int i = random.nextInt(8); i > 0; i--)
+                            input.append(random.nextInt(12) == 0 ? 99999 : random.nextInt(30)).append(i > 1 ? ";" : "");
+                        if (random.nextInt(3) == 0) input.append("$*' !\"#".charAt(random.nextInt(7)));
+                        // Every final character, and more often the ones that set margins.
+                        input.append(random.nextInt(5) == 0 ? "rs".charAt(random.nextInt(2))
+                            : (char) (0x40 + random.nextInt(0x3F)));
+                    }
+                    all.append(input);
+                    byte[] bytes = input.toString().getBytes(StandardCharsets.UTF_8);
+                    mTerminal.append(bytes, bytes.length);
+                    assertTrue("cursor column", mTerminal.getCursorCol() >= 0 && mTerminal.getCursorCol() < columns);
+                    assertTrue("cursor row", mTerminal.getCursorRow() >= 0 && mTerminal.getCursorRow() < rows);
+                }
+            } catch (RuntimeException | AssertionError failure) {
+                throw new AssertionError("case=" + caseIndex + ", input="
+                    + all.toString().replace("\033", "ESC"), failure);
+            }
+        }
+    }
+
     private void appendFragmented(byte[] input, Random random) {
         for (int offset = 0; offset < input.length;) {
             int length = Math.min(input.length - offset, 1 + random.nextInt(23));

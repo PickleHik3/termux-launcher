@@ -119,4 +119,15 @@ public class RectangularAreasTest extends TerminalTestCase {
         withTerminalSized(3, 3).enterString("\033[2*x\033[4mA\033[0m\033[1mB\033[0mCDEFGHI\033[1;1;2;2;1;4$t").assertLinesAre("ABC", "DEF", "GHI");
         assertEffectAttributesSet(effectLine(b, u, 0), effectLine(bu, bu, 0), effectLine(0, 0, 0));
     }
+
+    /** The area is the one named, inside the margins in origin mode, however far its numbers reach. */
+    public void testChangedAttributesStayInTheNamedArea() {
+        final int b = TextStyle.CHARACTER_ATTRIBUTE_BOLD;
+        withTerminalSized(4, 4).enterString("\033[2*x\033[1;1;2;2;1$r");
+        assertEffectAttributesSet(effectLine(b, b, 0, 0), effectLine(b, b, 0, 0), effectLine(0, 0, 0, 0), effectLine(0, 0, 0, 0));
+        withTerminalSized(4, 4).enterString("\033[2*x\033[4;4;99;99;1$r");
+        assertEffectAttributesSet(effectLine(0, 0, 0, 0), effectLine(0, 0, 0, 0), effectLine(0, 0, 0, 0), effectLine(0, 0, 0, b));
+        withTerminalSized(4, 4).enterString("\033[2*x\033[?69h\033[2;3s\033[3;4r\033[?6h\033[1;1;99;99;1$r");
+        assertEffectAttributesSet(effectLine(0, 0, 0, 0), effectLine(0, 0, 0, 0), effectLine(0, b, b, 0), effectLine(0, b, b, 0));
+    }
 }
