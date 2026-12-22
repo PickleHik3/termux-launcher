@@ -1149,9 +1149,7 @@
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Installing bootstrap packages…</string>
     <string name="bootstrap_error_title">The terminal is not ready</string>
-    <string name="bootstrap_error_step_body">Setup stopped while %1$s. Nothing in your home folder changed.
-
-Try again now, or carry on with your apps and open a terminal when you want to finish.</string>
+    <string name="bootstrap_error_step_body">Setup stopped while %1$s. Nothing in your home folder changed.\n\nTry again now, or carry on with your apps and open a terminal when you want to finish.</string>
     <string name="bootstrap_step_prepare">making room for the terminal</string>
     <string name="bootstrap_step_download">downloading the terminal’s files</string>
     <string name="bootstrap_step_install">putting the terminal’s files in place</string>

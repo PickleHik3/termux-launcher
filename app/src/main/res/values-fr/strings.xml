@@ -1003,7 +1003,7 @@
     <string name="permission_run_command_description">exécuter des commandes arbitraires dans l’environnement &TERMUX_APP_NAME; et accéder aux fichiers</string>
     <string name="bootstrap_installer_body">Installation des paquets de base…</string>
     <string name="bootstrap_error_title">Le terminal n’est pas prêt</string>
-    <string name="bootstrap_error_step_body">La configuration s’est arrêtée à cette étape : %1$s. Rien n’a changé dans votre dossier personnel. Réessayez maintenant, ou continuez avec vos applis et ouvrez un terminal quand vous voudrez terminer.</string>
+    <string name="bootstrap_error_step_body">La configuration s’est arrêtée à cette étape : %1$s. Rien n’a changé dans votre dossier personnel.\n\nRéessayez maintenant, ou continuez avec vos applis et ouvrez un terminal quand vous voudrez terminer.</string>
     <string name="bootstrap_step_prepare">libération d’espace pour le terminal</string>
     <string name="bootstrap_step_download">téléchargement des fichiers du terminal</string>
     <string name="bootstrap_step_install">mise en place des fichiers du terminal</string>
