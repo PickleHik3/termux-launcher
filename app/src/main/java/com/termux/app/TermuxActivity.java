@@ -25608,7 +25608,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void onFailure(@NonNull String code, @NonNull String message, boolean anyTranscriptDelivered) {
-            String detail = message.isEmpty() ? code : message;
+            String said = com.termux.ai.TaiFailureText.of(TermuxActivity.this, code, message);
+            String detail = said.isEmpty() ? code : said;
             if (anyTranscriptDelivered || !mVoiceTiedToKeyboard
                 || mInAppKeyboard == null || !mInAppKeyboard.isVisible()) {
                 // Text already came through, or nothing to fall back for (the recognizer types
@@ -34030,8 +34031,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable TerminalSession session, int index, @Nullable String windowName) {
         if (session == null) {
             return windowName == null
-                ? com.termux.app.terminal.TerminalWindowBar.itemFor(null, index)
-                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(windowName, null);
+                ? com.termux.app.terminal.TerminalWindowBar.itemFor(this, null, index)
+                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, null);
         }
         int pid = session.getPid();
         com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
@@ -34041,14 +34042,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (windowName != null) {
             String process = info != null && !info.idle ? glyphProcessFor(info)
                 : com.termux.app.terminal.TerminalWindowBar.processName(session.getTitle());
-            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(windowName, process);
+            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, process);
         }
         if (info != null && !info.idle && info.processName != null) {
-            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(
+            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(this,
                 glyphProcessFor(info), info.openFile);
         }
         // Idle or not yet resolved: directory basename via the existing title/cwd derivation.
-        return com.termux.app.terminal.TerminalWindowBar.itemFor(session, index);
+        return com.termux.app.terminal.TerminalWindowBar.itemFor(this, session, index);
     }
 
     /**

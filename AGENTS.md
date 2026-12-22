@@ -81,10 +81,10 @@ pane and many, inherited and own surface values, light/dark/Material You, font s
 A short title and one sentence saying what the user gets. No mechanism, protocol names or design
 history: "Arrange panes automatically as you open and move them", not "tiles like Hyprland".
 
-The app is fully translated into Portuguese, French and Russian. A commit that adds or changes a
-user-facing string does the same in `values-pt`, `values-fr` and `values-ru` (the file of the same
-name), and text goes in resources, counts as `plurals`. `scripts/check-translations.py` finds what is
-missing, not what is stale. Word choices are in
+The app is fully translated into Portuguese, French, Russian, Spanish and German. A commit that adds
+or changes a user-facing string does the same in `values-pt`, `values-fr`, `values-ru`, `values-es`
+and `values-de` (the file of the same name), and text goes in resources, counts as `plurals`.
+`scripts/check-translations.py` finds what is missing, not what is stale. Word choices are in
 [docs/agents/translations.md](docs/agents/translations.md).
 
 ## Already decided

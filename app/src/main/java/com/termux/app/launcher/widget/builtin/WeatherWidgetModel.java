@@ -216,6 +216,9 @@ public final class WeatherWidgetModel {
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, age / 60000L));
     }
 
+    /** The sample's five days, a Wednesday to a Sunday. */
+    private static final String[] SAMPLE_DAYS = {"2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"};
+
     /** The design's sample: Kuwait City at 13:40 on a sunny Tuesday under {@code condition}, the sun setting at 17:12. */
     @NonNull static WeatherWidgetModel sample(@NonNull String condition) {
         List<Hour> hours = new ArrayList<>();
@@ -228,14 +231,13 @@ public final class WeatherWidgetModel {
                 h[1] + "°"));
         }
         List<Day> days = new ArrayList<>();
-        String[] names = { "Wed", "Thu", "Fri", "Sat", "Sun" };
         // low, high, WMO code
         int[][] forecast = { {24, 36, 0}, {23, 35, 0}, {22, 33, 3}, {23, 34, 0}, {24, 35, 0} };
         for (int i = 0; i < forecast.length; i++) {
             int[] f = forecast[i];
             // The design's own scale for the sample: 20° to 40°.
             float[] range = range(f[0], f[1], 20, 40);
-            days.add(new Day(names[i], glyph(f[2], true), tone(f[2], true), f[0] + "°", f[1] + "°",
+            days.add(new Day(weekday(SAMPLE_DAYS[i]), glyph(f[2], true), tone(f[2], true), f[0] + "°", f[1] + "°",
                 range[0], range[1]));
         }
         return new WeatherWidgetModel("Kuwait City", "34°", "34", condition,

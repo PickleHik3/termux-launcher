@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="depth_effects">Tiefeneffekte</string>
+    <string name="depth_effects_download_text">Braucht einmalig einen Download von %1$s.</string>
+    <string name="depth_effects_needs_photo">Wähle ein Foto als Hintergrundbild, um das zu nutzen.</string>
+    <string name="depth_effects_step">%1$d von %2$d</string>
+    <string name="depth_effects_choose_front">Wähle, was vorn ist</string>
+    <string name="depth_effects_undo">Rückgängig</string>
+    <string name="depth_effects_start_over">Neu beginnen</string>
+    <string name="depth_effects_done">Fertig</string>
+    <string name="depth_effects_about">Setze ein Widget hinter das Motiv deines Fotos.</string>
+    <string name="depth_effects_make">Erstellen</string>
+    <string name="depth_effects_taps_unavailable">Bei diesem Foto lässt sich durch Tippen nicht ändern, was vorn ist.</string>
+    <string name="depth_effects_can_leave">Du kannst weggehen. Eine Benachrichtigung sagt, wenn es fertig ist.</string>
+    <string name="depth_effects_behind">Hinter dem Motiv</string>
+    <string name="depth_effects_behind_none">Nichts</string>
+    <string name="depth_effects_behind_widget">Widget</string>
+    <string name="depth_effects_behind_settings">Widget-Einstellungen</string>
+    <string name="depth_effects_behind_replace">Ersetzen</string>
+    <string name="depth_effects_behind_remove">Entfernen</string>
+</resources>

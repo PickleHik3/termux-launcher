@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The names and one-line descriptions of the declared settings' rows (TrmxSettingWords). The
+     English is the declaration's own text, word for word; a name another text already had is not repeated here. -->
+<resources>
+    <string name="setting_home_ai_page_name">AI page</string>
+    <string name="setting_home_ai_page_line">Adds the Assistant as a page to the left of your first Home page.</string>
+    <string name="setting_home_label_size_line">How large the names under Home\'s icons and folders are.</string>
+    <string name="setting_home_label_two_lines_line">Lets a long name under a Home icon take a second line.</string>
+    <string name="setting_home_label_shadow_line">Puts a soft shadow under Home\'s names, so they read on a light wallpaper.</string>
+    <string name="setting_home_folders_line">How tightly a Home folder packs its apps.</string>
+    <string name="setting_home_monochrome_icons_line">Draws every app icon in grey.</string>
+    <string name="setting_drawer_search_on_open_name">Auto-open keyboard</string>
+    <string name="setting_drawer_search_on_open_line">Automatically show the keyboard when opening the app drawer.</string>
+    <string name="setting_notifications_dots_line">Marks app icons that have notifications.</string>
+    <string name="setting_wallpaper_parallax_name">Wallpaper parallax</string>
+    <string name="setting_wallpaper_parallax_line">Moves the wallpaper a little as pages and windows slide.</string>
+    <string name="setting_dock_hints_name">Button hints</string>
+    <string name="setting_dock_hints_line">Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.</string>
+    <string name="setting_dock_swipe_name">Swipe on the Dock to move</string>
+    <string name="setting_dock_swipe_line">Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.</string>
+    <string name="setting_dock_swipe_direction_name">Swipe direction</string>
+    <string name="setting_dock_swipe_direction_line">Whether a swipe on the Dock moves the screen with your finger, as Home\'s pages do, or goes the way you swipe.</string>
+    <string name="setting_workspaces_place_line">Whether Workspaces stand below Home\'s pages, or beside them on one sideways row.</string>
+    <string name="setting_fold_tabs_line">Shows one pane at a time, full size, with the others as pills above the Dock.</string>
+    <string name="setting_scrollback_name">Scrollback</string>
+    <string name="setting_scrollback_line">How many lines a terminal keeps for scrolling back.</string>
+    <string name="setting_bell_line">What a terminal does when a program rings its bell.</string>
+    <string name="setting_terminal_core_name">Terminal core</string>
+    <string name="setting_terminal_core_line">Which engine new terminals run on.</string>
+    <string name="setting_display_server_line">Whether Linux apps open on X11 or on Wayland, each app in its own window.</string>
+    <string name="setting_linux_alone_name">One Linux app at a time</string>
+    <string name="setting_linux_alone_line">Opens each Linux app full size. You can still split or float it yourself.</string>
+    <string name="setting_search_glance_line">Shows the date, the weather and what is next when search opens.</string>
+    <string name="setting_cutout_line">Keeps clear of the camera where the phone reports it, or where you place it.</string>
+    <string name="setting_cutout_room_name">Room around the camera</string>
+    <string name="setting_cutout_room_line">How much space is kept clear around the camera cutout, in dp.</string>
+    <string name="setting_keyboard_name">Keyboard</string>
+    <string name="setting_keyboard_line">Type with Trmx\'s own keyboard, your phone\'s keyboard, or neither.</string>
+    <string name="setting_leader_line">What starts every shortcut: the Trmx key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose.</string>
+    <string name="setting_keyboard_layout_name">Keyboard layout</string>
+    <string name="setting_keyboard_layout_line">The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout.</string>
+    <string name="setting_key_sound_line">Plays a click as you type on the launcher keyboard.</string>
+    <string name="setting_key_popup_line">Shows the letter above your finger as you press a key.</string>
+    <string name="setting_key_haptics_name">Vibrate on keypress</string>
+    <string name="setting_key_haptics_line">Gives a short vibration for each key you press.</string>
+    <string name="setting_dock_names_name">Button names</string>
+    <string name="setting_dock_names_line">Shows a small name under each icon on the Dock.</string>
+    <string name="setting_use_as_name">Use Trmx as</string>
+    <string name="setting_use_as_line">Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows.</string>
+    <string name="setting_reduce_idle_line">Lets the launcher do less in the background while you are not using it.</string>
+    <string name="setting_low_memory_name">Low memory preset</string>
+    <string name="setting_low_memory_line">Switches off the costliest effects and wears plain frosted glass so the launcher runs on less.</string>
+    <string name="setting_glass_refraction_line">Makes glass surfaces bend and shine the way real glass does.</string>
+    <string name="setting_live_blur_line">Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play.</string>
+    <string name="setting_live_windows_line">Shows the live output of the windows beside the one in front while you swipe between them.</string>
+    <string name="setting_animation_speed_line">How fast the launcher\'s own animations run, or whether they play at all.</string>
+</resources>

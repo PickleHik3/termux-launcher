@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_already_has_app">Schon im Dock</string>
+    <string name="dock_item_removed">Aus dem Dock entfernt</string>
+    <string name="dock_item_moved">Im Dock verschoben</string>
+    <string name="dock_item_into_folder">Zum Ordner hinzugefügt</string>
+    <string name="item_undo_moved_since">Rückgängig nicht möglich: Es wurde inzwischen verschoben</string>
+    <string name="deck_pin_move_left">Nach links verschieben</string>
+    <string name="deck_pin_move_right">Nach rechts verschieben</string>
+    <string name="deck_pin_move_home">Zu Home verschieben</string>
+    <string name="deck_pin_remove">Aus dem Dock entfernen</string>
+    <string name="control_bar_more_apps">Weitere Apps</string>
+    <string name="control_bar_reel_workspace">Workspace %1$d von %2$d</string>
+</resources>

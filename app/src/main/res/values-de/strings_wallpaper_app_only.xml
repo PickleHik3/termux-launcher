@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_launcher">Trmx Launcher</string>
+    <string name="wallpaper_picker_also_set_phone">Auch als Hintergrundbild des Handys festlegen</string>
+    <string name="wallpaper_picker_also_set_phone_line">Legt das Hintergrundbild für Sperr- und Startbildschirm fest.</string>
+    <string name="wallpaper_picker_also_set_phone_hint">Start- und Sperrbildschirm behalten ihr eigenes Hintergrundbild, solange das nicht angehakt ist.</string>
+</resources>

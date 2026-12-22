@@ -101,6 +101,14 @@
         <item>Автоматически</item>
         <item>Своё</item>
     </string-array>
+    <string-array name="trmx_settings_keyboard_layout_labels">
+        <item>QWERTY</item>
+        <item>QWERTZ</item>
+        <item>AZERTY</item>
+        <item>Dvorak</item>
+        <item>Colemak</item>
+        <item>Своя</item>
+    </string-array>
     <string-array name="trmx_settings_animation_speed_labels">
         <item>Медленнее</item>
         <item>Обычный</item>

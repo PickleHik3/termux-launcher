@@ -626,8 +626,7 @@ public class TaiBenchResultFragment extends Fragment {
                     AppNotice.show(current, getString(R.string.tai_bench_delete_results_done, finalResult.optInt("removed", 0)), false);
                     getParentFragmentManager().popBackStack();
                 } else {
-                    AppNotice.show(current, finalResult == null ? getString(R.string.termux_ai_model_action_failed)
-                        : finalResult.optString("message", getString(R.string.termux_ai_model_action_failed)), true);
+                    AppNotice.show(current, com.termux.ai.TaiFailureText.of(current, finalResult, R.string.termux_ai_model_action_failed), true);
                 }
             });
         });

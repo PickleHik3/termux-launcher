@@ -131,7 +131,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         this.frame = frame;
         if (isPreview()) {
             access = true;
-            snapshot = sample(ui.style);
+            snapshot = sample(getContext(), ui.style);
         } else {
             access = LauncherNotificationAccess.isEnabled(getContext());
             // The last read draws now; the reload on start replaces it only if it differs.
@@ -1045,16 +1045,19 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
      * Messages, newest first.
      */
     @NonNull
-    private static NotificationsWidgetData.Snapshot sample(@NonNull BuiltinWidgetStyle s) {
+    private static NotificationsWidgetData.Snapshot sample(@NonNull Context context,
+                                                           @NonNull BuiltinWidgetStyle s) {
         LocalDate today = LocalDate.now();
         ZoneId zone = ZoneId.systemDefault();
         List<NotificationsWidgetData.Item> items = new ArrayList<>();
+        String mum = context.getString(R.string.bw_signals_sample_mum);
+        String messages = context.getString(R.string.bw_signals_notifications_header_messages);
         Object[][] rows = {
-            {"WhatsApp", "Mum", "Are you coming for dinner tonight? Let me know", 14, 10, WidgetIcons.MESSAGE, s.done},
-            {"Messages", "Alex", "I've sent the updated plans. See you tomorrow.", 13, 40, WidgetIcons.MESSAGE, s.primary},
-            {"WhatsApp", "Mum", "Dinner is at eight", 13, 32, WidgetIcons.MESSAGE, s.done},
-            {"Messages", "Alex", "Running late", 12, 10, WidgetIcons.MESSAGE, s.primary},
-            {"WhatsApp", "Mum", "Call me when you can", 9, 15, WidgetIcons.MESSAGE, s.done},
+            {"WhatsApp", mum, context.getString(R.string.bw_signals_sample_dinner), 14, 10, WidgetIcons.MESSAGE, s.done},
+            {messages, "Alex", context.getString(R.string.bw_signals_sample_plans), 13, 40, WidgetIcons.MESSAGE, s.primary},
+            {"WhatsApp", mum, context.getString(R.string.bw_signals_sample_eight), 13, 32, WidgetIcons.MESSAGE, s.done},
+            {messages, "Alex", context.getString(R.string.bw_signals_sample_late), 12, 10, WidgetIcons.MESSAGE, s.primary},
+            {"WhatsApp", mum, context.getString(R.string.bw_signals_sample_call), 9, 15, WidgetIcons.MESSAGE, s.done},
         };
         for (int i = 0; i < rows.length; i++) {
             Object[] row = rows[i];

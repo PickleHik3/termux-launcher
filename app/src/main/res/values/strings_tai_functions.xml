@@ -86,4 +86,5 @@
     <string name="tai_fn_speed_value">%1$s×</string>
     <string name="tai_fn_window_title">Voice typing window</string>
     <string name="tai_fn_window_value">%1$d seconds · Change</string>
+    <string name="tai_fn_device_tier">Tier %1$d</string>
 </resources>

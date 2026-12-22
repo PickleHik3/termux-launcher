@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_device_charging">Lädt</string>
+    <string name="bw_device_charged">Geladen</string>
+    <string name="bw_device_plugged">Angeschlossen</string>
+    <string name="bw_device_on_battery">Akkubetrieb</string>
+    <string name="bw_device_low">Akku schwach</string>
+    <string name="bw_device_no_battery">Kein Akkuwert</string>
+    <string name="bw_device_full_in">Voll in %1$s</string>
+    <string name="bw_device_drain">Verbraucht %1$d%% pro Stunde</string>
+    <string name="bw_device_drain_short">%1$d%%/h</string>
+    <string name="bw_device_using">Verbraucht %1$s</string>
+    <string name="bw_device_battery">Akku</string>
+    <string name="bw_device_cpu">CPU</string>
+    <string name="bw_device_ram">RAM</string>
+    <string name="bw_device_storage">Speicher</string>
+    <string name="bw_device_temp">Temp.</string>
+    <string name="bw_device_last_day">24 h</string>
+    <string name="bw_device_now">jetzt</string>
+    <string name="bw_device_desc_battery">Akku %1$d Prozent</string>
+    <string name="bw_device_desc_battery_unknown">Akkustand nicht verfügbar</string>
+    <string name="bw_device_desc_charging">lädt</string>
+    <string name="bw_device_desc_charged">voll geladen</string>
+    <string name="bw_device_desc_plugged">angeschlossen</string>
+    <string name="bw_device_desc_discharging">im Akkubetrieb</string>
+    <plurals name="bw_device_desc_full_in">
+        <item quantity="one">voll in %d Minute</item>
+        <item quantity="other">voll in %d Minuten</item>
+    </plurals>
+    <string name="bw_device_desc_cpu">CPU %1$d Prozent</string>
+    <string name="bw_device_desc_memory">Arbeitsspeicher %1$d Prozent</string>
+    <string name="bw_device_desc_storage">Speicherplatz %1$d Prozent</string>
+    <string name="bw_device_desc_degrees">%1$d Grad</string>
+</resources>

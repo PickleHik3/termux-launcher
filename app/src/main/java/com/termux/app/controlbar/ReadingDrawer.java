@@ -1494,7 +1494,7 @@ final class ReadingDrawer {
                 return "";
             case MEMORY:
                 return stats == null || stats.memTotalKb <= 0 ? ""
-                    : StatusPopoverPage.gigabytes(stats.memUsedKb) + " of " + StatusPopoverPage.gigabytes(stats.memTotalKb);
+                    : StatusPopoverPage.gigabytes(stats.memUsedKb) + " / " + StatusPopoverPage.gigabytes(stats.memTotalKb);
             case BATTERY:
                 return details.batteryTenths > 0 ? StatusPopoverPage.degrees(details.batteryTenths / 10f, fahrenheit, true) : "";
             default:
