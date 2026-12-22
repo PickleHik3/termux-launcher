@@ -1291,7 +1291,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean over = mStack.fullScreenPane(currentLevel()) != null
                 || maximisedOf(workspace) != TilingStack.NO_PANE;
             if (!over && !pane.isMinimised()) {
-                Windows.Metrics metrics = metrics();
+                Windows.Metrics metrics = metrics(workspace);
                 Windows.State state = windowsOf(workspace, metrics);
                 for (PaneMove.Kind kind : TILE_STEPS) {
                     if (tileMoved(state, paneId, kind, metrics) != state) out.add(PaneMove.of(kind));
@@ -1342,7 +1342,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return reorderPane(paneId, PaneMoves.reorderTarget(workspace, paneId, step));
         }
         if (mView.isResizingGap()) endDragOnChange();
-        Windows.Metrics metrics = metrics();
+        Windows.Metrics metrics = metrics(workspace);
         Windows.State state = windowsOf(workspace, metrics);
         Windows.State next = tileMoved(state, paneId, move.kind, metrics);
         if (next == state) return false;
@@ -1588,6 +1588,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity);
     }
 
+    /** {@link #metrics()} with {@code workspace}'s Fit panes: what every resize of its panes goes by. */
+    @NonNull
+    private Windows.Metrics metrics(@NonNull TilingWorkspace workspace) {
+        return metrics().withFits(workspace.fitPanes());
+    }
+
     /** The least pane a manual split leaves (Proposed): about 20 columns by 6 rows. */
     private static final int MIN_PANE_COLUMNS = 20;
     private static final int MIN_PANE_ROWS = 6;
@@ -1659,7 +1665,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private static final float[] SIZE_STEPS = {1f / 3f, 0.5f, 2f / 3f};
 
     /**
-     * The pane size actions: Increase and Decrease width and height push the focused pane's own
+     * The pane size actions: Increase and Decrease width and height move the focused pane's own
      * edge by a tenth of its window ({@link Windows#nudge}); Next and Previous pane size step it
      * through {@link #SIZE_STEPS}; Maximise fills its pane and back.
      */
@@ -1675,7 +1681,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         Windows.State state = mWindows.get(workspace);
         if (state == null) return;
-        Windows.Metrics metrics = metrics();
+        Windows.Metrics metrics = metrics(workspace);
         float across = NUDGE * metrics.width / Math.max(1, Windows.windowsShown(metrics.width, mDensity, metrics.gap));
         float down = NUDGE * metrics.height;
         Windows.State next;
@@ -1694,22 +1700,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             }
             default: return;
         }
-        if (next == state) return;
-        mWindows.put(workspace, next);
-        render();
-        scheduleSave();
-    }
-
-    /**
-     * Fit panes: every window of the Workspace in front scales its pushed panes back inside its
-     * edges, keeping their proportions ({@link Windows#fit}).
-     */
-    private void fitPanes() {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        Windows.State state = workspace == null ? null : mWindows.get(workspace);
-        if (state == null) return;
-        if (mView.isResizingGap()) endDragOnChange();
-        Windows.State next = Windows.fit(state, metrics());
         if (next == state) return;
         mWindows.put(workspace, next);
         render();
@@ -2814,7 +2804,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 resizeFront(command);
                 return true;
             case FIT:
-                fitPanes();
+                toggleFitPanes();
                 return true;
             case FOCUS_FIRST:
             case FOCUS_LAST:
@@ -3469,11 +3459,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     @Override
     public void onGapDrag(@NonNull TilingInput.Zone zone, float dx, float dy) {
-        if (mDestroyed || mGapBase == null || mGapEdge == null) return;
+        if (mDestroyed || mGapBase == null || mGapEdge == null || mGapWorkspace == null) return;
         if (mGapPlan == null) {
             float along = mGapEdge.horizontal ? dy : dx;
             if (along == 0f) return;
-            Windows.Metrics metrics = metrics();
+            Windows.Metrics metrics = metrics(mGapWorkspace);
             mGapDrag = Windows.beginDrag(mGapBase, mGapEdge, along > 0f ? 1 : -1, metrics);
             mGapPlan = PushPreview.of(mGapDrag, mGapBase, metrics);
             mView.beginGapPreview(mGapPlan, mGapScaleY);
@@ -3503,7 +3493,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         scheduleSave();
     }
 
-    /** Keeps what the running drag made: the push, or the new home. */
+    /** Keeps what the running drag made: the new home, or the push. */
     private boolean commitGapDrag() {
         TilingWorkspace workspace = mGapWorkspace;
         Windows.Drag drag = mGapDrag;
@@ -3746,6 +3736,41 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!setAutoTile(number, on)) return;
         AppNotice.readout(mView.getContext(),
             mView.getContext().getString(on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off));
+    }
+
+    // ---- Fit panes (ADR 0069) --------------------------------------------------------------------
+
+    /** Whether Workspace {@code number}'s Fit panes is on; true for no such Workspace (the default). */
+    public boolean isFitPanes(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        return workspace == null || workspace.fitPanes();
+    }
+
+    /**
+     * Turns Workspace {@code number}'s Fit panes on or off (the Workspace menu's switch, the Fit
+     * panes key): on, resizing trades space and what is pushed off a window comes back inside it at
+     * once; off, a window's outermost edge pushes. False for no such Workspace or no change.
+     */
+    public boolean setFitPanes(int number, boolean on) {
+        if (mDestroyed) return false;
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null || workspace.fitPanes() == on) return false;
+        // A drag under way ends by the rule it began with.
+        if (mView.isResizingGap()) endDragOnChange();
+        mStack.setFitPanes(number, on);
+        render();
+        scheduleSave();
+        return true;
+    }
+
+    /** The Fit panes key: the Workspace in front's switch flips, with a short notice saying which. */
+    private void toggleFitPanes() {
+        if (!isWorkspaceInFront()) return;
+        int number = currentLevel();
+        boolean on = !isFitPanes(number);
+        if (!setFitPanes(number, on)) return;
+        AppNotice.readout(mView.getContext(),
+            mView.getContext().getString(on ? R.string.tiling_fit_panes_on : R.string.tiling_fit_panes_off));
     }
 
     /**

@@ -22,7 +22,7 @@ The picker has five sections:
   family managed by `~/.termux/fonts.d/10-launcher.conf`.
 - **Tuning**: **Nerd Font icons**, **Join symbols like -> and !=** and **Weight**
   (below).
-- **Families**: fourteen curated families, among them Maple Mono, Hack, JetBrains Mono, Fira Code,
+- **Families**: sixteen curated families, among them Maple Mono, Hack, JetBrains Mono, Fira Code,
   Victor Mono and Cascadia Code. A star marks the suggested one, Maple Mono. Each shows its
   download size, faces and full licence before anything downloads. Every download is checked
   against a pinned SHA-256, and a metered connection asks first.

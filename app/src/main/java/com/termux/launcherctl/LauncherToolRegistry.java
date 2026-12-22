@@ -552,7 +552,8 @@ public final class LauncherToolRegistry {
 
     /** Whether {@code name} says on or off itself as it runs: a read-out naming it would replace that. */
     public static boolean saysItsState(@Nullable String name) {
-        return TOOL_KEYBOARD_TOGGLE_ENABLED.equals(name) || TOOL_WORKSPACE_AUTO_TILE.equals(name);
+        return TOOL_KEYBOARD_TOGGLE_ENABLED.equals(name) || TOOL_WORKSPACE_AUTO_TILE.equals(name)
+            || TOOL_PANE_FIT.equals(name);
     }
 
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
@@ -750,7 +751,7 @@ public final class LauncherToolRegistry {
         trmxTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
             R.string.tool_pane_size_previous, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_FIT,
-            "Scale the panes of every window in the Workspace back inside their window, keeping their proportions.",
+            "Turn Fit panes on or off for the Workspace in front: on, resizing trades space and every pane stays in view.",
             R.string.tool_pane_fit, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
             R.string.tool_pane_maximise, ToolRisk.LOW);

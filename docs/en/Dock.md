@@ -59,7 +59,7 @@ filled with the accent.
 - **Tap a number** to go to that Workspace.
 - **Tap a window mark**, or slide along the marks, to change window. **Hold** a mark for that
   window's card: **Rename** and **Close**.
-- **Hold the Workspace's own number** for its menu: **Auto tile** and **Save Workspace**.
+- **Hold the Workspace's own number** for its menu: **Auto tile**, **Fit panes** and **Save Workspace**.
 - A mark wears a state when a program in that window needs you (amber) or finished (green); see
   [Agent status](Agent_Status.md).
 

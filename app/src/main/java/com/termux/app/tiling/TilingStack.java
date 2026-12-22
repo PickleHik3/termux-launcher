@@ -994,6 +994,14 @@ public final class TilingStack {
         return true;
     }
 
+    /** Turns Workspace {@code number}'s Fit panes on or off ({@link TilingWorkspace#fitPanes()}); false for no such Workspace. */
+    public boolean setFitPanes(int number, boolean on) {
+        TilingWorkspace workspace = workspace(number);
+        if (workspace == null) return false;
+        workspace.fitPanes = on;
+        return true;
+    }
+
     /** Keeps the layout policy's own state for Workspace {@code number}; see {@link TilingWorkspace#layoutState()}. */
     public boolean setLayoutState(int number, @Nullable String state) {
         TilingWorkspace workspace = workspace(number);
@@ -1627,6 +1635,7 @@ public final class TilingStack {
         json.put("layout", workspace.layout.key);
         if (workspace.layoutState != null) json.put("layoutState", workspace.layoutState);
         if (!workspace.autoTile) json.put("autoTile", false);
+        if (!workspace.fitPanes) json.put("fitPanes", false);
         if (workspace.focused != null) json.put("focused", workspace.focused.id());
         JSONArray groups = new JSONArray();
         for (TileGroup group : workspace.groups) {
@@ -1689,6 +1698,7 @@ public final class TilingStack {
         workspace.layoutState = object.has("layoutState") && !WorkspaceLayout.needsResync(layoutKey)
             ? object.optString("layoutState", null) : null;
         workspace.autoTile = object.optBoolean("autoTile", true);
+        workspace.fitPanes = object.optBoolean("fitPanes", true);
         Map<Long, TilingPane> bySavedId = new HashMap<>();
         JSONArray groupArray = object.optJSONArray("groups");
         for (int g = 0; groupArray != null && g < groupArray.length(); g++) {
