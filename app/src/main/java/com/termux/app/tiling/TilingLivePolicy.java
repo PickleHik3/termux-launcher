@@ -33,7 +33,7 @@ public final class TilingLivePolicy {
     }
 
     /** Where the place at {@code level} stands, in px below the screen's top, at {@code position}. */
-    public static float offsetPx(int level, float position, int heightPx) {
+    public static float offsetPx(int level, float position, float heightPx) {
         return (level - position) * heightPx;
     }
 

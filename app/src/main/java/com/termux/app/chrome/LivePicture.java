@@ -110,6 +110,8 @@ public final class LivePicture implements GlassPicture {
     boolean mLocalHoldsGround;
     /** A live scene frame was out when the local layer was recorded ({@link BackdropLayers#localStale}). */
     boolean mLocalSceneLive;
+    /** The scene frame out when the local layer was planned; a layer holding the ground shows that one. */
+    int mLocalSceneGen;
     /**
      * The nodes the local layer drew the sliding stack through ({@link LiveBackdrop}), reused in
      * order on each recording; the first {@link #mStackNodesUsed} are the last one's. The record

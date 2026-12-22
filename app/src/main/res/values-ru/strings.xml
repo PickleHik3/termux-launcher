@@ -1832,7 +1832,6 @@
     <string name="tai_bench_pref_summary">Какие модели хорошо работают на этом телефоне</string>
     <string name="tai_bench_pref_summary_run">Лучшее: %1$s ток/с · последний тест %2$s</string>
     <string name="tai_bench_choose_title">Выбор моделей</string>
-    <string name="tai_bench_run_title">Идёт тест</string>
     <string name="tai_bench_result_title">Результат</string>
     <string name="tai_bench_loading">Чтение…</string>
     <string name="tai_bench_tps">%1$s ток/с</string>
@@ -1874,6 +1873,7 @@
     <string name="tai_bench_mark_not_installed">не установлена</string>
     <string name="tai_bench_new_best">Новый рекорд</string>
     <string name="tai_bench_banner_running">Идёт тест · моделей: %1$d из %2$d</string>
+    <string name="tai_bench_banner_paused">Тест приостановлен · моделей: %1$d из %2$d</string>
     <string name="tai_bench_banner_open">Открыть</string>
     <string name="tai_bench_device_title">Этот телефон</string>
     <string name="tai_bench_device_reading">Опрос телефона…</string>

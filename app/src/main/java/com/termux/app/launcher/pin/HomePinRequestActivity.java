@@ -61,6 +61,7 @@ public final class HomePinRequestActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        com.termux.app.theme.TermuxThemeManager.wearLauncherTheme(this);
         super.onCreate(savedInstanceState);
         Intent intent = getIntent();
         String action = intent == null ? null : intent.getAction();

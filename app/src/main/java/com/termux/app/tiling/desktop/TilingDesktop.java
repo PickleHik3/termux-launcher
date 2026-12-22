@@ -2381,7 +2381,28 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public boolean adoptShell(@Nullable TerminalSession shell, boolean focus) {
         if (mDestroyed || shell == null || shell.mHandle == null || claimsShell(shell)) return false;
         placeShell(shell, shell.getCwd(), focus);
+        // Its command runs only once it has a size, and a tile out of view (a Workspace behind, a
+        // stopped launcher) is never laid out. Its view gives it its own later.
+        if (!borrowSize(shell)) shell.updateSize(80, 24, 10, 20);
         return true;
+    }
+
+    /**
+     * Gives {@code shell} the size of a terminal of the stack that already has one. True when it
+     * has a size now.
+     */
+    public boolean borrowSize(@NonNull TerminalSession shell) {
+        if (shell.getEmulator() != null) return true;
+        for (TilingPane pane : panes()) {
+            TerminalSession reference = paneShell(pane.id());
+            com.termux.terminal.TerminalEmulator emulator =
+                reference == null || reference == shell ? null : reference.getEmulator();
+            if (emulator == null) continue;
+            shell.updateSize(emulator.mColumns, emulator.mRows, emulator.getCellWidthPixels(),
+                emulator.getCellHeightPixels());
+            return true;
+        }
+        return false;
     }
 
     /** Opens a terminal tile for {@code shell} in {@code dir}: in front and focused, or quietly with the focus kept. */
@@ -5036,6 +5057,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mView.setKeyboardMoveTop(mKeyboardDownRoomWidth != mRoom.width() ? Float.NaN
             : com.termux.app.controlbar.KeyboardMove.keyboardTopPx(keyboardDownRoomBottom(),
                 mKeyboardMoveTravelPx, riseLeftPx));
+    }
+
+    /** The Dock covers its whole width from {@code coverPx} of the Workspaces' view on this frame ({@link SlideFloor#reachPx}). */
+    public void setDockCover(float coverPx) {
+        if (!mDestroyed) mView.setDockCover(coverPx);
+    }
+
+    /** {@link #setDockCover}'s last word; NaN before the first. */
+    public float dockCoverPx() {
+        return mView.dockCoverPx();
     }
 
     /** The keyboard's move landed: the room the panes read is the room the view has again. */

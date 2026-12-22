@@ -22,7 +22,10 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
-/** pane.text_field (its gates and the one-turn lower) and pane.focus (its 404, 400 and 409 answers). */
+/**
+ * pane.text_field (its gates and the one-turn lower), pane.focus (its 404, 400 and 409 answers) and
+ * pane.info.
+ */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class TerminalActionDispatcherPaneFieldAndFocusTest {
@@ -120,21 +123,32 @@ public class TerminalActionDispatcherPaneFieldAndFocusTest {
         assertTrue(focus.getBoolean("changed"));
         assertSame(other, host.currentSession());
         assertTrue(focus.getJSONObject("pane").getBoolean("focused"));
+        assertFalse("the stack focuses its own pane; the old route refuses one", host.called("activateSessionInPanes"));
     }
 
     @Test public void focus_onTheFocusedPaneIsOkWithChangedFalse() throws JSONException {
-        host.focusChanges = false;
         JSONObject focus = dispatcher.execute("pane.focus", new JSONObject().put("id", front.mHandle));
         assertTrue(focus.toString(), focus.getBoolean("ok"));
         assertFalse(focus.getBoolean("changed"));
     }
 
     @Test public void focus_onAPaneNoWindowShowsIs409() throws JSONException {
-        TerminalSession other = host.addShell("other");
+        // A Terminal widget's or a scratchpad's shell: found by id, in no window.
+        TerminalSession other = PaneRoutesHost.newShell();
+        host.shells.put(other.mHandle, other);
         host.focusChanges = false;
         JSONObject focus = dispatcher.execute("pane.focus", new JSONObject().put("id", other.mHandle));
         assertEquals(409, focus.getInt("_statusCode"));
         assertEquals("pane_not_shown", focus.getString("error"));
+    }
+
+    @Test public void info_reportsAPaneBehindTheOneInFront() throws JSONException {
+        TerminalSession other = host.addShell("other");
+        JSONObject info = dispatcher.execute("pane.info", new JSONObject().put("id", other.mHandle));
+        assertTrue(info.toString(), info.getBoolean("ok"));
+        assertEquals(other.mHandle, info.getJSONObject("pane").getString("id"));
+        assertEquals(2, info.getJSONObject("pane").getLong("window"));
+        assertFalse(info.getJSONObject("pane").getBoolean("focused"));
     }
 
     @Test public void focus_unknownIdIs404AndMissingIdIs400() throws JSONException {

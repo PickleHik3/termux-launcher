@@ -25,11 +25,29 @@ public final class SlideFloor {
      * @param moveTopPx the keyboard's top while it moves, in the view's coordinates; NaN at rest
      * @param viewHeightPx the desktop view's height
      * @param insetBottomPx how far Android's bars reach over the view's bottom
+     * @param reachPx how far a place reaches now ({@link #reachPx}): past the view's bottom, the floor
+     *     is there, behind the Dock
      */
-    public static float bottomPx(boolean keyboardUp, float moveTopPx, int viewHeightPx, int insetBottomPx) {
+    public static float bottomPx(boolean keyboardUp, float moveTopPx, int viewHeightPx, int insetBottomPx,
+                                 float reachPx) {
         if (!Float.isNaN(moveTopPx)) return Math.max(0f, moveTopPx);
         if (!keyboardUp || viewHeightPx <= 0) return Float.NaN;
+        if (reachPx > viewHeightPx) return reachPx;
         return Math.max(0, viewHeightPx - Math.max(0, insetBottomPx));
+    }
+
+    /**
+     * How far down a place reaches, px from the view's top, with the stack at {@code position} (0
+     * Home, 1 Workspace 1) and the Dock covering its whole width from {@code dockCoverPx} down on
+     * this frame, its top past its round corners (NaN before it is known): what a step through the
+     * stack moves a page by, and where the Workspace's tint ends.
+     * The view keeps the height it has with the keyboard up while the Dock sinks with the keyboard
+     * on the way to Home, so between Home and Workspace 1 a page leaves behind the Dock, wherever it
+     * stands, instead of ending over bare wallpaper above it. The view's height from Workspace 1 on.
+     */
+    public static float reachPx(float position, int viewHeightPx, float dockCoverPx) {
+        if (!(position < 1f) || !(dockCoverPx > viewHeightPx)) return viewHeightPx;
+        return dockCoverPx;
     }
 
     /**

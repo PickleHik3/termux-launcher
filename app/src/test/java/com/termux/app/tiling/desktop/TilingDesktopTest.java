@@ -1353,6 +1353,32 @@ public class TilingDesktopTest {
     }
 
     /**
+     * Pong, 12-22: on the way to Home with the keyboard up, the panes were cut where the Dock had
+     * stood, over bare wallpaper, while the Dock sank with the keyboard. The page leaves by as much
+     * as the Dock sank, so it ends behind it and leaves no strip of itself over Home.
+     */
+    @Test public void withTheKeyboardUpAWorkspaceLeavesBehindTheDockThatSank() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.setDockCover(1200f);
+        assertEquals("at rest on its Workspace", 0f, page.getTranslationY(), 0f);
+
+        desktop.homePress(false);
+        desktop.setDockCover(1700f);
+        idle();
+
+        assertEquals("gone as far as the Dock", 1700f, page.getTranslationY(), 0f);
+        desktop.setDockCover(1650f);
+        assertEquals("and stands on it as it moves", 1650f, page.getTranslationY(), 0f);
+    }
+
+    /**
      * Office, 12-17: the focused pushed pane, lifted over the keyboard so its cursor row shows,
      * stood cut to the sliver its window left it, a header over the pane above. Lifted it shows
      * whole; put back it dissolves again.
@@ -1378,6 +1404,31 @@ public class TilingDesktopTest {
         bottom.liftTarget().setTranslationY(0f);
         assertEquals("put back, it dissolves again", com.termux.app.tiling.PushedEdge.BOTTOM,
             bottom.dissolvingSides());
+    }
+
+    /** The same lift on a pane also pushed sideways: it drew over the window beside it. */
+    @Test public void aLiftedPaneKeepsItsSidewaysCut() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.LEFT);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 100f, 0f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        assertEquals("pushed, it dissolves at the window beside it", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+
+        pushed.liftTarget().setTranslationY(-300f);
+        assertEquals("lifted, it is still cut there", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
     }
 
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
@@ -2543,6 +2594,23 @@ public class TilingDesktopTest {
         assertEquals("the focus stays", before, desktop.stack().focusedPaneId());
         assertEquals(2, desktop.stack().workspace(1).panes().size());
         assertTrue(desktop.claimsShell(shell));
+    }
+
+    @Test public void aShellAdoptedOutOfViewWithNoTerminalToBorrowASizeFromStillGetsOne() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+        List<String> sizes = new ArrayList<>();
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> {
+            sizes.add(columns + "x" + rows);
+            return true;
+        });
+
+        assertTrue(desktop.adoptShell(shell, false));
+
+        assertEquals("its command runs only once it has a size", java.util.Collections.singletonList("80x24"), sizes);
     }
 
     // The Display place holds its one pane (ADR 0055): a terminal nobody asked for never joins it.
@@ -5007,6 +5075,33 @@ public class TilingDesktopTest {
         assertEquals("the place in front stays", Place.workspace(1), desktop.stack().current());
     }
 
+    /** A finger pulling a Workspace down toward Home holds it, however far the Dock is below the view. */
+    @Test public void aPageFollowsTheFingerTowardHomeWithTheDockSunk() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        desktop.setDockCover(1800f);
+
+        long now = android.os.SystemClock.uptimeMillis();
+        float[] ys = {300f, 400f, 700f};
+        float held = 0f;
+        for (int i = 0; i < ys.length; i++) {
+            if (i == 2) held = page.getTranslationY();
+            android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now + 16 * i, i == 0
+                ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE, 500f, ys[i], 0);
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        assertEquals("as far as the finger", 300f, page.getTranslationY() - held, 1f);
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -6894,7 +6989,10 @@ public class TilingDesktopTest {
     }
 
     @NonNull private static TerminalSession newShell() {
-        return new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        // A size would start the shell's process, which a JVM test has no code for.
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        return shell;
     }
 
     private final class FakeHost implements TilingDesktop.Host {

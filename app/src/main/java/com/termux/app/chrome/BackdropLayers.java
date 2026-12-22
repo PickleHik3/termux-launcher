@@ -373,6 +373,10 @@ public final class BackdropLayers {
      * {@link com.termux.app.glass.BackdropRecording#generation}): a Linux window back on its view from its own layer is
      * a hole in a recording made while it was away.
      *
+     * <p>A layer that holds the ground itself ({@code ground}) under a live scene holds one frame
+     * of it, so the scene's next frame ({@code sceneGen} against {@code recordedSceneGen}) makes it
+     * stale; where the ground is its own layer the frames pass beneath and it stays.
+     *
      * <p>The scene counts because what a container beneath draws in a recording turns on it
      * ({@link LiveGround}): with no scene frame the launcher's photo wallpaper is drawn, opaque;
      * with one it is left out for the scene's frame in the ground layer. A return to Home records
@@ -382,9 +386,11 @@ public final class BackdropLayers {
     public static boolean localStale(boolean recorded, boolean sameViews, boolean sameExtent,
                                      boolean recordedGround, boolean ground,
                                      boolean recordedSceneLive, boolean sceneLive,
+                                     int recordedSceneGen, int sceneGen,
                                      boolean offWallDisplaced, boolean sameSkips) {
         return !recorded || !sameViews || !sameExtent || recordedGround != ground
-            || recordedSceneLive != sceneLive || offWallDisplaced || !sameSkips;
+            || recordedSceneLive != sceneLive || (ground && sceneLive && recordedSceneGen != sceneGen)
+            || offWallDisplaced || !sameSkips;
     }
 
     /**

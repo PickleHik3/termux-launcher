@@ -155,6 +155,9 @@ and in the source files' own headers. The same texts are in the app's
   `ic_symbol_icon_pack.xml` is reproduced or modified from work created and shared by Google and
   used according to terms described in the
   [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
+- **Trmx wallpapers** (Ridge, Dusk, Dune and Carbon, `app/src/main/assets/wallpapers/`) — made for
+  this project with OpenAI's image generation, a portrait and a landscape picture for each, then
+  resized to WebP. Distributed as part of the project.
 - **Terminal bell** (`termux-shared/src/main/res/raw/bell.ogg`) — inherited unchanged from Termux.
 - **Terminal colour schemes** — the colour values of the built-in schemes in
   `app/src/main/java/com/termux/app/colours/TerminalSchemes.java`, which the Windows card writes to

@@ -1384,6 +1384,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return Math.max(0, mView.getHeight() - mView.drawnTopPx());
     }
 
+    /** The outline's top corners as this frame draws them, px: below them it covers its whole width. */
+    public float outlineCornerPx() {
+        return mView.outlineCornerPx();
+    }
+
     /** How far edit mode lifts the bar above its strip, in px. */
     private float mEditLiftPx;
 

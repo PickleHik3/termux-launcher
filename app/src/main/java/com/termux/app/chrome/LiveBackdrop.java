@@ -412,6 +412,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * still finds the layer stale at the next plan.
      */
     private boolean mPlanSceneLive;
+    /** That scene's frame, 0 with none. */
+    private int mPlanSceneGen;
 
     private float parallaxPx() {
         return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetPx();
@@ -2316,12 +2318,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             picture.setRecordedDim(mLocalGround ? dimBeneath() : 0);
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
             mPlanSceneLive = scene != null;
+            mPlanSceneGen = scene == null ? 0 : scene.generation;
             boolean localChanged = BackdropLayers.localStale(picture.mRecordHoldsLocal,
                 sameViews(picture.mRecordedLocal, mLocal),
                 picture.mRecordedWidth == surface.getWidth()
                     && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
                     && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
                 picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
+                picture.mLocalSceneGen, mPlanSceneGen,
                 !onPage && !mLocal.isEmpty() && displaced,
                 picture.mLocalSkipsGen == recording().generation());
             return BackdropLayers.plan(groundReady, scene != null,
@@ -2370,6 +2374,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
                 picture.mLocalSceneLive = mPlanSceneLive;
+                picture.mLocalSceneGen = mPlanSceneGen;
                 picture.mLocalSkipsGen = recording().generation();
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);

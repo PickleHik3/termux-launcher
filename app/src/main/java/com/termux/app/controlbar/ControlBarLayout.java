@@ -181,6 +181,11 @@ public final class ControlBarLayout {
             return -1;
         }
 
+        /** The gap the stack keeps between the keyboard and Android's navigation, px: it is cut there. */
+        default int keyboardGapPx() {
+            return 0;
+        }
+
         /** How far the keyboard's glass stands in from each side, in px: the peek card's sides. */
         default int keyboardSidePx() {
             return 0;
@@ -748,6 +753,7 @@ public final class ControlBarLayout {
             rideSheet(restTranslationPx());
             ridePeek(translationPx);
             ridePills();
+            tellDockCover();
             return;
         }
         int gap = marginPx();
@@ -788,6 +794,54 @@ public final class ControlBarLayout {
             mToldOutlineTopAbovePx = outlineTop;
             mLauncher.barRode();
         }
+        tellDockCover();
+    }
+
+    /** Hears from where the Dock covers its whole width in the Workspaces' view. */
+    public interface DockCoverListener {
+        /**
+         * It does from {@code coverPx} of that view down on this frame, its top past its round
+         * corners: below the view's bottom while the keyboard goes down on the way to Home, whose
+         * Workspaces keep their room, so what slides under the Dock reaches this line and its
+         * corners show no wallpaper.
+         */
+        void onDockCover(float coverPx);
+    }
+
+    @Nullable private DockCoverListener mDockCoverListener;
+    /** The line last told; NaN before the first. */
+    private float mToldDockCoverPx = Float.NaN;
+
+    /** Sets who hears where the Dock covers its width; told at once where that is now. */
+    public void setDockCoverListener(@Nullable DockCoverListener listener) {
+        mDockCoverListener = listener;
+        mToldDockCoverPx = Float.NaN;
+        tellDockCover();
+    }
+
+    /**
+     * Tells from where the Dock covers its whole width in the Workspaces' view, when that moved:
+     * the outline a row draws now, past its round corners; beside a rail, or where the layout shows
+     * no Dock, the keyboard as it is drawn, down to where it is cut ({@link Stack#keyboardGapPx}).
+     * Asked by every ride and by every frame of a slide through the places, whose morph changes the
+     * outline without one.
+     */
+    public void tellDockCover() {
+        View workspaces = mWorkspaces;
+        if (mDockCoverListener == null || workspaces == null || workspaces.getHeight() <= 0) return;
+        float above;
+        if (mBar.form().isRail() || mBar.view().getHeight() <= 0) {
+            int kept = mLauncher.keptBottomPx();
+            float keyboardTop = ControlBarPlacement.bottomAbovePx(kept,
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0);
+            above = Math.max(kept + mLauncher.stack().keyboardGapPx(), keyboardTop - mBar.cornerRadiusPx());
+        } else {
+            above = drawnOutlineTopAbovePx() - mBar.outlineCornerPx();
+        }
+        float cover = hostBottom() - above - workspaces.getTop();
+        if (Float.compare(cover, mToldDockCoverPx) == 0) return;
+        mToldDockCoverPx = cover;
+        mDockCoverListener.onDockCover(cover);
     }
 
     /** The outline's drawn top last told ({@link Host#barRode}); MIN_VALUE before the first. */

@@ -2187,7 +2187,6 @@
         <string name="tai_bench_pref_summary">Which models this phone runs well</string>
         <string name="tai_bench_pref_summary_run">Best %1$s tok/s · last run %2$s</string>
         <string name="tai_bench_choose_title">Choose models</string>
-        <string name="tai_bench_run_title">Benchmark running</string>
         <string name="tai_bench_result_title">Result</string>
         <string name="tai_bench_loading">Reading…</string>
         <string name="tai_bench_none">—</string>
@@ -2233,6 +2232,7 @@
         <string name="tai_bench_new_best">New best</string>
         <!-- Home -->
         <string name="tai_bench_banner_running">Benchmark running · %1$d of %2$d models</string>
+        <string name="tai_bench_banner_paused">Benchmark paused · %1$d of %2$d models</string>
         <string name="tai_bench_banner_open">Open</string>
         <string name="tai_bench_device_title">This phone</string>
         <string name="tai_bench_device_reading">Reading the phone…</string>

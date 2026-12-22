@@ -63,7 +63,7 @@ public enum StackAxis {
     }
 
     /** Where the place at {@code level} stands along y, in px, at {@code position}. */
-    public float offsetYPx(int level, float position, int heightPx) {
+    public float offsetYPx(int level, float position, float heightPx) {
         if (!sideways()) return TilingLivePolicy.offsetPx(level, position, heightPx);
         // Home and Workspace 1 share row 0; Workspace n stands n - 1 rows down.
         return (Math.max(level - 1, 0) - Math.max(position - 1f, 0f)) * heightPx;
@@ -79,7 +79,7 @@ public enum StackAxis {
      * in places per second: the stack follows the finger, so it is the speed's opposite over one
      * place, along Home's line sideways and down the Workspaces.
      */
-    public float placeVelocity(float vx, float vy, float position, int widthPx, int heightPx) {
+    public float placeVelocity(float vx, float vy, float position, int widthPx, float heightPx) {
         if (onHomesLine(position)) return widthPx > 0 ? -vx / widthPx : 0f;
         return heightPx > 0 ? -vy / heightPx : 0f;
     }

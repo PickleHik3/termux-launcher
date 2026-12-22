@@ -8,7 +8,7 @@ import com.termux.app.chrome.OnGlass;
 
 /**
  * The contrast floor of a shell pane's ground. Where Trmx forces pale ink on the panes (the
- * dark theme, {@code TerminalSurfacePolicy#holdsPaleInk}), the Windows Opacity can leave the ground
+ * dark theme or a dark scheme, {@code TerminalSurfacePolicy#holdsPaleInk}), the Windows Opacity can leave the ground
  * too light over a bright wallpaper for that ink to read. The ground then darkens, in its own
  * colour, just enough for the palette's foreground to reach the body-text target
  * ({@link OnGlass#TARGET_BODY_TEXT}) on what the pane stands on: the widgets' veil

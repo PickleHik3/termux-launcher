@@ -351,6 +351,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
         // An empty name is a prompt, not a mistake; a duplicate one is.
         boolean nameEmpty = mUserLayout && textOf(mNameInput).trim().isEmpty();
         mNameLayout.setError(nameError != null && !nameEmpty ? nameError : null);
+        tintLine(mNameInput, mNameLayout.getError() != null);
         if (mUserLayout)
             mNameLayout.setHelperText(nameEmpty ? nameError : null);
         mSaveButton.setEnabled(changed && !mSaving && mValidated && mXmlError == null
@@ -536,6 +537,17 @@ public class KeyboardLayoutEditorFragment extends Fragment
             : mXmlInput.hasFocus() ? androidx.appcompat.R.attr.colorPrimary
             : com.google.android.material.R.attr.colorOnSurfaceVariant;
         mXmlLabel.setTextColor(MaterialColors.getColor(mXmlLabel, attr));
+        tintLine(mXmlInput, mXmlLayout.getError() != null);
+    }
+
+    /** The field's own line in its label's colours; left alone it kept its focus colour over an error. */
+    private static void tintLine(@NonNull TextInputEditText input, boolean error) {
+        int rest = MaterialColors.getColor(input, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        int wrong = MaterialColors.getColor(input, androidx.appcompat.R.attr.colorError);
+        int focus = MaterialColors.getColor(input, androidx.appcompat.R.attr.colorPrimary);
+        androidx.core.view.ViewCompat.setBackgroundTintList(input, new android.content.res.ColorStateList(
+            new int[][] {{android.R.attr.state_focused}, {}},
+            error ? new int[] {wrong, wrong} : new int[] {focus, rest}));
     }
 
     /** Discard and Save, the way the extra-keys editor lays them out. */

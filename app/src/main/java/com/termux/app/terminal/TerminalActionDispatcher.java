@@ -713,8 +713,12 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalSession target = paneArgument(host, arguments);
                     if (target == null) return paneNotFound(arguments);
-                    // Like pane.list, which only shows the current session: a pane of another
-                    // session has no window here to report.
+                    TrmxPanes trmx = host.trmxPanes();
+                    int index = trmx == null ? -1 : trmxIndexOfShell(trmx, target.mHandle);
+                    if (index >= 0) {
+                        return ok().put("pane", paneRecord(host, target).put("window", trmx.panes().get(index).id));
+                    }
+                    // A shell no window holds (a scratchpad's, a Terminal widget's) has nothing to report.
                     return error(404, "pane_not_found", "No pane with id "
                         + arguments.optString("id", "") + " in the current session");
                 }
@@ -810,6 +814,15 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalSession target = paneArgument(host, arguments);
                     if (target == null) return paneNotFound(arguments);
+                    // A pane of the stack is focused by the stack, which goes to its place.
+                    TrmxPanes trmx = host.trmxPanes();
+                    int index = trmx == null ? -1 : trmxIndexOfShell(trmx, target.mHandle);
+                    if (index >= 0) {
+                        TrmxPanes.Pane pane = trmx.panes().get(index);
+                        if (!pane.current && !trmx.focus(pane.id)) return paneNotFound(arguments);
+                        return ok().put("pane", paneRecord(host, target).put("window", pane.id))
+                            .put("changed", !pane.current);
+                    }
                     // activateSessionInPanes reports whether focus CHANGED, so a redundant focus on
                     // the already-focused pane returns false. Only a pane that is genuinely not on
                     // screen afterwards is a refusal.

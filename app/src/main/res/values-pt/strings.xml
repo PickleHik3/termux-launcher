@@ -1806,7 +1806,6 @@
     <string name="tai_bench_pref_summary">Quais modelos este celular executa bem</string>
     <string name="tai_bench_pref_summary_run">Melhor: %1$s tok/s · último teste %2$s</string>
     <string name="tai_bench_choose_title">Escolher modelos</string>
-    <string name="tai_bench_run_title">Teste em andamento</string>
     <string name="tai_bench_result_title">Resultado</string>
     <string name="tai_bench_loading">Lendo…</string>
     <string name="tai_bench_tps">%1$s tok/s</string>
@@ -1848,6 +1847,7 @@
     <string name="tai_bench_mark_not_installed">não instalado</string>
     <string name="tai_bench_new_best">Novo recorde</string>
     <string name="tai_bench_banner_running">Teste em andamento · %1$d de %2$d modelos</string>
+    <string name="tai_bench_banner_paused">Teste pausado · %1$d de %2$d modelos</string>
     <string name="tai_bench_banner_open">Abrir</string>
     <string name="tai_bench_device_title">Este celular</string>
     <string name="tai_bench_device_reading">Lendo o celular…</string>
