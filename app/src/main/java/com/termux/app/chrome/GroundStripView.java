@@ -112,6 +112,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @NonNull private final View[] mChrome = new View[MAX_CHROME];
     @NonNull private final float[] mChromeRadius = new float[MAX_CHROME];
     @NonNull private final int[] mChromeAt = new int[2];
+    @NonNull private final Rect mChromeClip = new Rect();
     /** Each hole's outline on screen, a rounded rect alone: the windows', then the chrome cards'. */
     @NonNull private final Path[] mHolePaths = newPaths(MAX_HOLES + MAX_CHROME);
     /** The screen the strip covers, in screen px: the windows are cut out of it. */
@@ -282,6 +283,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int w = card.getWidth();
             int h = card.getHeight();
             if (!card.isShown() || card.getAlpha() <= 0f || w <= 0 || h <= 0) continue;
+            float bottom = com.termux.app.controlbar.StackDrawnTop.shownBottomPx(card, mChromeClip);
+            if (bottom <= 0f) continue;
             card.getLocationOnScreen(mChromeAt);
             int at = (from + n) * WorkspaceGround.HOLE_STRIDE;
             int left = 0;
@@ -299,7 +302,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             into[at] = mChromeAt[0] + left * card.getScaleX();
             into[at + 1] = mChromeAt[1] + top * card.getScaleY();
             into[at + 2] = mChromeAt[0] + right * card.getScaleX();
-            into[at + 3] = mChromeAt[1] + h * card.getScaleY();
+            into[at + 3] = mChromeAt[1] + Math.max(top, bottom) * card.getScaleY();
             into[at + 4] = mChromeRadius[i];
             n++;
         }

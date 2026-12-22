@@ -369,6 +369,30 @@ public class WorkspaceGroundTest {
         assertEquals("the Dock itself is a hole", 0, alphaAt(drawn, 50, top + 30));
     }
 
+    /**
+     * Emulator, 12-22, phone sideways: the keyboard rising from under the screen is cut where
+     * Android's navigation begins, and a pale slab of the box it stands in showed below the cut.
+     */
+    @Test
+    public void aKeyboardCutAtTheNavigationKeepsTheTintBelowTheCut() {
+        Attached screen = new Attached();
+        android.widget.FrameLayout stack = new android.widget.FrameLayout(screen.root.getContext());
+        screen.add(stack, 10, 110, 80, 60);
+        View keyboard = new View(screen.root.getContext());
+        android.widget.FrameLayout.LayoutParams in = new android.widget.FrameLayout.LayoutParams(80, 50);
+        in.topMargin = 10;
+        stack.addView(keyboard, in);
+        Attached.settle();
+        screen.strip.setChromeCard(keyboard, 0f, true);
+        stack.setClipBounds(new Rect(0, -100, 80, 40));
+        screen.strip.setStackPosition(1f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int top = (int) screen.at(keyboard)[1];
+        assertEquals("the keyboard is a hole", 0, alphaAt(drawn, 50, top + 15));
+        assertEquals("below where it is cut", 0xCC, alphaAt(drawn, 50, top + 42));
+    }
+
     @Test
     public void aBareWindowsGroundRunsUnderTheChromeWhole() {
         Attached screen = new Attached();

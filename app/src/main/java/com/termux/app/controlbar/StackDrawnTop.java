@@ -107,6 +107,25 @@ public final class StackDrawnTop {
     }
 
     /**
+     * Where {@code card} ends as drawn, px from its own top: its height, less what the clips on it
+     * and above it cut from its bottom (a keyboard sliding down ends where Android's navigation
+     * begins). {@code clip} is the caller's scratch rect: nothing is allocated.
+     */
+    public static float shownBottomPx(@androidx.annotation.NonNull View card,
+                                      @androidx.annotation.NonNull android.graphics.Rect clip) {
+        float bottom = card.getHeight();
+        float cardTop = 0f;
+        View view = card;
+        while (view != null) {
+            if (view.getClipBounds(clip)) bottom = Math.min(bottom, clip.bottom - cardTop);
+            cardTop += view.getTop() + view.getTranslationY();
+            android.view.ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return Math.max(0f, bottom);
+    }
+
+    /**
      * The glass's left in {@code stack}'s parent, walked up its parents (read at a layout, never
      * per frame); {@code dressedPx}, the side gap the keyboard was last dressed in, where the glass
      * is hidden (it keeps the left and width of its last layout, stale after a gap change), has no
