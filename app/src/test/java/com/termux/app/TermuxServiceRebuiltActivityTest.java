@@ -27,11 +27,19 @@ public class TermuxServiceRebuiltActivityTest {
     }
 
     @Test public void anEmptyServiceOutlivesARebuiltActivity() {
-        mService.expectActivityBack();
+        TermuxService.expectActivityBack();
         mService.onUnbind(new Intent());
         assertFalse(Shadows.shadowOf(mService).isStoppedBySelf());
         // Only that once: the activity closing for good ends it.
         mService.onUnbind(new Intent());
         assertTrue(Shadows.shadowOf(mService).isStoppedBySelf());
+    }
+
+    /** Rebuilt right at its start, before the service it asked for was there to be told. */
+    @Test public void aServiceThatStartsAfterTheRebuildStaysToo() {
+        TermuxService.expectActivityBack();
+        TermuxService late = Robolectric.buildService(TermuxService.class).create().get();
+        late.onUnbind(new Intent());
+        assertFalse(Shadows.shadowOf(late).isStoppedBySelf());
     }
 }

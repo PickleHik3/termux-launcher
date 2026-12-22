@@ -13261,8 +13261,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSuggestionBarView != null) {
             mSuggestionBarView.releaseResources();
         }
+        if (isChangingConfigurations()) TermuxService.expectActivityBack();
         if (mTermuxService != null) {
-            if (isChangingConfigurations()) mTermuxService.expectActivityBack();
             // Do not leave service and session clients with references to activity.
             mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
