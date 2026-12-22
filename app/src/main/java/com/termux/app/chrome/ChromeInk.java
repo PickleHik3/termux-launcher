@@ -1278,6 +1278,19 @@ public final class ChromeInk {
     }
 
     /**
+     * {@link #windowWallpaper} without a dim: what every window in {@code rootRect} stands on, as
+     * the Workspace's dim leaves the windows out, whichever page is in front. While nothing can be
+     * read there (a live wallpaper, a frame still being prepared) it is the system's description
+     * of the wallpaper; always opaque.
+     */
+    @ColorInt
+    public int wallpaperBehindWindows(@NonNull Rect rootRect) {
+        readMode();
+        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
+        return OnGlass.backdrop(answer.wallpaper, Color.TRANSPARENT, Color.TRANSPARENT);
+    }
+
+    /**
      * The ink for text on raised glass whose card stands at {@code screenRect} (a popup, the
      * palette, a card, a Float's title bar), as the Dock's ink is chosen: {@code themeInk} where it
      * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there
@@ -2779,6 +2792,7 @@ public final class ChromeInk {
             rows.reported = true;
             due.add(entry.getKey());
         }
+        if (mOnWallpaperMoved != null) mOnWallpaperMoved.run();
         return due;
     }
 
@@ -3155,6 +3169,18 @@ public final class ChromeInk {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;
         }
+        if (mOnWallpaperMoved != null) mOnWallpaperMoved.run();
+    }
+
+    /**
+     * Told after every {@link #invalidate} and once a frame of the wallpaper is ready to read: a
+     * wallpaper read before may read differently now.
+     */
+    @Nullable private Runnable mOnWallpaperMoved;
+
+    /** {@code listener} may run inside a draw: it posts whatever it does. */
+    public void setOnWallpaperMoved(@Nullable Runnable listener) {
+        mOnWallpaperMoved = listener;
     }
 
     /**

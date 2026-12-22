@@ -179,10 +179,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void onCreate() {
         // The pane band's measured ground can move inside a draw; the palette follows it from a
         // post, once it has settled, and only when the move changes what the signature sees.
-        mHost.setTerminalTextGroundListener(() -> {
-            mUiHandler.removeCallbacks(mGroundSettledRunnable);
-            mUiHandler.postDelayed(mGroundSettledRunnable, GROUND_SETTLE_MS);
-        });
+        mHost.setTerminalTextGroundListener(this::onTerminalTextGroundMoving);
         // Until a pane is sampled, the text stands on the ground the last run measured, and keeps
         // the ink it wore there: the first palette of a launch is then the one the first sample
         // confirms, not one it flips.
@@ -1345,14 +1342,20 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 // as loaded.
                 TerminalContrastLevel level =
                     com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences());
+                // The ground is this scheme's own background over the wallpaper: worn first, so it
+                // is not measured on the colours being replaced.
+                TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(loaded));
                 int ground = mHost.terminalTextGround();
                 props = SchemeContrast.apply(loaded, ground, level);
-                mLastSchemeSignature = schemeSignature(level, ground);
                 // With or without a custom theme: rewrite the material-colors files from the scheme
                 // so shells do not keep the old wallpaper palette.
                 exportSchemeColorFiles(props);
             }
             TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(props));
+            // Signed on the ground these colours give, which is what the next refresh reads.
+            if (!dynamic) mLastSchemeSignature = schemeSignature(
+                com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
+                mHost.terminalTextGround());
             resetAllSessionColors();
             // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
             // window background. Every other door here (resume, a configuration change, a return
@@ -1654,9 +1657,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void applyTextBackdropToPanes() {
         int backdrop = mHost.terminalTextSurface();
         double floor = terminalContrastFloor(mHost.preferences());
-        // The dark theme's panes wear pale ink whatever the backdrop voted: the floor never
-        // darkens it (round 6: near-black text over a bright wallpaper).
-        boolean heldPale = TerminalSurfacePolicy.holdsPaleInk(isNightTheme());
+        // Panes held to pale ink wear it whatever the backdrop voted: the floor never darkens it
+        // (round 6: near-black text over a bright wallpaper).
+        boolean heldPale = mHost.terminalInkHeldPale();
         for (com.termux.view.TerminalView view : mHost.paneViews()) {
             if (view == null) continue;
             view.setContrastBackdrop(backdrop);
@@ -1675,6 +1678,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (preferences == null && !com.termux.app.chrome.AndroidReading.highContrastText())
             return com.termux.view.ContrastFloor.TEXT;
         return com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences).bodyTarget;
+    }
+
+    /** What the text stands on is moving (a wallpaper, a Look, an Opacity drag): follow it once it rests. */
+    public void onTerminalTextGroundMoving() {
+        mUiHandler.removeCallbacks(mGroundSettledRunnable);
+        mUiHandler.postDelayed(mGroundSettledRunnable, GROUND_SETTLE_MS);
     }
 
     private void onTerminalTextGroundSettled() {

@@ -72,7 +72,15 @@ public final class WindowPips {
     @androidx.annotation.NonNull
     public static Form form(float cellPx, float bandPx, float density) {
         if (bandPx >= CARD_BAND_DP * density && cellPx >= CARD_LEAST_DP * density) return Form.CARD;
-        return cellPx >= TAB_LEAST_DP * density ? Form.TAB : Form.PIP;
+        return holdsTab(cellPx, density) ? Form.TAB : Form.PIP;
+    }
+
+    /**
+     * Whether a cell is a tab's. The narrowest tab is exactly {@link #TAB_LEAST_DP}, and the same
+     * cell measured between two placed edges can come out a rounding short of it.
+     */
+    private static boolean holdsTab(float cellPx, float density) {
+        return cellPx >= TAB_LEAST_DP * density - 0.1f;
     }
 
     /**
@@ -81,7 +89,7 @@ public final class WindowPips {
      * The one answer the drawer and the move between Home and a Workspace ({@link PlaceMorph}) read.
      */
     public static void lit(float start, float end, float top, float heightPx, float density, float[] out) {
-        if (end - start >= TAB_LEAST_DP * density) PageSegments.litFill(start, end, top, heightPx, density, out);
+        if (holdsTab(end - start, density)) PageSegments.litFill(start, end, top, heightPx, density, out);
         else disc(start, end, top, heightPx, density, out);
     }
 

@@ -439,6 +439,20 @@ public class ChromeInkBandsTest {
         assertTrue("the ground as drawn is what counts", bare != ink.windowWallpaper(window));
     }
 
+    /** A live wallpaper is never read: the terminal's text is judged on what the system says it is. */
+    @Test
+    public void anUnreadableWallpaperBehindWindowsIsTheSystemsDescriptionOfIt() {
+        surfaces.wallpaperHint = 0xFFC8D27A;
+        wallpaper.widgetA = GlassBackdropCache.UNREADABLE;
+        assertEquals(0xFFC8D27A, ink.wallpaperBehindWindows(WIDGET_A));
+        int[] asked = {0};
+        ink.setOnWallpaperMoved(() -> asked[0]++);
+        wallpaper.widgetA = 0xFF102030;
+        ink.onBlurFrameReady();
+        assertEquals("a frame landing asks again", 1, asked[0]);
+        assertEquals(0xFF102030, ink.wallpaperBehindWindows(WIDGET_A));
+    }
+
     /**
      * Text on clear raised glass (Prism: no Opacity of its own) follows the wallpaper under its
      * card, as the Dock's does: the theme's pale ink over a dark one, a dark tone over a light one.
