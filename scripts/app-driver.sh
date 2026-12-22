@@ -106,10 +106,10 @@ settings() { a shell am start -n "$PKG/com.termux.app.activities.SettingsActivit
 term() {
     # The command goes in as a script, so its quotes reach the shell as written.
     local b; b=$(printf '%s\n' "$1" | base64 -w0)
-    tshell "echo $b | base64 -d > \$TMPDIR/driver-cmd.sh
+    tshell "echo $b | base64 -d > \$PREFIX/tmp/driver-cmd.sh
         id=\$(launcherctl window open --print-id --title driver -- bash -l) || exit 1
         sleep 1
-        launcherctl pane write \"\$id\" --enter '. \$TMPDIR/driver-cmd.sh; echo \"[exit \$?]\"' >/dev/null
+        launcherctl pane write \"\$id\" --enter '. \$PREFIX/tmp/driver-cmd.sh; echo \"[exit \$?]\"' >/dev/null
         launcherctl pane wait \"\$id\" --regex '\\[exit [0-9]+\\]' --timeout 20000 >/dev/null
         launcherctl pane read \"\$id\" --lines 40" |
     python3 -I -c 'import json,sys; t=sys.stdin.read(); r=json.loads(t) if t[:1]=="{" else sys.exit("no answer from launcherctl; is the app in front? (app-driver.sh ready)"); print(r.get("text", r)); sys.exit("[exit 0]" not in r.get("text",""))'
