@@ -14,7 +14,7 @@
 #   drawer          the app drawer
 #   settings        Settings
 #   shot NAME       screenshot to $OUT/NAME.png, prints the path
-#   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (under 1 min)
+#   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (1-2 min)
 #   smoke edit      the same for edit mode: every surface on its strip
 #   done            stock launcher back as home, app stopped, lease released
 #
@@ -77,8 +77,15 @@ install() { # install <apk or ""> [--fresh]
     ready
 }
 front() { tshell 'launcherctl motion-log places' | grep -o '"front":"[^"]*"'; }
+# Edit mode is open when its Done button is in the tree.
+editing() { sees 'desc="Done,'; }
 home() {
+    local n
     a shell am start -n "$ACT" >/dev/null 2>&1
+    # An edit mode left open covers Home without changing the page underneath; Back first closes
+    # what its card raised (a keyboard, a selection), then edit mode.
+    for n in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
+    ! editing || return 1
     sees 'id=app_drawer_host' && { a back >/dev/null; sleep 1; }
     tshell 'launcherctl motion-log go home:1' >/dev/null; sleep 1
     [[ $(front) == *Home* ]]
@@ -92,7 +99,9 @@ drawer() {
     done
     return 1
 }
-settings() { a shell am start -n "$PKG/com.termux.app.activities.SettingsActivity" >/dev/null 2>&1; within 10 sees 'text="Settings"'; }
+# The front activity, not a label: the drawer shows an app called Settings too.
+in_settings() { a top 2>/dev/null | grep -q "$PKG/.*SettingsActivity"; }
+settings() { a shell am start -n "$PKG/com.termux.app.activities.SettingsActivity" >/dev/null 2>&1; within 10 in_settings; }
 term() {
     # The command goes in as a script, so its quotes reach the shell as written.
     local b; b=$(printf '%s\n' "$1" | base64 -w0)
@@ -104,7 +113,8 @@ term() {
         launcherctl pane read \"\$id\" --lines 40" |
     python3 -I -c 'import json,sys; t=sys.stdin.read(); r=json.loads(t) if t[:1]=="{" else sys.exit("no answer from launcherctl; is the app in front? (app-driver.sh ready)"); print(r.get("text", r)); sys.exit("[exit 0]" not in r.get("text",""))'
 }
-crashed() { a crash 2>/dev/null | grep -q "$PKG"; }
+# Fails when the log could not be read, too.
+no_crash() { local o; o=$(a shell 'logcat -d -b crash && echo read-ok' 2>/dev/null); [[ $o == *read-ok* && $o != *"$PKG"* ]]; }
 smoke() {
     a logclear >/dev/null 2>&1
     home; step "home" $?; shot 1-home
@@ -112,11 +122,9 @@ smoke() {
     drawer; step "drawer opens" $?; shot 3-drawer
     settings; step "settings opens" $?; shot 4-settings
     home
-    ! crashed; step "no crash" $?
+    no_crash; step "no crash" $?
     return $((fails > 0))
 }
-# Edit mode is open when its Done button is in the tree.
-editing() { sees 'desc="Done,'; }
 # A strip entry's centre as "x y"; the strip scrolls, so a later one may not be there yet.
 chip() { tree | grep "edit_strip_$1" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '; }
 smoke_edit() {
@@ -137,7 +145,7 @@ smoke_edit() {
     # Back first closes what the last card raised (a keyboard, a selection), then edit mode.
     for c in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
     ! editing; step "Back leaves edit mode" $?
-    ! crashed; step "no crash" $?
+    no_crash; step "no crash" $?
     return $((fails > 0))
 }
 
