@@ -40209,7 +40209,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Runnable fixed = listener == null ? null : () -> {
                 if (isFixedTerminalScheme()) listener.run();
             };
-            mChrome.ink().setOnInvalidated(fixed);
+            mChrome.ink().setOnWallpaperMoved(fixed);
             View root = findViewById(R.id.activity_termux_root_view);
             if (root == null || fixed == null) return;
             root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
