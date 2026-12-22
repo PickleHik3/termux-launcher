@@ -55,7 +55,6 @@ public class DockEditorControllerTest {
     private final FakeScreen screen = new FakeScreen();
     private DockLayoutKind front = DockLayoutKind.TERMINAL;
     private boolean typing;
-    private String copied;
     private DockEditorController controller;
     /** The extra keys the user wrote (null: none), what was last answered, and every remember call. */
     private DockExtraKeysSource.Pages extra;
@@ -91,7 +90,6 @@ public class DockEditorControllerTest {
             }
             @NonNull @Override public DockLayoutKind frontKind() { return front; }
             @Override public boolean typing() { return typing; }
-            @Override public void copyText(@NonNull String text) { copied = text; }
             @Override public void readExtraKeys(@NonNull java.util.function.Consumer<DockExtraKeysSource.Pages> answer) {
                 if (holdAnswer) held = answer; else answer.accept(extra);
             }
@@ -117,21 +115,17 @@ public class DockEditorControllerTest {
         });
     }
 
-    /** The Group tool: one drag makes the group, selects it and ends the tool; Ungroup takes it apart. */
+    /** Grouped from an item's card, two items move as one, and Ungroup leaves them where they stand. */
     @Test
-    public void theGroupToolMakesAGroupSelectsItAndEnds() {
+    public void aGroupMadeFromAnItemMovesWholeAndComesApart() {
         stored = DockLayouts.linked(stored.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
                 DockItem.button(DockButton.of(DockAct.key("esc")), 0, C),
                 DockItem.button(DockButton.of(DockAct.key("tab")), C, C))))));
         controller.open();
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
-        controller.setTool(DockEditorController.Tool.GROUP);
-        assertTrue("a tool leaves nothing selected", controller.selection().isEmpty());
-        controller.groupCells(DockEdit.Spot.of(0, 0, 3 * C - 1), DockEdit.Spot.of(0, 0, 0));
-        assertEquals(DockEditorController.Tool.NONE, controller.tool());
-        assertEquals(Selection.group(DockEdit.Spot.of(0, 0, 0)), controller.selection());
-        // The plate wraps Esc and Tab, not the free cell drawn past them.
+        controller.groupWithBeside(DockEdit.Spot.of(0, 0, 0), false, true);
+        controller.select(Selection.group(DockEdit.Spot.of(0, 0, 0)));
         assertEquals(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups().get(0));
         // The plate carries Esc with it and stays selected where it lands.
@@ -146,19 +140,9 @@ public class DockEditorControllerTest {
         assertEquals("tab", stored.of(DockLayoutKind.TERMINAL).rows().get(0).itemAt(0, 0, 6 * C).button().tap().value());
     }
 
-    /** A refused drag keeps the tool on for another, and says why. */
+    /** Divider's Left and Right on an item's card put one at that edge, and take it away again. */
     @Test
-    public void aRefusedGroupKeepsTheToolOn() {
-        controller.open();
-        controller.setTool(DockEditorController.Tool.GROUP);
-        controller.groupCells(DockEdit.Spot.of(0, 0, 4 * C), DockEdit.Spot.of(0, 0, 4 * C));
-        assertEquals(DockEditorController.Tool.GROUP, controller.tool());
-        assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).isEmpty());
-    }
-
-    /** The Divider tool stays on: each tap puts one on a line or takes it away. */
-    @Test
-    public void theDividerToolStaysOn() {
+    public void aDividerGoesBesideTheItemAndComesAwayAgain() {
         // A divider stands between two items: Esc, Tab and Up side by side give it two edges to stand on.
         stored = DockLayouts.linked(stored.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
@@ -166,12 +150,12 @@ public class DockEditorControllerTest {
                 DockItem.button(DockButton.of(DockAct.key("tab")), C, C),
                 DockItem.button(DockButton.of(DockAct.key("up")), 2 * C, C))))));
         controller.open();
-        controller.setTool(DockEditorController.Tool.DIVIDER);
-        controller.toggleDivider(DockEdit.Spot.of(0, 0, C));
-        controller.toggleDivider(DockEdit.Spot.of(0, 0, 2 * C));
-        assertEquals(DockEditorController.Tool.DIVIDER, controller.tool());
+        DockEdit.Spot tab = DockEdit.Spot.of(0, 0, C);
+        controller.toggleDividerBeside(tab, true);
+        controller.toggleDividerBeside(tab, false);
+        assertTrue(controller.dividedFromBeside(tab, true));
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers().size());
-        controller.toggleDivider(DockEdit.Spot.of(0, 0, C));
+        controller.toggleDividerBeside(tab, true);
         assertEquals(java.util.Collections.singletonList(new com.termux.app.controlbar.dock.DockDivider(0, 2 * C)),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers());
     }
@@ -215,52 +199,6 @@ public class DockEditorControllerTest {
         assertEquals(DockAct.action("keyboard.set_form:form=split"), controller.itemAt(spot).button().tap());
     }
 
-    /** A row that stops showing, or goes, takes the shelf's aim with it: the next pick lands in a visible row. */
-    @Test
-    public void hidingOrRemovingTheAimedRowClearsTheAim() {
-        controller.open();
-        controller.stepRows(1);
-        controller.aimAt(emptyCell(1, 0));
-        assertNotNull(controller.addAim());
-        // Typing is off: a row that shows only while typing is not on the board in front.
-        controller.setShow(DockRow.Show.TYPING);
-        assertNull("the aimed row no longer shows", controller.addAim());
-        controller.setShow(DockRow.Show.ALWAYS);
-        controller.aimAt(emptyCell(1, 0));
-        assertNotNull(controller.addAim());
-        controller.stepRows(-1);
-        assertNull("the aimed row is gone", controller.addAim());
-    }
-
-    /** A row turned to every page shows its first page: an aim on its page 2 goes, and the next add lands in view. */
-    @Test
-    public void arrangeAimClearsWhenRowStartsShowingFirstPage() {
-        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
-        storeTerminal(wide);
-        controller.open();
-        controller.turnTo(1);
-        controller.aimAt(emptyCell(0, 1));
-        assertEquals("the aim is on page 2", 1, controller.addAim().page);
-        controller.setEveryPage(true);
-        assertNull("the row shows page 1 now, the aim on the hidden page goes", controller.addAim());
-    }
-
-    /** Add page turns the row to its new page: an aim on the page left behind goes with it. */
-    @Test
-    public void addPageClearsShelfAim() {
-        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
-        storeTerminal(wide);
-        controller.open();
-        controller.aimAt(emptyCell(0, 1));
-        assertEquals("the aim is on page 1", 0, controller.addAim().page);
-        controller.addPageToRow();
-        assertNull("the row shows its new page, the aim on the page behind goes", controller.addAim());
-    }
-
-    private static DockEditorGestures.Target emptyCell(int row, int cell) {
-        return new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, row, cell * C, null, 0);
-    }
-
     @Test
     public void aRefusedStepSaysTheModelsWordsAndLeavesTheStoreAlone() {
         controller.open();
@@ -282,10 +220,10 @@ public class DockEditorControllerTest {
         controller.open();
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
         controller.openSheet();
-        controller.openCard(Card.HELP);
+        controller.openCard(Card.CONFIRM_LINK);
         assertTrue(controller.onBack());
         assertFalse(controller.sheetOpen());
-        assertEquals(Card.HELP, controller.card());
+        assertEquals(Card.CONFIRM_LINK, controller.card());
         assertTrue(controller.onBack());
         assertNull(controller.card());
         assertFalse(controller.selection().isEmpty());
@@ -690,7 +628,6 @@ public class DockEditorControllerTest {
         controller.dismissExtraKeys();
         assertFalse(controller.extraKeysCardShown());
         assertNotNull(answered);
-        controller.askReset();
         controller.confirmReset();
         assertNull(answered);
         assertTrue(controller.extraKeysCardShown());
@@ -706,7 +643,6 @@ public class DockEditorControllerTest {
         // The keys went into the Terminal layout: Home going back to the shipped layout leaves
         // them on the Dock, so the card stays answered and cannot add them twice.
         controller.chooseKind(DockLayoutKind.HOME);
-        controller.askReset();
         controller.confirmReset();
         assertNotNull(answered);
         assertFalse(controller.extraKeysCardShown());
@@ -725,7 +661,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.extraKeysCardShown());
         controller.openSheet();
         assertFalse(controller.sheetOpen());
-        controller.openCard(Card.HELP);
+        controller.openCard(Card.CONFIRM_LINK);
         assertNull(controller.card());
         rail = false;
         stage.listener.onGeometryChanged();
@@ -743,7 +679,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.extraKeysCardShown());
         controller.closeSheet();
         assertTrue(controller.extraKeysCardShown());
-        controller.openCard(Card.HELP);
+        controller.openCard(Card.CONFIRM_LINK);
         assertFalse(controller.extraKeysCardShown());
         controller.closeCard();
         assertTrue(controller.extraKeysCardShown());
@@ -1354,7 +1290,6 @@ public class DockEditorControllerTest {
         controller.stepRows(1);
         assertEquals(rows + 1, stored.of(DockLayoutKind.HOME).rows().size());
         assertEquals(DockRow.Show.ALWAYS, stored.of(DockLayoutKind.HOME).rows().get(rows).show());
-        assertTrue(controller.canSetHeight(apps, 2));
         assertTrue(controller.setHeight(apps, 2));
         assertEquals(2, controller.itemAt(apps).height());
     }
@@ -1378,55 +1313,10 @@ public class DockEditorControllerTest {
         controller.stepRows(1);
         controller.select(Selection.row(rows));
         controller.setShow(DockRow.Show.KEYBOARD_DOWN);
-        assertFalse(controller.canSetHeight(apps, 2));
         int said = screen.notices.size();
         assertFalse(controller.setHeight(apps, 2));
         assertEquals(DockEdit.ROWS_SHOW_APART, screen.notices.get(said));
         assertEquals(1, controller.itemAt(apps).height());
-    }
-
-    @Test
-    public void aRefusedAimedPickKeepsTheAimForTheNextPick() {
-        storeTerminalBand(key("esc", 0), key("tab", 2));
-        controller.open();
-        controller.aimAt(new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, 0, C, null, 0));
-        // The Marks need more room than the cell between Esc and Tab has: refused, the aim stays.
-        assertFalse(controller.placeBlock(com.termux.app.controlbar.dock.DockBlock.MARKS));
-        assertTrue(controller.placeButton(DockButton.of(DockAct.key("up"))));
-        assertEquals(C, terminalItem(0, 0, "up").first());
-        assertEquals("as wide as the room allows", C, terminalItem(0, 0, "up").width());
-        assertEquals(0, terminalItem(0, 0, "up").line());
-    }
-
-    @Test
-    public void closingAnAimedSheetDropsItsAim() {
-        storeTerminalBand(key("esc", 0));
-        controller.open();
-        controller.aimAt(new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, 0, 6 * C, null, 1));
-        controller.endAdd();
-        assertTrue(controller.placeButton(DockButton.of(DockAct.key("up"))));
-        DockItem up = terminalItem(0, 0, "up");
-        assertEquals("first free room, not the old aim", C, up.first());
-        assertEquals(0, up.line());
-    }
-
-    @Test
-    public void addingAtACellOnAShorterRowsMissingPageMakesThePageInOneStep() {
-        List<List<DockItem>> three = Arrays.asList(Collections.singletonList(key("a", 0)),
-            Collections.singletonList(key("b", 0)), Collections.singletonList(key("c", 0)));
-        List<List<DockItem>> two = Arrays.asList(Collections.singletonList(key("x", 0)),
-            Collections.singletonList(key("y", 0)));
-        storeTerminal(new DockRow(three, DockRow.Show.ALWAYS, false), new DockRow(two, DockRow.Show.ALWAYS, false));
-        controller.open();
-        controller.turnTo(2);
-        int before = controller.changes();
-        controller.aimAt(new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, 1, 4 * C, null, 0));
-        assertTrue(controller.placeButton(DockButton.of(DockAct.key("tab"))));
-        assertEquals(before + 1, controller.changes());
-        DockRow row = stored.of(DockLayoutKind.TERMINAL).rows().get(1);
-        assertEquals(3, row.pages().size());
-        // Centred on the tapped unit.
-        assertEquals(4 * C - DockLayout.STANDARD_WIDTH / 2, terminalItem(1, 2, "tab").first());
     }
 
     @Test
@@ -1519,7 +1409,6 @@ public class DockEditorControllerTest {
         assertEquals(rows + 1, after.size());
         assertTrue("the new line goes under the Pinned apps", after.get(apps.row + 1).isEmpty());
         assertTrue("and above the A-Z strip", after.get(rows).holdsOnlyAz());
-        assertTrue(controller.canSetHeight(apps, 2));
         assertTrue(controller.setHeight(apps, 2));
         assertEquals(2, controller.itemAt(apps).height());
         assertTrue(stored.of(DockLayoutKind.HOME).rows().get(rows - 1).holdsOnlyAz());

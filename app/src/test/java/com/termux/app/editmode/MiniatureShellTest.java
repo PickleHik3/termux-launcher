@@ -653,10 +653,6 @@ public class MiniatureShellTest {
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
-        int resets;
-        @Override public void askReset() { resets++; }
-        int helps;
-        @Override public void toggleHelp() { helps++; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }

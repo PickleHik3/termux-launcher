@@ -260,15 +260,6 @@ public final class DockEditorGestures {
         return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl, mEdges);
     }
 
-    /**
-     * The same policy with no bar handles at the selected item's sides: Arrange's board resizes by
-     * the corner alone, so the item's whole width is its body.
-     */
-    @NonNull
-    public DockEditorGestures withoutEdgeHandles() {
-        return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, false);
-    }
-
     /** Whether the corner handle stands at the bottom-left. */
     public boolean rtl() {
         return mRtl;
@@ -834,20 +825,7 @@ public final class DockEditorGestures {
         return row.bounds.top + Math.round(line * (row.bounds.bottom - row.bounds.top) / (float) row.lines);
     }
 
-    /** The unit under ({@code x}, {@code y}), item or not, as a target; null off the rows. */
-    @Nullable
-    public static Target cellTarget(@NonNull Geometry geometry, float x, float y) {
-        for (Row row : geometry.rows) {
-            if (y < row.bounds.top || y >= row.bounds.bottom) continue;
-            int unit = cellAt(row, x);
-            if (unit < 0) return null;
-            int line = row.lineAt(y);
-            return new Target(Kind.EMPTY_CELL, row.index, unit, row.itemAt(line, unit), line);
-        }
-        return null;
-    }
-
-    /** As {@link #cellTarget} on the row nearest the finger, wherever on the Dock's card it is; null off the card. */
+    /** The unit, item or not, as a target on the row nearest the finger, wherever on the Dock's card it is; null off the card. */
     @Nullable
     public static Target nearestCell(@NonNull Geometry geometry, float x, float y) {
         Row row = geometry.isEmpty() || !geometry.card.contains(x, y) ? null : nearestRow(geometry, y);
@@ -857,31 +835,4 @@ public final class DockEditorGestures {
         return new Target(Kind.EMPTY_CELL, row.index, unit, row.itemAt(line, unit), line);
     }
 
-    /**
-     * The edge between two items nearest ({@code x}, {@code y}) on the line under it, as the spot of
-     * the unit after it: where a divider stands. Null off the rows, at a row's ends, or with no edge
-     * within reach of the finger (a standard item's width).
-     */
-    @Nullable
-    public static DockEdit.Spot boundarySpot(@NonNull Geometry geometry, float x, float y) {
-        for (Row row : geometry.rows) {
-            if (y < row.bounds.top || y >= row.bounds.bottom || x < row.bounds.left || x >= row.bounds.right) continue;
-            int line = row.lineAt(y);
-            int at = row.unitAt(x);
-            int best = -1;
-            int nearest = DockLayout.STANDARD_WIDTH / 2 + 1;
-            for (Item item : row.items) {
-                if (line < item.spot.line || line >= item.spot.line + item.height) continue;
-                for (int edge : new int[] {item.spot.first, item.end()}) {
-                    if (edge < 1 || edge >= DockLayout.UNITS) continue;
-                    if (Math.abs(edge - at) < nearest) {
-                        nearest = Math.abs(edge - at);
-                        best = edge;
-                    }
-                }
-            }
-            return best < 0 ? null : DockEdit.Spot.of(row.index, row.page, best, line);
-        }
-        return null;
-    }
 }

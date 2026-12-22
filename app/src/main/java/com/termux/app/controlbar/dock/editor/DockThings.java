@@ -513,8 +513,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorGestures gestures = mGestures;
         if (controller == null || gestures == null || !controller.isOpen()) return null;
-        // With a tool on, every touch on the board is the tool's: the overlay takes it.
-        if (controller.tool() != DockEditorController.Tool.NONE) return null;
         mPressAt = android.os.SystemClock.uptimeMillis();
         origin();
         DockEditorOverlay overlay = mOverlay;
@@ -544,7 +542,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorGestures gestures = mGestures;
         if (controller == null || gestures == null || !controller.isOpen()) return null;
-        if (controller.tool() != DockEditorController.Tool.NONE) return null;
         DockEdit.Spot single = controller.selection().single();
         if (single == null || !selection.contains(itemId(single))) return null;
         origin();
@@ -1057,7 +1054,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (context == null) return;
         int words;
         switch (what) {
-            case COPIED: words = R.string.dock_editor_copied; break;
             case NO_EMPTY_ROW: words = R.string.dock_editor_no_empty_row; break;
             case BUTTON_GONE: words = R.string.dock_editor_button_gone; break;
             case NOT_ALLOWED: words = R.string.dock_editor_not_allowed; break;
@@ -1272,7 +1268,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
         // The typing rows the preview brought go with Arrange, and so does the cell the board aimed at.
         if (!on && wasArranging && mController != null) mController.setTyping(mTypingBeforeArrange);
-        if (!on && mController != null) mController.clearAim();
     }
 
     /**
@@ -1371,20 +1366,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public void toggleHelp() {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return;
-        if (controller.card() == Card.HELP) controller.closeCard();
-        else controller.openCard(Card.HELP);
-    }
-
-    @Override
-    public boolean helpShown() {
-        DockEditorController controller = mController;
-        return controller != null && controller.isOpen() && controller.card() == Card.HELP;
-    }
-
-    @Override
     public void showTyping(boolean typing) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
@@ -1434,12 +1415,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public void askReset() {
-        DockEditorController controller = mController;
-        if (controller != null && controller.isOpen()) controller.askReset();
-    }
-
-    @Override
     public void layoutFooter(@NonNull ViewGroup holder) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
@@ -1450,21 +1425,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public void stepRows(int by) {
         DockEditorController controller = mController;
         if (controller != null && controller.isOpen()) controller.stepRows(by);
-    }
-
-    @Override
-    public int tool() {
-        DockEditorController controller = mController;
-        return controller == null ? TOOL_NONE : controller.tool() == DockEditorController.Tool.GROUP ? TOOL_GROUP
-            : controller.tool() == DockEditorController.Tool.DIVIDER ? TOOL_DIVIDER : TOOL_NONE;
-    }
-
-    @Override
-    public void setTool(int tool) {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return;
-        controller.setTool(tool == TOOL_GROUP ? DockEditorController.Tool.GROUP
-            : tool == TOOL_DIVIDER ? DockEditorController.Tool.DIVIDER : DockEditorController.Tool.NONE);
     }
 
     @Override
@@ -1939,12 +1899,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (old == null) return false;
         if (button != null) return true;
         return block != null && spot.page == 0 && old.width() >= block.leastWidth();
-    }
-
-    @Override
-    public void sheetClosed() {
-        DockEditorController controller = mController;
-        if (controller != null) controller.endAdd();
     }
 
     @Override

@@ -2903,11 +2903,6 @@ public final class EditModeController {
             @Override public void onGridSize(@NonNull View chip) {
             }
             @Override public void onHelp() {
-                // Shown only while the board stands: how its gestures work.
-                DockBoard board = mArranging ? board() : null;
-                if (board == null) return;
-                board.toggleHelp();
-                refresh();
             }
             @Override public void onUndo() {
                 mSettle.restart();
@@ -3548,7 +3543,7 @@ public final class EditModeController {
         if (mSubHead != null) mSubHead.setVisibility(sub != null ? View.VISIBLE : View.GONE);
         if (mSubTitle != null && sub != null) mSubTitle.setText(sub);
         refreshStripHint();
-        if (mShelfScroll != null) mShelfScroll.setVisibility(open && sub == null ? View.GONE : View.VISIBLE);
+        refreshShelfRoom();
         if (mLayoutFooter != null) mLayoutFooter.setVisibility(sub != null ? View.GONE : View.VISIBLE);
         if (subChanged) {
             // The table offers the sub-page's tiles, from its top; and its own again afterwards.
@@ -3557,6 +3552,17 @@ public final class EditModeController {
         }
         if (mShelfCard != null) mShelfCard.requestLayout();
     }
+
+    /** The list stands unless a card has its place, or this Dock is Terminal's and holds nothing of its own. */
+    private void refreshShelfRoom() {
+        if (mShelfScroll != null) {
+            setVisible(mShelfScroll, mSubShown != null || (!mItemFormShown && !mLinkedShown));
+        }
+    }
+
+    /** Whether the Dock in front is Terminal's, shared ("Same as Terminal" is on), and the words that say so. */
+    private boolean mLinkedShown;
+    @Nullable private TextView mLinkNote;
 
     /** The sub-page shown now, by its title; null with none. */
     @Nullable private String mSubShown;
@@ -3601,6 +3607,12 @@ public final class EditModeController {
             DockBoard board = mArranging ? board() : null;
             if (board != null) board.tapLink();
         });
+        // On, there is nothing of its own to add to: the sentence stands where the list was.
+        TextView note = text(context, R.string.dock_board_linked, 14,
+            com.google.android.material.R.attr.colorOnSurfaceVariant);
+        note.setVisibility(View.GONE);
+        link.addView(note);
+        mLinkNote = note;
         link.setPadding(gap, 0, gap, gap / 2);
         link.setVisibility(View.GONE);
         column.addView(link);
@@ -3642,7 +3654,6 @@ public final class EditModeController {
         mSubTitle = subTitle;
         column.addView(stripScroll);
         mStripScroll = stripScroll;
-        EditCardTabs.dressWash(stripScroll, density);
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -3693,6 +3704,9 @@ public final class EditModeController {
             mLinkSwitch.setChecked(link == DockBoard.LINK_ON);
             mSettingSwitch = setting;
         }
+        mLinkedShown = link == DockBoard.LINK_ON;
+        if (mLinkNote != null) setVisible(mLinkNote, mLinkedShown);
+        refreshShelfRoom();
         refreshStripHint();
         if (mLayoutFooter != null) board.layoutFooter(mLayoutFooter);
         int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
@@ -4653,10 +4667,8 @@ public final class EditModeController {
         }
         if (mArranging) {
             // Edit Dock's bar names no path: its middle picks which Dock is edited.
-            bar.showHelp(false, false);
             bar.setCentre(mLayoutSwitch == null ? null : mLayoutSwitch.row());
         } else {
-            bar.showHelp(false, false);
             bar.setCentre(null);
             bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
                 context.getString(R.string.edit_mode_title),

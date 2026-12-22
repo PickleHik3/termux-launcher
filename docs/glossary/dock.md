@@ -41,8 +41,8 @@ A small name under each of the Dock's icon buttons; on for a new install, off fo
 _Avoid_: labels (a button's **Label** replaces its icon)
 
 **Divider** (ADR 0051 as amended 2026-12-09):
-A short rule on the line between two cells of a **Dock layout**'s row, placed with the Layout
-tab's Divider tool and taken away by a tap with the tool on. It takes no cell. Code: `DockDivider`.
+A short rule on the line between two cells of a **Dock layout**'s row, put there and taken away with
+Divider's Left and Right on the card of an item beside it (**Edit Dock**). It takes no cell. Code: `DockDivider`.
 _Avoid_: separator, pane divider (the border between two panes is another thing)
 
 **Dock**:
@@ -62,10 +62,9 @@ action kind only), tile, macro (say a Text button)
 
 **Dock editor** (retired 2026-12-05, ADR 0052):
 No longer a screen of its own: the three **Dock layouts** are arranged in **edit mode** on the live
-Dock, the way widgets are. The layout edited is the one of the page in front, or the one the head
-of the Dock card's **Layout tab** picks (Home | Terminal | Display, 2026-12-14); the Display to
-Terminal link stands beside it on Display. Settings > Dock layout opens the
-Dock card on that tab, and that is still the way back for anything a user removed.
+Dock, the way widgets are. The layout edited is the one of the page in front, or the one the bar
+of **Edit Dock** picks (Home | Terminal | Display); Display can share Terminal's. Settings > Dock
+layout opens that page, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor
 
 **Dock folder** (closed look decided 2026-12-16):
@@ -77,7 +76,7 @@ their two-by-two mosaic. Code: `DeckFolderTile`, `PinnedFolderItem`.
 _Avoid_: group (a **Group** is a set of Dock layout cells), stack, tray
 
 **Reflection and Outline** (decided 2026-12-16, ADR 0057):
-Two switches on the **Apps** item's card in edit mode (Dock > Layout tab), both on by default
+Two switches on the **Apps** item's card in edit mode (**Edit Dock**), both on by default
 and set for each **Dock layout** on its own. Reflection draws the mirrored reflection under each
 pinned app icon; Outline off leaves bare app icons, with no border or tint plane around the item.
 There is one Apps design (the Glass tray) and no design picker. Stored in the Dock layout
@@ -85,7 +84,7 @@ text as `bar.<home|terminal|linux_apps>.reflection = off` and `.outline = off`, 
 _Avoid_: Dock design, Reflection slider
 
 **Rows of apps** (decided 2026-12-20):
-A switch on the **Apps** item's card (Dock > Layout tab), on by default. On, an Apps item two lines
+A switch on the **Apps** item's card (**Edit Dock**), on by default. On, an Apps item two lines
 tall or more holds a row of app icons a line; off, it holds one row that grows with the item: icons,
 touch targets and the set Spacing alike. On a one-line item the switch is greyed out, with a hint
 that it works from two rows tall. Stored as
@@ -140,8 +139,9 @@ _Avoid_: chips, tab group (panes sharing one tile), tab strip, minimised
 A rectangle of cells of a **Dock layout**, in one row or across rows that show together, drawn as
 one plate. It holds nothing itself: what stands in its cells belongs to it, so an item moved off
 the plate leaves the group and the plate moved carries all that stands on it. A hold lifts the button
-under the finger; a tap selects the group, which a drag then moves. Made with the Layout
-tab's Group tool by one drag across cells; taken apart with Ungroup. Groups do not overlap. A
+under the finger; a tap selects the group, which a drag then moves. Made with Group with,
+Left or Right, on an item's card in **Edit Dock**, so with an item on its own line; taken apart there or with
+Ungroup. Groups do not overlap. A
 layout saved with a pill reads as a one-row group. Code: `DockGroup`, `DockTrim`.
 _Avoid_: pill (the old one-row drawing; also the dictation pill and the Home pill), cluster
 
@@ -188,7 +188,7 @@ _Dock layouts (ADR 0051): a swipe up anywhere on the bar no longer opens it; it 
 **Status item** (ADR 0051 and 0052 as amended 2026-12-09):
 One part of status the Dock editor places like a button: the Place chip, the Window marks, CPU,
 Memory, GPU, Battery, Weather, Notifications, Text size, Clock and Now playing. Each stands once, in
-a cell of the **Dock** or of the **top row**, and is offered in the Layout tab's table while it is
+a cell of the **Dock** or of the **top row**, and is offered in **Edit Dock**'s table while it is
 not placed. A reading draws in its own cell and opens the **status popover**; Text size switches
 the terminal's text size. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
 _Avoid_: status block, status piece, reading slot (the older cluster)

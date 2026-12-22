@@ -9,16 +9,11 @@
         <item quantity="other">%d sélectionnés</item>
     </plurals>
     <string name="dock_editor_group">Groupe</string>
-    <string name="dock_editor_group_edit">Modifier les éléments un par un</string>
-    <string name="dock_editor_group_delete">Supprimer le groupe, garder ses éléments</string>
     <string name="dock_editor_remove">Retirer</string>
     <string name="dock_editor_page">Page %1$d sur %2$d</string>
     <string name="dock_editor_add_page">Ajouter une page</string>
     <string name="dock_editor_bin">Retirer du Dock</string>
     <string name="dock_board_close">Fermer</string>
-    <string name="dock_card_group_size">Taille</string>
-    <string name="dock_card_group_apps">Applis</string>
-    <string name="dock_card_group_look">Look</string>
     <string name="dock_editor_removed">%1$s retiré</string>
     <string name="dock_editor_removed_many">%1$d éléments retirés</string>
     <string name="dock_editor_removed_row">Rangée supprimée</string>
@@ -34,7 +29,6 @@
     <string name="dock_editor_act_keys">Touches</string>
     <string name="dock_editor_act_modifier">Modificateur</string>
     <string name="dock_editor_act_text">Texte</string>
-    <string name="dock_editor_kind_combo">Combinaison</string>
     <string name="dock_editor_act_action">Action</string>
     <string name="dock_editor_act_app">Appli</string>
     <string name="dock_editor_act_field">Champ de texte</string>
@@ -52,7 +46,6 @@
     <string name="dock_editor_reset">Réinitialiser ce Dock</string>
     <string name="dock_editor_was_reset">Le Dock a été réinitialisé</string>
     <string name="dock_edit_page">Modifier le Dock</string>
-    <string name="dock_editor_copy">Copier en terl.conf</string>
     <string name="dock_editor_scroll">Défilement</string>
     <string name="dock_editor_block_apps">Applis</string>
     <string name="dock_editor_block_frequent">Applis fréquentes</string>
@@ -82,17 +75,10 @@
     <string name="dock_editor_app_linux">Linux</string>
     <string name="dock_editor_app_launcher">Lanceur</string>
     <string name="dock_editor_card_help">Organiser le Dock</string>
-    <string name="dock_editor_help_select">Appuyez sur un élément pour le sélectionner. Appuyez à nouveau pour ses réglages.</string>
-    <string name="dock_editor_help_group">Groupe : appuyez dessus, puis glissez sur les éléments à réunir.</string>
-    <string name="dock_editor_help_divider">Séparateur : appuyez dessus, puis entre deux éléments.</string>
-    <string name="dock_editor_reset_ask">Réinitialiser cette disposition ?</string>
-    <string name="dock_editor_reset_text">Elle redevient celle d’origine du Dock.</string>
-    <string name="dock_editor_reset_do">Réinitialiser</string>
     <string name="dock_editor_link_ask">Lier le Display au terminal ?</string>
     <string name="dock_editor_link_text">Le Display abandonne ses boutons et montre ceux du terminal.</string>
     <string name="dock_editor_link_do">Lier</string>
     <string name="dock_editor_cancel">Annuler</string>
-    <string name="dock_editor_copied">Copié en lignes terl.conf.</string>
     <string name="dock_editor_no_empty_row">Videz une rangée pour la supprimer.</string>
     <string name="dock_editor_button_gone">Ce bouton n’existe plus.</string>
     <string name="dock_editor_not_allowed">Cette modification n’est pas permise.</string>
@@ -152,8 +138,6 @@
     <string name="dock_refusal_not_grouped">Cet élément n’est pas dans un groupe.</string>
     <string name="dock_refusal_divider">Un séparateur se place entre deux éléments.</string>
     <string name="dock_refusal_group_shape">Un groupe est un rectangle de cases contenant chaque élément en entier.</string>
-    <string name="dock_board_group">Groupe</string>
-    <string name="dock_board_divider">Séparateur</string>
     <string name="dock_refusal_block_tap">Un bloc n’a pas d’appui à modifier.</string>
     <string name="dock_refusal_one_page">Une rangée garde au moins une page.</string>
     <string name="dock_refusal_already_linked">Le Display suit déjà le terminal.</string>
@@ -178,15 +162,7 @@
     <string name="dock_refusal_top_one_page">La rangée du haut montre une seule page.</string>
     <string name="dock_refusal_too_big_for_top">Seule une rangée d’une ligne sur une page tient en haut.</string>
     <string name="dock_refusal_button_twice">Ce bouton est déjà dans le Dock.</string>
-    <string name="dock_editor_card_top_row">Rangée du haut</string>
-    <string name="dock_things_replace">Remplacer</string>
-    <string name="dock_things_width">Largeur</string>
     <string name="dock_things_height">Hauteur</string>
-    <plurals name="dock_editor_rows_tall">
-        <item quantity="one">%d rangée</item>
-        <item quantity="many">%d rangées</item>
-        <item quantity="other">%d rangées</item>
-    </plurals>
     <string name="dock_things_row">Rangée %1$d</string>
     <string name="dock_things_layout">Disposition %1$s</string>
     <string name="dock_things_form">Forme</string>
@@ -225,7 +201,7 @@
         <item quantity="other">Groupe de %d</item>
     </plurals>
     <string name="dock_board_link">Identique au Terminal</string>
-    <string name="dock_board_hint">Maintenez un élément, puis faites-le glisser pour le déplacer. Tirez son coin pour le redimensionner. Déposez-le sur la corbeille pour le retirer.</string>
+    <string name="dock_board_linked">Les applis Linux utilisent le Dock du Terminal. Désactivez pour leur donner le leur.</string>
     <string name="dock_editor_number">Numéro</string>
     <string name="dock_table_items">Widgets</string>
     <string name="dock_table_multiplexer">Fenêtres et panneaux</string>

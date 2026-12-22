@@ -92,12 +92,6 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @Override public int dockInk() { return mDockInk.getAsInt(); }
 
     @Override
-    public void copyText(@NonNull String text) {
-        ClipboardManager clipboard = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
-    }
-
-    @Override
     public void readExtraKeys(@NonNull Consumer<DockExtraKeysSource.Pages> answer) {
         // The file is read on the activity's background thread; the answer comes back on the main one.
         boolean queued = mBackground.test(() -> {

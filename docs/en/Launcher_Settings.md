@@ -82,7 +82,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Launcher keyboard**: **Keyboard layout**, **Edit layout**, **Layouts and keys**, **Height and
   key spacing** (opens edit mode), **Keyboard style**, **Key sound**, **Key preview** and **Vibrate
   on keypress**. See [Keyboard](Keyboard.md).
-- **Dock**: **Dock layout** opens edit mode on the Dock's Layout tab. See [The Dock](Dock.md).
+- **Dock**: **Dock layout** opens Edit Dock. See [The Dock](Dock.md).
 - **Voice**: **Voice input**. See [Voice input](Voice_Input.md).
 - **Hardware keyboard** and, in builds with the display, **Input** for Linux apps.
 

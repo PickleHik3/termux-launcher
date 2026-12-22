@@ -575,27 +575,6 @@ public class DockThingsIntegrationTest {
         assertTrue("Home follows the keyboard: keyboard-up again", things.typingShown());
     }
 
-    /**
-     * Developer, 12-11: the help card had no way out on screen. The bar's Help is the way: lit
-     * while the card is open, a second tap closes it; Back closes only the card.
-     */
-    @Test
-    public void helpIsAToggleAndShowsItIsOpen() {
-        open();
-        things.arrange(true, null);
-        assertFalse(things.helpShown());
-        things.toggleHelp();
-        assertTrue(things.helpShown());
-        things.toggleHelp();
-        assertFalse("a second tap closes it", things.helpShown());
-        assertNull(controller().card());
-        assertTrue("the editor is still open", controller().isOpen());
-        things.toggleHelp();
-        assertTrue(things.onBack());
-        assertFalse(things.helpShown());
-        assertTrue("Back closed only the card", controller().isOpen());
-    }
-
     /** Type text is on the table and opens the Text card. */
     @Test
     public void typeTextOpensTheTextCard() {
@@ -1579,7 +1558,7 @@ public class DockThingsIntegrationTest {
     public void aGroupLetGoOnTheBinIsRemovedWholeAndUndoBringsItBack() {
         TopBin bin = new TopBin();
         openOnTheBoard(bin);
-        controller().groupCells(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C));
+        controller().groupWithBeside(DockEdit.Spot.of(0, 0, 0), false, true);
         stage.land();
         String group = DockThings.groupId(DockEdit.Spot.of(0, 0, 0, 0));
         editMode.select(group);
@@ -1817,38 +1796,21 @@ public class DockThingsIntegrationTest {
      * board as drawn aims the shelf there; the shelf's next tile lands at that cell, not the first
      * free one.
      */
+    /** A tap on free room picks the row it is in; with something picked it only lets go. */
     @Test
-    public void aTappedFreeCellOnTheBoardIsWhereTheShelfsNextTileLands() {
+    public void aTapOnFreeRoomPicksItsRowAndTheNextLetsGo() {
         open();
         things.arrange(true, null);
         DockEditorOverlay overlay = things.overlay();
         assertNotNull(overlay);
         things.drawBoard(1f, 0f, 0f, 0f, 300f);
-        editMode.select(id(0, 0, 0));
         overlay.update();
         int[] at = new int[2];
         overlay.getLocationOnScreen(at);
-        // Cell 6 is free; the first free cell is 2.
         tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
-        android.graphics.RectF mark = overlay.aimMark();
-        assertNotNull("the tapped cell wears the drop outline", mark);
-        assertEquals("on the tapped cell", cellX(6) - at[0], mark.centerX(), 1f);
-        // Arrange ending lets the mark go; tapping again brings it back.
-        things.arrange(false, null);
-        assertNull("no mark once Arrange ends", controller().addAim());
-        things.arrange(true, null);
-        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        assertEquals(0, controller().selection().row);
         tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
-        AddItem tab = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", DockButton.of(DockAct.key("tab")));
-        String placed = things.place(tab, null);
-        // The tile stands centred on the tapped unit, the middle of cell 6.
-        assertEquals("the tile lands at the tapped cell", DockThings.itemId(DockEdit.Spot.of(0, 0, 6 * C + C / 2 - DockLayout.STANDARD_WIDTH / 2)), placed);
-        assertNull("the mark goes once the tile landed", overlay.aimMark());
-        // Selecting something else drops an aim.
-        tap(overlay, cellX(8) - at[0], rowY() - at[1] + 300f);
-        assertNotNull(overlay.aimMark());
-        editMode.select(id(0, 0, 0));
-        assertNull("a selection drops the mark", overlay.aimMark());
+        assertTrue(controller().selection().isEmpty());
     }
 
     /**
@@ -1867,30 +1829,6 @@ public class DockThingsIntegrationTest {
         assertNotEquals("fits is not the accent", com.termux.app.material.M3.primary(activity), fits);
         assertEquals("where it fits", fits, overlay.landingColor(true));
         assertEquals("where it does not", error, overlay.landingColor(false));
-    }
-
-    /**
-     * Arrange: the board has no row numbers. A tap on a free cell aims the shelf there and selects
-     * that cell's row, so the strip shows the row's settings; the aim stays for the next tile.
-     */
-    @Test
-    public void aFreeCellTapOnTheBoardSelectsItsRowAndKeepsTheAim() {
-        open();
-        things.arrange(true, null);
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        things.drawBoard(1f, 0f, 0f, 0f, 300f);
-        overlay.update();
-        int[] at = new int[2];
-        overlay.getLocationOnScreen(at);
-        // Cell 6 of row 0 is free.
-        tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
-        assertEquals("the tapped cell's row is selected", 0, controller().selection().row);
-        assertNotNull("the aim stays", controller().addAim());
-        assertEquals("the middle of the tapped cell", 6 * C + C / 2, controller().addAim().first, 2);
-        Thing item = things.hitTest(cellX(0) - CELL / 2f + 2f, rowY());
-        assertNotNull("the left edge of cell 0 is the item's", item);
-        assertEquals(id(0, 0, 0), item.id);
     }
 
 
@@ -1932,16 +1870,15 @@ public class DockThingsIntegrationTest {
         DockLayout after = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL);
         assertEquals("z", after.rows().get(0).itemsOf(0).get(0).button().tap().value());
         assertEquals("a", after.rows().get(1).itemsOf(0).get(0).button().tap().value());
-        assertNull("no aim: the hold was no tap", controller().addAim());
     }
 
     /**
-     * A grouped item answers for its group: a tap takes the group, whose card offers Edit (the
-     * items one by one) and Delete (the plate goes, the items stay). The developer, 2026-12-12,
+     * A grouped item answers for its group: a tap takes the group, whose card opens its items one
+     * by one and has Ungroup (the plate goes, the items stay). The developer, 2026-12-12,
      * after a plate nudged off its items could be neither moved nor removed.
      */
     @Test
-    public void aTapOnAGroupedItemTakesTheGroupWhoseEditOpensItsItemsAndDeleteKeepsThem() {
+    public void aTapOnAGroupedItemTakesTheGroupWhoseCardOpensItsItemsAndUngroupKeepsThem() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayouts plain = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b", null, "c"));
         DockEdit.Result grouped = DockEdit.group(plain, DockLayoutKind.TERMINAL,
@@ -1959,8 +1896,8 @@ public class DockThingsIntegrationTest {
         assertNotNull(loose);
         assertEquals("an item outside every group answers for itself", id(0, 0, 3), loose.id);
 
-        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
-        controller().editGroup();
+        // An item opened from the group's card opens the group.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
         assertEquals(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0, 0)), controller().selection());
         Thing inside = things.hitTest(cellX(1), rowY());
         assertNotNull(inside);
@@ -1975,8 +1912,8 @@ public class DockThingsIntegrationTest {
         assertEquals(group, closed.id);
 
         // An undo while a group is open closes it: its items answer for the group again.
-        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
-        controller().editGroup();
+        // An item opened from the group's card opens the group.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
         // a nudged past b takes the plate along, and the group stays open on its new place.
         assertTrue(controller().move(DockEdit.Spot.of(0, 0, 0), new DockEditorGestures.Drop(0, 0, 2 * C, 0)));
         assertTrue("open still, the plate moved with a", controller().answersAlone(DockEdit.Spot.of(0, 0, 2 * C)));
@@ -1984,8 +1921,8 @@ public class DockThingsIntegrationTest {
         assertFalse("undone, the group is closed", controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
 
         // Another layout and back again, nothing edited: the group closed with its layout.
-        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
-        controller().editGroup();
+        // An item opened from the group's card opens the group.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
         assertTrue(controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
         controller().chooseKind(DockLayoutKind.HOME);
         controller().chooseKind(DockLayoutKind.TERMINAL);

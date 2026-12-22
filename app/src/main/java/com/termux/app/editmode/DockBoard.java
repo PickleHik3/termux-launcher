@@ -13,18 +13,6 @@ import androidx.annotation.Nullable;
 public interface DockBoard {
 
     int TOOL_NONE = 0;
-    /** A drag across the board's cells makes a group; the tool ends with the drag. */
-    int TOOL_GROUP = 1;
-    /** A tap on a line between two cells puts a divider there or takes it away; it stays on. */
-    int TOOL_DIVIDER = 2;
-
-    /** The tool that is on: {@link #TOOL_NONE}, {@link #TOOL_GROUP} or {@link #TOOL_DIVIDER}. */
-    default int tool() {
-        return TOOL_NONE;
-    }
-
-    default void setTool(int tool) { }
-
     /** The bin that stands in the bar's place while an item is carried. */
     interface Bin {
         /** An item is picked up ({@code carrying}) or let go. */
@@ -86,10 +74,6 @@ public interface DockBoard {
     default void tapLink() {
     }
 
-    /** The head's Reset: asks, then puts the layout in front back to how the Dock came. */
-    default void askReset() {
-    }
-
     /**
      * Fills {@code holder} with the rows that end the Layout tab (the extra keys card while it is
      * offered, then Copy as terl.conf). Called on every refresh: it builds
@@ -126,15 +110,6 @@ public interface DockBoard {
     /** Shows the rows that appear while typing ({@code typing}) or those with the keyboard down. */
     void showTyping(boolean typing);
 
-
-    /** The bar's Help: opens the card on how the board works, or closes it when it is open. */
-    default void toggleHelp() {
-    }
-
-    /** Whether the help card is open: the bar's Help is lit, and a tap on it closes the card. */
-    default boolean helpShown() {
-        return false;
-    }
 
     /** The board's free room now, in units: the table refreshes when it changes. */
     int freeRoom();

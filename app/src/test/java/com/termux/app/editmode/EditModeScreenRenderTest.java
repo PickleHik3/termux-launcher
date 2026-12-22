@@ -436,24 +436,22 @@ public class EditModeScreenRenderTest extends SweepBase {
         rig.controller.leave();
     }
 
-    /** The row a free-cell tap aimed at goes: the aim clears, Arrange and its shelf stay. */
-    @Test public void arrangeRemovingAimedRowKeepsShelf() {
+    /** The row a tap on free room picked is removed: the page stays. */
+    @Test public void removingThePickedRowKeepsThePage() {
         ArrangeRig rig = new ArrangeRig();
         rig.arrange();
-        com.termux.app.controlbar.dock.editor.ArrangeTestHooks.aimAt(rig.things, 2, 0);
+        com.termux.app.controlbar.dock.editor.ArrangeTestHooks.tapFree(rig.things, 2, 0);
         rig.settle();
-        assertNotNull("the tap aimed", com.termux.app.controlbar.dock.editor.ArrangeTestHooks.aim(rig.things));
         int rows = com.termux.app.controlbar.dock.DockLayoutStore.shared(rig.activity).current()
             .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().size();
         com.termux.app.controlbar.dock.editor.ArrangeTestHooks.removeSelected(rig.things);
-        org.junit.Assert.assertEquals("the aimed row went", rows - 1,
+        org.junit.Assert.assertEquals("the picked row went", rows - 1,
             com.termux.app.controlbar.dock.DockLayoutStore.shared(rig.activity).current()
                 .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().size());
         for (int i = 0; i < 3; i++) {
             rig.stage.land(rig.activity);
             rig.settle();
         }
-        org.junit.Assert.assertNull("the aim went with its row", com.termux.app.controlbar.dock.editor.ArrangeTestHooks.aim(rig.things));
         assertTrue("Arrange stays open", rig.controller.isArranging());
         rig.controller.leave();
     }

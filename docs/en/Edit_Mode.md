@@ -15,7 +15,7 @@ picker of 1.x.
 - Hold an empty spot on Home and tap **Edit**.
 - Tap **Edit** in [Overview](Panes_Windows_And_Sessions.md#overview).
 - Press the leader key, then comma (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
-- **Settings → Keyboard & input → Dock layout** opens it on the Dock's Layout tab, and the Settings
+- **Settings → Keyboard & input → Dock layout** opens Edit Dock, and the Settings
   rows that name a card (**Icon pack**, **Height and key spacing**) open that card.
 - Settings search finds edit mode's controls too.
 
@@ -101,13 +101,13 @@ The windows, in tabs:
 ### Dock
 <!-- asked: how do I edit the dock | dock buttons are missing | dock appearance layout -->
 
-**Appearance** (Opacity, Blur and Form) and **Layout** (the Dock's rows, buttons and items). See
+**Opacity**, **Blur**, and **Edit Dock**, the page for the Dock's rows, buttons and items. See
 [Arrange the Dock](Dock.md#arrange-the-dock).
 
 ### Status
 <!-- asked: how do I show status items | status readings disappeared | status dock items -->
 
-The status readings are items in the Dock; selecting Status shows them on the Dock's Layout tab.
+The status readings are items in the Dock; selecting Status opens Edit Dock.
 
 ### Keyboard
 <!-- asked: how do I resize keyboard | keyboard is too tall | keyboard height opacity -->

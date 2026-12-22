@@ -66,37 +66,12 @@ public final class DockEditorCards {
             case TEXT: textCard(context, holder, controller, apps); break;
             case COMBINATION: combinationCard(context, holder, controller, apps); break;
             case APP: appCard(context, holder, controller, apps); break;
-            case HELP: helpCard(context, holder, controller); break;
-            case CONFIRM_RESET:
-                question(context, holder, R.string.dock_editor_reset_ask, R.string.dock_editor_reset_text,
-                    R.string.dock_editor_reset_do, controller::confirmReset, controller);
-                break;
             case CONFIRM_LINK:
             default:
                 question(context, holder, R.string.dock_editor_link_ask, R.string.dock_editor_link_text,
                     R.string.dock_editor_link_do, controller::confirmLink, controller);
                 break;
         }
-    }
-
-    // ------------------------------------------------------------------------------ Help
-
-    /** The head's Help: one line per gesture, then Reset this layout and Copy as terl.conf. */
-    private static void helpCard(@NonNull Context context, @NonNull ViewGroup holder,
-                                 @NonNull DockEditorController controller) {
-        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
-        for (int line : new int[] {R.string.dock_editor_help_select, R.string.dock_board_hint,
-            R.string.dock_editor_help_group, R.string.dock_editor_help_divider}) {
-            column.addView(DockEditorLook.sentence(context, context.getString(line)));
-        }
-        LinearLayout actions = new LinearLayout(context);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
-        column.addView(actions);
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_reset), false,
-            v -> controller.askReset());
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_copy), false,
-            v -> controller.copyAsConf());
     }
 
     // ------------------------------------------------------------------------------ extra keys
