@@ -3837,12 +3837,11 @@ public final class EditModeController {
             View sheet = mShelfCard;
             if (sheet == null || sheet.getWidth() <= 0) return null;
             sheet.getLocationOnScreen(mBinAt);
-            int into = Math.max(0, sheet.getHeight() - dp(BIN_STRIP_DP + BIN_INSET_DP));
-            mBinAt[1] += into;
-            // The strip's rect on screen, to the sheet's edges round it, carried into the desktop's px through the one mapper.
+            // The strip says it, the whole sheet takes it: a quick drag up does not shoot past. On screen,
+            // carried into the desktop's px through the one mapper.
             MiniatureMapper map = mapper();
             mBinRect.set(map.toDesktopX(mBinAt[0]), map.toDesktopY(mBinAt[1]),
-                map.toDesktopX(mBinAt[0] + sheet.getWidth()), map.toDesktopY(mBinAt[1] + sheet.getHeight() - into));
+                map.toDesktopX(mBinAt[0] + sheet.getWidth()), map.toDesktopY(mBinAt[1] + sheet.getHeight()));
             return new android.graphics.RectF(mBinRect);
         }
 

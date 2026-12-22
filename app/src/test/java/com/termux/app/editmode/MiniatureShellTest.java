@@ -963,7 +963,9 @@ public class MiniatureShellTest {
         assertTrue("a strip at the sheet's end", bin.getTop() > sheet.getTop() + sheet.getHeight() / 2);
         assertTrue(bin.getBottom() < sheet.getBottom());
         RectF rect = controller.bin().binRect();
-        assertNotNull("the strip's rect in the desktop's px", rect);
+        assertNotNull("in the desktop's px", rect);
+        assertEquals("the whole sheet takes it: a drag up past the strip still removes",
+            sheet.getHeight() / (float) sheet.getWidth(), rect.height() / rect.width(), 0.01f);
         assertTrue("it ends over the Dock's panel", bin.getBottom() <= controller.pose().top);
         controller.bin().onCarry(false);
         assertTrue(bin.getVisibility() != View.VISIBLE);
