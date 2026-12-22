@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -99,6 +100,7 @@ public final class LauncherCategoryMoves {
      * @param nowByPackage where each app is now, by package
      * @param answers the model's category per package
      * @param dragged packages (lower-cased) the person placed by hand: never moved
+     * @param list the phone's categories
      * @param sure where the built-in rules are sure an app belongs, by package: an answer that says
      *     otherwise is a doubtful move
      */
@@ -106,7 +108,8 @@ public final class LauncherCategoryMoves {
     public static List<Move> plan(@NonNull Map<String, String> nowByPackage,
                                   @NonNull Map<String, String> answers,
                                   @NonNull Map<String, String> labelByPackage,
-                                  @NonNull Set<String> dragged, @NonNull Map<String, String> sure) {
+                                  @NonNull Set<String> dragged, @NonNull AppDrawerCategoryList list,
+                                  @NonNull Map<String, String> sure) {
         List<Move> moves = new ArrayList<>();
         for (Map.Entry<String, String> answer : answers.entrySet()) {
             String packageName = answer.getKey();
@@ -119,7 +122,7 @@ public final class LauncherCategoryMoves {
             if (AppDrawerCategory.OTHER.slug.equals(answer.getValue())) continue;
             String label = labelByPackage.get(packageName);
             moves.add(new Move(packageName, label == null ? packageName : label, now, answer.getValue(),
-                contradicts(answer.getValue(), sure.get(packageName))));
+                contradicts(list.fromSlug(answer.getValue()), sure.get(packageName))));
         }
         Collections.sort(moves, (a, b) -> a.label.compareToIgnoreCase(b.label));
         return moves;
@@ -127,10 +130,10 @@ public final class LauncherCategoryMoves {
 
     /**
      * The rules could have said {@code answer} and are sure of another. A category the person made
-     * is one they know nothing of, so they never speak against it.
+     * or renamed is one they know nothing of, so they never speak against it.
      */
-    private static boolean contradicts(@NonNull String answer, @Nullable String sure) {
-        return sure != null && !sure.equals(answer) && AppDrawerCategory.builtInFromSlug(answer) != null;
+    private static boolean contradicts(@Nullable AppDrawerCategory answer, @Nullable String sure) {
+        return sure != null && answer != null && answer.title == null && !sure.equals(answer.slug);
     }
 
     /** "These apps belong in {@code slug}": a move for each member not already there. */
@@ -138,10 +141,11 @@ public final class LauncherCategoryMoves {
     public static List<Move> fill(@NonNull String slug, @NonNull Collection<String> members,
                                   @NonNull Map<String, String> nowByPackage,
                                   @NonNull Map<String, String> labelByPackage,
-                                  @NonNull Set<String> dragged, @NonNull Map<String, String> sure) {
+                                  @NonNull Set<String> dragged, @NonNull AppDrawerCategoryList list,
+                                  @NonNull Map<String, String> sure) {
         Map<String, String> answers = new LinkedHashMap<>();
         for (String packageName : members) answers.put(packageName, slug);
-        return plan(nowByPackage, answers, labelByPackage, dragged, sure);
+        return plan(nowByPackage, answers, labelByPackage, dragged, list, sure);
     }
 
     /**

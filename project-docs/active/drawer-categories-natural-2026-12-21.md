@@ -96,8 +96,8 @@ benchmarked only on the fixed list and its tuned descriptions.
 
 18. **The rules check the model.** (22 December.) A move to one of the shipped categories, for an app
     the rules are sure belongs in another, is doubtful: it comes first in the review, under "Check
-    these", and unticked. The rules know nothing of a category you made, so a move into one is never
-    doubtful, right or wrong.
+    these", and unticked. The rules know nothing of a category you made or renamed, so a move into one
+    is never doubtful, right or wrong.
 
 ## Assumed, confirmed with the design
 

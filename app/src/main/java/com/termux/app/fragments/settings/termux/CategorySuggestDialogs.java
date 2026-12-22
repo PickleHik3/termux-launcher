@@ -364,7 +364,7 @@ final class CategorySuggestDialogs {
                     for (LauncherCategorySortPrompt.AppEntry app : resort.apps) asked.add(app.packageName);
                     Map<String, String> answers = LauncherCategorySortPrompt.parsePastedReply(resort.list, reply, asked);
                     List<LauncherCategoryMoves.Move> moves = LauncherCategoryMoves.plan(resort.now, answers,
-                        resort.labels, resort.dragged, resort.sure);
+                        resort.labels, resort.dragged, resort.list, resort.sure);
                     if (moves.isEmpty()) {
                         AppNotice.show(context, R.string.app_drawer_category_review_none, false);
                         return;

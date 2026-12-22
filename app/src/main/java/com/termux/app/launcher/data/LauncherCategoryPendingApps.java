@@ -192,12 +192,13 @@ public final class LauncherCategoryPendingApps {
             if (target.equals(classifier.taxonomy(entry, Build.VERSION.SDK_INT))) members.add(entry.appRef.packageName);
         if (members.isEmpty()) return Collections.emptyList();
         return LauncherCategoryMoves.fill(target.slug, members, categoryNow(context, catalogue), labels,
-            overrides.packages(), Collections.emptyMap());
+            overrides.packages(), with, Collections.emptyMap());
     }
 
     /**
      * Where the built-in rules are sure each app belongs, by package (slug), whatever the person or
-     * a model said since; an app they only guess at is left out.
+     * a model said since. Left out: an app they only guess at, and one in a category the person renamed,
+     * whose new name may mean something else.
      */
     @NonNull
     public static Map<String, String> sure(@NonNull List<LauncherAppEntry> catalogue, @NonNull Placement placement) {
@@ -205,7 +206,8 @@ public final class LauncherCategoryPendingApps {
         for (LauncherAppEntry entry : catalogue) {
             if (entry == null || sure.containsKey(entry.appRef.packageName)) continue;
             AppDrawerCategoryAssignment builtIn = placement.builtIn(entry);
-            if (placedConfidently(builtIn)) sure.put(entry.appRef.packageName, builtIn.category.slug);
+            if (placedConfidently(builtIn) && builtIn.category.title == null)
+                sure.put(entry.appRef.packageName, builtIn.category.slug);
         }
         return sure;
     }

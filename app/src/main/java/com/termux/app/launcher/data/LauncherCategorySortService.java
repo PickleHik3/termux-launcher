@@ -394,7 +394,7 @@ public final class LauncherCategorySortService extends Service {
                     update(s -> s.withProcessed(s.processed + batch.size()));
                     updateProgressNotification(false);
                 }
-                moves = LauncherCategoryMoves.fill(fill.slug, members, now, labelByPackage, dragged, sure);
+                moves = LauncherCategoryMoves.fill(fill.slug, members, now, labelByPackage, dragged, list, sure);
             } else {
                 Map<String, String> answers = new LinkedHashMap<>();
                 Collector collector = new Collector(answers);
@@ -407,7 +407,7 @@ public final class LauncherCategorySortService extends Service {
                     LocalRequests requests = new LocalRequests(manager, list, modelId, collector);
                     if (LauncherCategoryLocalSort.run(list, apps, requests).stalled) stopError = requests.lastError;
                 }
-                moves = LauncherCategoryMoves.plan(now, answers, labelByPackage, dragged, sure);
+                moves = LauncherCategoryMoves.plan(now, answers, labelByPackage, dragged, list, sure);
             }
         } finally {
             restoreRuntime(manager, modelId, residentBefore);

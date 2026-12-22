@@ -10,6 +10,7 @@ import com.termux.app.launcher.drawer.AppDrawerCategory;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment;
 import com.termux.app.launcher.drawer.AppDrawerCategoryAssignment.Source;
 import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.drawer.AppDrawerCuratedCategoryMap;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -62,6 +63,20 @@ public class LauncherCategoryPendingAppsTest {
 
         assertEquals(Arrays.asList("com.example.tool", "com.example.mystery"),
             packages(LauncherCategoryPendingApps.pending(catalogue, placement)));
+    }
+
+    @Test
+    public void theRulesSpeakOnlyForAppsTheyAreSureOfInCategoriesTheyKnow() throws Exception {
+        Placement placement = new Placement(new AppDrawerCategoryClassifier(
+            curated("com.example.curated,finance\ncom.example.paper,information_reading\n"), null,
+            () -> AppDrawerCategoryList.defaults().renamed("information_reading", "Kuwait services")),
+            Collections.emptyMap());
+
+        assertEquals(Collections.singletonMap("com.example.curated", "finance"),
+            LauncherCategoryPendingApps.sure(Arrays.asList(
+                app("com.example.curated", "Curated", ApplicationInfo.CATEGORY_UNDEFINED),
+                app("com.example.paper", "Paper", ApplicationInfo.CATEGORY_UNDEFINED),
+                app("com.example.tool", "Declared", ApplicationInfo.CATEGORY_PRODUCTIVITY)), placement));
     }
 
     @Test
@@ -119,7 +134,11 @@ public class LauncherCategoryPendingAppsTest {
         final Map<String, AppDrawerCategory> roles;
 
         Placement(AppDrawerCuratedCategoryMap curated, Map<String, AppDrawerCategory> roles) {
-            this.classifier = new AppDrawerCategoryClassifier(curated);
+            this(new AppDrawerCategoryClassifier(curated), roles);
+        }
+
+        Placement(AppDrawerCategoryClassifier classifier, Map<String, AppDrawerCategory> roles) {
+            this.classifier = classifier;
             this.roles = roles;
         }
 
