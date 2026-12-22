@@ -96,6 +96,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
 
     private TextInputLayout mNameLayout;
     private TextInputEditText mNameInput;
+    private TextView mXmlLabel;
     private TextInputLayout mXmlLayout;
     private TextInputEditText mXmlInput;
     private MaterialButton mSaveButton;
@@ -261,7 +262,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
             mMainHandler.post(() -> {
                 if (!isAdded() || mXmlInput == null) return;
                 if (loadedText == null) {
-                    mXmlLayout.setError(getString(
+                    setXmlError(getString(
                         R.string.settings_keyboard_layout_editor_load_error, loadError));
                     mNameInput.setText(loadedName);
                     return;
@@ -293,7 +294,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
         mValidationGeneration++;
         mMainHandler.removeCallbacks(mValidate);
         mMainHandler.postDelayed(mValidate, VALIDATION_DELAY_MS);
-        mXmlLayout.setError(null);
+        setXmlError(null);
         mXmlLayout.setHelperText(getString(R.string.settings_keyboard_layout_editor_checking));
         updateState();
     }
@@ -317,9 +318,9 @@ public class KeyboardLayoutEditorFragment extends Fragment
 
     private void showValidation() {
         if (mXmlError != null) {
-            mXmlLayout.setError(mXmlError);
+            setXmlError(mXmlError);
         } else {
-            mXmlLayout.setError(null);
+            setXmlError(null);
             mXmlLayout.setHelperText(mLayoutId == null ? null
                 : getString(R.string.settings_keyboard_layout_editor_valid,
                     KeyboardLayoutFiles.displayPath(mLayoutId)));
@@ -472,6 +473,8 @@ public class KeyboardLayoutEditorFragment extends Fragment
     private View buildXmlField(@NonNull Context context) {
         mXmlLayout = new TextInputLayout(context);
         mXmlLayout.setHintEnabled(false);
+        // The label and the line below say it; the icon would take a column of the text.
+        mXmlLayout.setErrorIconDrawable(null);
         mXmlInput = new TextInputEditText(context);
         mXmlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
             | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -482,7 +485,6 @@ public class KeyboardLayoutEditorFragment extends Fragment
         mXmlInput.setTypeface(Typeface.MONOSPACE);
         mXmlInput.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE));
-        mXmlInput.setHint(R.string.settings_keyboard_layout_editor_xml);
         mXmlInput.setGravity(Gravity.TOP | Gravity.START);
         mXmlInput.setHorizontallyScrolling(true);
         mXmlInput.setVerticalScrollBarEnabled(true);
@@ -504,8 +506,8 @@ public class KeyboardLayoutEditorFragment extends Fragment
     }
 
     /**
-     * The XML field's label, dressed as Name's floating one. Its own view: the field is never empty,
-     * and the floating label loses its room and its edge in a field that fills the screen.
+     * The XML field's label, dressed as Name's floating one. Its own view: the
+     * floating label loses its room and its edge in a field that fills the screen.
      */
     @NonNull
     private View buildXmlLabel(@NonNull Context context) {
@@ -513,15 +515,27 @@ public class KeyboardLayoutEditorFragment extends Fragment
         label.setText(R.string.settings_keyboard_layout_editor_xml);
         label.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         label.setPaddingRelative(mXmlInput.getPaddingStart(), 0, mXmlInput.getPaddingEnd(), 0);
-        int resting = MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY);
-        int focused = MaterialColors.getColor(context,
-            androidx.appcompat.R.attr.colorPrimary, Color.WHITE);
-        label.setTextColor(resting);
-        // The field says it itself, as its hint.
-        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        mXmlInput.setOnFocusChangeListener((field, has) -> label.setTextColor(has ? focused : resting));
+        // An id for the label alone: this page keeps the unsaved text itself.
+        mXmlInput.setId(View.generateViewId());
+        mXmlInput.setSaveEnabled(false);
+        label.setLabelFor(mXmlInput.getId());
+        mXmlLabel = label;
+        mXmlInput.setOnFocusChangeListener((field, has) -> tintXmlLabel());
+        tintXmlLabel();
         return label;
+    }
+
+    private void setXmlError(@Nullable String error) {
+        mXmlLayout.setError(error);
+        tintXmlLabel();
+    }
+
+    /** The label in the colour of the field's state: an error, its focus, or at rest. */
+    private void tintXmlLabel() {
+        int attr = mXmlLayout.getError() != null ? androidx.appcompat.R.attr.colorError
+            : mXmlInput.hasFocus() ? androidx.appcompat.R.attr.colorPrimary
+            : com.google.android.material.R.attr.colorOnSurfaceVariant;
+        mXmlLabel.setTextColor(MaterialColors.getColor(mXmlLabel, attr));
     }
 
     /** Discard and Save, the way the extra-keys editor lays them out. */
