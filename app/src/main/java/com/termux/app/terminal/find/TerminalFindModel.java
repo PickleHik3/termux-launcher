@@ -28,8 +28,8 @@ public final class TerminalFindModel {
      */
     public static final int MAX_MATCHES = 500;
 
-    /** How far from where it should be a place is looked for: more than a row's dropped end. */
-    private static final int FOLLOW_REACH = 512;
+    /** The longest dropped end, and how far from where it should be a place is looked for. */
+    private static final int FOLLOW_REACH = 1024;
     /** How many characters on each side tell a place from the others like it. */
     private static final int FOLLOW_CONTEXT = 256;
 
@@ -102,12 +102,13 @@ public final class TerminalFindModel {
         searched = "";
         research();
         String after = text();
-        int[] place = placeAt(follow(before, match, after));
+        int dropped = dropped(before, after);
+        int[] place = placeAt(follow(before, match, after, dropped));
         if (was != null) current = matchAt(place[0], place[1]);
-        place = placeAt(follow(before, cursor, after));
+        place = placeAt(follow(before, cursor, after, dropped));
         cursorRow = place[0];
         cursorColumn = place[1];
-        place = placeAt(follow(before, anchor, after));
+        place = placeAt(follow(before, anchor, after, dropped));
         anchorRow = place[0];
         anchorColumn = place[1];
     }
@@ -146,40 +147,60 @@ public final class TerminalFindModel {
     }
 
     /**
-     * Where the text at {@code offset} of {@code before} lies in {@code after}. As far from the end
-     * as it was, unless the end is gone: a prompt's right side is dropped when the width changes.
-     * So it is where most of the characters around it are the same, the nearest such place.
+     * How much of the end of {@code before} is gone in {@code after}: a prompt's right side is
+     * dropped when the width changes. The last characters left stood just before it.
      */
-    private static int follow(@NonNull String before, int offset, @NonNull String after) {
-        int expected = after.length() - before.length() + offset;
-        if (offset >= before.length()) return expected;
-        int found = clamp(expected, 0, Math.max(0, after.length() - 1));
+    private static int dropped(@NonNull String before, @NonNull String after) {
+        int tail = Math.min(FOLLOW_CONTEXT, after.length());
+        for (int gone = 0; gone <= FOLLOW_REACH && gone + tail <= before.length(); gone++)
+            if (before.regionMatches(before.length() - gone - tail, after, after.length() - tail, tail))
+                return gone;
+        // Not one piece from the end. With the oldest text still there, count from the start; its
+        // first characters tell, as blanks wide characters leave may follow.
+        return before.regionMatches(0, after, 0, Math.min(8, tail))
+            ? before.length() - after.length() : 0;
+    }
+
+    /**
+     * Where the text at {@code offset} of {@code before} lies in {@code after}. When it is not just
+     * there, for blanks wide characters leave at one width only, it is the place near by with the
+     * most characters the same around it.
+     */
+    private static int follow(@NonNull String before, int offset, @NonNull String after, int dropped) {
+        if (offset >= before.length()) return after.length() + offset - before.length();
+        int expected = after.length() + dropped - (before.length() - offset);
+        // Its text fell off the top of a full history, or was dropped with the end.
+        if (expected < 0) return 0;
+        if (expected >= after.length()) return Math.max(0, after.length() - 1);
+        int newer = same(before, offset, after, expected, 1);
+        int older = same(before, offset - 1, after, expected - 1, -1);
+        if ((newer == FOLLOW_CONTEXT || expected + newer == after.length())
+            && (older == FOLLOW_CONTEXT || older == expected)) return expected;
+        int found = expected;
         int most = 0;
         for (int away = 0; away <= FOLLOW_REACH; away++) {
-            int same = sameAround(before, offset, after, expected + away);
-            if (same > most) {
-                most = same;
-                found = expected + away;
-            }
-            same = sameAround(before, offset, after, expected - away);
-            if (same > most) {
-                most = same;
-                found = expected - away;
+            for (int there = expected - away; there <= expected + away; there += Math.max(1, 2 * away)) {
+                newer = same(before, offset, after, there, 1);
+                if (newer == 0) continue;
+                older = same(before, offset - 1, after, there - 1, -1);
+                if (newer + older <= most) continue;
+                most = newer + older;
+                found = there;
             }
         }
         return found;
     }
 
-    /** How many characters in a row are the same around two places; 0 when those at them differ. */
-    private static int sameAround(@NonNull String a, int atA, @NonNull String b, int atB) {
-        if (atB < 0 || atB >= b.length() || a.charAt(atA) != b.charAt(atB)) return 0;
-        int newer = 1;
-        while (newer < FOLLOW_CONTEXT && atA + newer < a.length() && atB + newer < b.length()
-            && a.charAt(atA + newer) == b.charAt(atB + newer)) newer++;
-        int older = 0;
-        while (older < FOLLOW_CONTEXT && older < atA && older < atB
-            && a.charAt(atA - older - 1) == b.charAt(atB - older - 1)) older++;
-        return newer + older;
+    /** How many characters in a row are the same from two places on, going by {@code step}. */
+    private static int same(@NonNull String a, int atA, @NonNull String b, int atB, int step) {
+        int same = 0;
+        while (same < FOLLOW_CONTEXT && atA >= 0 && atA < a.length() && atB >= 0 && atB < b.length()
+            && a.charAt(atA) == b.charAt(atB)) {
+            same++;
+            atA += step;
+            atB += step;
+        }
+        return same;
     }
 
     private int extent(int index) { return Math.max(1, lines.get(index).text.length()); }

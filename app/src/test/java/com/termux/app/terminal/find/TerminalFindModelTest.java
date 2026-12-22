@@ -8,6 +8,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.Collectors;
@@ -340,6 +341,62 @@ public class TerminalFindModelTest {
         model.rowsMoved(wrapped(text, 98, 1));
         assertEquals("1/1", model.counter());
         assertEquals("error1", model.selectedText().replace("\n", ""));
+    }
+
+    /** The same command run twice, then a prompt whose right side the change of width drops. */
+    @Test public void aRepeatedOutputKeepsTheSearchOnTheCopyItWasOn() {
+        List<String> run = new ArrayList<>(Arrays.asList("$ run"));
+        for (int i = 0; i < 9; i++) run.add(("" + (char) ('a' + i)).repeat(30));
+        run.add("a hit at the end of the output");
+        List<String> text = new ArrayList<>(run);
+        text.addAll(run);
+        text.add("$" + " ".repeat(60) + "main");
+        assertStaysOnMatch(text, "$", 2, 2);
+
+        List<String> equal = new ArrayList<>(Collections.nCopies(30, "one hit in an equal line."));
+        equal.add("$" + " ".repeat(74) + "main");
+        assertStaysOnMatch(equal, "$", 20, 30);
+    }
+
+    private static void assertStaysOnMatch(List<String> text, String prompt, int match, int of) {
+        TerminalFindModel model = new TerminalFindModel(wrapped(text, 80, 2));
+        model.typeText("hit");
+        model.step(match - of);
+        assertEquals(match + "/" + of, model.counter());
+        List<String> after = new ArrayList<>(text);
+        after.set(after.size() - 1, prompt);
+        model.rowsMoved(wrapped(after, 45, 1));
+        assertEquals(match + "/" + of, model.counter());
+    }
+
+    /** A full history: the narrower terminal has no room for the oldest text the selection began on. */
+    @Test public void aSelectionWhoseStartIsGoneBeginsAtTheOldestTextLeft() {
+        List<String> text = new ArrayList<>();
+        for (int i = 0; i < 60; i++) text.add("  CC  kernel/" + (char) ('a' + i % 26) + i + ".o");
+        TerminalFindModel model = new TerminalFindModel(wrapped(text, 80, 1));
+        model.typeText("CC");
+        model.commitQuery();
+        model.command('g', false);
+        model.command('g', false);
+        model.command('v', false);
+        model.command('G', false);
+
+        model.rowsMoved(wrapped(text.subList(15, 60), 45, 1));
+        assertEquals("  CC  kernel/p15.o", model.selectedText().split("\n")[0]);
+    }
+
+    /** A wide character that does not fit a row's last column leaves it blank, at that width only. */
+    @Test public void aBlankLeftByWideCharactersDoesNotMoveTheSearch() {
+        List<String> narrow = new ArrayList<>(Arrays.asList("a hit", "a hit"));
+        List<String> wide = new ArrayList<>(narrow);
+        for (int i = 0; i < 20; i++) {
+            narrow.addAll(Arrays.asList("\u5b57\u5b58 ", "\u5b59\u5b5a"));
+            wide.add("\u5b57\u5b58\u5b59\u5b5a");
+        }
+        TerminalFindModel model = new TerminalFindModel(rowsFrom(0, narrow.toArray(new String[0])));
+        model.typeText("hit");
+        model.rowsMoved(rowsFrom(0, wide.toArray(new String[0])));
+        assertEquals("2/2", model.counter());
     }
 
     private static void move(TerminalFindModel model, Random random) {
