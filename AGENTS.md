@@ -18,6 +18,9 @@ glossary file to read for it.
   [`docs/agents/performance.md`](docs/agents/performance.md) for per-frame, at-rest and start-up work.
 - **Feel.** No continuously repainting animations and no layout work per frame. "Janky" from the
   developer means it looks wrong, not that it dropped frames.
+- **Finish.** A change that shows on screen is done when it looks like part of a current first-party
+  app: aligned, evenly spaced, at home beside its neighbours. Working but tacked on is unfinished.
+  Follow [UI finish](docs/agents/ui-finish.md) for each one, from before building to the pictures.
 - **Editions.** `main`, `nix-edition` and `io-vaj-package` each have their own package and prefix:
   name the package through `context.getPackageName()` or `TermuxConstants`, never `com.termux`.
 
@@ -42,7 +45,7 @@ glossary file to read for it.
   `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
-  `scripts/full-suite.sh`. Before handing work over, run `scripts/contract-tests.sh`
+  `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
   (`--regenerate` after a settings declaration changes).
 - A test earns its place by going red on a regression no other test catches. A bug fix gets one,
   at the seam where the bug lived, red before the fix (that is also the failing test
@@ -75,13 +78,18 @@ Follow `.editorconfig` and the surrounding code.
 - `inapp-keyboard/` is vendored Unexpected Keyboard: record local changes in
   `inapp-keyboard/UPSTREAM.md`.
 
-Changes often work on the tested path only. Consider: both dock styles, keyboard up and down, one
-pane and many, inherited and own surface values, light/dark/Material You, font scale, editions.
+Changes often work on the tested path only. Try: both dock styles, keyboard up and down, one pane and
+many, two of the same item, inherited and own surface values, light/dark/Material You, font scale,
+the phone turned either way and back, gesture and three-button navigation, cancel and Undo, a second
+visit, editions.
 
 ## User-facing text
 
 A short title and one sentence saying what the user gets. No mechanism, protocol names or design
 history: "Arrange panes automatically as you open and move them", not "tiles like Hyprland".
+
+A place named in text ("Settings › Workspace") goes stale when that page moves or is renamed: search
+the strings and `docs/en` for the old name in the same change.
 
 The app is fully translated into Portuguese, French, Russian, Spanish and German. A commit that adds
 or changes a user-facing string does the same in `values-pt`, `values-fr`, `values-ru`, `values-es`
