@@ -217,4 +217,9 @@
     <string name="dock_no_display_open">Kein Display geöffnet</string>
     <string name="dock_shelf_stands">%1$s ist im Dock</string>
     <string name="dock_button_moved">Taste verschoben</string>
+    <string name="dock_board_railed">Halte dein Handy hochkant, um das Dock zu bearbeiten.</string>
+    <string name="dock_table_widgets_apps">Apps und Medien</string>
+    <string name="dock_table_widgets_system">System und Infos</string>
+    <string name="dock_sample_song">Songtitel</string>
+    <string name="dock_sample_artist">Interpret</string>
 </resources>

@@ -118,8 +118,6 @@
     <string name="edit_mode_apps_per_page">Apps pro Seite</string>
     <string name="edit_mode_apps_per_page_fewer">Weniger Apps pro Seite</string>
     <string name="edit_mode_apps_per_page_more">Mehr Apps pro Seite</string>
-    <string name="edit_mode_dock_icons_smaller">Kleinere Symbole</string>
-    <string name="edit_mode_dock_icons_bigger">Größere Symbole</string>
     <string name="edit_mode_dock_icon_spacing">Abstand</string>
     <string name="edit_mode_dock_icon_spacing_less">Weniger Abstand zwischen Symbolen</string>
     <string name="edit_mode_dock_icon_spacing_more">Mehr Abstand zwischen Symbolen</string>

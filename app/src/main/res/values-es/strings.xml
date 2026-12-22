@@ -2155,7 +2155,7 @@
     <string name="termux_surface_preset_frost">Esmerilado</string>
     <string name="termux_surface_preset_solid">Sólido</string>
     <string name="termux_surface_preset_liquid">Líquido</string>
-    <string name="termux_surface_preset_minimal">Transparente</string>
+    <string name="termux_surface_preset_minimal">Nítido</string>
     <string name="termux_surface_preset_custom">Personalizado</string>
     <string name="termux_surface_tuning_dock">Dock</string>
     <string name="termux_surface_tuning_keyboard">Teclado</string>
@@ -3029,7 +3029,7 @@
     <string name="help_topic_appearance_title">Modo de edición</string>
     <string name="help_topic_appearance_summary">El modo de edición cambia el aspecto del launcher sobre la propia pantalla.</string>
     <string name="help_topic_appearance_action">Mantén pulsado un hueco de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
-    <string name="help_topic_appearance_step1">En Global, toca Mínimo, Transparente, Esmerilado, Tintado, Sólido, Prisma o Personalizado.</string>
+    <string name="help_topic_appearance_step1">En Global, toca Mínimo, Nítido, Esmerilado, Tintado, Sólido, Prisma o Personalizado.</string>
     <string name="help_topic_appearance_step2">Opacidad, Desenfoque y Tinte están debajo de cada Look.</string>
     <string name="help_topic_appearance_back">Deshacer quita un cambio, Revertir los quita todos y Listo los conserva.</string>
     <string name="help_topic_appearance_aliases">modo de edición, editar, apariencia, look, mínimo, transparente, esmerilado, tintado, sólido, prisma, personalizado, cristal, desenfoque, colores, editor, personalizar</string>
@@ -3164,7 +3164,7 @@
     <string name="help_term_keyboard_swipe_title">Tirador del teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; tira del borde que asoma para recuperarlo.</string>
     <string name="help_term_look_title">Look</string>
-    <string name="help_term_look_definition">El aspecto del cristal: Mínimo, Transparente, Esmerilado, Tintado, Sólido, Prisma o tu propio Personalizado.</string>
+    <string name="help_term_look_definition">El aspecto del cristal: Mínimo, Nítido, Esmerilado, Tintado, Sólido, Prisma o tu propio Personalizado.</string>
     <string name="help_term_style_title">Acoplado o flotante</string>
     <string name="help_term_style_definition">Acoplado lleva el Dock hasta los lados y el borde inferior; Flotante lo convierte en una tarjeta con aire alrededor.</string>
     <string name="help_term_dictation_title">Dictado</string>
