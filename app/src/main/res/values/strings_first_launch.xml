@@ -13,6 +13,7 @@
     <string name="first_launch_done">Done</string>
 
     <string name="first_launch_look_title">Make it yours</string>
+    <string name="first_launch_look_minimal_line">Minimal keeps the Dock and top row short around a terminal. Another Look brings everything back.</string>
     <string name="first_launch_look_line">Tap a Look, a font or a size to see it above.</string>
     <string name="first_launch_look_line_updater">This replaces the look you have now. Glass, corners and tint start again from the Look you pick. Your wallpaper, pages and layouts stay.</string>
     <string name="first_launch_look_wallpaper">Blur your wallpaper</string>

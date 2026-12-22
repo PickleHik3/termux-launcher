@@ -68,6 +68,7 @@
     <string name="edit_mode_edge_width">Ширина края</string>
     <string name="edit_mode_grain">Зернистость</string>
     <string name="edit_mode_look_prism">Призма</string>
+    <string name="edit_mode_look_minimal">Простой</string>
     <string name="edit_mode_all_settings">Все настройки</string>
     <string name="edit_mode_readable_glass">Более плотное стекло под текстом</string>
     <string name="edit_mode_android_high_contrast">В настройках Android включён контрастный текст, поэтому контраст наибольший, а стекло плотнее.</string>

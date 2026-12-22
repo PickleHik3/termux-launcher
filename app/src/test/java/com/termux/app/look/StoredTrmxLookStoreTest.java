@@ -352,7 +352,7 @@ public class StoredTrmxLookStoreTest {
     @Test
     public void theFilmstripIsTheShippedLooksAndCustom() {
         assertEquals(Arrays.asList(TrmxLooks.CLEAR, TrmxLooks.FROSTED, TrmxLooks.TINTED, TrmxLooks.SOLID,
-            TrmxLooks.PRISM, TrmxLookStore.CUSTOM), store.lookIds());
+            TrmxLooks.PRISM, TrmxLooks.MINIMAL, TrmxLookStore.CUSTOM), store.lookIds());
         backing.putString(StoredTrmxLookStore.PREFIX + "id", "wallpaper.calm");
         assertEquals("a stored wallpaper Look reads as the first", TrmxLooks.CLEAR, store.look());
     }

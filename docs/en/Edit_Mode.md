@@ -58,8 +58,8 @@ value; Undo and Revert leave it alone.
 
 The look every surface wears, in tabs:
 
-- **Look**: swipe through the Looks on the live desktop: **Clear**, **Frosted**, **Tinted**,
-  **Solid**, **Prism** and **Custom**. **Opacity**, **Blur** and **Tint** sit under every Look;
+- **Look**: swipe through the Looks on the live desktop: **Minimal**, **Clear**, **Frosted**,
+  **Tinted**, **Solid**, **Prism** and **Custom**. **Opacity**, **Blur** and **Tint** sit under every Look;
   moving one makes Custom of the Look you wear. Picking a Look puts every surface on it, asking
   first if one holds its own value.
 - **Shape**: **Corner radius** (up to 24 dp; windows follow it until you give them their own) and

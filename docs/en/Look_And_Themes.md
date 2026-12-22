@@ -15,6 +15,11 @@ A **Look** is the glass every surface wears: the Dock, the keyboard, windows, sh
 widgets. On edit mode's Global card, swipe through the Looks one at a time, full size on the live
 desktop:
 
+- **Minimal**: opaque, with less around the terminal. Away from Home the Dock and the top row leave out
+  the readings, the pinned apps and the letters, and a single terminal has no frame, title or window
+  marks. The place chip, Search, the keyboard and the rest of your buttons stay. Titles and marks come
+  back with a second window, and everything comes back with another Look. Where the screen is wide
+  enough for two windows side by side, a single terminal keeps its frame and title.
 - **Clear**: clear glass with a visible edge.
 - **Frosted**: a blurred face.
 - **Tinted**: glass mixed with the accent colour.
