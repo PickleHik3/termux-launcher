@@ -13544,6 +13544,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // ended mid-relaunch wants its window manager back) runs now that this one can.
         if (mLinuxApps != null) mLinuxApps.onHostReady();
         adoptServiceShells();
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onServiceConnected();
         rebuildDrawerSessions();
         final Intent intent = getIntent();
         if (mLauncherTransitionController != null) {
