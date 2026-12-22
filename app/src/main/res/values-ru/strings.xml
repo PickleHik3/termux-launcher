@@ -2760,6 +2760,8 @@
     <string name="termux_fonts_weight_apply">Применить</string>
     <string name="termux_fonts_weight_reset">Как в семействе</string>
     <string name="termux_fonts_size_title">Размер шрифта</string>
+    <string name="termux_fonts_text_title">Предпросмотр</string>
+    <string name="termux_fonts_size_summary">Для всех терминалов. Терминал, размер которого вы изменили щипком, сохранит свой.</string>
     <string name="termux_fonts_families_title">Семейства</string>
     <string name="termux_fonts_meta_installed">Установлено</string>
     <string name="termux_fonts_meta_faces">начертаний: %1$d</string>

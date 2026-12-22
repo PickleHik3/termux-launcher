@@ -3307,6 +3307,9 @@ Try again now, or carry on with your apps and open a terminal when you want to f
     <string name="termux_fonts_weight_apply">Apply</string>
     <string name="termux_fonts_weight_reset">Family default</string>
     <string name="termux_fonts_size_title">Font size</string>
+    <string name="termux_fonts_text_title">Preview</string>
+    <string name="termux_fonts_size_summary">For every terminal. One you pinched to another size keeps it.</string>
+    <string name="termux_fonts_size_unit" translatable="false">" dp"</string>
     <string name="termux_fonts_families_title">Families</string>
     <string name="termux_fonts_meta_installed">Installed</string>
     <!-- Count of real faces a family ships. A leading space in a resource value is stripped, so the

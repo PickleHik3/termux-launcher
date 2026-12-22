@@ -2722,6 +2722,8 @@
     <string name="termux_fonts_weight_apply">Aplicar</string>
     <string name="termux_fonts_weight_reset">Padrão da família</string>
     <string name="termux_fonts_size_title">Tamanho da fonte</string>
+    <string name="termux_fonts_text_title">Prévia</string>
+    <string name="termux_fonts_size_summary">Para todos os terminais. Um que você ajustou com os dedos mantém o próprio tamanho.</string>
     <string name="termux_fonts_families_title">Famílias</string>
     <string name="termux_fonts_meta_installed">Instalado</string>
     <string name="termux_fonts_meta_faces">%1$d estilos</string>

@@ -153,10 +153,6 @@
         app:key="pane_focus_grows"
         app:persistent="false"
         app:title="@string/settings_pane_focus_grows_title" />
-    <Preference
-        app:key="fonts_size"
-        app:persistent="false"
-        app:title="@string/termux_fonts_size_title" />
     <!-- From the Keyboard card (SettingsEditorDoors.cardForSearchKey). -->
     <Preference
         app:key="in_app_keyboard_floating_width"

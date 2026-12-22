@@ -344,7 +344,7 @@ public final class SettingsTree {
             "status_widget_media", "status_widget_weather", "status_widget_weather_fahrenheit",
             "terminal_cursor_trail_style", "terminal_retro_effect", "terminal_screen_events",
             "terminal_retro_composite", "split_pane_controls", "pane_dwindle_default",
-            "pane_focus_grows", "fonts_size", "in_app_keyboard_floating_width",
+            "pane_focus_grows", "in_app_keyboard_floating_width",
             "in_app_keyboard_floating_height", "in_app_keyboard_split_gap", "keyboard_shapes"));
 
     @Nullable

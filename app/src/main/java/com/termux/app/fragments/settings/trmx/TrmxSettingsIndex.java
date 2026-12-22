@@ -11,6 +11,7 @@ import com.termux.app.fragments.settings.SettingsSearchIndex;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.R;
 import com.termux.app.terminal.keybind.ActionBindings;
+import com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -132,6 +133,7 @@ final class TrmxSettingsIndex {
         for (SettingsSearchIndex.Entry control : EditModeSearch.all(context)) {
             // A setting Settings has a row for is found there once, not again as edit mode's control.
             if (control.key != null && TrmxSettings.shows(context, control.key)) continue;
+            if (FontSizeSettingsAdapter.FONT_SIZE.equals(control.key)) continue;
             String card = EditModeDoor.extraOf(control.screenClass);
             boolean door = control.key == null && EditModeDoor.AT_REST.equals(card);
             String trail = homeOff && EditModeController.Card.HOME.name().equals(card)
