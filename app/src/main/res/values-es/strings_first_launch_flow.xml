@@ -7,14 +7,14 @@
     <string name="flow_try_again">Reintentar</string>
     <string name="flow_details">Detalles</string>
 
-    <string name="flow_welcome_title">Tu teléfono.\nTu terminal.</string>
+    <string name="flow_welcome_title">Tu teléfono.\n<i>Tu terminal.</i></string>
     <string name="flow_welcome_line">Una pantalla de inicio con una terminal de verdad a un gesto.</string>
     <string name="flow_welcome_swipe_up">Desliza hacia arriba en el Dock</string>
     <string name="flow_welcome_swipe_down">Desliza hacia abajo en el Dock</string>
     <string name="flow_welcome_back_up">Esto es un Workspace. Desliza hacia arriba para ir a Inicio</string>
     <string name="flow_welcome_back_down">Esto es un Workspace. Desliza hacia abajo para ir a Inicio</string>
 
-    <string name="flow_layout_title">Elige dónde empezar.</string>
+    <string name="flow_layout_title">Elige dónde <i>empezar.</i></string>
     <string name="flow_layout_home">Primero Inicio</string>
     <string name="flow_layout_home_line">Se abre en Inicio, con los Workspaces a un gesto.</string>
     <string name="flow_layout_terminal_home">Primero la terminal</string>
@@ -22,7 +22,7 @@
     <string name="flow_layout_terminal">Solo terminal</string>
     <string name="flow_layout_terminal_line">Se abre en una terminal. No hay Inicio.</string>
 
-    <string name="flow_customize_title">Hazlo tuyo.</string>
+    <string name="flow_customize_title">Hazlo <i>tuyo.</i></string>
     <string name="flow_look_value">%1$s · %2$d dp</string>
     <string name="flow_look_own">El tuyo</string>
     <string name="flow_terminal_foot">Puedes cambiar de shell más tarde con chsh, y de motor de terminal en Ajustes.</string>
@@ -49,10 +49,10 @@
     <string name="flow_extras_android">Herramientas de Android para la shell</string>
     <string name="flow_extras_android_line">Comandos para el portapapeles, las notificaciones, los sensores y más. Con ellos no necesitas Termux:API.</string>
 
-    <string name="flow_review_title">Cuando quieras.</string>
-    <string name="flow_review_title_preparing">Ya casi está.</string>
-    <string name="flow_review_title_failed">La terminal necesita otro intento.</string>
-    <string name="flow_review_title_unsupported">La terminal no puede funcionar aquí.</string>
+    <string name="flow_review_title">Cuando <i>quieras.</i></string>
+    <string name="flow_review_title_preparing">Ya <i>casi está.</i></string>
+    <string name="flow_review_title_failed">La terminal necesita <i>otro intento.</i></string>
+    <string name="flow_review_title_unsupported">La terminal no puede <i>funcionar aquí.</i></string>
     <string name="flow_review_preparing_home">Aún se está preparando. Mientras tanto Inicio funciona, y desde allí puedes abrir la terminal cuando esté lista.</string>
     <string name="flow_review_preparing">Aún se está preparando. Podrás continuar en cuanto esté lista.</string>
     <string name="flow_review_failed_home">No se pudo configurar. Inicio funciona sin ella, y puedes reintentarlo ahora o más tarde.</string>
