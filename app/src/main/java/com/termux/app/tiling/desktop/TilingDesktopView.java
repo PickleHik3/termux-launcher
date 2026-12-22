@@ -325,7 +325,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     static final float NAVIGATION_EDGE_DP = 48f;
     /** How often a carried pane held at an edge moves the view, in ms (it moves by the time that passed). */
     static final long NAVIGATION_EDGE_TICK_MS = 16L;
-    /** How long a carried pane dwells at an edge, filling its glow, before the view moves one place. */
+    /** How long a carried pane is held at an edge before the view moves one place that way, in ms. */
     static final long NAVIGATION_EDGE_DWELL_MS = 600L;
     /** The carried pane's own frame, faded where it stood. */
     static final float CARRIED_ALPHA = 0.35f;
@@ -1173,6 +1173,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // Another finger anywhere (a revealed neighbour takes it, never the holding frame): the row swipe is over.
         PaneFrame held = mHeldSwipe;
         int heldAction = ev.getActionMasked();
+        if (heldAction == MotionEvent.ACTION_DOWN) {
+            mTouchDown = true;
+            mTouchDownX = ev.getX();
+            mTouchDownY = ev.getY();
+        }
+        try {
+            return dispatchTouch(ev, held, heldAction);
+        } finally {
+            if (heldAction == MotionEvent.ACTION_UP || heldAction == MotionEvent.ACTION_CANCEL) mTouchDown = false;
+        }
+    }
+
+    /** A finger is down on the view, and where it went down: a carry starts from there, not from where the lift was seen. */
+    private boolean mTouchDown;
+    private float mTouchDownX;
+    private float mTouchDownY;
+
+    private boolean dispatchTouch(MotionEvent ev, @Nullable PaneFrame held, int heldAction) {
         if (held != null && heldAction == MotionEvent.ACTION_POINTER_DOWN) {
             cancelHeldSwipe(ev);
             return true;
@@ -1232,6 +1250,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     private float gapCentreY() {
         return mZone.centreY;
+    }
+
+    /** The top of what the person sees of the places: under Android's bar and the launcher's own. */
+    private float visibleTop() {
+        return Math.min(getHeight(), Math.max(mInsetTop, mRoomPx.top - mAirTopPx));
+    }
+
+    /** The bottom of what the person sees of the places: over the Dock, the keyboard and Android's bar. */
+    private float visibleBottom() {
+        float room = mRoomPx.height() > 0 ? mRoomPx.bottom + mAirBottomPx : getHeight();
+        return Math.max(visibleTop(), Math.min(getHeight() - mInsetBottom, room));
     }
 
     /** Whether a Float of the place in front, or a pinned one, stands at ({@code x}, {@code y}). */
@@ -1603,10 +1632,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         public void carryMoved(float x, float y) {
             if (mCarried == NavigationDrop.NO_PANE) return;
-            mCarryX = x;
-            mCarryY = y;
-            updateDrop();
-            scheduleEdgeFrame();
+            carryTo(x, y);
             invalidate();
         }
 
@@ -2141,6 +2167,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Nullable private PaneFrame mHeldFrame;
     @NonNull private final android.graphics.RectF mHeldRect = new android.graphics.RectF();
     private float mHeldRadius;
+    /** What of it the bars leave to see, top and bottom. */
+    private float mHeldSeenTop;
+    private float mHeldSeenBottom;
     /** The side the hold is on, kept for the flash that outlives the finger. */
     @NonNull private BorderDrag.Border mHeldSide = BorderDrag.Border.NONE;
     @NonNull private final android.graphics.RectF mGlowRect = new android.graphics.RectF();
@@ -2168,6 +2197,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             v = v.getParent() instanceof View ? (View) v.getParent() : null;
         }
         mHeldRect.set(left, top, left + frame.getWidth(), top + frame.getHeight());
+        float inset = NAVIGATION_GLOW_INSET_DP * mDensity;
+        mHeldSeenTop = Math.max(visibleTop(), top + frame.coveredAbovePx()) + inset;
+        mHeldSeenBottom = Math.min(visibleBottom(), top + frame.getHeight() - frame.coveredBelowPx()) - inset;
         mHeldRadius = frame.radiusPx();
     }
 
@@ -2260,7 +2292,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float cy = mHeldRect.centerY();
         float halfW = mHeldRect.width() / 2f * scale;
         float halfH = mHeldRect.height() / 2f * scale;
-        mGlowRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
+        // A bare window goes on under the bars and its own title line; its edge is lit where the person sees it.
+        mGlowRect.set(cx - halfW, Math.max(cy - halfH, mHeldSeenTop), cx + halfW, Math.min(cy + halfH, mHeldSeenBottom));
         float radius = mHeldRadius * scale;
         int color = BorderGrabber.accent(getContext());
         float finger = sideways ? mHoldY : mHoldX;
@@ -2466,10 +2499,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (mNav.phase() == NavigationGesture.Phase.CARRYING) {
-                    mCarryX = x;
-                    mCarryY = y;
-                    updateDrop();
-                    scheduleEdgeFrame();
+                    carryTo(x, y);
                     invalidate();
                     break;
                 }
@@ -2507,7 +2537,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 settle(mNavRelease[0], mNavRelease[1]);
                 break;
             case DROP: {
-                // Where the finger lifts, not where it last moved.
+                // Where the finger lifts, not where it last moved; let go on the way, the view is there.
+                finishCarrySlide();
                 mCarryX = x;
                 mCarryY = y;
                 updateDrop();
@@ -2541,6 +2572,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 break;
             }
             case CANCEL: {
+                finishCarrySlide();
                 boolean fromTab = mCarryFromTab;
                 long carried = mCarried;
                 float[] pill = pillRect();
@@ -2804,9 +2836,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mLandingShown = false;
         mHeldSpot = null;
         mEdgePan.reset();
+        mGlowEdge = NavigationEdgePan.Edge.NONE;
+        mEdgePan.setBars(visibleTop(), getHeight() - visibleBottom());
+        // A pane is lifted where its header stands. At an edge that does not ask to leave by it: the edge
+        // sleeps until the finger pushes on. A hold in navigation mode chose its place, and moves on.
+        if (mCarryFromTab) {
+            boolean touched = mTouchDown && !mTrackpadPicking;
+            mEdgePan.pickedUpAt(touched ? mTouchDownX : mNavDownX, touched ? mTouchDownY : mNavDownY, 0f,
+                visibleTop(), getWidth(), visibleBottom());
+        }
+        mEdgePan.moved(mCarryX, mCarryY, 0f, visibleTop(), getWidth(), visibleBottom());
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         updateDrop();
-        // Picked up already in the edge band: the hold pans without waiting for a move.
+        // A first move that went straight to an edge dwells there without waiting for the next one.
         scheduleEdgeFrame();
         invalidate();
     }
@@ -2836,15 +2878,32 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         showLandingRow(null, LandingPlan.Landing.HOME);
         showDropHint(null, -1, null);
         mEdgePan.reset();
+        mGlowEdge = NavigationEdgePan.Edge.NONE;
         mHandler.removeCallbacks(mEdgeFrame);
         mEdgeFrameQueued = false;
         invalidate();
     }
 
     /** Where the carried pane would land with the finger where it is now. */
+    /** The finger carries the pane to ({@code x}, {@code y}). */
+    private void carryTo(float x, float y) {
+        mCarryX = x;
+        mCarryY = y;
+        mEdgePan.moved(x, y, 0f, visibleTop(), getWidth(), visibleBottom());
+        updateDrop();
+        scheduleEdgeFrame();
+    }
+
     private void updateDrop() {
         mDropAt = null;
         if (mCarried == NavigationDrop.NO_PANE) return;
+        if (mCarrySlide != null) {
+            // The places are moving under the finger: nowhere to land until they stand.
+            mHeldSpot = null;
+            showDropHint(null, -1, null);
+            updateLanding();
+            return;
+        }
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
             Page page = entry.getValue();
             float py = mCarryY - page.getTranslationY();
@@ -2869,8 +2928,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mDropAt = spot.drop;
             mDropLevel = level;
             // The arming was at the edge: a finger moved or lifted inside since makes no window.
-            if (mEndWindow && mEdgePan.edgeAt(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
-                getHeight() - mInsetBottom, edgesAllowed()) != NavigationEdgePan.Edge.RIGHT) {
+            if (mEndWindow && mEdgePan.edgeAt(mCarryX, mCarryY, 0f, visibleTop(), getWidth(),
+                visibleBottom(), edgesAllowed()) != NavigationEdgePan.Edge.RIGHT) {
                 mEndWindow = false;
             }
             if (mEndWindow) {
@@ -3088,16 +3147,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     private void onEdgeFrame() {
         mEdgeFrameQueued = false;
-        if (mCarried == NavigationDrop.NO_PANE) return;
+        // While the view slides to the next place no edge fills: its end ticks again.
+        if (mCarried == NavigationDrop.NO_PANE || mCarrySlide != null) return;
         long now = SystemClock.uptimeMillis();
-        NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
-            getHeight() - mInsetBottom, edgesAllowed(), now);
+        NavigationEdgePan.Edge before = mEdgePan.edge();
+        float filled = mEdgePan.fill(now);
+        mEdgePan.setBars(visibleTop(), getHeight() - visibleBottom());
+        NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, visibleTop(), getWidth(),
+            visibleBottom(), edgesAllowed(), now);
+        if (fired != NavigationEdgePan.Edge.NONE) letGlowGo(fired, 1f, true, now);
+        else if (before != NavigationEdgePan.Edge.NONE && before != mEdgePan.edge()) letGlowGo(before, filled, false, now);
         if (fired == NavigationEdgePan.Edge.RIGHT && atRowEnd()) {
             // Nothing to the right (Workspaces stand one under another): the dwell makes the
             // destination, a new window past the end.
+            if (!mEndWindow) Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
             mEndWindow = true;
             updateDrop();
         } else if (fired != NavigationEdgePan.Edge.NONE) {
+            Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
             movePlace(fired);
             updateDrop();
         }
@@ -3189,7 +3256,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 boolean forward = edge == NavigationEdgePan.Edge.RIGHT;
                 if (mAxis.stepOf(forward ? Windows.RIGHT : Windows.LEFT, level) != 0 && stripEndsAt(level, page, forward)) {
                     // Beside, Workspace 1's start goes on to Home along its line.
-                    panBy((level + (forward ? 1 : -1) - mPosition) * getWidth(), 0f);
+                    slideBy((level + (forward ? 1 : -1) - mPosition) * getWidth(), 0f);
                     break;
                 }
                 if (page == null) return;
@@ -3197,41 +3264,151 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 float room = roomOf(page).width();
                 ScrollingLayoutPolicy.Layout layout = layoutOf(page);
                 if (layout == null || layout.placements.isEmpty()) {
-                    panBy(forward ? room : -room, 0f);
+                    slideBy(forward ? room : -room, 0f);
                     break;
                 }
                 float scroll = scrollOf(level, page);
-                panBy(layout.adjacentWindowScroll(scroll, forward, room) - scroll, 0f);
+                slideBy(layout.adjacentWindowScroll(scroll, forward, room) - scroll, 0f);
                 break;
             case TOP:
-                panBy(0f, (level - 1 - mPosition) * getHeight());
+                slideBy(0f, (level - 1 - mPosition) * getHeight());
                 break;
             case BOTTOM:
-                panBy(0f, (level + 1 - mPosition) * getHeight());
+                slideBy(0f, (level + 1 - mPosition) * getHeight());
                 break;
             default:
                 break;
         }
     }
 
-    /** The screen edge the dwell fills: its border glow and chevron row, the accent, full as the view moves. */
+    /** The view on its way to the place a dwell moved it to; null while it stands. */
+    @Nullable private android.animation.ValueAnimator mCarrySlide;
+    private float mCarrySlideX;
+    private float mCarrySlideY;
+    private float mCarrySlideDone;
+
+    /** {@link #panBy} as one motion, the pace a place moves at by any other way; at once with reduced motion. */
+    private void slideBy(float dx, float dy) {
+        finishCarrySlide();
+        if (dx == 0f && dy == 0f) return;
+        mCarrySlideX = dx;
+        mCarrySlideY = dy;
+        mCarrySlideDone = 0f;
+        if (mMotionKind == StackMotion.Kind.FADE) {
+            carrySlideTo(1f);
+            landCarrySlide();
+            return;
+        }
+        android.animation.ValueAnimator slide = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        slide.setDuration(StackMotion.MOVE_MS);
+        slide.setInterpolator(new android.view.animation.PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
+            StackMotion.EASE[2], StackMotion.EASE[3]));
+        slide.addUpdateListener(a -> {
+            if (mCarrySlide == a) carrySlideTo((float) a.getAnimatedValue());
+        });
+        slide.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(@NonNull android.animation.Animator animation) {
+                if (mCarrySlide != animation) return;
+                mCarrySlide = null;
+                landCarrySlide();
+                if (mCarried == NavigationDrop.NO_PANE) return;
+                updateDrop();
+                scheduleEdgeFrame();
+                invalidate();
+            }
+        });
+        mCarrySlide = slide;
+        slide.start();
+    }
+
+    private void carrySlideTo(float share) {
+        float step = share - mCarrySlideDone;
+        mCarrySlideDone = share;
+        if (step != 0f) panBy(mCarrySlideX * step, mCarrySlideY * step);
+    }
+
+    /** The slide's last step, and the place exactly where it rests, not a rounding off it. */
+    private void landCarrySlide() {
+        carrySlideTo(1f);
+        float rest = Math.round(mPosition);
+        if (mPosition != rest && Math.abs(mPosition - rest) < 0.01f) setPosition(rest);
+        mBesideLane = LANE_NONE;
+        // The dwell starts anew on the place that came.
+        mEdgePan.restart();
+    }
+
+    /** The view stands where its slide was going, at once. */
+    private void finishCarrySlide() {
+        android.animation.ValueAnimator slide = mCarrySlide;
+        if (slide == null) return;
+        mCarrySlide = null;
+        slide.cancel();
+        landCarrySlide();
+    }
+
+    /** The edge whose glow is going out (the finger left it, or its dwell fired), and from what. */
+    @NonNull private NavigationEdgePan.Edge mGlowEdge = NavigationEdgePan.Edge.NONE;
+    private float mGlowFill;
+    private boolean mGlowFired;
+    private long mGlowSinceMs;
+    /** How long an edge's glow takes to go out, in ms. */
+    static final long NAVIGATION_GLOW_OUT_MS = 200L;
+    /** The share of the dwell the glow comes in over, so a finger passing an edge lights nothing. */
+    private static final float NAVIGATION_GLOW_IN = 0.2f;
+    /** How far inside what the person sees the glow's line runs, in dp: half its core and a little air. */
+    private static final float NAVIGATION_GLOW_INSET_DP = 2f;
+    /** How far inside it the carried pill stays, in dp: clear of the glow. */
+    private static final float NAVIGATION_PILL_AIR_DP = 9f;
+
+    private void letGlowGo(@NonNull NavigationEdgePan.Edge edge, float fill, boolean fired, long now) {
+        mGlowEdge = edge;
+        mGlowFill = fill;
+        mGlowFired = fired;
+        mGlowSinceMs = now;
+    }
+
+    /**
+     * The edge the dwell fills, along what the person sees and clear of the bars: its border glow and
+     * chevron row, the accent, full as the view moves. The glow of an edge left goes out; one that
+     * fired swells as it goes.
+     */
     private void drawEdgeDwell(@NonNull Canvas canvas, int accent) {
+        long now = SystemClock.uptimeMillis();
+        if (mGlowEdge != NavigationEdgePan.Edge.NONE) {
+            float left = 1f - (now - mGlowSinceMs) / (float) NAVIGATION_GLOW_OUT_MS;
+            if (left <= 0f) {
+                mGlowEdge = NavigationEdgePan.Edge.NONE;
+            } else {
+                float seen = Math.min(1f, mGlowFill / NAVIGATION_GLOW_IN);
+                drawEdgeGlow(canvas, mGlowEdge, mGlowFill, left * seen, mGlowFired ? 1f + 0.8f * left : 1f, false, accent);
+                postInvalidateOnAnimation();
+            }
+        }
         NavigationEdgePan.Edge edge = mEdgePan.edge();
-        if (edge == NavigationEdgePan.Edge.NONE) return;
-        float fill = mEdgePan.fill(SystemClock.uptimeMillis());
-        if (fill <= 0f) return;
+        if (edge == NavigationEdgePan.Edge.NONE || mCarrySlide != null) return;
+        // An armed end stays lit: there is nothing more to wait for.
+        float fill = mEndWindow ? 1f : mEdgePan.fill(now);
+        drawEdgeGlow(canvas, edge, fill, Math.min(1f, fill / NAVIGATION_GLOW_IN), 1f, true, accent);
+    }
+
+    private void drawEdgeGlow(@NonNull Canvas canvas, @NonNull NavigationEdgePan.Edge edge, float fill, float alpha,
+                              float widen, boolean row, int accent) {
+        if (fill <= 0f || alpha <= 0f) return;
         boolean sideways = edge == NavigationEdgePan.Edge.LEFT || edge == NavigationEdgePan.Edge.RIGHT;
         BorderDrag.Border side = edge == NavigationEdgePan.Edge.LEFT ? BorderDrag.Border.LEFT
             : edge == NavigationEdgePan.Edge.RIGHT ? BorderDrag.Border.RIGHT
             : edge == NavigationEdgePan.Edge.TOP ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM;
-        mGlowRect.set(0f, mInsetTop, getWidth(), getHeight() - mInsetBottom);
+        float inset = NAVIGATION_GLOW_INSET_DP * mDensity;
+        mGlowRect.set(inset, visibleTop() + inset, getWidth() - inset, visibleBottom() - inset);
+        if (mGlowRect.width() <= 0f || mGlowRect.height() <= 0f) return;
         float finger = sideways ? mCarryY : mCarryX;
-        mGlow.draw(canvas, mGlowRect, PaneLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight()),
-            side, finger, fill, 1f, 1f, mDensity, accent);
-        float row = BorderHoldGlyph.ROW_PITCH_DP * mDensity * (BorderHoldGlyph.ROW_COUNT - 1) / 2f;
-        float middle = sideways ? (mInsetTop + getHeight() - mInsetBottom) / 2f : getWidth() / 2f;
-        float lo = (sideways ? mGlowRect.top : mGlowRect.left) + row;
-        float hi = (sideways ? mGlowRect.bottom : mGlowRect.right) - row;
+        mGlow.draw(canvas, mGlowRect, PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(mGlowRect.width()),
+            Math.round(mGlowRect.height())), side, finger, fill, alpha, widen, mDensity, accent);
+        if (!row) return;
+        float half = BorderHoldGlyph.ROW_PITCH_DP * mDensity * (BorderHoldGlyph.ROW_COUNT - 1) / 2f;
+        float middle = sideways ? mGlowRect.centerY() : mGlowRect.centerX();
+        float lo = (sideways ? mGlowRect.top : mGlowRect.left) + half;
+        float hi = (sideways ? mGlowRect.bottom : mGlowRect.right) - half;
         float centre = BorderHoldGlyph.rowCentre(middle, finger, BorderHoldGlyph.ROW_AVOID_DP * mDensity,
             lo, Math.max(lo, hi));
         float at = edge == NavigationEdgePan.Edge.LEFT ? mGlowRect.left
@@ -3264,11 +3441,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mLanding.draw(canvas, BorderGrabber.accent(getContext()), mLook.cornerDp(), mDensity, RIM_DP * mDensity);
     }
 
-    /** The carried pane's pill at the finger, in this view, into {@code out}: the titlebar's pill. */
+    /** The carried pane's pill at the finger, in this view, into {@code out}: the titlebar's pill, never under a bar. */
     private void pillRect(@NonNull RectF out) {
         float w = TitleBar.PILL_WIDTH_DP * mDensity;
         float h = TitleBar.PILL_HEIGHT_DP * mDensity;
-        out.set(mCarryX - w / 2f, mCarryY - h / 2f, mCarryX + w / 2f, mCarryY + h / 2f);
+        float air = NAVIGATION_PILL_AIR_DP * mDensity;
+        float x = Math.max(w / 2f + air, Math.min(getWidth() - w / 2f - air, mCarryX));
+        float y = Math.max(visibleTop() + h / 2f + air, Math.min(visibleBottom() - h / 2f - air, mCarryY));
+        out.set(x - w / 2f, y - h / 2f, x + w / 2f, y + h / 2f);
     }
 
     /** {@link #pillRect(RectF)} as {left, top, right, bottom}, kept past the carry's end for the release. */
@@ -4622,6 +4802,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private int reachPx() {
             if (!inTopLine()) return mBareReachPx;
             return Math.max(mBareReachPx, mBareLine.top + Math.round(mTabBar.heightPx()));
+        }
+
+        /** How much of this pane's top the top row and its own title line cover, px. */
+        private int coveredAbovePx() {
+            return mBare ? reachPx() : 0;
+        }
+
+        /** How much of its bottom its own title line covers on the Dock, px. */
+        private int coveredBelowPx() {
+            return inLine() && mBareLine.atBottom ? Math.max(0, getHeight() - mBareLine.top) : 0;
         }
 
         /** Whether a bare terminal reaches up under the top row itself: no top bar of its own over it. */

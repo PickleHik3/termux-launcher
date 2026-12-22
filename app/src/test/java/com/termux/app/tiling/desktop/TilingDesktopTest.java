@@ -5232,6 +5232,73 @@ public class TilingDesktopTest {
         assertEquals("a top bar needs no shift", 0f, tile.titleBarShiftPx(), 0f);
     }
 
+    @Test public void liftingATopPaneByItsPillAndHoldingItThereStaysOnTheWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 0; i < 2; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.movePane(2, Place.workspace(2));
+        desktop.movePane(3, Place.workspace(2));
+        desktop.focusPane(2);
+        idle();
+        assertEquals(2f, view(desktop).position(), 0f);
+        TilingDesktopView.PaneFrame top = frame(desktop, 2);
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        int[] at = inRoot(top);
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
+        assertTrue("the pill stands in the top edge's band", y < 48f * activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x - 60f, y);
+        assertTrue("the lift began a carry", desktop.isNavigating());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("lifting it did not ask to leave", 2f, view(desktop).position(), 0f);
+
+        // The first move after the lift only takes the touch over from the pill.
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, android.os.SystemClock.uptimeMillis(), x - 60f, y - 1f);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, android.os.SystemClock.uptimeMillis(), x - 60f, -20f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("pushing on up does", 1f, view(desktop).position(), 0f);
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, android.os.SystemClock.uptimeMillis(), x - 60f, 0f);
+        idle();
+    }
+
+    @Test public void aCarryLetGoWhileTheViewSlidesLandsOnThePlaceItWasGoingTo() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        float bottom = view(desktop).getHeight() - 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), 500f, bottom);
+        float seen = 1f;
+        // Here animators end at once, and an idle runs every frame waiting; this one is watched frame by frame.
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            for (int i = 0; i < 100 && seen == 1f; i++) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+                seen = view(desktop).position();
+            }
+            assertTrue("the view slides there, not in one jump: " + seen, seen > 1f && seen < 2f);
+            touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), 500f, bottom);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        idle();
+        assertEquals("pane 1 went along", Place.workspace(2), desktop.stack().placeOf(1));
+    }
+
     @Test public void endWindowDwellDoesNotOverrideAnInwardRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -6511,6 +6578,12 @@ public class TilingDesktopTest {
             if (isOrHolds(view, under)) return true;
         }
         return false;
+    }
+
+    /** The system's animator scale: 0 in these tests, so animators end at once. */
+    private static void animatorScale(float scale) {
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, scale));
     }
 
     private static void idle() {
