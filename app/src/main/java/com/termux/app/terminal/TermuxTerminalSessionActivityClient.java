@@ -1345,6 +1345,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 // as loaded.
                 TerminalContrastLevel level =
                     com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences());
+                // The ground is this scheme's own background over the wallpaper: worn first, so it
+                // is not measured on the colours being replaced.
+                TerminalColors.COLOR_SCHEME.updateWith(colorKeysOnly(loaded));
                 int ground = mHost.terminalTextGround();
                 props = SchemeContrast.apply(loaded, ground, level);
                 mLastSchemeSignature = schemeSignature(level, ground);
@@ -1654,15 +1657,28 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void applyTextBackdropToPanes() {
         int backdrop = mHost.terminalTextSurface();
         double floor = terminalContrastFloor(mHost.preferences());
-        // The dark theme's panes wear pale ink whatever the backdrop voted: the floor never
-        // darkens it (round 6: near-black text over a bright wallpaper).
-        boolean heldPale = TerminalSurfacePolicy.holdsPaleInk(isNightTheme());
+        // Panes held to pale ink wear it whatever the backdrop voted: the floor never darkens it
+        // (round 6: near-black text over a bright wallpaper).
+        boolean heldPale = holdsPaleInk(isNightTheme(), mHost.preferences());
         for (com.termux.view.TerminalView view : mHost.paneViews()) {
             if (view == null) continue;
             view.setContrastBackdrop(backdrop);
             view.setContrastFloor(floor);
             view.setContrastHeldPale(heldPale);
         }
+    }
+
+    /** {@link TerminalSurfacePolicy#holdsPaleInk} for the colours the terminal wears now. */
+    public static boolean holdsPaleInk(boolean nightTheme,
+            @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
+        boolean fixedScheme = preferences != null && !preferences.isTerminalDynamicColorsEnabled();
+        return TerminalSurfacePolicy.holdsPaleInk(nightTheme, fixedScheme ? schemeBackground() : null);
+    }
+
+    /** The background of the colours the terminal wears now, opaque. */
+    public static int schemeBackground() {
+        return 0xFF000000 | TerminalColors.COLOR_SCHEME.mDefaultColors[
+            com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND];
     }
 
     /**

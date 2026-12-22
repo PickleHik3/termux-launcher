@@ -12,6 +12,17 @@ import org.junit.Test;
 
 public class TerminalSurfacePolicyTest {
 
+    /** Wallpaper colours off in the light theme: white text on the black scheme was drawn dark. */
+    @Test
+    public void aFixedSchemesBackgroundDecidesItsInkInEitherTheme() {
+        for (boolean night : new boolean[] {false, true}) {
+            assertTrue(TerminalSurfacePolicy.holdsPaleInk(night, 0xFF000000));
+            assertFalse(TerminalSurfacePolicy.holdsPaleInk(night, 0xFFFDF6E3));
+        }
+        assertTrue(TerminalSurfacePolicy.holdsPaleInk(true, null));
+        assertFalse(TerminalSurfacePolicy.holdsPaleInk(false, null));
+    }
+
     @Test
     public void opaqueModeAlwaysPaintsTheTerminalSurface() {
         assertTrue(TerminalSurfacePolicy.showsTerminalSurface(false, 100));

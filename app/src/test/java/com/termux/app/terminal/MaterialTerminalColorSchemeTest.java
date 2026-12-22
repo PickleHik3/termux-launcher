@@ -1151,8 +1151,8 @@ public class MaterialTerminalColorSchemeTest {
     @Test
     public void theFirstDarkWorkspaceUnderTrmxDrawsPaleTextOverABrightWallpaper() {
         int bright = 0xFFC8D27A;
-        assertTrue(TerminalSurfacePolicy.holdsPaleInk(true));
-        org.junit.Assert.assertFalse(TerminalSurfacePolicy.holdsPaleInk(false));
+        assertTrue(TerminalSurfacePolicy.holdsPaleInk(true, null));
+        org.junit.Assert.assertFalse(TerminalSurfacePolicy.holdsPaleInk(false, null));
         com.termux.app.chrome.ChromeInk.Polarity ink =
             TerminalSurfacePolicy.trmxWindowInk(true, null);
         Properties palette = MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.DEFAULT,
@@ -1160,7 +1160,7 @@ public class MaterialTerminalColorSchemeTest {
         int foreground = Color.parseColor(palette.getProperty("foreground"));
         com.termux.view.ContrastFloor.Memo floor = new com.termux.view.ContrastFloor.Memo();
         floor.setBackdrop(bright);
-        floor.setHeldPale(TerminalSurfacePolicy.holdsPaleInk(true));
+        floor.setHeldPale(TerminalSurfacePolicy.holdsPaleInk(true, null));
         int drawn = floor.text(foreground);
         assertTrue("drawn pale: " + Integer.toHexString(drawn),
             com.termux.view.ContrastFloor.luminance(drawn) > 0.5d);
