@@ -27,6 +27,7 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.launcher.data.LauncherConfigRepository;
+import com.termux.app.launcher.items.LegacyItemBackend;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
@@ -41,6 +42,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -70,6 +72,8 @@ public class ControlBarFrequentAppsTest {
     @Before public void setUp() {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         pins = LauncherConfigRepository.getInstance(activity);
+        // The process's one backend holds the store of whichever test asked for it first.
+        ReflectionHelpers.setStaticField(LegacyItemBackend.class, "sDock", null);
         pins.savePinnedItems(Arrays.<PinnedItem>asList(new PinnedAppItem(ref("p")), new PinnedAppItem(ref("q"))));
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         bar.setFrequentHost(new FakeFrequentHost());
