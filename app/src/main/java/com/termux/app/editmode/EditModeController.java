@@ -2703,6 +2703,7 @@ public final class EditModeController {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
+        ChipFit.even(row, false);
         List<String> ids = com.termux.app.look.TrmxLooks.listed(mHost.looks().lookIds());
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
@@ -6881,6 +6882,7 @@ public final class EditModeController {
         if (segment) {
             // Its share of the row, the text shrinking to fit it rather than cutting.
             ChipFit.apply(chip, 9, 14);
+            ChipFit.even(row, false);
         }
         row.addView(chip, params);
         return chip;

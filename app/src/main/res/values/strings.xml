@@ -189,6 +189,8 @@
     <string name="settings_weather_title">Weather</string>
     <string name="settings_weather_fahrenheit_title">Fahrenheit</string>
     <string name="settings_weather_location_title">Location</string>
+    <string name="weather_place_automatic">Automatic</string>
+    <string name="weather_place_choose">Choose a city</string>
     <string name="settings_weather_location_summary_device">Uses your device location</string>
     <string name="settings_status_cutout_header">Camera cutout</string>
     <string name="settings_status_cutout_title">Keep clear of the camera</string>
@@ -825,7 +827,7 @@
     <string name="settings_source_code_title">Source code</string>
     <string name="settings_source_code_summary">GitHub</string>
     <string name="settings_restart_launcher_title">Restart launcher</string>
-    <string name="settings_restart_launcher_summary">Reload the launcher\'s screens. Terminal sessions keep running</string>
+    <string name="settings_restart_launcher_summary">Reload the launcher\'s screens. Terminal sessions keep running.</string>
     <string name="settings_restart_launcher_confirm">Reload the launcher? It comes back in a moment, and your terminal sessions keep running.</string>
     <string name="settings_restart_launcher_action">Restart</string>
     <string name="settings_whats_new_title">What\'s new</string>

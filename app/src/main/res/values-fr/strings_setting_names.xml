@@ -46,6 +46,11 @@
     <string name="setting_use_as_name">Utiliser Trmx comme</string>
     <string name="setting_use_as_line">Si Trmx est votre écran d’accueil avec des pages d’accueil, votre écran d’accueil ouvert sur un terminal, ou un terminal ouvert sur ses fenêtres.</string>
     <string name="setting_reduce_idle_line">Le lanceur en fait moins en arrière-plan quand vous ne l’utilisez pas.</string>
+    <string name="setting_show_in_recents_line">Garde le lanceur dans l’écran des applis récentes quand une autre appli est votre écran d’accueil.</string>
+    <string name="setting_vibration_line">Permet au lanceur et à son clavier de vibrer. Désactivé, aucun ne vibre.</string>
+    <string name="setting_launcher_vibration_line">Donne un léger retour quand vous glissez sur le Dock et l’index d’applis.</string>
+    <string name="setting_sound_line">Lit le son du terminal et des applis Linux.</string>
+    <string name="setting_media_controls_line">Affiche ce qui est lu dans le terminal ou une appli Linux et permet de le contrôler depuis les notifications.</string>
     <string name="setting_low_memory_name">Mémoire réduite</string>
     <string name="setting_low_memory_line">Désactive les effets les plus coûteux et adopte un verre givré simple pour que le lanceur consomme moins.</string>
     <string name="setting_glass_refraction_line">Les surfaces en verre courbent la lumière et brillent comme du vrai verre.</string>

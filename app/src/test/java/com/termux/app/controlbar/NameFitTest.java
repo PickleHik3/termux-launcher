@@ -28,15 +28,24 @@ public class NameFitTest {
         NameFit fit = new NameFit();
         fit.begin(new RectF(2 * CELL, 0f, 3 * CELL, HEIGHT));
         fit.keepIn(group, HEIGHT / 2f, BASELINE, 0f);
-        fit.place(2.5f * CELL, 96f, 0.7f);
+        fit.place(2.5f * CELL, 96f, fit.scaleOf(96f, 0.7f));
         float right = fit.centre + 96f * fit.scale / 2f;
         assertTrue("its last letter is inside the curve", inside(group, HEIGHT / 2f, right, BASELINE));
         assertTrue("and it is still in its own cell", fit.centre - 96f * fit.scale / 2f >= 2 * CELL - 0.01f);
         assertTrue("barely smaller", fit.scale > 0.9f);
         // A short name there has the room already.
-        fit.place(2.5f * CELL, 60f, 0.7f);
+        fit.place(2.5f * CELL, 60f, fit.scaleOf(60f, 0.7f));
         assertEquals(2.5f * CELL, fit.centre, 0f);
         assertEquals(1f, fit.scale, 0f);
+    }
+
+    @Test public void aShortNameTakesTheSizeOfTheLongOneBesideItAndStaysInItsMiddle() {
+        NameFit fit = new NameFit();
+        fit.begin(new RectF(0f, 0f, CELL, HEIGHT));
+        float shared = fit.scaleOf(1.25f * CELL, 0.7f);
+        fit.place(CELL / 2f, 60f, shared);
+        assertEquals(0.8f, fit.scale, 0.001f);
+        assertEquals(CELL / 2f, fit.centre, 0f);
     }
 
     @Test public void aNameIsCutOnlyWhereItsOwnPlaceIsTooNarrow() {

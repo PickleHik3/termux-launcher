@@ -161,6 +161,8 @@
     <string name="settings_weather_title">Погода</string>
     <string name="settings_weather_fahrenheit_title">Фаренгейт</string>
     <string name="settings_weather_location_title">Место</string>
+    <string name="weather_place_automatic">Автоматически</string>
+    <string name="weather_place_choose">Выбрать город</string>
     <string name="settings_weather_location_summary_device">Используется местоположение устройства</string>
     <string name="settings_status_cutout_header">Вырез камеры</string>
     <string name="settings_status_cutout_title">Не заходить под камеру</string>
@@ -702,7 +704,7 @@
     <string name="settings_source_code_title">Исходный код</string>
     <string name="settings_source_code_summary">GitHub</string>
     <string name="settings_restart_launcher_title">Перезапустить лаунчер</string>
-    <string name="settings_restart_launcher_summary">Перезагружает экраны лаунчера. Сеансы терминала продолжают работать</string>
+    <string name="settings_restart_launcher_summary">Перезагружает экраны лаунчера. Сеансы терминала продолжают работать.</string>
     <string name="settings_restart_launcher_confirm">Перезагрузить лаунчер? Он вернётся через мгновение, а сеансы терминала продолжат работать.</string>
     <string name="settings_restart_launcher_action">Перезапустить</string>
     <string name="settings_whats_new_title">Что нового</string>

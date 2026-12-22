@@ -155,8 +155,6 @@ public final class TrmxSettingsTree {
     public static final String ACTION_ARRANGE_DOCK = "ARRANGE_DOCK";
     /** Android's own choice of the phone's home app. */
     public static final String ACTION_HOME_APP = "HOME_APP";
-    /** The first-launch pages again, over the launcher, with the choices as they stand. */
-    public static final String ACTION_RERUN_SETUP = "RERUN_SETUP";
 
     /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
     public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
@@ -350,6 +348,9 @@ public final class TrmxSettingsTree {
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
         link(PAGES + "X11DisplayTroubleshootingPreferencesFragment",
             R.string.settings_x11_sub_troubleshooting_summary);
+        heading(R.string.settings_x11_group_sound);
+        row(SettingDeclarations.SOUND.id);
+        row(SettingDeclarations.MEDIA_CONTROLS.id);
         heading(R.string.trmx_settings_heading_search);
         row(SettingDeclarations.SEARCH_PREFIX_ENABLED.id);
         row(SearchPrefixSettingAdapter.ID);
@@ -401,7 +402,10 @@ public final class TrmxSettingsTree {
         row(UseAsAdapter.ID, R.array.trmx_settings_use_as_labels);
         action(ACTION_HOME_APP, R.string.first_launch_perm_home_app,
             R.string.settings_set_default_launcher_summary);
-        action(ACTION_RERUN_SETUP, R.string.setup_rerun_title, R.string.setup_rerun_summary);
+        row(SettingDeclarations.SHOW_IN_RECENTS.id);
+        heading(R.string.settings_behavior_vibration_header);
+        row(SettingDeclarations.VIBRATION.id);
+        row(SettingDeclarations.LAUNCHER_VIBRATION.id);
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
         row(LowMemoryPresetAdapter.ID);
@@ -429,6 +433,8 @@ public final class TrmxSettingsTree {
     public static final String TIPS_KEY = "terl_tips";
     /** The row that opens what setup still has going (#529). */
     public static final String SETUP_PROGRESS_KEY = "setup_progress";
+    /** The row that starts the first launch's setup over. */
+    public static final String SETUP_AGAIN_KEY = "setup_again";
 
     /** The groups, in root order. */
     @NonNull

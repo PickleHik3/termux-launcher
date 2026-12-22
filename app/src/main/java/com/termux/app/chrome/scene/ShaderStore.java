@@ -344,6 +344,9 @@ public final class ShaderStore {
     @WorkerThread
     public static void delete(@NonNull Context context, @NonNull String id) {
         File dir = shaderDir(context, id);
+        // The source first: without it the folder is no shader, whatever else is left of it.
+        //noinspection ResultOfMethodCallIgnored
+        sourceFile(context, id).delete();
         File[] files = dir.listFiles();
         if (files != null) {
             for (File f : files) {

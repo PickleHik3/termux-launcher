@@ -186,6 +186,30 @@ public class WallpaperLiveHostTest {
         }
     }
 
+    /** In the card a shader's tile is a Photo tile's size, so the page must grow to hold what is under it. */
+    @Test
+    public void theShaderSideAsksForItsWholeHeight_soBackToPhotoIsNotClipped() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("127.gif"));
+        WallpaperLiveHost host = open(true);
+        host.forCard();
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_third);
+        host.list().showForTest(java.util.Arrays.asList("Rain window", "Slow Burn"), WallpaperMotion.video("127.gif"));
+        int width = 1100;
+        int asked = host.contentHeightPx(width);
+        assertTrue("Shader asks for a height of its own, not the fixed one", asked > 0);
+        View root = host.root();
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(asked, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, width, asked);
+        View back = root.findViewById(R.id.shader_list_back_to_photo);
+        assertEquals(View.VISIBLE, back.getVisibility());
+        int bottom = back.getHeight();
+        for (View v = back; v != root; v = (View) v.getParent()) bottom += v.getTop();
+        assertTrue("bottom " + bottom + " within " + asked, bottom <= asked);
+        host.release();
+    }
+
     @Test
     public void theVideoSideReportsAChangeWhenItsContentGrows() {
         WallpaperLiveHost host = open(true);
@@ -589,6 +613,40 @@ public class WallpaperLiveHostTest {
         assertTrue(a.isFile());
         assertEquals(WallpaperMotion.video("a.mp4"), stored());
         assertEquals(null, mStore.getString(com.termux.app.chrome.scene.VideoImport.KEY_VIDEO_FOLDER, null));
+    }
+
+    /** The copies a visit makes go when another wallpaper is chosen, but not one the user has edited. */
+    @Test
+    public void aCopyEditedThisVisitStaysWhenAnotherWallpaperIsChosen() throws Exception {
+        java.util.List<String> slugs = new java.util.ArrayList<>();
+        for (com.termux.app.chrome.scene.ShaderExamples.Example e
+            : com.termux.app.chrome.scene.ShaderExamples.load(mActivity)) if (!e.overPhoto()) slugs.add(e.slug);
+        WallpaperLiveHost host = open(true);
+        String edited = pickedCopy(host, slugs.get(0));
+        String untouched = pickedCopy(host, slugs.get(1));
+        String source = ShaderStore.readText(ShaderStore.sourceFile(mActivity, edited));
+        ShaderStore.writeSource(mActivity, edited, source + "\n// mine");
+
+        host.previewMotion(WallpaperMotion.photo());
+        host.release();
+
+        for (int i = 0; i < 100 && ShaderStore.sourceFile(mActivity, untouched).isFile(); i++) Thread.sleep(50);
+        assertFalse("the untouched copy goes", ShaderStore.sourceFile(mActivity, untouched).isFile());
+        assertTrue("the edited one stays", ShaderStore.sourceFile(mActivity, edited).isFile());
+    }
+
+    /** Taps the bundled shader {@code slug} and waits for the copy that plays it. */
+    @NonNull
+    private String pickedCopy(@NonNull WallpaperLiveHost host, @NonNull String slug) throws Exception {
+        WallpaperMotion before = stored();
+        host.pickExample(slug);
+        for (int i = 0; i < 100 && before.equals(stored()); i++) {
+            Thread.sleep(50);
+            ShadowLooper.idleMainLooper();
+        }
+        assertEquals(slug + " plays", WallpaperMotion.Kind.SHADER, stored().kind);
+        assertFalse(before.equals(stored()));
+        return stored().id;
     }
 
     @Test

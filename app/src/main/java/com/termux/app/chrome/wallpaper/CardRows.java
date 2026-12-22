@@ -43,6 +43,19 @@ public interface CardRows {
     /** A label and its switch in the end column, added to {@code group}; returns the switch. */
     @NonNull CompoundButton switchRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes);
 
+    /** As above, for a label already in words. */
+    @NonNull CompoundButton switchRow(@NonNull Context context, @NonNull LinearLayout group, @NonNull CharSequence words);
+
+    /**
+     * A door that shows what it opens: its label, the value muted at the end, then ›. The label
+     * keeps its width and a long value is cut. Returns the value ({@link #showValue}).
+     */
+    @NonNull TextView valueDoor(@NonNull Context context, @NonNull LinearLayout group, @NonNull CharSequence words,
+                                @NonNull View.OnClickListener open);
+
+    /** What a {@link #valueDoor} shows, and says after its label. */
+    void showValue(@NonNull TextView value, @NonNull CharSequence words);
+
     /** A door (label, then ›) added to {@code group}; returns the row, which takes the tap. */
     @NonNull View door(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes);
 
@@ -54,12 +67,19 @@ public interface CardRows {
     @NonNull View choiceRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes,
                    @NonNull View controls);
 
+    /** As above, for a label already in words. */
+    @NonNull View choiceRow(@NonNull Context context, @NonNull LinearLayout group, @NonNull CharSequence words,
+                   @NonNull View controls);
+
     /** A ringed chip added to {@code controls}. */
     @NonNull TextView chip(@NonNull Context context, @NonNull LinearLayout controls, @NonNull CharSequence words,
                            @NonNull View.OnClickListener click);
 
     /** Shows {@code chip} chosen or not. */
     void showChip(@NonNull TextView chip, boolean chosen);
+
+    /** Gives {@code chip} other words, also in the menu its row folds into. */
+    void nameChip(@NonNull TextView chip, @NonNull CharSequence words);
 
     /** A slider row (label and {@code value} over the slider) added to {@code group}. */
     @NonNull SeekBar sliderRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes,

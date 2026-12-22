@@ -23,7 +23,7 @@ public final class HomeSettings {
     private HomeSettings() {}
 
     /**
-     * Settings › General › Page transition: a {@link HomePageTransition} value, for Home's pages
+     * Page transition, which no page offers now: a {@link HomePageTransition} value, for Home's pages
      * and the wall's. The key is the one it had when the row was Home's.
      */
     public static final String KEY_PAGE_TRANSITION = "app_launcher_home_page_transition";

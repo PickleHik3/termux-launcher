@@ -160,6 +160,8 @@
     <string name="settings_weather_title">Tiempo</string>
     <string name="settings_weather_fahrenheit_title">Fahrenheit</string>
     <string name="settings_weather_location_title">Ubicación</string>
+    <string name="weather_place_automatic">Automática</string>
+    <string name="weather_place_choose">Elegir ciudad</string>
     <string name="settings_weather_location_summary_device">Usa la ubicación del dispositivo</string>
     <string name="settings_status_cutout_header">Recorte de la cámara</string>
     <string name="settings_status_cutout_title">Dejar libre la cámara</string>
@@ -695,7 +697,7 @@
     <string name="settings_source_code_title">Código fuente</string>
     <string name="settings_source_code_summary">GitHub</string>
     <string name="settings_restart_launcher_title">Reiniciar el launcher</string>
-    <string name="settings_restart_launcher_summary">Vuelve a cargar las pantallas del launcher. Las sesiones de terminal siguen en marcha</string>
+    <string name="settings_restart_launcher_summary">Vuelve a cargar las pantallas del launcher. Las sesiones de terminal siguen en marcha.</string>
     <string name="settings_restart_launcher_confirm">¿Volver a cargar el launcher? Regresa en un momento y tus sesiones de terminal siguen en marcha.</string>
     <string name="settings_restart_launcher_action">Reiniciar</string>
     <string name="settings_whats_new_title">Novedades</string>

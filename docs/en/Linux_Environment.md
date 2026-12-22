@@ -46,7 +46,7 @@ own (below).
 <!-- asked: how do i get sound from linux terminal apps | no sound from linux terminal apps | linux app sound -->
 
 A terminal window, a background task (Termux:Boot, an app's command) and a Linux app from the app
-drawer also get these while **Sound** is on (**Settings › General › Audio**), `pulseaudio` is
+drawer also get these while **Sound** is on (**Settings › Workspace › Audio**), `pulseaudio` is
 installed and you have no PulseAudio setup of your own. A shell over ssh finds the same server
 through the prefix's PulseAudio client file.
 

@@ -358,6 +358,7 @@ public final class BuiltinWidgetConfigSheet {
         TextInputLayout box = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setHint(field.label);
+        if (field.summary != null) box.setHelperText(field.summary);
         TextInputEditText input = new TextInputEditText(box.getContext());
         input.setTag(field.key);
         String value = current.getString(field.key);
@@ -608,7 +609,7 @@ public final class BuiltinWidgetConfigSheet {
                 com.google.android.material.R.attr.colorOnSurfaceVariant),
                 new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)));
             row.setOnClickListener(v -> editZone(context, context.getString(
-                names[mine.indexOf(draft)]), draft, refresh[0]));
+                names[mine.indexOf(draft)]), draft, refresh[0], null));
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             rowParams.topMargin = dp(context, 8);
@@ -648,8 +649,9 @@ public final class BuiltinWidgetConfigSheet {
     }
 
     /** One text field for a zone: Cancel leaves it, Clear empties it, OK keeps what was typed. */
-    private static void editZone(@NonNull Context context, @NonNull CharSequence label,
-                                 @NonNull TextInputEditText draft, @NonNull Runnable refresh) {
+    static void editZone(@NonNull Context context, @NonNull CharSequence label,
+                         @NonNull TextInputEditText draft, @NonNull Runnable refresh,
+                         @Nullable Runnable onDismiss) {
         TextInputLayout box = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setHint(context.getString(R.string.bw_clock_zone_hint));
@@ -684,6 +686,35 @@ public final class BuiltinWidgetConfigSheet {
                 draft.setText(String.valueOf(input.getText()).trim());
                 refresh.run();
             })
+            .setOnDismissListener(d -> { if (onDismiss != null) onDismiss.run(); })
+            .show();
+    }
+
+    /** One line of text in a dialog, {@code hint} under it: Cancel leaves {@code draft}, OK keeps what was typed. */
+    static void editText(@NonNull Context context, @NonNull CharSequence label, @Nullable CharSequence hint,
+                         @NonNull TextInputEditText draft, @NonNull Runnable kept, @NonNull Runnable onDismiss) {
+        TextInputLayout box = new TextInputLayout(context, null,
+            com.google.android.material.R.attr.textInputOutlinedStyle);
+        box.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+        TextInputEditText input = new TextInputEditText(box.getContext());
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setSingleLine(true);
+        input.setText(draft.getText());
+        input.setContentDescription(label);
+        if (hint != null) box.setHelperText(hint);
+        box.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayoutPad holder = new FrameLayoutPad(context);
+        holder.addView(box);
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(label)
+            .setView(holder)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (d, which) -> {
+                draft.setText(String.valueOf(input.getText()).trim());
+                kept.run();
+            })
+            .setOnDismissListener(d -> onDismiss.run())
             .show();
     }
 

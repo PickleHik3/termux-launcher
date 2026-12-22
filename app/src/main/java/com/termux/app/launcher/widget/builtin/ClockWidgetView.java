@@ -82,7 +82,7 @@ public class ClockWidgetView extends BuiltinWidgetView {
             faces.add(new ConfigField.Option(face.key, context.getString(face.label)));
         }
         fields.add(ConfigField.choice(ClockWidgetSettings.KEY_FACE,
-            context.getString(R.string.bw_clock_face), face().key, faces,
+            context.getString(R.string.bw_clock_face), ClockWidgetSettings.FALLBACK_FACE.key, faces,
             (tileContext, value) -> previewTile(tileContext, value)));
         List<ConfigField.Option> weights = new ArrayList<>();
         weights.add(new ConfigField.Option(ClockWidgetSettings.WEIGHT_THIN,
@@ -105,7 +105,7 @@ public class ClockWidgetView extends BuiltinWidgetView {
             .withIcon(R.drawable.ic_clock_sheet_alarm)
             .withSummary(context.getString(R.string.bw_clock_show_alarm_summary)));
         fields.add(ConfigField.toggle(ClockWidgetSettings.KEY_24_HOUR,
-            context.getString(R.string.bw_clock_24_hour), is24())
+            context.getString(R.string.bw_clock_24_hour), DateFormat.is24HourFormat(context))
             .withIcon(R.drawable.ic_clock_sheet_hours_24)
             .withSummary(context.getString(R.string.bw_clock_24_hour_summary)));
         fields.add(ConfigField.zones(ClockWidgetSettings.KEY_ZONE1,

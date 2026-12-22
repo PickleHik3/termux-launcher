@@ -178,7 +178,7 @@ _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 
 **Use as**:
 Home screen (the default), Terminal Home screen or Terminal only, asked on the welcome sheet's first page and kept in
-Settings › General › Launcher beside **Start in** (`use_as`, policy in `UseAs`). Terminal Home screen
+Settings › System (`use_as`, policy in `UseAs`). Terminal Home screen
 is Home screen opening on Workspace 1 (choosing it sets Start in to Workspace; Home screen sets it
 back) with its own Workspace Dock: pinned apps, the A-Z strip, then Search, Keyboard and Trackpad
 in one centred group. Terminal only takes

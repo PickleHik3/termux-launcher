@@ -259,6 +259,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         Context context = view.getContext();
         // A single section needs no chip row.
         bar.setVisibility(mSections.size() > 1 ? View.VISIBLE : View.GONE);
+        com.termux.app.editmode.ChipFit.even(bar, false);
         for (AddSheetPolicy.Section section : mSections) {
             MaterialButton chip = new MaterialButton(context, null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);

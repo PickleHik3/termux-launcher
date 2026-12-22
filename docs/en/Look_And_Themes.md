@@ -44,7 +44,7 @@ Wallpaper card, or `launcherctl wallpaper set`); with any other wallpaper the gl
 motion follows **Animation speed**, and reduced motion, battery saver and **Reduce idle activity**
 keep it still.
 
-Under **Settings → System → Battery & performance**:
+Under **Settings → System**, in **Glass** and **Battery & performance**:
 
 - **Glass refraction** off makes the glass flat frosted glass, with no bending and no light from
   the wallpaper, and swipes get smoother on a weaker phone.

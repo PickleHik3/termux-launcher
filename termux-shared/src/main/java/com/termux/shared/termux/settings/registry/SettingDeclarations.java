@@ -146,6 +146,50 @@ public final class SettingDeclarations {
         "Lets the launcher do less in the background while you are not using it.")
         .saidAs("my battery drains too fast", "my phone feels slow", "save battery");
 
+    /** Every vibration the launcher and its keyboard make. */
+    @NonNull
+    public static final SettingDeclaration VIBRATION = SettingDeclaration.bool(
+        "system.vibration", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_APP_HAPTICS_ENABLED,
+        true, SettingRefresh.LISTENER).described("Allow vibration",
+        "Lets the launcher and its keyboard vibrate. Off silences both.")
+        .saidAs("stop all vibration", "my phone buzzes when I touch it");
+
+    /** The Dock's and the A-Z row's ticks, under {@link #VIBRATION}. */
+    @NonNull
+    public static final SettingDeclaration LAUNCHER_VIBRATION = SettingDeclaration.bool(
+        "system.launcher_vibration", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS, TERMUX_APP.DEFAULT_APP_LAUNCHER_ROW_HAPTICS,
+        SettingRefresh.RESTYLE).described("Launcher vibration",
+        "Gives a light tick as you slide over the Dock and the app index.")
+        .saidAs("the dock vibrates when I swipe", "stop the buzz when I scroll through letters");
+
+    /** The launcher's card in Recents while another app is the phone's home. */
+    @NonNull
+    public static final SettingDeclaration SHOW_IN_RECENTS = SettingDeclaration.bool(
+        "system.show_in_recents", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT,
+        TERMUX_APP.DEFAULT_VALUE_KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT, SettingRefresh.LISTENER).described(
+        "Show in Recents when not the default launcher",
+        "Keeps the launcher in the Recents screen while another app is your home screen.")
+        .saidAs("I cannot find the launcher in my recent apps", "hide the launcher from recents");
+
+    /** The launcher's own sound server, for terminals and Linux apps. */
+    @NonNull
+    public static final SettingDeclaration SOUND = SettingDeclaration.bool(
+        "sound.enabled", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_LAUNCHER_SOUND,
+        TERMUX_APP.DEFAULT_LAUNCHER_SOUND, SettingRefresh.LISTENER).described("Sound",
+        "Plays sound from the terminal and Linux apps.")
+        .saidAs("linux apps have no sound", "I hear nothing from the terminal", "mute linux apps");
+
+    /** What a terminal or Linux app plays, as a media notification; needs {@link #SOUND}. */
+    @NonNull
+    public static final SettingDeclaration MEDIA_CONTROLS = SettingDeclaration.bool(
+        "sound.media_controls", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_LAUNCHER_MEDIA_CONTROLS, TERMUX_APP.DEFAULT_LAUNCHER_MEDIA_CONTROLS,
+        SettingRefresh.LISTENER).described("Media controls",
+        "Shows what is playing in the terminal or a Linux app and lets you control it from notifications.")
+        .saidAs("pause linux music from the notification", "show what my linux player is playing");
+
     /** Glass that bends what is behind it. */
     @NonNull
     public static final SettingDeclaration GLASS_REFRACTION = SettingDeclaration.bool(
@@ -1002,7 +1046,8 @@ public final class SettingDeclarations {
             DOCK_NAVIGATION_LOOK,
             LINUX_OPACITY,
             KEYS_LEADER,
-            KEYBOARD_LAYOUT));
+            KEYBOARD_LAYOUT,
+            VIBRATION, LAUNCHER_VIBRATION, SHOW_IN_RECENTS, SOUND, MEDIA_CONTROLS));
 
     /**
      * The app-preferences keys the {@code group} reset removes: its declarations' keys, and the

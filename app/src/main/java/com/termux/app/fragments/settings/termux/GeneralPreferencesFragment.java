@@ -48,9 +48,7 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
         // Run setup again opens the wizard on the launcher, as the tour replay does.
         Preference rerun = findPreference("app_launcher_setup_rerun");
         if (rerun != null) rerun.setOnPreferenceClickListener(row -> {
-            startActivity(new android.content.Intent(context, com.termux.app.TermuxActivity.class)
-                .putExtra(com.termux.app.TermuxActivity.EXTRA_RERUN_SETUP, true));
-            if (getActivity() != null) getActivity().finish();
+            runSetupAgain(this);
             return true;
         });
         // Setup: the cards left over after the wizard; the count says how many are open.
@@ -77,7 +75,7 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
         });
         Preference restart = findPreference("app_launcher_restart");
         if (restart != null) restart.setOnPreferenceClickListener(row -> {
-            confirmRestart(context);
+            confirmRestart(context, getActivity());
             return true;
         });
     }
@@ -87,7 +85,7 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
      * that resume is now. The process, and the shells in it, are not touched
      * ({@link LauncherRestartPolicy}).
      */
-    private void confirmRestart(@NonNull Context context) {
+    static void confirmRestart(@NonNull Context context, @Nullable android.app.Activity settings) {
         new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.settings_restart_launcher_title)
             .setMessage(R.string.settings_restart_launcher_confirm)
@@ -96,7 +94,7 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
                 if (!LauncherRestartPolicy.accept(now, sLastRestartAtMs)) return;
                 sLastRestartAtMs = now;
                 TermuxActivity.requestTermuxActivityStylingOnNextResume(context.getApplicationContext(), true);
-                if (getActivity() != null) getActivity().finish();
+                if (settings != null) settings.finish();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -205,5 +203,13 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
             if (LauncherSoundRows.isSoundKey(key)) return LauncherSoundRows.getBoolean(context, key, defValue);
             return style.getBoolean(key, defValue);
         }
+    }
+
+    /** Opens the first launch's questions over the launcher as it is, and closes Settings. */
+    public static void runSetupAgain(@NonNull androidx.fragment.app.Fragment page) {
+        android.app.Activity settings = page.getActivity();
+        if (settings == null) return;
+        settings.startActivity(SettingsEditorDoors.rerunSetupIntent(settings));
+        settings.finish();
     }
 }

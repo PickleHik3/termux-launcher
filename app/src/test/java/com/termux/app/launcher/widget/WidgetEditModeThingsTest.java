@@ -479,6 +479,45 @@ public class WidgetEditModeThingsTest {
         assertEquals("no step", 0, journal.size());
     }
 
+    @Test public void undoTakesBackWhatTheCardChangedAndLeavesTheWidgetsOwnState() {
+        Fixture fixture = new Fixture();
+        Bundle options = new Bundle();
+        options.putString("seconds", com.termux.app.launcher.widget.builtin.BuiltinWidgetView.ConfigField.OFF);
+        options.putString("kept_by_the_widget", "before");
+        int clock = fixture.addBuiltinWith(options, new WidgetCellRect(0, 0, 2, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        View card = fixture.cardOf(clock);
+        android.widget.CompoundButton seconds = null;
+        for (android.widget.CompoundButton toggle : switches(rows(card))) {
+            if (fixture.activity.getString(com.termux.R.string.bw_clock_seconds)
+                .contentEquals(toggle.getContentDescription())) seconds = toggle;
+        }
+        assertNotNull("the clock's own settings are on its card", seconds);
+
+        seconds.setChecked(true);
+        assertEquals("on", fixture.repository.get(clock).sizeOptions().getString("seconds"));
+        Bundle later = new Bundle(fixture.repository.get(clock).sizeOptions());
+        later.putString("kept_by_the_widget", "after");
+        assertTrue(fixture.widgets.updateBuiltinConfig(clock, later));
+
+        assertTrue(fixture.journal.undo());
+        Bundle back = fixture.repository.get(clock).sizeOptions();
+        assertEquals("off", back.getString("seconds"));
+        assertEquals("after", back.getString("kept_by_the_widget"));
+    }
+
+    @NonNull
+    private static java.util.List<android.widget.CompoundButton> switches(@NonNull ViewGroup group) {
+        java.util.List<android.widget.CompoundButton> found = new java.util.ArrayList<>();
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof android.widget.CompoundButton) found.add((android.widget.CompoundButton) child);
+            else if (child instanceof ViewGroup) found.addAll(switches((ViewGroup) child));
+        }
+        return found;
+    }
+
     @Test public void reselectingWidgetRebindsVisibleCard() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
@@ -599,8 +638,13 @@ public class WidgetEditModeThingsTest {
 
     @NonNull
     private static ViewGroup glassRow(@NonNull View column) {
-        // Head, Card or Bare, Opacity, size.
-        return (ViewGroup) ((ViewGroup) column).getChildAt(2);
+        // The rows under the head: Background, Glass, Opacity, then the widget's own.
+        return (ViewGroup) rows(column).getChildAt(2);
+    }
+
+    @NonNull
+    private static ViewGroup rows(@NonNull View column) {
+        return (ViewGroup) ((ViewGroup) column).getChildAt(1);
     }
 
     /** A slider row's slider and the box that takes its marker's tap: the row is head over that line. */
@@ -616,8 +660,8 @@ public class WidgetEditModeThingsTest {
 
     @NonNull
     private static View bin(@NonNull View head) {
-        // The card is the head (name, replace, gear, bin) over its option rows.
-        return ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(3);
+        // The card is the head (name, bin) over its option rows.
+        return ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(1);
     }
 
     /** Another domain of the journal (the looks), carried over a rebuild under the same tokens. */
@@ -702,6 +746,9 @@ public class WidgetEditModeThingsTest {
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
                 @Override public void onWidgetEditSessionChanged(boolean editing) { sessionShown = editing; }
+                @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows cardRows() {
+                    return com.termux.app.editmode.EditRows.KIT;
+                }
                 @Override public boolean openEditModeOn(@Nullable String thingId) {
                     editModeOpens++;
                     open();

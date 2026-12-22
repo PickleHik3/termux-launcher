@@ -101,6 +101,16 @@ final class TrmxSettingWords {
             R.string.setting_dock_names_line);
         put(UseAsAdapter.ID, R.string.setting_use_as_name,
             R.string.setting_use_as_line);
+        put(SettingDeclarations.SHOW_IN_RECENTS.id, R.string.settings_show_recents_title,
+            R.string.setting_show_in_recents_line);
+        put(SettingDeclarations.VIBRATION.id, R.string.settings_behavior_vibration_title,
+            R.string.setting_vibration_line);
+        put(SettingDeclarations.LAUNCHER_VIBRATION.id, R.string.settings_behavior_launcher_vibration_title,
+            R.string.setting_launcher_vibration_line);
+        put(SettingDeclarations.SOUND.id, R.string.settings_launcher_sound_title,
+            R.string.setting_sound_line);
+        put(SettingDeclarations.MEDIA_CONTROLS.id, R.string.settings_launcher_media_controls_title,
+            R.string.setting_media_controls_line);
         put(SettingDeclarations.REDUCE_IDLE.id, R.string.settings_behavior_idle_title,
             R.string.setting_reduce_idle_line);
         put(LowMemoryPresetAdapter.ID, R.string.setting_low_memory_name,

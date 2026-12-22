@@ -27,7 +27,7 @@
     <string name="editor_row_refraction_off_switch">Die Lichtbrechung im Glas ist aus.</string>
     <string name="editor_row_refraction_off_lazy">Aus, solange „Aktivität im Leerlauf verringern“ an ist.</string>
     <string name="editor_row_refraction_off_wallpaper">Braucht ein im Launcher festgelegtes Hintergrundbild.</string>
-    <string name="editor_link_glass_refraction_summary">Einstellungen › Akku &amp; Leistung</string>
+    <string name="editor_link_glass_refraction_summary">Einstellungen › System</string>
     <string name="editor_st_hours">Uhrformat</string>
     <string name="editor_st_hours_12">12 h</string>
     <string name="editor_st_unit">Temperatur</string>

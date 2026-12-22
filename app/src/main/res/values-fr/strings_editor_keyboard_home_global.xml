@@ -27,7 +27,7 @@
     <string name="editor_row_refraction_off_switch">La réfraction du verre est désactivée.</string>
     <string name="editor_row_refraction_off_lazy">Désactivé tant que Réduire l’activité au repos est activé.</string>
     <string name="editor_row_refraction_off_wallpaper">Demande un fond d’écran défini dans le lanceur.</string>
-    <string name="editor_link_glass_refraction_summary">Paramètres › Batterie et vitesse</string>
+    <string name="editor_link_glass_refraction_summary">Paramètres › Système</string>
     <string name="editor_st_hours">Format de l’horloge</string>
     <string name="editor_st_hours_12">12 h</string>
     <string name="editor_st_unit">Température</string>

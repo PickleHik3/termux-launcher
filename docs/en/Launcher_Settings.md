@@ -64,6 +64,8 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
   **Per app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
   and **Fixes**. See [The Linux display](X11_Display.md), [Desktops](Desktops.md) and
   [The environment Linux apps get](Linux_Environment.md).
+- **Audio**: **Sound** for the terminal and Linux apps, and **Media controls** in notifications. See
+  [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 - **Search**: **Search apps from the terminal**, **App search prefix**, **Open the only match** and **Glance in search**. See
   [Command palette and actions](Command_Palette_And_Actions.md).
 - **Camera cutout**: **Camera cutout** (**Automatic** or **Custom**) and **Room around the camera**.
@@ -92,13 +94,21 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
 - **Default home app** opens Android's own choice, to make Trmx your home screen or stop using it.
+- **Show in Recents when not the default launcher** keeps Trmx in the Recents screen while another
+  app is your home screen.
+- **Vibration**: **Allow vibration** covers the launcher and its keyboard; **Launcher vibration** is
+  the tick as you slide over the Dock and the app index.
 - **Battery & performance**: **Reduce idle activity** and **Low memory preset**; under **Glass**,
   **Glass refraction** and **Live blur**; under **Motion**, **Live windows while swiping** and
   **Animation speed**. Each glass and motion switch says what you get when it is on and what you
   give up when it is off. See [Look and themes](Look_And_Themes.md#glass).
 - **This app**: **Backup & restore**, **Permissions & services**, **Diagnostics**, **About & help**
   and **Changed settings**.
+- **Setup progress** shows what is still being set up, and **Run setup again** asks the first
+  launch's questions over.
 - **Tips** brings back the hint cards on Home.
+- **Restart launcher**, under **Diagnostics**, reloads the launcher's screens; terminal sessions keep
+  running.
 
 ### Backup & restore
 <!-- asked: how do i backup settings | import settings wont work | export settings -->

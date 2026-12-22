@@ -46,6 +46,11 @@
     <string name="setting_use_as_name">Usar Trmx como</string>
     <string name="setting_use_as_line">Si Trmx es tu pantalla de inicio con páginas de Inicio, tu pantalla de inicio que se abre en una terminal o una terminal que se abre en sus ventanas.</string>
     <string name="setting_reduce_idle_line">El launcher hace menos en segundo plano mientras no lo usas.</string>
+    <string name="setting_show_in_recents_line">Mantiene el launcher en la pantalla de recientes mientras otra app es tu pantalla de inicio.</string>
+    <string name="setting_vibration_line">Permite que el launcher y su teclado vibren. Desactivado, ninguno vibra.</string>
+    <string name="setting_launcher_vibration_line">Da un toque ligero al deslizar por el Dock y el índice de apps.</string>
+    <string name="setting_sound_line">Reproduce el sonido del terminal y de las apps de Linux.</string>
+    <string name="setting_media_controls_line">Muestra lo que suena en el terminal o en una app de Linux y permite controlarlo desde las notificaciones.</string>
     <string name="setting_low_memory_name">Modo de poca memoria</string>
     <string name="setting_low_memory_line">Desactiva los efectos más costosos y usa cristal esmerilado liso para que el launcher gaste menos.</string>
     <string name="setting_glass_refraction_line">Las superficies de cristal curvan la luz y brillan como el cristal de verdad.</string>

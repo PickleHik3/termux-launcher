@@ -215,6 +215,9 @@ final class DockThingCards {
                                   @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
         LinearLayout column = DockEditorLook.card(context, holder, DockEditorCards.blockName(context, item.block()));
         if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, run(context, column), editMode);
+        if (item.block() == DockBlock.WEATHER) {
+            editMode.addWeatherPlace(context, column, run(context, column));
+        }
         // On the top row the pins are one line on one page: no A-Z strip and no apps per page.
         if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
             LinearLayout apps = run(context, column);

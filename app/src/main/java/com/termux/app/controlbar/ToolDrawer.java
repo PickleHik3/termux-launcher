@@ -82,25 +82,44 @@ final class ToolDrawer {
     @NonNull private final RectF mNamePlate = new RectF();
 
     /**
-     * {@code icon} in {@code cell} with {@code name} under it, the two centred as one: in the cell, or
-     * as far in from it as the name needs to keep inside the round end of the plate it stands in and
-     * inside {@code cap}, the button's own ({@code capCorner} its corner), when it has one.
+     * The scale {@code name} goes in at where {@link #drawNamed} would draw it. The Dock's names
+     * are all drawn at the least of these, so none reads as smaller than its neighbours.
      */
-    void drawNamed(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell, float size, int color,
-                   @NonNull NameLine name, @NonNull List<RectF> plates, @Nullable RectF cap, float capCorner) {
+    float nameScale(@NonNull RectF cell, float size, @NonNull NameLine name, @NonNull List<RectF> plates,
+                    @Nullable RectF cap, float capCorner) {
+        fitName(cell, size, name, plates, cap, capCorner);
+        float least = NameFit.minScale(name.paint().getTextSize(), dp(NameFit.MIN_DP));
+        return mFit.scaleOf(name.within(mFit.widest(least)).getLineWidth(0), least);
+    }
+
+    /** Sets {@link #mFit} to the room {@code name} has under its icon; returns the line its letters stand on. */
+    private float fitName(@NonNull RectF cell, float size, @NonNull NameLine name, @NonNull List<RectF> plates,
+                          @Nullable RectF cap, float capCorner) {
         Paint.FontMetrics metrics = mNameMetrics;
         name.paint().getFontMetrics(metrics);
-        float gap = dp(NAME_GAP_DP);
         float height = metrics.descent - metrics.ascent;
         // The line the letters stand on, the glyph and the name centred as one.
-        float baseline = cell.centerY() + (size + gap - height) / 2f - metrics.ascent;
-        float least = NameFit.minScale(name.paint().getTextSize(), dp(NameFit.MIN_DP));
+        float baseline = cell.centerY() + (size + dp(NAME_GAP_DP) - height) / 2f - metrics.ascent;
         mFit.begin(cell);
         if (cap != null) mFit.keepIn(cap, capCorner, baseline, dp(NAME_AIR_DP));
         float plate = DockButtonDrawer.plateOf(cell, plates, dp(DockButtonLook.PLATE_DP), mNamePlate);
         if (plate >= 0f) mFit.keepIn(mNamePlate, plate, baseline, dp(NAME_AIR_DP));
-        Layout line = name.within(mFit.widest(least));
-        mFit.place(cell.centerX(), line.getLineWidth(0), least);
+        return baseline;
+    }
+
+    /**
+     * {@code icon} in {@code cell} with {@code name} under it at {@code scale} ({@link #nameScale}), the two centred as one: in the cell, or
+     * as far in from it as the name needs to keep inside the round end of the plate it stands in and
+     * inside {@code cap}, the button's own ({@code capCorner} its corner), when it has one.
+     */
+    void drawNamed(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell, float size, int color,
+                   @NonNull NameLine name, @NonNull List<RectF> plates, @Nullable RectF cap, float capCorner,
+                   float scale) {
+        float baseline = fitName(cell, size, name, plates, cap, capCorner);
+        float gap = dp(NAME_GAP_DP);
+        float height = mNameMetrics.descent - mNameMetrics.ascent;
+        Layout line = name.within(mFit.widest(NameFit.minScale(name.paint().getTextSize(), dp(NameFit.MIN_DP))));
+        mFit.place(cell.centerX(), line.getLineWidth(0), scale);
 
         int save = canvas.save();
         canvas.translate(mFit.centre - cell.centerX(), -(height + gap) / 2f);
@@ -141,6 +160,13 @@ final class ToolDrawer {
     void draw(@NonNull Canvas canvas, @NonNull Set<ControlBarTool> litTools, int pressed,
               @NonNull List<ControlBarView.PinnedApp> pinned, int first,
               @NonNull Set<String> dotPackages, boolean pinnedToo) {
+        float names = 1f;
+        for (int i = 0; i < mToolCells.size(); i++) {
+            if (!named(i)) continue;
+            float corner = litShape(i, mLit);
+            names = Math.min(names, nameScale(mToolCells.get(i), dp(TOOL_ICON_DP), mNames.get(mToolOrder.get(i)),
+                mPlates, mLit, corner));
+        }
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = litTools.contains(mToolOrder.get(i));
             if (lit) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.accent, 51));
@@ -163,7 +189,7 @@ final class ToolDrawer {
             Drawable icon = mToolIcons.get(mToolOrder.get(i));
             if (name != null) {
                 float corner = litShape(i, mLit);
-                drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name, mPlates, mLit, corner);
+                drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name, mPlates, mLit, corner, names);
                 continue;
             }
             drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);

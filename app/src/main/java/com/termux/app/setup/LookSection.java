@@ -118,6 +118,7 @@ final class LookSection implements SetupSection {
             if (row == null || row.getChildCount() == 3) {
                 row = new LinearLayout(context);
                 row.setBaselineAligned(false);
+                com.termux.app.editmode.ChipFit.even(row, false);
                 page.addView(row, SetupUi.matchWrap(SetupUi.dp(context, cells.isEmpty() ? 14 : 8)));
             }
             LinearLayout cell = new LinearLayout(context);

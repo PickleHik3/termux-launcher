@@ -14,11 +14,7 @@
     <string name="add_page_home">Home-Seite</string>
     <string name="add_page_workspace">Workspace</string>
     <string name="widget_undo_failed">Die Anordnung konnte nicht wiederhergestellt werden</string>
-    <string name="edit_widget_replace">Dieses Widget ersetzen</string>
+    <string name="edit_widget_background">Hintergrund</string>
     <string name="edit_widget_card">Karte</string>
     <string name="edit_widget_bare">Ohne Karte</string>
-    <string name="edit_widget_narrower">Schmaler</string>
-    <string name="edit_widget_wider">Breiter</string>
-    <string name="edit_widget_shorter">Niedriger</string>
-    <string name="edit_widget_taller">Höher</string>
 </resources>

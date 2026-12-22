@@ -27,7 +27,7 @@
     <string name="editor_row_refraction_off_switch">A refração do vidro está desligada.</string>
     <string name="editor_row_refraction_off_lazy">Desligado enquanto Reduzir atividade ociosa está ligado.</string>
     <string name="editor_row_refraction_off_wallpaper">Precisa de um papel de parede definido no launcher.</string>
-    <string name="editor_link_glass_refraction_summary">Configurações › Bateria e desempenho</string>
+    <string name="editor_link_glass_refraction_summary">Configurações › Sistema</string>
     <string name="editor_st_hours">Formato do relógio</string>
     <string name="editor_st_hours_12">12 h</string>
     <string name="editor_st_unit">Temperatura</string>

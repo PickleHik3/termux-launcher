@@ -121,6 +121,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return null;
         }
 
+        /** Adds the weather's place to {@code group}, a run of rows, and its credit under it in {@code column}. */
+        default void addWeatherPlace(@NonNull android.content.Context context,
+                                     @NonNull android.widget.LinearLayout column,
+                                     @NonNull android.widget.LinearLayout group) {
+        }
+
         /** The Dock card's Edit Dock row: the page that lays the Dock out. */
         default void openEditDock() {
         }

@@ -83,6 +83,11 @@ dock.navigation_look	Navigation button look. Whether the navigation button in th
 linux.opacity	Opacity. How see-through Linux windows are, in percent. An app's own page can set its own. People say: make Linux windows see-through
 keys.leader	Leader. What starts every shortcut: the Trmx key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. People say: my shortcuts clash with an app; Ctrl+Alt shortcuts get in the way; change the shortcut key; use a different key for shortcuts
 keyboard.layout	Keyboard layout. The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. People say: I use a different keyboard layout; switch to dvorak; use azerty; the keys are in the wrong place
+system.vibration	Allow vibration. Lets the launcher and its keyboard vibrate. Off silences both. People say: stop all vibration; my phone buzzes when I touch it
+system.launcher_vibration	Launcher vibration. Gives a light tick as you slide over the Dock and the app index. People say: the dock vibrates when I swipe; stop the buzz when I scroll through letters
+system.show_in_recents	Show in Recents when not the default launcher. Keeps the launcher in the Recents screen while another app is your home screen. People say: I cannot find the launcher in my recent apps; hide the launcher from recents
+sound.enabled	Sound. Plays sound from the terminal and Linux apps. People say: linux apps have no sound; I hear nothing from the terminal; mute linux apps
+sound.media_controls	Media controls. Shows what is playing in the terminal or a Linux app and lets you control it from notifications. People say: pause linux music from the notification; show what my linux player is playing
 look.blur	Global blur. How frosted the glass is, from clear to heavily frosted.
 look.grain	Global grain. How much film grain sits on the glass, in percent.
 look.opacity	Global opacity. How solid the glass is, in percent.

@@ -6,4 +6,7 @@
     <item name="edit_row_single" type="id" />
     <item name="edit_row_capsules" type="id" />
     <item name="edit_choice_menu" type="id" />
+    <!-- The sizes a chip's word may shrink through, and the row that keeps its chips at one. -->
+    <item name="chip_fit_range" type="id" />
+    <item name="chip_fit_row" type="id" />
 </resources>
