@@ -53,6 +53,7 @@ public final class SetupProgress {
     @NonNull private BooleanSupplier terminalFailed = () -> false;
     @NonNull private List<TaiDownloadHub.Snapshot> downloads = Collections.emptyList();
     @Nullable private SetupStatus told;
+    @NonNull private List<SetupStatus> toldAll = Collections.emptyList();
     private final InstallRun.Listener onInstall = this::changed;
     private final FontInstallCoordinator.Listener onFont = progress -> changed();
     private final TaiDownloadHub.Listener onDownloads = now -> {
@@ -76,7 +77,7 @@ public final class SetupProgress {
         terminalFailed = failed;
     }
 
-    /** Runs {@code watcher} whenever {@link #shown} became another. */
+    /** Runs {@code watcher} whenever {@link #shown} or anything else outstanding became another. */
     public void watch(@NonNull Runnable watcher) {
         if (watchers.contains(watcher)) return;
         watchers.add(watcher);
@@ -86,6 +87,7 @@ public final class SetupProgress {
         TaiDownloadHub.get(app).addListener(onDownloads);
         FontInstallCoordinator.getInstance(app).addListener(onFont);
         told = shown();
+        toldAll = all();
     }
 
     public void unwatch(@NonNull Runnable watcher) {
@@ -108,9 +110,11 @@ public final class SetupProgress {
 
     /** Runs at every line an install writes: only another status is told. */
     private void changed() {
-        SetupStatus now = shown();
-        if (SetupStatus.same(now, told)) return;
+        List<SetupStatus> all = all();
+        SetupStatus now = dismissed.first(all);
+        if (SetupStatus.same(now, told) && SetupStatus.same(all, toldAll)) return;
         told = now;
+        toldAll = all;
         for (Runnable watcher : new ArrayList<>(watchers)) watcher.run();
     }
 

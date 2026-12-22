@@ -119,7 +119,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private boolean mGuideOnly;
     /** The step up was opened from the last one to change it. */
     private boolean mChanging;
-    /** This run is the first of this version of the flow, the one that ends on the Look step. */
+    /** This run is the first of this version of the flow, the one that picks a Look. */
     private boolean mFirstRun;
     @Nullable private SetupSection mShown;
     @Nullable private SetupState mState;
@@ -313,7 +313,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             return true;
         }
         if (mIndex > 0)
-            showSection(mIndex - 1, true);
+            showSection(mChanging ? mSections.size() - 1 : mIndex - 1, true);
         else if (mGuideOnly)
             close(true);
         return true;
@@ -485,6 +485,11 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
         layout(animate);
         section.onShown();
+    }
+
+    /** The activity goes: the step lets go of what it listens to. The run itself carries on in the next one. */
+    public void release() {
+        hideShown();
     }
 
     /** Tells the step that is up that it is leaving, so nothing of it keeps playing. */

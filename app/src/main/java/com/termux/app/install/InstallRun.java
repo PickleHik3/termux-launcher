@@ -499,9 +499,7 @@ public final class InstallRun {
         keepUnfinished();
         for (int i = unfinished.size() - 1; i >= 0; i--) {
             InstallJob kept = unfinished.get(i).job;
-            // A desktop that is being removed is not waiting to be finished any more.
-            if (kept.sameAs(next) || (next.kind == InstallJob.Kind.DESKTOP_REMOVE
-                && kept.kind == InstallJob.Kind.DESKTOP_INSTALL && kept.key.equals(next.key))) unfinished.remove(i);
+            if (kept != null && next.settles(kept)) unfinished.remove(i);
         }
         job = next;
         state = State.RUNNING;

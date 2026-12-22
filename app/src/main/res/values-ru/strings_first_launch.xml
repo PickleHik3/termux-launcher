@@ -42,7 +42,7 @@
     <string name="first_launch_review_follow">Завершить и показать ход установки</string>
     <string name="first_launch_review_follow_line">Во время установки можно пользоваться Trmx.</string>
     <string name="first_launch_review_choices">Ваш выбор</string>
-    <string name="first_launch_review_shell_installs">Настройка Trmx с Fish. Открытый сейчас терминал останется в Bash, а новые откроются в Fish, когда он установится.</string>
+    <string name="first_launch_review_shell_installs">Настройка Trmx с Fish. Открытый сейчас терминал останется прежним, а новые откроются в Fish, когда он установится.</string>
     <string name="first_launch_review_shell_installing">Fish устанавливается. Новые терминалы откроются в нём, когда он будет готов.</string>
     <string name="first_launch_review_shell_now">Новые терминалы открываются в %1$s.</string>
     <string name="first_launch_review_look_line">%1$s, %2$s, %3$d dp</string>

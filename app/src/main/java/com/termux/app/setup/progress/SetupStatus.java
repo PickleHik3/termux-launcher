@@ -143,6 +143,12 @@ public final class SetupStatus {
     }
 
     /** Whether the card says the same for {@code a} and {@code b}. */
+    static boolean same(@NonNull List<SetupStatus> a, @NonNull List<SetupStatus> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!same(a.get(i), b.get(i))) return false;
+        return true;
+    }
+
     static boolean same(@Nullable SetupStatus a, @Nullable SetupStatus b) {
         if (a == null || b == null) return a == b;
         return a.kind == b.kind && a.about == b.about && a.key.equals(b.key) && a.kept == b.kept

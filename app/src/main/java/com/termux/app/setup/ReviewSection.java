@@ -96,24 +96,26 @@ final class ReviewSection implements SetupSection {
 
     private static void addReady(@NonNull Context context, @NonNull LinearLayout page,
                                  @NonNull SetupState state, @NonNull List<SetupStatus> outstanding) {
-        LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_ready);
-        if (state.useAs() != UseAs.TERMINAL)
-            FlowRows.row(rows, R.string.first_launch_review_apps, 0).withTick(true);
-        boolean here = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "login").isFile();
+        boolean apps = state.useAs() != UseAs.TERMINAL;
+        // A failed terminal stands under what needs attention, where a tap explains it.
         boolean failed = false;
         for (SetupStatus status : outstanding) failed |= status.about == SetupStatus.About.TERMINAL;
-        FlowRows.row(rows, R.string.first_launch_terminal_name, failed ? R.string.bootstrap_error_title
-            : here ? R.string.first_launch_review_terminal_ready
-            : R.string.first_launch_review_terminal_preparing).withTick(here && !failed);
+        if (!apps && failed) return;
+        LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_ready);
+        if (apps)
+            FlowRows.row(rows, R.string.first_launch_review_apps, 0).withTick(true);
+        boolean here = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "login").isFile();
+        if (failed) return;
+        FlowRows.row(rows, R.string.first_launch_terminal_name, here
+            ? R.string.first_launch_review_terminal_ready
+            : R.string.first_launch_review_terminal_preparing).withTick(here);
     }
 
     private static void addAttention(@NonNull Context context, @NonNull LinearLayout page,
                                      @NonNull SetupState state, @NonNull List<SetupStatus> outstanding) {
         List<SetupStatus> failed = new ArrayList<>();
-        // The terminal has its own row.
         for (SetupStatus status : outstanding)
-            if (status.kind == SetupStatus.Kind.ATTENTION && status.about != SetupStatus.About.TERMINAL)
-                failed.add(status);
+            if (status.kind == SetupStatus.Kind.ATTENTION) failed.add(status);
         boolean key = FirstTimeSetupPlan.assistantLacksKey(state.picks());
         boolean voice = !state.picks().skipped && state.picks().voiceDictate
             && !PermissionsSection.granted(context, PermissionRows.Id.MICROPHONE);

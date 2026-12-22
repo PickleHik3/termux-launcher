@@ -13,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.termux.R;
+import com.termux.app.setup.progress.SetupProgress;
 import com.termux.app.wall.UseAs;
 
 import org.junit.Before;
@@ -101,5 +102,30 @@ public class ReviewSectionTest {
         says(false, R.string.first_launch_review_microphone);
         says(false, R.string.first_launch_perm_notification_access);
         assertFalse(review().contains(context.getString(R.string.first_launch_review_apps)));
+    }
+
+    @Test
+    public void aFailedTerminalNeedsAttentionAndIsToldOfWhenItIsMended() {
+        SetupProgress progress = SetupProgress.get(context);
+        boolean[] failed = {true};
+        int[] told = {0};
+        Runnable watcher = () -> told[0]++;
+        progress.setTerminalFailed(() -> failed[0]);
+        try {
+            says(true, R.string.first_launch_review_attention);
+            says(true, R.string.bootstrap_error_title);
+            says(false, R.string.first_launch_review_terminal_preparing);
+
+            progress.watch(watcher);
+            progress.dismiss(progress.shown());
+            told[0] = 0;
+            failed[0] = false;
+            progress.check();
+            assertEquals("Home shows nothing either way, the Review step does", 1, told[0]);
+        } finally {
+            progress.unwatch(watcher);
+            progress.setTerminalFailed(() -> false);
+        }
+        says(false, R.string.bootstrap_error_title);
     }
 }

@@ -3567,7 +3567,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The first-launch flow's last step: the picked Look becomes the Look everywhere (every
+     * The first-launch flow's end: the picked Look becomes the Look everywhere (every
      * surface's own Opacity and Blur cleared), and Global's corners, tint, grain and Thicker glass
      * go back to what ships. The flow said what it replaces, so neither upgrade notice about the
      * look has anything left to say.
@@ -13009,6 +13009,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass lets go of its entries, pictures and frames with the window.
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().releaseAll();
         if (mTipCard != null) mTipCard.close();
+        if (mSetupWizard != null) mSetupWizard.release();
         if (mDrawerToolStore != null && mDrawerToolListener != null) {
             mDrawerToolStore.unregisterOnSharedPreferenceChangeListener(mDrawerToolListener);
         }
