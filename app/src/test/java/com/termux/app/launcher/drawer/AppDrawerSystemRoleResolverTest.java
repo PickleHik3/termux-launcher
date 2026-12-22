@@ -35,10 +35,7 @@ public class AppDrawerSystemRoleResolverTest {
     @Test
     public void anAppThatDeclaresAVpnIsAToolOnceThePackageChangeIsRead() throws Exception {
         assertNull(offMain().get("com.example.tailnet"));
-        ComponentName service = new ComponentName("com.example.tailnet", "Tunnel");
-        ShadowPackageManager packages = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
-        packages.addServiceIfNotPresent(service);
-        packages.addIntentFilterForService(service, new IntentFilter("android.net.VpnService"));
+        declareVpn("com.example.tailnet");
 
         // Held between passes: a drawer opens on the answer it has.
         assertNull(offMain().get("com.example.tailnet"));
@@ -54,6 +51,31 @@ public class AppDrawerSystemRoleResolverTest {
         AppDrawerSystemRoleResolver.invalidate();
 
         assertSame(first, offMain());
+    }
+
+    /** The drawer opens on the main thread: it gets the answer it had, and the new one behind it. */
+    @Test
+    public void theDrawerIsNotKeptWaitingForAPackageChange() throws Exception {
+        Map<String, AppDrawerCategory> before = offMain();
+        declareVpn("com.example.other");
+
+        AppDrawerSystemRoleResolver.prepare(RuntimeEnvironment.getApplication());
+
+        long end = System.currentTimeMillis() + 20_000L;
+        Map<String, AppDrawerCategory> now = AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
+        while (!now.containsKey("com.example.other") && System.currentTimeMillis() < end) {
+            assertSame(before, now);
+            Thread.sleep(10L);
+            now = AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
+        }
+        assertEquals(AppDrawerCategory.UTILITIES, now.get("com.example.other"));
+    }
+
+    private static void declareVpn(String packageName) throws Exception {
+        ComponentName service = new ComponentName(packageName, "Tunnel");
+        ShadowPackageManager packages = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        packages.addServiceIfNotPresent(service);
+        packages.addIntentFilterForService(service, new IntentFilter("android.net.VpnService"));
     }
 
     private static Map<String, AppDrawerCategory> offMain() throws Exception {

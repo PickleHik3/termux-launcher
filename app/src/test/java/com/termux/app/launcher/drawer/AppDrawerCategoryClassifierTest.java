@@ -360,6 +360,14 @@ public class AppDrawerCategoryClassifierTest {
             () -> AppDrawerCategoryList.defaults().without("utilities")).assign(
                 app("com.android.chrome", "Chrome", ApplicationInfo.CATEGORY_SOCIAL, 0), 28, NO_ROLES);
         assertFalse(LauncherCategoryPendingApps.placedConfidently(chrome));
+        // Whatever else it declares.
+        AppDrawerCategoryClassifier withoutUtilities = new AppDrawerCategoryClassifier(curated, null,
+            () -> AppDrawerCategoryList.defaults().without("utilities"));
+        assertFalse(LauncherCategoryPendingApps.placedConfidently(withoutUtilities.assign(
+            app("com.android.chrome", "Chrome", ApplicationInfo.CATEGORY_NEWS, 0), 28, NO_ROLES)));
+        assertFalse(LauncherCategoryPendingApps.placedConfidently(withoutUtilities.assign(
+            app("com.android.chrome", "Chrome", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28,
+            Collections.singletonMap("com.android.chrome", AppDrawerCategory.PRODUCTIVITY))));
     }
 
     @Test public void anAppPutInACategoryTheUserMadeIsShownThereUnderItsName() {

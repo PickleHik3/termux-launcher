@@ -35,7 +35,9 @@ public final class AppDrawerSystemRoleResolver {
 
     @Nullable private static Map<String, AppDrawerCategory> sCached;
     private static long sCachedAtMs;
-    private static boolean sStale;
+    /** Counts the package changes; an answer is good for the count its pass started at. */
+    private static long sGeneration;
+    private static long sCachedGeneration = -1L;
     private static boolean sPreparing;
 
     private AppDrawerSystemRoleResolver() {}
@@ -44,37 +46,49 @@ public final class AppDrawerSystemRoleResolver {
     @NonNull
     public static Map<String, AppDrawerCategory> resolve(@NonNull Context context) {
         boolean onMain = Looper.myLooper() == Looper.getMainLooper();
+        long generation;
         synchronized (AppDrawerSystemRoleResolver.class) {
             if (sCached != null && isFresh()) return sCached;
-            if (sCached != null && onMain) {
-                prepare(context);
-                return sCached;
+            if (onMain) {
+                startPass(context);
+                if (sCached != null) return sCached;
             }
+            generation = sGeneration;
         }
-        if (!onMain) {
-            // Before asking, so a package that changes meanwhile leaves the answer stale.
-            synchronized (AppDrawerSystemRoleResolver.class) {
-                sStale = false;
-            }
-            return publish(resolveUncached(context), true);
-        }
-        Map<String, AppDrawerCategory> defaults = publish(defaults(context), false);
-        prepare(context);
-        return defaults;
+        if (!onMain) return publish(resolveUncached(context), generation);
+        Map<String, AppDrawerCategory> defaults = new HashMap<>();
+        addDefaults(context, defaults);
+        return publish(defaults, -1L);
     }
 
-    /** Asks for a full answer on a thread of its own; returns at once. */
+    /** The apps may have changed: asks for a full answer on a thread of its own; returns at once. */
     public static synchronized void prepare(@NonNull Context context) {
+        invalidate();
+        startPass(context);
+    }
+
+    private static synchronized void startPass(@NonNull Context context) {
         if (sPreparing) return;
         sPreparing = true;
-        sStale = false;
         Context app = context.getApplicationContext() == null ? context : context.getApplicationContext();
         Thread thread = new Thread(() -> {
+            boolean done = false;
             try {
-                publish(resolveUncached(app), true);
+                AppDrawerCuratedCategoryMap.shipped(app.getResources());
+                long generation;
+                do {
+                    synchronized (AppDrawerSystemRoleResolver.class) {
+                        generation = sGeneration;
+                    }
+                    publish(resolveUncached(app), generation);
+                    done = finished(generation);
+                } while (!done);
             } finally {
-                synchronized (AppDrawerSystemRoleResolver.class) {
-                    sPreparing = false;
+                // Once finished, the flag may already belong to the next pass.
+                if (!done) {
+                    synchronized (AppDrawerSystemRoleResolver.class) {
+                        sPreparing = false;
+                    }
                 }
             }
         }, "drawer-app-roles");
@@ -82,29 +96,41 @@ public final class AppDrawerSystemRoleResolver {
         thread.start();
     }
 
+    /** Ends the pass, unless the apps changed while it asked. */
+    private static synchronized boolean finished(long generation) {
+        if (generation != sGeneration) return false;
+        sPreparing = false;
+        return true;
+    }
+
     /** The next {@link #resolve} asks the PackageManager again. */
     public static synchronized void invalidate() {
-        sStale = true;
+        sGeneration++;
     }
 
     private static boolean isFresh() {
         long age = System.currentTimeMillis() - sCachedAtMs;
-        return !sStale && age >= 0 && age < CACHE_TTL_MS;
+        return sCachedGeneration == sGeneration && age >= 0 && age < CACHE_TTL_MS;
     }
 
-    /** Keeps {@code roles}; the same answer keeps the map it had, so a drawer built on it stands. */
+    /**
+     * Keeps {@code roles}, unless a later pass has answered already; the same answer keeps the map
+     * it had, so a drawer built on it stands.
+     */
     @NonNull
     private static synchronized Map<String, AppDrawerCategory> publish(
-        @NonNull Map<String, AppDrawerCategory> roles, boolean full) {
+        @NonNull Map<String, AppDrawerCategory> roles, long generation) {
+        if (sCached != null && generation < sCachedGeneration) return sCached;
         if (!roles.equals(sCached)) sCached = Collections.unmodifiableMap(roles);
-        sCachedAtMs = full ? System.currentTimeMillis() : 0L;
+        sCachedGeneration = generation;
+        sCachedAtMs = System.currentTimeMillis();
         return sCached;
     }
 
     @NonNull
     static Map<String, AppDrawerCategory> resolveUncached(@NonNull Context context) {
         Map<String, AppDrawerCategory> roles = declared(context);
-        roles.putAll(defaults(context));
+        addDefaults(context, roles);
         return roles;
     }
 
@@ -181,15 +207,13 @@ public final class AppDrawerSystemRoleResolver {
         if (packageName != null) roles.putIfAbsent(packageName.toLowerCase(Locale.US), category);
     }
 
-    /** The phone's default apps, seven lookups. */
-    @NonNull
-    private static Map<String, AppDrawerCategory> defaults(@NonNull Context context) {
-        Map<String, AppDrawerCategory> roles = new HashMap<>();
+    /** The phone's default apps, seven lookups, over what the apps declare. */
+    private static void addDefaults(@NonNull Context context, @NonNull Map<String, AppDrawerCategory> roles) {
         PackageManager packageManager;
         try {
             packageManager = context.getPackageManager();
         } catch (Throwable ignored) {
-            return roles;
+            return;
         }
         put(roles, resolveDefault(packageManager,
             new Intent(Intent.ACTION_VIEW, Uri.parse("http://example.com"))),
@@ -201,13 +225,13 @@ public final class AppDrawerSystemRoleResolver {
             AppDrawerCategory.PHOTO_VIDEO);
         Intent gallery = new Intent(Intent.ACTION_VIEW);
         gallery.setType("image/*");
-        put(roles, resolveDefault(packageManager, gallery), AppDrawerCategory.PHOTO_VIDEO);
+        // Browsers and file managers open pictures too: only an app that says nothing else.
+        putFirst(roles, resolveDefault(packageManager, gallery), AppDrawerCategory.PHOTO_VIDEO);
         put(roles, resolveDefault(packageManager,
             new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))), AppDrawerCategory.TRAVEL);
         put(roles, resolveDefault(packageManager,
             new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))),
             AppDrawerCategory.PRODUCTIVITY);
-        return roles;
     }
 
     private static void put(@NonNull Map<String, AppDrawerCategory> roles,

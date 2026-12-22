@@ -52,7 +52,10 @@ public final class AppDrawerCuratedCategoryMap {
         return new AppDrawerCuratedCategoryMap(new TreeMap<>());
     }
 
-    /** The map the app ships, read once per process: it cannot change while the process lives. */
+    /**
+     * The map the app ships, read once per process: it cannot change while the process lives.
+     * {@link AppDrawerSystemRoleResolver#prepare} reads it first, away from the main thread.
+     */
     @NonNull
     public static synchronized AppDrawerCuratedCategoryMap shipped(@NonNull Resources resources) {
         if (sShipped != null) return sShipped;
@@ -91,10 +94,10 @@ public final class AppDrawerCuratedCategoryMap {
             // its rows as schema-3 rows would silently misread every column.
             if (!schemaAccepted) return rejected("data row before schema directive");
             if (value.indexOf('"') >= 0 || value.indexOf('*') >= 0) continue;
-            String[] fields = value.split(",", -1);
-            if (fields.length != 2) continue;
-            String packageName = fields[0].trim();
-            String slug = fields[1].trim();
+            int comma = value.indexOf(',');
+            if (comma < 0 || value.indexOf(',', comma + 1) >= 0) continue;
+            String packageName = value.substring(0, comma).trim();
+            String slug = value.substring(comma + 1).trim();
             if (!isValidPackage(packageName) || !packageName.equals(packageName.toLowerCase(Locale.US)))
                 continue;
             AppDrawerCategory category = AppDrawerCategory.builtInFromSlug(slug);
@@ -148,17 +151,21 @@ public final class AppDrawerCuratedCategoryMap {
     }
 
     public static boolean isValidPackage(@Nullable String value) {
-        if (value == null || value.isEmpty() || value.startsWith(".") || value.endsWith("."))
-            return false;
-        String[] parts = value.split("\\.", -1);
-        if (parts.length < 2) return false;
-        for (String part : parts) {
-            if (part.isEmpty() || !Character.isLetter(part.charAt(0))) return false;
-            for (int i = 1; i < part.length(); i++) {
-                char c = part.charAt(i);
-                if (!(Character.isLetterOrDigit(c) || c == '_')) return false;
+        if (value == null) return false;
+        boolean dotted = false;
+        boolean partStarts = true;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (partStarts) {
+                if (!Character.isLetter(c)) return false;
+                partStarts = false;
+            } else if (c == '.') {
+                dotted = true;
+                partStarts = true;
+            } else if (!(Character.isLetterOrDigit(c) || c == '_')) {
+                return false;
             }
         }
-        return true;
+        return dotted && !partStarts;
     }
 }

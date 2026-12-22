@@ -17,7 +17,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -188,7 +187,7 @@ public final class AppDrawerCategoryClassifier {
                                                @NonNull Map<String, AppDrawerCategory> roleMap,
                                                @NonNull AppDrawerCategoryList list,
                                                @NonNull StringBuilder report) {
-        AppDrawerCategoryAssignment assignment = assignUnreported(entry, sdkInt, roleMap, list, report);
+        AppDrawerCategoryAssignment assignment = assignUnreported(entry, sdkInt, roleMap, list);
         report.append(entry.appRef.packageName).append(" -> ").append(assignment.category.slug)
             .append(" [").append(assignment.source).append(' ')
             .append(String.format(Locale.US, "%.2f", assignment.confidence)).append("]\n");
@@ -198,8 +197,7 @@ public final class AppDrawerCategoryClassifier {
     @NonNull
     private AppDrawerCategoryAssignment assignUnreported(
         @NonNull LauncherAppEntry entry, int sdkInt,
-        @NonNull Map<String, AppDrawerCategory> roleMap, @NonNull AppDrawerCategoryList list,
-        @NonNull StringBuilder report) {
+        @NonNull Map<String, AppDrawerCategory> roleMap, @NonNull AppDrawerCategoryList list) {
         String packageName = entry.packageLower;
         if (userOverrides != null) {
             AppDrawerCategory user = userOverrides.categoryForPackage(packageName, list);
@@ -229,10 +227,11 @@ public final class AppDrawerCategoryClassifier {
         AppDrawerCategory platform = named(list, platformCategory(entry, sdkInt));
         boolean broad = platform != null && isBroad(entry.applicationCategory);
         if (platform != null && !broad)
-            return new AppDrawerCategoryAssignment(platform, Source.PLATFORM, 0.9f);
+            return new AppDrawerCategoryAssignment(platform,
+                homeless ? Source.PLATFORM_BROAD : Source.PLATFORM, 0.9f);
         AppDrawerCategory role = named(list, roleMap.get(packageName));
         if (role != null && !role.synthetic)
-            return new AppDrawerCategoryAssignment(role, Source.ROLE, 0.9f);
+            return new AppDrawerCategoryAssignment(role, homeless ? Source.HEURISTIC : Source.ROLE, 0.9f);
         AppDrawerCategoryNames.Answer name =
             AppDrawerCategoryNames.read(entry.label, entry.appRef.packageName, list);
         if (name != null && name.sure)
