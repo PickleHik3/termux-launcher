@@ -5391,7 +5391,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         for (RectF plated : mButtonPills) {
             if (plated instanceof DockPlate && ((DockPlate) plated).matchesApps()) {
                 DockPlate plate = (DockPlate) plated;
-                plate.matchApps(plate.appsTop, plate.appsBottom, radiusPx);
+                plate.matchApps(plate.appsTop(), plate.appsBottom(), radiusPx);
             }
         }
     }

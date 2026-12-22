@@ -49,6 +49,8 @@ final class DockGlide {
     @NonNull private List<Piece> mPieces = new ArrayList<>();
     /** The plates' and the dividers' ways, beside the lists they are drawn from; null for one that stands. */
     @NonNull private RectF[] mPlatesFrom = new RectF[0];
+    /** Which plates came with what was let go: they set out from the finger with it. */
+    @NonNull private boolean[] mPlatesLanded = new boolean[0];
     @NonNull private RectF[] mRulesFrom = new RectF[0];
     private final RectF mKept = new RectF();
     private float mAt = 1f;
@@ -85,7 +87,12 @@ final class DockGlide {
             moves |= !piece.from.equals(piece.to);
         }
         mPlatesFrom = new RectF[plates.size()];
-        for (int i = 0; i < mPlatesFrom.length; i++) mPlatesFrom[i] = plateBefore(plates.get(i), after, platesBefore);
+        mPlatesLanded = new boolean[plates.size()];
+        for (int i = 0; i < mPlatesFrom.length; i++) {
+            RectF carried = plateLanded(plates.get(i), after);
+            mPlatesLanded[i] = carried != null;
+            mPlatesFrom[i] = carried != null ? carried : plateBefore(plates.get(i), after, platesBefore);
+        }
         mRulesFrom = new RectF[rules.size()];
         if (rulesBefore.size() == rules.size()) {
             for (int i = 0; i < mRulesFrom.length; i++) mRulesFrom[i] = new RectF(rulesBefore.get(i));
@@ -105,11 +112,34 @@ final class DockGlide {
         return -1;
     }
 
+    /** Where {@code plate} set out when all that stands on it was let go (a whole group): round them; else null. */
+    @Nullable
+    private static RectF plateLanded(@NonNull RectF plate, @NonNull List<Piece> after) {
+        RectF from = null;
+        RectF to = null;
+        for (Piece piece : after) {
+            if (!plate.contains(piece.to.centerX(), piece.to.centerY())) continue;
+            if (!piece.landed) return null;
+            if (from == null || to == null) {
+                from = new RectF(piece.from);
+                to = new RectF(piece.to);
+            } else {
+                from.union(piece.from);
+                to.union(piece.to);
+            }
+        }
+        if (from == null || to == null) return null;
+        from.set(from.left + plate.left - to.left, from.top + plate.top - to.top,
+            from.right + plate.right - to.right, from.bottom + plate.bottom - to.bottom);
+        return from;
+    }
+
     /** The plate an item standing on {@code plate} now stood on before, or null when it stood on none. */
     @Nullable
     private static RectF plateBefore(@NonNull RectF plate, @NonNull List<Piece> after, @NonNull List<RectF> before) {
         for (Piece piece : after) {
-            if (!plate.contains(piece.to.centerX(), piece.to.centerY())) continue;
+            // What was let go says where the finger was, not where the plate it joined stood.
+            if (piece.landed || !plate.contains(piece.to.centerX(), piece.to.centerY())) continue;
             for (RectF was : before) {
                 if (was.contains(piece.from.centerX(), piece.from.centerY())) return new RectF(was);
             }
@@ -131,12 +161,17 @@ final class DockGlide {
             piece.from.offset(dx, dy);
             between(piece.from, piece.to, mAt, piece.box);
         }
+        for (int i = 0; i < mPlatesLanded.length; i++) {
+            if (mPlatesLanded[i] && mPlatesFrom[i] != null) mPlatesFrom[i].offset(dx, dy);
+            mPlatesLanded[i] = false;
+        }
     }
 
     void end() {
         at(1f);
         mPieces = new ArrayList<>();
         mPlatesFrom = new RectF[0];
+        mPlatesLanded = new boolean[0];
         mRulesFrom = new RectF[0];
     }
 
