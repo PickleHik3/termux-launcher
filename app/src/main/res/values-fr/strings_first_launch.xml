@@ -23,5 +23,29 @@
     <string name="first_launch_look_picture">Fond d’écran</string>
     <string name="first_launch_look_picture_line">Choisissez une autre image</string>
     <string name="first_launch_look_foot">Modifiable à tout moment dans Apparence.</string>
-    <string name="first_launch_look_apply">Appliquer</string>
+
+    <string name="first_launch_review_name">Récapitulatif</string>
+    <string name="first_launch_review_title">Tout est prêt</string>
+    <string name="first_launch_review_line">Appuyez sur un choix pour le modifier.</string>
+    <string name="first_launch_review_ready">Prêt à l’emploi</string>
+    <string name="first_launch_review_apps">L’accueil et vos applis</string>
+    <string name="first_launch_review_terminal_ready">Aucune installation à attendre</string>
+    <string name="first_launch_review_terminal_preparing">Encore en préparation. Il s’ouvre tout seul.</string>
+    <string name="first_launch_review_attention">Demande votre attention</string>
+    <string name="first_launch_review_key">Ajoutez une clé pour utiliser le service choisi.</string>
+    <string name="first_launch_review_microphone">Autorisez le micro pour dicter.</string>
+    <string name="first_launch_review_access_line">Non autorisé : %1$s. Vous pourrez les autoriser plus tard.</string>
+    <string name="first_launch_review_access_all">Tout est autorisé</string>
+    <string name="first_launch_review_under_way">En cours</string>
+    <string name="first_launch_review_installs">S’installe quand vous terminez</string>
+    <string name="first_launch_review_installs_none">Rien à installer</string>
+    <string name="first_launch_review_follow">Terminer et voir la progression</string>
+    <string name="first_launch_review_follow_line">Vous pouvez utiliser Trmx pendant l’installation.</string>
+    <string name="first_launch_review_choices">Vos choix</string>
+    <string name="first_launch_review_shell_installs">Configuration Trmx, avec Fish. Le terminal déjà ouvert reste tel quel ; les nouveaux s’ouvrent dans Fish une fois celui-ci installé.</string>
+    <string name="first_launch_review_shell_installing">Fish s’installe. Les nouveaux terminaux s’y ouvrent dès qu’il est prêt.</string>
+    <string name="first_launch_review_shell_now">Les nouveaux terminaux s’ouvrent dans %1$s.</string>
+    <string name="first_launch_review_look_line">%1$s, %2$s, %3$d dp</string>
+    <string name="first_launch_review_wallpaper">L’image actuelle de votre téléphone</string>
+    <string name="first_launch_review_wallpaper_off">Non affiché derrière Trmx</string>
 </resources>

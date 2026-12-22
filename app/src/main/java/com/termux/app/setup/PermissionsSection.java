@@ -19,6 +19,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -49,14 +50,18 @@ final class PermissionsSection implements SetupSection {
         FlowRows.heading(page, R.string.first_launch_permissions_name,
             R.string.first_launch_permissions_line);
         LinearLayout section = FlowRows.section(page, 0);
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        boolean weather = prefs == null || prefs.isStatusWidgetWeatherEnabled();
-        for (PermissionRows.Id id : PermissionRows.rows(state.useAs(), weather,
-            state.picks().voiceDictate)) {
+        for (PermissionRows.Id id : rows(context, state)) {
             FlowRows.Row row = addRow(context, section, id);
             mRows.put(id, row);
         }
         return page;
+    }
+
+    @NonNull
+    static List<PermissionRows.Id> rows(@NonNull Context context, @NonNull SetupState state) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        boolean weather = prefs == null || prefs.isStatusWidgetWeatherEnabled();
+        return PermissionRows.rows(state.useAs(), weather, state.picks().voiceDictate);
     }
 
     @Override
@@ -188,7 +193,7 @@ final class PermissionsSection implements SetupSection {
 
     // ---- what the phone allows --------------------------------------------------------------
 
-    private static boolean granted(@NonNull Context context, @NonNull PermissionRows.Id id) {
+    static boolean granted(@NonNull Context context, @NonNull PermissionRows.Id id) {
         switch (id) {
             case FILES: return PermissionActions.filesGranted(context);
             case NOTIFICATIONS: return PermissionActions.notificationsGranted(context);
@@ -210,7 +215,7 @@ final class PermissionsSection implements SetupSection {
             || state == PrivilegedBackendManager.BackendState.FALLBACK_SHELL;
     }
 
-    private static int titleOf(@NonNull PermissionRows.Id id) {
+    static int titleOf(@NonNull PermissionRows.Id id) {
         switch (id) {
             case FILES: return R.string.first_launch_perm_files;
             case NOTIFICATIONS: return R.string.first_launch_perm_notifications;

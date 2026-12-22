@@ -33,7 +33,7 @@
     <string name="everyday_terminal_line">Нажмите «Новый терминал» в Dock.</string>
     <string name="everyday_settings">Настройки</string>
     <string name="everyday_settings_line">Удерживайте пустое место главного экрана и нажмите «Настройки».</string>
-    <string name="everyday_settings_line_terminal">Нажмите «Поиск» в Dock и введите «настройки».</string>
+    <string name="everyday_settings_line_terminal">Нажмите «Поиск» в Dock, введите «настройки» и нажмите «Настройки Trmx».</string>
     <string name="practice_leader_done_key">В том же окне открылась вторая панель.</string>
     <string name="everyday_terminal_line_key">В терминале нажмите клавишу Trmx, затем %1$s.</string>
     <string name="practice_next">Следующий жест</string>

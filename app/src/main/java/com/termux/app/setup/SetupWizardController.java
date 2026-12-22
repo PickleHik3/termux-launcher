@@ -31,6 +31,7 @@ import com.termux.app.fragments.settings.termux.EssentialNotificationRulesFragme
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.ShizukuBackend;
+import com.termux.app.setup.progress.SetupProgress;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.ArrayList;
@@ -116,7 +117,9 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private boolean mUpdater;
     /** Getting around alone, opened from Settings: nothing is written or marked when it closes. */
     private boolean mGuideOnly;
-    /** This run is the first of this version of the flow, the one that ends on the Look step. */
+    /** The step up was opened from the last one to change it. */
+    private boolean mChanging;
+    /** This run is the first of this version of the flow, the one that picks a Look. */
     private boolean mFirstRun;
     @Nullable private SetupSection mShown;
     @Nullable private SetupState mState;
@@ -230,6 +233,18 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 if (isActive())
                     suspendForPicker();
             }
+            @Override public void change(@NonNull Class<? extends SetupSection> step) {
+                for (int i = 0; isActive() && i < mSections.size() - 1; i++) {
+                    if (!step.isInstance(mSections.get(i))) continue;
+                    showSection(i, true);
+                    mChanging = true;
+                    return;
+                }
+            }
+            @Override public void finishAndFollow() {
+                if (isActive() && mState != null)
+                    finish(mState, true);
+            }
             @Override public boolean wallpaperRefused() {
                 return mHost.wallpaperRefused();
             }
@@ -239,7 +254,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         mSuspended = false;
         mSections.clear();
         if (mGuideOnly) {
-            mSections.add(new GettingAroundSection(true, false));
+            mSections.add(new GettingAroundSection(true));
         } else {
             if (ShowcaseSection.available(mHost.context()))
                 mSections.add(new ShowcaseSection());
@@ -247,11 +262,12 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             mSections.add(new TerminalSection());
             mSections.add(new FirstTimeSetupSection());
             mSections.add(new PermissionsSection());
-            mSections.add(new GettingAroundSection(false, !ranBefore()));
             // The Look step belongs to the first run of this version: a run started again from
-            // Settings ends on Getting around and leaves the look alone.
+            // Settings leaves the look alone.
             if (!ranBefore())
                 mSections.add(new LookSection());
+            mSections.add(new GettingAroundSection(false));
+            mSections.add(new ReviewSection());
         }
         mIndex = resumed ? FlowResume.index(mSections.size()) : 0;
         mFurthest = mIndex;
@@ -297,7 +313,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             return true;
         }
         if (mIndex > 0)
-            showSection(mIndex - 1, true);
+            onBack();
         else if (mGuideOnly)
             close(true);
         return true;
@@ -445,6 +461,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         if (state == null || sheet == null)
             return;
         hideShown();
+        if (index != mIndex)
+            mChanging = false;
         mIndex = index;
         mFurthest = Math.max(mFurthest, index);
         if (!mGuideOnly)
@@ -467,6 +485,11 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
         layout(animate);
         section.onShown();
+    }
+
+    /** The activity goes: the step lets go of what it listens to. The run itself carries on in the next one. */
+    public void release() {
+        hideShown();
     }
 
     /** Tells the step that is up that it is leaving, so nothing of it keeps playing. */
@@ -676,7 +699,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     @Override
     public void onBack() {
         if (isActive() && mIndex > 0)
-            showSection(mIndex - 1, true);
+            showSection(mChanging ? mSections.size() - 1 : mIndex - 1, true);
     }
 
     /** Skip passes one step; what was picked before it still counts. */
@@ -686,7 +709,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             SetupState state = mState;
             if (state != null)
                 mSections.get(mIndex).onSkipped(state);
-            showSection(mIndex + 1, true);
+            showSection(next(), true);
         }
     }
 
@@ -696,37 +719,46 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         if (state == null || !mSections.get(mIndex).onContinue(state))
             return;
         if (mIndex < mSections.size() - 1) {
-            showSection(mIndex + 1, true);
+            showSection(next(), true);
             return;
         }
         if (mGuideOnly) {
             close(true);
             return;
         }
-        finish(state);
+        finish(state, false);
+    }
+
+    /** The step after this one: the last again when this one was opened from there to change it. */
+    private int next() {
+        return mChanging ? mSections.size() - 1 : mIndex + 1;
     }
 
     /**
      * The flow's end: the picks are written, their downloads and installs start, this version of
      * the flow is marked done with every Setup card seen (the flow asked for what they ask), and
-     * the Look the last step picked is applied.
+     * the Look picked is applied.
+     *
+     * @param follow the work that starts is opened over the launcher
      */
-    private void finish(@NonNull SetupState state) {
+    private void finish(@NonNull SetupState state, boolean follow) {
         state.apply();
-        FirstLaunchJobs.start(mHost.context(), state.picks());
+        FirstLaunchJobs.Started started = FirstLaunchJobs.start(mHost.context(), state.picks());
         FlowResume.clear();
         markDone(true);
-        String look = state.lookId();
+        String look = state.picks().lookId;
         int textPx = LookSection.textPx(mHost.context(), state.picks());
         // The Look step offered the access a glass Look blurs the wallpaper with: leaving it is an
         // answer, and Settings has it from here. Solid needs none, so it leaves the question open.
         TermuxAppSharedPreferences prefs = mHost.preferences();
-        if (look != null && LookSection.blursWallpaper(look) && state.wallpaperOffered()
+        if (look != null && LookSection.blursWallpaper(look) && state.picks().wallpaperOffered
             && prefs != null)
             prefs.setWallpaperReadPermissionPrompted(true);
         close(true);
         if (look != null)
             mHost.applyLook(look, textPx);
+        if (follow)
+            SetupProgress.openWork(mHost.activity(), started == FirstLaunchJobs.Started.MODELS);
     }
 
     @Override

@@ -33,7 +33,7 @@
     <string name="everyday_terminal_line">Appuyez sur Nouveau terminal dans le Dock.</string>
     <string name="everyday_settings">Paramètres</string>
     <string name="everyday_settings_line">Maintenez une partie vide de l’accueil, puis appuyez sur Paramètres.</string>
-    <string name="everyday_settings_line_terminal">Appuyez sur Rechercher dans le Dock et tapez paramètres.</string>
+    <string name="everyday_settings_line_terminal">Appuyez sur Rechercher dans le Dock, tapez paramètres, puis appuyez sur Paramètres de Trmx.</string>
     <string name="practice_leader_done_key">Un deuxième panneau s’est ouvert dans la même fenêtre.</string>
     <string name="everyday_terminal_line_key">Dans un terminal, appuyez sur la touche Trmx, puis sur %1$s.</string>
     <string name="practice_next">Geste suivant</string>

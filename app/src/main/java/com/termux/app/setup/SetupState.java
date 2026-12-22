@@ -112,6 +112,12 @@ final class SetupState {
         /** Opens the wallpaper picker; the step comes back after it. */
         void pickWallpaper();
 
+        /** Goes back to {@code step} to change it; its Continue returns to the last step. */
+        void change(@NonNull Class<? extends SetupSection> step);
+
+        /** Ends the flow as its button does, and opens what is installing. */
+        void finishAndFollow();
+
         /** Whether Android keeps the wallpaper's picture from the launcher. */
         boolean wallpaperRefused();
     }
@@ -131,8 +137,6 @@ final class SetupState {
     @NonNull private final Values mValues;
     private final boolean mUpdater;
     @NonNull private FlowPicks mPicks = new FlowPicks();
-    @Nullable private String mLookId;
-    private boolean mWallpaperOffered;
     @NonNull private UseAs mUseAs;
     @NonNull private DeviceTier.Detected mDetected;
     private boolean mTouched;
@@ -177,25 +181,6 @@ final class SetupState {
     /** Takes the picks of a run already under way in this process ({@link FlowResume}). */
     void setPicks(@NonNull FlowPicks picks) {
         mPicks = picks;
-    }
-
-    /** The Look step showed what reads the wallpaper, so passing it by is an answer. */
-    void setWallpaperOffered() {
-        mWallpaperOffered = true;
-    }
-
-    boolean wallpaperOffered() {
-        return mWallpaperOffered;
-    }
-
-    /** The Look the last step picked, as a Look id; null until it has. */
-    @Nullable
-    String lookId() {
-        return mLookId;
-    }
-
-    void setLookId(@NonNull String id) {
-        mLookId = id;
     }
 
     @NonNull

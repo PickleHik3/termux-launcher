@@ -39,17 +39,14 @@ final class GettingAroundSection implements SetupSection {
     private final List<RowView> mRows = new ArrayList<>();
     @Nullable private FlowRows.Group mGroup;
     private final boolean mGuide;
-    private final boolean mWalks;
     @Nullable private GesturePracticeView mPractice;
 
     /**
-     * @param guide opened from Settings: the whole guide follows the practice
-     * @param walks Continue takes the exercises one by one, as a step with Skip beside it can;
-     *              else the practice has its own button for that and the step's leaves at once
+     * @param guide opened from Settings: the whole guide follows the practice, which has its own
+     *              button to the next move; else Continue takes the moves one by one, Skip beside it
      */
-    GettingAroundSection(boolean guide, boolean walks) {
+    GettingAroundSection(boolean guide) {
         mGuide = guide;
-        mWalks = walks;
     }
 
     @Override
@@ -100,7 +97,7 @@ final class GettingAroundSection implements SetupSection {
         if (practice.exercises().isEmpty()) return;
         mPractice = new GesturePracticeView(context, practice, paneKey == null ? "" : paneKey,
             number != null && number.isTop(), hasTool(workspace, ControlBarTool.NEW_TERMINAL),
-            !mWalks);
+            mGuide);
         page.addView(mPractice, SetupUi.matchWrap(SetupUi.dp(context, 14)));
     }
 
@@ -145,7 +142,8 @@ final class GettingAroundSection implements SetupSection {
             if (!"pane.new".equals(entry.getValue().toolName)
                 || !stroke.startsWith(Leader.CANONICAL_PREFIX)) continue;
             String key = stroke.substring(Leader.CANONICAL_PREFIX.length());
-            if (key.indexOf('+') < 0) return key;
+            // Shift is all the Trmx key takes beside its key.
+            if ((key.startsWith("shift+") ? key.substring(6) : key).indexOf('+') < 0) return key;
         }
         return null;
     }
@@ -186,7 +184,7 @@ final class GettingAroundSection implements SetupSection {
 
     @Override
     public boolean onContinue(@NonNull SetupState state) {
-        return !mWalks || mPractice == null || !mPractice.next();
+        return mGuide || mPractice == null || !mPractice.next();
     }
 
     /** Anything held with Ctrl or Alt, and the key a leader of one's own waits for, stays here. */

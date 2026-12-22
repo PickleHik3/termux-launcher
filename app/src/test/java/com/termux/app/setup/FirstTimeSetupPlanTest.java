@@ -311,4 +311,40 @@ public class FirstTimeSetupPlanTest {
         assertTrue(FirstLaunchJobs.claim(picks));
         assertFalse(FirstLaunchJobs.claim(picks));
     }
+
+    /** Setup run again while the first run's installs still go. */
+    @Test
+    public void whatIsOnItsWayIsNotAskedForAgainAndWhatIsNewStillIs() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.voiceDictate = true;
+        picks.readAloud = true;
+        FirstTimeSetupPlan.Jobs first = FirstTimeSetupPlan.jobs(picks, facts);
+        facts.onTheWay.addAll(FirstTimeSetupPlan.jobItems(FirstTimeSetupPlan.jobKey(first.storeItems)));
+        facts.onTheWay.add(FirstTimeSetupPlan.READ_ALOUD_MODEL);
+        facts.graphicsOnTheWay = true;
+        picks.fastfetch = true;
+        facts.updater = true;
+        facts.onTheWay.add(FirstTimeSetupPlan.ITEM_FISH);
+        assertTrue("Fish on its way is what the terminal step shows", FirstTimeSetupPlan.startsOnTrmxShell(facts));
+
+        FirstTimeSetupPlan.Jobs second = FirstTimeSetupPlan.jobs(picks, facts);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FASTFETCH), second.storeItems);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.voiceModel(facts, true)), second.models);
+        assertFalse(second.graphics);
+        assertFalse("another set is another job", FirstTimeSetupPlan.jobKey(first.storeItems)
+            .equals(FirstTimeSetupPlan.jobKey(second.storeItems)));
+    }
+
+    @Test
+    public void aLaterSetupPutsAwayAFailedOneOnlyWhenNothingOfItIsLeft() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        com.termux.app.install.InstallJob failed = FirstLaunchJobs.tools(
+            java.util.Arrays.asList(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.ITEM_ANDROID), facts);
+        facts.trmxShell = true;
+        assertTrue(FirstLaunchJobs.tools(
+            java.util.Collections.singletonList(FirstTimeSetupPlan.ITEM_ANDROID), facts).settles(failed));
+        assertFalse("Android tools are still missing", FirstLaunchJobs.tools(
+            java.util.Collections.singletonList(FirstTimeSetupPlan.ITEM_CLAUDE), facts).settles(failed));
+    }
 }

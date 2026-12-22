@@ -32,13 +32,17 @@ final class FirstLaunchJobs {
 
     private FirstLaunchJobs() {}
 
+    /** What {@link #start} set going, by the screen that shows it. */
+    enum Started { NOTHING, INSTALLS, MODELS }
+
     /**
      * Writes the picks that are settings and starts the downloads and installs the rest need.
      * Main thread, once. Opens nothing and waits for nothing; everything slow runs on the
      * install runner or a worker, and one that needs a network waits for it.
      */
-    static void start(@NonNull Context context, @NonNull FlowPicks picks) {
-        if (!claim(picks)) return;
+    @NonNull
+    static Started start(@NonNull Context context, @NonNull FlowPicks picks) {
+        if (!claim(picks)) return Started.NOTHING;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
             FirstFont.start(app, picks.font);
@@ -46,13 +50,17 @@ final class FirstLaunchJobs {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the font", e);
         }
         FirstTimeSetupPlan.Jobs jobs;
+        FirstTimeSetupPlan.Facts facts;
         try {
-            jobs = FirstTimeSetupPlan.jobs(picks, FirstTimeSetupFacts.read(app, false));
+            facts = FirstTimeSetupFacts.read(app, false);
+            jobs = FirstTimeSetupPlan.jobs(picks, facts);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not plan the picks", e);
-            return;
+            return Started.NOTHING;
         }
-        run(app, jobs);
+        run(app, jobs, facts);
+        return jobs.graphics || !jobs.storeItems.isEmpty() ? Started.INSTALLS
+            : jobs.models.isEmpty() ? Started.NOTHING : Started.MODELS;
     }
 
     /**
@@ -65,7 +73,8 @@ final class FirstLaunchJobs {
         return true;
     }
 
-    private static void run(@NonNull Context app, @NonNull FirstTimeSetupPlan.Jobs jobs) {
+    private static void run(@NonNull Context app, @NonNull FirstTimeSetupPlan.Jobs jobs,
+                            @NonNull FirstTimeSetupPlan.Facts facts) {
         if (jobs.isEmpty()) return;
         try {
             TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app);
@@ -94,10 +103,7 @@ final class FirstLaunchJobs {
         if (!jobs.storeItems.isEmpty()) {
             try {
                 if (jobs.storeItems.contains(FirstTimeSetupPlan.ITEM_FISH)) ShellNews.asked(app);
-                InstallRun.get(app).start(InstallJob.of(InstallJob.Kind.FIRST_SETUP,
-                        FirstTimeSetupPlan.storeCommand(jobs.storeItems))
-                    .named("", "first-setup")
-                    .limit(TOOLS_LIMIT_MS));
+                InstallRun.get(app).start(tools(jobs.storeItems, facts));
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the tools", e);
             }
@@ -114,6 +120,20 @@ final class FirstLaunchJobs {
             }
         }
         if (jobs.provider != null) saveProvider(app, jobs.provider, jobs.key);
+    }
+
+    /** The store's tools as one job; an earlier one that failed is over once its tools are here or in this one. */
+    @NonNull
+    static InstallJob tools(@NonNull List<String> items, @NonNull FirstTimeSetupPlan.Facts facts) {
+        return InstallJob.of(InstallJob.Kind.FIRST_SETUP, FirstTimeSetupPlan.storeCommand(items))
+            .named("", FirstTimeSetupPlan.jobKey(items))
+            .limit(TOOLS_LIMIT_MS)
+            .settling(failed -> {
+                if (failed.kind != InstallJob.Kind.FIRST_SETUP) return false;
+                for (String item : FirstTimeSetupPlan.jobItems(failed.key))
+                    if (!items.contains(item) && !facts.itemDone(item)) return false;
+                return true;
+            });
     }
 
     /** The key goes into the encrypted store off the main thread, as Settings saves it. */

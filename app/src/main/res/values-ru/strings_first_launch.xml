@@ -23,5 +23,29 @@
     <string name="first_launch_look_picture">Обои</string>
     <string name="first_launch_look_picture_line">Выберите другую картинку</string>
     <string name="first_launch_look_foot">Сменить можно в любой момент в разделе «Оформление».</string>
-    <string name="first_launch_look_apply">Применить</string>
+
+    <string name="first_launch_review_name">Проверка</string>
+    <string name="first_launch_review_title">Всё готово</string>
+    <string name="first_launch_review_line">Нажмите на пункт, чтобы изменить его.</string>
+    <string name="first_launch_review_ready">Можно пользоваться</string>
+    <string name="first_launch_review_apps">Главный экран и приложения</string>
+    <string name="first_launch_review_terminal_ready">Ждать установки не нужно</string>
+    <string name="first_launch_review_terminal_preparing">Ещё готовится. Откроется сам.</string>
+    <string name="first_launch_review_attention">Требует внимания</string>
+    <string name="first_launch_review_key">Добавьте ключ, чтобы пользоваться выбранным сервисом.</string>
+    <string name="first_launch_review_microphone">Разрешите микрофон, чтобы диктовать.</string>
+    <string name="first_launch_review_access_line">Не разрешено: %1$s. Разрешить можно позже.</string>
+    <string name="first_launch_review_access_all">Всё разрешено</string>
+    <string name="first_launch_review_under_way">Выполняется</string>
+    <string name="first_launch_review_installs">Установится после завершения</string>
+    <string name="first_launch_review_installs_none">Устанавливать нечего</string>
+    <string name="first_launch_review_follow">Завершить и показать ход установки</string>
+    <string name="first_launch_review_follow_line">Во время установки можно пользоваться Trmx.</string>
+    <string name="first_launch_review_choices">Ваш выбор</string>
+    <string name="first_launch_review_shell_installs">Настройка Trmx с Fish. Открытый сейчас терминал останется прежним, а новые откроются в Fish, когда он установится.</string>
+    <string name="first_launch_review_shell_installing">Fish устанавливается. Новые терминалы откроются в нём, когда он будет готов.</string>
+    <string name="first_launch_review_shell_now">Новые терминалы открываются в %1$s.</string>
+    <string name="first_launch_review_look_line">%1$s, %2$s, %3$d dp</string>
+    <string name="first_launch_review_wallpaper">Текущая картинка на телефоне</string>
+    <string name="first_launch_review_wallpaper_off">Не видны за Trmx</string>
 </resources>

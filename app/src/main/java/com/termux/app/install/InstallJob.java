@@ -9,6 +9,7 @@ import androidx.annotation.WorkerThread;
 import com.termux.R;
 
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * One install the {@link InstallRun} runs: what it is (its {@link Kind} and, for a desktop, which),
@@ -76,10 +77,13 @@ public final class InstallJob {
      * interrupt to put back what it installed), rather than ending it.
      */
     public final boolean interrupts;
+    /** The failed jobs, besides the same one, this one leaves nothing to finish of; or null. */
+    @Nullable private final Predicate<InstallJob> settles;
 
     private InstallJob(@NonNull Kind kind, @NonNull String label, @NonNull String key,
                        @NonNull String command, @Nullable String secret, @Nullable Check check,
-                       @Nullable Effect effect, long limitMs, boolean interrupts) {
+                       @Nullable Effect effect, long limitMs, boolean interrupts,
+                       @Nullable Predicate<InstallJob> settles) {
         this.kind = kind;
         this.label = label;
         this.key = key;
@@ -89,37 +93,50 @@ public final class InstallJob {
         this.effect = effect;
         this.limitMs = limitMs;
         this.interrupts = interrupts;
+        this.settles = settles;
     }
 
     @NonNull
     public static InstallJob of(@NonNull Kind kind, @NonNull String command) {
-        return new InstallJob(kind, "", "", command, null, null, null, 0, false);
+        return new InstallJob(kind, "", "", command, null, null, null, 0, false, null);
     }
 
     @NonNull public InstallJob named(@NonNull String label, @NonNull String key) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts, settles);
     }
 
     @NonNull public InstallJob secret(@Nullable String secret) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts, settles);
     }
 
     @NonNull public InstallJob checkedBy(@Nullable Check check) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts, settles);
     }
 
     @NonNull public InstallJob then(@Nullable Effect effect) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts, settles);
     }
 
     /** Ends it as failed once it has run {@code ms}. */
     @NonNull public InstallJob limit(long ms) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, ms, interrupts);
+        return new InstallJob(kind, label, key, command, secret, check, effect, ms, interrupts, settles);
     }
 
     /** Stop interrupts it rather than ending it ({@link #interrupts}). */
     @NonNull public InstallJob interruptedToStop() {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, true);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, true, settles);
+    }
+
+    /** Also puts away the failed jobs {@code failed} answers true for once it starts. */
+    @NonNull public InstallJob settling(@Nullable Predicate<InstallJob> failed) {
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts, failed);
+    }
+
+    /** Whether {@code failed} has nothing left to finish once this job runs. */
+    public boolean settles(@NonNull InstallJob failed) {
+        if (failed.sameAs(this) || settles != null && settles.test(failed)) return true;
+        // A desktop that is being removed is not waiting to be finished any more.
+        return kind == Kind.DESKTOP_REMOVE && failed.kind == Kind.DESKTOP_INSTALL && failed.key.equals(key);
     }
 
     /** Whether {@code other} is the same install (kind and key), whatever its command. */

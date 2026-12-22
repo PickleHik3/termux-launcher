@@ -47,6 +47,12 @@ public final class SetupStatus {
         this.key = key;
     }
 
+    /** The model downloads, before the first of them says so itself. */
+    @NonNull
+    static SetupStatus models() {
+        return new SetupStatus(Kind.WORKING, About.MODELS, null, "");
+    }
+
     /** What the parts of setup say now. */
     static final class Parts {
         boolean terminalFailed;
@@ -137,6 +143,12 @@ public final class SetupStatus {
     }
 
     /** Whether the card says the same for {@code a} and {@code b}. */
+    static boolean same(@NonNull List<SetupStatus> a, @NonNull List<SetupStatus> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) if (!same(a.get(i), b.get(i))) return false;
+        return true;
+    }
+
     static boolean same(@Nullable SetupStatus a, @Nullable SetupStatus b) {
         if (a == null || b == null) return a == b;
         return a.kind == b.kind && a.about == b.about && a.key.equals(b.key) && a.kept == b.kept

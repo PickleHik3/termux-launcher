@@ -3567,7 +3567,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The first-launch flow's last step: the picked Look becomes the Look everywhere (every
+     * The first-launch flow's end: the picked Look becomes the Look everywhere (every
      * surface's own Opacity and Blur cleared), and Global's corners, tint, grain and Thicker glass
      * go back to what ships. The flow said what it replaces, so neither upgrade notice about the
      * look has anything left to say.
@@ -3762,7 +3762,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.setup.progress.SetupProgress.get(this).check();
         // The terminal panes say when the setup failed, or stop saying it.
         if (mTilingDesktop != null) mArrangementAutosaveHandler.post(mTilingDesktop::onShellsReady);
-        if (!mSetupWizardAwaitsBootstrap) return;
+        if (!mSetupWizardAwaitsBootstrap) {
+            // A retry from the wizard ended: the step up says so.
+            if (mSetupWizard != null) mSetupWizard.onActivityResumed();
+            return;
+        }
         mSetupWizardAwaitsBootstrap = false;
         View content = findViewById(android.R.id.content);
         if (content != null) content.removeCallbacks(mSetupWizardBootstrapBackstop);
@@ -13009,6 +13013,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass lets go of its entries, pictures and frames with the window.
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().releaseAll();
         if (mTipCard != null) mTipCard.close();
+        if (mSetupWizard != null) mSetupWizard.release();
         if (mDrawerToolStore != null && mDrawerToolListener != null) {
             mDrawerToolStore.unregisterOnSharedPreferenceChangeListener(mDrawerToolListener);
         }

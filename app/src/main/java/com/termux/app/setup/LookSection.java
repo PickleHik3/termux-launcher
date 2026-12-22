@@ -33,8 +33,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The flow's last step: pick a Look, and the terminal's font and text size with it. A sample
- * terminal at its real size stands over the real Dock, both on the Look tapped. It cannot be skipped. A tap wears the Look at once, so the
+ * Pick a Look, and the terminal's font and text size with it. A sample terminal at its real size
+ * stands over the real Dock, both on the Look tapped. It cannot be skipped. A tap wears the Look at once, so the
  * live launcher above the card shows it; the flow's finish then makes it the Look everywhere,
  * with every surface's own values and Global's corners, tint and grain back to what ships, so
  * everyone leaves the flow on a look the editor knows.
@@ -71,6 +71,7 @@ final class LookSection implements SetupSection {
         List<String> ids = shippedLooks(looks == null ? null : looks.lookIds());
         if (mPicked == null || !ids.contains(mPicked))
             mPicked = startLook(ids, looks == null ? null : looks.look());
+        state.picks().lookId = mPicked;
         LinearLayout page = FlowRows.page(context);
         FlowRows.heading(page, R.string.first_launch_look_title, state.updater()
             ? R.string.first_launch_look_line_updater : R.string.first_launch_look_line);
@@ -91,6 +92,7 @@ final class LookSection implements SetupSection {
             cell.setOnClickListener(view -> {
                 if (id.equals(mPicked)) return;
                 mPicked = id;
+                state.picks().lookId = id;
                 // Worn as it is, so the miniature shows it; own values go when the flow finishes.
                 if (looks != null) looks.wear(id);
                 for (Map.Entry<String, TextView> entry : cells.entrySet())
@@ -108,7 +110,7 @@ final class LookSection implements SetupSection {
         page.addView(row, SetupUi.matchWrap(SetupUi.dp(context, 16)));
         addText(context, page, state);
         addWallpaperOffer(context, page, actions);
-        if (mWallpaper != null) state.setWallpaperOffered();
+        if (mWallpaper != null) state.picks().wallpaperOffered = true;
         if (actions != null)
             FlowRows.row(FlowRows.section(page, 0), R.string.first_launch_look_picture,
                 R.string.first_launch_look_picture_line).onTap(actions::pickWallpaper);
@@ -208,7 +210,7 @@ final class LookSection implements SetupSection {
 
     /** The font there is now, by the name the user knows it by. */
     @NonNull
-    private static String nowName(@NonNull Context context) {
+    static String nowName(@NonNull Context context) {
         FontCatalog.Family inUse = FirstFont.inUse(context);
         if (inUse != null) return inUse.displayName;
         return context.getString(FirstFont.isAndroids() ? R.string.first_launch_look_font_android
@@ -216,7 +218,7 @@ final class LookSection implements SetupSection {
     }
 
     @Nullable
-    private static FontCatalog.Family picked(@NonNull Context context, @NonNull FlowPicks picks) {
+    static FontCatalog.Family picked(@NonNull Context context, @NonNull FlowPicks picks) {
         for (FontCatalog.Family family : FirstFont.offered(context))
             if (family.id.equals(picks.font)) return family;
         return null;
@@ -340,17 +342,6 @@ final class LookSection implements SetupSection {
     @Override
     public boolean canSkip() {
         return false;
-    }
-
-    @Override
-    public int continueRes() {
-        return R.string.first_launch_look_apply;
-    }
-
-    @Override
-    public boolean onContinue(@NonNull SetupState state) {
-        state.setLookId(mPicked == null ? TrmxLooks.CLEAR : mPicked);
-        return true;
     }
 
     /** The Looks the step offers: every shipped one, in filmstrip order. Custom is not a pick. */
