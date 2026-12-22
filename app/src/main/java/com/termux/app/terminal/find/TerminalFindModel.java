@@ -28,6 +28,11 @@ public final class TerminalFindModel {
      */
     public static final int MAX_MATCHES = 500;
 
+    /** How far from where it should be a place is looked for: more than a row's dropped end. */
+    private static final int FOLLOW_REACH = 512;
+    /** How many characters on each side tell a place from the others like it. */
+    private static final int FOLLOW_CONTEXT = 256;
+
     public enum Mode { TYPING, NAVIGATE, SELECT }
 
     /** What the caller has to do after a key: nothing, redraw, or the session is over. */
@@ -88,65 +93,93 @@ public final class TerminalFindModel {
     public void rowsMoved(@NonNull List<Line> snapshot) {
         if (snapshot.isEmpty()) return;
         Match was = currentMatch();
-        int count = matches.size();
-        int index = current;
-        long match = was == null ? 0 : textFrom(was.row, was.startColumn);
-        long cursor = textFrom(cursorRow, cursorColumn);
-        long anchor = textFrom(anchorRow, anchorColumn);
+        String before = text();
+        int match = was == null ? 0 : offsetOf(was.row, was.startColumn);
+        int cursor = offsetOf(cursorRow, cursorColumn);
+        int anchor = offsetOf(anchorRow, anchorColumn);
         lines.clear();
         lines.addAll(snapshot);
         searched = "";
         research();
-        if (was != null) current = matchAt(rowOf(match), columnOf(match));
-        if (was != null && matches.size() == count && !liesAt(match)) {
-            // The end of the text may be gone: a prompt's right side is dropped when the width
-            // changes. The match, known by its number then, tells how much, and the other places
-            // lost as much below them.
-            current = index;
-            Match is = matches.get(index);
-            long lost = match - textFrom(is.row, is.startColumn);
-            if (cursor > 0) cursor = Math.max(0, cursor - lost);
-            if (anchor > 0) anchor = Math.max(0, anchor - lost);
+        String after = text();
+        int[] place = placeAt(follow(before, match, after));
+        if (was != null) current = matchAt(place[0], place[1]);
+        place = placeAt(follow(before, cursor, after));
+        cursorRow = place[0];
+        cursorColumn = place[1];
+        place = placeAt(follow(before, anchor, after));
+        anchorRow = place[0];
+        anchorColumn = place[1];
+    }
+
+    /** All rows down to the last with anything on it as one run of text, however they wrap. */
+    @NonNull
+    private String text() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0, newest = newestText(); i <= newest; i++)
+            text.append(lines.get(i).text.isEmpty() ? "\n" : lines.get(i).text);
+        return text.toString();
+    }
+
+    /** A place as an offset in {@link #text}; each blank row below the text is one further. */
+    private int offsetOf(int row, int column) {
+        int index = row - firstRow();
+        int newest = newestText();
+        int offset = 0;
+        for (int i = 0; i < index && i <= newest; i++) offset += extent(i);
+        return index > newest ? offset + index - newest - 1
+            : offset + Math.min(column, extent(index) - 1);
+    }
+
+    /** The row and column of an offset in {@link #text}. */
+    @NonNull
+    private int[] placeAt(int offset) {
+        int newest = newestText();
+        int last = lines.size() - 1;
+        for (int i = 0; i <= newest; i++) {
+            int extent = extent(i);
+            if (offset < extent || i == last)
+                return new int[] {lines.get(i).row, Math.min(offset, extent - 1)};
+            offset -= extent;
         }
-        cursorRow = rowOf(cursor);
-        cursorColumn = columnOf(cursor);
-        anchorRow = rowOf(anchor);
-        anchorColumn = columnOf(anchor);
+        return new int[] {lines.get(Math.min(newest + 1 + offset, last)).row, 0};
     }
 
     /**
-     * How much text lies from a place to the end of it. Lines wrap at another column when the width
-     * changes and the oldest may be gone, but this stays. A blank row counts as one; below the last
-     * text it is the rows since, negative.
+     * Where the text at {@code offset} of {@code before} lies in {@code after}. As far from the end
+     * as it was, unless the end is gone: a prompt's right side is dropped when the width changes.
+     * So it is where most of the characters around it are the same, the nearest such place.
      */
-    private long textFrom(int row, int column) {
-        int newest = newestText();
-        int index = row - firstRow();
-        if (index > newest) return newest - index;
-        long text = extent(index) - Math.min(column, extent(index) - 1);
-        for (int i = index + 1; i <= newest; i++) text += extent(i);
-        return text;
+    private static int follow(@NonNull String before, int offset, @NonNull String after) {
+        int expected = after.length() - before.length() + offset;
+        if (offset >= before.length()) return expected;
+        int found = clamp(expected, 0, Math.max(0, after.length() - 1));
+        int most = 0;
+        for (int away = 0; away <= FOLLOW_REACH; away++) {
+            int same = sameAround(before, offset, after, expected + away);
+            if (same > most) {
+                most = same;
+                found = expected + away;
+            }
+            same = sameAround(before, offset, after, expected - away);
+            if (same > most) {
+                most = same;
+                found = expected - away;
+            }
+        }
+        return found;
     }
 
-    /** The row {@link #textFrom} gave {@code text} for; the oldest when that text is gone. */
-    private int rowOf(long text) {
-        return firstRow() + indexOf(text);
-    }
-
-    private int columnOf(long text) {
-        int index = indexOf(text);
-        int newest = newestText();
-        // From a blank row below the text that is no longer there: the end of the text.
-        if (text <= 0) return index == newest ? extent(index) - 1 : 0;
-        for (int i = index + 1; i <= newest; i++) text -= extent(i);
-        return (int) Math.max(0, extent(index) - text);
-    }
-
-    private int indexOf(long text) {
-        int index = newestText();
-        if (text <= 0) return clamp((int) (index - text), 0, Math.max(0, lines.size() - 1));
-        while (index > 0 && text > extent(index)) text -= extent(index--);
-        return Math.max(0, index);
+    /** How many characters in a row are the same around two places; 0 when those at them differ. */
+    private static int sameAround(@NonNull String a, int atA, @NonNull String b, int atB) {
+        if (atB < 0 || atB >= b.length() || a.charAt(atA) != b.charAt(atB)) return 0;
+        int newer = 1;
+        while (newer < FOLLOW_CONTEXT && atA + newer < a.length() && atB + newer < b.length()
+            && a.charAt(atA + newer) == b.charAt(atB + newer)) newer++;
+        int older = 0;
+        while (older < FOLLOW_CONTEXT && older < atA && older < atB
+            && a.charAt(atA - older - 1) == b.charAt(atB - older - 1)) older++;
+        return newer + older;
     }
 
     private int extent(int index) { return Math.max(1, lines.get(index).text.length()); }
@@ -156,12 +189,6 @@ public final class TerminalFindModel {
         int index = lines.size() - 1;
         while (index >= 0 && lines.get(index).text.trim().isEmpty()) index--;
         return index;
-    }
-
-    /** Whether the current match has exactly {@code text} from its start to the end of the text. */
-    private boolean liesAt(long text) {
-        Match match = currentMatch();
-        return match != null && textFrom(match.row, match.startColumn) == text;
     }
 
     /** The match at a place, else the last one before it, else the first; -1 without matches. */

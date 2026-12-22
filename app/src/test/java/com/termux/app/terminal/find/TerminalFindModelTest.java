@@ -272,8 +272,11 @@ public class TerminalFindModelTest {
                 for (int c = random.nextInt(4) == 0 ? 0 : 1 + random.nextInt(40); c > 0; c--) line.append((char) ('a' + random.nextInt(26)));
                 text.add(line.toString());
             }
-            text.add("end");
+            // Half of them end in a prompt with a right side, which the first change of width drops.
+            boolean prompt = random.nextBoolean();
+            text.add(prompt ? "#" + " ".repeat(random.nextInt(60)) + "#" : "#");
             TerminalFindModel model = new TerminalFindModel(wrapped(text, 5 + random.nextInt(30), random.nextInt(3)));
+            text.set(12, "#");
             model.typeText("" + (char) ('a' + random.nextInt(26)));
             for (int i = random.nextInt(4); i > 0; i--) model.step(-1);
             model.commitQuery();
@@ -282,8 +285,8 @@ public class TerminalFindModelTest {
             move(model, random);
             for (int turn = 0; turn < 3; turn++) {
                 String selected = model.selectedText().replace("\n", "");
-                // Only blank rows are selected, and they may be gone: there is no text to stay on.
-                if (selected.isEmpty()) break;
+                // Blank rows or the prompt, which may be gone: there is no text to stay on.
+                if (selected.isEmpty() || prompt && turn == 0 && selected.contains("#")) break;
                 String counter = model.counter();
                 model.rowsMoved(wrapped(text, 5 + random.nextInt(30), random.nextInt(3)));
                 assertEquals("round " + round, selected, model.selectedText().replace("\n", ""));
@@ -322,6 +325,21 @@ public class TerminalFindModelTest {
         model.rowsMoved(wrapped(text, 98, 1));
         assertEquals("1/2", model.counter());
         assertEquals("error2", model.selectedText());
+    }
+
+    /** The current match itself is split, and another is whole again: as many as before, not the same. */
+    @Test public void aTerminalThatSplitsTheCurrentMatchKeepsTheSelectionOnIt() {
+        List<String> text = Arrays.asList(".".repeat(96) + "error1", ".".repeat(43) + "error3");
+        TerminalFindModel model = new TerminalFindModel(wrapped(text, 45, 1));
+        model.typeText("error");
+        model.commitQuery();
+        model.command('v', false);
+        for (int i = 0; i < 5; i++) model.command('l', false);
+        assertEquals("error1", model.selectedText());
+
+        model.rowsMoved(wrapped(text, 98, 1));
+        assertEquals("1/1", model.counter());
+        assertEquals("error1", model.selectedText().replace("\n", ""));
     }
 
     private static void move(TerminalFindModel model, Random random) {
