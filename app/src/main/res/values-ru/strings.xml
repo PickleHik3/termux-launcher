@@ -241,9 +241,7 @@
     <string name="settings_gui_apps_row_summary">Ещё не настроено</string>
     <string name="settings_gui_apps_row_summary_copied">Команда скопирована. Выполните её в терминале</string>
     <string name="settings_gui_apps_row_summary_nix">Добавить приложения через nix</string>
-    <string name="settings_gui_apps_row_with_both">%1$s с браузером и файловым менеджером</string>
-    <string name="settings_gui_apps_row_with_browser">%1$s с браузером</string>
-    <string name="settings_gui_apps_row_with_files">%1$s с файловым менеджером</string>
+    <string name="settings_gui_apps_row_with">%1$s: %2$s</string>
     <string name="settings_gui_apps_row_missing_wayland">Ещё не хватает нескольких компонентов</string>
     <string name="settings_gui_apps_switch_title_wayland">Для Wayland Display не хватает нескольких компонентов</string>
     <string name="settings_gui_apps_switch_title_x11">Для X11 Display не хватает нескольких компонентов</string>
@@ -253,6 +251,10 @@
     <string name="settings_gui_apps_row_missing_x11">Ещё не хватает нескольких компонентов</string>
     <string name="settings_gui_apps_starter_browser">Браузер</string>
     <string name="settings_gui_apps_starter_files">Файловый менеджер</string>
+    <string name="settings_gui_apps_starter_editor">Текстовый редактор</string>
+    <string name="settings_gui_apps_starter_images">Просмотр изображений</string>
+    <string name="settings_gui_apps_starter_pdf">Просмотр PDF</string>
+    <string name="settings_gui_apps_starter_unavailable">Здесь недоступно. Чтобы получить это приложение, выберите источник «%1$s».</string>
     <string name="settings_gui_apps_starter_desktop">Рабочий стол</string>
     <string name="settings_gui_apps_desktop_none">Без рабочего стола</string>
     <string name="settings_gui_apps_desktop_none_summary">Только приложения выше</string>

@@ -360,9 +360,9 @@ public class GuiAppsSetupTest {
         assertEquals(GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL),
             GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL, AppEdition.TERMUX));
         assertEquals(withSound(XFCE_RECORD + "pkg install -y x11-repo && pkg install -y "
-                + "xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio firefox pcmanfm mousepad xfce4-terminal "
+                + "xkeyboard-config dbus openbox fcitx5 fcitx5-gtk3 fcitx5-qt pulseaudio firefox pcmanfm mousepad ristretto xpdf xfce4-terminal "
                 + "xfce4 xfdesktop xfce4-pulseaudio-plugin pavucontrol xfce4-whiskermenu-plugin tumbler "
-                + "thunar-archive-plugin xarchiver xfce4-screenshooter xfce4-clipman-plugin ristretto "
+                + "thunar-archive-plugin xarchiver xfce4-screenshooter xfce4-clipman-plugin "
                 + "papirus-icon-theme") + X11_MARKER,
             GuiAppsSetup.command(Route.X11_REPO, Distro.DEBIAN, ALL, AppEdition.TERMUX));
     }

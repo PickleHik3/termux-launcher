@@ -359,6 +359,13 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (mScroll != null) mScroll.scrollTo(0, 0);
     }
 
+    /** Draws the step again where the user has scrolled to: a pick on it, not another step. */
+    private void renderInPlace() {
+        int scrollY = mScroll == null ? 0 : mScroll.getScrollY();
+        render();
+        if (mScroll != null) mScroll.post(() -> mScroll.scrollTo(0, scrollY));
+    }
+
     /** completed = primary, current = primary container with its label, upcoming = outline. */
     @NonNull
     private View pill(@NonNull Context context, @NonNull List<Step> steps, int index, int current) {
@@ -492,18 +499,24 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         for (GuiAppsSetup.StarterApp app
             : GuiAppsSetupGuide.startersOffered(mEdition, choices.route)) {
             boolean ticked = choices.starters.contains(app);
-            String title = context.getString(app == GuiAppsSetup.StarterApp.BROWSER
-                ? R.string.settings_gui_apps_starter_browser
-                : app == GuiAppsSetup.StarterApp.DESKTOP
-                ? R.string.settings_gui_apps_starter_desktop
-                : R.string.settings_gui_apps_starter_files);
+            String title = context.getString(starterTitle(app));
             // The app the command would actually fetch: Firefox ESR on Debian, Falkon on Ubuntu.
             String summary = GuiAppsSetup.starterAppName(choices.route, choices.distro, app);
             mBody.addView(optionCard(context, title, summary, null, ticked, true, v -> {
                 mPrefs.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, !ticked)
                     .apply();
-                render();
+                renderInPlace();
             }));
+        }
+        for (GuiAppsSetup.StarterApp app
+            : GuiAppsSetupGuide.startersUnavailable(mEdition, choices.route)) {
+            View card = optionCard(context, context.getString(starterTitle(app)),
+                context.getString(R.string.settings_gui_apps_starter_unavailable,
+                    context.getString(R.string.settings_gui_apps_source_linux)), null, false, true, v -> { });
+            card.setEnabled(false);
+            card.setClickable(false);
+            card.setAlpha(0.6f);
+            mBody.addView(card);
         }
         // Termux's route picks one desktop, or none, from what this build offers.
         java.util.List<com.termux.app.x11.DesktopCatalogue.Desktop> desktops =
@@ -520,9 +533,20 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         }
     }
 
+    private static int starterTitle(@NonNull GuiAppsSetup.StarterApp app) {
+        switch (app) {
+            case BROWSER: return R.string.settings_gui_apps_starter_browser;
+            case FILE_MANAGER: return R.string.settings_gui_apps_starter_files;
+            case TEXT_EDITOR: return R.string.settings_gui_apps_starter_editor;
+            case IMAGE_VIEWER: return R.string.settings_gui_apps_starter_images;
+            case PDF_VIEWER: return R.string.settings_gui_apps_starter_pdf;
+            default: return R.string.settings_gui_apps_starter_desktop;
+        }
+    }
+
     private void pickDesktop(@NonNull String id) {
         mPrefs.edit().putString(GuiAppsSetupGuide.KEY_DESKTOP, id).apply();
-        render();
+        renderInPlace();
     }
 
     private void renderCommand(@NonNull Context context) {
@@ -946,9 +970,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 mInstalled = found;
                 // Only the two steps that show it, and where the user was scrolled to.
                 if (mStep != Step.DISTRO && mStep != Step.COMMAND) return;
-                int scrollY = mScroll == null ? 0 : mScroll.getScrollY();
-                render();
-                if (mScroll != null) mScroll.post(() -> mScroll.scrollTo(0, scrollY));
+                renderInPlace();
             });
         });
     }
