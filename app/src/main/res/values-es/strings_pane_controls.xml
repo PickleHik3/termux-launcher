@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pane_controls_edit_widgets">Editar widgets</string>
+    <string name="pane_controls_add_page">Añadir página</string>
+    <string name="app_drawer_corner_edit">Editar</string>
+    <string name="app_drawer_corner_done">Listo</string>
+    <string name="app_drawer_corner_reset_order">Restablecer orden</string>
+    <string name="app_drawer_corner_grid_size">Tamaño de la cuadrícula</string>
+    <string name="pane_controls_wallpaper_style">Apariencia</string>
+    <string name="pane_controls_auto_tiling_on_title">Mosaico automático activado</string>
+    <string name="pane_controls_auto_tiling_on_sub">Los paneles nuevos se ordenan solos</string>
+    <string name="pane_controls_auto_tiling_off_title">Mosaico automático desactivado</string>
+    <string name="pane_controls_auto_tiling_off_sub">Divide y ajusta tú los paneles</string>
+    <string name="pane_controls_open_settings">Abrir ajustes</string>
+    <string name="pane_controls_turn_display_on">Activar la pantalla de Linux</string>
+    <string name="pane_controls_turn_display_off">Desactivar la pantalla de Linux</string>
+    <string name="pane_controls_help">Ayuda</string>
+</resources>

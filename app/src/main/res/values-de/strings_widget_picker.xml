@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_picker_title">Widget hinzufügen</string>
+    <string name="widget_picker_close">Widget-Auswahl schließen</string>
+    <string name="widget_picker_loading">Widgets werden geladen…</string>
+    <string name="widget_picker_empty">Keine Widgets verfügbar</string>
+    <string name="widget_picker_grid_full_title">Das Raster ist voll</string>
+    <string name="widget_picker_grid_full">Kein Widget passt ins Raster.</string>
+    <string name="widget_picker_no_room_on_page">Kein Platz auf dieser Seite. Halte das Widget, um es auf eine andere Seite zu setzen.</string>
+    <string name="widget_picker_card_span">%1$d × %2$d Zellen</string>
+    <string name="widget_picker_card_span_minimum">%1$d × %2$d Zellen · mindestens %3$d × %4$d</string>
+    <string name="widget_picker_card_description">%1$s, %2$s, halten, um es auf eine Seite zu setzen</string>
+    <string name="widget_picker_card_description_too_big">%1$s, %2$s, zu groß für dieses Raster</string>
+</resources>

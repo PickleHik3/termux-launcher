@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_calendar_allow_access">Kalenderzugriff erlauben</string>
+    <string name="bw_calendar_allow_short">Zugriff erlauben</string>
+    <string name="bw_calendar_nothing_else_today">Heute nichts mehr</string>
+    <string name="bw_calendar_no_events">Keine Termine</string>
+    <plurals name="bw_calendar_events_count">
+        <item quantity="one">%1$d Termin</item>
+        <item quantity="other">%1$d Termine</item>
+    </plurals>
+    <string name="bw_calendar_now">jetzt</string>
+    <string name="bw_calendar_in_minutes">in %1$d min</string>
+    <string name="bw_calendar_in_hours">in %1$d h</string>
+    <string name="bw_calendar_tomorrow">Morgen</string>
+    <string name="bw_calendar_all_day">Ganztägig</string>
+    <string name="bw_calendar_today">Heute</string>
+    <string name="bw_calendar_previous_month">Voriger Monat</string>
+    <string name="bw_calendar_next_month">Nächster Monat</string>
+    <string name="bw_calendar_this_month">Zurück zu diesem Monat</string>
+    <string name="bw_calendar_untitled">(Kein Titel)</string>
+    <string name="bw_calendar_next_up">Als Nächstes</string>
+    <string name="bw_calendar_view">Bei 2×2</string>
+    <string name="bw_calendar_view_events">Termine</string>
+    <string name="bw_calendar_view_month">Monat</string>
+    <string name="bw_calendar_cd_next">Als Nächstes: %1$s, %2$s</string>
+    <string name="bw_calendar_cd_access">Der Kalenderzugriff ist aus. Zum Erlauben tippen.</string>
+    <string name="bw_calendar_cd_open_event">%1$s, %2$s. Öffnet den Termin.</string>
+    <string name="bw_calendar_sample_standup">Daily</string>
+    <string name="bw_calendar_sample_standup_place">Google Meet</string>
+    <string name="bw_calendar_sample_library">Treffen in der Bibliothek</string>
+    <string name="bw_calendar_sample_library_place">Campus Shuwaikh</string>
+    <string name="bw_calendar_sample_gym">Fitnessstudio</string>
+    <string name="bw_calendar_sample_gym_place">Salmiya</string>
+    <string name="bw_calendar_sample_dentist">Zahnarzt</string>
+</resources>

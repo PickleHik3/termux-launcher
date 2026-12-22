@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_dock_row_options">Ein-/ausblenden</string>
+    <string name="editor_dock_appearance">Darstellung</string>
+    <string name="editor_dock_bar_az">A–Z</string>
+    <string name="editor_dock_icon_pack">Symbolpaket</string>
+    <string name="editor_dock_icon_pack_global">Wie Home</string>
+    <string name="editor_dock_apps_in_dock">Apps im Dock</string>
+    <string name="editor_dock_apps_fit_hint">Bei Größe %2$s passen höchstens %1$d.</string>
+    <string name="editor_dock_icon_pack_row">Symbolpaket für das Dock</string>
+    <string name="editor_link_icon_pack_summary">Pakete für die Apps auf Home</string>
+    <string name="editor_dock_az_glass">Glashintergrund</string>
+    <string name="editor_dock_az_show">Zeigen</string>
+    <string name="editor_dock_az_shown">Sichtbar</string>
+    <string name="editor_dock_az_faint">Schwach</string>
+    <string name="editor_dock_az_pull_tab">Zuglasche</string>
+    <string name="editor_dock_option_search_field">Suchleiste</string>
+    <string name="editor_dock_option_drawer_icon">Drawer-Symbol</string>
+    <string name="editor_dock_option_command_palette">Befehlspalette</string>
+    <string name="editor_dock_option_float_terminal">Neues schwebendes Terminal</string>
+    <string name="editor_dock_option_notification_dots">Benachrichtigungspunkte</string>
+    <string name="editor_dock_option_quick_reply">Schnellantwort</string>
+    <string name="editor_dock_option_quick_reply_hint">Wische auf einem App-Symbol mit Punkt nach oben, um zu antworten</string>
+    <string name="editor_dock_option_monochrome">Einfarbige Symbole</string>
+</resources>

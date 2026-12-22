@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_title">Übersicht</string>
+    <string name="overview_close">Übersicht schließen</string>
+    <string name="overview_label_home">%1$s · Standard</string>
+    <string name="overview_menu_close">Schließen</string>
+    <string name="overview_window_closed">%1$s geschlossen</string>
+    <string name="overview_goto_hint">Zu Seite oder Sitzung gehen</string>
+    <string name="overview_goto_empty">Keine Treffer</string>
+    <string name="overview_add">Seite hinzufügen</string>
+    <string name="overview_add_close">Karte zum Hinzufügen schließen</string>
+    <string name="overview_add_home">Home-Seite</string>
+    <string name="overview_add_home_about">Eine leere Seite für deine Widgets und Apps.</string>
+    <string name="overview_add_hold">Halten, um eine Home-Seite hinzuzufügen.</string>
+    <string name="overview_add_workspace">Workspace</string>
+    <string name="overview_add_workspace_about">Ein neues Terminal zum Arbeiten.</string>
+    <string name="overview_add_assistant">Assistent</string>
+    <string name="overview_add_assistant_about">Eine Seite zum Chatten mit deinem Assistenten.</string>
+</resources>

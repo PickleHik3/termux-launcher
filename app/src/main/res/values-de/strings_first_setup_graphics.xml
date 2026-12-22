@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_card_graphics_name">Grafik für Linux-Apps</string>
+    <string name="setup_card_graphics_step">Grafiktreiber installieren</string>
+    <string name="setup_card_graphics_installing">Die Grafiktreiber für Linux-Apps werden im Hintergrund heruntergeladen. Du kannst dein Handy weiter benutzen.</string>
+    <string name="setup_card_graphics_installing_size">Die Grafiktreiber für Linux-Apps (%1$s) werden im Hintergrund heruntergeladen. Du kannst dein Handy weiter benutzen.</string>
+    <string name="setup_card_graphics_waiting">Wird bald von selbst installiert.</string>
+    <string name="setup_card_graphics_mismatch">Wartet auf ein Update, das zum installierten Grafikpaket passt.</string>
+    <string name="setup_card_graphics_done">Linux-Apps zeichnen mit der Grafik deines Handys.</string>
+    <string name="setup_card_graphics_failed">Die Grafiktreiber konnten nicht installiert werden. Über „Linux-Apps einrichten“ geht es.</string>
+</resources>

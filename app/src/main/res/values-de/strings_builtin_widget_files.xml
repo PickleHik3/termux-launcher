@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_files_path_label">Datei</string>
+    <string name="bw_files_notes_files_label">Weitere Dateien zum Wechseln, durch Kommas getrennt</string>
+    <string name="bw_files_editor_unavailable">Der Editor konnte gerade nicht geöffnet werden</string>
+    <string name="bw_files_save">Speichern</string>
+    <string name="bw_files_tasks_header_open">Heute · %1$d offen</string>
+    <string name="bw_files_tasks_header_open_short">%1$d offen</string>
+    <string name="bw_files_tasks_open_label">offen</string>
+    <string name="bw_files_tasks_writes_to">Schreibt in %1$s</string>
+    <string name="bw_files_tasks_empty">Noch keine Aufgaben</string>
+    <string name="bw_files_tasks_add_description">Aufgabe hinzufügen</string>
+    <string name="bw_files_tasks_new_title">Neue Aufgabe</string>
+    <string name="bw_files_tasks_new_hint">Was ist zu tun?</string>
+    <string name="bw_files_task_open">%1$s, nicht erledigt</string>
+    <string name="bw_files_task_done">%1$s, erledigt</string>
+    <string name="bw_files_tasks_save_failed">Die Änderung an deinen Aufgaben konnte nicht gespeichert werden</string>
+    <plurals name="bw_files_tasks_description">
+        <item quantity="one">Noch %d Aufgabe</item>
+        <item quantity="other">Noch %d Aufgaben</item>
+    </plurals>
+    <string name="bw_files_tasks_description_done">%1$s, %2$d erledigt</string>
+    <string name="bw_files_notes_new">neue Notiz</string>
+    <string name="bw_files_notes_note">Notiz</string>
+    <string name="bw_files_notes_open">%1$s bearbeiten</string>
+    <string name="bw_files_notes_show">%1$s zeigen</string>
+    <string name="bw_files_notes_empty">Zum Schreiben tippen</string>
+    <string name="bw_files_notes_description_empty">%1$s %2$s, leer</string>
+    <string name="bw_files_age_now">gerade eben</string>
+    <string name="bw_files_age_minutes">%d min</string>
+    <string name="bw_files_age_hours">%d h</string>
+    <string name="bw_files_age_label_now">gerade eben</string>
+    <string name="bw_files_age_label_minutes">vor %d min</string>
+    <string name="bw_files_age_label_hours">vor %d h</string>
+    <string name="bw_files_edited_now">gerade bearbeitet</string>
+    <string name="bw_files_edited_on">bearbeitet am %1$s</string>
+    <plurals name="bw_files_edited_minutes_spoken">
+        <item quantity="one">vor %d Minute bearbeitet</item>
+        <item quantity="other">vor %d Minuten bearbeitet</item>
+    </plurals>
+    <plurals name="bw_files_edited_hours_spoken">
+        <item quantity="one">vor %d Stunde bearbeitet</item>
+        <item quantity="other">vor %d Stunden bearbeitet</item>
+    </plurals>
+</resources>

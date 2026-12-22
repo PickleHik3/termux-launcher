@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_layout_cancel">Cancelar</string>
+    <string name="editor_reset_everything">Restablecer todo</string>
+    <string name="editor_reset_everything_title">¿Restablecer todo?</string>
+    <string name="editor_reset_everything_line">El cristal y los colores vuelven a los valores predeterminados, con el estilo Transparente. Los diseños, el fondo de pantalla, los iconos y las distribuciones del teclado se quedan.</string>
+    <string name="editor_reset_everything_confirm">Restablecer</string>
+    <string name="glass_reset_nudge_title">Opciones de cristal</string>
+    <string name="glass_reset_nudge_line">Conviene restablecer las opciones de cristal para pasar sin problemas a la versión nueva. Elige una opción.</string>
+    <string name="glass_reset_nudge_decline">Rechazar</string>
+    <string name="glass_reset_nudge_accept">Aceptar</string>
+</resources>

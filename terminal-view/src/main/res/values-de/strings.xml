@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paste_text">Einfügen</string>
+    <string name="copy_text">Kopieren</string>
+    <string name="text_selection_more">Mehr…</string>
+    <string name="text_selection_read_aloud">Vorlesen</string>
+    <string name="text_selection_stop_reading">Vorlesen stoppen</string>
+    <string name="copied_to_clipboard_text">Bildschirminhalt in die Zwischenablage kopiert</string>
+    <string name="a11y_termux_menu_text">Mehr…</string>
+    <string name="a11y_copy_screen_text">Bildschirm kopieren</string>
+    <string name="a11y_speak_cursor_position_text">Cursorposition ansagen</string>
+    <string name="a11y_speak_cursor_line_text">Zeile am Cursor ansagen</string>
+    <string name="a11y_line_text">Zeile</string>
+    <string name="a11y_column_text">Spalte</string>
+</resources>

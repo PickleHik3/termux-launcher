@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layered_photo_download">Herunterladen und erstellen</string>
+    <string name="layered_photo_step_starting">Startet</string>
+    <string name="layered_photo_step_download">Wird heruntergeladen</string>
+    <string name="layered_photo_step_depth">Tiefe wird ermittelt</string>
+    <string name="layered_photo_step_subject">Motiv wird gesucht</string>
+    <string name="layered_photo_step_objects">Objekte werden gesucht</string>
+    <string name="layered_photo_step_fill">Hintergrund wird gefüllt</string>
+    <string name="layered_photo_step_save">Wird gespeichert</string>
+    <string name="layered_photo_failed_connection">Der Download wurde nicht fertig. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="layered_photo_failed_space">Es ist nicht genug Speicherplatz frei.</string>
+    <string name="layered_photo_failed_wifi">Der Download wartet auf WLAN.</string>
+    <string name="layered_photo_failed_busy">Das Handy ist mit einem anderen Bild beschäftigt. Versuche es gleich noch einmal.</string>
+    <string name="layered_photo_failed_memory">Es ist nicht genug Arbeitsspeicher frei. Schließe einige Apps und versuche es erneut.</string>
+    <string name="layered_photo_failed_photo">Dieses Foto konnte nicht gelesen werden.</string>
+    <string name="layered_photo_failed_save">Das Foto konnte nicht gespeichert werden. Prüfe den freien Speicherplatz.</string>
+    <string name="layered_photo_failed_other">Etwas ist schiefgelaufen. Versuche es erneut.</string>
+    <string name="layered_photo_stop">Stoppen</string>
+    <string name="layered_photo_retry">Erneut versuchen</string>
+    <string name="layered_photo_tap_hint">Tippe auf etwas, um es nach vorn zu setzen. Tippe auf etwas vorn, um es herauszunehmen.</string>
+    <string name="layered_photo_tap_finding">Dein Ziel wird gesucht</string>
+    <string name="layered_photo_tap_objects">Objekte in deinem Foto werden gesucht</string>
+    <string name="layered_photo_tap_failed_nothing">Dort wurde nichts gefunden. Tippe auf die Mitte des Objekts.</string>
+    <string name="layered_photo_tap_failed_missing">Um zu wählen, was vorn ist, fehlt ein Download auf dem Handy. Wähle das Foto noch einmal, um ihn zu holen.</string>
+    <string name="layered_photo_tap_failed_too_many">Mehr Tipper merkt sich ein Foto nicht. Nimm einen zurück, um wieder zu tippen.</string>
+    <string name="layered_photo_tap_failed_other">Das Tippen hat nicht geklappt. Versuche es erneut.</string>
+    <string name="layered_photo_tilt">Neigung</string>
+    <string name="layered_photo_parallax_strength">Stärke</string>
+    <string name="layered_photo_lock">Sperrbildschirm</string>
+    <string name="layered_photo_notice_channel">Ebenen-Foto</string>
+    <string name="layered_photo_notice_channel_description">Meldet, wenn ein Ebenen-Foto fertig ist</string>
+    <string name="layered_photo_notice_ready">Dein Ebenen-Foto ist fertig</string>
+    <string name="layered_photo_notice_ready_text">Tippe, um es anzusehen und festzulegen.</string>
+    <string name="layered_photo_notice_failed">Dein Ebenen-Foto wurde nicht erstellt</string>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_free_assistant_title">Einen kostenlosen Online-Assistenten nutzen</string>
+    <string name="trmx_free_assistant_summary">Hol dir einen kostenlosen Schlüssel, und der Assistent antwortet aus der Cloud</string>
+    <string name="trmx_free_assistant_none">Derzeit keine Dienste verfügbar</string>
+    <string name="trmx_free_assistant_service">Dienst</string>
+    <string name="trmx_free_assistant_heading_key">Dein Schlüssel</string>
+    <string name="trmx_free_assistant_get_key">Kostenlosen Schlüssel holen</string>
+    <string name="trmx_free_assistant_get_key_summary">Melde dich im Browser bei %1$s an und kopiere den Schlüssel, den du bekommst</string>
+    <string name="trmx_free_assistant_paste">Schlüssel einfügen</string>
+    <string name="trmx_free_assistant_paste_title">Dein Schlüssel für %1$s</string>
+    <string name="trmx_free_assistant_paste_hint">Schlüssel hier einfügen</string>
+    <string name="trmx_free_assistant_save">Speichern</string>
+    <string name="trmx_free_assistant_key_none">Noch kein Schlüssel</string>
+    <string name="trmx_free_assistant_key_saved">Auf diesem Handy gespeichert</string>
+    <string name="trmx_free_assistant_saved">Schlüssel gespeichert</string>
+    <string name="trmx_free_assistant_save_failed">Der Schlüssel konnte nicht gespeichert werden. Versuche es erneut.</string>
+    <string name="trmx_free_assistant_test">Testen</string>
+    <string name="trmx_free_assistant_test_summary">Dem Dienst eine kurze Frage stellen</string>
+    <string name="trmx_free_assistant_test_needs_key">Füge zuerst einen Schlüssel ein</string>
+    <string name="trmx_free_assistant_testing">Wird gefragt…</string>
+    <string name="trmx_free_assistant_test_ok">Es funktioniert. Antwort in %1$d ms</string>
+    <string name="trmx_free_assistant_test_failed">Keine Antwort. Versuche es gleich noch einmal.</string>
+    <string name="trmx_free_assistant_test_bad_key">%1$s hat diesen Schlüssel nicht akzeptiert. Kopiere ihn erneut und füge ihn hier ein.</string>
+    <string name="trmx_free_assistant_test_limit">Das Limit des kostenlosen Tarifs bei %1$s ist vorerst erreicht. Versuche es später erneut.</string>
+    <string name="trmx_free_assistant_test_offline">%1$s war nicht erreichbar. Prüfe deine Verbindung.</string>
+    <string name="trmx_free_assistant_replace_title">Dienst des Assistenten wechseln?</string>
+    <string name="trmx_free_assistant_replace_message">Der Assistent nutzt gerade %1$s. Speichern stellt ihn auf %2$s um und entfernt den alten Schlüssel.</string>
+    <string name="trmx_free_assistant_replace">Wechseln</string>
+    <string name="trmx_free_assistant_privacy">Was du fragst, wird an %1$s gesendet. Dein Schlüssel bleibt auf diesem Handy.</string>
+    <string name="trmx_ai_page_offer_title">KI-Seite einschalten?</string>
+    <string name="trmx_ai_page_offer_message">Der Assistent bekommt eine eigene Seite, links von deiner ersten Home-Seite.</string>
+    <string name="trmx_ai_page_offer_turn_on">Einschalten</string>
+    <string name="switcher_ai_page">KI</string>
+</resources>
