@@ -29471,8 +29471,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
             // Home's swipe past its last page into an empty Terminal (ADR 0008): the same fresh shell the Terminal entry starts there.
+            // A terminal already in a Workspace is not one of the wall's own windows, but it is the
+            // one to land on: choosing Terminal only at setup must not open a second beside it.
             @Override public boolean canStartShell() {
                 return isSplitPanesEnabled() && mPaneController != null
+                    && (mTilingDesktop == null || !mTilingDesktop.hasTerminal())
                     && getTermuxTerminalSessionClient() != null;
             }
             @Override public boolean startShell() {
