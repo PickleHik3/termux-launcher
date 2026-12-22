@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bw_files_path_label">Datei</string>
-    <string name="bw_files_notes_files_label">Weitere Dateien zum Wechseln, durch Kommas getrennt</string>
+    <string name="bw_files_notes_files_label">Weitere Dateien</string>
+    <string name="bw_files_notes_files_hint">Mit Kommas trennen</string>
     <string name="bw_files_editor_unavailable">Der Editor konnte gerade nicht geöffnet werden</string>
     <string name="bw_files_save">Speichern</string>
     <string name="bw_files_tasks_header_open">Heute · %1$d offen</string>

@@ -191,7 +191,7 @@ public final class BuiltinWidgetRows {
         TextView value = mKit.valueDoor(context, group, field.label, view -> {
             TextInputEditText draft = draft(context, text(field));
             mWidget.onSystemImeRequested();
-            BuiltinWidgetConfigSheet.editText(context, field.label, draft,
+            BuiltinWidgetConfigSheet.editText(context, field.label, field.summary, draft,
                 () -> keep(field.key, draft, text(field)), mWidget::onSystemImeReleased);
         });
         mShow.add(() -> {

@@ -358,6 +358,7 @@ public final class BuiltinWidgetConfigSheet {
         TextInputLayout box = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setHint(field.label);
+        if (field.summary != null) box.setHelperText(field.summary);
         TextInputEditText input = new TextInputEditText(box.getContext());
         input.setTag(field.key);
         String value = current.getString(field.key);
@@ -689,9 +690,9 @@ public final class BuiltinWidgetConfigSheet {
             .show();
     }
 
-    /** One line of text in a dialog: Cancel leaves {@code draft}, OK keeps what was typed. */
-    static void editText(@NonNull Context context, @NonNull CharSequence label, @NonNull TextInputEditText draft,
-                         @NonNull Runnable kept, @NonNull Runnable onDismiss) {
+    /** One line of text in a dialog, {@code hint} under it: Cancel leaves {@code draft}, OK keeps what was typed. */
+    static void editText(@NonNull Context context, @NonNull CharSequence label, @Nullable CharSequence hint,
+                         @NonNull TextInputEditText draft, @NonNull Runnable kept, @NonNull Runnable onDismiss) {
         TextInputLayout box = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
@@ -700,6 +701,7 @@ public final class BuiltinWidgetConfigSheet {
         input.setSingleLine(true);
         input.setText(draft.getText());
         input.setContentDescription(label);
+        if (hint != null) box.setHelperText(hint);
         box.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayoutPad holder = new FrameLayoutPad(context);
