@@ -125,8 +125,9 @@ final class FlowWallpaper {
             });
             dress(cell, tile.equals(shown(picks, now)));
             cells.put(tile, cell);
+            // As tall as the row: a name that shrank to fit does not make its tile a shorter one.
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
             if (row.getChildCount() > 0) params.setMarginStart(SetupUi.dp(context, 6));
             row.addView(cell, params);
         }

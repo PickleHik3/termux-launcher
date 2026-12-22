@@ -3558,20 +3558,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             new String[] {android.Manifest.permission.POST_NOTIFICATIONS},
                             REQUEST_CODE_SETUP_NOTIFICATIONS);
                     }
-                    @Override public boolean wallpaperRefused() {
-                        return mWallpaperStillRefused && !shouldUseManagedWallpaperBlurSource();
-                    }
-                    @Override public void wallpaperChanged(boolean set) {
-                        if (set) {
-                            applyHomeWallpaperInPlace(true);
-                            return;
-                        }
-                        refreshWallpaperPicture();
-                        onEditWallpaperChanged();
-                        if (!shouldUseManagedWallpaperBlurSource()) learnWhetherWallpaperIsRefused();
-                    }
-                    @Override public void takeWallpaperColours() {
-                        TermuxThemeManager.gateOpened(TermuxActivity.this);
+                    @NonNull @Override public com.termux.app.setup.SetupWizardController.WallpaperScreen wallpaper() {
+                        return new com.termux.app.setup.SetupWizardController.WallpaperScreen() {
+                            @Override public boolean refused() {
+                                return mWallpaperStillRefused && !shouldUseManagedWallpaperBlurSource();
+                            }
+                            @Override public void changed(boolean set) {
+                                if (set) {
+                                    applyHomeWallpaperInPlace(true);
+                                    return;
+                                }
+                                refreshWallpaperPicture();
+                                onEditWallpaperChanged();
+                                if (!shouldUseManagedWallpaperBlurSource()) learnWhetherWallpaperIsRefused();
+                            }
+                            @Override public void takeColours() {
+                                TermuxThemeManager.gateOpened(TermuxActivity.this);
+                            }
+                        };
                     }
                     @Override public boolean isAppearanceEditorOpen() {
                         return mAppearance.isOpen() || mAppearanceHandover.pending() != null;

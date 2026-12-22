@@ -27,7 +27,7 @@
     <string name="flow_look_own">Ваш</string>
     <string name="flow_wallpaper_photo">Фото</string>
     <string name="flow_wallpaper_own">Ваши</string>
-    <string name="flow_wallpaper_phone">С телефона</string>
+    <string name="flow_wallpaper_phone">Телефон</string>
     <string name="flow_terminal_foot">Оболочку можно сменить позже командой chsh, а движок терминала — в настройках.</string>
 
     <string name="flow_dock_name">Dock</string>

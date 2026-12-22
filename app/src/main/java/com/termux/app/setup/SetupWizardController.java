@@ -57,6 +57,18 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         void explain();
     }
 
+    /** The launcher's screen under the pages, as far as its wallpaper goes. */
+    public interface WallpaperScreen {
+        /** Whether Android keeps the wallpaper's picture from the launcher, so glass cannot blur it. */
+        boolean refused();
+
+        /** The picture on the screen is another one: tried by the flow, or {@code set} for good at its end. */
+        void changed(boolean set);
+
+        /** The pages that try wallpapers are left ({@link #holdsColours}): their colours may come now. */
+        void takeColours();
+    }
+
     /** What the wizard needs from the activity. */
     public interface Host {
         @NonNull Context context();
@@ -76,17 +88,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
          */
         void openWallpaperPicker();
 
-        /** Whether Android keeps the wallpaper's picture from the launcher, so glass cannot blur it. */
-        boolean wallpaperRefused();
-
-        /**
-         * The picture on the launcher's screen is another one: tried by the flow, or {@code set} for
-         * good at its end.
-         */
-        void wallpaperChanged(boolean set);
-
-        /** The pages that try wallpapers are left ({@link #holdsColours}): their colours may come now. */
-        void takeWallpaperColours();
+        @NonNull WallpaperScreen wallpaper();
 
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
@@ -281,7 +283,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 mHost.terminalSetup().explain();
             }
             @Override public boolean wallpaperRefused() {
-                return mHost.wallpaperRefused();
+                return mHost.wallpaper().refused();
             }
         });
         root.addOnLayoutChangeListener(mRootResized);
@@ -527,7 +529,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         SetupState state = mState;
         if (state != null)
             SetupWallpaper.wear(mHost.context(), state.picks().wallpaper, () -> {
-                mHost.wallpaperChanged(false);
+                mHost.wallpaper().changed(false);
                 resumeShown();
             });
     }
@@ -590,7 +592,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         flow.bind(page, again);
         mShown = section;
         section.onShown();
-        if (!mGuideOnly && !holdsColours()) mHost.takeWallpaperColours();
+        if (!mGuideOnly && !holdsColours()) mHost.wallpaper().takeColours();
     }
 
     @NonNull
@@ -894,7 +896,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             && prefs != null)
             prefs.setWallpaperReadPermissionPrompted(true);
         close(true);
-        SetupWallpaper.finish(context, picks.wallpaper, () -> mHost.wallpaperChanged(true));
+        SetupWallpaper.finish(context, picks.wallpaper, () -> mHost.wallpaper().changed(true));
         mHost.applyLook(look, textPx);
         mHost.land(home);
     }

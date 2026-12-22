@@ -27,7 +27,7 @@
     <string name="flow_look_own">A sua</string>
     <string name="flow_wallpaper_photo">Foto</string>
     <string name="flow_wallpaper_own">O seu</string>
-    <string name="flow_wallpaper_phone">Do celular</string>
+    <string name="flow_wallpaper_phone">Celular</string>
     <string name="flow_terminal_foot">Você pode trocar de shell depois com chsh e mudar o motor do terminal nas Configurações.</string>
 
     <string name="flow_dock_name">Dock</string>
