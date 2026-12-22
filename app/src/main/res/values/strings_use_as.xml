@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Use as (editor-redesign §1): Home screen, Terminal Home screen or Terminal only, asked on the welcome sheet's first
-     page and kept as a setting in Settings › General › Launcher. -->
+     page and kept as a setting in Settings › System. -->
 <resources>
     <string name="use_as_title">Use as</string>
     <string name="use_as_question">How will you use it?</string>

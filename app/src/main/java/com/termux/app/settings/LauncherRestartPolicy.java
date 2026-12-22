@@ -1,7 +1,7 @@
 package com.termux.app.settings;
 
 /**
- * Settings › General › Restart launcher. It relaunches the launcher's screens (the activity is
+ * Settings › System › Diagnostics › Restart launcher. It relaunches the launcher's screens (the activity is
  * recreated on its next resume, the path a new wallpaper's colours already take) and never ends the
  * process: the terminal service lives in the same process as the launcher, so killing it would end
  * every shell and leave the phone with no home screen until the system rebuilt one. A recreate that

@@ -81,6 +81,11 @@ final class TrmxSettingsIndex {
                 context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
                 TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_PROGRESS_KEY, null, null));
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
+                context.getString(R.string.setup_rerun_title),
+                context.getString(R.string.setup_rerun_summary),
+                context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
+                TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_AGAIN_KEY, null, null));
+            entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
                 context.getString(R.string.tips_settings_title),
                 context.getString(R.string.tips_settings_summary),
                 context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),

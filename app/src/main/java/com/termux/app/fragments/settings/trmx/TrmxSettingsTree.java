@@ -348,6 +348,9 @@ public final class TrmxSettingsTree {
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
         link(PAGES + "X11DisplayTroubleshootingPreferencesFragment",
             R.string.settings_x11_sub_troubleshooting_summary);
+        heading(R.string.settings_x11_group_sound);
+        row(SettingDeclarations.SOUND.id);
+        row(SettingDeclarations.MEDIA_CONTROLS.id);
         heading(R.string.trmx_settings_heading_search);
         row(SettingDeclarations.SEARCH_PREFIX_ENABLED.id);
         row(SearchPrefixSettingAdapter.ID);
@@ -399,6 +402,10 @@ public final class TrmxSettingsTree {
         row(UseAsAdapter.ID, R.array.trmx_settings_use_as_labels);
         action(ACTION_HOME_APP, R.string.first_launch_perm_home_app,
             R.string.settings_set_default_launcher_summary);
+        row(SettingDeclarations.SHOW_IN_RECENTS.id);
+        heading(R.string.settings_behavior_vibration_header);
+        row(SettingDeclarations.VIBRATION.id);
+        row(SettingDeclarations.LAUNCHER_VIBRATION.id);
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
         row(LowMemoryPresetAdapter.ID);
@@ -426,6 +433,8 @@ public final class TrmxSettingsTree {
     public static final String TIPS_KEY = "terl_tips";
     /** The row that opens what setup still has going (#529). */
     public static final String SETUP_PROGRESS_KEY = "setup_progress";
+    /** The row that starts the first launch's setup over. */
+    public static final String SETUP_AGAIN_KEY = "setup_again";
 
     /** The groups, in root order. */
     @NonNull

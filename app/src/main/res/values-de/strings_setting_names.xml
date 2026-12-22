@@ -46,6 +46,11 @@
     <string name="setting_use_as_name">Trmx verwenden als</string>
     <string name="setting_use_as_line">Ob Trmx dein Startbildschirm mit Home-Seiten ist, dein Startbildschirm, der mit einem Terminal öffnet, oder ein Terminal, das mit seinen Fenstern öffnet.</string>
     <string name="setting_reduce_idle_line">Der Launcher tut im Hintergrund weniger, während du ihn nicht benutzt.</string>
+    <string name="setting_show_in_recents_line">Hält den Launcher unter „Letzte Apps“, während eine andere App dein Startbildschirm ist.</string>
+    <string name="setting_vibration_line">Lässt den Launcher und seine Tastatur vibrieren. Aus schaltet beides stumm.</string>
+    <string name="setting_launcher_vibration_line">Tickt leicht, wenn du über das Dock und den App-Index wischst.</string>
+    <string name="setting_sound_line">Gibt den Ton vom Terminal und von Linux-Apps wieder.</string>
+    <string name="setting_media_controls_line">Zeigt, was im Terminal oder in einer Linux-App läuft, und lässt es dich über die Benachrichtigungen steuern.</string>
     <string name="setting_low_memory_name">Wenig Speicher</string>
     <string name="setting_low_memory_line">Schaltet die aufwendigsten Effekte ab und nutzt schlichtes mattiertes Glas, damit der Launcher mit weniger auskommt.</string>
     <string name="setting_glass_refraction_line">Glasflächen brechen das Licht und glänzen wie echtes Glas.</string>

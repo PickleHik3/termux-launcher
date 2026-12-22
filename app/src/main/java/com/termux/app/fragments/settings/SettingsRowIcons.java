@@ -115,7 +115,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_admin_panel_settings, "services_permissions");
         key(R.drawable.ic_ms_troubleshoot, "advanced_diagnostics");
         key(R.drawable.ic_ms_home, "app_launcher_set_home");
-        key(R.drawable.ic_ms_restart_alt, "app_launcher_restart", "in_app_keyboard_tap_correction_reset");
+        key(R.drawable.ic_ms_restart_alt, "app_launcher_restart", "restart_launcher", "in_app_keyboard_tap_correction_reset");
         key(R.drawable.ic_ms_history, "show_in_recents_when_not_default", "notification_history_shell");
 
         // Linux apps

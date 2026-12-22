@@ -112,6 +112,11 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WALLPAPER_PARALLAX.id, Fate.CARRY);
         m.put(SettingDeclarations.LIVE_WINDOWS.id, Fate.CARRY);
         m.put(SettingDeclarations.REDUCE_IDLE.id, Fate.CARRY);
+        m.put(SettingDeclarations.VIBRATION.id, Fate.CARRY);
+        m.put(SettingDeclarations.LAUNCHER_VIBRATION.id, Fate.CARRY);
+        m.put(SettingDeclarations.SHOW_IN_RECENTS.id, Fate.CARRY);
+        m.put(SettingDeclarations.SOUND.id, Fate.CARRY);
+        m.put(SettingDeclarations.MEDIA_CONTROLS.id, Fate.CARRY);
         m.put(SettingDeclarations.GLASS_REFRACTION.id, Fate.CARRY);
         m.put(com.termux.app.settings.LiveBlurSettingAdapter.ID, Fate.CARRY);
         m.put(LowMemoryPresetAdapter.ID, Fate.CARRY);
@@ -292,7 +297,8 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_LAUNCHERCTL_ROOT_REBOOT, TERMUX_APP.KEY_ACTIVITY_FINISH_REMOVE_TASK,
             TERMUX_APP.KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT, TERMUX_APP.KEY_KEEP_SCREEN_ON,
             TERMUX_APP.KEY_LOG_LEVEL, TERMUX_APP.KEY_MOTION_LOG_ENABLED,
-            TERMUX_APP.KEY_APP_HAPTICS_ENABLED, TERMUX_APP.KEY_LOW_MEMORY_PRESET,
+            TERMUX_APP.KEY_APP_HAPTICS_ENABLED, TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS,
+            TERMUX_APP.KEY_LOW_MEMORY_PRESET,
             TERMUX_APP.KEY_LOW_MEMORY_PRESET_SNAPSHOT, TERMUX_APP.KEY_APP_LAUNCHER_ANIMATIONS_ENABLED,
             TERMUX_APP.KEY_APP_LAUNCHER_ANIMATION_SAFE_MODE, TERMUX_APP.KEY_USE_AS,
             // Start in (ADR 0051): a v1 start in the terminal stays a Workspace start.
@@ -357,9 +363,8 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DOCK_RAIL_SIDE, TERMUX_APP.KEY_CURRENT_SESSION);
 
         put(m, Fate.DROP,
-            // The dock's A-Z strip and app row, and their ticks.
+            // The dock's A-Z strip and app row.
             TERMUX_APP.KEY_APP_LAUNCHER_AZ_LOCK_METHOD, TERMUX_APP.KEY_APP_LAUNCHER_AZ_DOUBLE_TAP_LOCK,
-            TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS,
             // The status bar's widget pane and its camera Move and Size (Automatic or Custom
             // with an inset stay).
             TERMUX_APP.KEY_APP_LAUNCHER_WIDGET_PANE_ENABLED, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_CENTER,
