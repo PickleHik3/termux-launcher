@@ -209,6 +209,24 @@ public class ResizeTest extends TerminalTestCase {
 		resize(5, rows).assertLinesAre("ＱＲ ", "     ", "     ", "     ");
 	}
 
+	/**
+	 * A flag is one cell wide until its second letter arrives and widens it. The cells are written
+	 * directly because local tests have no Android ICU to join the letters.
+	 */
+	public void testResizeKeepsFlagsWholeAndTwoCellsWide() {
+		String flag = "\uD83C\uDDEF\uD83C\uDDF5";
+		withTerminalSized(6, 4).enterString("a  b\r\n");
+		TerminalBuffer screen = mTerminal.getScreen();
+		for (int column = 1; column <= 4; column += 3) {
+			screen.setChar(column, 0, 0x1F1EF, 0);
+			screen.appendCodePointToCell(column, 0, 0x1F1F5);
+			assertTrue(screen.widenCell(column, 0));
+		}
+		assertLinesAre("a" + flag + "b" + flag, "      ", "      ", "      ");
+		resize(8, 4).assertLinesAre("a" + flag + "b" + flag + "  ", "        ", "        ", "        ");
+		resize(5, 4).assertLinesAre("a" + flag + "b ", flag + "   ", "     ", "     ");
+	}
+
 	/** The bottom-anchored resize the host surfaces use: it may only anchor an actual bottom prompt. */
 	public void testBottomAnchoredResizeAnchorsOnlyAPromptNearTheBottomEdge() {
 		final int cols = 3;

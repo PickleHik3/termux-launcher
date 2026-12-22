@@ -694,8 +694,10 @@ public final class TerminalBuffer implements TerminalContent {
                     int offsetDueToCombiningChar = ((displayWidth <= 0 && currentOutputExternalColumn > 0) ? 1 : 0);
                     int outputColumn = currentOutputExternalColumn - offsetDueToCombiningChar;
                     if (displayWidth > 0) {
+                        // The width it had, not the code point's own: a flag's first letter is
+                        // narrower than the flag, and the second would miss its cell.
                         setChar(outputColumn, currentOutputExternalRow, codePoint, styleAtCol,
-                            decorationAtCol, hyperlinkAtCol);
+                            decorationAtCol, hyperlinkAtCol, displayWidth);
                     } else {
                         allocateFullLineIfNecessary(externalToInternalRow(currentOutputExternalRow))
                             .appendCodePointToCell(outputColumn, codePoint);
@@ -870,6 +872,11 @@ public final class TerminalBuffer implements TerminalContent {
     }
 
     public void setChar(int column, int row, int codePoint, long style, int decorationColor, int hyperlinkId) {
+        setChar(column, row, codePoint, style, decorationColor, hyperlinkId, WcWidth.width(codePoint));
+    }
+
+    private void setChar(int column, int row, int codePoint, long style, int decorationColor, int hyperlinkId,
+                         int displayWidth) {
         if (row < 0 || row >= mScreenRows || column < 0 || column >= mColumns)
             throw new IllegalArgumentException("TerminalBuffer.setChar(): row=" + row + ", column=" + column + ", mScreenRows=" + mScreenRows + ", mColumns=" + mColumns);
         TerminalRow line = allocateFullLineIfNecessary(externalToInternalRow(row));
@@ -881,7 +888,7 @@ public final class TerminalBuffer implements TerminalContent {
             else
                 line.setTextSizeRecord(column, 0);
         }
-        line.setChar(column, codePoint, style, decorationColor, hyperlinkId);
+        line.setCharOfWidth(column, codePoint, style, decorationColor, hyperlinkId, displayWidth);
     }
 
     /** Attach a code point to the grapheme already stored in a cell without consuming a new cell. */

@@ -51,9 +51,9 @@ Trust the phone.
 
 ## Known gaps
 
-- Standard engine: a flag emoji loses its second half when its pane changes width.
-  `TerminalBuffer.resize` writes the first letter back at its own one-cell width. An older bug, not
-  part of drawing.
+- Standard engine: when a two-cell character (Chinese, a flag) does not fit at the end of a row and
+  wraps, the empty cell it leaves stays in the text as a space once the pane is wide again
+  (`TerminalBuffer.resize`). Not part of drawing.
 - Sized text with `w` set still draws Hindi conjuncts, decomposed Hangul and tag flags (England) in
   parts. Using `GraphemeClusterer`, as plain cells do, would give both one rule.
 - Sized text: a symbol with the emoji selector (⚠️) does not use the blank after it.
