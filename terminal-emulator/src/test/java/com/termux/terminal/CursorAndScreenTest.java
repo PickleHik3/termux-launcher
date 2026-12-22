@@ -255,4 +255,21 @@ public class CursorAndScreenTest extends TerminalTestCase {
         Assert.assertEquals(2, TextStyle.decodeBackColor(s));
         Assert.assertEquals(TextStyle.CHARACTER_ATTRIBUTE_UNDERLINE, TextStyle.decodeEffect(s));
     }
+
+	/** Saving the cursor on a full row saves that the next character wraps, as xterm does. */
+	public void testSavedCursorKeepsTheWaitingWrap() {
+		withTerminalSized(4, 3).enterString("abcd\0337\033[3;1Hz\0338x").assertLinesAre("abcd", "x   ", "z   ");
+		withTerminalSized(4, 3).enterString("abcd\033[?1049hzz\033[?1049lx").assertLinesAre("abcd", "x   ", "    ");
+		// Nothing waited: the character under the cursor is replaced.
+		withTerminalSized(4, 3).enterString("abcd\033[1;4H\0337\033[3;1Hz\0338x").assertLinesAre("abcx", "    ", "z   ");
+		// The row got wider while the alternate screen was up.
+		withTerminalSized(4, 3).enterString("abcd\033[?1049hzz");
+		resize(6, 3).enterString("\033[?1049lx").assertLinesAre("abcdx ", "      ", "      ");
+	}
+
+	/** Moving off a full row's last cell ends the wait, so coming back to it does not wrap. */
+	public void testIndexAndBackTabEndTheWaitingWrap() {
+		withTerminalSized(4, 2).enterString("abcd\0336\0339x").assertLinesAre("abcx", "    ");
+		withTerminalSized(4, 2).enterString("abcd\033[Z\tx").assertLinesAre("abcx", "    ");
+	}
 }

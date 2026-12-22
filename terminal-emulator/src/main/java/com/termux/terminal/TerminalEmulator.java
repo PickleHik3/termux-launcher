@@ -3383,6 +3383,7 @@ public final class TerminalEmulator {
                                 // Restore cursor position _not_ clipped to current screen (let resizeScreen() handle that):
                                 mCursorCol = col;
                                 mCursorRow = row;
+                                mAboutToAutoWrap = mSavedStateMain.mSavedAboutToAutoWrap;
                             }
                         }
                         // Check if buffer size needs to be updated:
@@ -3788,6 +3789,7 @@ public final class TerminalEmulator {
             '6':
                 if (mCursorCol > mLeftMargin) {
                     mCursorCol--;
+                    mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
                     mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin - 1, rows, mLeftMargin + 1, mTopMargin);
@@ -3806,6 +3808,7 @@ public final class TerminalEmulator {
             '9':
                 if (mCursorCol < mRightMargin - 1) {
                     mCursorCol++;
+                    mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
                     mScreen.blockCopy(mLeftMargin + 1, mTopMargin, mRightMargin - mLeftMargin - 1, rows, mLeftMargin, mTopMargin);
@@ -3897,6 +3900,7 @@ public final class TerminalEmulator {
         state.mSavedUnderlineStyle = mUnderlineStyle;
         state.mSavedUnderlineColor = mUnderlineColor;
         state.mSavedDecFlags = mCurrentDecSetFlags;
+        state.mSavedAboutToAutoWrap = mAboutToAutoWrap && mCursorCol == mRightMargin - 1;
         state.mUseLineDrawingG0 = mUseLineDrawingG0;
         state.mUseLineDrawingG1 = mUseLineDrawingG1;
         state.mUseLineDrawingUsesG0 = mUseLineDrawingUsesG0;
@@ -3908,6 +3912,8 @@ public final class TerminalEmulator {
     private void restoreCursor() {
         SavedScreenState state = (mScreen == mMainBuffer) ? mSavedStateMain : mSavedStateAlt;
         setCursorRowCol(state.mSavedCursorRow, state.mSavedCursorCol);
+        mAboutToAutoWrap = state.mSavedAboutToAutoWrap && mCursorCol == state.mSavedCursorCol
+            && mCursorCol == mRightMargin - 1;
         mEffect = state.mSavedEffect;
         mForeColor = state.mSavedForeColor;
         mBackColor = state.mSavedBackColor;
@@ -4126,6 +4132,7 @@ public final class TerminalEmulator {
                         break;
                     }
                 }
+                if (newCol != mCursorCol) mAboutToAutoWrap = false;
                 mCursorCol = newCol;
                 break;
             case '?': // Esc [ ? -- start of a private parameter byte
@@ -5053,7 +5060,8 @@ public final class TerminalEmulator {
             return;
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
         stepPastFilledRow();
-        if (mCursorCol + blockColumns > mRightMargin) {
+        if (mCursorCol + blockColumns > mRightMargin
+            || (autoWrap && mAboutToAutoWrap && mCursorCol == mRightMargin - 1)) {
             // Like a wide character, a block that does not fit goes to the next line whole.
             if (!autoWrap) return;
             mScreen.setLineWrap(mCursorRow);
@@ -5843,6 +5851,7 @@ public final class TerminalEmulator {
         // Initial wrap-around is not accurate but makes terminal more useful, especially on a small screen:
         setDecsetinternalBit(DECSET_BIT_AUTOWRAP, true);
         setDecsetinternalBit(DECSET_BIT_CURSOR_ENABLED, true);
+        mSavedStateMain.mSavedAboutToAutoWrap = mSavedStateAlt.mSavedAboutToAutoWrap = false;
         mSavedDecSetFlags = mSavedStateMain.mSavedDecFlags = mSavedStateAlt.mSavedDecFlags = mCurrentDecSetFlags;
         // XXX: Should we set terminal driver back to IUTF8 with termios?
         mUtf8Index = mUtf8ToFollow = 0;
@@ -6283,6 +6292,9 @@ public final class TerminalEmulator {
         int mSavedUnderlineColor = TextStyle.DECORATION_COLOR_DEFAULT;
 
         int mSavedDecFlags;
+
+        /** The cursor stood on the character that filled its row, so the next one wraps. */
+        boolean mSavedAboutToAutoWrap;
 
         boolean mUseLineDrawingG0, mUseLineDrawingG1, mUseLineDrawingUsesG0 = true;
     }
