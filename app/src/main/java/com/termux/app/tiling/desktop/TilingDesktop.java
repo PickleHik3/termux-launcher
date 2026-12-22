@@ -513,6 +513,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Home's Workspace is the one shown as 1, under the Display place when that stands first.
         if (coldStart != null && !coldStart.isHome()) coldStart = Place.workspace(mStack.workspaceOneNumber());
         if (coldStart != null) mStack.goTo(coldStart);
+        // Nothing travels to the place a start opens on, so placeChanged never notes it.
+        noteLastWorkspace();
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
         mPictures = new PanePictures(context, mView, mView::frameOf, mView::isMoving,
@@ -662,8 +664,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace != null && workspace.isEmpty();
     }
 
-    /** The Workspace last in front (by number, as it stood then), 0 before any was. */
+    /** The Workspace last in front (by number, as it stood then), 0 before any was; never the Display place. */
     private int mLastWorkspace;
+
+    private void noteLastWorkspace() {
+        int front = currentLevel();
+        if (front > 0 && front != mStack.displayPlaceNumber()) mLastWorkspace = front;
+    }
 
     /** The Workspace last in front, or 0 when none has been; it may since have gone or renumbered. */
     public int lastWorkspace() {
@@ -992,6 +999,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
         return true;
+    }
+
+    /** Goes to the pane showing {@code shell}, on whichever place it is; false when none shows it. */
+    public boolean goToShell(@NonNull TerminalSession shell) {
+        long pane = paneOfShell(shell);
+        return pane != TilingStack.NO_PANE && focusPane(pane);
     }
 
     // ---- Overview (#430) -------------------------------------------------------------------------
@@ -2506,6 +2519,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
+    /**
+     * The places the wall's Go to actions name, as the desktop has them: Home, and for a terminal
+     * the Workspace last in front (the one in front stays). False for any other name, and when
+     * there is no such place. It opens nothing.
+     */
+    public boolean goToNamed(@NonNull String name) {
+        if (mDestroyed) return false;
+        switch (name.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "home":
+            case "widgets":
+                if (!mHasHome) return false;
+                home();
+                return true;
+            case "workspace":
+            case "terminal": {
+                int display = mStack.displayPlaceNumber();
+                int front = currentLevel();
+                if (front > 0 && front != display) return true;
+                int count = mStack.reachableCount();
+                if (mLastWorkspace > 0 && mLastWorkspace <= count && mLastWorkspace != display)
+                    return goToLevel(mLastWorkspace);
+                for (int number = 1; number <= count; number++)
+                    if (number != display) return goToLevel(number);
+                return false;
+            }
+            default: return false;
+        }
+    }
+
     /** Whether Go to Display has somewhere to go: a Display place, or a display pane open. */
     public boolean hasDisplay() {
         return !mDestroyed && (mStack.displayPlaceNumber() > 0 || mStack.lastDisplayPane() != TilingStack.NO_PANE);
@@ -4010,8 +4052,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void placeChanged() {
         android.os.Trace.beginSection("Place.changed");
         try {
-            Place front = mStack.current();
-            if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
+            noteLastWorkspace();
             android.os.Trace.beginSection("Place.pictures");
             noteFocusForPictures();
             android.os.Trace.endSection();

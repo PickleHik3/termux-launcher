@@ -214,7 +214,7 @@ public final class ShellSignals {
                                 @Nullable String detail) {
         if (!mHost.isVisible())
             return false;
-        return raiseStatusNotice(session, headline == null ? null : headline.trim(),
+        return raiseShellNotice(session, headline == null ? null : headline.trim(),
             detail == null ? "" : detail.trim());
     }
 
@@ -224,22 +224,13 @@ public final class ShellSignals {
         return mNotices.describe(session);
     }
 
+    /**
+     * A tap always goes to the pane, the current session's too: it can be out of sight, with Home
+     * in front.
+     */
     private boolean raiseShellNotice(@NonNull TerminalSession session, @Nullable String headline,
                                      @NonNull String detail) {
-        return raiseShellNotice(headline, detail,
-            session == mHost.currentSession() ? null : () -> mNotices.bringToFront(session));
-    }
-
-    /**
-     * A status notice is raised only when its pane is not on screen, which includes its pane being
-     * the current one while Home is showing: a tap always brings the pane and the terminal in.
-     */
-    private boolean raiseStatusNotice(@NonNull TerminalSession session, @Nullable String headline,
-                                      @NonNull String detail) {
-        return raiseShellNotice(headline, detail, () -> {
-            if (session != mHost.currentSession()) mNotices.bringToFront(session);
-            mHost.goToWallPage("terminal");
-        });
+        return raiseShellNotice(headline, detail, () -> mNotices.bringToFront(session));
     }
 
     private boolean raiseShellNotice(@Nullable String headline, @NonNull String detail,

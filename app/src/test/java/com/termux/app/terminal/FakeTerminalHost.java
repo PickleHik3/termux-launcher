@@ -589,6 +589,11 @@ class FakeTerminalHost implements TerminalHost {
         record("notifySessionListUpdated");
     }
 
+    @Override public boolean goToShell(@NonNull TerminalSession session) {
+        record("goToShell");
+        return true;
+    }
+
     @Override public boolean activateSessionInPanes(TerminalSession session) {
         record("activateSessionInPanes");
         return true;

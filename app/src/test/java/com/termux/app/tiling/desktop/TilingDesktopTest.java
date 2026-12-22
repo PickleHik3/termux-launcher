@@ -4078,6 +4078,83 @@ public class TilingDesktopTest {
         assertNotNull(frame(desktop, two).getParent());
     }
 
+    @Test public void goToHomeAndGoToTerminalMoveBetweenHomeAndTheLastWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        desktop.goTo(Place.workspace(2));
+        idle();
+
+        assertTrue(desktop.goToNamed("widgets"));
+        idle();
+        assertTrue(desktop.stack().current().isHome());
+
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals("the one last in front, not the first", Place.workspace(2), desktop.stack().current());
+
+        assertTrue("already there", desktop.goToNamed("terminal"));
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertFalse("the wall answers these", desktop.goToNamed("left"));
+    }
+
+    @Test public void goToTerminalReturnsToTheWorkspaceARestartOpenedOn() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        restartActivity(desktop);
+        desktop = start();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+
+        assertTrue(desktop.goToNamed("widgets"));
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    @Test public void goToTerminalNeverLandsOnTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertFalse(desktop.stack().current().isHome());
+        assertFalse(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        assertEquals("nothing was opened", panes, desktop.panes().size());
+    }
+
+    @Test public void goToTerminalFromTheDisplayPlaceReturnsToTheWorkspaceBeforeIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertTrue(desktop.addDisplayPlace(3) > 0);
+        assertTrue(desktop.goToDisplay());
+        idle();
+
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    @Test public void goToShellGoesToItsOwnPaneNotTheLastWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession first = desktop.paneShell(desktop.frontFocusedPaneId());
+        startWorkspace(desktop);
+        idle();
+        desktop.goTo(Place.home(0));
+        idle();
+
+        assertTrue(desktop.goToShell(first));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
     @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

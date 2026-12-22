@@ -497,10 +497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Runnable go = () -> {
             // A session that has closed falls back to the Terminal page.
             if (session == null) terminalHost().goToWallPage("terminal");
-            else if (focus) {
-                activateSessionInPanes(session);
-                terminalHost().goToWallPage("terminal");
-            }
+            else if (focus && !terminalHost().goToShell(session)) activateSessionInPanes(session);
             if (session != null && name != null && !name.isEmpty())
                 session.notificationActivated(name, button);
             if (unsentReply != null && !unsentReply.isEmpty()) showUnsentReplyNotice(unsentProgram, unsentReply);
@@ -39814,7 +39811,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (!mTilingDesktop.goToDisplay()) {
                         com.termux.app.notice.AppNotice.show(TermuxActivity.this, R.drawable.ic_rl_display,
                             getString(R.string.dock_no_display_open), false);
-                    }
+                    } else closeAppDrawerForLinuxLaunch();
                     return true;
                 }
                 // Classic: the display window comes in front of the Terminal, opened first when none is up.
@@ -39827,6 +39824,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPaneWallController == null) return false;
                 openAssistant();
                 return true;
+            }
+            // On Trmx Home and the Workspaces are the desktop's places; the wall has Home's pages alone.
+            if (mTilingDesktop != null) {
+                // As SwitcherHost.goTo: Home's page is the wall's, so it moves first. On Home it
+                // slides there (from the AI page too), from a Workspace it jumps under the travel.
+                if (mTilingDesktop.hasHome() && mPaneWallController != null
+                    && com.termux.app.wall.PaneWallPolicy.namesHome(page)) {
+                    if (mTilingDesktop.isWorkspaceInFront())
+                        mPaneWallController.goToHomePageAt(mHomeSeam.pressPage(), false);
+                    else mPaneWallController.goTo(page);
+                }
+                if (mTilingDesktop.goToNamed(page)) {
+                    closeAppDrawerForLinuxLaunch();
+                    return true;
+                }
             }
             // Go to Terminal means a terminal: on the display window, the terminal window behind
             // it comes in front (a fresh shell when there is none).
@@ -39917,6 +39929,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             termuxSessionListNotifyUpdated();
         }
 
+        @Override public boolean goToShell(@NonNull TerminalSession session) {
+            if (mTilingDesktop == null || !mTilingDesktop.goToShell(session)) return false;
+            // A Float on Home: the wall may still show the AI page, which the desktop does not know.
+            if (!mTilingDesktop.isWorkspaceInFront() && mPaneWallController != null
+                && mPaneWallController.currentPage() != com.termux.app.page.PageKind.HOME)
+                mPaneWallController.goToHomePageAt(mTilingDesktop.front().homePage(), !isReducedMotionEnabled());
+            closeAppDrawerForLinuxLaunch();
+            return true;
+        }
+
         @Override public boolean activateSessionInPanes(TerminalSession session) {
             return TermuxActivity.this.activateSessionInPanes(session);
         }
@@ -39965,7 +39987,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mEditMode.open(null);
                 return true;
             }
-            return mTilingDesktop.onTool(toolName);
+            if (!mTilingDesktop.onTool(toolName)) return false;
+            if (com.termux.shared.termux.tools.ToolAliases.canonical(toolName)
+                .startsWith(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX)) closeAppDrawerForLinuxLaunch();
+            return true;
         }
 
         // The window routes read the stack's windows under Trmx (window list, focus, open's ids).
