@@ -329,6 +329,11 @@
     <string name="settings_gui_apps_starter_images">Image viewer</string>
     <string name="settings_gui_apps_starter_pdf">PDF viewer</string>
     <string name="settings_gui_apps_starter_unavailable">Not available here. Choose “%1$s” as the source to get one.</string>
+    <string name="settings_gui_apps_size">About %1$s to download, %2$s more on your phone</string>
+    <string name="settings_gui_apps_size_working">Working out the size…</string>
+    <string name="settings_gui_apps_size_installed">Already installed, nothing to download</string>
+    <string name="settings_gui_apps_size_offline">Size unknown while you are offline</string>
+    <string name="settings_gui_apps_size_unknown">Size unknown until it installs</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
     <string name="settings_gui_apps_desktop_none">No desktop</string>
     <string name="settings_gui_apps_desktop_none_summary">Just the apps above</string>

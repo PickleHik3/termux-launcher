@@ -253,6 +253,11 @@
     <string name="settings_gui_apps_starter_images">Visualizador de imagens</string>
     <string name="settings_gui_apps_starter_pdf">Leitor de PDF</string>
     <string name="settings_gui_apps_starter_unavailable">Não disponível aqui. Escolha “%1$s” como origem para ter um.</string>
+    <string name="settings_gui_apps_size">Cerca de %1$s para baixar, mais %2$s no celular</string>
+    <string name="settings_gui_apps_size_working">Calculando o tamanho…</string>
+    <string name="settings_gui_apps_size_installed">Já instalado, nada para baixar</string>
+    <string name="settings_gui_apps_size_offline">Tamanho desconhecido sem conexão</string>
+    <string name="settings_gui_apps_size_unknown">Tamanho desconhecido até instalar</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
     <string name="settings_gui_apps_desktop_none">Sem desktop</string>
     <string name="settings_gui_apps_desktop_none_summary">Só os apps acima</string>

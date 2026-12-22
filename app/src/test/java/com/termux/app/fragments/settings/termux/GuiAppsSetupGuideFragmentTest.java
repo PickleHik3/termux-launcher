@@ -383,7 +383,8 @@ public class GuiAppsSetupGuideFragmentTest {
     }
 
     private static LinearLayout footer(View root) {
-        return (LinearLayout) ((ViewGroup) root).getChildAt(2);
+        ViewGroup group = (ViewGroup) root;
+        return (LinearLayout) group.getChildAt(group.getChildCount() - 1);
     }
 
     private static GuiAppsSetupGuideFragment.FlowRow findFlowRow(View view) {

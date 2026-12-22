@@ -576,6 +576,26 @@ public final class GuiAppsSetup {
             + "' > \"" + MARKER_DIR + "/" + MARKER_FILE_NAME + "\"";
     }
 
+    /** The packages the Termux route installs for these picks, each once, in install order. */
+    @NonNull
+    static List<String> termuxPackages(@NonNull Set<StarterApp> starters, @NonNull AppEdition edition,
+                                       @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                       @Nullable DesktopCatalogue.Desktop desktop) {
+        List<String> packages = new ArrayList<>(basePackages(edition, display));
+        for (StarterApp app : StarterApp.values()) {
+            if (!packaged(edition, Route.X11_REPO, app)) continue;
+            // The desktop is the pick of its own, added after the apps below.
+            if (app == StarterApp.DESKTOP) continue;
+            if (starters.contains(app)) packages.add(termuxPackageFor(app));
+        }
+        if (desktop != null && edition != AppEdition.VAJ) {
+            for (String name : desktop.packages()) {
+                if (!packages.contains(name)) packages.add(name);
+            }
+        }
+        return packages;
+    }
+
     /**
      * Termux: two installs, chained — the repository first, because the apps are not in the
      * index until it is there. VAJ: everything is already in one repository, its apps are packaged
@@ -590,19 +610,8 @@ public final class GuiAppsSetup {
                                      @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
                                      @Nullable DesktopCatalogue.Desktop desktop) {
         boolean vaj = edition == AppEdition.VAJ;
-        List<String> packages = new ArrayList<>(basePackages(edition, display));
+        List<String> packages = termuxPackages(starters, edition, display, desktop);
         List<String> displayPackages = displayPackages(display);
-        for (StarterApp app : StarterApp.values()) {
-            if (!packaged(edition, Route.X11_REPO, app)) continue;
-            // The desktop is the pick of its own, added after the apps below.
-            if (app == StarterApp.DESKTOP) continue;
-            if (starters.contains(app)) packages.add(termuxPackageFor(app));
-        }
-        if (desktop != null && !vaj) {
-            for (String name : desktop.packages()) {
-                if (!packages.contains(name)) packages.add(name);
-            }
-        }
         String install = "pkg install -y " + join(packages);
         // The page's own record of what was absent, taken before anything installs, so the page
         // can remove what this command installs.

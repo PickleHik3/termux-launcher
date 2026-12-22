@@ -34,7 +34,8 @@ PCManFM").
 2. **Pick a Linux.** Debian, Ubuntu or Arch Linux, Debian if you are not sure. On arm64 phones the setup installs Arch from the `menci/archlinuxarm` image, because the Docker `archlinux` image is amd64-only.
 3. **Starter apps.** Tick a browser, a file manager, a text editor, an image viewer or a PDF viewer.
    Each says which app you will get, or where to get one this source does not have. A desktop is
-   optional.
+   optional. For Termux's own apps a line above **Back** and **Next** says about how much your picks
+   download and how much space they add, leaving out what is already installed.
 4. **Install.** For a full Linux, type a username and a password for your account inside it first.
    **Install** opens the **Installing** screen, which shows each step, how much is downloaded and
    a log of what happens. You can leave it while it runs: a notification shows the step and opens

@@ -383,6 +383,24 @@ public final class GuiAppsSetupGuide {
     }
 
     /**
+     * The packages installing the picks would ask Termux for, to work out their size; null when that
+     * is not known beforehand (a container fetches its own packages once it is there; VAJ's
+     * repository may lack what its setup asks for on the side).
+     */
+    @Nullable
+    public static List<String> packages(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                        @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                        boolean adreno) {
+        Choices choices = read(prefs, edition);
+        if (choices.route != GuiAppsSetup.Route.X11_REPO || edition != AppEdition.TERMUX) return null;
+        List<String> packages = GuiAppsSetup.termuxPackages(choices.starters, edition, display, choices.desktop);
+        for (String name : LinuxAppsNeeds.graphicsPackages(edition, adreno)) {
+            if (!packages.contains(name)) packages.add(name);
+        }
+        return packages;
+    }
+
+    /**
      * The distros with a container under {@code containersDir} (proot-distro's own meaning of
      * installed: its {@code rootfs} directory exists). Reads the disk; call off the main thread.
      */

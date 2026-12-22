@@ -255,6 +255,11 @@
     <string name="settings_gui_apps_starter_images">Просмотр изображений</string>
     <string name="settings_gui_apps_starter_pdf">Просмотр PDF</string>
     <string name="settings_gui_apps_starter_unavailable">Здесь недоступно. Чтобы получить это приложение, выберите источник «%1$s».</string>
+    <string name="settings_gui_apps_size">Загрузка около %1$s, на телефоне займёт ещё %2$s</string>
+    <string name="settings_gui_apps_size_working">Считаем размер…</string>
+    <string name="settings_gui_apps_size_installed">Уже установлено, загружать нечего</string>
+    <string name="settings_gui_apps_size_offline">Без подключения размер неизвестен</string>
+    <string name="settings_gui_apps_size_unknown">Размер станет известен при установке</string>
     <string name="settings_gui_apps_starter_desktop">Рабочий стол</string>
     <string name="settings_gui_apps_desktop_none">Без рабочего стола</string>
     <string name="settings_gui_apps_desktop_none_summary">Только приложения выше</string>
