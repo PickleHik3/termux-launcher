@@ -2758,7 +2758,11 @@ Try again now, or carry on with your apps and open a terminal when you want to f
     <string name="palette_confirm_title">Run %1$s?</string>
     <string name="palette_confirm_run">Run</string>
     <string name="palette_action_failed">Could not run %1$s</string>
-    <string name="palette_no_match">NO MATCH — ⏎ RUNS \"%1$s\" IN THE SHELL</string>
+    <string name="palette_no_match">NO MATCH FOR \"%1$s\"</string>
+    <string name="palette_run_in_shell">Run “%1$s” in the shell</string>
+    <string name="palette_shell_empty">TYPE A COMMAND TO RUN IN THE SHELL</string>
+    <string name="palette_shell_no_terminal">OPEN A TERMINAL TO RUN A COMMAND</string>
+    <string name="palette_android_settings">Android Settings</string>
     <string name="palette_no_action_match">NO ACTION MATCHES \"%1$s\"</string>
     <string name="palette_contacts_allow">Search contacts too</string>
     <string name="palette_contacts_allow_hint">Allow contact access to find people by name or number</string>
@@ -3005,7 +3009,7 @@ Try again now, or carry on with your apps and open a terminal when you want to f
     <string name="tool_terminal_jump_previous_prompt">Jump to previous prompt</string>
     <string name="tool_terminal_jump_next_prompt">Jump to next prompt</string>
     <string name="tool_appearance_surface_editor">Appearance</string>
-    <string name="tool_app_open_settings">Open settings</string>
+    <string name="tool_app_open_settings">Trmx settings</string>
     <string name="tool_app_open_look_and_feel">Look and feel settings</string>
     <string name="tool_app_open_apps_bar">Apps bar settings</string>
     <string name="tool_app_command_palette">Command palette</string>

@@ -2226,7 +2226,11 @@
     <string name="palette_confirm_title">Exécuter %1$s ?</string>
     <string name="palette_confirm_run">Lancer</string>
     <string name="palette_action_failed">Impossible d’exécuter %1$s</string>
-    <string name="palette_no_match">AUCUN RÉSULTAT — ⏎ EXÉCUTE « %1$s » DANS LE SHELL</string>
+    <string name="palette_no_match">AUCUN RÉSULTAT POUR « %1$s »</string>
+    <string name="palette_run_in_shell">Exécuter « %1$s » dans le shell</string>
+    <string name="palette_shell_empty">TAPEZ UNE COMMANDE À EXÉCUTER DANS LE SHELL</string>
+    <string name="palette_shell_no_terminal">OUVREZ UN TERMINAL POUR EXÉCUTER UNE COMMANDE</string>
+    <string name="palette_android_settings">Paramètres d’Android</string>
     <string name="palette_no_action_match">AUCUNE ACTION NE CORRESPOND À « %1$s »</string>
     <string name="palette_contacts_allow">Rechercher aussi dans les contacts</string>
     <string name="palette_contacts_allow_hint">Autorisez l’accès aux contacts pour trouver des personnes par nom ou numéro</string>
@@ -2455,7 +2459,7 @@
     <string name="tool_terminal_jump_previous_prompt">Aller à l’invite précédente</string>
     <string name="tool_terminal_jump_next_prompt">Aller à l’invite suivante</string>
     <string name="tool_appearance_surface_editor">Apparence</string>
-    <string name="tool_app_open_settings">Ouvrir les paramètres</string>
+    <string name="tool_app_open_settings">Paramètres de Trmx</string>
     <string name="tool_app_open_look_and_feel">Paramètres d’apparence</string>
     <string name="tool_app_open_apps_bar">Paramètres de la barre d’applis</string>
     <string name="tool_app_command_palette">Palette de commandes</string>
