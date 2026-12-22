@@ -35,6 +35,7 @@ public final class EditCardTabs {
     /** The track's inset and the air between segments, and the corner radii (the prototype's 3, 13 and 10), dp. */
     private static final int TRACK_GAP_DP = 3;
     private static final int LABEL_SP = 13;
+    private static final int LABEL_MIN_SP = 9;
     /** The track as drawn (the prototype's), dp; the row stands the touch height around it. */
     private static final int TRACK_DRAWN_DP = 36;
     private static final int TRACK_RADIUS_DP = 14;
@@ -92,6 +93,9 @@ public final class EditCardTabs {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
+        row.addOnLayoutChangeListener((view, l, t, r, b, wasL, wasT, wasR, wasB) -> {
+            if (r - l != wasR - wasL) androidx.core.view.OneShotPreDrawListener.add(view, () -> evenOut(row));
+        });
         TextView[] chips = new TextView[labels.length];
         EditCardTabs tabs = new EditCardTabs(row, chips, groups, listener, stage);
         float density = context.getResources().getDisplayMetrics().density;
@@ -120,7 +124,7 @@ public final class EditCardTabs {
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setContentDescription(labels[i]);
             chip.setOnClickListener(view -> tabs.choose(index, true));
-            ChipFit.apply(chip, 9, LABEL_SP);
+            ChipFit.apply(chip, LABEL_MIN_SP, LABEL_SP);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 Math.round(TOUCH_DP * density), 1f);
             if (i > 0) params.leftMargin = Math.round(TRACK_GAP_DP * density);
@@ -129,6 +133,28 @@ public final class EditCardTabs {
         }
         tabs.show(Math.max(0, Math.min(selected, labels.length - 1)));
         return tabs;
+    }
+
+    /** Every label at the size the longest one needs: a word that shrinks alone reads as another kind of tab. */
+    private static void evenOut(@NonNull LinearLayout row) {
+        android.util.DisplayMetrics metrics = row.getResources().getDisplayMetrics();
+        android.text.TextPaint bold = new android.text.TextPaint();
+        int sp = LABEL_SP;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            TextView chip = (TextView) row.getChildAt(i);
+            int room = chip.getWidth() - chip.getPaddingLeft() - chip.getPaddingRight();
+            if (room <= 0) return;
+            // As wide as it gets: the chosen tab is bold.
+            bold.setTypeface(android.graphics.Typeface.create(chip.getTypeface(), android.graphics.Typeface.BOLD));
+            while (sp > LABEL_MIN_SP) {
+                bold.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics));
+                if (Math.ceil(bold.measureText(chip.getText().toString())) <= room) break;
+                sp--;
+            }
+        }
+        for (int i = 0; i < row.getChildCount(); i++) {
+            ChipFit.apply((TextView) row.getChildAt(i), Math.min(LABEL_MIN_SP, sp - 1), sp);
+        }
     }
 
     /** The segmented row, to put under the card's title. */
