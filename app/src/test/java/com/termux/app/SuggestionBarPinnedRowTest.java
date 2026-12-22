@@ -15,6 +15,7 @@ import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
+import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.PinnedItem;
 
 import org.junit.Before;
@@ -173,6 +174,26 @@ public class SuggestionBarPinnedRowTest {
         assertEquals(2, left.size());
         assertEquals(alpha.appRef.stableId(), ((PinnedAppItem) left.get(0)).appRef.stableId());
         assertEquals(beta.appRef.stableId(), ((PinnedAppItem) left.get(1)).appRef.stableId());
+    }
+
+    @Test public void uninstallingAPinnedAppLeavesAFolderWhereItWasPutInTheDrawer() {
+        PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
+        folder.apps.add(new PinnedAppItem(LauncherEntries.terminal()));
+        folder.apps.add(new PinnedAppItem(LauncherEntries.assistant()));
+        folder.drawerAnchor = PinnedFolderItem.DRAWER_ANCHOR_END;
+        LauncherConfigRepository store = new LauncherConfigRepository(new Store());
+        store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(folder,
+            new PinnedAppItem(new AppRef("com.example.gone", "com.example.gone.Main"))));
+        bar.setConfigRepository(store);
+        ReflectionHelpers.setField(bar, "allApps", new ArrayList<>(Collections.singletonList(
+            new com.termux.app.launcher.model.LauncherAppEntry(
+                new AppRef("com.example.alpha", "com.example.alpha.Main"), "Alpha", null))));
+
+        ReflectionHelpers.callInstanceMethod(bar, "pruneUnavailablePinnedItems");
+
+        List<PinnedItem> left = store.loadPinnedItems();
+        assertEquals("the uninstalled app is gone", 1, left.size());
+        assertEquals(PinnedFolderItem.DRAWER_ANCHOR_END, ((PinnedFolderItem) left.get(0)).drawerAnchor);
     }
 
     @Test public void theCatalogueLoadNeverPrunesTheLauncherEntries() throws Exception {

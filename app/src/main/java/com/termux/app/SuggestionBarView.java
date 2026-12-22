@@ -9479,11 +9479,7 @@ public final class SuggestionBarView extends GridLayout
         }
         if (item instanceof PinnedFolderItem) {
             PinnedFolderItem folder = (PinnedFolderItem) item;
-            PinnedFolderItem copy = new PinnedFolderItem(folder.id, folder.title);
-            copy.rows = folder.rows;
-            copy.cols = folder.cols;
-            copy.tintOverrideEnabled = folder.tintOverrideEnabled;
-            copy.tintColor = folder.tintColor;
+            PinnedFolderItem copy = folder.emptyCopy(folder.id);
             for (PinnedAppItem folderApp : folder.apps) {
                 AppRef ref = folderApp.appRef;
                 copy.apps.add(new PinnedAppItem(ref.copy(), folderApp.iconOverride));
