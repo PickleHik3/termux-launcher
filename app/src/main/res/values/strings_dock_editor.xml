@@ -291,4 +291,5 @@
     <string name="dock_editor_value_layout">Layout</string>
     <string name="dock_no_display_open">No display open</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
+    <string name="dock_button_moved">Button moved</string>
 </resources>

@@ -227,4 +227,5 @@
     <string name="dock_editor_value_layout">Раскладка</string>
     <string name="dock_no_display_open">Дисплей не открыт</string>
     <string name="dock_shelf_stands">%1$s уже на Dock</string>
+    <string name="dock_button_moved">Кнопка перемещена</string>
 </resources>

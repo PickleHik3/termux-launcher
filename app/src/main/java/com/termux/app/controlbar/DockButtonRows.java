@@ -194,6 +194,12 @@ public final class DockButtonRows {
         return (typing ? mGridTypingDp : mGridDownDp).get(index);
     }
 
+    /** Whether these show as many rows as {@code other}, each as tall, in both keyboard states. */
+    boolean sameRoom(@NonNull DockButtonRows other) {
+        return mGridTypingDp.equals(other.mGridTypingDp) && mGridDownDp.equals(other.mGridDownDp)
+            && mGridTypingIndex.equals(other.mGridTypingIndex) && mGridDownIndex.equals(other.mGridDownIndex);
+    }
+
     /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */
     public int gridRowIndex(boolean typing, int index) {
         return (typing ? mGridTypingIndex : mGridDownIndex).get(index);
