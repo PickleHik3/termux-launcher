@@ -92,6 +92,19 @@ that it works from two rows tall. Stored as
 `bar.app_rows`. Its Icon size row shows only − and +, no percentage. Code: `AppDeckLayout.Geometry.multiRow`.
 _Avoid_: two-row dock, double dock
 
+**Frequent apps** (decided 2026-12-22):
+A **Dock layout** item of its own that shows the apps opened most, as many as fit, with no pages. Its
+card's Show is All apps (the usual on Home) or Linux apps (the usual on Terminal and Display: the
+Linux apps and desktops of the drawer, never Terminal, Display or Assistant). A launch counts one and
+fades by half in two weeks; going back to an open Linux window is a launch too. The icons keep their
+places: a newcomer takes the place of the app that dropped out. Beside the **Apps** item it leaves out
+the pinned apps. An icon dragged onto the pins is pinned; "Hide from here" in its menu leaves it out
+until its card shows it again. Size, spacing and look follow the **Apps** item. It replaced the
+frequent apps page of the Apps item. Stored as the block `frequent` and
+`bar.<home|terminal|linux_apps>.frequent = all|linux`, written only when it is not the usual. Code:
+`FrequentApps`, `FrequentDeck`, `FrequentAppsSource`.
+_Avoid_: recent apps, most used row, suggestions
+
 **Dock layout** (decided 2026-12-03, ADR 0051):
 One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland
 Displays and full desktops included; the editor's head and the docs call it **Display**, the code

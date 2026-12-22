@@ -120,10 +120,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setAppLauncherQuickReplySwipeEnabled(value);
                 scheduleTermuxActivityStylingSync(false);
                 break;
-            case "app_launcher_most_used_page":
-                mPreferences.setAppLauncherMostUsedPageEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
-                break;
             case "app_launcher_drawer_search_on_open":
                 // Read fresh every time the drawer commits open, so nothing has to be re-styled.
                 mPreferences.setAppLauncherDrawerSearchOnOpenEnabled(value);
@@ -180,8 +176,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isAppLauncherDisplayAppNamesEnabled();
             case "app_launcher_quick_reply_swipe":
                 return mPreferences.isAppLauncherQuickReplySwipeEnabled();
-            case "app_launcher_most_used_page":
-                return mPreferences.isAppLauncherMostUsedPageEnabled();
             case "app_launcher_drawer_search_on_open":
                 return mPreferences.isAppLauncherDrawerSearchOnOpenEnabled();
             case "app_launcher_drawer_search_android_keyboard":

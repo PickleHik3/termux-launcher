@@ -132,7 +132,7 @@ public class SearchMatchRingTest {
 
     @Test public void inADeckOfTwoRowsEachRowsBandIsItsOwnSliceAboveTheRail() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 1f, 2);
         assertEquals(2, g.rows);
         float border = AppDeckLayout.BORDER_DP;
         RectF first = new RectF();

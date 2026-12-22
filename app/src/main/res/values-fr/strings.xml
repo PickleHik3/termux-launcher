@@ -736,8 +736,6 @@
     <string name="settings_notification_badge_style_dot">Point</string>
     <string name="settings_notification_badge_style_count">Nombre</string>
     <string name="settings_notification_dots_title">Pastilles de notification</string>
-    <string name="settings_most_used_page_title">Applis fréquentes dans le Dock</string>
-    <string name="settings_most_used_page_summary">Ajoute au Dock une page avec les applis que vous ouvrez le plus.</string>
     <string name="settings_quick_reply_swipe_title">Balayer les icônes vers le haut pour répondre vite</string>
     <string name="settings_quick_reply_swipe_summary">Balayez vers le haut une icône avec pastille pour répondre depuis le Dock</string>
     <string name="settings_app_drawer_view_type_title">Disposition du tiroir</string>

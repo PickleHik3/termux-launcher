@@ -149,7 +149,6 @@ public class SettingsFragmentAliasesTest {
     public void dockAndDrawerHoldsPinnedAppsOnceAndNoCopies() {
         PreferenceScreen dock = screen(launch(LauncherPreferencesFragment.class));
         assertNotNull(dock.findPreference("app_launcher_default_buttons"));
-        assertNotNull(dock.findPreference("app_launcher_most_used_page"));
         assertNotNull(dock.findPreference("app_launcher_drawer_layout"));
         assertNull("copy of Notifications", dock.findPreference("app_launcher_notifications_link"));
         assertNull("copy of General", dock.findPreference("app_launcher_behavior_link"));

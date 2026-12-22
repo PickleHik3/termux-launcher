@@ -65,6 +65,7 @@ public final class DockBands {
     public static float blockRowDp(@NonNull DockBlock block, @NonNull ControlBarPlacement.Place place) {
         switch (block) {
             case PINNED_APPS:
+            case FREQUENT_APPS:
                 return ControlBarPlacement.HOME_BOTTOM_ROW_DP;
             case MEDIA:
                 return MEDIA_DP;

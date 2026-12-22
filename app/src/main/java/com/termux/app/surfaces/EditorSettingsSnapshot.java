@@ -42,7 +42,6 @@ final class EditorSettingsSnapshot {
         "use_system_wallpaper",
         "widgets_on_glass",
         "app_launcher_bw_icons",
-        "app_launcher_most_used_page",
         "app_launcher_notification_dots",
         "app_launcher_quick_reply_swipe",
         "wallpaper_parallax",

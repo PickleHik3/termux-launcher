@@ -22,6 +22,9 @@ public enum DockBlock {
     /** The app deck: one shared block, the same pins, pages and folders wherever it is placed. */
     PINNED_APPS("apps", 3, new Kind("Apps item", R.string.dock_editor_block_apps, R.drawable.ic_rl_apps)
         .tallAsRows()),
+    /** The apps opened most, as many as fit; which ones is the layout's own ({@link FrequentShow}). */
+    FREQUENT_APPS("frequent", 3, new Kind("Frequent apps item", R.string.dock_editor_block_frequent, R.drawable.ic_ms_star)
+        .tallAsRows()),
     /** The A-Z letters: an item like any other; a row holding only this is a thin band, not counted toward the row limit. */
     AZ("az", com.termux.app.launcher.az.AzFold.MIN_CELLS, new Kind("A-Z letters", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
     /** The place chip: the Workspace number with its pane dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
@@ -134,8 +137,12 @@ public enum DockBlock {
         return mMinCells * DockLayout.LEAST_WIDTH;
     }
 
-    /** The width the block takes when it is added, in units: a standard item's, or its least when that is wider. */
+    /**
+     * The width the block takes when it is added, in units: a standard item's, or its least when that
+     * is wider. The frequent apps take half the line where it is free: their least holds a single icon.
+     */
     public int addWidth() {
+        if (this == FREQUENT_APPS) return DockLayout.UNITS / 2;
         return Math.max(DockLayout.STANDARD_WIDTH, leastWidth());
     }
 
@@ -171,7 +178,7 @@ public enum DockBlock {
         return mKind.sized;
     }
 
-    /** Whether the block stands as many lines tall as the Dock shows rows: the Pinned apps and the place chip. */
+    /** Whether the block stands as many lines tall as the Dock shows rows: the Pinned apps, the Frequent apps and the place chip. */
     public boolean isTallAsRows() {
         return mKind.tallAsRows;
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Apps (was Dock & drawer, then Apps & dock, then Dock). The dock's own page folded in here (pinned apps and the
-     usage-ranked page); Home's rows moved to Home and Set as default launcher to General. -->
+<!-- Apps (was Dock & drawer, then Apps & dock, then Dock). The dock's own page folded in here (pinned
+     apps); Home's rows moved to Home and Set as default launcher to General. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
@@ -9,11 +9,6 @@
             app:key="app_launcher_default_buttons"
             app:title="@string/settings_edit_pinned_apps_title"
             app:summary="@string/settings_edit_pinned_apps_summary" />
-        <SwitchPreferenceCompat
-            app:key="app_launcher_most_used_page"
-            app:title="@string/settings_most_used_page_title"
-            app:summary="@string/settings_most_used_page_summary"
-            android:defaultValue="false" />
     </PreferenceCategory>
 
     <!-- Swipe down for app drawer and Double-tap to lock moved to Home › Gestures. -->

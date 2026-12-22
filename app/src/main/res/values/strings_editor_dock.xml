@@ -23,7 +23,6 @@
     <string name="editor_dock_position_rides_apps_row">Rides the apps row</string>
 
     <string name="editor_dock_app_icons">App icons</string>
-    <string name="editor_dock_most_used">Most used row</string>
     <string name="editor_dock_icon_pack">Icon pack</string>
     <string name="editor_dock_icon_pack_global">Same as Home</string>
     <!-- The Dock section's stepper: how many pinned apps a dock page shows. -->

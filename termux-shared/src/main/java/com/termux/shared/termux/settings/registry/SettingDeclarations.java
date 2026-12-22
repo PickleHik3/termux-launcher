@@ -269,13 +269,6 @@ public final class SettingDeclarations {
         .saidAs("the keyboard pops up by itself when I open the drawer",
             "I want to search as soon as the drawer opens");
 
-    @NonNull
-    public static final SettingDeclaration MOST_USED_PAGE = SettingDeclaration.bool(
-        "drawer.most_used_page", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_most_used_page", false, SettingRefresh.RESTYLE).described(
-        "Frequent apps in dock", "Adds a page to the dock with the apps you open most.")
-        .saidAs("I want my most used apps first", "add a page of my favourite apps");
-
     /** Whether a drawer search that finds one app opens it by itself. */
     @NonNull
     public static final SettingDeclaration OPEN_ONLY_MATCH = SettingDeclaration.bool(
@@ -975,7 +968,7 @@ public final class SettingDeclarations {
             WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
-            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
+            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,

@@ -1652,6 +1652,18 @@ public final class DockEditorController {
         step(DockEdit.setPinnedLook(layouts(), mKind, look), null);
     }
 
+    /** Which apps the Frequent apps item of the layout edited shows. */
+    @NonNull
+    public com.termux.app.controlbar.dock.FrequentShow frequentShow() {
+        return com.termux.app.controlbar.dock.FrequentShow.of(isOpen() ? layout().frequent() : null, mKind);
+    }
+
+    /** A choice made: one step of the visit. */
+    public void setFrequentShow(@NonNull com.termux.app.controlbar.dock.FrequentShow show) {
+        if (!isOpen() || frequentShow() == show) return;
+        step(DockEdit.setFrequentShow(layouts(), mKind, show), null);
+    }
+
     /** Whether the layout edited keeps its keyboard-down rows while a keyboard is up. */
     public boolean steady() {
         return isOpen() && layout().steady();

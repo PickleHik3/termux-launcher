@@ -13,6 +13,7 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.shared.termux.settings.registry.SettingAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingRefresh;
@@ -76,7 +77,7 @@ import java.util.Set;
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     /** What an id names. */
-    private enum Type { BUTTON, LINUX_APPS, KEYBOARD, REFLECTION, OUTLINE, ROW, SHOW, PAGE, TOP }
+    private enum Type { BUTTON, LINUX_APPS, KEYBOARD, REFLECTION, OUTLINE, FREQUENT, ROW, SHOW, PAGE, TOP }
 
     private static final String PREFIX = "bar.";
     private static final String BUTTON_PREFIX = "bar.button.";
@@ -183,6 +184,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (tail.equals("keyboard")) return new Target(Type.KEYBOARD, kind, "", 0, 0);
         if (tail.equals("reflection")) return new Target(Type.REFLECTION, kind, "", 0, 0);
         if (tail.equals("outline")) return new Target(Type.OUTLINE, kind, "", 0, 0);
+        if (tail.equals("frequent")) return new Target(Type.FREQUENT, kind, "", 0, 0);
         // Home's top row: the status items at the top of the screen.
         if (tail.equals("top")) return kind == DockLayoutKind.HOME ? new Target(Type.TOP, kind, "", 0, 0) : null;
         if (!tail.startsWith("row.")) return null;
@@ -239,6 +241,10 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 return declaration.described(layout + " Dock outline",
                     "Whether the pinned apps in the " + layout + " Dock stand on a bordered plane, or bare.")
                     .shownAs("on or off", "on");
+            case FREQUENT:
+                return declaration.described(layout + " Dock frequent apps",
+                    "Which apps Frequent apps shows in the " + layout + " Dock.")
+                    .shownAs("all or linux", FrequentShow.usual(target.kind).id());
             case ROW:
                 return declaration.described(layout + " Dock row " + target.row,
                     "The buttons and blocks on row " + target.row + " of the " + layout + " Dock, left to right.")

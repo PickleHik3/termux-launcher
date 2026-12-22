@@ -94,7 +94,6 @@ public class TrmxSettingsTreeTest {
     public void theReorganisedPagesStayWithoutTheRowsThatMoved() {
         List<String> home = keys(TrmxSettingsTree.Group.HOME);
         assertFalse(home.contains(UseAsAdapter.ID));
-        assertFalse(home.contains(SettingDeclarations.MOST_USED_PAGE.id));
         assertFalse(home.contains(TrmxSettingsTree.CARD_KEY_PREFIX + "HOME"));
         assertNull(TrmxSettingsTree.linkTo(PAGES + "LauncherSearchPreferencesFragment"));
         assertFalse(keys(TrmxSettingsTree.Group.WORKSPACE).contains(TrmxSettingsTree.CARD_KEY_PREFIX + "WINDOWS"));

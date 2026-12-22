@@ -447,13 +447,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_APP_NOTIFICATION_HISTORY_MASK_CODES = true;
 
         /**
-         * Defines the key for the optional dynamic "most used apps" dock page.
-         */
-        public static final String KEY_APP_LAUNCHER_MOST_USED_PAGE = "app_launcher_most_used_page";
-
-        public static final boolean DEFAULT_APP_LAUNCHER_MOST_USED_PAGE = false;
-
-        /**
          * Defines the key for app launcher bar height scale.
          */
         public static final String KEY_APP_LAUNCHER_BAR_HEIGHT = "app_launcher_bar_height";

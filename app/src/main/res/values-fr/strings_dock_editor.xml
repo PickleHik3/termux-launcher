@@ -53,6 +53,7 @@
     <string name="dock_editor_copy">Copier en terl.conf</string>
     <string name="dock_editor_scroll">Défilement</string>
     <string name="dock_editor_block_apps">Applis</string>
+    <string name="dock_editor_block_frequent">Applis fréquentes</string>
     <string name="dock_editor_block_az">A–Z</string>
     <string name="dock_editor_block_place">Accueil et Workspaces</string>
     <string name="dock_editor_block_marks">Fenêtres ouvertes</string>
@@ -189,6 +190,13 @@
     <string name="dock_things_form">Forme</string>
     <string name="dock_quick_drawer">Tiroir d’applis</string>
     <string name="dock_apps_az">Rangée A–Z</string>
+    <string name="dock_frequent_show">Afficher</string>
+    <string name="dock_frequent_show_all">Toutes</string>
+    <string name="dock_frequent_show_linux">Applis Linux</string>
+    <string name="dock_frequent_hidden">Applis masquées</string>
+    <string name="dock_frequent_show_again">Afficher de nouveau %s</string>
+    <string name="dock_frequent_menu">Menu de l’appli</string>
+    <string name="dock_frequent_hidden_notice">%s masquée des applis fréquentes</string>
     <string name="dock_apps_reflection">Reflet</string>
     <string name="dock_apps_outline">Contour</string>
     <string name="dock_editor_wider">Élargir</string>

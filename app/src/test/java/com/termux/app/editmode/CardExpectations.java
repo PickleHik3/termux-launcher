@@ -94,7 +94,6 @@ final class CardExpectations {
         dock.put("Opacity", new String[] {"look.own.CONTROL_BAR.OPACITY"});
         dock.put("Blur", new String[] {"look.own.CONTROL_BAR.BLUR"});
         dock.put("Apps per page", new String[] {"bar.appsPerPage"});
-        dock.put("Frequent apps in dock", keyed("most_used_page"));
         dock.put("Dock side in landscape", new String[] {"bar.rail"});
         dock.put("Cells across", new String[] {"dock."});
         dock.put("Row height", new String[] {"dock."});

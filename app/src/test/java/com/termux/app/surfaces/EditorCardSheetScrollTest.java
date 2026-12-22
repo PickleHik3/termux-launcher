@@ -316,8 +316,6 @@ public class EditorCardSheetScrollTest {
         @Override public int appIconsFrom() { return 3; }
         @Override public int appIconsTo() { return 10; }
         @Override public void setAppIcons(int count) {}
-        @Override public boolean mostUsed() { return true; }
-        @Override public void setMostUsed(boolean on) {}
         @NonNull @Override public CharSequence iconPack() { return "System"; }
         @Override public void pickIconPack() {}
         @Override public boolean azGlass() { return false; }

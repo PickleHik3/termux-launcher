@@ -82,7 +82,7 @@ public final class DockDropPolicy {
      * Where in the pin list an icon released while page {@code page} is in view goes: {@code wanted}
      * (the slot under the finger, or the one after it), kept on that page. A full page cannot grow,
      * so a release past its last icon takes the last slot and that icon moves on; a page with room
-     * (only ever the last) takes it at the end. A page past the pins (the most-used page) appends.
+     * (only ever the last) takes it at the end.
      *
      * @param perPage how many pins one page holds
      * @param count   how many pins there are before the insert

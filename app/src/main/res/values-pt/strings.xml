@@ -736,8 +736,6 @@
     <string name="settings_notification_badge_style_dot">Ponto</string>
     <string name="settings_notification_badge_style_count">Número</string>
     <string name="settings_notification_dots_title">Pontos de notificação</string>
-    <string name="settings_most_used_page_title">Apps frequentes no Dock</string>
-    <string name="settings_most_used_page_summary">Adiciona ao Dock uma página com os apps que você mais abre.</string>
     <string name="settings_quick_reply_swipe_title">Deslizar os ícones para cima para resposta rápida</string>
     <string name="settings_quick_reply_swipe_summary">Deslize para cima um ícone com ponto de notificação para responder pelo Dock</string>
     <string name="settings_app_drawer_view_type_title">Layout da gaveta</string>

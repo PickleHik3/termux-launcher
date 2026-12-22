@@ -421,8 +421,6 @@ public final class EditSession {
         String MONOCHROME = "monochrome";
         /** Home's labels under its icons: {@link EditSession#ON} or {@link EditSession#OFF} (choice). */
         String LABELS_SHOWN = "labels_shown";
-        /** The Dock card: whether the dock has a page of the apps opened most, {@link EditSession#ON} or {@link EditSession#OFF} (choice). */
-        String MOST_USED_PAGE = "most_used_page";
         /** The Dock card: the Dock's form, {@link #DOCK_DOCKED} or {@link #DOCK_FLOATING} (choice). */
         String DOCK_FORM = "dock_form";
         /** {@link #DOCK_FORM}'s two choices, as the {@code dock.style} setting stores them. */

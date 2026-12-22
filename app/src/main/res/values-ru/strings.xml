@@ -743,8 +743,6 @@
     <string name="settings_notification_badge_style_dot">Точка</string>
     <string name="settings_notification_badge_style_count">Число</string>
     <string name="settings_notification_dots_title">Точки уведомлений</string>
-    <string name="settings_most_used_page_title">Частые приложения в Dock</string>
-    <string name="settings_most_used_page_summary">Добавляет в Dock страницу с приложениями, которые вы открываете чаще всего.</string>
     <string name="settings_quick_reply_swipe_title">Смахивание значка вверх для быстрого ответа</string>
     <string name="settings_quick_reply_swipe_summary">Смахните вверх значок с точкой уведомления, чтобы ответить прямо из Dock</string>
     <string name="settings_app_drawer_view_type_title">Вид меню</string>

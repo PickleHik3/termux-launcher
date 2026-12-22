@@ -54,6 +54,7 @@
     <string name="dock_editor_copy">Скопировать как terl.conf</string>
     <string name="dock_editor_scroll">Прокрутка</string>
     <string name="dock_editor_block_apps">Приложения</string>
+    <string name="dock_editor_block_frequent">Частые приложения</string>
     <string name="dock_editor_block_az">A–Z</string>
     <string name="dock_editor_block_place">Главный экран и Workspace</string>
     <string name="dock_editor_block_marks">Открытые окна</string>
@@ -192,6 +193,13 @@
     <string name="dock_things_form">Форма</string>
     <string name="dock_quick_drawer">Меню приложений</string>
     <string name="dock_apps_az">Ряд A–Z</string>
+    <string name="dock_frequent_show">Показывать</string>
+    <string name="dock_frequent_show_all">Все</string>
+    <string name="dock_frequent_show_linux">Linux</string>
+    <string name="dock_frequent_hidden">Скрытые приложения</string>
+    <string name="dock_frequent_show_again">Снова показывать %s</string>
+    <string name="dock_frequent_menu">Меню приложения</string>
+    <string name="dock_frequent_hidden_notice">%s: скрыто из частых</string>
     <string name="dock_apps_reflection">Отражение</string>
     <string name="dock_apps_outline">Контур</string>
     <string name="dock_editor_wider">Сделать шире</string>

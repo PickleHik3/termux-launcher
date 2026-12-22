@@ -11,4 +11,5 @@
     <string name="app_menu_edit_dock">Edit dock</string>
     <string name="app_menu_remove_from_dock">Remove from dock</string>
     <string name="app_menu_hidden">%s hidden</string>
+    <string name="app_menu_hide_from_frequent">Hide from here</string>
 </resources>

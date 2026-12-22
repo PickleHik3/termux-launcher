@@ -13030,8 +13030,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
                 .removeIconArtworkListener(mControlBarArtworkListener);
         }
-        com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(this)
-            .removeLaunchListener(mControlBarLaunchListener);
+        if (mFrequentApps != null) {
+            mFrequentApps.close();
+            mFrequentApps = null;
+        }
         com.termux.app.place.layout.LayoutStore.shared(this).removeListener(mLayoutsListener);
         mLayoutsRelayoutHandler.removeCallbacks(mLayoutsRelayout);
         mLandedFrameSettle.drop();
@@ -13838,9 +13840,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.setAppCatalogChangedListener(() -> {
             syncAzScrubLettersAndTint();
             syncPinnedAppsHost();
-            refreshControlBarMostUsed();
+            refreshFrequentApps();
         });
         mSuggestionBarView.setHiddenAppsChangedListener(() -> {
+            refreshFrequentApps();
             if (mSheets.appDrawerControllerIfBuilt() != null) {
                 mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
             }
@@ -15112,7 +15115,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.setRowHapticsEnabled(rowHapticsEnabled);
         if (mAzScrubRowView != null)
             mAzScrubRowView.setRowHapticsEnabled(rowHapticsEnabled);
-        mSuggestionBarView.setMostUsedPageEnabled(mPreferences.isAppLauncherMostUsedPageEnabled());
         mSuggestionBarView.setAppDataProvider(mLauncherAppDataProvider);
         mSuggestionBarView.setConfigRepository(mLauncherConfigRepository);
         // The Drawer tile, once the row has its pins to lay it out among.
@@ -15120,7 +15122,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSuggestionBarView.setAppCatalogChangedListener(() -> {
             syncAzScrubLettersAndTint();
             syncPinnedAppsHost();
-            refreshControlBarMostUsed();
+            refreshFrequentApps();
         });
         mSuggestionBarView.setOverflowInteractionListener(new SuggestionBarView.OverflowInteractionListener() {
             @Override
@@ -17317,10 +17319,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case DOCK_FORM: return mPreferences.getLayoutStyle()
                         == com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING
                         ? DOCK_FLOATING : DOCK_DOCKED;
-                    case MOST_USED_PAGE: return mPreferences.getSharedPreferences().getBoolean(
-                        TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE,
-                        TermuxPreferenceConstants.TERMUX_APP.DEFAULT_APP_LAUNCHER_MOST_USED_PAGE)
-                        ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     case LABELS_SHOWN:
                         return com.termux.app.launcher.home.HomeSettings.getBoolean(TermuxActivity.this,
                             com.termux.app.launcher.home.HomeSettings.KEY_LABELS_SHOWN, true)
@@ -17535,11 +17533,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         setTerminalToolbarHeight(true);
                         syncPlaceLayout();
                         if (mChrome != null) mChrome.onArrangementChanged();
-                        break;
-                    case MOST_USED_PAGE:
-                        // The dock hears the preference itself; nothing else to refresh here.
-                        mPreferences.setAppLauncherMostUsedPageEnabled(
-                            com.termux.app.editmode.EditSession.ON.equals(value));
                         break;
                     case LABELS_SHOWN:
                         com.termux.app.launcher.home.HomeSettings.putBoolean(TermuxActivity.this,
@@ -31031,7 +31024,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The drawer's catalogue is not the dock's: it refreshes even with the suggestion bar
             // switched off or its view not built yet.
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
-                .refreshAsync(null, this::refreshControlBarMostUsed);
+                .refreshAsync(null, this::refreshFrequentApps);
         }
         if (mSheets.appDrawerControllerIfBuilt() != null) {
             mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
@@ -36869,12 +36862,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBarArtworkListener;
     /** Feeds the Dock layouts to the bar as the store changes them (ADR 0051). */
     @Nullable private com.termux.app.controlbar.dock.DockLayoutStore.Listener mDockLayoutsListener;
-    /** The stable ids on the Most-used apps page as the bar last listed them. */
-    @NonNull private final List<String> mControlBarMostUsedShown = new ArrayList<>();
-    /** The stable ids of the pins and a folder's members, kept between launches; null once the pins change. */
-    @Nullable private volatile java.util.Set<String> mControlBarPinnedIds;
-    /** Reads the bar's Most-used apps page again after a launch. */
-    @NonNull private final Runnable mControlBarLaunchListener = this::refreshControlBarMostUsed;
+    /** What the Dock's Frequent apps item lists; null while no bar stands. */
+    @Nullable private com.termux.app.controlbar.FrequentAppsSource mFrequentApps;
+
+    /** An app was opened or hidden, or the catalogue changed: the Dock ranks its Frequent apps again. */
+    private void refreshFrequentApps() {
+        if (mControlBar != null) mControlBar.refreshFrequentApps();
+    }
 
     /**
      * Puts the control bar in the pages host, the dock's place: on the accessory stack (the
@@ -36887,6 +36881,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }));
+        mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(this::controlBarTint);
         // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
@@ -36958,7 +36953,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (content != null) content.addOnLayoutChangeListener(follow);
         }
         mControlBarPinnedListener = snapshot -> {
-            mControlBarPinnedIds = null;
             mArrangementAutosaveHandler.post(() -> {
                 if (mControlBar != null) mControlBar.refreshPinnedApps();
             });
@@ -36972,8 +36966,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
             .addIconArtworkListener(mControlBarArtworkListener);
-        com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(this)
-            .addLaunchListener(mControlBarLaunchListener);
         // A pin resolves only against a loaded catalogue (findByRef), which under Trmx nothing
         // loaded before the drawer did, and neither listener above hears its scan (pong, 11-28:
         // Home 1 and Home 2 showed no pinned apps until the drawer opened). The scan starts here
@@ -37168,7 +37160,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APP_ROWS.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
                 mArrangementAutosaveHandler.post(() -> {
@@ -37184,12 +37175,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
-            }
-            // The Most-used apps page comes or goes at once.
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mControlBar != null) mControlBar.refreshPinnedApps();
-                });
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
@@ -37906,63 +37891,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The apps of the bar's Most-used apps page, ranked by the launcher's own launch counts: none
-     * with the setting off ({@code drawer.most_used_page}) or before any app was opened, never a
-     * pinned app or a folder's member.
-     */
-    @NonNull
-    private List<com.termux.app.launcher.model.LauncherAppEntry> controlBarMostUsed() {
-        if (mPreferences == null || !mPreferences.getSharedPreferences().getBoolean(
-                TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE,
-                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_APP_LAUNCHER_MOST_USED_PAGE)) {
-            return java.util.Collections.emptyList();
-        }
-        java.util.Set<String> pinnedIds = mControlBarPinnedIds;
-        if (pinnedIds == null) {
-            pinnedIds = new java.util.HashSet<>();
-            for (com.termux.app.launcher.model.PinnedItem item : com.termux.app.launcher.data
-                    .LauncherConfigRepository.getInstance(this).loadPinnedItems()) {
-                if (item instanceof com.termux.app.launcher.model.PinnedAppItem) {
-                    pinnedIds.add(((com.termux.app.launcher.model.PinnedAppItem) item).appRef.stableId());
-                } else if (item instanceof com.termux.app.launcher.model.PinnedFolderItem) {
-                    for (com.termux.app.launcher.model.PinnedAppItem app
-                            : ((com.termux.app.launcher.model.PinnedFolderItem) item).apps) {
-                        pinnedIds.add(app.appRef.stableId());
-                    }
-                }
-            }
-            mControlBarPinnedIds = pinnedIds;
-        }
-        com.termux.app.launcher.data.LauncherUsageStatsStore usage =
-            com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(this);
-        return com.termux.app.controlbar.MostUsedApps.rank(
-            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this).getAllApps(),
-            pinnedIds, usage::launchCount, com.termux.app.controlbar.MostUsedApps.LIMIT);
-    }
-
-    /**
-     * A launch, or a package change, may reorder or change the Most-used apps page: the bar reads
-     * its apps again only when the ranked list is not the one it shows.
-     */
-    private void refreshControlBarMostUsed() {
-        if (mControlBar == null) return;
-        List<com.termux.app.launcher.model.LauncherAppEntry> now = controlBarMostUsed();
-        if (now.size() == mControlBarMostUsedShown.size()) {
-            boolean same = true;
-            for (int i = 0; same && i < now.size(); i++) {
-                same = now.get(i).appRef.stableId().equals(mControlBarMostUsedShown.get(i));
-            }
-            if (same) return;
-        }
-        mControlBar.refreshPinnedApps();
-    }
-
-    /**
      * Opens {@code entry} as the desktop opens an app ({@link com.termux.app.launcher.AppOpen}),
      * for the bar's search, its pinned apps and the A–Z rail: Terminal and a Linux app go to their
      * open window (a new one when there is none), an Android app over the launcher. An app that
-     * started counts as a launch, as v1's dock counts its own (only when its launch worked);
-     * going to a window that is already open is not a launch, as v1 has no such step.
+     * started counts as a launch, as v1's dock counts its own (only when its launch worked), and
+     * going back to a Linux app's open window counts as a use of it, not a launch: it may stay open for days.
      */
     private void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktopLaunched(entry);
@@ -37985,7 +37918,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */
     private void openDockApp(@NonNull String packageName, @Nullable String activity) {
         com.termux.app.launcher.model.LauncherAppEntry entry = dockAppEntry(packageName, activity);
-        if (entry == null) return;
+        if (entry != null) openDockEntry(entry);
+    }
+
+    /** An app on the Dock opens: on the desktop where there is one, else by its launch. */
+    private void openDockEntry(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         if (mTilingDesktop != null) {
             openOnDesktop(entry);
             return;
@@ -38008,7 +37945,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case GO_TO_WINDOW:
                 if (com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) mTilingDesktop.showTerminal();
-                else mTilingDesktop.showLinuxApp(linuxWindowMatcher(entry));
+                else {
+                    mTilingDesktop.showLinuxApp(linuxWindowMatcher(entry));
+                    com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(this)
+                        .recordReturn(entry.appRef.stableId());
+                }
                 break;
             case LAUNCH_NEW_WINDOW:
                 launched = com.termux.app.launcher.LauncherAppLauncher.launchEntryNewWindow(
@@ -38544,6 +38485,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return false;
     }
 
+    /** The Dock's Frequent apps item: the launcher's stores behind it, listened to from its first ask. */
+    private final class FrequentAppsHost implements com.termux.app.controlbar.ControlBar.FrequentHost {
+        @NonNull private com.termux.app.controlbar.FrequentAppsSource source() {
+            if (mFrequentApps == null) {
+                mFrequentApps = new com.termux.app.controlbar.FrequentAppsSource(TermuxActivity.this,
+                    () -> mArrangementAutosaveHandler.post(TermuxActivity.this::refreshFrequentApps));
+            }
+            return mFrequentApps;
+        }
+
+        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> apps(
+                @NonNull com.termux.app.controlbar.dock.FrequentShow show, boolean besidePins) {
+            // The stores outlive the activity: nothing listens again once it is gone.
+            return isDestroyed() ? Collections.emptyList() : source().ranked(show, besidePins);
+        }
+
+        @NonNull @Override public com.termux.app.controlbar.ControlBarView.PinnedApp tile(
+                @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+            return source().tile(entry);
+        }
+
+        @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+            openDockEntry(entry);
+        }
+
+        @Override public void hold(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry,
+                                   @NonNull View anchor) {
+            if (mSuggestionBarView == null) return;
+            mSuggestionBarView.showFrequentAppMenuFor(anchor, entry, () -> {
+                if (mFrequentApps != null) mFrequentApps.hide(entry);
+            });
+        }
+    }
+
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
@@ -38651,15 +38626,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     provider.icons().artwork(entry), entry.label != null ? entry.label : "",
                     entry.appRef.packageName, entry));
             }
-            // The Most-used apps page: the apps after the pins, opened and held by their index.
-            mControlBarMostUsedShown.clear();
-            for (com.termux.app.launcher.model.LauncherAppEntry entry : controlBarMostUsed()) {
-                mControlBarPinned.add(entry);
-                mControlBarMostUsedShown.add(entry.appRef.stableId());
-                apps.add(new com.termux.app.controlbar.ControlBarView.PinnedApp(
-                    provider.icons().artwork(entry), entry.label != null ? entry.label : "",
-                    entry.appRef.packageName, entry, null, true));
-            }
             return apps;
         }
 
@@ -38667,21 +38633,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (index < 0 || index >= mControlBarPinned.size() || mControlBarPinned.get(index) == null) return;
             // As the bar's search opens a result: Terminal goes to the terminal open (a new one only
             // when there is none), a Linux app to its window; round 4: every tap opened a Workspace.
-            if (mTilingDesktop != null) {
-                openOnDesktop(mControlBarPinned.get(index));
-                return;
-            }
-            if (com.termux.app.launcher.LauncherAppLauncher.launchEntry(TermuxActivity.this,
-                    mControlBarPinned.get(index))) {
-                recordControlBarLaunch(mControlBarPinned.get(index));
-            }
+            openDockEntry(mControlBarPinned.get(index));
         }
 
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
             if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null
                 || mControlBarPinned.get(index) == null) return;
-            mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index),
-                index < mControlBarPinned.size() - mControlBarMostUsedShown.size());
+            mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
         }
 
         @Override public void openSearch() {

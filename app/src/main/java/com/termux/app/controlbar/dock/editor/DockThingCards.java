@@ -20,6 +20,7 @@ import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.FrequentShow;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLimits;
@@ -27,6 +28,8 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
 import com.termux.app.editmode.EditCardTabs;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -179,18 +182,56 @@ final class DockThingCards {
         if (item.block() == DockBlock.CLOCK && item.height() > 1) {
             clockFace(context, DockEditorLook.capsuleRows(context, column), editMode);
         }
-        // On the top row the pins are one line on one page: no A-Z strip, no apps per page, no
-        // Frequent apps, so their group stays off the card.
+        // On the top row the pins are one line on one page: no A-Z strip and no apps per page, so
+        // their group stays off the card.
         if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
             groupLabel(context, column, R.string.dock_card_group_apps);
             LinearLayout apps = DockEditorLook.capsuleRows(context, column);
             moveInto(apps, editMode.appsRows(item.height()));
             azOption(context, apps, controller, spot);
         }
+        if (item.block() == DockBlock.FREQUENT_APPS) frequentApps(context, column, controller);
         // The deck draws its plane and reflections on any row, the top one included.
         if (item.block() == DockBlock.PINNED_APPS) {
             groupLabel(context, column, R.string.dock_card_group_look);
             lookOptions(context, DockEditorLook.capsuleRows(context, column), controller);
+        }
+    }
+
+    /** The Frequent apps' own rows: which apps it shows, then the hidden ones, each a tap from coming back. */
+    private static void frequentApps(@NonNull Context context, @NonNull LinearLayout column,
+                                     @NonNull DockEditorController controller) {
+        groupLabel(context, column, R.string.dock_card_group_apps);
+        LinearLayout segment = DockEditorLook.row(context, DockEditorLook.capsuleRows(context, column),
+            context.getString(R.string.dock_frequent_show), true);
+        for (FrequentShow show : FrequentShow.values()) {
+            DockEditorLook.chip(context, segment, context.getString(show == FrequentShow.LINUX
+                ? R.string.dock_frequent_show_linux : R.string.dock_frequent_show_all),
+                show == controller.frequentShow(), v -> controller.setFrequentShow(show));
+        }
+        LauncherAppDataProvider catalogue = LauncherAppDataProvider.getInstance(context);
+        LinearLayout group = null;
+        // One no longer installed is not listed; it is still hidden should it come back.
+        for (LauncherAppEntry entry : catalogue.getAllApps()) {
+            String id = entry.appRef.stableId();
+            if (entry.label == null || !catalogue.frequentHiddenApps().isHidden(id)) continue;
+            if (group == null) {
+                groupLabel(context, column, R.string.dock_frequent_hidden);
+                group = DockEditorLook.capsuleRows(context, column);
+            }
+            LinearLayout rows = group;
+            View heading = column.getChildAt(column.indexOfChild(group) - 1);
+            LinearLayout end = DockEditorLook.row(context, group, entry.label, false);
+            ImageButton show = DockEditorLook.glyphButton(context, R.drawable.ic_rl_eye,
+                context.getString(R.string.dock_frequent_show_again, entry.label), DockEditorLook.ink(context));
+            int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+            end.addView(show, new LinearLayout.LayoutParams(touch, touch));
+            View row = (View) end.getParent();
+            show.setOnClickListener(v -> {
+                catalogue.frequentHiddenApps().setHidden(id, false);
+                rows.removeView(row);
+                if (rows.getChildCount() == 0) column.removeView(heading);
+            });
         }
     }
 

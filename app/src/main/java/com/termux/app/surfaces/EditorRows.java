@@ -190,8 +190,6 @@ public final class EditorRows {
         /** The dock's Monochrome icons, a switch row of its own (was a Show/hide tile). */
         DOCK_MONOCHROME(Kind.SWITCH, R.string.editor_dock_option_monochrome,
             R.drawable.ic_ed_monochrome),
-        /** The dock's Most used apps, a switch chip beside the other dock options. */
-        DOCK_MOST_USED(Kind.SWITCH, R.string.editor_dock_most_used, R.drawable.ic_ms_star),
         /** Search field and Drawer icon: the dock's, one value for every page, on Home and Terminal. */
         SEARCH_FIELD(Kind.SWITCH, R.string.editor_dock_option_search_field,
             R.drawable.ic_symbol_search),

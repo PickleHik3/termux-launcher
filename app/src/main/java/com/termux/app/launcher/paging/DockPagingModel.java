@@ -65,7 +65,7 @@ public final class DockPagingModel {
     }
 
     /**
-     * Pages occupied by the user's persisted pinned items, excluding the dynamic most-used page.
+     * Pages occupied by the user's persisted pinned items.
      * An empty row still owns one (empty) page.
      */
     public static int realPinnedPageCount(int pinnedItemCount, int maxButtonCount) {
@@ -73,22 +73,6 @@ public final class DockPagingModel {
         int perPage = pinnedItemsPerPage(maxButtonCount);
         if (total <= 0) return 1;
         return (total + perPage - 1) / perPage;
-    }
-
-    /** Real pinned pages plus the dynamic most-used page when it is shown. */
-    public static int pinnedPageCount(int pinnedItemCount, int maxButtonCount, boolean hasMostUsedPage) {
-        return realPinnedPageCount(pinnedItemCount, maxButtonCount) + (hasMostUsedPage ? 1 : 0);
-    }
-
-    /** The dynamic page is always the trailing page, right after the real pinned pages. */
-    public static boolean isMostUsedDynamicPage(
-        int pageIndex, int pinnedItemCount, int maxButtonCount, boolean hasMostUsedPage) {
-        return hasMostUsedPage && pageIndex == realPinnedPageCount(pinnedItemCount, maxButtonCount);
-    }
-
-    /** Page index of the dynamic most-used page, or -1 when it isn't shown. */
-    public static int dynamicPageIndex(int pinnedItemCount, int maxButtonCount, boolean hasMostUsedPage) {
-        return hasMostUsedPage ? realPinnedPageCount(pinnedItemCount, maxButtonCount) : -1;
     }
 
     /** First pinned-item index rendered by {@code pageIndex}. */

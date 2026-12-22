@@ -59,6 +59,20 @@ public class AppMenuPlanTest {
     }
 
     @Test
+    public void aFrequentApp_isPinnedOrUnpinnedAndCanBeHiddenFromThere() {
+        AppMenuPlan.Inputs in = dockApp();
+        in.source = AppMenuPlan.Source.FREQUENT;
+        in.canMoveToCategory = true;
+        assertEquals(Collections.singletonList(
+                Arrays.asList(WIDGETS, APP_INFO, ADD_TO_HOME, PIN, CHANGE_ICON, UNINSTALL,
+                    AppMenuPlan.Row.HIDE_FROM_FREQUENT)),
+            AppMenuPlan.groups(in));
+        // A Dock without the pinned apps lists a pinned one too.
+        in.pinnedToDock = true;
+        assertEquals(UNPIN, AppMenuPlan.groups(in).get(0).get(3));
+    }
+
+    @Test
     public void aBadgedDockApp_leadsWithALoneNotificationsGroup() {
         AppMenuPlan.Inputs in = dockApp();
         in.badged = true;

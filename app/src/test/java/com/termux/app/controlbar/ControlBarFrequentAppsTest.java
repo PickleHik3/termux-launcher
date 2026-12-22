@@ -1,0 +1,238 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.launcher.data.LauncherConfigRepository;
+import com.termux.app.launcher.items.LegacyItemBackend;
+import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.PinnedAppItem;
+import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.tiling.desktop.TilingDesktop;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingPane;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/** The Dock's Frequent apps item, in a row over the pinned apps: its places, its taps and its carry onto them. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
+public class ControlBarFrequentAppsTest {
+
+    private static final int WIDTH = 360;
+    /** As tall as its two rows, so the content starts at the view's top. */
+    private static final int HEIGHT = 144;
+    private final List<String> heard = new ArrayList<>();
+    private final Set<String> asked = new TreeSet<>();
+    private List<LauncherAppEntry> ranked = apps("a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
+    private Activity activity;
+    private ControlBar bar;
+    private ControlBarView view;
+    private LauncherConfigRepository pins;
+    private long t;
+
+    @Before public void setUp() {
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        pins = LauncherConfigRepository.getInstance(activity);
+        // The process's one backend holds the store of whichever test asked for it first.
+        ReflectionHelpers.setStaticField(LegacyItemBackend.class, "sDock", null);
+        pins.savePinnedItems(Arrays.<PinnedItem>asList(new PinnedAppItem(ref("p")), new PinnedAppItem(ref("q"))));
+        bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        bar.setFrequentHost(new FakeFrequentHost());
+        view = (ControlBarView) bar.view();
+        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
+        bar.refreshPinnedApps();
+        activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, HEIGHT));
+        bar.setDockLayouts(DockLayouts.linked(frequentOver(DockBlock.PINNED_APPS), frequentOver(DockBlock.PLACE)));
+        lay();
+        t = SystemClock.uptimeMillis();
+    }
+
+    private static DockLayout frequentOver(DockBlock below) {
+        return DockLayout.of(Arrays.asList(row(DockBlock.FREQUENT_APPS), row(below)));
+    }
+
+    private static DockRow row(DockBlock block) {
+        return DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(block, 0, DockLayout.UNITS)));
+    }
+
+    private void lay() {
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+    }
+
+    private static AppRef ref(String name) {
+        return new AppRef(name, "Main");
+    }
+
+    private static List<LauncherAppEntry> apps(String... names) {
+        List<LauncherAppEntry> apps = new ArrayList<>();
+        for (String name : names) apps.add(new LauncherAppEntry(ref(name), name, null));
+        return apps;
+    }
+
+    private List<String> shown() {
+        List<String> labels = new ArrayList<>();
+        for (ControlBarView.PinnedApp app : view.mFrequent.shown()) labels.add(app.label.toString());
+        return labels;
+    }
+
+    private void touch(int action, float x, float y, long at) {
+        view.onTouchEvent(MotionEvent.obtain(t, t + at, action, x, y, 0));
+    }
+
+    private RectF icon(int index) {
+        return view.mFrequent.cells.get(index);
+    }
+
+    @Test public void oneRowOfAsManyAsFitWithNoPagesAndATapOpensTheOneTapped() {
+        int fits = shown().size();
+        assertTrue("fits " + fits, fits > 3 && fits < ranked.size());
+        assertEquals(fits, view.mFrequent.cells.size());
+        assertEquals("a", shown().get(0));
+        touch(MotionEvent.ACTION_DOWN, icon(2).centerX(), icon(2).centerY(), 0);
+        touch(MotionEvent.ACTION_UP, icon(2).centerX(), icon(2).centerY(), 50L);
+        assertEquals(Collections.singletonList("open c"), heard);
+    }
+
+    @Test public void aNewRankingLeavesTheIconsWhereTheyAreAndANewcomerTakesTheEmptyPlace() {
+        List<String> before = shown();
+        String last = before.get(before.size() - 1);
+        List<LauncherAppEntry> turned = apps(before.toArray(new String[0]));
+        Collections.reverse(turned);
+        ranked = turned;
+        bar.refreshFrequentApps();
+        assertEquals("the same apps, used in another order", before, shown());
+        ranked = Collections.emptyList();
+        bar.refreshFrequentApps();
+        assertTrue("the catalogue is read again", shown().isEmpty());
+        ranked = turned;
+        bar.refreshFrequentApps();
+        assertEquals("back where they stood", before, shown());
+        turned = new ArrayList<>(turned);
+        turned.removeIf(app -> app.label.equals("b"));
+        turned.add(0, apps("new").get(0));
+        ranked = turned;
+        bar.refreshFrequentApps();
+        before.set(1, "new");
+        assertEquals(before, shown());
+        assertEquals(last, shown().get(before.size() - 1));
+    }
+
+    @Test public void onlyADockWithThePinnedAppsLeavesThemOut() {
+        assertEquals("[all beside pins, linux]", asked.toString());
+    }
+
+    /** What the whole item is for: an app opened often is dragged down among the pins, and stays there. */
+    @Test public void aHeldIconCarriedOntoThePinsIsPinnedWhereItWasLetGo() {
+        AppDeckLayout.Geometry deck = view.deckGeometry();
+        float x = icon(0).centerX(), y = icon(0).centerY();
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ViewConfiguration.getLongPressTimeout() + 50L));
+        assertEquals(Collections.singletonList("menu a"), heard);
+        // To the right of the last pin: after it.
+        float toX = deck.slotLeft(1) + deck.targetPx * 0.98f, toY = deck.iconCentreY;
+        for (int i = 1; i <= 8; i++) touch(MotionEvent.ACTION_MOVE, x + (toX - x) * i / 8f, y + (toY - y) * i / 8f, 600L + 16L * i);
+        touch(MotionEvent.ACTION_UP, toX, toY, 800L);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000L));
+        List<String> pinned = new ArrayList<>();
+        for (PinnedItem item : pins.loadPinnedItems()) pinned.add(((PinnedAppItem) item).appRef.packageName);
+        assertEquals(Arrays.asList("p", "q", "a"), pinned);
+        assertEquals("not opened as well", Collections.singletonList("menu a"), heard);
+    }
+
+    private static ControlBarView.PinnedApp tileOf(LauncherAppEntry entry) {
+        return new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), entry.label, entry.appRef.packageName, entry);
+    }
+
+    private final class FakeFrequentHost implements ControlBar.FrequentHost {
+        @NonNull @Override public List<LauncherAppEntry> apps(@NonNull FrequentShow show, boolean besidePins) {
+            asked.add(show.id() + (besidePins ? " beside pins" : ""));
+            return ranked;
+        }
+        @NonNull @Override public ControlBarView.PinnedApp tile(@NonNull LauncherAppEntry entry) { return tileOf(entry); }
+        @Override public void open(@NonNull LauncherAppEntry entry) { heard.add("open " + entry.label); }
+        @Override public void hold(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
+            heard.add("menu " + entry.label);
+        }
+    }
+
+    private final class FakeHost implements ControlBar.Host {
+        @Override public int homePageCount() { return 1; }
+        @Override public int homePageInFront() { return 0; }
+        @Override public void showHomePage(int page) { }
+        @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() {
+            List<ControlBarView.PinnedApp> out = new ArrayList<>();
+            for (PinnedItem item : pins.loadPinnedItems()) {
+                AppRef app = ((PinnedAppItem) item).appRef;
+                out.add(tileOf(new LauncherAppEntry(app, app.packageName, null)));
+            }
+            return out;
+        }
+        @Override public void openPinnedApp(int index) { heard.add("pin " + index); }
+        @Override public void holdPinnedApp(int index, @NonNull View anchor) { }
+        @Override public void openSearch() { }
+        @Override public void openDrawer() { }
+        @Override public void openOverview() { }
+        @Override public boolean drawerToolShown() { return false; }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+        @Override public float cornerRadiusPx() { return 0f; }
+        @Override public int ink() { return 0xFFFFFFFF; }
+        @Override public int accent() { return 0xFF00FF00; }
+    }
+
+    private static final class FakeDesktop implements ControlBar.Desktop {
+        @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
+        @NonNull @Override public Place front() { return Place.home(0); }
+        @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @Override public boolean focusPane(long paneId) { return true; }
+        @Override public void split() { }
+        @Override public void newTerminal() { }
+        @Override public boolean toggleFrontKeyboard() { return false; }
+        @Override public boolean toggleFrontMouseMode() { return false; }
+        @Override public boolean frontFullScreen() { return false; }
+        @Override public boolean setFrontFullScreen(boolean value) { return false; }
+    }
+}

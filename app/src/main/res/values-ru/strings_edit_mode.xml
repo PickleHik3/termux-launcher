@@ -120,7 +120,6 @@
     <string name="edit_mode_full_screen">Полный экран</string>
     <string name="edit_mode_card_status">Строка состояния</string>
     <string name="edit_mode_apps_per_page">Приложений на странице</string>
-    <string name="edit_mode_frequent_apps">Частые приложения в Dock</string>
     <string name="edit_mode_apps_per_page_fewer">Меньше приложений на странице</string>
     <string name="edit_mode_apps_per_page_more">Больше приложений на странице</string>
     <string name="edit_mode_dock_icons_smaller">Значки мельче</string>

@@ -56,8 +56,8 @@ public class EditorRowsTest {
             EditorRows.tier(EditorCard.DOCK, ALL, 1));
         // Bars keep order and settings; Appearance holds the dock's own Opacity and Blur (spec §3,
         // Dock). No Links: Global is the pill's.
-        assertEquals(Arrays.asList(Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME,
-            Row.DOCK_MOST_USED), EditorRows.tier(EditorCard.DOCK, ALL, 2));
+        assertEquals(Arrays.asList(Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME),
+            EditorRows.tier(EditorCard.DOCK, ALL, 2));
         assertEquals(Arrays.asList(Row.OPACITY, Row.FROST),
             EditorRows.tier(EditorCard.DOCK, ALL, 3));
     }
@@ -68,7 +68,7 @@ public class EditorRowsTest {
             new EditorRows.Offers(true, true, true, false, false, false);
         List<Row> rows = rowsOf(EditorCard.DOCK, noAppsRow);
         for (Row row : new Row[] {Row.DOCK_APP_ICONS,
-            Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME, Row.DOCK_MOST_USED})
+            Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME})
             assertFalse(row + " stands without an apps row", rows.contains(row));
         // No empty section: Bars and Appearance are the card's own and stay, headers with rows.
         assertEquals(Arrays.asList(Row.OPACITY, Row.FROST), rows);
