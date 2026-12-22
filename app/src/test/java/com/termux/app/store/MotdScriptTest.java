@@ -52,17 +52,25 @@ public class MotdScriptTest {
     private File home;
     private File bin;
 
+    private String shell = "sh";
+    private String locale = "C.UTF-8";
+
     @Before public void install() throws IOException {
         Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
         script = folder.newFile("motd.sh");
-        try (InputStream in = MotdScript.open(RuntimeEnvironment.getApplication())) {
-            Files.copy(in, script.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
+        install("en");
         home = folder.newFolder("home");
         bin = folder.newFolder("bin");
         File pkg = new File(bin, "pkg");
         Files.write(pkg.toPath(), "#!/bin/sh\ntouch called\n".getBytes(StandardCharsets.UTF_8));
         assertTrue(pkg.setExecutable(true));
+    }
+
+    private void install(@NonNull String language) throws IOException {
+        RuntimeEnvironment.setQualifiers(language);
+        try (InputStream in = MotdScript.open(RuntimeEnvironment.getApplication())) {
+            Files.copy(in, script.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     @Test public void quietLoginAndMissingPackageManager() throws Exception {
@@ -99,6 +107,30 @@ public class MotdScriptTest {
             }
         }
         assertTrue(run(30, true).contains("Trmx Launcher"));
+    }
+
+    /** A long caption stacks the rows; it must not cost that language the logo. */
+    @Test public void everyLanguageGetsTheArtwork() throws Exception {
+        Assume.assumeTrue(new File("/usr/bin/script").canExecute()
+            && System.getProperty("os.name").equals("Linux"));
+        File palette = new File(home, ".termux/material-colors.sh");
+        assertTrue(palette.getParentFile().mkdir());
+        Files.write(palette.toPath(), "TERMUX_MATERIAL_TERMINAL_BACKGROUND='#0E1A15'\n"
+            .getBytes(StandardCharsets.UTF_8));
+        for (String language : new String[] {"en", "pt", "fr", "ru", "es", "de"}) {
+            install(language);
+            assertTrue(language, run(36, true).contains("\033_G"));
+        }
+    }
+
+    /** Android's sh is mksh, which counts a Cyrillic letter as two unless told otherwise. */
+    @Test public void androidsShellMeasuresCyrillicCaptionsInLetters() throws Exception {
+        File mksh = new File("/usr/bin/mksh");
+        Assume.assumeTrue("needs mksh", mksh.canExecute());
+        install("ru");
+        shell = mksh.getPath();
+        locale = "C";
+        assertTrue(hasLineWith(lines(run(41)), "tlstore", "Инструменты Trmx"));
     }
 
     /** Wherever there is a frame; on a sliver the descriptions wrap as before. */
@@ -246,7 +278,7 @@ public class MotdScriptTest {
     private String run(int columns, boolean tty) throws Exception {
         ProcessBuilder builder = tty
             ? new ProcessBuilder("/usr/bin/script", "-qefc", "sh ../motd.sh", "/dev/null")
-            : new ProcessBuilder("sh", script.getAbsolutePath());
+            : new ProcessBuilder(shell, script.getAbsolutePath());
         builder.directory(home);
         Map<String, String> env = builder.environment();
         env.clear();
@@ -256,8 +288,8 @@ public class MotdScriptTest {
         env.put("TERM", "xterm-256color");
         if (tty) env.put("TERM_PROGRAM", "termux-launcher");
         else env.put("NO_COLOR", "1");
-        env.put("LANG", "C.UTF-8");
-        env.put("LC_ALL", "C.UTF-8");
+        env.put("LANG", locale);
+        env.put("LC_ALL", locale);
         builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
         builder.redirectErrorStream(true);
         Process process = builder.start();

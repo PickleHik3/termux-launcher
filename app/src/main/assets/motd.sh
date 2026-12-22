@@ -18,6 +18,9 @@ case "$cols" in
 esac
 case "$cols" in ''|*[!0-9]*|0*) cols=32 ;; esac
 
+# Android's sh counts bytes in ${#x} until told the text is UTF-8; other shells have no -U.
+(set -U) 2>/dev/null && set -U
+
 # The two command rows share a 19-cell command column after a four-cell inset.
 wide=false
 if [ "$cols" -ge 36 ] && [ "$cols" -ge "$((23 + ${#tools}))" ] &&
@@ -41,7 +44,7 @@ if [ -t 1 ] && [ -z "$NO_COLOR" ] && [ "$TERM" != dumb ]; then
   }
   if rgb "$TERMUX_MATERIAL_PRIMARY"; then bold="$esc[1;38;2;${red};${green};${blue}m"; fi
   if rgb "$TERMUX_MATERIAL_OUTLINE"; then rule="$esc[38;2;${red};${green};${blue}m"; fi
-  if $wide && [ "$TERM_PROGRAM" = termux-launcher ] && [ -z "$TMUX$STY" ] &&
+  if [ "$cols" -ge 32 ] && [ "$TERM_PROGRAM" = termux-launcher ] && [ -z "$TMUX$STY" ] &&
      rgb "$TERMUX_MATERIAL_TERMINAL_BACKGROUND"; then
     if [ "$((299 * red + 587 * green + 114 * blue))" -ge 128000 ]; then
       art=light
@@ -69,7 +72,7 @@ link() {
 printf '\n'
 if [ -n "$art" ]; then
   # The image occupies 30 columns by three rows. C=1 leaves the cursor in place.
-  printf '  '
+  $wide && printf '  '
   case "$art" in
     dark) : # @dark@
       ;;
