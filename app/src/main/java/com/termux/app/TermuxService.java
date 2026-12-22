@@ -299,6 +299,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (!sNotificationHeld) return;
         sNotificationHeld = false;
         runStartForeground();
+        // Android drops a start that shows nothing after a while in the background, and the service
+        // would then go with the activity's next rebuild: it is started again, now with its notification.
+        androidx.core.content.ContextCompat.startForegroundService(this, new Intent(this, TermuxService.class));
     }
 
     /**

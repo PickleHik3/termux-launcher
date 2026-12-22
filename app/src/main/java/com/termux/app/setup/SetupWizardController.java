@@ -638,8 +638,16 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mHidden.clear();
         View before = mFocusBefore;
         mFocusBefore = null;
-        if (before != null && before.isAttachedToWindow() && before.isShown())
-            before.requestFocus();
+        if (before != null && before.isAttachedToWindow() && before.isShown()) {
+            // Quietly: the terminal's own listener would bring the phone's keyboard up with it.
+            View.OnFocusChangeListener listener = before.getOnFocusChangeListener();
+            before.setOnFocusChangeListener(null);
+            try {
+                before.requestFocus();
+            } finally {
+                before.setOnFocusChangeListener(listener);
+            }
+        }
         WindowInsetsControllerCompat bars = bars();
         if (bars != null && mIconsWereDark != null)
             bars.setAppearanceLightStatusBars(mIconsWereDark);

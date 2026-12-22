@@ -22,6 +22,11 @@ final class FlowPicks {
     @Nullable List<PinnedItem> pins;
     /** The pins are the flow's to write: a fresh install's starting ones, or changed by the person. */
     boolean pinsChanged;
+    /** Runs once the starting pins are read: the page up now, whichever activity it is in. */
+    @Nullable Runnable pinsRead;
+    boolean pinsReading;
+    /** The flow ended before the pins were read: they are stored when they are. */
+    boolean pinsSaveWhenRead;
     /** A fresh install's Home gets the clock and date widget. */
     boolean homeClock;
     /** The terminal engine a fresh install starts on, libghostty when true; Settings changes it. */

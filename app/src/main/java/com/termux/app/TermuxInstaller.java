@@ -212,14 +212,11 @@ final class TermuxInstaller {
         return sRun.isRunning();
     }
 
-    /** Whether the failure is only that the phone could not reach the server. */
-    static boolean failedOffline() {
-        return sFailure != null && sFailure.offline();
-    }
-
-    /** Whether another try could end differently. */
-    static boolean canRetry() {
-        return sFailure != null && sFailure.canRetry();
+    /** Whether there is a terminal to use, for what waits for one. */
+    @NonNull
+    static com.termux.app.setup.TerminalState state() {
+        return com.termux.app.setup.TerminalState.of(isBootstrapInstalled(), sRun.isRunning(), sFailure != null,
+            sFailure != null && sFailure.canRetry());
     }
 
     /** Whether a shell started now would find its packages, as far as this process's setup goes. */

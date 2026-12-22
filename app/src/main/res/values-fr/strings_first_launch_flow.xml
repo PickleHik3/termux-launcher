@@ -52,10 +52,12 @@
     <string name="flow_review_title">Prêt quand <i>vous l’êtes.</i></string>
     <string name="flow_review_title_preparing">Presque <i>prêt.</i></string>
     <string name="flow_review_title_failed">Le terminal demande <i>un nouvel essai.</i></string>
-    <string name="flow_review_preparing_home">Encore en préparation. L’accueil fonctionne déjà, et le terminal s’y ouvrira dès qu’il sera prêt.</string>
+    <string name="flow_review_title_unsupported">Le terminal ne peut pas <i>fonctionner ici.</i></string>
+    <string name="flow_review_preparing_home">Encore en préparation. L’accueil fonctionne déjà, et vous pourrez y ouvrir le terminal dès qu’il sera prêt.</string>
     <string name="flow_review_preparing">Encore en préparation. Vous pourrez continuer dès qu’il sera prêt.</string>
     <string name="flow_review_failed_home">Sa préparation a échoué. L’accueil fonctionne sans lui ; réessayez maintenant ou plus tard.</string>
     <string name="flow_review_failed">Sa préparation a échoué. Vérifiez votre connexion et réessayez.</string>
+    <string name="flow_review_unsupported">Ce téléphone ne peut pas l’exécuter. Les détails expliquent pourquoi.</string>
     <string name="flow_review_starts">Démarre avec</string>
     <string name="flow_review_access">Pour vos choix</string>
     <string name="flow_review_open_home">Ouvrir l’accueil</string>

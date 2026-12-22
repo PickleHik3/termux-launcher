@@ -32,6 +32,19 @@ public class FlowPinsTest {
     }
 
     @Test
+    public void pinsReadAfterTheActivityWasRebuiltReachThePageThatIsUp() {
+        FlowPicks picks = new FlowPicks();
+        picks.pinsReading = true;
+        StringBuilder told = new StringBuilder();
+        // The rebuilt page asks while the first page's reading still runs.
+        FlowPins.seed(null, picks, true, () -> told.append("old "));
+        FlowPins.seed(null, picks, true, () -> told.append("new"));
+        FlowPins.read(null, picks, FlowPins.pinsOf(Arrays.asList(PHONE)));
+        assertEquals("new", told.toString());
+        assertEquals("phone", order(picks.pins));
+    }
+
+    @Test
     public void everyPinCanMoveAndGoUntilNoneIsLeft() {
         FlowPicks picks = new FlowPicks();
         picks.pins = FlowPins.pinsOf(Arrays.asList(PHONE, CAMERA, FILES));

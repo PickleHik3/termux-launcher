@@ -113,6 +113,7 @@ public class ReviewSectionTest {
         button(UseAs.TERMINAL, TerminalState.READY, R.string.flow_review_open_terminal, true);
         button(UseAs.TERMINAL, TerminalState.PREPARING, R.string.flow_terminal_preparing, false);
         button(UseAs.TERMINAL, TerminalState.FAILED, R.string.flow_try_again, true);
+        button(UseAs.TERMINAL, TerminalState.UNSUPPORTED, R.string.flow_review_open_anyway, true);
     }
 
     private void button(UseAs useAs, TerminalState now, int words, boolean enabled) {
@@ -122,7 +123,8 @@ public class ReviewSectionTest {
         String when = useAs + " " + now;
         assertEquals(when, context.getString(words), review.primary(context, state));
         assertEquals(when, enabled, review.primaryEnabled(state));
-        boolean opens = words == R.string.flow_review_open_home || words == R.string.flow_review_open_terminal;
+        boolean opens = words == R.string.flow_review_open_home || words == R.string.flow_review_open_terminal
+            || words == R.string.flow_review_open_anyway;
         assertEquals(when, opens, review.onContinue(state));
         assertEquals("nobody is held on the last page: " + when, !opens, review.secondary(context, state) != null);
     }

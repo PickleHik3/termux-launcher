@@ -13,7 +13,9 @@ enum FlowLanding {
     /** There is no Home in this layout and no terminal yet: the button waits for it. */
     WAIT,
     /** There is no Home in this layout and the terminal's setup failed: the button tries again. */
-    RETRY;
+    RETRY,
+    /** There is no Home in this layout and never a terminal on this phone: it opens as it is. */
+    AS_IT_IS;
 
     @NonNull
     static FlowLanding of(@NonNull UseAs useAs, @NonNull TerminalState terminal) {
@@ -21,11 +23,12 @@ enum FlowLanding {
         if (terminal == TerminalState.READY) return TERMINAL;
         // Terminal first still has its Home, which is the better place to wait.
         if (useAs == UseAs.TERMINAL_HOME) return HOME;
+        if (terminal == TerminalState.UNSUPPORTED) return AS_IT_IS;
         return terminal == TerminalState.FAILED ? RETRY : WAIT;
     }
 
     /** The flow can end here. */
     boolean ends() {
-        return this == HOME || this == TERMINAL;
+        return this != WAIT && this != RETRY;
     }
 }

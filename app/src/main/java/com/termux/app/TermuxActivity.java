@@ -3353,7 +3353,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         com.termux.app.setup.progress.SetupProgress setup = com.termux.app.setup.progress.SetupProgress.get(this);
         setup.setTerminal(TermuxInstaller::hasFailed, TermuxInstaller::isInstalling);
-        com.termux.app.install.InstallRun.get(this).setTerminalReady(TermuxInstaller::isBootstrapInstalled);
+        com.termux.app.install.InstallRun.get(this).setTerminalReady(
+            () -> TermuxInstaller.state() == com.termux.app.setup.TerminalState.READY);
         setup.watch(mSetupChanged);
         if (com.termux.app.setup.progress.SetupProgress.takeExplainTerminal() && TermuxInstaller.hasFailed()) {
             explainFailedSetup();
@@ -3573,10 +3574,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.setup.SetupWizardController.TerminalSetup mTerminalSetup =
         new com.termux.app.setup.SetupWizardController.TerminalSetup() {
             @Override public com.termux.app.setup.TerminalState state() {
-                if (TermuxInstaller.isBootstrapInstalled() && !TermuxInstaller.isInstalling())
-                    return com.termux.app.setup.TerminalState.READY;
-                return TermuxInstaller.hasFailed() ? com.termux.app.setup.TerminalState.FAILED
-                    : com.termux.app.setup.TerminalState.PREPARING;
+                return TermuxInstaller.state();
             }
             @Override public void retry() {
                 if (TermuxInstaller.hasFailed()) retryFailedSetup();

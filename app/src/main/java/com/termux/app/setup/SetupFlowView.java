@@ -212,7 +212,7 @@ final class SetupFlowView extends FrameLayout {
     void setTerminal(@NonNull TerminalState state) {
         mTerminal.setVisibility(state == TerminalState.READY ? GONE : VISIBLE);
         if (state == TerminalState.READY) return;
-        boolean failed = state == TerminalState.FAILED;
+        boolean failed = state != TerminalState.PREPARING;
         mTerminal.setText(failed ? R.string.flow_terminal_failed : R.string.flow_terminal_preparing);
         mTerminal.setClickable(failed);
         mTerminal.setFocusable(failed);

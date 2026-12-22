@@ -23,8 +23,8 @@ import java.util.List;
 /**
  * The flow's last step: whether the terminal is ready, the choices made, each a tap from its page,
  * what installs once the flow ends, and what those choices still need from the person. The main
- * button says where it leads ({@link FlowLanding}), so nothing is called ready before it is. It is read afresh whenever it is shown and
- * whenever the work under way changes; what installs is {@link FirstTimeSetupPlan#jobs}, the same
+ * button says where it leads ({@link FlowLanding}), so nothing is called ready before
+ * it is. It is read afresh whenever it is shown and whenever the work under way changes; what installs is {@link FirstTimeSetupPlan#jobs}, the same
  * answer the flow's end acts on, so nothing under way is offered a second time.
  */
 final class ReviewSection implements SetupSection {
@@ -56,6 +56,7 @@ final class ReviewSection implements SetupSection {
         switch (FlowLanding.of(state.useAs(), state.terminal())) {
             case HOME: return context.getString(R.string.flow_review_open_home);
             case TERMINAL: return context.getString(R.string.flow_review_open_terminal);
+            case AS_IT_IS: return context.getString(R.string.flow_review_open_anyway);
             case RETRY: return context.getString(R.string.flow_try_again);
             default: return context.getString(R.string.flow_terminal_preparing);
         }
@@ -122,6 +123,7 @@ final class ReviewSection implements SetupSection {
         TerminalState terminal = state.terminal();
         SetupUi.headline(page, terminal == TerminalState.READY ? R.string.flow_review_title
             : terminal == TerminalState.FAILED ? R.string.flow_review_title_failed
+            : terminal == TerminalState.UNSUPPORTED ? R.string.flow_review_title_unsupported
             : R.string.flow_review_title_preparing, 36f);
         addTerminal(context, page, state, terminal);
         addAttention(context, page, state, facts, outstanding);
@@ -144,16 +146,20 @@ final class ReviewSection implements SetupSection {
         if (terminal == TerminalState.READY) return;
         LinearLayout rows = FlowRows.section(page, 0);
         SetupState.Actions actions = state.actions();
-        boolean failed = terminal == TerminalState.FAILED;
-        FlowRows.Row row = FlowRows.row(rows, R.string.first_launch_terminal_name, failed
+        boolean failed = terminal != TerminalState.PREPARING;
+        boolean retry = terminal == TerminalState.FAILED;
+        FlowRows.Row row = FlowRows.row(rows, R.string.first_launch_terminal_name, failed && !retry
+            ? R.string.flow_review_unsupported : failed
             ? (home ? R.string.flow_review_failed_home : R.string.flow_review_failed)
             : home ? R.string.flow_review_preparing_home : R.string.flow_review_preparing);
         if (!failed || actions == null) return;
         // What it said is behind Details, never on the page.
         row.inside.setVisibility(View.VISIBLE);
-        row.inside.addView(FlowRows.actionPills(context, new CharSequence[] {
-            context.getString(R.string.flow_try_again), context.getString(R.string.flow_details)}, index -> {
-                if (index == 0) actions.retryTerminal();
+        String details = context.getString(R.string.flow_details);
+        row.inside.addView(FlowRows.actionPills(context, retry
+            ? new CharSequence[] {context.getString(R.string.flow_try_again), details}
+            : new CharSequence[] {details}, index -> {
+                if (retry && index == 0) actions.retryTerminal();
                 else actions.explainTerminal();
             }), SetupUi.matchWrap(0));
     }

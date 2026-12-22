@@ -53,17 +53,28 @@ final class FlowPins {
             done.run();
             return;
         }
+        picks.pinsRead = done;
+        if (picks.pinsReading) return;
+        picks.pinsReading = true;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        onWorker(() -> starting(app), pins -> {
-            if (picks.pins != null) return;
-            picks.pins = pins;
-            picks.pinsChanged = true;
-            done.run();
-        });
+        onWorker(() -> starting(app), pins -> read(app, picks, pins));
+    }
+
+    /** The starting pins came: the page shows them, or a flow that has ended stores them. */
+    static void read(@NonNull Context context, @NonNull FlowPicks picks, @NonNull List<PinnedItem> pins) {
+        Runnable told = picks.pinsRead;
+        picks.pinsRead = null;
+        picks.pinsReading = false;
+        picks.pins = pins;
+        picks.pinsChanged = true;
+        if (picks.pinsSaveWhenRead) save(context, picks);
+        else if (told != null) told.run();
     }
 
     /** Stores the pins when they are the flow's to write. */
     static void save(@NonNull Context context, @NonNull FlowPicks picks) {
+        picks.pinsSaveWhenRead = picks.pinsReading;
+        picks.pinsRead = null;
         if (picks.pins != null && picks.pinsChanged)
             LauncherConfigRepository.getInstance(context).savePinnedItems(picks.pins);
     }
