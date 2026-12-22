@@ -196,7 +196,10 @@ public class ControlBarFrequentAppsTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000L));
         List<String> pinned = new ArrayList<>();
         for (PinnedItem item : pins.loadPinnedItems()) pinned.add(((PinnedAppItem) item).appRef.packageName);
-        assertEquals(Arrays.asList("p", "q", "a"), pinned);
+        View window = view.getRootView();
+        // A refused lift leaves the pins alone too: it needs the bar in a window that has a size.
+        assertEquals("attached " + view.isAttachedToWindow() + ", " + window + " " + window.getWidth() + "x"
+            + window.getHeight(), Arrays.asList("p", "q", "a"), pinned);
         assertEquals("not opened as well", Collections.singletonList("menu a"), heard);
     }
 
