@@ -57,7 +57,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /** What the controller needs from the activity. */
     public interface Host {
-        /** The terminal panes currently on screen. */
+        /** The terminal panes, in view or not. */
         @NonNull List<TerminalView> paneViews();
 
         /** The focused pane, or null. */

@@ -25778,7 +25778,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTerminalFrameMetricsMonitor.snapshot();
     }
 
-    /** Reset the window and every currently visible pane to the same benchmark origin. */
+    /** Reset the window and every pane to the same benchmark origin. */
     void resetTerminalPerformanceMetrics() {
         mTerminalFrameMetricsMonitor.reset();
         for (TerminalView pane : getTerminalPaneViews()) pane.resetRenderMetrics();
