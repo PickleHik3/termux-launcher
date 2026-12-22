@@ -979,7 +979,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mMoveLevel = level;
         ValueAnimator motion;
         // One place is a screen's height, but its width between Home and Workspace 1 Beside.
-        int extent = mAxis.extentPx(mPosition, level, getWidth(), getHeight());
+        int extent = mAxis.extentPx(mPosition, level, getWidth(), Math.round(reachPx(mPosition, level)));
         if (!Float.isNaN(mSettlePlaceVelocity)) {
             // A navigation pan let go: the stack carries on at the finger's speed into its place on
             // the wall's page spring (critically damped, so it lands without a wobble).
@@ -1019,7 +1019,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     private void setPosition(float position) {
+        float reach = reachPx();
         mPosition = position;
+        // The floor is recorded with the reach: past Workspace 1 it is the view's bottom again.
+        if (reachPx() != reach) invalidate();
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && android.os.Trace.isEnabled())
             android.os.Trace.setCounter("Stack.position", Math.round(position * 1000f));
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
@@ -1108,14 +1111,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The pinned layer stands still over the Workspaces and slides away with Workspace 1 toward Home. */
     private void placePinned() {
         float x = mHasHome ? Math.max(0f, mAxis.offsetXPx(1, mPosition, getWidth())) : 0f;
-        float y = mHasHome ? Math.max(0f, mAxis.offsetYPx(1, mPosition, getHeight())) : 0f;
+        float y = mHasHome ? Math.max(0f, mAxis.offsetYPx(1, mPosition, reachPx())) : 0f;
         if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
         if (mPinnedHost.getTranslationY() != y) mPinnedHost.setTranslationY(y);
     }
 
     private void placePage(int level, @NonNull Page page) {
         float x = mAxis.offsetXPx(level, mPosition, getWidth());
-        float y = mAxis.offsetYPx(level, mPosition, getHeight());
+        float y = mAxis.offsetYPx(level, mPosition, reachPx());
         if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
         int visibility = TilingLivePolicy.onScreen(level, mPosition) ? VISIBLE : INVISIBLE;
@@ -2622,7 +2625,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private boolean panBy(float dx, float dy) {
         boolean moved = false;
         int width = getWidth();
-        int height = getHeight();
+        float height = reachPx(mPosition, mPosition + dy);
         // Beside, the step between Home and Workspace 1 runs sideways and shares the axis with
         // Workspace 1's strip: the strip takes the drag while it can scroll, and what it cannot take
         // runs on toward Home. A drag resting on Workspace 1 picks that line or the Workspaces'
@@ -2696,7 +2699,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         int height = getHeight();
         if (mHasHome && mFirstLevel == 0) {
             float left = mAxis.offsetXPx(0, mPosition, getWidth());
-            float top = mAxis.offsetYPx(0, mPosition, height);
+            float top = mAxis.offsetYPx(0, mPosition, reachPx());
             candidates.add(new NavigationSettle.Candidate(0, NavigationSettle.NO_PANE, left, top,
                 left + getWidth(), top + height));
         }
@@ -2731,7 +2734,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return;
         }
         // The stack follows the finger: a finger moving down moves the view toward the places above.
-        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mPosition, getWidth(), height);
+        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mPosition, getWidth(), reachPx());
         mSettleStripVelocity = vx;
         mSettleStripLevel = panned;
         try {
@@ -3293,10 +3296,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 slideBy(layout.adjacentWindowScroll(scroll, forward, room) - scroll, 0f);
                 break;
             case TOP:
-                slideBy(0f, (level - 1 - mPosition) * getHeight());
+                slideBy(0f, (level - 1 - mPosition) * reachPx(mPosition, level - 1));
                 break;
             case BOTTOM:
-                slideBy(0f, (level + 1 - mPosition) * getHeight());
+                slideBy(0f, (level + 1 - mPosition) * reachPx(mPosition, level + 1));
                 break;
             default:
                 break;
@@ -3786,6 +3789,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private boolean mKeyboardTakesRoom;
     /** The keyboard's top while it moves, in this view's coordinates; NaN at rest. */
     private float mKeyboardMoveTopPx = Float.NaN;
+    /** From where the Dock covers its whole width on this frame, in this view's coordinates; NaN before it is known. */
+    private float mDockCoverPx = Float.NaN;
+
+    /**
+     * The Dock covers its whole width from {@code coverPx} of this view on this frame: between Home
+     * and Workspace 1 the pages reach that line ({@link SlideFloor#reachPx}). Per frame of a slide:
+     * translations and the floor's clip only, never a layout.
+     */
+    void setDockCover(float coverPx) {
+        if (Float.compare(coverPx, mDockCoverPx) == 0) return;
+        float before = reachPx();
+        mDockCoverPx = coverPx;
+        if (reachPx() == before) return;
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
+        placePinned();
+        invalidate();
+    }
+
+    /** {@link #setDockCover}'s last word; NaN before the first. */
+    float dockCoverPx() {
+        return mDockCoverPx;
+    }
+
+    /** How far a place reaches now ({@link SlideFloor#reachPx}). */
+    private float reachPx() {
+        return SlideFloor.reachPx(mPosition, getHeight(), mDockCoverPx);
+    }
+
+    /** How far one place is from the next on the way {@code from} one position {@code to} another. */
+    private float reachPx(float from, float to) {
+        return SlideFloor.reachPx(Math.min(from, to), getHeight(), mDockCoverPx);
+    }
 
     /** The keyboard takes room ({@code up}) or not: the pages' floor stands or comes off. */
     void setKeyboardTakesRoom(boolean up) {
@@ -3813,8 +3848,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     @Override
     public void clipChildForBackdrop(@NonNull Canvas canvas, @NonNull View child) {
+        // What a glass records keeps the rest's floor: the Dock and the keyboard are the glass over
+        // what lies below it, and their picture is not taken again as the Dock sinks.
+        clipAtFloor(canvas, child, getHeight());
+    }
+
+    private void clipAtFloor(@NonNull Canvas canvas, @NonNull View child, float reachPx) {
         float floor = SlideFloor.bottomPx(mKeyboardTakesRoom,
-            child == mPinnedHost ? Float.NaN : mKeyboardMoveTopPx, getHeight(), mInsetBottom);
+            child == mPinnedHost ? Float.NaN : mKeyboardMoveTopPx, getHeight(), mInsetBottom, reachPx);
         if (Float.isNaN(floor)) return;
         // Only the bottom is the floor: a page sliding out through the top or the sides is not cut.
         int w = getWidth();
@@ -3826,7 +3867,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     protected boolean drawChild(@NonNull Canvas canvas, @NonNull View child, long drawingTime) {
         int save = canvas.save();
         try {
-            clipChildForBackdrop(canvas, child);
+            clipAtFloor(canvas, child, reachPx());
             return super.drawChild(canvas, child, drawingTime);
         } finally {
             canvas.restoreToCount(save);

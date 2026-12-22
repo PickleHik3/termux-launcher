@@ -2790,7 +2790,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 if (rerunSetup) {
                     if (launchIntent != null) launchIntent.removeExtra(EXTRA_RERUN_SETUP);
-                    setupWizard().open(true);
+                    openSetupAgain();
                     return;
                 }
                 if (openSetupWizardIfDue()) return;
@@ -3885,7 +3885,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         intent.removeExtra(EXTRA_RERUN_SETUP);
         View contentView = findViewById(android.R.id.content);
         if (contentView == null) return;
-        contentView.post(() -> setupWizard().open(true));
+        contentView.post(this::openSetupAgain);
+    }
+
+    /** Setup's pages again. Edit mode can still be up under a trip to Settings: it is left first. */
+    private void openSetupAgain() {
+        mEditMode.leave();
+        setupWizard().openAgain();
     }
 
     @Override
@@ -6274,6 +6280,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void bindWorkspaceGround(@NonNull com.termux.app.chrome.GroundStripView strip) {
         com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
         strip.setStack(desktop == null ? null : desktop.view());
+        strip.setDockCover(desktop == null ? Float.NaN : desktop.dockCoverPx());
         if (desktop == null) {
             strip.setStackHoles(null);
         } else if (mWorkspaceHoles == null || mWorkspaceHolesOf != desktop) {
@@ -36575,6 +36582,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackLastLevel = lastLevel;
             if (mStackAxis.sideways()) syncWallpaperParallax();
             else syncWallpaperStackPan();
+            if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
             syncWorkspaceGround();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
@@ -37109,6 +37117,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         bar.setId(R.id.control_bar);
         mControlBarLayout = new com.termux.app.controlbar.ControlBarLayout(mControlBar, host,
             bottomStack, mTilingDesktop.view(), new ControlBarLayoutHost());
+        // Between Home and Workspace 1 the panes and their tint end behind the Dock wherever it is drawn.
+        mControlBarLayout.setDockCoverListener(coverPx -> {
+            if (mTilingDesktop != null) mTilingDesktop.setDockCover(coverPx);
+            if (mGroundStrip != null) mGroundStrip.setDockCover(coverPx);
+        });
         android.widget.RelativeLayout.LayoutParams params = mControlBarLayout.firstParams();
         // After the desktop, so the bar draws over Home's and the Workspaces' bottom edge.
         host.addView(bar, host.indexOfChild(bottomStack), params);
@@ -37733,6 +37746,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mStack == null) emptyTopPx(false, false);
             return com.termux.app.controlbar.StackDrawnTop.glassBottomPx(
                 findViewById(R.id.inapp_keyboard_view_host), mStack, mKeyboardClip);
+        }
+
+        @Override public int keyboardGapPx() {
+            return ChromePolicy.bottomEdgeGapPx(arrangement().floating(), mDock.appliedDockLayout().capsuleBottomGapPx);
         }
 
         @Override public int keyboardSidePx() {

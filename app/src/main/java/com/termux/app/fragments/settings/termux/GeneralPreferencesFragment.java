@@ -209,8 +209,7 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
     public static void runSetupAgain(@NonNull androidx.fragment.app.Fragment page) {
         android.app.Activity settings = page.getActivity();
         if (settings == null) return;
-        settings.startActivity(new android.content.Intent(settings, com.termux.app.TermuxActivity.class)
-            .putExtra(com.termux.app.TermuxActivity.EXTRA_RERUN_SETUP, true));
+        settings.startActivity(SettingsEditorDoors.rerunSetupIntent(settings));
         settings.finish();
     }
 }

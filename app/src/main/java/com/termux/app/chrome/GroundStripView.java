@@ -112,6 +112,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @NonNull private final View[] mChrome = new View[MAX_CHROME];
     @NonNull private final float[] mChromeRadius = new float[MAX_CHROME];
     @NonNull private final int[] mChromeAt = new int[2];
+    @NonNull private final Rect mChromeClip = new Rect();
     /** Each hole's outline on screen, a rounded rect alone: the windows', then the chrome cards'. */
     @NonNull private final Path[] mHolePaths = newPaths(MAX_HOLES + MAX_CHROME);
     /** The screen the strip covers, in screen px: the windows are cut out of it. */
@@ -241,8 +242,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * A chrome card whose glass covers only part of it, across: the top bar split round the
-     * camera wears a card each side, and the gap keeps the tint. Read on every followed frame.
+     * A chrome card whose glass covers only part of it: across, the top bar split round the camera
+     * wears a card each side, and the gap keeps the tint; down, a Dock changing rows is drawn
+     * shorter than it is laid out until it lands. Read on every followed frame.
      */
     public interface GlassSpan {
         /** Where its glass starts across it, px; -1 for the whole card. */
@@ -250,6 +252,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
         /** Where its glass ends across it, px; -1 for the whole card. */
         int glassToPx();
+
+        /** How far below its top its glass starts, px. */
+        default int glassTopPx() {
+            return 0;
+        }
     }
 
     /** Whether any chrome card is a hole ({@link #setChromeCard}). */
@@ -276,11 +283,15 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int w = card.getWidth();
             int h = card.getHeight();
             if (!card.isShown() || card.getAlpha() <= 0f || w <= 0 || h <= 0) continue;
+            float bottom = com.termux.app.controlbar.StackDrawnTop.shownBottomPx(card, mChromeClip);
+            if (bottom <= 0f) continue;
             card.getLocationOnScreen(mChromeAt);
             int at = (from + n) * WorkspaceGround.HOLE_STRIDE;
             int left = 0;
             int right = w;
+            int top = 0;
             if (card instanceof GlassSpan) {
+                top = Math.max(0, Math.min(h, ((GlassSpan) card).glassTopPx()));
                 int fromPx = ((GlassSpan) card).glassFromPx();
                 int toPx = ((GlassSpan) card).glassToPx();
                 if (fromPx >= 0 && toPx > fromPx) {
@@ -289,9 +300,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 }
             }
             into[at] = mChromeAt[0] + left * card.getScaleX();
-            into[at + 1] = mChromeAt[1];
+            into[at + 1] = mChromeAt[1] + top * card.getScaleY();
             into[at + 2] = mChromeAt[0] + right * card.getScaleX();
-            into[at + 3] = mChromeAt[1] + h * card.getScaleY();
+            into[at + 3] = mChromeAt[1] + Math.max(top, bottom) * card.getScaleY();
             into[at + 4] = mChromeRadius[i];
             n++;
         }
@@ -483,6 +494,29 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             followHoles();
             stackChanged();
         }
+    }
+
+    /** From where the Dock covers its whole width on this frame, in the stack's coordinates; NaN before it is known. */
+    private float mDockCoverPx = Float.NaN;
+
+    /**
+     * The Dock covers its whole width from {@code coverPx} of the stack on this frame: between Home
+     * and Workspace 1 the Workspace's tint reaches that line, as its page does
+     * ({@link com.termux.app.tiling.SlideFloor#reachPx}). Redraws only while that moves the tint.
+     */
+    public void setDockCover(float coverPx) {
+        if (Float.compare(coverPx, mDockCoverPx) == 0) return;
+        View stack = mStack;
+        float before = stack == null ? 0f : stackReach(stack);
+        mDockCoverPx = coverPx;
+        if (stack == null || stackReach(stack) == before || !tintInSight()) return;
+        followHoles();
+        stackChanged();
+    }
+
+    /** How far down the stack's tint reaches from its top, px. */
+    private float stackReach(@NonNull View stack) {
+        return com.termux.app.tiling.SlideFloor.reachPx(mStackShare, stack.getHeight(), mDockCoverPx);
     }
 
     /**
@@ -792,7 +826,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
         int tint;
-        if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {
+        if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stackReach(stack)) {
             tint = WorkspaceGround.outside(homeGround(), color, mStackShare);
         } else {
             float extent = stackBands(stack, color);
@@ -833,7 +867,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */
     private float stackBands(@NonNull View stack, int color) {
-        float extent = mStackSideways ? stack.getWidth() : stack.getHeight();
+        float extent = mStackSideways ? stack.getWidth() : stackReach(stack);
         if (extent > 0f) {
             WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), color, mStackShare,
                 extent, mFeatherPx);
@@ -962,7 +996,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float sx0 = mStackAt[0];
         float sy0 = mStackAt[1];
         float sx1 = sx0 + stack.getWidth();
-        float sy1 = sy0 + stack.getHeight();
+        float sy1 = sy0 + stackReach(stack);
         canvas.save();
         canvas.translate(-originX, -originY);
         if (mBareGlass != null && glassAlpha > 0) {
@@ -1130,7 +1164,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float left = mStackAt[0];
         float top = mStackAt[1];
         float right = left + stack.getWidth();
-        float bottom = top + stack.getHeight();
+        float bottom = top + stackReach(stack);
         int crossing = 0;
         for (int i = 0; i < mHoleCount; i++) {
             int at = i * WorkspaceGround.HOLE_STRIDE;
