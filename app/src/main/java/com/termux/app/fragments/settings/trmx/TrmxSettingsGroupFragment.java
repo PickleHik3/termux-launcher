@@ -101,6 +101,12 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
                     if (now != null) mSetupRow.offerOnSwitch(com.termux.app.wayland.LinuxDisplayBackend.current(now));
                 });
             };
+        } else if (group() == TrmxSettingsTree.Group.SYSTEM) {
+            mPrefListener = (changed, key) -> {
+                if (!TERMUX_APP.KEY_USE_AS.equals(key)) return;
+                View view = getView();
+                if (view != null) view.post(this::offerAnotherHomeApp);
+            };
         } else {
             return;
         }
@@ -217,6 +223,20 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             return true;
         });
         return line;
+    }
+
+    /** Terminal was picked while Trmx is the phone's home app, which only Android can change. */
+    private void offerAnotherHomeApp() {
+        Context context = isAdded() ? getContext() : null;
+        if (context == null || !TrmxSettings.homeIsOff(context)
+            || !com.termux.app.setup.SetupCardSystem.isDefaultHome(context)) return;
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.settings_use_as_still_home_title)
+            .setMessage(R.string.settings_use_as_still_home_message)
+            .setNegativeButton(R.string.settings_use_as_keep_home, null)
+            .setPositiveButton(R.string.settings_use_as_choose_home,
+                (dialog, which) -> com.termux.app.HomeAppChooser.open(context))
+            .show();
     }
 
     /** Setup progress (#529): what is still being set up, sent away on Home or not, and the way to it. */

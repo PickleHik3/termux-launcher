@@ -285,7 +285,7 @@
         <item>swipe_up</item>
         <item>off</item>
     </string-array>
-    <string name="settings_use_as_still_home_title">Trmx Launcher is still your home screen</string>
+    <string name="settings_use_as_still_home_title">Trmx is still your home app</string>
     <string name="settings_use_as_still_home_message">Pressing Home keeps opening the terminal. You can choose another home app now, or keep it this way.</string>
     <string name="settings_use_as_choose_home">Choose another home app</string>
     <string name="settings_use_as_keep_home">Keep</string>
