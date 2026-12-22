@@ -349,6 +349,30 @@ public final class ChromeShapeModel {
         final List<Band> bands = new ArrayList<>(3);
     }
 
+    /**
+     * Whether a shown keyboard stands as a card of its own rather than as a slice of the Docked
+     * chrome: what {@link #shape} answers through {@link ChromeShape.Card#docked}, without building
+     * a shape. Asked many times a frame while the chrome moves, and no rect has a say in it.
+     */
+    public static boolean keyboardIsCard(@NonNull PlaceLayout layout, @NonNull LayoutStyle style) {
+        return style == LayoutStyle.FLOATING || layout.keyboardForm == KeyboardForm.FLOATING;
+    }
+
+    /**
+     * Whether {@link #shape} has the one joined Docked frame ({@link ChromeShape.Card#frame}): with
+     * a bar at a side, or with every bar put away. Builds nothing either.
+     */
+    public static boolean hasFrame(@NonNull PlaceLayout layout, @NonNull LayoutStyle style) {
+        if (style == LayoutStyle.FLOATING) return false;
+        boolean bars = layout.keyboardShown && layout.keyboardForm != KeyboardForm.FLOATING;
+        for (Element element : Element.values()) {
+            if (!EdgeStackPolicy.claimsBand(layout, element)) continue;
+            if (EdgeStackPolicy.edgeOf(layout, element).isOnSide()) return true;
+            bars = true;
+        }
+        return !bars;
+    }
+
     /** Every chrome shape for one layout under one Style. */
     @NonNull
     public static ChromeShape shape(@NonNull Input in) {
@@ -390,8 +414,7 @@ public final class ChromeShapeModel {
         // Docked with nothing on the left or right: no frame runs down the sides, so the top
         // stack and the bottom stack are two cards of their own, flush at the screen's edge with
         // their inner corners rounded. With every bar put away the thin frame stays (fullscreen).
-        final boolean edgeCards = !floating && left.isEmpty() && right.isEmpty()
-            && !(top.isEmpty() && bottom.isEmpty());
+        final boolean edgeCards = !floating && !hasFrame(layout, in.style);
 
         List<Cand> cands = new ArrayList<>(8);
         // Card ids: the Docked frame is 0; Floating cards and anything over the frame count on.

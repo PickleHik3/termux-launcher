@@ -4637,11 +4637,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * are edge cards and the gutter is the wallpaper, as it is under Floating.
      */
     private boolean hasDockedFrameCard() {
-        com.termux.app.place.ChromeShape shape =
-            chromeShape(com.termux.app.place.SeamDress.Surface.FRAME);
-        for (com.termux.app.place.ChromeShape.Card card : shape.cards())
-            if (card.frame) return true;
-        return false;
+        return com.termux.app.place.ChromeShapeModel.hasFrame(
+            arrangement().layout().withKeyboardShown(isInAppKeyboardShown()),
+            chromeStyle(com.termux.app.place.SeamDress.Surface.FRAME));
     }
 
     /**
@@ -7833,8 +7831,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Every chrome shape for the frame as it stands: the layout, the Style and the live band
-     * thicknesses through the shape model. The one answer every outline, rim and pane reads; it
-     * is cheap (a handful of rects), so it is asked for rather than cached.
+     * thicknesses through the shape model. The one answer every outline, rim and pane reads. It
+     * measures every bar and builds every rect, so a question no rect decides has its own rule
+     * there ({@link #isInAppKeyboardCapsule}, {@link #hasDockedFrameCard}).
      */
     @NonNull
     private com.termux.app.place.ChromeShape chromeShape() {
@@ -7879,9 +7878,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float keyboard = keyboardUp && keyboardHost != null
             ? BottomInsets.keyboardKeysPx(keyboardHost.getHeight() > 0 ? keyboardHost.getHeight()
                 : mKeyboardGeometry.desiredHeightPx(), mDressedKeyboardFootPx) : 0f;
-        return com.termux.app.chrome.LiveChromeShape.of(layout,
-            arrangementOf(chromeWearsHomeShape(surface) ? com.termux.app.wall.PageRef.HOME
-                : com.termux.app.wall.PageRef.TERMINAL).layoutStyle(), width, height,
+        return com.termux.app.chrome.LiveChromeShape.of(layout, chromeStyle(surface), width, height,
             com.termux.app.place.ChromeShapeModel.Thickness.of(status, status, apps, apps, az, az,
                 keyboard),
             layoutCornersPx(surface), layoutMarginPx(surface), screenRadiusPx(),
@@ -7892,6 +7889,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             !chromeWearsHomeShape(surface)
                 && com.termux.app.wall.PaneWallPolicy.isTerminalPlace(mLastWallPage),
             dpToPx(terminalPaneGapDp()));
+    }
+
+    /** The Style {@code surface}'s pieces are shaped in: its half's own (SeamDress). */
+    @NonNull
+    private com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle
+        chromeStyle(@NonNull com.termux.app.place.SeamDress.Surface surface) {
+        return arrangementOf(chromeWearsHomeShape(surface) ? com.termux.app.wall.PageRef.HOME
+            : com.termux.app.wall.PageRef.TERMINAL).layoutStyle();
     }
 
     /**
@@ -8759,14 +8764,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // (Floating, or a floating keyboard under either Style, or a split half), or a slice of
         // the Docked frame whose only round corners are the screen's. A floating keyboard is a
         // card wherever it is parked: a square slab in the middle of the place reads as a
-        // rendering fault. With no keyboard piece in the shape yet, the Style and the form say it.
-        com.termux.app.place.ChromeShape shape = chromeShape();
-        com.termux.app.place.ChromeShape.Piece piece =
-            shape.piece(com.termux.app.place.ChromeShape.PieceId.KEYBOARD);
-        if (piece == null) piece = shape.piece(com.termux.app.place.ChromeShape.PieceId.KEYBOARD_LEFT);
-        com.termux.app.place.ChromeShape.Card card = piece == null ? null : shape.cardOf(piece);
-        if (card == null) return arrangement().floating() || isKeyboardFloating();
-        return !card.docked();
+        // rendering fault. A keyboard that is down has no piece: the Style and the form say it.
+        if (!isInAppKeyboardShown()) return arrangement().floating() || isKeyboardFloating();
+        return com.termux.app.place.ChromeShapeModel.keyboardIsCard(arrangement().layout(),
+            chromeStyle(com.termux.app.place.SeamDress.Surface.STACK));
     }
 
     /** Whether Global's Form is Docked (the stored Style is not Floating). */
