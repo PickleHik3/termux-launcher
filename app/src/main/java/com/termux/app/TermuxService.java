@@ -256,10 +256,24 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // every attached client goes.
         for (TermuxTerminalSessionActivityClient client : detachAllActivityClients())
             unsetTermuxTerminalSessionClient(client);
+        // Only rebuilt (a font size, a language): the next one binds in a moment, and a service that
+        // stopped meanwhile for having no shell yet would close it.
+        if (mActivityReturns) {
+            mActivityReturns = false;
+            return false;
+        }
         // An empty service kept running for the Home it showed has no reason to stay once the
         // activity is gone: it stops, as plain Termux's does with its last shell.
         updateNotification();
         return false;
+    }
+
+    /** The activity that is unbinding is being rebuilt, not closed. */
+    private boolean mActivityReturns;
+
+    /** The activity goes for a configuration change: its unbinding leaves an empty service running. */
+    void expectActivityBack() {
+        mActivityReturns = true;
     }
 
     /**
@@ -991,6 +1005,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * implements the {@link TerminalSessionClient} interface.
      */
     public synchronized void setTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
+        mActivityReturns = false;
         mActivityClientRoster.attach(termuxTerminalSessionActivityClient);
         applyActivityClient(termuxTerminalSessionActivityClient);
     }
