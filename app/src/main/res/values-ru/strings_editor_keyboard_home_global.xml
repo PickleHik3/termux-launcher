@@ -27,7 +27,7 @@
     <string name="editor_row_refraction_off_switch">Преломление стекла выключено.</string>
     <string name="editor_row_refraction_off_lazy">Выключено, пока действует «Снижать активность в простое».</string>
     <string name="editor_row_refraction_off_wallpaper">Нужны обои, заданные в лаунчере.</string>
-    <string name="editor_link_glass_refraction_summary">Настройки › Батарея и скорость</string>
+    <string name="editor_link_glass_refraction_summary">Настройки › Система</string>
     <string name="editor_st_hours">Формат часов</string>
     <string name="editor_st_hours_12">12 ч</string>
     <string name="editor_st_unit">Температура</string>

@@ -14,11 +14,7 @@
     <string name="add_page_home">Page d’accueil</string>
     <string name="add_page_workspace">Workspace</string>
     <string name="widget_undo_failed">Impossible de rétablir la disposition</string>
-    <string name="edit_widget_replace">Remplacer ce widget</string>
+    <string name="edit_widget_background">Arrière-plan</string>
     <string name="edit_widget_card">Carte</string>
     <string name="edit_widget_bare">Sans fond</string>
-    <string name="edit_widget_narrower">Moins large</string>
-    <string name="edit_widget_wider">Plus large</string>
-    <string name="edit_widget_shorter">Moins haut</string>
-    <string name="edit_widget_taller">Plus haut</string>
 </resources>

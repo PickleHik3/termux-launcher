@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bw_files_path_label">Файл</string>
-    <string name="bw_files_notes_files_label">Другие файлы для переключения, через запятую</string>
+    <string name="bw_files_notes_files_label">Другие файлы</string>
+    <string name="bw_files_notes_files_hint">Разделяйте запятыми</string>
     <string name="bw_files_editor_unavailable">Сейчас не удалось открыть редактор</string>
     <string name="bw_files_save">Сохранить</string>
     <string name="bw_files_tasks_header_open">Сегодня · осталось %1$d</string>

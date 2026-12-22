@@ -415,6 +415,9 @@ public final class WallpaperLiveHost {
             mVideo.setContentChangedListener(() -> {
                 if (mKind == WallpaperMotion.Kind.VIDEO) notifyContentChanged();
             });
+            mList.setContentChangedListener(() -> {
+                if (mKind == WallpaperMotion.Kind.SHADER) notifyContentChanged();
+            });
             for (View page : new View[] {mList.root(), mEditor.root(), mVideo.root()}) {
                 page.setVisibility(View.GONE);
                 mLive.addView(page, new FrameLayout.LayoutParams(
@@ -447,6 +450,10 @@ public final class WallpaperLiveHost {
                 mStartedKnown = true;
                 VideoStaging.sweepOnce(app);
             });
+            // Before the first list reads them; nothing of this visit is tried yet.
+            final WallpaperMotion playing = readStored();
+            IO.execute(() -> com.termux.app.chrome.scene.ShippedShaders.sweep(app,
+                playing.kind == WallpaperMotion.Kind.SHADER ? playing.id : null));
             showKind(LiveSceneLogic.startKind(readStored(), true));
             // A notification's door opened the picker on one shader: its editor comes up.
             ShaderEditorRequest waiting = ShaderEditorRequest.attach(mRequestTarget);
@@ -682,7 +689,7 @@ public final class WallpaperLiveHost {
     @Nullable private volatile String mStartedFrom;
     private volatile boolean mStartedKnown;
 
-    /** Deletes the preview-only copies except the one {@code keep} names. */
+    /** Deletes the preview-only copies except the one {@code keep} names and any the user has edited since. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {
         final Context app = mContext.getApplicationContext();
         final List<String> drop = new ArrayList<>();
@@ -690,7 +697,9 @@ public final class WallpaperLiveHost {
         mCopies.clear();
         if (drop.isEmpty()) return;
         IO.execute(() -> {
-            for (String id : drop) ShaderStore.delete(app, id);
+            for (String id : drop) {
+                if (com.termux.app.chrome.scene.ShippedShaders.isUntouched(app, id)) ShaderStore.delete(app, id);
+            }
         });
     }
 
@@ -898,6 +907,7 @@ public final class WallpaperLiveHost {
         View row = mKindRow;
         MaterialButtonToggleGroup group = mKindGroup;
         if (row == null || group == null || mKindChips != null) return;
+        if (mList != null) mList.forCard();
         Context context = mContext;
         float density = context.getResources().getDisplayMetrics().density;
         row.setPadding(0, Math.round(8 * density), 0, Math.round(4 * density));
@@ -1010,13 +1020,16 @@ public final class WallpaperLiveHost {
     }
 
     /**
-     * The height at {@code widthPx} of Photo (the picker's controls) or Video (all of its page),
-     * with the kind row; -1 on Shader, which fills the room it is given.
+     * The height at {@code widthPx} of Photo (the picker's controls), Video or Shader's list (all of
+     * its page), with the kind row; -1 for a page that fills the room it is given (the shader
+     * editor, and the list until its tiles are in).
      */
     public int contentHeightPx(int widthPx) {
         if (mReleased || widthPx <= 0) return -1;
         boolean video = mKind == WallpaperMotion.Kind.VIDEO && mVideo != null;
-        if (mKind != WallpaperMotion.Kind.PHOTO && !video) return -1;
+        int shaders = mKind == WallpaperMotion.Kind.SHADER && mList != null && mPage == Page.LIST
+            ? mList.contentHeightPx(widthPx) : -1;
+        if (mKind != WallpaperMotion.Kind.PHOTO && !video && shaders < 0) return -1;
         int row = 0;
         View kindRow = mKindRow;
         if (kindRow != null) {
@@ -1030,6 +1043,7 @@ public final class WallpaperLiveHost {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             row += note.getMeasuredHeight();
         }
+        if (shaders >= 0) return row + shaders;
         return row + (video ? mVideo.contentHeightPx(widthPx) : mPicker.contentHeightPx(widthPx));
     }
 
@@ -1063,7 +1077,10 @@ public final class WallpaperLiveHost {
             in.setVisibility(View.VISIBLE);
             in.setAlpha(1f);
         }
+        boolean changed = mPage != next;
         mPage = next;
+        // The list is as tall as its content; the editor fills the room.
+        if (changed) notifyContentChanged();
     }
 
     private void showVideo() {
@@ -1226,11 +1243,24 @@ public final class WallpaperLiveHost {
         goTo(Page.EDITOR, true);
     }
 
+    /** The copy of {@code example} already saved, the one playing first; null when there is none. */
+    @Nullable
+    private String playingCopy(@NonNull ShaderExamples.Example example) {
+        WallpaperMotion now = readStored();
+        return com.termux.app.chrome.scene.ShippedShaders.copyOf(mContext, example,
+            now.kind == WallpaperMotion.Kind.SHADER ? now.id : null);
+    }
+
     /** A bundled example in the editor; nothing is saved until Apply, which saves a copy. */
     private void openExample(@NonNull String slug) {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;
+        String copy = playingCopy(example);
+        if (copy != null) {
+            openShader(copy, false);
+            return;
+        }
         mEditor.showExample(example.meta(), example.source, LiveSceneLogic.showsBackToPhoto(readStored()),
             mPicker.alsoPhone().isChecked(), heldReason());
         mEditorSaved = false;
@@ -1412,10 +1442,16 @@ public final class WallpaperLiveHost {
      * drawn over the user's photo takes a copy of the Home photo; with none to take, its editor
      * opens so the Photo row can pick one.
      */
-    private void pickExample(@NonNull String slug) {
+    void pickExample(@NonNull String slug) {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;
+        // The copy an earlier tap made plays again, so one shader never becomes a row of them.
+        String copy = playingCopy(example);
+        if (copy != null) {
+            pickShader(copy);
+            return;
+        }
         final ShaderStore.Meta meta = example.meta();
         final String id = ShaderStore.newId();
         final String source = example.source;

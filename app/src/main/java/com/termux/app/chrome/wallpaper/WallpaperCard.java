@@ -63,7 +63,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         @NonNull CardRows rows();
     }
 
-    /** The picker's height in the card, dp, on Shader (Photo and Video measure their own). */
+    /** The picker's height in the card, dp, in the shader editor (the other pages measure their own). */
     static final int PICKER_HEIGHT_DP = 280;
     private static final int CRIMP_DP = 8;
     private static final int CARD_PAD_DP = 16;
@@ -268,7 +268,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         AppearanceSurfaceController.OverviewPage page = mPage;
         if (frame == null || page == null) return;
         Context context = frame.getContext();
-        // Photo and Video are as tall as their own content; Shader fills the fixed height.
+        // A page is as tall as its own content; the shader editor fills the fixed height.
         int width = frame.getWidth() > 0 ? frame.getWidth()
             : context.getResources().getDisplayMetrics().widthPixels - 2 * dp(context, CARD_PAD_DP);
         int content = page.contentHeightPx(width);

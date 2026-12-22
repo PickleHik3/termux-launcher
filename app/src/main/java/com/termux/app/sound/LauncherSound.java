@@ -13,6 +13,7 @@ import com.termux.app.x11.DistroDisplayProfile;
 import com.termux.app.x11.ProotDistro;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
 
 import java.io.ByteArrayOutputStream;
@@ -49,7 +50,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The callers reach it through four doors: the environment every new shell is given
  * ({@link #environmentForNewShell}), the need ({@link #onNeed}), a distro about to be entered
- * ({@link #prepareContainer}) and the settings ({@link #onSettingsChanged}, {@link #status}).
+ * ({@link #prepareContainer}) and the settings (its two switches, {@link #status}).
  * The helper's reports come in through launcherctl ({@link SoundRoutes}).
  */
 public final class LauncherSound {
@@ -128,8 +129,19 @@ public final class LauncherSound {
     /** Watches the prefix's {@code bin} while {@code pulseaudio} is not there; worker only. */
     @Nullable private FileObserver binWatch;
 
+    /** The two switches, whoever turns them: a Settings page, the Assistant, a restored backup. */
+    @NonNull private final android.content.SharedPreferences.OnSharedPreferenceChangeListener switches =
+        (prefs, key) -> {
+            if (TERMUX_APP.KEY_LAUNCHER_SOUND.equals(key) || TERMUX_APP.KEY_LAUNCHER_MEDIA_CONTROLS.equals(key)) {
+                onSettingsChanged();
+            }
+        };
+
     private LauncherSound(@NonNull Context context) {
         this.context = context.getApplicationContext();
+        // Held by the field: the store keeps only a weak hold on a listener.
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(this.context);
+        if (prefs != null) prefs.getSharedPreferences().registerOnSharedPreferenceChangeListener(switches);
         Supervision owner = new Supervision();
         server = new SupervisedProcess("pulseaudio", owner);
         bus = new SupervisedProcess("dbus-daemon", owner);
@@ -243,7 +255,7 @@ public final class LauncherSound {
     }
 
     /** One of the two switches changed. Any thread. */
-    public void onSettingsChanged() {
+    private void onSettingsChanged() {
         worker.execute(this::ensureRunning);
     }
 

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bw_files_path_label">Arquivo</string>
-    <string name="bw_files_notes_files_label">Mais arquivos para alternar, separados por vírgulas</string>
+    <string name="bw_files_notes_files_label">Mais arquivos</string>
+    <string name="bw_files_notes_files_hint">Separe-os com vírgulas</string>
     <string name="bw_files_editor_unavailable">Não foi possível abrir o editor agora</string>
     <string name="bw_files_save">Salvar</string>
     <string name="bw_files_tasks_header_open">Hoje · %1$d abertas</string>

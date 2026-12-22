@@ -14,11 +14,7 @@
     <string name="add_page_home">Страница главного экрана</string>
     <string name="add_page_workspace">Workspace</string>
     <string name="widget_undo_failed">Не удалось вернуть расположение</string>
-    <string name="edit_widget_replace">Заменить виджет</string>
+    <string name="edit_widget_background">Фон</string>
     <string name="edit_widget_card">Карточка</string>
     <string name="edit_widget_bare">Без фона</string>
-    <string name="edit_widget_narrower">Уже</string>
-    <string name="edit_widget_wider">Шире</string>
-    <string name="edit_widget_shorter">Ниже</string>
-    <string name="edit_widget_taller">Выше</string>
 </resources>

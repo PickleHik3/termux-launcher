@@ -48,6 +48,11 @@
     <string name="setting_use_as_name">Use Trmx as</string>
     <string name="setting_use_as_line">Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows.</string>
     <string name="setting_reduce_idle_line">Lets the launcher do less in the background while you are not using it.</string>
+    <string name="setting_show_in_recents_line">Keeps the launcher in the Recents screen while another app is your home screen.</string>
+    <string name="setting_vibration_line">Lets the launcher and its keyboard vibrate. Off silences both.</string>
+    <string name="setting_launcher_vibration_line">Gives a light tick as you slide over the Dock and the app index.</string>
+    <string name="setting_sound_line">Plays sound from the terminal and Linux apps.</string>
+    <string name="setting_media_controls_line">Shows what is playing in the terminal or a Linux app and lets you control it from notifications.</string>
     <string name="setting_low_memory_name">Low memory preset</string>
     <string name="setting_low_memory_line">Switches off the costliest effects and wears plain frosted glass so the launcher runs on less.</string>
     <string name="setting_glass_refraction_line">Makes glass surfaces bend and shine the way real glass does.</string>

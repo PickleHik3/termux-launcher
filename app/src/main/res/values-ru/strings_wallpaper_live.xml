@@ -4,9 +4,7 @@
     <string name="wallpaper_kind_video">Видео</string>
     <string name="wallpaper_kind_shader">Шейдер</string>
     <string name="wallpaper_kind_label">Вид обоев</string>
-    <string name="wallpaper_moving_needs_live_blur">Движущиеся обои работают, когда включено «Живое размытие»: Настройки › Система › Батарея и скорость.</string>
-    <string name="shader_list_heading">Шейдеры</string>
-    <string name="shader_examples_heading">Примеры</string>
+    <string name="wallpaper_moving_needs_live_blur">Движущиеся обои работают, когда включено «Живое размытие»: Настройки › Система › Стекло.</string>
     <string name="shader_gallery_heading">Галерея</string>
     <string name="shader_gallery_offline">Галерея сейчас недоступна</string>
     <string name="shader_gallery_tile">%1$s, из галереи</string>

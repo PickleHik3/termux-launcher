@@ -27,7 +27,7 @@
     <string name="editor_row_refraction_off_switch">La refracción del cristal está desactivada.</string>
     <string name="editor_row_refraction_off_lazy">Desactivado mientras Reducir la actividad en reposo está activado.</string>
     <string name="editor_row_refraction_off_wallpaper">Necesita un fondo de pantalla elegido en el launcher.</string>
-    <string name="editor_link_glass_refraction_summary">Ajustes › Batería y rendimiento</string>
+    <string name="editor_link_glass_refraction_summary">Ajustes › Sistema</string>
     <string name="editor_st_hours">Formato del reloj</string>
     <string name="editor_st_hours_12">12 h</string>
     <string name="editor_st_unit">Temperatura</string>

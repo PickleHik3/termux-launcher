@@ -310,6 +310,14 @@ public final class WeatherController {
         startFetch(place);
     }
 
+    /** Another place was picked: everything showing the weather asks for the new place's. Main thread. */
+    public static void placeChanged() {
+        for (WeakReference<WeatherController> ref : new ArrayList<>(sLive)) {
+            WeatherController c = ref.get();
+            if (c != null) c.forceRefresh();
+        }
+    }
+
     /** The surface is gone: stop being handed fetch results until the next refresh. */
     public void stop() {
         sLive.removeIf(ref -> {

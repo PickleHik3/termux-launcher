@@ -140,6 +140,9 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         else if (hasHomeRows()) HomeGesturesRows.bind(this);
         // An install may have run, or the display changed, while the page was away.
         refreshSetupRow();
+        if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            com.termux.app.fragments.settings.termux.LauncherSoundRows.updateStatus(this);
+        }
         Preference progress = context == null ? null : findPreference(TrmxSettingsTree.SETUP_PROGRESS_KEY);
         if (progress != null) sayProgress(progress);
     }
@@ -178,11 +181,16 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         }
         if (group() == TrmxSettingsTree.Group.SYSTEM) {
             screen.addPreference(setupProgressRow(context));
+            screen.addPreference(setupAgainRow(context));
             screen.addPreference(tipsRow(context));
         }
         askForNotificationAccess(screen, context);
         store.bind(screen);
         setPreferenceScreen(screen);
+        if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            com.termux.app.fragments.settings.termux.LauncherSoundRows.bind(this,
+                SettingDeclarations.SOUND.id, SettingDeclarations.MEDIA_CONTROLS.id);
+        }
         // Home's gesture rows: their choices for what the phone offers now, an app picked by Open an app.
         if (hasHomeRows()) HomeGesturesRows.bind(this);
         SettingsLayoutUtils.applyScreenLayout(this);
@@ -252,6 +260,21 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         row.setOnPreferenceClickListener(clicked -> {
             com.termux.app.setup.progress.SetupProgress.open(getActivity() == null ? context : getActivity(),
                 progress.outstanding());
+            return true;
+        });
+        return row;
+    }
+
+    /** Run setup again: the first launch's questions, over the launcher as it is. */
+    @NonNull
+    private Preference setupAgainRow(@NonNull Context context) {
+        Preference row = new Preference(context);
+        row.setKey(TrmxSettingsTree.SETUP_AGAIN_KEY);
+        row.setPersistent(false);
+        row.setTitle(R.string.setup_rerun_title);
+        row.setSummary(R.string.setup_rerun_summary);
+        row.setOnPreferenceClickListener(clicked -> {
+            com.termux.app.fragments.settings.termux.GeneralPreferencesFragment.runSetupAgain(this);
             return true;
         });
         return row;

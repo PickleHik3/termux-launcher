@@ -483,7 +483,11 @@ public final class PhotoShaderNotification {
             && !ShaderStore.restorePreviousSource(app, id)) {
             Logger.logWarn(LOG_TAG, "Putting the earlier shader back failed");
         }
-        MAIN.post(() -> undone(app, id, WallpaperMotion.parse(previousMotion)));
+        WallpaperMotion before = WallpaperMotion.parse(previousMotion);
+        // The shader from before may have been deleted since: the photo, not an empty wallpaper.
+        final WallpaperMotion previous = before.kind == WallpaperMotion.Kind.SHADER && before.id != null
+            && !ShaderStore.sourceFile(app, before.id).isFile() ? WallpaperMotion.photo() : before;
+        MAIN.post(() -> undone(app, id, previous));
     }
 
     /** The earlier source is back: the earlier wallpaper too, and the notification asks again. */
