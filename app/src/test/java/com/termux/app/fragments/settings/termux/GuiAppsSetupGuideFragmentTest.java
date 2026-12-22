@@ -124,6 +124,7 @@ public class GuiAppsSetupGuideFragmentTest {
 
     @After public void restoreMarkerChecks() {
         GuiAppsSetupGuide.markerPresent = GuiAppsSetupGuide.MARKER_ON_DISK;
+        GuiAppsSetupGuide.markerTime = GuiAppsSetupGuide.MARKER_TIME_ON_DISK;
         GuiAppsSetupGuide.rootfsInstalled = GuiAppsSetupGuide.ROOTFS_ON_DISK;
         GuiAppsSetupGuide.fcitx5Installed = GuiAppsSetupGuide.FCITX5_ON_DISK;
     }
@@ -168,6 +169,70 @@ public class GuiAppsSetupGuideFragmentTest {
         prefs.edit().putBoolean("gui_apps_starter_browser", false).commit();
         assertEquals("Debian with a file manager",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
+    }
+
+    // ---- coming back to an install --------------------------------------------------------
+
+    /** The guide reopened after an install ended: at its Install step, saying how it went. */
+    @Test public void reopenedAfterAnInstallItIsAtItsEndUntilThePickChanges() {
+        Context context = themed(1f);
+        com.termux.app.wayland.LinuxDisplayBackend display = GuiAppsSetupGuide.chosenDisplay(context);
+        GuiAppsSetupGuide.markerTime = () -> 0L;
+        GuiAppsSetupGuide.asked(prefs(), AppEdition.TERMUX, display);
+        assertReopened(context, Step.COMMAND, "Install", "The last install did not finish. You can start it again.");
+
+        GuiAppsSetupGuide.markerTime = System::currentTimeMillis;
+        assertReopened(context, Step.COMMAND, "Install again", "Linux apps are installed. Tap Next to go on.");
+
+        // Another pick is not what was installed: it starts over and can be installed.
+        prefs().edit().putBoolean("gui_apps_starter_browser", false).commit();
+        assertReopened(context, Step.SOURCE, null, null);
+        GuiAppsSetupGuideFragment changed = guide(AppEdition.TERMUX, context);
+        View root = build(changed, context);
+        changed.goTo(Step.COMMAND);
+        assertTrue(texts(root).contains("Install"));
+        assertFalse(texts(root).contains("Install again"));
+
+        prefs().edit().putBoolean("gui_apps_starter_browser", true).commit();
+        GuiAppsSetupGuide.seen(prefs());
+        assertReopened(context, Step.SOURCE, null, null);
+    }
+
+    /** Done while the install still runs: what comes of it is still news when it ends. */
+    @Test public void leavingTheGuideDuringTheInstallDoesNotHideHowItEnds() {
+        Context context = themed(1f);
+        android.app.Application app = RuntimeEnvironment.getApplication();
+        com.termux.app.install.InstallRun run = com.termux.app.install.InstallRun.get(app);
+        GuiAppsSetupGuide.markerTime = () -> 0L;
+        run.start(com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.LINUX_APPS, "false"));
+        GuiAppsSetupGuide.asked(prefs(), AppEdition.TERMUX, GuiAppsSetupGuide.chosenDisplay(context));
+        GuiAppsSetupGuideFragment.left(app, prefs());
+        assertTrue(GuiAppsSetupGuide.unseen(prefs()));
+        long until = System.currentTimeMillis() + 10_000L;
+        while (run.isRunning() && System.currentTimeMillis() < until) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            try { Thread.sleep(10L); } catch (InterruptedException e) { break; }
+        }
+        assertReopened(context, Step.COMMAND, "Install", "The last install did not finish. You can start it again.");
+        GuiAppsSetupGuideFragment.left(app, prefs());
+        assertFalse(GuiAppsSetupGuide.unseen(prefs()));
+    }
+
+    private static void assertReopened(Context context, Step step, String button, String card) {
+        GuiAppsSetupGuideFragment guide = guide(AppEdition.TERMUX, context);
+        View root = build(guide, context);
+        assertEquals(step, guide.currentStep());
+        if (button != null) assertTrue(button, texts(root).contains(button));
+        if (card != null) assertTrue(card, texts(root).contains(card));
+    }
+
+    private static List<String> texts(View view) {
+        List<String> found = new java.util.ArrayList<>();
+        if (view instanceof android.widget.TextView) found.add(((android.widget.TextView) view).getText().toString());
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) found.addAll(texts(((ViewGroup) view).getChildAt(i)));
+        }
+        return found;
     }
 
     // ---- fit -----------------------------------------------------------------------------

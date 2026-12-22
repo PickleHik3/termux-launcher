@@ -143,7 +143,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         Context context = getContext();
         Preference row = findPreference(SETUP_ROW_KEY);
         if (context == null || row == null) return;
-        mSetupRow.refresh(row, context.getString(R.string.trmx_settings_linux_setup_summary),
+        mSetupRow.refresh(row, () -> context.getString(R.string.trmx_settings_linux_setup_summary),
             com.termux.app.wayland.LinuxDisplayBackend.current(context));
     }
 

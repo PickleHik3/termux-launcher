@@ -40,6 +40,12 @@ public final class GuiAppsSetupGuide {
     /** The Linux account name last typed for the distro route; shared with the first-launch setup. */
     public static final String KEY_USER = "setup_display_user";
 
+    /** What the last install asked for ({@link #selection}), and when. */
+    static final String KEY_ASKED = "gui_apps_setup_asked";
+    static final String KEY_ASKED_AT = "gui_apps_setup_asked_at";
+    /** The guide was finished or skipped since that install. */
+    static final String KEY_SEEN = "gui_apps_setup_asked_seen";
+
     private GuiAppsSetupGuide() {}
 
     /** Whether fcitx5 is in the prefix, which the guide's command installs. Tests replace it. */
@@ -51,6 +57,11 @@ public final class GuiAppsSetupGuide {
     public static final java.util.function.BooleanSupplier MARKER_ON_DISK =
         () -> GuiAppsSetup.markerFile().exists();
     public static java.util.function.BooleanSupplier markerPresent = MARKER_ON_DISK;
+
+    /** When the command last finished: its marker's time, 0 without one. Tests replace it. */
+    public static final java.util.function.LongSupplier MARKER_TIME_ON_DISK =
+        () -> GuiAppsSetup.markerFile().lastModified();
+    public static java.util.function.LongSupplier markerTime = MARKER_TIME_ON_DISK;
 
     /** Whether the distro's root filesystem exists, for migrating pre-marker installs. Tests replace it. */
     public static final java.util.function.Predicate<GuiAppsSetup.Distro> ROOTFS_ON_DISK =
@@ -68,6 +79,8 @@ public final class GuiAppsSetupGuide {
         if (!prefs.getBoolean(KEY_COPIED, false) || !fcitx5Installed.getAsBoolean()) return false;
         Choices choices = read(prefs, edition);
         if (choices.route == GuiAppsSetup.Route.DISTRO && !rootfsInstalled.test(choices.distro)) return false;
+        // An install asked for here says itself when it is done, by writing the marker.
+        if (prefs.contains(KEY_ASKED)) return true;
         try {
             java.io.File file = GuiAppsSetup.markerFile();
             if (file.getParentFile().mkdirs() || file.getParentFile().isDirectory()) {
@@ -91,6 +104,57 @@ public final class GuiAppsSetupGuide {
         AppEdition edition = AppEdition.of(context.getPackageName());
         if (GuiAppsSetup.routesFor(edition).isEmpty()) return true;
         return finished(preferences(context), edition) && fcitx5Installed.getAsBoolean();
+    }
+
+    /** Where the install of the current choices stands. */
+    public enum Stage {
+        /** Never asked for as it is picked now. */
+        NONE,
+        /** Running, or waiting in line. */
+        UNDER_WAY,
+        INSTALLED,
+        /** Asked for, no longer running, and it did not finish. */
+        UNFINISHED
+    }
+
+    /** What an install of the current choices installs, to tell a changed pick from the same one. */
+    @NonNull
+    private static String selection(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                    @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        Choices choices = read(prefs, edition);
+        return choices.route.key + '|' + (choices.route == GuiAppsSetup.Route.DISTRO ? choices.distro.alias : "")
+            + '|' + choices.starters + '|' + (choices.desktop == null ? "" : choices.desktop.id) + '|' + display;
+    }
+
+    /** An install of the current choices was asked for. */
+    public static void asked(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                             @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        prefs.edit().putString(KEY_ASKED, selection(prefs, edition, display))
+            .putLong(KEY_ASKED_AT, System.currentTimeMillis()).putBoolean(KEY_SEEN, false).apply();
+    }
+
+    /**
+     * Where the install stands, from what was asked and the marker the command writes when it ends
+     * well: true after a restart too, and when the next job in line has already taken over.
+     * {@code held}: it is running or in line now.
+     */
+    @NonNull
+    public static Stage stage(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                              @NonNull com.termux.app.wayland.LinuxDisplayBackend display, boolean held) {
+        if (held) return Stage.UNDER_WAY;
+        if (!selection(prefs, edition, display).equals(prefs.getString(KEY_ASKED, null))) return Stage.NONE;
+        return markerTime.getAsLong() >= prefs.getLong(KEY_ASKED_AT, Long.MAX_VALUE)
+            ? Stage.INSTALLED : Stage.UNFINISHED;
+    }
+
+    /** The guide was finished or skipped: what was installed has no next step any more. */
+    public static void seen(@NonNull SharedPreferences prefs) {
+        prefs.edit().putBoolean(KEY_SEEN, true).apply();
+    }
+
+    /** Whether the user still has the guide's end to see for the last install. */
+    public static boolean unseen(@NonNull SharedPreferences prefs) {
+        return prefs.contains(KEY_ASKED) && !prefs.getBoolean(KEY_SEEN, false);
     }
 
     /** One screen of the guide. */

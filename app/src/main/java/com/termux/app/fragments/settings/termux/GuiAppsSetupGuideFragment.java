@@ -98,6 +98,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     @Nullable private MaterialButton mBack;
     @Nullable private MaterialButton mNext;
     @Nullable private TextView mGraphicsSummary;
+    /** What the Install step was drawn for; a run that moves on redraws it. */
+    @Nullable private GuiAppsSetupGuide.Stage mStage;
+    private final InstallRun.Listener mRunChanged = this::updateStage;
 
     private final ExecutorService mProbeExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "gui-apps-gpu-probe");
@@ -140,6 +143,14 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (savedInstanceState != null) {
             String saved = savedInstanceState.getString(STATE_STEP);
             if (saved != null) mStep = Step.valueOf(saved);
+        }
+        // An install under way, or one whose end was not seen here yet: straight to it.
+        if (mStep == null && !steps().isEmpty()) {
+            GuiAppsSetupGuide.Stage stage = stage(context);
+            if (stage == GuiAppsSetupGuide.Stage.UNDER_WAY
+                || (stage != GuiAppsSetupGuide.Stage.NONE && GuiAppsSetupGuide.unseen(mPrefs))) {
+                mStep = Step.COMMAND;
+            }
         }
 
         LinearLayout root = new LinearLayout(context);
@@ -206,9 +217,27 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.setTitle(R.string.settings_gui_apps_title);
         // Every return, so a pick made on the Graphics acceleration page shows at once.
         if (mStep == Step.GRAPHICS) probeGpu();
-        // Back from the install screen: Install becomes See progress while the run goes on.
-        updateInstall();
+        // Back from the install screen: the step says how the run went, or that it goes on.
+        updateStage();
+        if (getContext() != null) InstallRun.get(getContext()).addListener(mRunChanged);
         loadInstalled();
+    }
+
+    @Override
+    public void onPause() {
+        if (getContext() != null) InstallRun.get(getContext()).removeListener(mRunChanged);
+        super.onPause();
+    }
+
+    @NonNull
+    private GuiAppsSetupGuide.Stage stage(@NonNull Context context) {
+        return GuiAppsSetupGuide.stage(mPrefs, mEdition, GuiAppsSetupGuide.chosenDisplay(context),
+            settingUp(context));
+    }
+
+    private void updateStage() {
+        if (mStep != Step.COMMAND || mBody == null || stage(mBody.getContext()) == mStage) return;
+        render();
     }
 
     @Override
@@ -286,8 +315,15 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private void finishGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
+        left(activity, mPrefs);
         mBackCallback.setEnabled(false);
         activity.getOnBackPressedDispatcher().onBackPressed();
+    }
+
+    /** Done or Skip; how an install still under way ends has not been seen by anyone yet. */
+    @VisibleForTesting
+    static void left(@NonNull Context context, @NonNull SharedPreferences prefs) {
+        if (!settingUp(context)) GuiAppsSetupGuide.seen(prefs);
     }
 
     // ---- drawing -----------------------------------------------------------------------------
@@ -492,6 +528,12 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private void renderCommand(@NonNull Context context) {
         heading(context, R.string.settings_gui_apps_command_headline,
             R.string.settings_gui_apps_command_sentence);
+        mStage = stage(context);
+        if (mStage == GuiAppsSetupGuide.Stage.INSTALLED) {
+            stageCard(context, R.string.settings_gui_apps_stage_installed);
+        } else if (mStage == GuiAppsSetupGuide.Stage.UNFINISHED) {
+            stageCard(context, R.string.settings_gui_apps_stage_unfinished);
+        }
         if (GuiAppsSetupGuide.read(mPrefs, mEdition).route == GuiAppsSetup.Route.DISTRO) {
             mBody.addView(field(context, R.string.setup_display_username, mUser, false,
                 R.string.setup_display_user_error, GuiAppsSetup::isValidUser, text -> {
@@ -506,7 +548,10 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         }
         if (com.termux.BuildConfig.WAYLAND_DISPLAY) renderDisplay(context);
         // Install is the step's one action, under the heading and the account where it is in view.
-        MaterialButton install = new MaterialButton(context);
+        // Installed as picked, Next is the action and this one repeats it.
+        MaterialButton install = mStage == GuiAppsSetupGuide.Stage.INSTALLED
+            ? new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            : new MaterialButton(context);
         install.setOnClickListener(v -> install(context));
         LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -526,6 +571,24 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             noteLp.topMargin = dp(context, 12);
             mBody.addView(note, noteLp);
         }
+    }
+
+    /** How the last install of these picks went. */
+    private void stageCard(@NonNull Context context, int text) {
+        TextView card = new TextView(context);
+        card.setText(text);
+        card.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        card.setTextColor(M3.onSurface(context));
+        int pad = dp(context, 16);
+        card.setPadding(pad, pad, pad, pad);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(M3.surfaceContainerHigh(context));
+        shape.setCornerRadius(dp(context, 16));
+        card.setBackground(shape);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(context, 16);
+        mBody.addView(card, lp);
     }
 
     /**
@@ -557,7 +620,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         MaterialButton install = mInstall;
         if (install == null) return;
         boolean running = settingUp(install.getContext());
-        install.setText(running ? R.string.install_see_progress : R.string.settings_gui_apps_install_button);
+        install.setText(running ? R.string.install_see_progress
+            : mStage == GuiAppsSetupGuide.Stage.INSTALLED ? R.string.settings_gui_apps_install_again
+            : R.string.settings_gui_apps_install_button);
         install.setEnabled(running || accountReady());
     }
 
@@ -567,9 +632,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     }
 
     private static boolean settingUp(@NonNull Context context) {
-        InstallRun run = InstallRun.get(context);
-        InstallJob job = run.job();
-        return run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
+        return InstallRun.get(context).holdsKind(InstallJob.Kind.LINUX_APPS);
     }
 
     @NonNull
@@ -861,6 +924,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled, display,
             distro ? mUser : null, distro ? mPassword : null);
         if (command == null) return;
+        GuiAppsSetupGuide.asked(mPrefs, mEdition, display);
         InstallRunFragment.run(context, LinuxAppsNeeds.setupJob(command, distro ? mPassword : null,
             mEdition, display, new java.io.File(X11GpuProbe.KGSL_DEVICE).exists()));
         // Starting the setup answers the Display place's offer, so the place stops making it.

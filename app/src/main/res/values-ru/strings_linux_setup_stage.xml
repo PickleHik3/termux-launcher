@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Set up Linux apps: how its install went, on its row and in the guide. -->
+<resources>
+    <string name="settings_gui_apps_row_running">Идёт установка. Нажмите, чтобы увидеть ход</string>
+    <string name="settings_gui_apps_row_waiting">Ожидает завершения другой установки</string>
+    <string name="settings_gui_apps_row_unfinished">Установка не завершена. Нажмите, чтобы продолжить</string>
+    <string name="settings_gui_apps_row_next_step">Установлено. Нажмите, чтобы перейти к следующему шагу</string>
+    <string name="settings_gui_apps_stage_installed">Приложения Linux установлены. Нажмите «Далее», чтобы продолжить.</string>
+    <string name="settings_gui_apps_stage_unfinished">Последняя установка не завершилась. Её можно запустить снова.</string>
+    <string name="settings_gui_apps_install_again">Установить снова</string>
+</resources>
