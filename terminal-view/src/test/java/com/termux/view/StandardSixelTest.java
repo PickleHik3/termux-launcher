@@ -99,6 +99,19 @@ public class StandardSixelTest {
         assertEquals(1, mTerminal.getCursorRow());
     }
 
+    /** 4000 x 3000 pixels, a photo printed as it is: its left side shows, and only that is kept. */
+    @Test
+    public void aPictureFarWiderThanTheScreenIsCutThere() {
+        StringBuilder photo = new StringBuilder("\033Pq\"1;1;4000;3000#1;2;100;0;0");
+        for (int band = 0; band < 500; band++) photo.append("#1!4000~-");
+        send(photo + "\033\\");
+        Bitmap bitmap = picture(0);
+        assertNotNull("no picture", bitmap);
+        assertEquals(10 * 12, bitmap.getWidth());
+        assertEquals(3000, bitmap.getHeight());
+        assertEquals(0xFFFF0000, bitmap.getPixel(119, 2999));
+    }
+
     @Test
     public void aCancelledPictureDrawsNothingAndTextResumes() {
         send("\033Pq" + BODY + "\030text\r\n\033Pq" + BODY + "\033\\");

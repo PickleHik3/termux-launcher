@@ -3,7 +3,7 @@ package com.termux.terminal;
 /**
  * Reads the text of a sixel string into a {@link TerminalSixel}, a byte at a time and keeping none
  * of it: colour registers ({@code #}), raster attributes ({@code "}), repeats ({@code !}),
- * {@code $} and {@code -}. Both terminal cores read with it, so a picture is the same on both.
+ * {@code $} and {@code -}. Both terminal cores read with it.
  */
 final class SixelReader {
 
@@ -30,11 +30,14 @@ final class SixelReader {
     private int mArg;
     private int mRepeat = 1;
 
-    /** A sixel string began (after its {@code q}); its pixels may take {@code maxPixelBytes}. */
-    void begin(TerminalSessionClient client, long maxPixelBytes) {
+    /**
+     * A sixel string began (after its {@code q}); its pixels may take {@code maxPixelBytes}, and
+     * those right of {@code maxWidth} are left out.
+     */
+    void begin(TerminalSessionClient client, int maxWidth, long maxPixelBytes) {
         drop();
         mClient = client;
-        mSixel = TerminalSixel.build(client, START_SIZE, START_SIZE, maxPixelBytes);
+        mSixel = TerminalSixel.build(client, START_SIZE, START_SIZE, maxWidth, maxPixelBytes);
     }
 
     /** Lets go of the picture; what is read until the next {@link #begin} is thrown away. */

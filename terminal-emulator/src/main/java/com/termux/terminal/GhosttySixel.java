@@ -43,7 +43,8 @@ final class GhosttySixel {
     void begin() {
         abort();
         mActive = true;
-        mReader.begin(mClient, mMaxPixelBytes);
+        // The room right of the cursor is not known until the end.
+        mReader.begin(mClient, Integer.MAX_VALUE, mMaxPixelBytes);
     }
 
     /** Drop what has been read and expect no more of this string. */

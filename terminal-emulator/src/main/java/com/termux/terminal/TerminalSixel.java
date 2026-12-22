@@ -27,6 +27,8 @@ public class TerminalSixel {
     private int mPixelsWidth;
     private int mPixelsHeight;
     private final long mMaxPixelBytes;
+    /** Where the picture will be cut anyway: nothing right of it is kept. */
+    private final int mMaxWidth;
     protected int mWidth;
     protected int mHeight;
     protected int mCurX;
@@ -34,8 +36,9 @@ public class TerminalSixel {
     protected final int[] mColorMap;
     protected int mColor;
 
-    private TerminalSixel(TerminalSessionClient client, int width, int height, long maxPixelBytes) {
+    private TerminalSixel(TerminalSessionClient client, int width, int height, int maxWidth, long maxPixelBytes) {
         mClient = client;
+        mMaxWidth = maxWidth;
         mMaxPixelBytes = maxPixelBytes;
         mPixels = new int[width * height];
         mPixelsWidth = width;
@@ -47,12 +50,13 @@ public class TerminalSixel {
 
     /**
      * A sixel of {@code width} by {@code height} transparent pixels, which grows as it is drawn but
-     * never past {@code maxPixelBytes}; null when that does not fit.
+     * never past {@code maxPixelBytes}; null when that does not fit. What is drawn right of
+     * {@code maxWidth} is left out.
      */
-    public static TerminalSixel build(TerminalSessionClient client, int width, int height, long maxPixelBytes) {
+    public static TerminalSixel build(TerminalSessionClient client, int width, int height, int maxWidth, long maxPixelBytes) {
         try {
             if ((long) width * height * 4L > maxPixelBytes) return null;
-            return new TerminalSixel(client, width, height, maxPixelBytes);
+            return new TerminalSixel(client, width, height, maxWidth, maxPixelBytes);
         } catch (Throwable t) {
             if (t instanceof OutOfMemoryError) System.gc();
             Logger.logError(client, LOG_TAG,
@@ -174,6 +178,7 @@ public class TerminalSixel {
             return true;
         }
 
+        repeat = Math.min(repeat, mMaxWidth - mCurX);
         if (getRasterWidth() < mCurX + repeat) {
             int newBitmapWidth = mCurX + repeat + SIXEL__BITMAP_RESIZE_EXTRA_DIMENSION;
             if (newBitmapWidth < 0) {
@@ -235,7 +240,7 @@ public class TerminalSixel {
             return false;
         }
 
-        int newBitmapWidth = Math.max(sixelWidth, getRasterWidth());
+        int newBitmapWidth = Math.max(Math.min(sixelWidth, mMaxWidth), getRasterWidth());
         int newBitmapHeight = Math.max(sixelHeight, getRasterHeight());
         if (newBitmapWidth > getRasterWidth() || newBitmapHeight > getRasterHeight()) {
             return growRaster(newBitmapWidth, newBitmapHeight);
