@@ -471,8 +471,11 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         if (session.isActive()) {
             TaiBenchRunState state = session.state();
             // Models, as the words say: Compare CPU and GPU runs two entries for one.
-            String text = getString(session.paused() ? R.string.tai_bench_banner_paused : R.string.tai_bench_banner_running,
-                state.planned.size() - state.pending().size(), state.planned.size());
+            // A stopping run may have been paused when Stop was tapped: it is stopping, as its screen says.
+            String text = state.phase == TaiBenchRunState.Phase.STOPPING
+                ? getString(R.string.tai_bench_headline_stopping)
+                : getString(session.paused() ? R.string.tai_bench_banner_paused : R.string.tai_bench_banner_running,
+                    state.planned.size() - state.pending().size(), state.planned.size());
             items.add(new TaiBenchListAdapter.Item(TYPE_BANNER, "running", text, text));
         }
         // Your features are the text models' checks; the voice board stands on its own.
