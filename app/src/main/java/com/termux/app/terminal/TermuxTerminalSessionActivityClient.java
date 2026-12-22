@@ -98,8 +98,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private boolean mForegroundRefreshPending;
     private int mLastMaterialTerminalPaletteSignature;
 
-    /** The palette moved with no service bound, so the shells it keeps still wear the old one. */
-    private boolean mSessionsOweColors;
+    /**
+     * The palette moved with no service bound, so the shells it keeps still wear the old one. For
+     * the process, as the palette is: a window rebuilt before it is bound leaves this to the next.
+     */
+    private static boolean sSessionsOweColors;
     /** The ink the live palette wears, so the next build keeps it near the crossover. */
     @Nullable private com.termux.app.chrome.ChromeInk.Polarity mTerminalInkPolarity;
     /**
@@ -195,8 +198,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     /** The running shells are at hand: they take a palette that was built before they were. */
     public void onServiceConnected() {
-        if (!mSessionsOweColors) return;
-        mSessionsOweColors = false;
+        if (!sSessionsOweColors) return;
+        sSessionsOweColors = false;
         resetAllSessionColors();
         for (com.termux.view.TerminalView view : mHost.paneViews())
             view.invalidate();
@@ -1370,7 +1373,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
                 mHost.terminalTextGround());
             // A new activity takes its palette before it is bound to the shells of the last one.
-            mSessionsOweColors = mHost.service() == null && (mSessionsOweColors
+            sSessionsOweColors = mHost.service() == null && (sSessionsOweColors
                 || !java.util.Arrays.equals(worn, TerminalColors.COLOR_SCHEME.mDefaultColors));
             resetAllSessionColors();
             // A reset repaints nothing by itself: the emulator's onColorsChanged only reaches the
