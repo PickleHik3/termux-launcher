@@ -394,7 +394,7 @@ fn main() {
         return;
     }
     if let Some(i) = flag("--tree") {
-        let only = args.get(i + 1).filter(|a| ["caret", "menu", "panel"].contains(&a.as_str())).cloned();
+        let only = args.get(i + 1).filter(|a| ["caret", "menu", "alone"].contains(&a.as_str())).cloned();
         tree::run(&conn, &globals, title, only);
         return;
     }

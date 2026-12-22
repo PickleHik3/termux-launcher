@@ -5,6 +5,7 @@
 //! it, at most once per frame tick.
 
 pub mod activation;
+pub mod buffer_age;
 pub mod clipboard;
 pub mod compose;
 pub mod cursor;

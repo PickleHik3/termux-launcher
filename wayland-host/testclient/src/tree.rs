@@ -1,5 +1,6 @@
 //! `--tree`: a window whose view is several surfaces, each frame changing a little of it.
-//! `--tree caret` and `--tree menu` change that one thing alone.
+//! `--tree caret` and `--tree menu` change that one thing alone; `--tree alone` is the window with
+//! its caret and nothing over it.
 //!
 //! A still window with a blinking caret, a half-transparent subsurface that moves now and then,
 //! and a menu (an xdg_popup) whose rows light up in turn and which closes and opens elsewhere.
@@ -146,6 +147,10 @@ impl Tree {
         sheet.show(damage, |x, y| if inside(row, x, y) { 0xFF30_70F0 } else { 0xE0E0_E0E0 - (((y / ROW) as u32 * 6) * 0x0001_0101) });
     }
 
+    fn alone(&self) -> bool {
+        self.only.as_deref() == Some("alone")
+    }
+
     fn changes(&self, what: &str) -> bool {
         self.only.as_ref().map_or(true, |o| o == what)
     }
@@ -153,12 +158,12 @@ impl Tree {
     /// One frame callback: a little of one surface changes.
     fn step(&mut self, qh: &QueueHandle<Tree>) {
         self.frame += 1;
-        if self.changes("panel") && self.frame % PANEL_EVERY == 0 {
+        if self.only.is_none() && self.frame % PANEL_EVERY == 0 {
             self.place_panel();
             self.panel.surface.commit();
         }
         // The first one opens once the window has the focus: taking it closes a menu.
-        let toggle = if self.only.is_none() { self.frame % MENU_EVERY == 0 } else { self.frame == MENU_EVERY };
+        let toggle = if self.only.is_none() { self.frame % MENU_EVERY == 0 } else { self.frame == MENU_EVERY && !self.alone() };
         if toggle {
             if self.menu.is_some() {
                 self.close_menu();
@@ -172,7 +177,7 @@ impl Tree {
             self.draw_menu(&[(0, was * ROW, MENU.0, ROW), (0, now * ROW, MENU.0, ROW)]);
         }
         // Most frames the window itself has nothing new: it only asks for the next one.
-        if self.changes("caret") && self.frame % CARET_EVERY == 0 {
+        if (self.changes("caret") || self.alone()) && self.frame % CARET_EVERY == 0 {
             self.caret(qh, &[CARET]);
         } else {
             self.surface.frame(qh, ());
@@ -195,7 +200,7 @@ impl Tree {
         all.add(0, 0, w, h);
         self.surface.set_opaque_region(Some(&all));
         all.destroy();
-        if first {
+        if first && !self.alone() {
             let mut sheet = Sheet::new(self, qh, self.panel.surface.clone(), PANEL);
             self.place_panel();
             sheet.show(&[(0, 0, PANEL.0, PANEL.1)], |x, _| 0x8000_0000 | ((x / 4) as u32) << 8 | 0x40_00_40);
