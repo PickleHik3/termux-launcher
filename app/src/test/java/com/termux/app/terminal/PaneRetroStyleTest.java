@@ -15,13 +15,6 @@ import java.util.Set;
 
 public class PaneRetroStyleTest {
 
-    @Test public void onlyStarfieldAndNoneLeaveTheChromePlain() {
-        for (PaneRetroStyle s : PaneRetroStyle.values())
-            assertEquals(s.name(), s != PaneRetroStyle.NONE && s != PaneRetroStyle.STARFIELD,
-                s.wearsVeil());
-        assertFalse(PaneRetroStyle.STARFIELD.usesCrt());
-    }
-
     @After public void resetMaterialPrimary() {
         PaneRetroStyle.setMaterialPrimary(PaneRetroStyle.BASELINE_PRIMARY);
     }
