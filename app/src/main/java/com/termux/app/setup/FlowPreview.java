@@ -16,6 +16,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
 import com.termux.app.ReducedMotion;
+import com.termux.app.chrome.LiveBlurSwitch;
 import com.termux.app.controlbar.DockSwipePolicy;
 import com.termux.app.controlbar.JoystickSteps;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -195,7 +196,15 @@ final class FlowPreview extends LinearLayout {
 
     @NonNull
     private PopupGlassPolicy.Kind kind() {
-        return PopupGlassPolicy.kind(isAttachedToWindow(), look(0).blurDp);
+        PopupGlassPolicy.Kind kind = PopupGlassPolicy.kind(isAttachedToWindow(), look(0).blurDp);
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(getContext());
+        SetupState.Actions actions = mState.actions();
+        // Without Live blur a popup is solid, but the launcher still wears its Look over a
+        // wallpaper it can read: the preview lets that one through.
+        if (kind == PopupGlassPolicy.Kind.LIVE && prefs != null && actions != null
+                && !actions.wallpaperRefused() && !LiveBlurSwitch.on(getContext(), prefs))
+            return PopupGlassPolicy.Kind.CLEAR;
+        return kind;
     }
 
     @NonNull

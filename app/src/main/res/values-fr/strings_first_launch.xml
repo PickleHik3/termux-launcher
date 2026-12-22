@@ -19,7 +19,6 @@
     <string name="first_launch_look_font_now">La police actuelle</string>
     <string name="first_launch_look_font_download">Un échantillon. La police se télécharge après la configuration, %1$s.</string>
     <string name="first_launch_look_picture">Fond d’écran</string>
-    <string name="first_launch_look_picture_line">Choisissez une autre image</string>
     <string name="first_launch_look_foot">Modifiable à tout moment dans Apparence.</string>
 
     <string name="first_launch_review_name">Récapitulatif</string>

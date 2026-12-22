@@ -406,6 +406,8 @@ public final class WallpaperSlots {
 
     /** The set's recent photo: {@code picture}, or the photo {@code recentAs} names in its place. */
     private static void keepRecent(@NonNull Context app, @NonNull File picture, @Nullable RecentAs recentAs) {
+        // One that comes with the app is always offered: it takes no recent photo's place.
+        if (recentAs == null && TrmxWallpapers.of(app, picture) != null) return;
         try {
             long now = System.currentTimeMillis();
             if (recentAs == null) {

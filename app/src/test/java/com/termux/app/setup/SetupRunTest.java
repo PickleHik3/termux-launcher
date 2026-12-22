@@ -130,6 +130,13 @@ public class SetupRunTest {
             @Override public void retry() { }
             @Override public void explain() { }
         };
+        SetupWizardController.WallpaperScreen wallpaper = new SetupWizardController.WallpaperScreen() {
+            @Override public boolean refused() {
+                return false;
+            }
+            @Override public void changed(boolean set) { }
+            @Override public void takeColours() { }
+        };
         return new SetupWizardController((SetupWizardController.Host) Proxy.newProxyInstance(
             getClass().getClassLoader(), new Class<?>[] {SetupWizardController.Host.class},
             (proxy, method, args) -> {
@@ -138,6 +145,7 @@ public class SetupRunTest {
                     case "activity": return activity;
                     case "findView": return activity.findViewById((Integer) args[0]);
                     case "terminalSetup": return terminal;
+                    case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
