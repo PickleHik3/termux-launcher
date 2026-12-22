@@ -1230,6 +1230,8 @@ final class DockEditorOverlay extends View {
     private void drawSlot(@NonNull Canvas canvas, float radius) {
         float corner = Math.min(radius, mSlot.height() / 2f);
         canvas.drawRoundRect(mSlot, corner, corner, mGhostFill);
+        // What would land there covers the words.
+        if (mGhost != null && RectF.intersects(mGhost, mSlot)) return;
         canvas.drawText(getContext().getString(R.string.dock_board_new_row), mSlot.centerX(),
             mSlot.centerY() - (mSlotText.descent() + mSlotText.ascent()) / 2f, mSlotText);
     }

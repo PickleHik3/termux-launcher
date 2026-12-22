@@ -1003,7 +1003,7 @@ public final class DockEditorController {
     /**
      * Edit mode's Undo and Revert reach the session through here: a label being typed ends (its
      * field's late commit is dropped), and the cards are built again from what the step restored.
-     * The selection stays while it still stands.
+     * The selection stays while it still stands and the step moved no rows.
      */
     private final DockEditSession.JournalSteps mJournalSteps = new DockEditSession.JournalSteps() {
         @Nullable @Override public DockEdit.Result undo() {
@@ -1020,8 +1020,10 @@ public final class DockEditorController {
         DockEditSession session = mSession;
         if (session == null) return null;
         endLabelSession();
+        int rows = layout().rows().size();
         DockEdit.Result refusal = revert ? session.revert() : session.undo();
-        afterSessionStep(refusal, true);
+        // A row came back or went: what was picked, known by its row's number, may be another now.
+        afterSessionStep(refusal, layout().rows().size() == rows);
         return refusal;
     }
 

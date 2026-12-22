@@ -1816,7 +1816,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         Runnable placed = mPlacedListener;
         mAzPlaced = null;
         mPlacedListener = null;
-        // A deck that stands keeps its icons at the size it stands at: the picture draws those scaled.
+        // A deck that stands keeps its icons at the size it stands at; DeckDrawer scales them for the picture.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
         try {

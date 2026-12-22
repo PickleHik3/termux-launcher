@@ -406,6 +406,23 @@ final class DeckDrawer {
         float ox = x + (g.targetPx - d) / 2f;
         float oy = g.slotCentreY(g.slotOf(index)) - g.deckTop - d / 2f;
         AppDeckArt art = source.art(index);
+        int rendered = art == null ? d : art.icon.getWidth();
+        if (rendered == d || rendered <= 0) {
+            drawIcon(canvas, g, source, index, art, ox, oy, d, density);
+            return;
+        }
+        // The deck is placed at another size for a picture of itself: its art is drawn to that size.
+        float scale = (float) d / rendered;
+        int saved = canvas.save();
+        canvas.translate(ox, oy);
+        canvas.scale(scale, scale);
+        drawIcon(canvas, g, source, index, art, 0f, 0f, rendered, density / scale);
+        canvas.restoreToCount(saved);
+    }
+
+    /** The icon with its circle's top left at ({@code ox}, {@code oy}), {@code d} across. */
+    private void drawIcon(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, @NonNull Source source,
+                          int index, @Nullable AppDeckArt art, float ox, float oy, int d, float density) {
         // A reflection stands under its icon: in rows it would lie on the icon below.
         boolean reflections = source.reflections() && g.rowsShown <= 1;
         if (art != null) {

@@ -1317,6 +1317,22 @@ public class DockEditorControllerTest {
         assertEquals("one step each", before, stored);
     }
 
+    /** Undo takes a new row away: the row now standing at its number was never picked. */
+    @Test
+    public void anUndoThatTakesARowAwayLetsGoOfThePickedRow() {
+        storeTerminal(new DockRow(Collections.singletonList(Arrays.asList(key("esc", 0), key("tab", 2))),
+            DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        com.termux.app.journal.EditJournal journal = new com.termux.app.journal.EditJournal();
+        controller.session().attachJournal(journal);
+        assertTrue(controller.move(DockEdit.Spot.of(0, 0, 0),
+            new DockEditorGestures.Drop(DockEditorGestures.Drop.NEW_ROW, 0, 0, 0)));
+        controller.select(Selection.row(0));
+        assertTrue(journal.undo());
+        assertTrue(controller.selection().isEmpty());
+    }
+
     /** A band is cut into its lines when the tall item leaves: none of them stays behind empty. */
     @Test
     public void onEditDockATallItemTakenOutLeavesNoEmptyRow() {
