@@ -235,7 +235,7 @@
     <string name="termux_x11_turn_on">Activar</string>
     <string name="termux_x11_command_taken">Está instalado el comando de pantalla de otra app, así que el launcher no puso el suyo; la guía de la pantalla de Linux explica cómo cambiar.</string>
     <string name="distro_setup_offer">Obtener apps gráficas</string>
-    <string name="settings_gui_apps_title">Configurar apps de Linux</string>
+    <string name="settings_gui_apps_title">Configurar apps Linux</string>
     <string name="settings_gui_apps_row_summary">Aún sin configurar</string>
     <string name="settings_gui_apps_row_summary_copied">Comando copiado. Ejecútalo en una terminal</string>
     <string name="settings_gui_apps_row_summary_nix">Añade apps con nix</string>
@@ -442,10 +442,10 @@
     <string name="linux_keymap_missing_title">Falta la distribución del teclado</string>
     <string name="linux_keymap_missing_sub">Vuelve a configurar las apps de Linux para que les lleguen las teclas.</string>
     <string name="linux_mesa_missing_title">Complemento de gráficos no instalado</string>
-    <string name="linux_mesa_missing_sub">Las apps de Linux dibujan sin el chip gráfico hasta que lo instales en Configurar apps de Linux.</string>
+    <string name="linux_mesa_missing_sub">Las apps de Linux dibujan sin el chip gráfico hasta que lo instales en Configurar apps Linux.</string>
     <string name="linux_mesa_missing_tap_sub">Las apps de Linux dibujan sin el chip gráfico hasta que se instale. Toca para instalarlo.</string>
     <string name="linux_mesa_stale_title">Complemento de gráficos desactualizado</string>
-    <string name="linux_mesa_stale_sub">Actualízalo en Configurar apps de Linux para volver a dibujar con el chip gráfico.</string>
+    <string name="linux_mesa_stale_sub">Actualízalo en Configurar apps Linux para volver a dibujar con el chip gráfico.</string>
     <string name="linux_mesa_stale_tap_sub">Toca para actualizarlo y volver a dibujar con el chip gráfico.</string>
     <string name="linux_wayland_start_failed">Wayland Display no se inició, así que la app no se pudo abrir.</string>
     <string name="linux_wayland_desktop_screen_failed">Este escritorio no se pudo abrir porque su pantalla no se inició.</string>
@@ -1236,7 +1236,7 @@
     <string name="settings_notifications_home_header">En la pantalla de inicio</string>
     <string name="settings_notifications_pinned_header">Fijadas en la barra de estado</string>
     <string name="settings_notifications_shell_header">Para la shell</string>
-    <string name="notif_history_title">Historial de notificaciones</string>
+    <string name="notif_history_title">Historial de avisos</string>
     <string name="notif_history_link_summary">Elige qué apps se registran para Termux</string>
     <plurals name="notif_history_apps_recorded">
         <item quantity="one">%1$d app registrada</item>
@@ -1258,7 +1258,7 @@
     <string name="notif_history_clear">Borrar historial</string>
     <string name="notif_history_clear_confirm_title">¿Borrar el historial de notificaciones?</string>
     <string name="notif_history_clear_confirm_message">Se eliminan todas las notificaciones guardadas. Las apps registradas siguen marcadas.</string>
-    <string name="notif_history_cleared">Historial de notificaciones borrado</string>
+    <string name="notif_history_cleared">Historial de avisos borrado</string>
     <string name="notif_history_apps_section">Apps</string>
     <string name="notif_history_search_hint">Buscar apps</string>
     <string name="notif_history_loading">Cargando apps…</string>
@@ -3080,7 +3080,7 @@
     <string name="help_topic_gui_apps_action">Instala una en una terminal y ábrela: aparece en la ventana de Display.</string>
     <string name="help_topic_gui_apps_step1">Añade el repositorio una vez con pkg install x11-repo.</string>
     <string name="help_topic_gui_apps_step2">Instala una app de ahí con pkg install e inicia Display.</string>
-    <string name="help_topic_gui_apps_step3">Configurar apps de Linux, en Ajustes, Workspace, Apps de Linux, te guía para instalar las primeras.</string>
+    <string name="help_topic_gui_apps_step3">Configurar apps Linux, en Ajustes, Workspace, Apps de Linux, te guía para instalar las primeras.</string>
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, app de escritorio, app de linux, instalar app, gráfica</string>
     <string name="help_fix_keyboard_title">No puedo escribir</string>
     <string name="help_fix_keyboard_summary">Puede que el teclado esté guardado o desactivado, o que se abra otro teclado.</string>

@@ -7,5 +7,5 @@
     <string name="setup_card_graphics_waiting">Se instala solo en breve.</string>
     <string name="setup_card_graphics_mismatch">Espera una actualización que encaje con el paquete de gráficos instalado.</string>
     <string name="setup_card_graphics_done">Las apps de Linux dibujan con los gráficos de tu teléfono.</string>
-    <string name="setup_card_graphics_failed">No se pudieron instalar los controladores gráficos. Puedes hacerlo en Configurar apps de Linux.</string>
+    <string name="setup_card_graphics_failed">No se pudieron instalar los controladores gráficos. Puedes hacerlo en Configurar apps Linux.</string>
 </resources>

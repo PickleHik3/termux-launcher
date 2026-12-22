@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="trmx_free_assistant_title">Einen kostenlosen Online-Assistenten nutzen</string>
+    <string name="trmx_free_assistant_title">Gratis-Assistent</string>
     <string name="trmx_free_assistant_summary">Hol dir einen kostenlosen Schlüssel, und der Assistent antwortet aus der Cloud</string>
     <string name="trmx_free_assistant_none">Derzeit keine Dienste verfügbar</string>
     <string name="trmx_free_assistant_service">Dienst</string>

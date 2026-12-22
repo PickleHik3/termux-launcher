@@ -104,7 +104,7 @@
     <string name="settings_destination_status_bar">Statusleiste</string>
     <string name="settings_destination_notifications">Benachrichtigungen</string>
     <string name="settings_destination_keyboard_input">Tastatur</string>
-    <string name="settings_destination_services_permissions">Berechtigungen &amp; Dienste</string>
+    <string name="settings_destination_services_permissions">Berechtigungen</string>
     <string name="settings_destination_services_permissions_summary">Zugriff und verbundene Dienste</string>
     <string name="settings_destination_advanced_diagnostics">Diagnose</string>
     <string name="settings_destination_advanced_diagnostics_summary">Protokolle und Fehlerbehebung</string>
@@ -140,7 +140,7 @@
     <string name="settings_sessions_panes_header">Sitzungen und Bereiche</string>
     <string name="settings_split_pane_controls_title">Steuerung für geteilte Bereiche</string>
     <string name="settings_show_key_hints_title">Hinweise zu Tastenkürzeln</string>
-    <string name="settings_show_key_hints_summary">Zeigt Kürzel für Bereiche, während du Strg+Alt hältst. Ausgeschaltet leuchtet stattdessen die Taste ?.</string>
+    <string name="settings_show_key_hints_summary">Zeigt Kürzel für Bereiche, während du Ctrl+Alt hältst. Ausgeschaltet leuchtet stattdessen die Taste ?.</string>
     <string name="settings_pane_dwindle_default_title">Automatisch kacheln</string>
     <string name="settings_pane_focus_grows_title">Aktiven Bereich vergrößern</string>
     <string name="settings_pane_agent_api_title">Programme und Agenten dürfen Bereiche steuern</string>
@@ -589,9 +589,9 @@
     <string name="settings_x11_app_touch_touch">Touch</string>
     <string name="settings_x11_app_touch_direct">Direkt</string>
     <string name="settings_x11_paste_shortcut_title">Kürzel zum Einfügen</string>
-    <string name="settings_x11_paste_shortcut_summary">Die Tasten, die die Einfügen-Taste drückt. Terminals fügen meist mit Strg+Umschalt+V ein.</string>
-    <string name="settings_x11_paste_ctrl_v">Strg+V</string>
-    <string name="settings_x11_paste_ctrl_shift_v">Strg+Umschalt+V</string>
+    <string name="settings_x11_paste_shortcut_summary">Die Tasten, die die Einfügen-Taste drückt. Terminals fügen meist mit Ctrl+Umschalt+V ein.</string>
+    <string name="settings_x11_paste_ctrl_v">Ctrl+V</string>
+    <string name="settings_x11_paste_ctrl_shift_v">Ctrl+Umschalt+V</string>
     <string name="settings_x11_app_opacity_title">Deckkraft</string>
     <string name="settings_x11_app_opacity_follow">Wie andere Linux-Fenster</string>
     <string name="settings_x11_app_opacity_summary">%1$s. Das ganze Fenster wird durchsichtiger, und sein Glas scheint dahinter durch.</string>
@@ -626,7 +626,7 @@
     <string name="settings_hide_keyboard_hardware_title">Bildschirmtastatur ausblenden</string>
     <string name="settings_hide_keyboard_hardware_summary">Solange eine Hardwaretastatur verbunden ist.</string>
     <string name="settings_pass_ctrl_space_title">Sprachkürzel von Android</string>
-    <string name="settings_pass_ctrl_space_summary">Strg+Leertaste wechselt die Sprache der Android-Tastatur. Ausgeschaltet geht es an das Terminal.</string>
+    <string name="settings_pass_ctrl_space_summary">Ctrl+Leertaste wechselt die Sprache der Android-Tastatur. Ausgeschaltet geht es an das Terminal.</string>
     <string name="settings_extra_keys_title">Zusatztasten der Tastatur</string>
     <string name="settings_extra_keys_summary">Fügt dem Layout der eigenen Tastatur Tasten hinzu.</string>
     <string name="settings_layout_documentation_title">Dokumentation zu Layouts</string>
@@ -1217,7 +1217,7 @@
     <string name="settings_notifications_home_header">Auf dem Startbildschirm</string>
     <string name="settings_notifications_pinned_header">An die Statusleiste angeheftet</string>
     <string name="settings_notifications_shell_header">Für die Shell</string>
-    <string name="notif_history_title">Benachrichtigungsverlauf</string>
+    <string name="notif_history_title">Mitteilungsverlauf</string>
     <string name="notif_history_link_summary">Wähle, welche Apps für Termux aufgezeichnet werden</string>
     <plurals name="notif_history_apps_recorded">
         <item quantity="one">%1$d App aufgezeichnet</item>
@@ -1236,9 +1236,9 @@
     <string name="notif_history_mask_title">Einmalcodes verdecken</string>
     <string name="notif_history_mask_summary">Codes werden ausgeblendet, bevor eine Benachrichtigung gespeichert wird.</string>
     <string name="notif_history_clear">Verlauf löschen</string>
-    <string name="notif_history_clear_confirm_title">Benachrichtigungsverlauf löschen?</string>
+    <string name="notif_history_clear_confirm_title">Mitteilungsverlauf löschen?</string>
     <string name="notif_history_clear_confirm_message">Alle gespeicherten Benachrichtigungen werden gelöscht. Aufgezeichnete Apps bleiben angehakt.</string>
-    <string name="notif_history_cleared">Benachrichtigungsverlauf gelöscht</string>
+    <string name="notif_history_cleared">Mitteilungsverlauf gelöscht</string>
     <string name="notif_history_apps_section">Apps</string>
     <string name="notif_history_search_hint">Apps suchen</string>
     <string name="notif_history_loading">Apps werden geladen…</string>
@@ -1276,7 +1276,7 @@
     <string name="termux_top_pane_media_content_description">Wiedergabesteuerung</string>
     <string name="termux_top_pane_pinned_notifications_content_description">Angeheftete Benachrichtigungen</string>
     <string name="termux_top_pane_pinned_notifications_scroll_content_description">Angeheftete Benachrichtigungen, %1$d und %2$d von %3$d sichtbar</string>
-    <string name="settings_essential_notifications_title">Angeheftete Benachrichtigungen</string>
+    <string name="settings_essential_notifications_title">Angeheftete Hinweise</string>
     <string name="settings_essential_notifications_summary">Heftet passende Benachrichtigungen oben an. Nach App-Paket, Stichwörtern oder beidem</string>
     <string name="essential_rules_empty">Noch keine Regeln. Eine Regel braucht ein App-Paket, Stichwörter oder beides.</string>
     <string name="essential_rules_package_hint">App-Paket (z. B. com.whatsapp)</string>
@@ -2204,7 +2204,7 @@
     <string name="palette_capture_notice">Drücke eine Tastenkombination für %1$s · ⏎ speichern · ⌫ löschen · esc abbrechen</string>
     <string name="palette_capture_placeholder">wartet auf eine Taste</string>
     <string name="palette_capture_conflict">Schon belegt mit %1$s · Speichern ersetzt es</string>
-    <string name="palette_capture_needs_modifier">Nimm Strg, Alt oder Umschalt dazu – eine einzelne Taste würde das Tippen verschlucken</string>
+    <string name="palette_capture_needs_modifier">Nimm Ctrl, Alt oder Umschalt dazu – eine einzelne Taste würde das Tippen verschlucken</string>
     <string name="palette_capture_needs_key_event">Diese Tastatur sendet Text, keine Tasten – nimm die Tastatur der App oder eine Hardwaretastatur</string>
     <string name="palette_capture_saved">%1$s liegt jetzt auf %2$s</string>
     <string name="palette_capture_failed">Belegung konnte nicht gespeichert werden: %1$s</string>
@@ -2698,7 +2698,7 @@
     <string name="termux_fonts_ligatures_title">Ligaturen</string>
     <string name="termux_fonts_ligatures_none_summary">Installiere eine Schrift, um zu wählen</string>
     <string name="termux_fonts_ligatures_never">Immer verbunden (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Unter dem Cursor getrennt (disable_ligatures cursor)</string>
+    <string name="termux_fonts_ligatures_cursor">Am Cursor getrennt (disable_ligatures cursor)</string>
     <string name="termux_fonts_ligatures_always">Aus (disable_ligatures always)</string>
     <string name="termux_fonts_weight_title">Schriftstärke</string>
     <string name="termux_fonts_weight_static_summary">Nur variable Familien haben eine Achse für die Stärke</string>
@@ -2823,8 +2823,8 @@
     <string name="help_topic_keys_purpose">Tasten, die einer Handytastatur fehlen, können im Dock als Schaltflächen sitzen.</string>
     <string name="help_topic_keys_action">Tippe auf eine Taste oder wische auf ihr nach oben für ihre zweite Taste.</string>
     <string name="help_topic_keys_reveal">Manche Dock-Reihen erscheinen nur bei geschlossener Tastatur oder während du tippst.</string>
-    <string name="help_topic_prefix_action">Wische auf Strg nach rechts oben, lass los und drücke die Taste für das gewünschte Kürzel.</string>
-    <string name="help_topic_prefix_reveal">Blende die Tastatur ein, um Strg zu sehen.</string>
+    <string name="help_topic_prefix_action">Wische auf Ctrl nach rechts oben, lass los und drücke die Taste für das gewünschte Kürzel.</string>
+    <string name="help_topic_prefix_reveal">Blende die Tastatur ein, um Ctrl zu sehen.</string>
     <string name="help_topic_space_purpose">Die Befehlspalette findet jede Aktion nach Namen.</string>
     <string name="help_topic_space_action">Wische auf der Leertaste nach oben für die Befehlspalette.</string>
     <string name="help_topic_space_reveal">Blende die Tastatur ein, um die Leertaste zu sehen.</string>
@@ -2833,7 +2833,7 @@
     <string name="help_topic_settings_reveal">Blende die Tastatur ein, um das Zahnrad zu sehen.</string>
     <string name="help_topic_divider_reveal">Teile einen Bereich, um eine Trennlinie zu bekommen.</string>
     <string name="help_topic_shortcuts_purpose">Die Trmx-Taste macht aus der nächsten Taste ein Launcher-Kürzel.</string>
-    <string name="help_topic_shortcuts_action">Wische auf Strg nach rechts oben und halte, um alle Kürzel zu sehen.</string>
+    <string name="help_topic_shortcuts_action">Wische auf Ctrl nach rechts oben und halte, um alle Kürzel zu sehen.</string>
     <string name="help_topic_display_apps_purpose">Das Display-Fenster ist eines deiner Fenster, mit einer Fenstermarke wie die anderen.</string>
     <string name="help_topic_display_apps_action">Tippe auf seine Marke, um es nach vorn zu holen, oder halte sie, um auf der Karte das Fenster zu schließen.</string>
     <string name="help_topic_display_apps_reveal">Öffne eine Linux-App oder Display, um die Marke des Display-Fensters zu sehen.</string>
@@ -2919,7 +2919,7 @@
     <string name="help_topic_mouse_aliases">maus, mausmodus, touch, zeiger, klick, tippen, dock-taste</string>
     <string name="help_topic_size_title">Textgröße</string>
     <string name="help_topic_size_summary">Jeder Bereich kann größeren oder kleineren Terminaltext zeigen.</string>
-    <string name="help_topic_size_action">Zoome mit zwei Fingern in einem Bereich oder drücke Strg mit + oder −, um seine Textgröße zu ändern.</string>
+    <string name="help_topic_size_action">Zoome mit zwei Fingern in einem Bereich oder drücke Ctrl mit + oder −, um seine Textgröße zu ändern.</string>
     <string name="help_topic_size_back">Mit den Schriftaktionen in der Befehlspalette kommst du zur üblichen Größe zurück.</string>
     <string name="help_topic_size_aliases">textgröße, schriftgröße, größer, kleiner, zoomen, zoom</string>
     <string name="help_topic_find_title">Text und Links finden</string>
@@ -2948,11 +2948,11 @@
     <string name="help_topic_keyboard_step2">Führe „Tastatur an/aus“ aus der Befehlspalette aus, damit sie zu bleibt, bis du sie wieder einschaltest.</string>
     <string name="help_topic_keyboard_back">Ziehe den Rand hoch, der unten am Bildschirm hervorschaut, um sie zurückzuholen.</string>
     <string name="help_topic_keyboard_aliases">tastatur, tastatur zeigen, tastatur ausblenden, tastatur an aus, eingabemethode, tippen</string>
-    <string name="help_topic_keys_step1">Eine Taste kann eine Taste senden, Strg oder Alt vormerken, Text tippen oder eine Aktion ausführen.</string>
-    <string name="help_topic_keys_step2">Halte eine Taste, um sie zu wiederholen oder Strg oder Alt zu sperren.</string>
+    <string name="help_topic_keys_step1">Eine Taste kann eine Taste senden, Ctrl oder Alt vormerken, Text tippen oder eine Aktion ausführen.</string>
+    <string name="help_topic_keys_step2">Halte eine Taste, um sie zu wiederholen oder Ctrl oder Alt zu sperren.</string>
     <string name="help_topic_keys_step3">Tippe im Bearbeitungsmodus auf das Dock und dann auf „Dock bearbeiten“, um Tasten hinzuzufügen, zu verschieben oder zu ändern.</string>
     <string name="help_topic_keys_aliases">zusatztasten, aktionsreihe, tasten, tastenreihe, dock-tasten, schaltflächen, esc, tab, strg, ctrl, pfeile</string>
-    <string name="help_topic_shortcuts_step2">Auf einer Hardwaretastatur halte stattdessen Strg+Alt.</string>
+    <string name="help_topic_shortcuts_step2">Auf einer Hardwaretastatur halte stattdessen Ctrl+Alt.</string>
     <string name="help_topic_shortcuts_aliases">kürzel, tastenkürzel, leader, trmx-taste, kombination, tastenkombination, strg, ctrl, alt, präfix, teilen</string>
     <string name="help_topic_space_summary">Wischen auf der Leertaste bewegt den Textcursor und öffnet die Befehlspalette.</string>
     <string name="help_topic_space_step1">Wische seitlich, um den Textcursor zu bewegen.</string>
@@ -2962,7 +2962,7 @@
     <string name="help_topic_settings_aliases">einstellungen, optionen, zahnrad, konfigurieren, verhalten</string>
     <string name="help_topic_panes_title">Bereiche</string>
     <string name="help_topic_panes_summary">Ein Bereich ist eine Shell oder eine Linux-App, und ein Fenster kann mehrere enthalten.</string>
-    <string name="help_topic_panes_action">Wische auf Strg nach rechts oben, lass los und drücke die Eingabetaste, oder führe „Neuer Bereich“ aus der Befehlspalette aus.</string>
+    <string name="help_topic_panes_action">Wische auf Ctrl nach rechts oben, lass los und drücke die Eingabetaste, oder führe „Neuer Bereich“ aus der Befehlspalette aus.</string>
     <string name="help_topic_panes_step1">Ziehe die Trennlinie zwischen zwei Bereichen, um ihre Anteile zu ändern.</string>
     <string name="help_topic_panes_step2">Tippe in einen Bereich, um ihn zu aktivieren und dort zu tippen.</string>
     <string name="help_topic_panes_step3">Tippe auf die Pille in der Titelleiste eines Bereichs für Minimieren, Maximieren, Schweben und Schließen.</string>
@@ -3177,7 +3177,7 @@
     <string name="termux_ai_memory_limits_unrestricted">Unbegrenzt</string>
     <string name="termux_ai_memory_limits_relaxed_summary">Hält genug Speicher frei, damit das Handy beim Laden eines Modells reagiert.</string>
     <string name="termux_ai_memory_limits_unrestricted_summary">Lädt größere Modelle, indem Android Apps im Hintergrund schließen darf. Das Handy kann beim Laden langsamer werden.</string>
-    <string name="settings_destination_backup_restore">Sichern &amp; wiederherstellen</string>
+    <string name="settings_destination_backup_restore">Sicherung</string>
     <string name="settings_destination_backup_restore_summary">Übertrage deine Einrichtung auf ein anderes Handy</string>
     <string name="settings_backup_export_title">Einstellungen exportieren</string>
     <string name="settings_backup_export_summary">Deine Launcher-Einrichtung in einer Datei speichern</string>

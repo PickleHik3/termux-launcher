@@ -14,7 +14,7 @@
     <string name="practice_tap_number">Tippe auf die Workspace-Nummer, um die Übersicht zu öffnen.</string>
     <string name="practice_tap_window">Hier sind alle Seiten und Fenster. Tippe auf eines, um hinzugehen.</string>
     <string name="practice_overview_done">Dort hast du getippt. Die Nummer holt die Übersicht jederzeit zurück.</string>
-    <string name="practice_leader_trmx">Wische auf Strg nach rechts oben und lass los, oder tippe auf Strg und Alt. Auf einer Hardwaretastatur halte Strg+Alt und drücke %1$s.</string>
+    <string name="practice_leader_trmx">Wische auf Ctrl nach rechts oben und lass los, oder tippe auf Ctrl und Alt. Auf einer Hardwaretastatur halte Ctrl+Alt und drücke %1$s.</string>
     <string name="practice_leader_keys">Drücke %1$s, dann %2$s.</string>
     <string name="practice_leader_key">Drücke jetzt %1$s.</string>
     <string name="practice_leader_done">Im selben Fenster hat sich ein zweiter Bereich geöffnet. „Neues Terminal“ im Dock tut dasselbe.</string>

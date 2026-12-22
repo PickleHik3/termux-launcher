@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="trmx_free_assistant_title">Usar un asistente en línea gratis</string>
+    <string name="trmx_free_assistant_title">Asistente gratis</string>
     <string name="trmx_free_assistant_summary">Consigue una clave gratis y el Asistente responde desde la nube</string>
     <string name="trmx_free_assistant_none">Ahora mismo no hay servicios que ofrecer</string>
     <string name="trmx_free_assistant_service">Servicio</string>

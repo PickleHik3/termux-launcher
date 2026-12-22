@@ -27,7 +27,7 @@
     <string name="fl_around_places_3">Workspace: eine Reihe von Fenstern unter Home.</string>
     <string name="fl_around_key_title">Die Trmx-Taste</string>
     <string name="fl_around_key_line">Haupttaste für Kürzel / Leader-Taste</string>
-    <string name="fl_around_key_1">Wische auf Strg nach rechts oben, lass los und drücke dann eine Taste.</string>
+    <string name="fl_around_key_1">Wische auf Ctrl nach rechts oben, lass los und drücke dann eine Taste.</string>
     <string name="fl_around_key_2">Die Pfeiltasten wechseln zwischen Bereichen, Tab öffnet die Übersicht und die Leertaste die Befehlspalette.</string>
     <string name="fl_around_key_3">Halte die Wischgeste stattdessen, um alle Kürzel zu sehen.</string>
     <string name="fl_around_overview_title">Übersicht</string>

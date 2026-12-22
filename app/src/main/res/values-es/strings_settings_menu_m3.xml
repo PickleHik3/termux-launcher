@@ -22,7 +22,7 @@
     <string name="settings_terminal_sub_tui_themes_summary">Herramientas que siguen los colores de la terminal</string>
     <string name="settings_terminal_notifications_title">Notificaciones</string>
     <string name="settings_terminal_notifications_summary">Elige qué eventos de la terminal llegan a las notificaciones del teléfono.</string>
-    <string name="settings_terminal_sub_clipboard_title">Portapapeles y compatibilidad</string>
+    <string name="settings_terminal_sub_clipboard_title">Portapapeles</string>
     <string name="settings_terminal_sub_clipboard_summary">Acceso al portapapeles y teclado del sistema</string>
     <string name="settings_terminal_sub_linux_apps_title">Apps de Linux</string>
     <string name="settings_keyboard_look_title">Look</string>
@@ -51,7 +51,7 @@
     <string name="settings_keyboard_hardware_header">Teclado físico</string>
     <string name="settings_keyboard_layout_keys_header">Distribuciones y teclas</string>
     <string name="settings_keyboard_docs_credits_header">Documentación y créditos</string>
-    <string name="settings_keyboard_sub_layout_title">Distribuciones y teclas</string>
+    <string name="settings_keyboard_sub_layout_title">Teclas y distribución</string>
     <string name="settings_keyboard_sub_layout_summary">Teclas extra y documentación</string>
     <string name="settings_keyboard_sub_typing_title">Escritura y respuesta</string>
     <string name="settings_keyboard_sub_typing_summary">Precisión táctil, sonido y vista previa de teclas</string>
@@ -73,7 +73,7 @@
     <string name="settings_keyboard_tap_correction_reset_confirm_title">¿Olvidar los toques aprendidos?</string>
     <string name="settings_keyboard_tap_correction_reset_confirm_message">Solo borra la precisión táctil aprendida. Las distribuciones y los demás ajustes del teclado se quedan.</string>
     <string name="settings_keyboard_tap_correction_reset_confirm_action">Restablecer</string>
-    <string name="settings_apps_sub_lock_title">Doble toque para bloquear</string>
+    <string name="settings_apps_sub_lock_title">Bloquear con toque</string>
     <string name="settings_apps_sub_lock_summary">Shizuku, o acceso de accesibilidad opcional</string>
     <string name="settings_lock_method_header">Método de bloqueo</string>
     <string name="settings_lock_method_summary">Toca dos veces la fila A–Z. Shizuku conserva la animación normal de apagado. La accesibilidad es opcional y puede parpadear.</string>

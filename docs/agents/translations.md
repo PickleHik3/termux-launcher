@@ -17,7 +17,11 @@ English one, even when the translation is the same word.
 - French has a no-break space before `: ; ? !` and inside `« »`, and the curly apostrophe.
 - Spanish quotes with “ ”, German with „ “. German puts a quoted label in quotes („Darstellung“);
   Spanish names it with its capital letter alone.
-- Labels on chips, tabs and buttons have little room. Prefer a shorter word to a wrapped line.
+- Labels on chips, tabs and buttons have little room. Prefer a shorter word to a wrapped line. A
+  settings page's title fits about 20 characters.
+- German calls the key Ctrl, as the launcher keyboard's own key does, not Strg.
+- A declared setting (`SettingDeclarations`) with a row in Settings gets its name and line in
+  `TrmxSettingWords`; the declaration's English alone shows in English everywhere.
 - An English word that appears in two places with two meanings (Clear: the Look, the weather, the
   button) gets the translation each place needs.
 - Text quoted from another label (a settings path, a button named in help) matches that label exactly.
