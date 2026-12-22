@@ -20,8 +20,7 @@ import java.util.Set;
 public class AppDrawerCuratedCategoryMapTest {
 
     @Test public void shippedMapHasExactSchemaSortedUniqueValidTaxonomyRows() throws Exception {
-        Path path = Path.of("app/src/main/res/raw/app_drawer_category_overrides.csv");
-        if (!Files.exists(path)) path = Path.of("src/main/res/raw/app_drawer_category_overrides.csv");
+        Path path = shippedPath();
         assertTrue("shipped curated resource is missing", Files.exists(path));
         List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
         assertFalse(lines.isEmpty());
@@ -37,7 +36,7 @@ public class AppDrawerCuratedCategoryMapTest {
             assertFalse(line.contains("\""));
             assertFalse(line.contains("*"));
             String[] fields = line.split(",", -1);
-            assertEquals("two commas per row: " + line, 3, fields.length);
+            assertEquals("one comma per row: " + line, 2, fields.length);
             String packageName = fields[0];
             assertEquals(packageName.toLowerCase(Locale.US), packageName);
             assertTrue(AppDrawerCuratedCategoryMap.isValidPackage(packageName));
@@ -47,46 +46,53 @@ public class AppDrawerCuratedCategoryMapTest {
             AppDrawerCategory category = AppDrawerCategory.builtInFromSlug(fields[1]);
             assertNotNull("unknown category: " + fields[1], category);
             assertFalse("synthetic category in curated map", category.synthetic);
-            assertTrue("unknown mode: " + fields[2],
-                AppDrawerCuratedCategoryMap.MODE_FILL.equals(fields[2])
-                    || AppDrawerCuratedCategoryMap.MODE_FORCE.equals(fields[2]));
         }
-        assertTrue("expected a real curated map, found " + rows + " rows", rows >= 40);
-        // The parser must accept its own shipped file wholesale.
-        try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            assertEquals(rows, AppDrawerCuratedCategoryMap.parse(reader).asMap().size());
+        assertTrue("expected a real curated map, found " + rows + " rows", rows >= 1000);
+        // The parser must accept its own shipped file wholesale, and find every row in it.
+        AppDrawerCuratedCategoryMap map = shipped();
+        assertEquals(rows, map.size());
+        for (String packageName : packages) assertNotNull(packageName, map.categoryForPackage(packageName));
+    }
+
+    private static Path shippedPath() {
+        Path path = Path.of("app/src/main/res/raw/app_drawer_category_overrides.csv");
+        return Files.exists(path) ? path : Path.of("src/main/res/raw/app_drawer_category_overrides.csv");
+    }
+
+    /** The map the app ships. */
+    static AppDrawerCuratedCategoryMap shipped() throws Exception {
+        try (var reader = Files.newBufferedReader(shippedPath(), StandardCharsets.UTF_8)) {
+            return AppDrawerCuratedCategoryMap.parse(reader);
         }
     }
 
     @Test public void runtimeParserSkipsMalformedRowsWithoutDroppingValidNeighbors() throws Exception {
         AppDrawerCuratedCategoryMap map = AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "# schema=2\ncom.example.alpha,finance,fill\nnot-a-package,health,fill\n"
-                + "com.example.bad,suggestions,fill\ncom.example.too,many,fields,extra\n"
-                + "com.example.nomode,travel\ncom.example.badmode,travel,sometimes\n"
-                + "com.example.omega,travel,force\n"));
-        assertEquals(AppDrawerCategory.FINANCE, map.fillCategoryForPackage("COM.EXAMPLE.ALPHA"));
-        assertNull(map.forcedCategoryForPackage("com.example.alpha"));
-        assertEquals(AppDrawerCategory.TRAVEL, map.forcedCategoryForPackage("com.example.omega"));
-        assertNull(map.fillCategoryForPackage("com.example.omega"));
-        assertEquals(2, map.asMap().size());
+            "# schema=3\ncom.example.alpha,finance\nnot-a-package,health\n"
+                + "com.example.bad,suggestions\ncom.example.too,many,fields,extra\n"
+                + "com.example.nocategory\ncom.example.old,travel,fill\n"
+                + "com.example.omega,travel\n"));
+        assertEquals(AppDrawerCategory.FINANCE, map.categoryForPackage("COM.EXAMPLE.ALPHA"));
+        assertEquals(AppDrawerCategory.TRAVEL, map.categoryForPackage("com.example.omega"));
+        assertNull(map.categoryForPackage("com.example.alph"));
+        assertNull(map.categoryForPackage("com.example.omegas"));
+        assertEquals(2, map.size());
     }
 
     @Test public void unsupportedOrMissingSchemaRejectsTheWholeFile() throws Exception {
         // Old schema versions are refused rather than misread.
         assertTrue(AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "# schema=1\ncom.example.alpha,finance,fill\n")).asMap().isEmpty());
+            "# schema=2\ncom.example.alpha,finance\n")).size() == 0);
         // No directive at all.
         assertTrue(AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "com.example.alpha,finance,fill\n")).asMap().isEmpty());
+            "com.example.alpha,finance\n")).size() == 0);
         // A data row before the directive means the directive cannot be trusted either.
         assertTrue(AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "com.example.alpha,finance,fill\n# schema=2\ncom.example.beta,travel,fill\n"))
-            .asMap().isEmpty());
+            "com.example.alpha,finance\n# schema=3\ncom.example.beta,travel\n")).size() == 0);
         // Comments and blank lines before the directive stay legal.
         assertEquals(1, AppDrawerCuratedCategoryMap.parse(new StringReader(
-            "# a comment\n\n# schema=2\ncom.example.alpha,finance,fill\n")).asMap().size());
+            "# a comment\n\n# schema=3\ncom.example.alpha,finance\n")).size());
         // An empty-but-versioned file is a valid empty map, not a rejection.
-        assertTrue(AppDrawerCuratedCategoryMap.parse(new StringReader("# schema=2\n"))
-            .asMap().isEmpty());
+        assertTrue(AppDrawerCuratedCategoryMap.parse(new StringReader("# schema=3\n")).size() == 0);
     }
 }

@@ -81,6 +81,19 @@ benchmarked only on the fixed list and its tuned descriptions.
     moves to review, a sort that did not finish with Try again, or the AI category. An offer that
     goes by itself in three seconds is missed.
 
+17. **The built-in rules go first, and only sure answers skip the model.** (22 December.) Google Play
+    declares Productivity for banks, VPNs and the dialer alike, and Social for browsers; the rules
+    took both as certain, so on pong 27 apps were filed wrongly and never reached a model. Now, in
+    order: the known-apps list, a declared category that says something (games, audio, maps…), what
+    the app declares it can do (browser, VPN, keyboard, launcher, mail…), and a telling word in its
+    name. A hint, or Productivity alone, is a guess: shown there, and still the model's to sort.
+
+    Measured on popular Play apps the words were not written from, with Play's genre as the answer:
+    sure answers went from 57% right to 90%. F-Droid apps: from 0% placed surely to 25%, 90% right.
+    On pong 93 of 110 apps are sure, and 17 are left for a model (the list was written knowing pong,
+    so other phones will leave more). Gemma 4 E4B, asked about pong's apps in one block, disagreed on
+    27 of the 51 it answered that the rules are sure of; the rules read right in nearly all.
+
 ## Assumed, confirmed with the design
 
 - Suggestions, Recently added, Linux apps, Desktops and Other stay fixed: they can't be renamed or
@@ -104,8 +117,10 @@ These are code decisions, not product ones:
 ## Code today
 
 - `drawer/AppDrawerCategory`: the fixed enum (slug, label resource, synthetic flag).
-- `drawer/AppDrawerCategoryClassifier`: the order of precedence is user override, Linux identity,
-  curated force, platform category, curated fill, system role, keyword heuristics, then Other.
+- `drawer/AppDrawerCategoryClassifier`: the order of the rules (decision 17), after a user override
+  and Linux identity. `AppDrawerCategoryNames` reads the words, `AppDrawerSystemRoleResolver` what
+  apps declare, and `res/raw/app_drawer_category_overrides.csv` is the known-apps list: one line
+  per package, sorted, each checked against a public app list before it goes in.
 - `data/LauncherCategorySortPrompt`: the benchmarked prompt and the category descriptions.
 - `data/LauncherCategoryRemoteSort`, `LauncherCategorySortService`, `LauncherCategoryPasteImporter`:
   the three ways a sort runs.

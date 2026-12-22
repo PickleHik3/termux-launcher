@@ -1,9 +1,12 @@
 package com.termux.app.launcher.drawer;
 
+import android.content.res.Resources;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.R;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -11,10 +14,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Runtime parser for the versioned curated package mapping. The schema directive is load-bearing:
@@ -22,29 +24,44 @@ import java.util.Map;
  * still degrade independently.
  */
 public final class AppDrawerCuratedCategoryMap {
-    public static final String SCHEMA_LINE = "# schema=2";
-    public static final String MODE_FILL = "fill";
-    public static final String MODE_FORCE = "force";
+    public static final String SCHEMA_LINE = "# schema=3";
 
-    /** One curated row. Force entries outrank the platform category; fill entries back it up. */
-    public static final class Entry {
-        @NonNull public final AppDrawerCategory category;
-        public final boolean force;
+    @Nullable private static AppDrawerCuratedCategoryMap sShipped;
 
-        Entry(@NonNull AppDrawerCategory category, boolean force) {
-            this.category = category;
-            this.force = force;
+    /** Every package, sorted and run together: over a thousand rows, kept for as long as Home runs. */
+    @NonNull private final String packages;
+    /** Where each package starts in {@link #packages}, and one past the last. */
+    @NonNull private final int[] starts;
+    @NonNull private final AppDrawerCategory[] categories;
+
+    private AppDrawerCuratedCategoryMap(@NonNull TreeMap<String, AppDrawerCategory> rows) {
+        StringBuilder joined = new StringBuilder();
+        starts = new int[rows.size() + 1];
+        categories = new AppDrawerCategory[rows.size()];
+        int row = 0;
+        for (Map.Entry<String, AppDrawerCategory> entry : rows.entrySet()) {
+            starts[row] = joined.length();
+            categories[row++] = entry.getValue();
+            joined.append(entry.getKey());
         }
-    }
-
-    @NonNull private final Map<String, Entry> entries;
-
-    private AppDrawerCuratedCategoryMap(@NonNull Map<String, Entry> entries) {
-        this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(entries));
+        starts[row] = joined.length();
+        packages = joined.toString();
     }
 
     @NonNull public static AppDrawerCuratedCategoryMap empty() {
-        return new AppDrawerCuratedCategoryMap(Collections.emptyMap());
+        return new AppDrawerCuratedCategoryMap(new TreeMap<>());
+    }
+
+    /** The map the app ships, read once per process: it cannot change while the process lives. */
+    @NonNull
+    public static synchronized AppDrawerCuratedCategoryMap shipped(@NonNull Resources resources) {
+        if (sShipped != null) return sShipped;
+        try (InputStream input = resources.openRawResource(R.raw.app_drawer_category_overrides)) {
+            sShipped = parse(input);
+        } catch (IOException | Resources.NotFoundException ignored) {
+            sShipped = empty();
+        }
+        return sShipped;
     }
 
     @NonNull
@@ -54,7 +71,7 @@ public final class AppDrawerCuratedCategoryMap {
 
     @NonNull
     public static AppDrawerCuratedCategoryMap parse(@NonNull Reader reader) throws IOException {
-        Map<String, Entry> parsed = new LinkedHashMap<>();
+        TreeMap<String, AppDrawerCategory> parsed = new TreeMap<>();
         BufferedReader lines = reader instanceof BufferedReader
             ? (BufferedReader) reader : new BufferedReader(reader);
         boolean schemaAccepted = false;
@@ -71,21 +88,18 @@ public final class AppDrawerCuratedCategoryMap {
                 continue;
             }
             // Data before the directive means the file predates or ignores versioning; treating
-            // its rows as schema-2 rows would silently misread every mode column.
+            // its rows as schema-3 rows would silently misread every column.
             if (!schemaAccepted) return rejected("data row before schema directive");
             if (value.indexOf('"') >= 0 || value.indexOf('*') >= 0) continue;
             String[] fields = value.split(",", -1);
-            if (fields.length != 3) continue;
+            if (fields.length != 2) continue;
             String packageName = fields[0].trim();
             String slug = fields[1].trim();
-            String mode = fields[2].trim();
             if (!isValidPackage(packageName) || !packageName.equals(packageName.toLowerCase(Locale.US)))
                 continue;
             AppDrawerCategory category = AppDrawerCategory.builtInFromSlug(slug);
             if (category == null || category.synthetic) continue;
-            boolean force = MODE_FORCE.equals(mode);
-            if (!force && !MODE_FILL.equals(mode)) continue;
-            parsed.put(packageName, new Entry(category, force));
+            parsed.put(packageName, category);
         }
         if (!schemaAccepted) return rejected("missing schema directive");
         return new AppDrawerCuratedCategoryMap(parsed);
@@ -101,22 +115,37 @@ public final class AppDrawerCuratedCategoryMap {
         return empty();
     }
 
-    @Nullable public AppDrawerCategory forcedCategoryForPackage(@Nullable String packageName) {
-        Entry entry = entryForPackage(packageName);
-        return entry != null && entry.force ? entry.category : null;
-    }
-
-    @Nullable public AppDrawerCategory fillCategoryForPackage(@Nullable String packageName) {
-        Entry entry = entryForPackage(packageName);
-        return entry != null && !entry.force ? entry.category : null;
-    }
-
-    @Nullable public Entry entryForPackage(@Nullable String packageName) {
+    /** The category this package is known to belong to, or null. */
+    @Nullable
+    public AppDrawerCategory categoryForPackage(@Nullable String packageName) {
         if (packageName == null) return null;
-        return entries.get(packageName.toLowerCase(Locale.US));
+        String wanted = packageName.toLowerCase(Locale.US);
+        int low = 0;
+        int high = categories.length - 1;
+        while (low <= high) {
+            int middle = (low + high) >>> 1;
+            int order = compareRow(middle, wanted);
+            if (order == 0) return categories[middle];
+            if (order < 0) low = middle + 1;
+            else high = middle - 1;
+        }
+        return null;
     }
 
-    @NonNull public Map<String, Entry> asMap() { return entries; }
+    public int size() {
+        return categories.length;
+    }
+
+    /** {@code String.compareTo} of a row's package and {@code wanted}, without cutting the row out. */
+    private int compareRow(int row, @NonNull String wanted) {
+        int length = starts[row + 1] - starts[row];
+        int shared = Math.min(length, wanted.length());
+        for (int i = 0; i < shared; i++) {
+            int order = packages.charAt(starts[row] + i) - wanted.charAt(i);
+            if (order != 0) return order;
+        }
+        return length - wanted.length();
+    }
 
     public static boolean isValidPackage(@Nullable String value) {
         if (value == null || value.isEmpty() || value.startsWith(".") || value.endsWith("."))

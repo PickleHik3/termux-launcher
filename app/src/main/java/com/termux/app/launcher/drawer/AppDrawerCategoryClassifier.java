@@ -26,9 +26,9 @@ import java.util.function.Supplier;
 
 /**
  * Deterministic classification pipeline plus the two local synthetic overlays. Per entry the
- * precedence is: user override, Linux app identity, curated force, platform category, curated
- * fill, default system role, scored offline heuristics, then OTHER. Everything is offline and
- * package-level.
+ * precedence is: user override, Linux app identity, curated row, a declared platform category that
+ * says something, what the app declares it can do, a telling name, Social as declared, a name that
+ * only hints, Productivity as declared, then OTHER. Everything is offline and package-level.
  *
  * <p>Only the categories the phone's {@link AppDrawerCategoryList} holds are ever answered: a stage
  * that names a category the list does not have (a deleted built-in, a default not yet adopted)
@@ -39,12 +39,6 @@ public final class AppDrawerCategoryClassifier {
     public static final long FUTURE_SKEW_MS = 24L * 60L * 60L * 1000L;
     public static final int SUGGESTIONS_CAP = 8;
     public static final int RECENTLY_ADDED_CAP = 12;
-    public static final float HEURISTIC_THRESHOLD = 1.0f;
-    public static final float HEURISTIC_MARGIN = 0.5f;
-    private static final float WEIGHT_STRONG = 1.0f;
-    private static final float WEIGHT_WEAK = 0.5f;
-    /** Heuristic confidence normalizer: a score of two strong keywords reads as certainty. */
-    private static final float HEURISTIC_CONFIDENCE_CEILING = 2.0f;
 
     /** User-chosen category lookup; null means no override source (tests, headless builds). */
     public interface OverrideLookup {
@@ -55,8 +49,6 @@ public final class AppDrawerCategoryClassifier {
         /** Runs before a pass reads the list: a source that can add categories adds them here. */
         default void beforePass() {}
     }
-
-    private static final Map<String, Keyword> KEYWORDS = buildKeywords();
 
     @NonNull private final AppDrawerCuratedCategoryMap curated;
     @Nullable private final OverrideLookup userOverrides;
@@ -227,20 +219,32 @@ public final class AppDrawerCategoryClassifier {
                 X11Apps.isSessionId(X11Apps.desktopId(entry.appRef))
                     ? AppDrawerCategory.DESKTOPS : AppDrawerCategory.LINUX_APPS,
                 Source.LINUX_APP, 1f);
-        AppDrawerCategory forced = named(list, curated.forcedCategoryForPackage(packageName));
-        if (forced != null)
-            return new AppDrawerCategoryAssignment(forced, Source.CURATED_FORCE, 1f);
+        AppDrawerCategory listed = curated.categoryForPackage(packageName);
+        AppDrawerCategory known = named(list, listed);
+        // Where AI apps were before they had a category, and where the sorting prompt still puts them.
+        if (known == null && AppDrawerCategory.AI.equals(listed)) known = named(list, AppDrawerCategory.PRODUCTIVITY);
+        if (known != null) return new AppDrawerCategoryAssignment(known, Source.CURATED, 1f);
+        // Known to belong in a category this phone deleted: what follows is second best, a guess.
+        boolean homeless = listed != null;
         AppDrawerCategory platform = named(list, platformCategory(entry, sdkInt));
-        if (platform != null)
+        boolean broad = platform != null && isBroad(entry.applicationCategory);
+        if (platform != null && !broad)
             return new AppDrawerCategoryAssignment(platform, Source.PLATFORM, 0.9f);
-        AppDrawerCategory fill = named(list, curated.fillCategoryForPackage(packageName));
-        if (fill != null)
-            return new AppDrawerCategoryAssignment(fill, Source.CURATED_FILL, 0.8f);
         AppDrawerCategory role = named(list, roleMap.get(packageName));
         if (role != null && !role.synthetic)
-            return new AppDrawerCategoryAssignment(role, Source.ROLE, 0.7f);
-        AppDrawerCategoryAssignment heuristic = heuristicAssignment(entry, list, report);
-        if (heuristic != null) return heuristic;
+            return new AppDrawerCategoryAssignment(role, Source.ROLE, 0.9f);
+        AppDrawerCategoryNames.Answer name =
+            AppDrawerCategoryNames.read(entry.label, entry.appRef.packageName, list);
+        if (name != null && name.sure)
+            return new AppDrawerCategoryAssignment(named(list, name.category),
+                homeless ? Source.HEURISTIC : Source.NAME, name.confidence);
+        if (platform != null && entry.applicationCategory == ApplicationInfo.CATEGORY_SOCIAL)
+            return new AppDrawerCategoryAssignment(platform,
+                homeless ? Source.PLATFORM_BROAD : Source.PLATFORM, 0.7f);
+        if (name != null)
+            return new AppDrawerCategoryAssignment(named(list, name.category), Source.HEURISTIC, name.confidence);
+        if (platform != null)
+            return new AppDrawerCategoryAssignment(platform, Source.PLATFORM_BROAD, 0.3f);
         return new AppDrawerCategoryAssignment(AppDrawerCategory.OTHER, Source.DEFAULT, 0f);
     }
 
@@ -258,6 +262,15 @@ public final class AppDrawerCategoryClassifier {
     @NonNull
     public AppDrawerCategory taxonomy(@NonNull LauncherAppEntry entry, int sdkInt) {
         return assign(entry, sdkInt, Collections.emptyMap()).category;
+    }
+
+    /**
+     * Whether a declared category says little: Google Play sets Productivity for banks, tools and
+     * shops alike, and Social for anything that communicates, browsers included.
+     */
+    private static boolean isBroad(int applicationCategory) {
+        return applicationCategory == ApplicationInfo.CATEGORY_PRODUCTIVITY
+            || applicationCategory == ApplicationInfo.CATEGORY_SOCIAL;
     }
 
     /** The declared platform category when the SDK exposes one and the app defined it. */
@@ -278,119 +291,6 @@ public final class AppDrawerCategoryClassifier {
         }
     }
 
-    // ------------------------------------------------------------- heuristics
-
-    /**
-     * Whole-word keyword scoring over package segments and label words. Deterministic, offline
-     * and never substring-based; a guess needs both an absolute score and a margin over the
-     * runner-up before it beats OTHER.
-     */
-    @Nullable
-    private static AppDrawerCategoryAssignment heuristicAssignment(
-        @NonNull LauncherAppEntry entry, @NonNull AppDrawerCategoryList list,
-        @NonNull StringBuilder report) {
-        Map<AppDrawerCategory, Float> scores = new LinkedHashMap<>();
-        for (String token : tokens(entry)) {
-            Keyword keyword = KEYWORDS.get(token);
-            if (keyword == null || !list.contains(keyword.category)) continue;
-            Float current = scores.get(keyword.category);
-            scores.put(keyword.category, (current == null ? 0f : current) + keyword.weight);
-        }
-        if (scores.isEmpty()) return null;
-        AppDrawerCategory best = null;
-        float bestScore = 0f;
-        float runnerUpScore = 0f;
-        for (Map.Entry<AppDrawerCategory, Float> score : scores.entrySet()) {
-            if (best == null || score.getValue() > bestScore) {
-                runnerUpScore = best == null ? 0f : bestScore;
-                best = score.getKey();
-                bestScore = score.getValue();
-            } else if (score.getValue() > runnerUpScore) {
-                runnerUpScore = score.getValue();
-            }
-        }
-        if (bestScore >= HEURISTIC_THRESHOLD && bestScore - runnerUpScore >= HEURISTIC_MARGIN) {
-            if (scores.size() > 1) {
-                report.append(entry.appRef.packageName).append(" heuristic runners-up:");
-                for (Map.Entry<AppDrawerCategory, Float> score : scores.entrySet()) {
-                    if (score.getKey().equals(best)) continue;
-                    report.append(' ').append(score.getKey().slug).append('=')
-                        .append(String.format(Locale.US, "%.1f", score.getValue()));
-                }
-                report.append('\n');
-            }
-            return new AppDrawerCategoryAssignment(named(list, best), Source.HEURISTIC,
-                Math.min(1f, bestScore / HEURISTIC_CONFIDENCE_CEILING));
-        }
-        report.append(entry.appRef.packageName).append(" heuristic rejected:");
-        for (Map.Entry<AppDrawerCategory, Float> score : scores.entrySet())
-            report.append(' ').append(score.getKey().slug).append('=')
-                .append(String.format(Locale.US, "%.1f", score.getValue()));
-        report.append('\n');
-        return null;
-    }
-
-    /** Whole words from package segments and the label; camelCase splits, nothing partial. */
-    @NonNull
-    static Set<String> tokens(@NonNull LauncherAppEntry entry) {
-        Set<String> tokens = new LinkedHashSet<>();
-        addTokens(tokens, entry.appRef.packageName);
-        addTokens(tokens, entry.label);
-        return tokens;
-    }
-
-    private static void addTokens(@NonNull Set<String> tokens, @NonNull String value) {
-        for (String chunk : value.split("[^A-Za-z0-9]+")) {
-            if (chunk.isEmpty()) continue;
-            for (String word : chunk.split("(?<=[a-z0-9])(?=[A-Z])")) {
-                if (!word.isEmpty()) tokens.add(word.toLowerCase(Locale.US));
-            }
-        }
-    }
-
-    @NonNull
-    private static Map<String, Keyword> buildKeywords() {
-        Map<String, Keyword> keywords = new HashMap<>();
-        strong(keywords, AppDrawerCategory.FINANCE, "bank", "banking", "wallet");
-        weak(keywords, AppDrawerCategory.FINANCE, "pay", "money", "invest", "finance");
-        strong(keywords, AppDrawerCategory.HEALTH, "fitness", "workout");
-        weak(keywords, AppDrawerCategory.HEALTH, "health", "gym", "run");
-        strong(keywords, AppDrawerCategory.SHOPPING_FOOD, "recipe", "recipes");
-        weak(keywords, AppDrawerCategory.SHOPPING_FOOD, "food", "shop", "store");
-        strong(keywords, AppDrawerCategory.TRAVEL, "navigation");
-        weak(keywords, AppDrawerCategory.TRAVEL, "travel", "hotel", "flight");
-        weak(keywords, AppDrawerCategory.INFORMATION_READING, "news", "reader");
-        weak(keywords, AppDrawerCategory.GAMES, "game", "games");
-        weak(keywords, AppDrawerCategory.PHOTO_VIDEO, "photo", "camera");
-        weak(keywords, AppDrawerCategory.ENTERTAINMENT, "video", "music");
-        weak(keywords, AppDrawerCategory.SOCIAL, "chat", "messenger");
-        weak(keywords, AppDrawerCategory.PRODUCTIVITY, "mail");
-        weak(keywords, AppDrawerCategory.UTILITIES, "browser");
-        strong(keywords, AppDrawerCategory.AI, "gpt", "chatgpt", "chatbot", "llm");
-        weak(keywords, AppDrawerCategory.AI, "ai", "assistant");
-        return Collections.unmodifiableMap(keywords);
-    }
-
-    private static void strong(@NonNull Map<String, Keyword> keywords,
-                               @NonNull AppDrawerCategory category, @NonNull String... words) {
-        for (String word : words) keywords.put(word, new Keyword(category, WEIGHT_STRONG));
-    }
-
-    private static void weak(@NonNull Map<String, Keyword> keywords,
-                             @NonNull AppDrawerCategory category, @NonNull String... words) {
-        for (String word : words) keywords.put(word, new Keyword(category, WEIGHT_WEAK));
-    }
-
     /** Multi-line per-package trace of the last {@code classify} pass, for debug logging only. */
     @NonNull public String debugReport() { return lastReport; }
-
-    private static final class Keyword {
-        final AppDrawerCategory category;
-        final float weight;
-
-        Keyword(@NonNull AppDrawerCategory category, float weight) {
-            this.category = category;
-            this.weight = weight;
-        }
-    }
 }
