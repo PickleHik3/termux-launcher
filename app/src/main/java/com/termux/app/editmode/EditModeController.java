@@ -1413,18 +1413,9 @@ public final class EditModeController {
         // below keeps the other views above the bar and must not cut the card's fill off there.
         overlay.setClipToPadding(false);
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            if (view.getPaddingBottom() != bars.bottom || view.getPaddingLeft() != bars.left
-                || view.getPaddingRight() != bars.right) {
-                view.setPadding(bars.left, 0, bars.right, bars.bottom);
-                // The ground and the sheet reach under the bars: stand the views again
-                // (after this pass, never from inside it).
-                view.post(this::place);
-            }
-            // The root insets, not the dispatched ones: a host above the overlay may have used the top.
-            WindowInsetsCompat root = ViewCompat.getRootWindowInsets(view);
-            WindowInsetsCompat all = root != null ? root : insets;
-            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(all));
+            // The ground and the sheet reach under the bars: stand the views again (after this pass,
+            // never from inside it).
+            if (followBars(view)) view.post(this::place);
             return insets;
         });
 
@@ -4908,6 +4899,22 @@ public final class EditModeController {
     }
 
     /**
+     * Keeps the overlay's views out of the system bars, wherever the screen's turn put them; whether they
+     * moved. Read from the root: the window's own root uses the insets up before the overlay is told of
+     * them, so a turn that moves the bars to another side is seen here, on the layout it brings.
+     */
+    private boolean followBars(@NonNull View overlay) {
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(overlay);
+        if (insets == null) return false;
+        if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(insets));
+        Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+        if (overlay.getPaddingLeft() == bars.left && overlay.getPaddingRight() == bars.right
+            && overlay.getPaddingBottom() == bars.bottom) return false;
+        overlay.setPadding(bars.left, 0, bars.right, bars.bottom);
+        return true;
+    }
+
+    /**
      * Stands the screen as {@link MiniatureGeometry} says: the bar at the top, the miniature and its
      * column, the strip, the handle and the open card in the sheet (above the system keyboard).
      * Moves a view only when its place changed; the miniature's transform is the only thing that
@@ -4917,6 +4924,7 @@ public final class EditModeController {
         FrameLayout overlay = mOverlay;
         if (mTearingDown || overlay == null || !overlay.isAttachedToWindow() || overlay.getWidth() <= 0
             || overlay.getHeight() <= 0) return;
+        followBars(overlay);
         MiniatureGeometry.Room room = room(overlay);
         MiniatureGeometry.Pose pose = mArranging ? boardPose(room) : null;
         if (pose == null) pose = MiniatureGeometry.pose(room, mSheetRaised);
