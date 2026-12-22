@@ -3849,8 +3849,7 @@ public final class TerminalEmulator {
                 // http://www.vt100.net/docs/vt100-ug/chapter3.html: "Move the active position to the same horizontal
                 // position on the preceding line. If the active position is at the top margin, a scroll down is performed".
                 if (mCursorRow <= mTopMargin) {
-                    mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin, mBottomMargin - (mTopMargin + 1), mLeftMargin, mTopMargin + 1);
-                    blockClear(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin);
+                    scrollRegionDown(1);
                 } else {
                     mCursorRow--;
                 }
@@ -4073,9 +4072,7 @@ public final class TerminalEmulator {
                 {
                     int linesAfterCursor = mBottomMargin - mCursorRow;
                     int linesToInsert = Math.min(getArg0(1), linesAfterCursor);
-                    int linesToMove = linesAfterCursor - linesToInsert;
-                    mScreen.blockCopy(0, mCursorRow, mColumns, linesToMove, 0, mCursorRow + linesToInsert);
-                    blockClear(0, mCursorRow, mColumns, linesToInsert);
+                    if (linesToInsert > 0) mScreen.shiftRows(mCursorRow, mBottomMargin, linesToInsert, getStyle());
                 }
                 break;
             case // "${CSI}${N}M" - delete N lines (DL).
@@ -4084,9 +4081,7 @@ public final class TerminalEmulator {
                     mAboutToAutoWrap = false;
                     int linesAfterCursor = mBottomMargin - mCursorRow;
                     int linesToDelete = Math.min(getArg0(1), linesAfterCursor);
-                    int linesToMove = linesAfterCursor - linesToDelete;
-                    mScreen.blockCopy(0, mCursorRow + linesToDelete, mColumns, linesToMove, 0, mCursorRow);
-                    blockClear(0, mCursorRow + linesToMove, mColumns, linesToDelete);
+                    if (linesToDelete > 0) mScreen.shiftRows(mCursorRow, mBottomMargin, -linesToDelete, getStyle());
                 }
                 break;
             case // "${CSI}{N}P" - delete ${N} characters (DCH).
@@ -4118,11 +4113,7 @@ public final class TerminalEmulator {
                     // http://vt100.net/docs/vt510-rm/SD: "N is the number of lines to move the user window up in page
                     // memory. N new lines appear at the top of the display. N old lines disappear at the bottom of the
                     // display. You cannot pan past the top margin of the current page".
-                    final int linesToScrollArg = getArg0(1);
-                    final int linesBetweenTopAndBottomMargins = mBottomMargin - mTopMargin;
-                    final int linesToScroll = Math.min(linesBetweenTopAndBottomMargins, linesToScrollArg);
-                    mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin, linesBetweenTopAndBottomMargins - linesToScroll, mLeftMargin, mTopMargin + linesToScroll);
-                    blockClear(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin, linesToScroll);
+                    scrollRegionDown(Math.min(mBottomMargin - mTopMargin, getArg0(1)));
                 } else {
                     // "${CSI}${func};${startx};${starty};${firstrow};${lastrow}T" - initiate highlight mouse tracking.
                     unimplementedSequence(b);
@@ -5305,6 +5296,17 @@ public final class TerminalEmulator {
         int newRow = Math.max(effectiveTopMargin, Math.min(effectiveTopMargin + y, effectiveBottomMargin - 1));
         int newCol = Math.max(effectiveLeftMargin, Math.min(effectiveLeftMargin + x, effectiveRightMargin - 1));
         setCursorRowCol(newRow, newCol);
+    }
+
+    /** Move what is between the margins down, blanking the rows it leaves; what passes the bottom margin is gone. */
+    private void scrollRegionDown(int lines) {
+        if (mLeftMargin == 0 && mRightMargin == mColumns) {
+            mScreen.shiftRows(mTopMargin, mBottomMargin, lines, getStyle());
+            return;
+        }
+        int width = mRightMargin - mLeftMargin;
+        mScreen.blockCopy(mLeftMargin, mTopMargin, width, mBottomMargin - mTopMargin - lines, mLeftMargin, mTopMargin + lines);
+        blockClear(mLeftMargin, mTopMargin, width, lines);
     }
 
     private void scrollDownOneLine() {

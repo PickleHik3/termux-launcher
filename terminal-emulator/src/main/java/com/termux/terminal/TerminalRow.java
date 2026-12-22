@@ -409,6 +409,12 @@ public final class TerminalRow {
     }
 
     public void clear(long style) {
+        blank(style);
+        dropKittyPlacements();
+    }
+
+    /** Every cell a plain blank and the mark gone, as {@link #clear} does, with the pictures anchored here left alone. */
+    private void blank(long style) {
         mStamp++;
         Arrays.fill(mText, ' ');
         Arrays.fill(mCharWidths, (byte) 1);
@@ -422,7 +428,31 @@ public final class TerminalRow {
         mHyperlinkIds = null;
         mTextSizes = null;
         mShellIntegrationMark = MARK_NONE;
-        dropKittyPlacements();
+    }
+
+    /**
+     * Cells {@code from} up to {@code to} as plain blanks of one style: what {@link #setChar} with
+     * a space leaves in each of them, without going cell by cell where the row allows it. Blanking
+     * the whole row takes its mark too.
+     */
+    void blankCells(int from, int to, long style) {
+        if (from >= to) return;
+        if (from == 0 && to == mColumns) {
+            blank(style);
+            return;
+        }
+        if (mHasNonOneWidthOrSurrogateChars) {
+            for (int column = from; column < to; column++) setChar(column, ' ', style);
+            return;
+        }
+        // One char of width one for each column, so a column is its own index.
+        mStamp++;
+        Arrays.fill(mText, from, to, ' ');
+        Arrays.fill(mStyle, from, to, style);
+        if (mDecorationColors != null)
+            Arrays.fill(mDecorationColors, from, to, TextStyle.DECORATION_COLOR_DEFAULT);
+        if (mHyperlinkIds != null) Arrays.fill(mHyperlinkIds, from, to, 0);
+        if (mTextSizes != null) Arrays.fill(mTextSizes, from, to, 0);
     }
 
     /**

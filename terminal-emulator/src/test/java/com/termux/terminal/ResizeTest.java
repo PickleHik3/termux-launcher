@@ -372,4 +372,14 @@ public class ResizeTest extends TerminalTestCase {
 		resize(12, 4);
 		assertEquals(before.contains("XY"), mTerminal.getScreen().getTranscriptText().contains("XY"));
 	}
+
+	/** History nothing has scrolled into takes no memory, after a change of columns as before it. */
+	public void testAColumnResizeMakesRowsForTheScreenOnly() {
+		withTerminalSized(6, 4).enterString("one\r\ntwo");
+		resize(5, 4);
+		int rows = 0;
+		for (TerminalRow row : mTerminal.getScreen().mLines) if (row != null) rows++;
+		assertEquals(4, rows);
+		enterString("\r\n3\r\n4\r\n5").assertLinesAre("two  ", "3    ", "4    ", "5    ").assertHistoryStartsWith("one  ");
+	}
 }
