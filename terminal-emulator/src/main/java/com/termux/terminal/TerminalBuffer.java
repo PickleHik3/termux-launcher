@@ -60,7 +60,7 @@ public final class TerminalBuffer implements TerminalContent {
      * Create a transcript screen.
      *
      * @param columns    the width of the screen in characters.
-     * @param totalRows  the height of the entire text area, in rows of text.
+     * @param totalRows  the height of the entire text area, in rows of text; at least the screen's.
      * @param screenRows the height of just the screen, not including the transcript that holds lines that have scrolled off
      *                   the top of the screen.
      */
@@ -71,9 +71,9 @@ public final class TerminalBuffer implements TerminalContent {
     public TerminalBuffer(TerminalSessionClient client, int columns, int totalRows, int screenRows) {
         mClient = client;
         mColumns = columns;
-        mTotalRows = totalRows;
+        mTotalRows = Math.max(totalRows, screenRows);
         mScreenRows = screenRows;
-        mLines = new TerminalRow[totalRows];
+        mLines = new TerminalRow[mTotalRows];
         blockSet(0, 0, columns, screenRows, ' ', TextStyle.NORMAL);
         hasBitmaps = false;
         bitmaps = new HashMap<Integer, TerminalBitmap>();
@@ -526,6 +526,9 @@ public final class TerminalBuffer implements TerminalContent {
             cursor[1] -= shiftDownOfTopRow;
             mScreenRows = newRows;
         } else {
+            // A tiny font can fit more rows than a short history setting holds. Each row of the
+            // screen needs one of its own, or two of them would show and change the same text.
+            newTotalRows = Math.max(newTotalRows, newRows);
             // Copy away old state and update new:
             TerminalRow[] oldLines = mLines;
             // Only the screen's rows, as in a new buffer: scrolling makes each history row when it
