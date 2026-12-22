@@ -33,7 +33,7 @@
     <string name="everyday_terminal_line">Tap New terminal on the Dock.</string>
     <string name="everyday_settings">Settings</string>
     <string name="everyday_settings_line">Hold an empty part of Home, then tap Settings.</string>
-    <string name="everyday_settings_line_terminal">Tap Search on the Dock and type settings.</string>
+    <string name="everyday_settings_line_terminal">Tap Search on the Dock, type settings, then tap Trmx settings.</string>
     <string name="practice_leader_done_key">A second pane opened in the same window.</string>
     <string name="everyday_terminal_line_key">In a terminal, press the Trmx key, then %1$s.</string>
     <string name="practice_next">Next move</string>

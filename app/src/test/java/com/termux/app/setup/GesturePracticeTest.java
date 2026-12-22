@@ -71,6 +71,10 @@ public class GesturePracticeTest {
         trmx.tapKey("alt");
         assertTrue("Ctrl and Alt are", trmx.armed());
         trmx.restart();
+        trmx.swipeCtrl();
+        trmx.tapKey("alt");
+        assertTrue("a tap takes nothing back from the swipe", trmx.armed());
+        trmx.restart();
         assertFalse(trmx.pressPaneKey());
         assertTrue(trmx.swipeCtrl());
         assertTrue(trmx.pressPaneKey());

@@ -33,7 +33,7 @@
     <string name="everyday_terminal_line">Toque em Novo terminal no Dock.</string>
     <string name="everyday_settings">Configurações</string>
     <string name="everyday_settings_line">Segure uma parte vazia do Início e toque em Configurações.</string>
-    <string name="everyday_settings_line_terminal">Toque em Buscar no Dock e digite configurações.</string>
+    <string name="everyday_settings_line_terminal">Toque em Buscar no Dock, digite configurações e toque em Configurações do Trmx.</string>
     <string name="practice_leader_done_key">Um segundo painel abriu na mesma janela.</string>
     <string name="everyday_terminal_line_key">Em um terminal, aperte a tecla Trmx e depois %1$s.</string>
     <string name="practice_next">Próximo movimento</string>

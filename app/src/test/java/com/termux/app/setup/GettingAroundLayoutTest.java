@@ -62,4 +62,10 @@ public class GettingAroundLayoutTest {
         }
         assertNull(GettingAroundSection.paneKey(Collections.emptyMap()));
     }
+
+    @Test
+    public void newPanesKeyMayHaveShiftBesideIt() {
+        assertEquals("shift+n", GettingAroundSection.paneKey(Collections.singletonMap(
+            Leader.CANONICAL_PREFIX + "shift+n", new TerminalKeyBindingResolver.Hint("pane.new", null))));
+    }
 }

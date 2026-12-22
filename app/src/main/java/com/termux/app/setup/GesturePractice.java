@@ -172,7 +172,8 @@ final class GesturePractice {
         List<String> keys = tapKeys();
         if (mPassed || exercise() != Exercise.LEADER || !keys.contains(key)) return false;
         mTapped.add(key);
-        mArmed = mTapped.containsAll(keys);
+        // The Trmx key swiped before stays given.
+        mArmed |= mTapped.containsAll(keys);
         return true;
     }
 
