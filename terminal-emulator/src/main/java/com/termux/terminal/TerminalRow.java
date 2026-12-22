@@ -503,6 +503,15 @@ public final class TerminalRow {
         setChar(column, codePoint, style, decorationColor, hyperlinkId, 1, true);
     }
 
+    /**
+     * Write a code point that is {@code displayWidth} cells wide here, whatever its own width is:
+     * the first letter of a flag is one cell wide alone and two once the flag is complete.
+     */
+    void setCharOfWidth(int column, int codePoint, long style, int decorationColor, int hyperlinkId,
+                        int displayWidth) {
+        setChar(column, codePoint, style, decorationColor, hyperlinkId, displayWidth, true);
+    }
+
     /** Attach a code point to the existing grapheme without consuming another terminal cell. */
     public void appendCodePointToCell(int column, int codePoint) {
         setChar(column, codePoint, 0, TextStyle.DECORATION_COLOR_DEFAULT, 0, 0, false);
