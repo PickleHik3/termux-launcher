@@ -646,6 +646,12 @@ public final class TerminalEmulator {
     private boolean mAboutToAutoWrap;
 
     /**
+     * The cell a change of width left the cursor on while the wrap was held back and the row got
+     * room after it, or -1. See {@link #stepPastFilledRow}.
+     */
+    private int mFilledRowCursorCol = -1, mFilledRowCursorRow = -1;
+
+    /**
      * If the cursor blinking is enabled. It requires cursor itself to be enabled, which is controlled
      * byt whether {@link #DECSET_BIT_CURSOR_ENABLED} bit is set or not.
      */
@@ -1313,6 +1319,9 @@ public final class TerminalEmulator {
 
     private void resizeScreen() {
         final int[] cursor = { mCursorCol, mCursorRow };
+        final boolean onFilledRow = mAboutToAutoWrap && mScreen == mMainBuffer
+            && (mCursorCol == mScreen.mColumns - 1
+                || (mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow));
         if (mScreen == mAltBuffer) {
             // In place, as kitty does: the ring below would wrap the alternate screen's rows at
             // its new, smaller total and show them rotated until the program repaints.
@@ -1323,6 +1332,9 @@ public final class TerminalEmulator {
         }
         mCursorCol = cursor[0];
         mCursorRow = cursor[1];
+        final boolean hasRoom = onFilledRow && mCursorCol < mColumns - 1;
+        mFilledRowCursorCol = hasRoom ? mCursorCol : -1;
+        mFilledRowCursorRow = hasRoom ? mCursorRow : -1;
         resetGraphemeTracking();
     }
 
@@ -5037,6 +5049,7 @@ public final class TerminalEmulator {
         if (blockColumns > mRightMargin - mLeftMargin || blockRows > mBottomMargin - mTopMargin)
             return;
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
+        stepPastFilledRow();
         if (mCursorCol + blockColumns > mRightMargin) {
             // Like a wide character, a block that does not fit goes to the next line whole.
             if (!autoWrap) return;
@@ -5655,6 +5668,7 @@ public final class TerminalEmulator {
         }
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
         final int displayWidth = WcWidth.width(codePoint);
+        if (displayWidth > 0) stepPastFilledRow();
         final boolean cursorInLastColumn = mCursorCol == mRightMargin - 1;
         if (autoWrap) {
             if (cursorInLastColumn && ((mAboutToAutoWrap && displayWidth == 1) || displayWidth == 2)) {
@@ -5694,6 +5708,21 @@ public final class TerminalEmulator {
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /**
+     * While the wrap is held back the cursor stands on the character that filled the row. When a
+     * resize gave that row room, output goes on after the character instead of over it, unless the
+     * cursor was moved since.
+     */
+    private void stepPastFilledRow() {
+        if (mFilledRowCursorCol < 0) return;
+        if (mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow
+            && mCursorCol < mRightMargin - 1) {
+            mCursorCol++;
+            mAboutToAutoWrap = false;
+        }
+        mFilledRowCursorCol = mFilledRowCursorRow = -1;
     }
 
     private void setCursorRow(int row) {

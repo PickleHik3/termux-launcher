@@ -227,6 +227,34 @@ public class ResizeTest extends TerminalTestCase {
 		resize(5, 4).assertLinesAre("a" + flag + "b ", flag + "   ", "     ", "     ");
 	}
 
+	/** Text that fills the row holds the wrap back; on a changed width it goes on after that text, not over it. */
+	public void testOutputAfterAFullRowIsWidenedGoesOnAfterIt() {
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(8, 4).enterString("x").assertLinesAre("abcdefx ", "        ", "        ", "        ");
+		withTerminalSized(6, 4).enterString("abcd\u6f22");
+		resize(8, 4).enterString("x").assertLinesAre("abcd\u6f22x ", "        ", "        ", "        ");
+		// Narrower, it goes on in the middle of a row, or still waits at the end of one.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(4, 4).enterString("x").assertLinesAre("abcd", "efx ", "    ", "    ");
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(3, 4).enterString("x").assertLinesAre("abc", "def", "x  ", "   ");
+		// A change of height in between forgets nothing.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(8, 4).resize(8, 3).enterString("x").assertLinesAre("abcdefx ", "        ", "        ");
+		// A cursor moved since is where the output goes: a tab lands on its stop.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(12, 4).enterString("\tx").assertLinesAre("abcdef  x   ", "            ", "            ", "            ");
+		// Back index moves the cursor off the filled cell without ending the wait, before or after. (What is right of
+		// the cursor goes on a resize, for the shell to draw again.)
+		withTerminalSized(6, 4).enterString("abcdef\0336");
+		resize(8, 4).enterString("x").assertLinesAre("abcdx   ", "        ", "        ", "        ");
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(8, 4).enterString("\0336x").assertLinesAre("abcdxf  ", "        ", "        ", "        ");
+		// The width did not change: nothing moves.
+		withTerminalSized(6, 4).enterString("abcdef");
+		resize(6, 3).enterString("x").assertLinesAre("abcdef", "x     ", "      ");
+	}
+
 	/** A wide character that fills the row leaves the cursor on its second half. */
 	public void testResizeKeepsTheCursorOnTheSecondHalfOfAWideCharacter() {
 		withTerminalSized(6, 4).enterString("one\r\nabcd\u6f22").assertCursorAt(1, 5);
