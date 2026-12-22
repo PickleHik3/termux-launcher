@@ -313,7 +313,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             return true;
         }
         if (mIndex > 0)
-            showSection(mChanging ? mSections.size() - 1 : mIndex - 1, true);
+            onBack();
         else if (mGuideOnly)
             close(true);
         return true;
@@ -699,7 +699,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     @Override
     public void onBack() {
         if (isActive() && mIndex > 0)
-            showSection(mIndex - 1, true);
+            showSection(mChanging ? mSections.size() - 1 : mIndex - 1, true);
     }
 
     /** Skip passes one step; what was picked before it still counts. */

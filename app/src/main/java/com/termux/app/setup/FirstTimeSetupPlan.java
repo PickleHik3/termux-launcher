@@ -72,7 +72,7 @@ final class FirstTimeSetupPlan {
         boolean ownFishConfig;
 
         boolean itemDone(@NonNull String item) {
-            return installedItems.contains(item);
+            return ITEM_FISH.equals(item) ? trmxShell : installedItems.contains(item);
         }
     }
 

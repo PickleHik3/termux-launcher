@@ -341,7 +341,7 @@ public class FirstTimeSetupPlanTest {
         FirstTimeSetupPlan.Facts facts = fresh();
         com.termux.app.install.InstallJob failed = FirstLaunchJobs.tools(
             java.util.Arrays.asList(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.ITEM_ANDROID), facts);
-        facts.installedItems.add(FirstTimeSetupPlan.ITEM_FISH);
+        facts.trmxShell = true;
         assertTrue(FirstLaunchJobs.tools(
             java.util.Collections.singletonList(FirstTimeSetupPlan.ITEM_ANDROID), facts).settles(failed));
         assertFalse("Android tools are still missing", FirstLaunchJobs.tools(

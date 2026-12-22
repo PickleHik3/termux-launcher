@@ -3762,7 +3762,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.setup.progress.SetupProgress.get(this).check();
         // The terminal panes say when the setup failed, or stop saying it.
         if (mTilingDesktop != null) mArrangementAutosaveHandler.post(mTilingDesktop::onShellsReady);
-        if (!mSetupWizardAwaitsBootstrap) return;
+        if (!mSetupWizardAwaitsBootstrap) {
+            // A retry from the wizard ended: the step up says so.
+            if (mSetupWizard != null) mSetupWizard.onActivityResumed();
+            return;
+        }
         mSetupWizardAwaitsBootstrap = false;
         View content = findViewById(android.R.id.content);
         if (content != null) content.removeCallbacks(mSetupWizardBootstrapBackstop);
