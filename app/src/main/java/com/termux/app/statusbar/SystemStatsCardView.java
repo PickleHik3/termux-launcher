@@ -476,7 +476,7 @@ public final class SystemStatsCardView extends LinearLayout {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(HORIZONTAL);
         TextView app = mono(8, mOnSurfaceVariant);
-        app.setText("APP");
+        app.setText(R.string.stats_card_app);
         row.addView(app, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         row.addView(sortColumn("MEM", SortMetric.MEMORY),
             new LayoutParams(dp(64), dp(18)));

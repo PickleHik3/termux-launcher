@@ -23,6 +23,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.core.app.NotificationCompat;
 
 import com.termux.R;
@@ -509,8 +510,10 @@ public final class TaiRuntimeService extends Service {
             if (isForegroundOperation(operation)) {
                 // Before the work, so a first load is watched too: nothing else starts the watch until it ends.
                 startRuntimeWatch();
-                ensureForeground("On-device AI runtime", speech ? "Speaking" : image ? "Generating an image"
-                    : depth ? "Making a depth image" : bench ? "Benchmarking" : "Preparing " + operation);
+                ensureForeground(speech ? R.string.tai_runtime_notice_speaking
+                    : image ? R.string.tai_runtime_notice_image
+                    : depth ? R.string.tai_runtime_notice_depth
+                    : bench ? R.string.tai_runtime_notice_bench : R.string.tai_runtime_notice_preparing);
             }
             if (TaiRuntimeIpc.OP_OPENAI_CHAT_STREAM.equals(operation)
                 || TaiRuntimeIpc.OP_OPENAI_COMPLETION_STREAM.equals(operation)
@@ -712,13 +715,13 @@ public final class TaiRuntimeService extends Service {
             boolean chat = chatActive(state);
             if (ttsInFlight.get() > 0) {
                 // Speaking: stay in the foreground whatever else finished just now.
-                ensureForeground("On-device AI runtime", chat ? state.status : "Speaking");
+                ensureForeground(chat ? noticeOf(state) : R.string.tai_runtime_notice_speaking);
             } else if (imageInFlight.get() > 0) {
-                ensureForeground("On-device AI runtime", chat ? state.status : "Generating an image");
+                ensureForeground(chat ? noticeOf(state) : R.string.tai_runtime_notice_image);
             } else if (depthInFlight.get() > 0) {
-                ensureForeground("On-device AI runtime", chat ? state.status : "Making a depth image");
+                ensureForeground(chat ? noticeOf(state) : R.string.tai_runtime_notice_depth);
             } else if (chat) {
-                ensureForeground("On-device AI runtime", state.status);
+                ensureForeground(noticeOf(state));
             } else if (foreground) {
                 stopForeground(true);
                 foreground = false;
@@ -1169,10 +1172,19 @@ public final class TaiRuntimeService extends Service {
         }, delay);
     }
 
-    private void ensureForeground(@NonNull String title, @NonNull String text) {
+    /** What a held chat model is doing, for the notification; its {@code status} is for the CLI. */
+    @StringRes
+    private static int noticeOf(@NonNull TaiRuntimeState state) {
+        if (state.activeGeneration) return R.string.tai_runtime_notice_generating;
+        if ("loading".equals(state.state)) return R.string.tai_runtime_notice_loading;
+        return R.string.tai_runtime_notice_ready;
+    }
+
+    private void ensureForeground(@StringRes int text) {
         ensureChannel();
         try {
-            startForeground(NOTIFICATION_ID, buildNotification(title, text));
+            startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.tai_runtime_notice_title),
+                getString(text)));
             foreground = true;
         } catch (RuntimeException e) {
             foreground = false;
@@ -1203,9 +1215,10 @@ public final class TaiRuntimeService extends Service {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "On-device AI runtime", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("On-device AI model runtime process");
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.tai_runtime_notice_title), NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription(getString(R.string.tai_runtime_channel_description));
         manager.createNotificationChannel(channel);
     }
 

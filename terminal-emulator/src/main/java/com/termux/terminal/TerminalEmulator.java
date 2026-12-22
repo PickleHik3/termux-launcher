@@ -5010,7 +5010,7 @@ public final class TerminalEmulator {
         if (request == null) return;
         if (request.width > 0) {
             // Text wider than the cells the program asked for is cut, not shrunk.
-            String text = KittyTextSizing.cutToCells(request.text, request.width);
+            String text = KittyTextSizing.cutToCells(request.text, request.textCells());
             if (text.isEmpty()) return;
             writeTextSizeBlock(text, packTextSizeRecord(request, request.width));
         } else {

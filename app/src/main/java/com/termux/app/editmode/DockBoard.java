@@ -62,6 +62,11 @@ public interface DockBoard {
     default void chooseWorkspaceLayout(int layout) {
     }
 
+    /** Whether the Dock stands on its side (landscape), where nothing on it can be arranged. */
+    default boolean railed() {
+        return false;
+    }
+
     /**
      * Whether Display's layout follows Terminal's, for the head's link; {@link #LINK_NONE} on Home
      * and on Terminal's layout.

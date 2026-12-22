@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="depth_effects">Efectos de profundidad</string>
+    <string name="depth_effects_download_text">Necesita una descarga única de %1$s.</string>
+    <string name="depth_effects_needs_photo">Elige una foto como fondo de pantalla para usar esto.</string>
+    <string name="depth_effects_step">%1$d de %2$d</string>
+    <string name="depth_effects_choose_front">Elige qué está delante</string>
+    <string name="depth_effects_undo">Deshacer</string>
+    <string name="depth_effects_start_over">Empezar de nuevo</string>
+    <string name="depth_effects_done">Listo</string>
+    <string name="depth_effects_about">Pon un widget detrás del sujeto de tu foto.</string>
+    <string name="depth_effects_make">Crear</string>
+    <string name="depth_effects_taps_unavailable">Tocar no puede cambiar lo que está delante en esta foto.</string>
+    <string name="depth_effects_can_leave">Puedes salir. Un aviso te dirá cuándo está listo.</string>
+    <string name="depth_effects_behind">Detrás del sujeto</string>
+    <string name="depth_effects_behind_none">Nada</string>
+    <string name="depth_effects_behind_widget">Widget</string>
+    <string name="depth_effects_behind_settings">Ajustes del widget</string>
+    <string name="depth_effects_behind_replace">Reemplazar</string>
+    <string name="depth_effects_behind_remove">Quitar</string>
+</resources>

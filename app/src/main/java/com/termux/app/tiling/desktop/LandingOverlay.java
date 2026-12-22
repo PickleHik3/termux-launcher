@@ -80,19 +80,23 @@ final class LandingOverlay {
     void show(int level, @NonNull float[] frame, @Nullable float[] outline, @NonNull long[] givingIds,
               @NonNull float[] givingRects, boolean reduced) {
         boolean glide = mShown && !reduced;
+        boolean fade = reduced;
         // A pill still flying home from the carry before gives way to this one.
         mFlying = false;
         // Where everything stands now, moved onto the new page's strip if the page changed.
         float shiftX = 0f;
         float shiftY = 0f;
-        if (glide && level != mLevel && mHost.stripOrigin(mLevel, mOrigin)) {
+        if (glide && level != mLevel) {
+            boolean seen = mHost.stripOrigin(mLevel, mOrigin);
             float oldX = mOrigin[0];
             float oldY = mOrigin[1];
-            if (mHost.stripOrigin(level, mOrigin)) {
+            if (seen && mHost.stripOrigin(level, mOrigin)) {
                 shiftX = oldX - mOrigin[0];
                 shiftY = oldY - mOrigin[1];
             } else {
+                // The page it stood on has gone from view, and the frame with it: it comes in where it lands.
                 glide = false;
+                fade = true;
             }
         }
         if (glide) {
@@ -139,8 +143,8 @@ final class LandingOverlay {
         mGiveTo = java.util.Arrays.copyOf(to, n * 4);
         mLevel = level;
         mShown = true;
-        mFading = reduced;
-        start(reduced ? StackMotion.FADE_MS : StackMotion.MOVE_MS, glide || reduced);
+        mFading = fade;
+        start(fade ? StackMotion.FADE_MS : StackMotion.MOVE_MS, glide || fade);
     }
 
     /** The carry ended: nothing more is drawn for it. */

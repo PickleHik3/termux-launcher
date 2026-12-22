@@ -21,6 +21,8 @@ LANGUAGES = {
     "pt": {"one", "many", "other"},
     "fr": {"one", "many", "other"},
     "ru": {"one", "few", "many", "other"},
+    "es": {"one", "many", "other"},
+    "de": {"one", "other"},
 }
 KINDS = ("string", "plurals", "string-array")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-.\d]*[a-zA-Z]|%%")

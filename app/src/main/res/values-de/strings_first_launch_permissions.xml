@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_permissions_line">Launcher und Terminal funktionieren auch ohne all das. Du kannst es später in den Einstellungen erlauben.</string>
+    <string name="first_launch_perm_files">Die Dateien auf deinem Handy</string>
+    <string name="first_launch_perm_files_line">Fotos, Downloads und Dokumente im Terminal öffnen</string>
+    <string name="first_launch_perm_notifications">Benachrichtigungen</string>
+    <string name="first_launch_perm_notifications_line">Zeigt Downloads, Installationen und laufende Terminals</string>
+    <string name="first_launch_perm_notification_access">Benachrichtigungspunkte</string>
+    <string name="first_launch_perm_notification_access_line">Punkte auf App-Symbolen, Schnellantwort und Mediensteuerung. Liest deine Benachrichtigungen</string>
+    <string name="first_launch_perm_location">Lokales Wetter</string>
+    <string name="first_launch_perm_location_line">Verwendet deinen ungefähren Standort. Du kannst stattdessen in den Einstellungen einen Ort wählen</string>
+    <string name="first_launch_perm_privileged">Systemwerte und Bildschirmsperre</string>
+    <string name="first_launch_perm_privileged_line">Funktioniert über Shizuku oder Root</string>
+    <string name="first_launch_perm_shizuku">Shizuku</string>
+    <string name="first_launch_perm_root">Root</string>
+    <string name="first_launch_perm_shizuku_unavailable">Shizuku läuft nicht</string>
+    <string name="first_launch_perm_home_app">Standard-Start-App</string>
+    <string name="first_launch_perm_home_app_line">Deine Home-Taste öffnet diesen Launcher</string>
+    <string name="first_launch_perm_microphone">Sprachdiktat</string>
+    <string name="first_launch_perm_microphone_line">Nutzt das Mikrofon, während du diktierst</string>
+</resources>

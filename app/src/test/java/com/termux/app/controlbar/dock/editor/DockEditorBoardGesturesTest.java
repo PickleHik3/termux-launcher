@@ -169,7 +169,8 @@ public class DockEditorBoardGesturesTest {
         // Up to the first line: one line tall, whatever the width.
         assertEquals(new Size(0, 3 * C, 1), DockEditorGestures.corner(g, tall, false, true, 138, 130));
         // Past the row into the one under it: three lines (two of its own, one more).
-        assertEquals(new Size(0, C, 3), DockEditorGestures.corner(g, tall, false, true, 60, 240));
+        assertEquals("flush with a cell shown", new Size(0, DockEditorGestures.CELL_UNITS, 3),
+            DockEditorGestures.corner(g, tall, false, true, 60, 240));
         // A kind that is one line tall keeps its height, only the width follows.
         assertEquals(new Size(0, 3 * C, 2), DockEditorGestures.corner(g, tall, false, false, 138, 260));
         // Never less than the item's least width or a line tall.

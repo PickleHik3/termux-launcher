@@ -684,9 +684,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
     /** The Button names setting, and each tool's name under its glyph, made when placing. */
     private boolean mNames;
-    @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolNames = new java.util.EnumMap<>(ControlBarTool.class);
-    /** A tool's whole cell in its row, before it is narrowed to the tool: the room its name has. */
-    @NonNull private final RectF mToolRoom = new RectF();
+    @NonNull private final java.util.Map<ControlBarTool, NameLine> mToolNames = new java.util.EnumMap<>(ControlBarTool.class);
     /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
     @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
     @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
@@ -1786,11 +1784,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mMainHandler.postDelayed(mTellPictures, PICTURES_SETTLE_MS);
     }
 
-    /** Whether {@code block} draws a plate of its own now: a deck of apps does while it holds any. */
-    boolean platesItself(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        if (block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) return !mPinned.isEmpty();
-        return block == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS && !mFrequent.empty();
-    }
+    /** While {@link #blockPicture} records: the apps' own plate is left out, as the list's tile is the ground. */
+    private boolean mPicturing;
 
     /**
      * {@code block} drawn by this Dock as it would stand {@code width} units wide in a row of its own:
@@ -1819,6 +1814,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A deck that stands keeps its icons at the size it stands at; DeckDrawer scales them for the picture.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
+        mPicturing = true;
+        if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
+            // With nothing playing the list still shows what the widget looks like.
+            mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",
+                getContext().getString(R.string.dock_sample_song), getContext().getString(R.string.dock_sample_artist),
+                null, null, 80_000L, 200_000L, true, 0L, 0, null, false, 0f, true));
+        }
         try {
             mButtonRows = DockButtonRows.staged(com.termux.app.controlbar.dock.DockLayout.of(
                 Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
@@ -1841,8 +1843,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mPlacedListener = placed;
             mArtFeed.holdDensity(false);
             mFrequent.holdArt(false);
+            mPicturing = false;
+            mReadingDrawer.setSampleMedia(null);
             placeCells();
         }
+    }
+
+    /** {@link #blockPicture} {@code widthPx} px wide, or as near as the block's least and the line allow. */
+    @Nullable
+    android.graphics.Picture blockPictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+        if (mStageRowRects.isEmpty()) return null;
+        // An item's drawn width is its units of the line, less the air to the next one.
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        float line = mStageRowRects.get(0).width() + gap;
+        return line <= gap ? null : blockPicture(block,
+            Math.round((widthPx + gap) * com.termux.app.controlbar.dock.DockLayout.UNITS / line));
     }
 
     private void carryItem(@NonNull MotionEvent event) {
@@ -2363,7 +2378,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             com.termux.app.controlbar.dock.DockButton button = item.button();
             if (button == null || DockButtonLook.toolOf(button.tap()) != mToolOrder.get(i)) continue;
             float part = DockButtonDrawer.pillPart(cell, mButtonPills, dp(DockButtonLook.PLATE_DP), out);
-            return part >= 0f ? part : mTools.litShape(cell, out);
+            return part >= 0f ? part : mTools.litShape(i, out);
         }
         return -1f;
     }
@@ -3099,7 +3114,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             // As thick as a tool across its row (or a rail's column); its cells along it.
             RectF cell = mButtonCells.remove(k);
-            mToolRoom.set(cell);
             if (down) {
                 float half = Math.min(dp(TOOL_DP), cell.width()) / 2f;
                 float centre = cell.centerX();
@@ -3119,8 +3133,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mToolLabels.put(each, mButtonDrawer.toolLabel(button, label,
                     Math.max(1, Math.round(cell.width() - dp(INNER_GAP_DP)))));
             } else if (mNames && !down) {
-                mToolNames.put(each, mButtonDrawer.nameLine(getContext().getString(toolLabel(each)),
-                    Math.max(1, Math.round(mToolRoom.width()))));
+                mToolNames.put(each, mButtonDrawer.nameLine(getContext().getString(toolLabel(each))));
             }
             mButtonItems.remove(k);
         }
@@ -5890,7 +5903,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
         if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
         if (mDeckShown && !deckEmpty) {
-            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline());
+            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline() && !mPicturing);
             int armed = mDrop.armed();
             if (armed >= 0) {
                 // A pin armed to take the carried app as a folder grows, as Home's icon does.
@@ -5903,7 +5916,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mFrequent.onDeck()) {
             // With nothing opened yet the item draws nothing, as the apps do with nothing pinned.
             if (mFrequent.empty() && mStaged) drawEmptyFrequentNote(canvas);
-            mFrequent.draw(canvas, mPinnedLook.outline(), mPressFrequent ? mPressIndex : -1, mPressScale);
+            mFrequent.draw(canvas, mPinnedLook.outline() && !mPicturing, mPressFrequent ? mPressIndex : -1, mPressScale);
         }
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);

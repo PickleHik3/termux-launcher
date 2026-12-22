@@ -4,15 +4,25 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Application;
+import android.os.Build;
+
+import androidx.test.core.app.ApplicationProvider;
+
 import com.termux.app.terminal.rename.TerminalRenameTarget;
 
 import org.json.JSONObject;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.List;
 
 /** Window names: the policy caps, the tab label, and the Terminal round trip. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class TerminalWindowNameTest {
 
     @Test
@@ -45,7 +55,7 @@ public class TerminalWindowNameTest {
 
     @Test
     public void namedTabKeepsTheProcessGlyphAndShowsTheName() {
-        TerminalWindowBar.WindowItem named = TerminalWindowBar.itemForNamed("build", "gradle");
+        TerminalWindowBar.WindowItem named = TerminalWindowBar.itemForNamed(ApplicationProvider.getApplicationContext(), "build", "gradle");
         assertTrue(named.label.endsWith(" build"));
         assertTrue(named.spokenLabel.contains("build"));
         assertTrue(named.spokenLabel.contains("gradle"));

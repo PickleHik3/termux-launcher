@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_hint_modifier">Gilt für die nächste Taste, die du antippst.</string>
+    <string name="dock_hint_key">Sendet diese Taste an das vordere Fenster.</string>
+    <string name="dock_hint_keys">Sendet diese Tasten nacheinander an das vordere Fenster.</string>
+    <string name="dock_hint_text">Tippt diesen Text.</string>
+    <string name="dock_hint_app">Öffnet diese App.</string>
+    <string name="dock_hint_no_target">Funktioniert, wenn ein Terminal oder eine Linux-App vorn ist.</string>
+    <string name="dock_hint_up">Nach oben wischen für %1$s.</string>
+    <string name="dock_hint_lock">Hierher ziehen, um es anzulassen</string>
+    <string name="dock_hint_repeat">Hierher ziehen, um zu wiederholen</string>
+    <string name="dock_hint_edit">Dock bearbeiten</string>
+    <string name="dock_hint_locked">%1$s bleibt an</string>
+    <string name="dock_hint_tool_keyboard">Blendet die Tastatur ein oder aus.</string>
+    <string name="dock_hint_tool_split">Öffnet ein neues Fenster neben diesem.</string>
+    <string name="dock_hint_tool_new_terminal">Öffnet ein neues Terminal.</string>
+    <string name="dock_hint_tool_window_menu">Zeigt, was du mit dem vorderen Fenster tun kannst.</string>
+    <string name="dock_hint_tool_trackpad">Macht den Bildschirm zum Touchpad mit Mauszeiger.</string>
+    <string name="dock_hint_tool_navigation">Ziehe, um dich durch deine Fenster zu bewegen. Schnippe die Taste, um zum nächsten zu gehen.</string>
+    <string name="dock_hint_tool_search">Findet Apps, Fenster und Aktionen. Wische nach oben, um eine App nach dem ersten Buchstaben zu wählen.</string>
+    <string name="dock_hint_tool_drawer">Zeigt alle deine Apps.</string>
+    <string name="dock_key_left">Pfeil links</string>
+    <string name="dock_key_right">Pfeil rechts</string>
+    <string name="dock_key_up">Pfeil hoch</string>
+    <string name="dock_key_down">Pfeil runter</string>
+    <string name="dock_key_page_up">Bild auf</string>
+    <string name="dock_key_page_down">Bild ab</string>
+    <string name="dock_key_backspace">Rücktaste</string>
+    <string name="dock_key_delete">Entf</string>
+    <string name="dock_key_insert">Einfg</string>
+    <string name="dock_said_navigation_on">Navigation an</string>
+    <string name="dock_said_navigation_off">Navigation aus</string>
+</resources>

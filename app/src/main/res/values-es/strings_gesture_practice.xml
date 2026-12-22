@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_line">Prueba aquí unos cuantos gestos. Nada de lo que hagas en esta tarjeta cambia tu teléfono.</string>
+    <string name="practice_count">Práctica %1$d de %2$d</string>
+    <string name="practice_places_title">Moverte entre lugares</string>
+    <string name="practice_overview_title">Ver todo lo abierto</string>
+    <string name="practice_leader_title">Abrir un panel con la tecla Trmx</string>
+    <string name="practice_leader_title_keys">Abrir un panel con el teclado</string>
+    <string name="practice_swipe_up">Desliza hacia arriba en una parte vacía del Dock para ir de Inicio a un Workspace. También sirve tocar Terminal.</string>
+    <string name="practice_swipe_down">Desliza hacia abajo en una parte vacía del Dock para ir de Inicio a un Workspace. También sirve tocar Terminal.</string>
+    <string name="practice_swipe_left">Desliza hacia la izquierda en el Dock para ir a la ventana siguiente. También sirve tocar su marca.</string>
+    <string name="practice_swipe_right">Desliza hacia la derecha en el Dock para ir a la ventana siguiente. También sirve tocar su marca.</string>
+    <string name="practice_places_done">Estás en la ventana siguiente. Desliza al revés para volver.</string>
+    <string name="practice_tap_number">Toca el número del Workspace para abrir Vista general.</string>
+    <string name="practice_tap_window">Aquí están todas las páginas y ventanas. Toca una para ir a ella.</string>
+    <string name="practice_overview_done">Ahí es donde tocaste. El número abre Vista general cuando quieras.</string>
+    <string name="practice_leader_trmx">Desliza hacia arriba a la derecha en Ctrl y suelta, o toca Ctrl y Alt. En un teclado físico, mantén Ctrl+Alt y pulsa %1$s.</string>
+    <string name="practice_leader_keys">Pulsa %1$s y luego %2$s.</string>
+    <string name="practice_leader_key">Ahora pulsa %1$s.</string>
+    <string name="practice_leader_done">Se abrió un segundo panel en la misma ventana. Terminal nueva, en el Dock, hace lo mismo.</string>
+    <string name="practice_show_me">Enséñame</string>
+    <string name="practice_again">Probar otra vez</string>
+    <string name="practice_home">Inicio</string>
+    <string name="practice_workspace">Workspace 1</string>
+    <string name="practice_terminal">Terminal</string>
+    <string name="practice_clock">Reloj</string>
+    <string name="practice_new_terminal">Terminal nueva</string>
+    <string name="everyday_section">Cada día</string>
+    <string name="everyday_apps">Todas tus apps</string>
+    <string name="everyday_apps_line">Desliza hacia arriba en una parte vacía de Inicio.</string>
+    <string name="everyday_keyboard_line">En una terminal, toca Teclado en el Dock. El tirador de su borde superior lo guarda.</string>
+    <string name="everyday_terminal">Otra terminal</string>
+    <string name="everyday_terminal_line">Toca Terminal nueva en el Dock.</string>
+    <string name="everyday_settings">Ajustes</string>
+    <string name="everyday_settings_line">Mantén pulsada una parte vacía de Inicio y toca Ajustes.</string>
+    <string name="everyday_settings_line_terminal">Toca Buscar en el Dock, escribe ajustes y toca Ajustes de Trmx.</string>
+    <string name="practice_leader_done_key">Se abrió un segundo panel en la misma ventana.</string>
+    <string name="everyday_terminal_line_key">En una terminal, pulsa la tecla Trmx y luego %1$s.</string>
+    <string name="practice_next">Siguiente gesto</string>
+</resources>

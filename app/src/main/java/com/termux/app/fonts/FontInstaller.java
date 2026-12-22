@@ -359,6 +359,9 @@ public final class FontInstaller {
         out.append("disable_ligatures ").append(options.ligatures).append('\n');
 
         String features = options.recommendedFeatures ? family.defaultFontFeatures.trim() : "";
+        // A set the family puts its ligatures in would keep joining signs under a policy of always.
+        if (options.recommendedFeatures && !LIGATURES_ALWAYS.equals(options.ligatures))
+            features = (features + ' ' + family.ligatureFeatures).trim();
         if (!features.isEmpty()) {
             out.append('\n');
             for (FontCatalog.FaceSlot slot : FontCatalog.FaceSlot.values()) {

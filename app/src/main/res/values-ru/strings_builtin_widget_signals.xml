@@ -23,4 +23,10 @@
     <string name="bw_signals_notifications_description">%1$s, %2$s, последнее от %3$s в %4$s</string>
     <string name="bw_signals_notifications_description_empty">Уведомления, ничего нового</string>
     <string name="bw_signals_notifications_description_denied">Уведомления. Разрешите доступ к ним, чтобы видеть их здесь</string>
+    <string name="bw_signals_sample_mum">Мама</string>
+    <string name="bw_signals_sample_dinner">Придёшь сегодня на ужин? Дай знать</string>
+    <string name="bw_signals_sample_plans">Отправил новые планы. До завтра.</string>
+    <string name="bw_signals_sample_eight">Ужин в восемь</string>
+    <string name="bw_signals_sample_late">Опаздываю</string>
+    <string name="bw_signals_sample_call">Позвони, когда сможешь</string>
 </resources>

@@ -126,6 +126,7 @@ final class DockEditorOverlay extends View {
     private final android.graphics.Path mTopLine = new android.graphics.Path();
     @NonNull private String mTopLabel = "";
     private boolean mTopLabelShown;
+    private int mTopRow = -1;
     /** Where the rows that show only while typing wear their keyboard, at the Dock's edge. */
     private final List<android.graphics.PointF> mTypingMarks = new ArrayList<>();
     @Nullable private Drawable mTypingGlyph;
@@ -382,6 +383,12 @@ final class DockEditorOverlay extends View {
         mDotPaint.setStrokeWidth(2.8f * mDensity);
         mDotPaint.setStrokeCap(Paint.Cap.ROUND);
         mPlatePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x12));
+        mCellFreeFill.setColor(DockEditorLook.withAlpha(onSurface, 0x24));
+        mCellFreeStroke.setStyle(Paint.Style.STROKE);
+        mCellFreeStroke.setStrokeWidth(mDensity);
+        mCellFreeStroke.setColor(DockEditorLook.withAlpha(onSurface, 0x59));
+        mCellTakenStroke.set(mCellFreeStroke);
+        mCellTakenStroke.setColor(DockEditorLook.withAlpha(onSurface, 0x1F));
         mRingPaint.setStyle(Paint.Style.STROKE);
         mRingPaint.setStrokeWidth(2f * mDensity);
         mRingPaint.setColor(primary);
@@ -412,7 +419,7 @@ final class DockEditorOverlay extends View {
         mTopLinePaint.setPathEffect(new android.graphics.DashPathEffect(
             new float[] {TOP_DASH_DP * mDensity, TOP_DASH_DP * mDensity}, 0f));
         mSlotText.setColor(mInk);
-        mSlotText.setAlpha(0xB3);
+        mSlotText.setAlpha(0xE6);
         mSlotText.setTextAlign(Paint.Align.CENTER);
         mSlotText.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f,
             getResources().getDisplayMetrics()));
@@ -421,10 +428,9 @@ final class DockEditorOverlay extends View {
         mAccentText.setTextSize(textSize);
         mAccentText.setTextAlign(Paint.Align.RIGHT);
         mPageDotPaint.setColor(onSurface);
-        mSaidFill.setColor(com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorSurfaceInverse, 0xFF303030));
-        mSaidText.setColor(com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceInverse, 0xFFFFFFFF));
+        // The same pill edit mode says a refusal in while something is carried.
+        mSaidFill.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedFill(context) | 0xFF000000);
+        mSaidText.setColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
         mSaidText.setTextSize(textSize);
         mSaidText.setTextAlign(Paint.Align.CENTER);
         // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.
@@ -665,11 +671,13 @@ final class DockEditorOverlay extends View {
         mGhost = place != null && place.drop.row == DockEditorGestures.Drop.NEW_ROW ? slotSpan(place.first, place.width)
             : row == null ? null : span(row, place.first, place.width, place.drop.line, 1);
         mGhostValid = place != null && place.valid;
+        sayWhileCarrying(place == null || place.why == null ? null : DockRefusals.say(getContext(), place.why));
         invalidate();
     }
 
     void clearHold() {
         if (!mHeldPlaceSet && mGhost == null) return;
+        sayWhileCarrying(null);
         mHeldPlace = null;
         mHeldPlaceSet = false;
         mGhost = null;
@@ -724,6 +732,7 @@ final class DockEditorOverlay extends View {
         for (Row row : geometry.rows) {
             if (mBoard && row.index >= 0 && row.index < layoutRows.size() && layoutRows.get(row.index).isTop()) {
                 mTopLabelShown = row.items.isEmpty();
+                mTopRow = row.index;
                 mTopLabelX = row.bounds.centerX();
                 mTopLabelY = row.bounds.centerY() - (mTopLabelPaint.ascent() + mTopLabelPaint.descent()) / 2f;
                 if (row.items.isEmpty()) {
@@ -984,9 +993,17 @@ final class DockEditorOverlay extends View {
      * repaints only while it fades, and not at all with animations off.
      */
     void flashSelected() {
-        if (!mHasSingle) return;
+        if (mHasSingle) flash(mSingle);
+    }
+
+    /** Flashes {@code item} where it stands. */
+    void flash(@NonNull Item item) {
+        flash(rect(item.drawn));
+    }
+
+    private void flash(@NonNull RectF place) {
         if (mFlashing != null) mFlashing.cancel();
-        mFlash.set(mSingle);
+        mFlash.set(place);
         mFlashPaint.setColor(mRingPaint.getColor());
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(FLASH_ALPHA, 0);
         fade.setDuration(FLASH_MS);
@@ -1038,7 +1055,8 @@ final class DockEditorOverlay extends View {
         }
         if (!mController.previewing()) for (int i = 0; i < mTypingMarks.size(); i++) drawTypingMark(canvas, mTypingMarks.get(i));
         if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopGroundPaint);
-        if (mTopLabelShown) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
+        // Its cells say what it is while something can go there.
+        if (mTopLabelShown && !(mBoard && gridOn(mTopRow))) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
         if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopLinePaint);
         if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
         for (int i = 0; i < mRowHandles.size(); i++) {
@@ -1049,6 +1067,7 @@ final class DockEditorOverlay extends View {
             canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
         }
         if (mBoard && slotShown()) drawSlot(canvas, radius);
+        if (mBoard && gridShown()) drawGrid(canvas);
         if (mGhost != null) {
             canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsFill : mRefusedFill);
             canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsStroke : mRefusedStroke);
@@ -1226,10 +1245,82 @@ final class DockEditorOverlay extends View {
     /** How many rows wear the keyboard, for a test. */
     @VisibleForTesting int typingMarks() { return mTypingMarks.size(); }
 
+    /**
+     * The cells while something is held: bright where one is free, faint where it is taken, in every row
+     * that takes what is held and in none that does not. The landing covers its own.
+     */
+    private void drawGrid(@NonNull Canvas canvas) {
+        int saved = canvas.save();
+        if (mGhost != null) canvas.clipOutRect(mGhost);
+        float air = GRID_AIR_DP * mDensity;
+        for (int i = 0; i < mGridRows.size(); i++) {
+            Row row = mGridRows.get(i);
+            float tall = (float) (row.bounds.bottom - row.bounds.top) / row.lines;
+            for (int line = 0; line < row.lines; line++) {
+                float top = row.bounds.top + tall * line;
+                for (int cell = 0; cell < DockEditorGestures.CELLS; cell++) {
+                    mScratch.set(row.xOf(cell * DockEditorGestures.CELL_UNITS) + air, top + air,
+                        row.xOf((cell + 1) * DockEditorGestures.CELL_UNITS) - air, top + tall - air);
+                    float corner = Math.min(GRID_RADIUS_DP * mDensity, mScratch.height() / 2f);
+                    if (mController.cellFree(row.index, line, cell)) {
+                        canvas.drawRoundRect(mScratch, corner, corner, mCellFreeFill);
+                        canvas.drawRoundRect(mScratch, corner, corner, mCellFreeStroke);
+                    } else {
+                        canvas.drawRoundRect(mScratch, corner, corner, mCellTakenStroke);
+                    }
+                }
+            }
+        }
+        canvas.restoreToCount(saved);
+    }
+
+    private boolean gridOn(int row) {
+        if (!gridShown()) return false;
+        for (int i = 0; i < mGridRows.size(); i++) if (mGridRows.get(i).index == row) return true;
+        return false;
+    }
+
+    /** Whether something is held now, with the rows that take it worked out: asked once per carry. */
+    private boolean gridShown() {
+        if (mCarryItem == null && !mController.holding()) {
+            mGridAsked = false;
+            return false;
+        }
+        if (!mGridAsked) {
+            mGridAsked = true;
+            mGridRows.clear();
+            boolean group = mCarryItem != null && mDrag != Drag.MOVE;
+            for (int i = 0; i < mGeometry.rows.size(); i++) {
+                Row row = mGeometry.rows.get(i);
+                if (group || mController.rowTakes(row, mCarryItem == null ? null : mCarryItem.spot)) mGridRows.add(row);
+            }
+        }
+        return true;
+    }
+
+    private static final float GRID_AIR_DP = 1.5f;
+    private static final float GRID_RADIUS_DP = 6f;
+    private final Paint mCellFreeFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mCellFreeStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mCellTakenStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final List<Row> mGridRows = new ArrayList<>();
+    private boolean mGridAsked;
+
+    /** The rows that show their cells for what is held, by index, for a test. */
+    @VisibleForTesting
+    @NonNull
+    List<Integer> gridRows() {
+        List<Integer> out = new ArrayList<>();
+        if (gridShown()) for (Row row : mGridRows) out.add(row.index);
+        return out;
+    }
+
     /** The slot: a quiet fill and its name, under the landing drawn in it. */
     private void drawSlot(@NonNull Canvas canvas, float radius) {
         float corner = Math.min(radius, mSlot.height() / 2f);
-        canvas.drawRoundRect(mSlot, corner, corner, mGhostFill);
+        // It stands on the wallpaper, as the empty top bar does: a ground its name reads on.
+        canvas.drawRoundRect(mSlot, corner, corner, mTopGroundPaint);
+        canvas.drawRoundRect(mSlot, corner, corner, mCellFreeStroke);
         // What would land there covers the words.
         if (mGhost != null && RectF.intersects(mGhost, mSlot)) return;
         if (mHasGroupAim && RectF.intersects(mGroupAim, mSlot)) return;

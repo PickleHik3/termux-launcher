@@ -821,6 +821,8 @@
     <string name="app_drawer_category_review_title_fill">Déplacer des applis vers %1$s</string>
     <string name="app_drawer_category_review_title_resort">Où vont maintenant les applis</string>
     <string name="app_drawer_category_review_title_list">Déplacer les applis vers vos nouvelles catégories</string>
+    <string name="app_drawer_category_review_check">À vérifier</string>
+    <string name="app_drawer_category_review_rest">Les autres</string>
     <string name="app_drawer_category_review_apply">Déplacer</string>
     <string name="app_drawer_category_review_discard">Ne pas déplacer</string>
     <string name="app_drawer_category_review_later">Pas maintenant</string>
@@ -1720,6 +1722,7 @@
     <string name="tai_centre_kind_from_link">depuis un lien</string>
     <string name="tai_centre_meta_voice_input">saisie vocale</string>
     <string name="tai_centre_pill_waiting">En attente</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">En attente · position %1$s</string>
     <string name="tai_centre_pill_checking">Vérification du fichier…</string>
     <string name="tai_centre_pill_paused">En pause</string>
@@ -2731,11 +2734,9 @@
     <string name="termux_fonts_tuning_title">Réglages</string>
     <string name="termux_fonts_nerd_icons_title">Icônes Nerd Font</string>
     <string name="termux_fonts_nerd_icons_summary">Affiche les icônes des invites et des listes de fichiers, quelle que soit la police.</string>
-    <string name="termux_fonts_ligatures_title">Ligatures</string>
-    <string name="termux_fonts_ligatures_none_summary">Installez une police pour choisir</string>
-    <string name="termux_fonts_ligatures_never">Toujours actives (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Séparer sous le curseur (disable_ligatures cursor)</string>
-    <string name="termux_fonts_ligatures_always">Désactivées (disable_ligatures always)</string>
+    <string name="termux_fonts_ligatures_title">Joindre les symboles comme -&gt; et !=</string>
+    <string name="termux_fonts_ligatures_summary">Les dessine en une seule forme, séparée sous le curseur.</string>
+    <string name="termux_fonts_ligatures_none_summary">Installez une police pour l’utiliser</string>
     <string name="termux_fonts_weight_title">Graisse</string>
     <string name="termux_fonts_weight_static_summary">Seules les familles variables ont un axe de graisse</string>
     <string name="termux_fonts_weight_summary">wght %1$d (axe %2$d–%3$d)</string>

@@ -8,6 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +31,8 @@ import java.util.Map;
  * movement, its far edge pinned: outward it grows and its window-mates slide aside at their own size,
  * clipped at the window's edge; back to home undoes that; past home it becomes smaller and its
  * neighbours grow, and home moves there. Sizes may add up to more than the window, never less.
+ * A push stays in the part of the window it was made in: panes pushed inside one part tuck under
+ * that part's edge ({@link Placed#clip}), never over the pane beyond it.
  *
  * <p><b>Navigation</b> follows the shape, never the current sizes: neighbours are read off the
  * layout at home. Where a move has two candidates it goes to the pane focused last in that window.
@@ -314,6 +317,21 @@ public final class Windows {
         public float height() {
             return bottom - top;
         }
+
+        /** What of {@code left..right} x {@code top..bottom} lies in this box; none wide or tall where nothing does. */
+        @NonNull
+        Box meet(float left, float top, float right, float bottom) {
+            if (left <= this.left && top <= this.top && right >= this.right && bottom >= this.bottom) return this;
+            float l = Math.min(Math.max(left, this.left), this.right);
+            float t = Math.min(Math.max(top, this.top), this.bottom);
+            return new Box(l, t, Math.max(l, Math.min(right, this.right)), Math.max(t, Math.min(bottom, this.bottom)));
+        }
+
+        /** This box with its top and bottom multiplied by {@code k}. */
+        @NonNull
+        Box scaledY(float k) {
+            return k == 1f ? this : new Box(left, top * k, right, bottom * k, stop);
+        }
     }
 
     /** A pane as laid out: its window and its rectangle, which may reach past the window's edge. */
@@ -324,14 +342,20 @@ public final class Windows {
         public final float top;
         public final float right;
         public final float bottom;
+        /**
+         * Where the pane may show: its window, less what the parts of the window it lies in leave
+         * outside them. A pane pushed inside one part is cut at that part's edge.
+         */
+        @NonNull public final Box clip;
 
-        Placed(long id, int window, float left, float top, float right, float bottom) {
+        Placed(long id, int window, float left, float top, float right, float bottom, @NonNull Box clip) {
             this.id = id;
             this.window = window;
             this.left = left;
             this.top = top;
             this.right = right;
             this.bottom = bottom;
+            this.clip = clip;
         }
     }
 
@@ -354,10 +378,12 @@ public final class Windows {
         final float extent;
         final float size1;
         final float size2;
+        /** Where the edge may show, as {@link Placed#clip} for a pane. */
+        @NonNull final Box clip;
 
         Edge(int window, @NonNull int[] path, boolean horizontal, float left, float top, float right, float bottom,
              boolean atHome, @NonNull long[] firstIds, @NonNull long[] secondIds, float extent, float size1,
-             float size2) {
+             float size2, @NonNull Box clip) {
             this.window = window;
             this.path = path;
             this.horizontal = horizontal;
@@ -371,6 +397,40 @@ public final class Windows {
             this.extent = extent;
             this.size1 = size1;
             this.size2 = size2;
+            this.clip = clip;
+        }
+
+        /** Whether {@code other} is the gap between the same two parts of the same window. */
+        public boolean sameGap(@NonNull Edge other) {
+            return window == other.window && horizontal == other.horizontal && Arrays.equals(path, other.path)
+                && Arrays.equals(firstIds, other.firstIds) && Arrays.equals(secondIds, other.secondIds);
+        }
+
+        /** The middle of what shows of the edge along it, and of the gap across it: where its handle stands. */
+        public float handleX() {
+            return horizontal ? (shownFrom() + shownTo()) / 2f : (left + right) / 2f;
+        }
+
+        public float handleY() {
+            return horizontal ? (top + bottom) / 2f : (shownFrom() + shownTo()) / 2f;
+        }
+
+        /** The stretch of the edge that shows, along it; none ({@code from} to {@code from}) when it does not. */
+        float shownFrom() {
+            return horizontal ? Math.max(left, clip.left) : Math.max(top, clip.top);
+        }
+
+        float shownTo() {
+            float across = horizontal ? (top + bottom) / 2f : (left + right) / 2f;
+            boolean in = horizontal ? across >= clip.top && across <= clip.bottom
+                : across >= clip.left && across <= clip.right;
+            if (!in) return shownFrom();
+            return Math.max(shownFrom(), horizontal ? Math.min(right, clip.right) : Math.min(bottom, clip.bottom));
+        }
+
+        /** How long a stretch of the edge shows, px: 0 when a push carried the gap out of its part. */
+        public float shownLength() {
+            return shownTo() - shownFrom();
         }
 
         /**
@@ -382,7 +442,7 @@ public final class Windows {
         public Edge scaledY(float k) {
             if (k == 1f) return this;
             return new Edge(window, path, horizontal, left, top * k, right, bottom * k, atHome, firstIds, secondIds,
-                extent, size1, size2);
+                extent, size1, size2, clip.scaledY(k));
         }
 
         /** Whether {@code id} lies on this edge's first (left or top) side. */
@@ -430,11 +490,12 @@ public final class Windows {
             return new ScrollingLayoutPolicy.Layout(out, stripWidth);
         }
 
-        /** The box of the window holding {@code id}; null when none does. */
-        @Nullable
-        public Box windowBoxOf(long id) {
-            for (Placed p : placed) if (p.id == id && p.window < windows.size()) return windows.get(p.window);
-            return null;
+        /** Where each pane may show ({@link Placed#clip}), by its id. */
+        @NonNull
+        public Map<Long, Box> clips() {
+            Map<Long, Box> out = new HashMap<>();
+            for (Placed p : placed) out.put(p.id, p.clip);
+            return out;
         }
     }
 
@@ -1053,8 +1114,9 @@ public final class Windows {
                 r += bleed[2];
                 b += bleed[3];
             }
-            boxes.add(new Box(l, t, r, b, left));
-            lay(s.windows.get(i).root, i, new int[0], l, t, r, b, turned, false, metrics, placed, edges);
+            Box box = new Box(l, t, r, b, left);
+            boxes.add(box);
+            lay(s.windows.get(i).root, i, new int[0], l, t, r, b, box, turned, false, metrics, placed, edges);
         }
         int n = s.windows.size();
         float strip = n == 0 ? 0f : n * windowWidth + (n - 1) * windowGap;
@@ -1136,13 +1198,15 @@ public final class Windows {
     }
 
     private static void lay(@NonNull Node node, int window, @NonNull int[] path, float l, float t, float r, float b,
-                            boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
+                            @NonNull Box outer, boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
                             @NonNull List<Edge> edges) {
         if (node instanceof Leaf) {
-            placed.add(new Placed(((Leaf) node).id, window, l, t, r, b));
+            placed.add(new Placed(((Leaf) node).id, window, l, t, r, b, outer));
             return;
         }
         Split split = (Split) node;
+        // What is pushed inside this part stays in it: its panes and gaps are cut at its edges.
+        Box clip = outer.meet(l, t, r, b);
         boolean screenRows = split.rows ^ turned;
         float extent = screenRows ? b - t : r - l;
         float avail = Math.max(0f, extent - m.gap);
@@ -1157,17 +1221,17 @@ public final class Windows {
         int[] p1 = append(path, 0);
         int[] p2 = append(path, 1);
         if (screenRows) {
-            lay(split.first, window, p1, l, start, r, start + s1, turned, atHome, m, placed, edges);
-            lay(split.second, window, p2, l, start + s1 + m.gap, r, start + s1 + m.gap + s2, turned, atHome, m, placed,
+            lay(split.first, window, p1, l, start, r, start + s1, clip, turned, atHome, m, placed, edges);
+            lay(split.second, window, p2, l, start + s1 + m.gap, r, start + s1 + m.gap + s2, clip, turned, atHome, m, placed,
                 edges);
             edges.add(new Edge(window, path, true, l, start + s1, r, start + s1 + m.gap, grow1 + grow2 == 0f,
-                idsOf(split.first), idsOf(split.second), extent, s1, s2));
+                idsOf(split.first), idsOf(split.second), extent, s1, s2, clip));
         } else {
-            lay(split.first, window, p1, start, t, start + s1, b, turned, atHome, m, placed, edges);
-            lay(split.second, window, p2, start + s1 + m.gap, t, start + s1 + m.gap + s2, b, turned, atHome, m, placed,
+            lay(split.first, window, p1, start, t, start + s1, b, clip, turned, atHome, m, placed, edges);
+            lay(split.second, window, p2, start + s1 + m.gap, t, start + s1 + m.gap + s2, b, clip, turned, atHome, m, placed,
                 edges);
             edges.add(new Edge(window, path, false, start + s1, t, start + s1 + m.gap, b, grow1 + grow2 == 0f,
-                idsOf(split.first), idsOf(split.second), extent, s1, s2));
+                idsOf(split.first), idsOf(split.second), extent, s1, s2, clip));
         }
     }
 
@@ -1461,8 +1525,8 @@ public final class Windows {
         List<Edge> edges = new ArrayList<>();
         for (int i = 0; i < state.windows.size(); i++) {
             float left = i * (windowWidth + metrics.windowGap());
-            lay(state.windows.get(i).root, i, new int[0], left, 0f, left + windowWidth, metrics.height, turned, true,
-                metrics, placed, edges);
+            lay(state.windows.get(i).root, i, new int[0], left, 0f, left + windowWidth, metrics.height,
+                new Box(left, 0f, left + windowWidth, metrics.height), turned, true, metrics, placed, edges);
         }
         Map<Long, Placed> out = new HashMap<>();
         for (Placed p : placed) out.put(p.id, p);

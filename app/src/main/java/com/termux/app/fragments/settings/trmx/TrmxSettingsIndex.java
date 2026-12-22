@@ -51,7 +51,8 @@ final class TrmxSettingsIndex {
                     SettingDeclaration declaration = registry.declaration(item.id);
                     if (declaration == null) continue;
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
-                        declaration.title, declaration.summary + " " + String.join(" ",
+                        TrmxSettingWords.name(context, declaration),
+                        TrmxSettingWords.line(context, declaration) + " " + String.join(" ",
                         declaration.phrases), trail, group, declaration.id, null, null));
                 } else if (item.kind == TrmxSettingsTree.Item.Kind.LINK) {
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.LINK,

@@ -154,7 +154,8 @@ public class TilingInputTest {
     }
 
     private static Windows.Edge edgeAt(boolean horizontal, float l, float t, float r, float b) {
-        return new Windows.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f);
+        return new Windows.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f,
+            new Windows.Box(-1e6f, -1e6f, 1e6f, 1e6f, 0f));
     }
 
     private static TilingInput.Zone zoneWithPills(List<Windows.Edge> edges, float x, float y, float[] pills) {

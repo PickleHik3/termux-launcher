@@ -9,8 +9,8 @@ Programs negotiate the protocols themselves; there is no compatibility switch to
 <!-- asked: how do I view images in terminal without setup | yazi image previews are not showing | view images in terminal -->
 
 - Underline styles: single, double, curly, dotted and dashed, with their own colour (SGR 58).
-- Shaping for combining marks, Indic conjuncts, Arabic (in logical order), emoji joined with ZWJ,
-  flags and programming ligatures, all within fixed cells.
+- Shaping for combining marks, Indic conjuncts, emoji joined with ZWJ, flags and programming
+  ligatures, all within fixed cells. Arabic letters are drawn separately, left to right.
 - The kitty keyboard protocol and the kitty multiple-cursors protocol (below).
 - Pictures through kitty graphics, Sixel and iTerm inline images (below).
 - Text sizing (OSC 66), colour-scheme reports, OSC 52 and OSC 5522 clipboard access, OSC 99
@@ -281,9 +281,11 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
 `ESC ] 66 ; s=2 ; Heading ESC \` draws "Heading" twice as large, across two rows and twice the
 columns. The keys follow kitty's text sizing protocol: `s` 1 to 7 is the scale and the number of
 rows the text takes; `w` 0 to 7 forces a width in cells before scaling (0 measures the text);
-`n` and `d` draw the text at n/d of the block height, with `v` (0 top, 1 bottom, 2 centre) and
-`h` (0 left, 1 right, 2 centre) placing it inside the block. With `w` unset every character is its
-own block; with `w` set the whole text is one block and anything past `w` cells is cut.
+`n` and `d`, with `n` under `d`, draw the text at n/d of the block height, with `v` (0 top,
+1 bottom, 2 centre) and `h` (0 left, 1 right, 2 centre) placing it inside the block. With `w` unset
+every character is its own block; with `w` set the whole text is one block and anything past `w`
+cells is cut. Text drawn at a fraction is smaller, so more of it fits: `n=1:d=2:w=2` holds four
+characters.
 
 What a program can rely on:
 

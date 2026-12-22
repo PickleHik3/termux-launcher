@@ -28,7 +28,9 @@ the keys already had.
 3. **Resizing pushes and does not shrink.** A drag changes one window, the one behind the first
    movement, with its far edge anchored. Growing it slides its bay-mates aside at their own size,
    clipped at the bay's edge and never into the next bay. Only a drag past home, which makes that
-   window smaller than its tiled size, resizes the neighbours; home then moves there.
+   window smaller than its tiled size, resizes the neighbours; home then moves there. (Refined
+   2026-12-22: a push inside one part of a bay is clipped at that part's edge, so it never covers the
+   pane beyond it in the same bay.)
 4. **Navigation follows the layout's shape, not its current sizes.** Where a move has two
    candidates it goes to the window focused last in that bay.
 5. **A window has a window pill, not a header.** A tap opens minimize, maximize, close and a

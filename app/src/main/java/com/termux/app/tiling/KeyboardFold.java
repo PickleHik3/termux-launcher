@@ -117,11 +117,23 @@ public final class KeyboardFold {
         public List<Windows.Box> windows(@NonNull List<Windows.Box> laid) {
             if (scaleY == 1f || !shortened()) return laid;
             List<Windows.Box> out = new ArrayList<>(laid.size());
-            for (Windows.Box box : laid) {
-                out.add(new Windows.Box(box.left, shortenY(box.top, scaleY, mLaidHeight), box.right,
-                    shortenY(box.bottom, scaleY, mLaidHeight), box.stop));
-            }
+            for (Windows.Box box : laid) out.add(shorter(box));
             return out;
+        }
+
+        /** Where each pane may show ({@link Windows.Placed#clip}), shortened as {@link #windows} is. */
+        @NonNull
+        public Map<Long, Windows.Box> clips(@NonNull Map<Long, Windows.Box> laid) {
+            if (scaleY == 1f || !shortened()) return laid;
+            Map<Long, Windows.Box> out = new HashMap<>();
+            for (Map.Entry<Long, Windows.Box> e : laid.entrySet()) out.put(e.getKey(), shorter(e.getValue()));
+            return out;
+        }
+
+        @NonNull
+        private Windows.Box shorter(@NonNull Windows.Box box) {
+            return new Windows.Box(box.left, shortenY(box.top, scaleY, mLaidHeight), box.right,
+                shortenY(box.bottom, scaleY, mLaidHeight), box.stop);
         }
 
         /** Whether the other panes are folded into tabs. */

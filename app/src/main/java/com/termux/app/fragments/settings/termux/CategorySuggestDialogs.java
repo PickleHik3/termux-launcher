@@ -139,7 +139,7 @@ final class CategorySuggestDialogs {
     }
 
     private static void showMoves(@NonNull LauncherCategoryMoves.Review review) {
-        boolean[] ticked = AppDrawerCategoryMovesDialog.allTicked(review.moves);
+        boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(review.moves);
         go(context -> AppDrawerCategoryMovesDialog.show(context, review, ticked, null, () -> go(null)));
     }
 
@@ -314,15 +314,18 @@ final class CategorySuggestDialogs {
         final Map<String, String> now;
         final Map<String, String> labels;
         final java.util.Set<String> dragged;
+        /** Where the built-in rules are sure an app belongs. */
+        final Map<String, String> sure;
 
         Resort(@NonNull AppDrawerCategoryList list, @NonNull List<LauncherCategorySortPrompt.AppEntry> apps,
                @NonNull Map<String, String> now, @NonNull Map<String, String> labels,
-               @NonNull java.util.Set<String> dragged) {
+               @NonNull java.util.Set<String> dragged, @NonNull Map<String, String> sure) {
             this.list = list;
             this.apps = apps;
             this.now = now;
             this.labels = labels;
             this.dragged = dragged;
+            this.sure = sure;
         }
     }
 
@@ -345,7 +348,8 @@ final class CategorySuggestDialogs {
                     String label = labels.get(app.getKey());
                     apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), label == null ? app.getKey() : label));
                 }
-                resort = new Resort(list, apps, now, labels, dragged);
+                resort = new Resort(list, apps, now, labels, dragged,
+                    LauncherCategoryPendingApps.sure(catalogue, LauncherCategoryPendingApps.placement(context)));
             } catch (RuntimeException e) {
                 MAIN.post(() -> say(e.getMessage()));
                 return;
@@ -360,7 +364,7 @@ final class CategorySuggestDialogs {
                     for (LauncherCategorySortPrompt.AppEntry app : resort.apps) asked.add(app.packageName);
                     Map<String, String> answers = LauncherCategorySortPrompt.parsePastedReply(resort.list, reply, asked);
                     List<LauncherCategoryMoves.Move> moves = LauncherCategoryMoves.plan(resort.now, answers,
-                        resort.labels, resort.dragged);
+                        resort.labels, resort.dragged, resort.list, resort.sure);
                     if (moves.isEmpty()) {
                         AppNotice.show(context, R.string.app_drawer_category_review_none, false);
                         return;

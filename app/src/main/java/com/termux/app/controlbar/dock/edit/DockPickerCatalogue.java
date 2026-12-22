@@ -24,14 +24,14 @@ import java.util.List;
 public final class DockPickerCatalogue {
 
     /**
-     * The widgets in the order the sheet shows them: the tall ones first and together, so a row holds
-     * widgets of one height.
+     * The widgets in the order the sheet shows them: the apps, what plays and the windows, then the clock
+     * and the readings.
      * Text size is not among them: the Switch text size button does it. A placed one stays.
      */
     static final List<DockBlock> WIDGETS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
-        DockBlock.PINNED_APPS, DockBlock.FREQUENT_APPS, DockBlock.MEDIA, DockBlock.CLOCK, DockBlock.BATTERY,
-        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.NOTIFICATIONS, DockBlock.PLACE,
-        DockBlock.MARKS, DockBlock.GPU, DockBlock.AZ));
+        DockBlock.PINNED_APPS, DockBlock.FREQUENT_APPS, DockBlock.MEDIA, DockBlock.PLACE, DockBlock.MARKS,
+        DockBlock.CLOCK, DockBlock.BATTERY, DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER,
+        DockBlock.NOTIFICATIONS, DockBlock.GPU, DockBlock.AZ));
 
     /** What the sheet offers first on Home's Dock, and on a Workspace's: an entry's {@link Entry#id} each. */
     private static final List<String> SUGGESTED_HOME = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
@@ -39,7 +39,7 @@ public final class DockPickerCatalogue {
         "action:drawer", "action:search", "action:wall.assistant", "action:wall.terminal", "action:wall.display",
         "action:app.open_settings", "action:overview.toggle"));
     private static final List<String> SUGGESTED_WORKSPACE = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
-        "block:frequent", "block:clock", "block:battery", "key:esc", "key:tab", "mod:ctrl", "action:clipboard.paste",
+        "block:frequent", "block:media", "block:clock", "block:battery", "block:notifications", "key:esc", "key:tab", "mod:ctrl", "action:clipboard.paste",
         "action:pane.split", "action:clipboard.copy_selected", "action:voice.dictate", "action:pane.fullscreen",
         "action:terminal.search_scrollback", "key:left", "key:right"));
 

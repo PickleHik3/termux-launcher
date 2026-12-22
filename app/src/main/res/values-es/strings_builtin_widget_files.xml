@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_files_path_label">Archivo</string>
+    <string name="bw_files_notes_files_label">Más archivos entre los que cambiar, separados por comas</string>
+    <string name="bw_files_editor_unavailable">El editor no se pudo abrir ahora</string>
+    <string name="bw_files_save">Guardar</string>
+    <string name="bw_files_tasks_header_open">Hoy · %1$d pendientes</string>
+    <string name="bw_files_tasks_header_open_short">%1$d pendientes</string>
+    <string name="bw_files_tasks_open_label">pendientes</string>
+    <string name="bw_files_tasks_writes_to">Escribe en %1$s</string>
+    <string name="bw_files_tasks_empty">Aún no hay tareas</string>
+    <string name="bw_files_tasks_add_description">Añadir una tarea</string>
+    <string name="bw_files_tasks_new_title">Tarea nueva</string>
+    <string name="bw_files_tasks_new_hint">¿Qué hay que hacer?</string>
+    <string name="bw_files_task_open">%1$s, sin hacer</string>
+    <string name="bw_files_task_done">%1$s, hecha</string>
+    <string name="bw_files_tasks_save_failed">No se pudo guardar el cambio en tus tareas</string>
+    <plurals name="bw_files_tasks_description">
+        <item quantity="one">Queda %d tarea</item>
+        <item quantity="many">Quedan %d tareas</item>
+        <item quantity="other">Quedan %d tareas</item>
+    </plurals>
+    <string name="bw_files_tasks_description_done">%1$s, %2$d hechas</string>
+    <string name="bw_files_notes_new">nota nueva</string>
+    <string name="bw_files_notes_note">Nota</string>
+    <string name="bw_files_notes_open">Editar %1$s</string>
+    <string name="bw_files_notes_show">Mostrar %1$s</string>
+    <string name="bw_files_notes_empty">Toca para escribir</string>
+    <string name="bw_files_notes_description_empty">%1$s %2$s, vacía</string>
+    <string name="bw_files_age_now">ahora mismo</string>
+    <string name="bw_files_age_minutes">%d min</string>
+    <string name="bw_files_age_hours">%d h</string>
+    <string name="bw_files_age_label_now">ahora mismo</string>
+    <string name="bw_files_age_label_minutes">hace %d min</string>
+    <string name="bw_files_age_label_hours">hace %d h</string>
+    <string name="bw_files_edited_now">editada ahora mismo</string>
+    <string name="bw_files_edited_on">editada el %1$s</string>
+    <plurals name="bw_files_edited_minutes_spoken">
+        <item quantity="one">editada hace %d minuto</item>
+        <item quantity="many">editada hace %d minutos</item>
+        <item quantity="other">editada hace %d minutos</item>
+    </plurals>
+    <plurals name="bw_files_edited_hours_spoken">
+        <item quantity="one">editada hace %d hora</item>
+        <item quantity="many">editada hace %d horas</item>
+        <item quantity="other">editada hace %d horas</item>
+    </plurals>
+</resources>

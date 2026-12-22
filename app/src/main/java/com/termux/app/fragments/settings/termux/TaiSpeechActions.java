@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
+import com.termux.ai.TaiFailureText;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiSpeechModels;
@@ -126,8 +127,8 @@ final class TaiSpeechActions {
                 try {
                     JSONObject result = TaiSpeechModels.startWindowSwitch(context, spec, otherWindow);
                     if (!result.optBoolean("ok", false)) {
-                        AppNotice.show(context, result.optString("message",
-                            context.getString(R.string.termux_ai_model_action_failed)), true);
+                        AppNotice.show(context, TaiFailureText.of(context, result,
+                            R.string.termux_ai_model_action_failed), true);
                     }
                 } catch (JSONException e) {
                     AppNotice.show(context, R.string.termux_ai_model_action_failed, true);

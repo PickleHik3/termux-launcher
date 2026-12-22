@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.launcher.data.LauncherCategoryMoves.Move;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.data.LauncherCategoryMoves.Reason;
 import com.termux.app.launcher.data.LauncherCategoryMoves.Review;
 
@@ -20,6 +21,9 @@ import java.util.Map;
 
 public class LauncherCategoryMovesTest {
 
+    private static final AppDrawerCategoryList LIST = AppDrawerCategoryList.defaults()
+        .withCategory("Audio", null, null).list.renamed("information_reading", "Kuwait services");
+
     private static Map<String, String> map(String... pairs) {
         Map<String, String> map = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2) map.put(pairs[i], pairs[i + 1]);
@@ -34,7 +38,7 @@ public class LauncherCategoryMovesTest {
         Map<String, String> labels = map("com.fiio.control", "FiiO Control", "com.ibasso.volume", "iBasso");
 
         List<Move> moves = LauncherCategoryMoves.plan(now, answers, labels,
-            Collections.singleton("com.ibasso.volume"));
+            Collections.singleton("com.ibasso.volume"), LIST, map());
 
         assertEquals(Collections.singletonList(
             new Move("com.fiio.control", "FiiO Control", "entertainment", "audio")), moves);
@@ -54,8 +58,9 @@ public class LauncherCategoryMovesTest {
     }
 
     @Test public void aStoredReviewReadsBackTheSame() {
-        Review review = new Review(Reason.FILL, "audio", Collections.singletonList(
-            new Move("com.fiio.control", "FiiO Control", "entertainment", "audio")));
+        Review review = new Review(Reason.FILL, "audio", Arrays.asList(
+            new Move("com.fiio.control", "FiiO Control", "entertainment", "audio"),
+            new Move("com.example.dialer", "Phone", "social", "productivity", true)));
 
         Review read = LauncherCategoryMoves.decode(LauncherCategoryMoves.encode(review));
 
@@ -67,6 +72,24 @@ public class LauncherCategoryMovesTest {
 
     @Test public void anAnswerOfOtherIsNoMove() {
         assertTrue(LauncherCategoryMoves.plan(map("com.example.tool", "utilities"),
-            map("com.example.tool", "other"), map(), Collections.emptySet()).isEmpty());
+            map("com.example.tool", "other"), map(), Collections.emptySet(), LIST, map()).isEmpty());
+    }
+
+    /** The rules know the categories the app ships, and nothing of one the person made or renamed. */
+    @Test public void anAnswerAgainstWhatTheRulesAreSureOfIsDoubtful() {
+        Map<String, String> now = map("dialer", "social", "fiio", "utilities", "gmail", "utilities", "zain", "productivity",
+            "maps", "travel");
+        Map<String, String> answers = map("dialer", "productivity", "fiio", "audio", "gmail", "productivity", "zain", "utilities",
+            "maps", "information_reading");
+        Map<String, String> sure = map("dialer", "social", "fiio", "utilities", "gmail", "productivity",
+            "maps", "travel");
+
+        assertEquals(Arrays.asList(
+            new Move("dialer", "dialer", "social", "productivity", true),
+            new Move("fiio", "fiio", "utilities", "audio"),
+            new Move("gmail", "gmail", "utilities", "productivity"),
+            new Move("maps", "maps", "travel", "information_reading"),
+            new Move("zain", "zain", "productivity", "utilities")),
+            LauncherCategoryMoves.plan(now, answers, map(), Collections.emptySet(), LIST, sure));
     }
 }
