@@ -185,10 +185,23 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         open(updater, false);
     }
 
+    /**
+     * Opens the run that was under way in this process when its activity went, where it was; true
+     * when one is up. A repeat run is due by no version, so only this brings it back.
+     */
+    public boolean resumeRun() {
+        if (!FlowResume.pending())
+            return false;
+        open(FlowResume.updater());
+        return mOpen;
+    }
+
     /** Opens the Getting around card by itself (Settings); its button closes it. */
     public void openGettingAround() {
         if (mOpen)
             close(false);
+        // A run this puts away is over: its picks must not come back in a later one.
+        FlowResume.clear();
         open(true, true);
     }
 

@@ -1,0 +1,157 @@
+package com.termux.app.setup;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import com.termux.R;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Proxy;
+import java.time.Duration;
+
+/** A run of the flow by someone who has finished it before, driven by its own buttons. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class SetupRunTest {
+
+    private TermuxAppSharedPreferences mPrefs;
+
+    @Before
+    public void finishedBefore() {
+        mPrefs = TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication());
+        assertNotNull(mPrefs);
+        mPrefs.setSetupWizardVersion(SetupWizardGate.CURRENT);
+    }
+
+    @After
+    public void tearDown() {
+        FlowResume.clear();
+    }
+
+    /** Dark mode, a font size or new wallpaper colours start a new activity under the flow. */
+    @Test
+    public void aRepeatRunCarriesOnInANewActivity() {
+        Activity before = activity();
+        SetupWizardController run = controller(before);
+        run.open(true);
+        pause();
+        press(before, R.string.first_launch_showcase_continue);
+        assertTrue(shows(before, "2 / 5"));
+        run.release();
+
+        Activity after = activity();
+        assertTrue(controller(after).resumeRun());
+        assertTrue("on the step it was on", shows(after, "2 / 5"));
+    }
+
+    @Test
+    public void nothingIsResumedWithoutARun() {
+        Activity activity = activity();
+        SetupWizardController controller = controller(activity);
+        assertFalse(controller.resumeRun());
+        assertFalse(controller.isOpen());
+    }
+
+    @Test
+    public void aRunPutAwayForGettingAroundDoesNotComeBack() {
+        Activity activity = activity();
+        SetupWizardController controller = controller(activity);
+        controller.open(true);
+        controller.openGettingAround();
+        controller.handleBack();
+        assertFalse(controller.isOpen());
+        assertFalse(controller.resumeRun());
+    }
+
+    @Test
+    public void aDoubleTapAnswersOnePage() {
+        Activity activity = activity();
+        controller(activity).open(true);
+        pause();
+        press(activity, R.string.first_launch_showcase_continue);
+        press(activity, R.string.setup_continue);
+        assertTrue("the second tap is not for the page it brought up", shows(activity, "2 / 5"));
+        pause();
+        press(activity, R.string.setup_continue);
+        assertTrue(shows(activity, "3 / 5"));
+    }
+
+    // ---- the window ---------------------------------------------------------------------------
+
+    private static Activity activity() {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        FrameLayout root = new FrameLayout(activity);
+        root.setId(R.id.window_layers_root);
+        FrameLayout terminal = new FrameLayout(activity);
+        terminal.setId(R.id.terminal_root_container);
+        root.addView(terminal);
+        activity.setContentView(root);
+        return activity;
+    }
+
+    private SetupWizardController controller(Activity activity) {
+        SetupWizardController.TerminalSetup terminal = new SetupWizardController.TerminalSetup() {
+            @Override public TerminalState state() { return TerminalState.READY; }
+            @Override public void retry() { }
+            @Override public void explain() { }
+        };
+        return new SetupWizardController((SetupWizardController.Host) Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class<?>[] {SetupWizardController.Host.class},
+            (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "context":
+                    case "activity": return activity;
+                    case "findView": return activity.findViewById((Integer) args[0]);
+                    case "terminalSetup": return terminal;
+                    case "preferences": return mPrefs;
+                    default: return method.getReturnType() == boolean.class ? false : null;
+                }
+            }));
+    }
+
+    /** Long enough that the next tap is a new one. */
+    private static void pause() {
+        SystemClock.sleep(Duration.ofSeconds(1).toMillis());
+    }
+
+    private static void press(Activity activity, int label) {
+        View button = find(activity.findViewById(R.id.window_layers_root), activity.getString(label));
+        assertNotNull(activity.getString(label), button);
+        button.performClick();
+    }
+
+    private static boolean shows(Activity activity, String text) {
+        return find(activity.findViewById(R.id.window_layers_root), text) != null;
+    }
+
+    private static View find(View view, String text) {
+        if (view.getVisibility() != View.VISIBLE) return null;
+        if (view instanceof TextView && text.contentEquals(((TextView) view).getText())) return view;
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            View found = find(((ViewGroup) view).getChildAt(i), text);
+            if (found != null) return found;
+        }
+        return null;
+    }
+}
