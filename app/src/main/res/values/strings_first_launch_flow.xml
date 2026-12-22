@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first launch: its pages, the scenes they show and what the last one says. -->
+    <string name="flow_wordmark" translatable="false">Trmx</string>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Step %1$d of %2$d: %3$s</string>
+    <string name="flow_terminal_preparing">Preparing terminal…</string>
+    <string name="flow_terminal_failed">Terminal not ready</string>
+    <string name="flow_try_again">Try again</string>
+    <string name="flow_details">Details</string>
+
+    <string name="flow_welcome_title">Your phone.\n<i>Your terminal.</i></string>
+    <string name="flow_welcome_line">A home screen with a real terminal one swipe away.</string>
+    <string name="flow_welcome_swipe_up">Swipe up on the Dock</string>
+    <string name="flow_welcome_swipe_down">Swipe down on the Dock</string>
+    <string name="flow_welcome_back_up">This is a Workspace. Swipe up to go Home</string>
+    <string name="flow_welcome_back_down">This is a Workspace. Swipe down to go Home</string>
+
+    <string name="flow_layout_title">Choose where to <i>start.</i></string>
+    <string name="flow_layout_home">Home first</string>
+    <string name="flow_layout_home_line">Opens Home, with Workspaces a swipe away.</string>
+    <string name="flow_layout_terminal_home">Terminal first</string>
+    <string name="flow_layout_terminal_home_line">Opens a terminal, with Home a swipe away.</string>
+    <string name="flow_layout_terminal">Terminal only</string>
+    <string name="flow_layout_terminal_line">Opens a terminal. There is no Home.</string>
+
+    <string name="flow_customize_title">Make it <i>yours.</i></string>
+    <string name="flow_look_value">%1$s · %2$d dp</string>
+    <string name="flow_look_own">Your own</string>
+    <string name="flow_terminal_foot">You can switch shells later with chsh, and change the terminal engine in Settings.</string>
+
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">No pinned apps</string>
+    <string name="flow_dock_clock">Clock and date</string>
+    <string name="flow_dock_clock_line">On your first Home page. You can move or remove it there.</string>
+    <string name="flow_dock_pinned">Pinned apps</string>
+    <string name="flow_dock_add">Add an app</string>
+    <string name="flow_dock_earlier">Move %1$s earlier</string>
+    <string name="flow_dock_later">Move %1$s later</string>
+    <string name="flow_dock_remove">Unpin %1$s</string>
+    <string name="flow_dock_foot">Pinned apps stay where you put them. Frequent apps are separate and change as you use your phone.</string>
+    <string name="flow_dock_letters" translatable="false">A B C D E F G H I J K L M N O P Q R S T U V W X Y Z</string>
+
+    <string name="flow_extras_name">Extras</string>
+    <string name="flow_extras_line">None of this is needed to start. Settings has all of it later.</string>
+    <string name="flow_extras_none">None</string>
+    <string name="flow_extras_home">Home shortcuts</string>
+    <string name="flow_extras_sleep">Double tap to sleep</string>
+    <string name="flow_extras_sleep_line">Double tap an empty part of Home to turn the screen off.</string>
+    <string name="flow_access_sleep_line">Turn on Trmx under Accessibility. It is used only to turn the screen off and open the notification shade.</string>
+    <string name="flow_extras_tools">Terminal tools</string>
+    <string name="flow_extras_android">Android shell tools</string>
+    <string name="flow_extras_android_line">Commands for the clipboard, notifications, sensors and more. Replaces the need for Termux:API.</string>
+
+    <string name="flow_review_title">Ready when <i>you are.</i></string>
+    <string name="flow_review_title_preparing">Almost <i>there.</i></string>
+    <string name="flow_review_title_failed">The terminal needs <i>another try.</i></string>
+    <string name="flow_review_preparing_home">Still being prepared. Home works meanwhile, and the terminal opens there once it is ready.</string>
+    <string name="flow_review_preparing">Still being prepared. You can go on as soon as it is ready.</string>
+    <string name="flow_review_failed_home">It could not be set up. Home works without it, and you can try again now or later.</string>
+    <string name="flow_review_failed">It could not be set up. Check your connection and try again.</string>
+    <string name="flow_review_starts">Starts with</string>
+    <string name="flow_review_access">For what you chose</string>
+    <string name="flow_review_open_home">Open Home</string>
+    <string name="flow_review_open_terminal">Open terminal</string>
+    <string name="flow_review_open_anyway">Open anyway</string>
+    <string name="setup_progress_waits_terminal">%1$s waits for the terminal</string>
+
+    <string name="flow_scene_play">Play</string>
+    <string name="flow_scene_home_line">Swipe on an empty part of the Dock, then sideways for the next window.</string>
+    <string name="flow_scene_room_title">Room to work</string>
+    <string name="flow_scene_room_line">Keep several terminals side by side. The outlined one takes what you type.</string>
+    <string name="flow_scene_linux_title">A little more Linux</string>
+    <string name="flow_scene_linux_line">Linux apps with windows open beside your terminals. Add them under Extras.</string>
+    <string name="flow_scene_linux_files">Files\n\nnotes.txt\nphotos\nprojects</string>
+    <string name="flow_scene_linux_note">Things to try\n\nOpen a file from the file manager. Write here. Save it, and read it in the terminal.</string>
+    <string name="flow_scene_fish_title">A quick look at Fish</string>
+    <string name="flow_fish_offer">See what the Trmx setup adds.</string>
+    <string name="flow_scene_fish_line">The same commands, with more help while you type.</string>
+    <string name="flow_fish_prompt">The prompt</string>
+    <string name="flow_fish_prompt_line">Shows the folder you are in, the Git branch, and whether the last command failed.</string>
+    <string name="flow_fish_cd">Moving around</string>
+    <string name="flow_fish_cd_line">cd Music opens a folder. After that, z music goes back to it from anywhere.</string>
+    <string name="flow_fish_list">Listing files</string>
+    <string name="flow_fish_list_line">ls shows folders first, with icons and colours.</string>
+    <string name="flow_fish_suggest">Suggestions</string>
+    <string name="flow_fish_suggest_line">Commands you used before appear in grey as you type. The right arrow takes one.</string>
+    <string name="flow_scene_store_title">Find more tools</string>
+    <string name="flow_scene_store_line">Type tlstore in a terminal to browse and install them.</string>
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d pinned app</item>
+        <item quantity="other">%d pinned apps</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d added</item>
+        <item quantity="other">%d added</item>
+    </plurals>
+</resources>

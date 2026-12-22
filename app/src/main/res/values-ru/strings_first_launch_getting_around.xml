@@ -4,7 +4,6 @@
     <string name="fl_around_section_home">Главный экран</string>
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Поиск</string>
-    <string name="fl_around_foot">Это можно снова открыть из настроек.</string>
     <string name="fl_around_nav_title">Перемещение</string>
     <string name="fl_around_nav_line">Проведите по Dock, чтобы сделать шаг в эту сторону</string>
     <string name="fl_around_nav_1">В Workspace проведите по Dock вбок, чтобы переходить между окнами и панелями, вверх или вниз — между Workspace.</string>

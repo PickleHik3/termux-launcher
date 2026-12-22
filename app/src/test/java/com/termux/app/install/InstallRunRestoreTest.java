@@ -93,6 +93,26 @@ public class InstallRunRestoreTest {
         assertTrue("nothing is left asking to be tried again", run.unfinished().isEmpty());
     }
 
+    /** The first launch asks for its tools before there is a terminal to run them in. */
+    @Test public void withoutATerminalJobsWaitInLineAndStartOnceItIsThere() {
+        Context context = ApplicationProvider.getApplicationContext();
+        InstallRun run = InstallRun.get(context);
+        boolean[] terminal = {false};
+        run.setTerminalReady(() -> terminal[0]);
+        run.start(InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools"));
+        run.start(InstallJob.of(InstallJob.Kind.LINUX_APPS, "apps"));
+        assertFalse(run.isRunning());
+        assertTrue(run.waitsForTerminal());
+        run.onTerminalSettled();
+        assertFalse("its setup failed", run.isRunning());
+
+        terminal[0] = true;
+        run.onTerminalSettled();
+        assertEquals("tools", run.job().command);
+        assertEquals("in the order asked", "apps", run.next().command);
+        assertFalse(run.waitsForTerminal());
+    }
+
     @Test public void stopKeepsTheLineForTheNextTryAgain() throws Exception {
         InstallRun run = InstallRun.get(ApplicationProvider.getApplicationContext());
         run.start(InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools"));

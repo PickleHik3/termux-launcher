@@ -16,23 +16,21 @@ import com.termux.app.setup.progress.SetupProgress;
 import com.termux.app.setup.progress.SetupStatus;
 import com.termux.app.wall.UseAs;
 import com.termux.app.x11.GuiAppsSetupGuide;
-import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * The flow's last step: what works already, what still needs the user, what installs once the flow
- * ends, and the choices made, each a tap from its step. It is read afresh whenever it is shown and
+ * The flow's last step: whether the terminal is ready, the choices made, each a tap from its page,
+ * what installs once the flow ends, and what those choices still need from the person. The main
+ * button says where it leads ({@link FlowLanding}), so nothing is called ready before it is. It is read afresh whenever it is shown and
  * whenever the work under way changes; what installs is {@link FirstTimeSetupPlan#jobs}, the same
  * answer the flow's end acts on, so nothing under way is offered a second time.
  */
 final class ReviewSection implements SetupSection {
 
     @Nullable private SetupState mState;
+    @NonNull private final AccessRows mAccess = new AccessRows();
     @Nullable private View mPage;
     /** The work under way as the page says it. */
     @NonNull private String mSaid = "";
@@ -52,8 +50,34 @@ final class ReviewSection implements SetupSection {
         return R.string.first_launch_review_name;
     }
 
+    @NonNull
     @Override
-    public boolean canSkip() {
+    public CharSequence primary(@NonNull Context context, @NonNull SetupState state) {
+        switch (FlowLanding.of(state.useAs(), state.terminal())) {
+            case HOME: return context.getString(R.string.flow_review_open_home);
+            case TERMINAL: return context.getString(R.string.flow_review_open_terminal);
+            case RETRY: return context.getString(R.string.flow_try_again);
+            default: return context.getString(R.string.flow_terminal_preparing);
+        }
+    }
+
+    @Override
+    public boolean primaryEnabled(@NonNull SetupState state) {
+        return FlowLanding.of(state.useAs(), state.terminal()) != FlowLanding.WAIT;
+    }
+
+    /** With no Home and no terminal, the launcher can still be opened: nobody is held here. */
+    @Nullable
+    @Override
+    public CharSequence secondary(@NonNull Context context, @NonNull SetupState state) {
+        return FlowLanding.of(state.useAs(), state.terminal()).ends() ? null
+            : context.getString(R.string.flow_review_open_anyway);
+    }
+
+    @Override
+    public boolean onContinue(@NonNull SetupState state) {
+        if (FlowLanding.of(state.useAs(), state.terminal()).ends()) return true;
+        if (state.actions() != null) state.actions().retryTerminal();
         return false;
     }
 
@@ -94,30 +118,44 @@ final class ReviewSection implements SetupSection {
         List<SetupStatus> outstanding = SetupProgress.get(context).allOutstanding();
         LinearLayout page = FlowRows.page(context);
         mPage = page;
-        FlowRows.heading(page, R.string.first_launch_review_title, R.string.first_launch_review_line);
-        addReady(context, page, state, outstanding);
+        mAccess.begin(state);
+        TerminalState terminal = state.terminal();
+        SetupUi.headline(page, terminal == TerminalState.READY ? R.string.flow_review_title
+            : terminal == TerminalState.FAILED ? R.string.flow_review_title_failed
+            : R.string.flow_review_title_preparing, 36f);
+        addTerminal(context, page, state, terminal);
         addAttention(context, page, state, facts, outstanding);
+        LinearLayout choices = FlowRows.section(page, R.string.first_launch_review_choices);
+        SetupState.Actions actions = state.actions();
+        if (actions != null)
+            FlowRows.choice(FlowRows.row(choices, R.string.flow_review_starts, 0),
+                context.getString(LayoutSection.nameOf(state.useAs())), () -> actions.change(LayoutSection.class));
+        CustomizeSection.addChoices(context, choices, state, facts);
         addUnderWay(context, page, outstanding);
-        addInstalls(context, page, state, jobs);
-        addChoices(context, page, state, facts, jobs);
+        addInstalls(context, page, state, facts, jobs);
+        addAccess(context, page, state, facts, jobs);
         return page;
     }
 
-    private static void addReady(@NonNull Context context, @NonNull LinearLayout page,
-                                 @NonNull SetupState state, @NonNull List<SetupStatus> outstanding) {
-        boolean apps = state.useAs() != UseAs.TERMINAL;
-        // A failed terminal stands under what needs attention, where a tap explains it.
-        boolean failed = false;
-        for (SetupStatus status : outstanding) failed |= status.about == SetupStatus.About.TERMINAL;
-        if (!apps && failed) return;
-        LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_ready);
-        if (apps)
-            FlowRows.row(rows, R.string.first_launch_review_apps, 0).withTick(true);
-        boolean here = new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "login").isFile();
-        if (failed) return;
-        FlowRows.row(rows, R.string.first_launch_terminal_name, here
-            ? R.string.first_launch_review_terminal_ready
-            : R.string.first_launch_review_terminal_preparing).withTick(here);
+    /** The terminal apart from everything optional: it is the one thing that has to be there. */
+    private static void addTerminal(@NonNull Context context, @NonNull LinearLayout page,
+                                    @NonNull SetupState state, @NonNull TerminalState terminal) {
+        boolean home = state.useAs() != UseAs.TERMINAL;
+        if (terminal == TerminalState.READY) return;
+        LinearLayout rows = FlowRows.section(page, 0);
+        SetupState.Actions actions = state.actions();
+        boolean failed = terminal == TerminalState.FAILED;
+        FlowRows.Row row = FlowRows.row(rows, R.string.first_launch_terminal_name, failed
+            ? (home ? R.string.flow_review_failed_home : R.string.flow_review_failed)
+            : home ? R.string.flow_review_preparing_home : R.string.flow_review_preparing);
+        if (!failed || actions == null) return;
+        // What it said is behind Details, never on the page.
+        row.inside.setVisibility(View.VISIBLE);
+        row.inside.addView(FlowRows.actionPills(context, new CharSequence[] {
+            context.getString(R.string.flow_try_again), context.getString(R.string.flow_details)}, index -> {
+                if (index == 0) actions.retryTerminal();
+                else actions.explainTerminal();
+            }), SetupUi.matchWrap(0));
     }
 
     private static void addAttention(@NonNull Context context, @NonNull LinearLayout page,
@@ -125,12 +163,11 @@ final class ReviewSection implements SetupSection {
                                      @NonNull List<SetupStatus> outstanding) {
         List<SetupStatus> failed = new ArrayList<>();
         for (SetupStatus status : outstanding)
-            if (status.kind == SetupStatus.Kind.ATTENTION) failed.add(status);
+            if (status.kind == SetupStatus.Kind.ATTENTION && status.about != SetupStatus.About.TERMINAL)
+                failed.add(status);
         boolean key = FirstTimeSetupPlan.assistantLacksKey(state.picks());
-        boolean voice = !state.picks().skipped && state.picks().voiceDictate
-            && !PermissionsSection.granted(context, PermissionRows.Id.MICROPHONE);
         boolean linux = FirstTimeSetupPlan.linuxLacksAccount(state.picks(), facts);
-        if (failed.isEmpty() && !key && !voice && !linux) return;
+        if (failed.isEmpty() && !key && !linux) return;
         LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_attention);
         for (SetupStatus status : failed) addStatus(context, rows, status);
         if (key)
@@ -139,28 +176,35 @@ final class ReviewSection implements SetupSection {
         if (linux)
             change(state, FlowRows.row(rows, R.string.first_setup_gui_title,
                 R.string.first_launch_review_linux_account), FirstTimeSetupSection.class);
-        if (voice)
-            change(state, FlowRows.row(rows, R.string.first_setup_voice_title,
-                R.string.first_launch_review_microphone), PermissionsSection.class);
     }
 
-    /** What the phone keeps closed for now. Declining is fine, so it is a choice like the others. */
-    @NonNull
-    private static String accessLine(@NonNull Context context, @NonNull SetupState state) {
-        List<String> closed = new ArrayList<>();
-        for (PermissionRows.Id id : PermissionsSection.rows(context, state))
-            // Shizuku and root are for the few who have them.
-            if (id != PermissionRows.Id.PRIVILEGED && !PermissionsSection.granted(context, id))
-                closed.add(context.getString(PermissionsSection.titleOf(id)));
-        return closed.isEmpty() ? context.getString(R.string.first_launch_review_access_all)
-            : context.getString(R.string.first_launch_review_access_line, String.join(", ", closed));
+    /** What the choices made need from Android, and nothing else. Declining is fine. */
+    private void addAccess(@NonNull Context context, @NonNull LinearLayout page, @NonNull SetupState state,
+                           @NonNull FirstTimeSetupPlan.Facts facts, @NonNull FirstTimeSetupPlan.Jobs jobs) {
+        List<PermissionRows.Id> ids = PermissionRows.chosen(state.useAs(), offersBlur(state),
+            jobs.linuxApps || !jobs.storeItems.isEmpty() || !jobs.models.isEmpty(),
+            state.picks().voiceDictate, HomeSleep.on(context, state.picks()));
+        if (ids.isEmpty()) return;
+        LinearLayout rows = FlowRows.section(page, R.string.flow_review_access);
+        for (PermissionRows.Id id : ids) mAccess.add(context, rows, id);
+        FlowRows.body(page, context.getString(R.string.first_launch_permissions_line), 10);
+    }
+
+    /** The Look blurs the wallpaper and Android has kept it back: offered here once, and not again on Home. */
+    private static boolean offersBlur(@NonNull SetupState state) {
+        FlowPicks picks = state.picks();
+        SetupState.Actions actions = state.actions();
+        if (picks.lookId == null || !LookSection.blursWallpaper(picks.lookId)) return false;
+        if (actions != null && actions.wallpaperRefused()) picks.wallpaperOffered = true;
+        return picks.wallpaperOffered;
     }
 
     private static void addUnderWay(@NonNull Context context, @NonNull LinearLayout page,
                                     @NonNull List<SetupStatus> outstanding) {
         LinearLayout rows = null;
         for (SetupStatus status : outstanding) {
-            if (status.kind == SetupStatus.Kind.ATTENTION) continue;
+            // The terminal has its own row at the top.
+            if (status.kind == SetupStatus.Kind.ATTENTION || status.about == SetupStatus.About.TERMINAL) continue;
             if (rows == null) rows = FlowRows.section(page, R.string.first_launch_review_under_way);
             addStatus(context, rows, status);
         }
@@ -173,10 +217,12 @@ final class ReviewSection implements SetupSection {
     }
 
     private static void addInstalls(@NonNull Context context, @NonNull LinearLayout page,
-                                    @NonNull SetupState state, @NonNull FirstTimeSetupPlan.Jobs jobs) {
+                                    @NonNull SetupState state, @NonNull FirstTimeSetupPlan.Facts facts,
+                                    @NonNull FirstTimeSetupPlan.Jobs jobs) {
         LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_installs);
         for (String item : jobs.storeItems)
-            change(state, FlowRows.row(rows, itemTitle(item), 0),
+            change(state, FlowRows.row(rows, itemTitle(item),
+                FirstTimeSetupPlan.ITEM_FISH.equals(item) ? R.string.first_launch_review_shell_installs : 0),
                 FirstTimeSetupPlan.ITEM_FISH.equals(item) ? TerminalSection.class
                     : FirstTimeSetupSection.class);
         boolean unsized = !jobs.storeItems.isEmpty();
@@ -220,53 +266,7 @@ final class ReviewSection implements SetupSection {
             FlowRows.row(rows, context.getString(unsized ? R.string.first_launch_review_total_at_least
                 : R.string.first_launch_review_total,
                 android.text.format.Formatter.formatShortFileSize(context, bytes)), null);
-        SetupState.Actions actions = state.actions();
-        if (actions != null)
-            FlowRows.row(rows, R.string.first_launch_review_follow,
-                R.string.first_launch_review_follow_line).onTap(actions::finishAndFollow);
-    }
-
-    private static void addChoices(@NonNull Context context, @NonNull LinearLayout page,
-                                   @NonNull SetupState state, @NonNull FirstTimeSetupPlan.Facts facts,
-                                   @NonNull FirstTimeSetupPlan.Jobs jobs) {
-        LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_choices);
-        change(state, FlowRows.row(rows, R.string.first_launch_layout_name,
-            state.useAs() == UseAs.HOME ? R.string.setup_home_choice
-                : state.useAs() == UseAs.TERMINAL_HOME ? R.string.setup_terminal_home_choice
-                : R.string.setup_terminal_choice), LayoutSection.class);
-        change(state, FlowRows.row(rows, context.getString(R.string.first_launch_terminal_name),
-            shellLine(context, facts, jobs)), TerminalSection.class);
-        FlowPicks picks = state.picks();
-        // The Look step was up, so its choices count.
-        if (picks.lookId != null) {
-            FontCatalog.Family font = LookSection.picked(context, picks);
-            change(state, FlowRows.row(rows, context.getString(R.string.first_launch_look_name),
-                context.getString(R.string.first_launch_review_look_line,
-                    LookSection.lookName(context, picks.lookId),
-                    font == null ? LookSection.nowName(context) : font.displayName, picks.textDp)),
-                LookSection.class);
-        }
-        SetupState.Actions actions = state.actions();
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        FlowRows.Row wallpaper = FlowRows.row(rows, R.string.first_launch_look_picture,
-            prefs == null || prefs.isUseSystemWallpaperEnabled()
-                ? R.string.first_launch_review_wallpaper : R.string.first_launch_review_wallpaper_off);
-        if (actions != null) wallpaper.onTap(actions::pickWallpaper);
-        change(state, FlowRows.row(rows, context.getString(R.string.first_launch_permissions_name),
-            accessLine(context, state)), PermissionsSection.class);
-    }
-
-    /** What new terminals open in, and that the open one stays as it is while Fish installs. */
-    @NonNull
-    static String shellLine(@NonNull Context context, @NonNull FirstTimeSetupPlan.Facts facts,
-                            @NonNull FirstTimeSetupPlan.Jobs jobs) {
-        if (jobs.storeItems.contains(FirstTimeSetupPlan.ITEM_FISH))
-            return context.getString(R.string.first_launch_review_shell_installs);
-        if (!jobs.stockShell && facts.onTheWay.contains(FirstTimeSetupPlan.ITEM_FISH))
-            return context.getString(R.string.first_launch_review_shell_installing);
-        String shell = jobs.stockShell ? LoginShell.STOCK : facts.loginShell;
-        return context.getString(R.string.first_launch_review_shell_now,
-            shell.isEmpty() ? shell : shell.substring(0, 1).toUpperCase(Locale.ROOT) + shell.substring(1));
+        FlowRows.body(page, context.getString(R.string.first_launch_review_follow_line), 10);
     }
 
     private static void change(@NonNull SetupState state, @NonNull FlowRows.Row row,

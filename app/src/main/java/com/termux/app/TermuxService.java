@@ -147,7 +147,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // load and TermuxActivity handles reloads
         mProperties = TermuxAppSharedProperties.getProperties();
         mShellManager = TermuxShellManager.getShellManager();
-        runStartForeground();
+        if (!sNotificationHeld) runStartForeground();
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
         openWaylandSocket();
@@ -186,8 +186,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Logger.logDebug(LOG_TAG, "onStartCommand");
+        // Another app's command promised a notification when it started the service.
+        if (intent != null && intent.getAction() != null) sNotificationHeld = false;
         // Run again in case service is already started and onCreate() is not called
-        runStartForeground();
+        if (!sNotificationHeld) runStartForeground();
         String action = null;
         if (intent != null) {
             Logger.logVerboseExtended(LOG_TAG, "Intent Received:\n" + IntentUtils.getIntentString(intent));
@@ -274,6 +276,29 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** The activity goes for a configuration change: its unbinding leaves an empty service running. */
     void expectActivityBack() {
         mActivityReturns = true;
+    }
+
+    /**
+     * The first launch has not introduced the app yet: the service stays out of the shade. Its
+     * notification's channel makes Android ask to allow notifications by itself (the app targets
+     * sdk 28), which would come before a word about what they are for. Set by the activity before
+     * it starts the service, which it then does without promising a notification.
+     */
+    private static volatile boolean sNotificationHeld;
+
+    static void holdNotification(boolean held) {
+        sNotificationHeld = held;
+    }
+
+    static boolean isNotificationHeld() {
+        return sNotificationHeld;
+    }
+
+    /** Shows the notification that was held, and keeps the service running with it. */
+    void releaseNotification() {
+        if (!sNotificationHeld) return;
+        sNotificationHeld = false;
+        runStartForeground();
     }
 
     /**
@@ -1127,7 +1152,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             // finishes, dropping the user to another launcher (WallRow.lastShellClosedShowsHome).
             LifecycleTrail.service("stop", "nothing left to run and the activity does not keep it");
             requestStopService();
-        } else {
+        } else if (!sNotificationHeld) {
             ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
         }
     }

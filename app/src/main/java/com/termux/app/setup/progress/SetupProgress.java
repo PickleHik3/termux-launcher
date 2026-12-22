@@ -51,6 +51,7 @@ public final class SetupProgress {
     @NonNull private final SetupStatus.Dismissed dismissed = new SetupStatus.Dismissed();
     @NonNull private final List<Runnable> watchers = new ArrayList<>();
     @NonNull private BooleanSupplier terminalFailed = () -> false;
+    @NonNull private BooleanSupplier terminalPreparing = () -> false;
     @NonNull private List<TaiDownloadHub.Snapshot> downloads = Collections.emptyList();
     @Nullable private SetupStatus told;
     @NonNull private List<SetupStatus> toldAll = Collections.emptyList();
@@ -72,9 +73,10 @@ public final class SetupProgress {
         return instance;
     }
 
-    /** Whether the terminal's own setup failed: the installer's to say. */
-    public void setTerminalFailed(@NonNull BooleanSupplier failed) {
+    /** Whether the terminal's own setup failed, and whether it runs: the installer's to say. */
+    public void setTerminal(@NonNull BooleanSupplier failed, @NonNull BooleanSupplier preparing) {
         terminalFailed = failed;
+        terminalPreparing = preparing;
     }
 
     /** Runs {@code watcher} whenever {@link #shown} or anything else outstanding became another. */
@@ -140,18 +142,6 @@ public final class SetupProgress {
         return all;
     }
 
-    /** Opens the work that runs: the installs', or the model downloads' when {@code onlyModels}. */
-    public static void openWork(@NonNull Context context, boolean onlyModels) {
-        for (SetupStatus status : get(context).allOutstanding()) {
-            if (status.kind == SetupStatus.Kind.WORKING) {
-                open(context, status);
-                return;
-            }
-        }
-        // Not under way yet, as it starts off the main thread.
-        open(context, onlyModels ? SetupStatus.models() : null);
-    }
-
     /** Puts {@code status} away; it comes back only as {@link SetupStatus.Dismissed} says. */
     public void dismiss(@NonNull SetupStatus status) {
         dismissed.add(status);
@@ -168,7 +158,9 @@ public final class SetupProgress {
         parts.install = run.state();
         parts.job = run.job();
         parts.startedAtMs = run.startedAtMs();
+        parts.terminalPreparing = terminalPreparing.getAsBoolean();
         parts.next = run.next();
+        parts.nextWaits = run.waitsForTerminal();
         parts.unfinished = run.unfinished();
         long since = System.currentTimeMillis() - FAILED_DOWNLOAD_MS;
         for (TaiDownloadHub.Snapshot download : downloads) {
@@ -197,7 +189,8 @@ public final class SetupProgress {
     public static String text(@NonNull Context context, @NonNull SetupStatus status) {
         boolean attention = status.kind == SetupStatus.Kind.ATTENTION;
         switch (status.about) {
-            case TERMINAL: return context.getString(R.string.bootstrap_error_title);
+            case TERMINAL: return context.getString(attention ? R.string.bootstrap_error_title
+                : R.string.flow_terminal_preparing);
             case MODELS: return context.getString(attention ? R.string.setup_progress_models_failed
                 : status.kind == SetupStatus.Kind.WAITING ? R.string.setup_progress_models_waiting
                 : R.string.setup_progress_models);
@@ -209,6 +202,8 @@ public final class SetupProgress {
             default:
                 String title = InstallScreen.title(context, status.job);
                 if (attention) return context.getString(R.string.setup_progress_failed, title);
+                if (status.kind == SetupStatus.Kind.WAITING)
+                    return context.getString(R.string.setup_progress_waits_terminal, title);
                 // "Removing XFCE" says it already.
                 return status.job == null || status.job.kind == InstallJob.Kind.DESKTOP_REMOVE ? title
                     : context.getString(R.string.setup_progress_installing, title);
@@ -239,6 +234,9 @@ public final class SetupProgress {
 
     /** Opens where {@code status} is followed and tried again; the install screen for null. */
     public static void open(@NonNull Context context, @Nullable SetupStatus status) {
+        // Home says how the terminal's setup goes; there is no screen of its own for it.
+        if (status != null && status.about == SetupStatus.About.TERMINAL
+            && status.kind == SetupStatus.Kind.WORKING) return;
         if (status != null && status.about == SetupStatus.About.SHELL) {
             // Read; there is nowhere to go for it.
             get(context).dismiss(status);

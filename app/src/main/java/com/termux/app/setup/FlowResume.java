@@ -13,6 +13,8 @@ final class FlowResume {
 
     private static int sIndex = -1;
     private static boolean sUpdater;
+    /** The page opened from the step to change something, or null on the step itself. */
+    @Nullable private static Class<? extends SetupSection> sEditor;
     /** The wallpaper picker has the screen, the flow waiting behind it. */
     private static boolean sPicking;
     @Nullable private static FlowPicks sPicks;
@@ -29,11 +31,22 @@ final class FlowResume {
         sIndex = 0;
         sUpdater = updater;
         sPicks = picks;
+        sEditor = null;
     }
 
     /** The run is on this step. */
     static void at(int index) {
         if (pending()) sIndex = Math.max(0, index);
+    }
+
+    /** The run has {@code editor} open over its step; null when it closed. */
+    static void editing(@Nullable Class<? extends SetupSection> editor) {
+        if (pending()) sEditor = editor;
+    }
+
+    @Nullable
+    static Class<? extends SetupSection> editor() {
+        return sEditor;
     }
 
     /** The step to open on, within a flow of {@code steps}. */
@@ -64,5 +77,6 @@ final class FlowResume {
         sUpdater = false;
         sPicking = false;
         sPicks = null;
+        sEditor = null;
     }
 }

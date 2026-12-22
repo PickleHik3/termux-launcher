@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The First time setup card. -->
-    <string name="first_setup_section_recommended">Recommended</string>
     <string name="first_setup_section_ai">AI features</string>
-    <string name="first_setup_section_quick">Quick start</string>
 
     <string name="first_setup_gui_title">Linux apps</string>
     <string name="first_setup_gui_line">Desktop apps, each in a window</string>
@@ -12,10 +10,9 @@
     <string name="first_setup_linux_on_the_way">Installing. Tap to see it</string>
     <string name="first_setup_linux_account">%1$s needs a username and a password. Tap More choices to install it.</string>
     <string name="first_setup_android_title">Android integration</string>
-    <string name="first_setup_android_line">Replaces the need for Termux:API</string>
 
     <string name="first_setup_voice_title">Voice Dictate</string>
-    <string name="first_setup_voice_line">Speak into any shell</string>
+    <string name="first_setup_voice_line">Turns speech into text you can edit</string>
     <string name="first_setup_voice_english">English only</string>
     <string name="first_setup_voice_all">Every language</string>
     <string name="first_setup_read_title">Read aloud</string>

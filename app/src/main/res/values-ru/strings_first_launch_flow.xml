@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Шаг %1$d из %2$d: %3$s</string>
+    <string name="flow_terminal_preparing">Терминал готовится…</string>
+    <string name="flow_terminal_failed">Терминал не готов</string>
+    <string name="flow_try_again">Повторить</string>
+    <string name="flow_details">Подробнее</string>
+
+    <string name="flow_welcome_title">Ваш телефон.\n<i>Ваш терминал.</i></string>
+    <string name="flow_welcome_line">Главный экран и настоящий терминал в одном движении.</string>
+    <string name="flow_welcome_swipe_up">Проведите вверх по Dock</string>
+    <string name="flow_welcome_swipe_down">Проведите вниз по Dock</string>
+    <string name="flow_welcome_back_up">Это Workspace. Проведите вверх, чтобы вернуться на главный экран</string>
+    <string name="flow_welcome_back_down">Это Workspace. Проведите вниз, чтобы вернуться на главный экран</string>
+
+    <string name="flow_layout_title">Выберите, с чего <i>начать.</i></string>
+    <string name="flow_layout_home">Сначала главный экран</string>
+    <string name="flow_layout_home_line">Открывается главный экран, Workspace — в одном движении.</string>
+    <string name="flow_layout_terminal_home">Сначала терминал</string>
+    <string name="flow_layout_terminal_home_line">Открывается терминал, главный экран — в одном движении.</string>
+    <string name="flow_layout_terminal">Только терминал</string>
+    <string name="flow_layout_terminal_line">Открывается терминал, главного экрана нет.</string>
+
+    <string name="flow_customize_title">Настройте <i>под себя.</i></string>
+    <string name="flow_look_value">%1$s · %2$d dp</string>
+    <string name="flow_look_own">Ваш</string>
+    <string name="flow_terminal_foot">Оболочку можно сменить позже командой chsh, а движок терминала — в настройках.</string>
+
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">Нет закреплённых</string>
+    <string name="flow_dock_clock">Часы и дата</string>
+    <string name="flow_dock_clock_line">На первой странице главного экрана. Там их можно переместить или убрать.</string>
+    <string name="flow_dock_pinned">Закреплённые приложения</string>
+    <string name="flow_dock_add">Добавить приложение</string>
+    <string name="flow_dock_earlier">Переместить %1$s ближе к началу</string>
+    <string name="flow_dock_later">Переместить %1$s ближе к концу</string>
+    <string name="flow_dock_remove">Открепить %1$s</string>
+    <string name="flow_dock_foot">Закреплённые приложения остаются на своих местах. Частые приложения показаны отдельно и меняются по мере использования.</string>
+
+    <string name="flow_extras_name">Дополнения</string>
+    <string name="flow_extras_line">Для начала ничего из этого не нужно. Всё это есть в настройках.</string>
+    <string name="flow_extras_none">Нет</string>
+    <string name="flow_extras_home">Действия на главном экране</string>
+    <string name="flow_extras_sleep">Двойное нажатие выключает экран</string>
+    <string name="flow_extras_sleep_line">Дважды нажмите пустое место на главном экране, чтобы выключить экран.</string>
+    <string name="flow_access_sleep_line">Включите Trmx в разделе «Спец. возможности». Это нужно только для выключения экрана и открытия шторки.</string>
+    <string name="flow_extras_tools">Инструменты терминала</string>
+    <string name="flow_extras_android">Команды Android в оболочке</string>
+    <string name="flow_extras_android_line">Команды для буфера обмена, уведомлений, датчиков и другого. Termux:API не нужен.</string>
+
+    <string name="flow_review_title">Всё готово, <i>можно начинать.</i></string>
+    <string name="flow_review_title_preparing">Почти <i>готово.</i></string>
+    <string name="flow_review_title_failed">Терминал нужно <i>настроить ещё раз.</i></string>
+    <string name="flow_review_preparing_home">Ещё готовится. Главный экран уже работает, терминал можно будет открыть оттуда.</string>
+    <string name="flow_review_preparing">Ещё готовится. Продолжить можно, как только он будет готов.</string>
+    <string name="flow_review_failed_home">Настроить его не удалось. Главный экран работает и без него, повторить можно сейчас или позже.</string>
+    <string name="flow_review_failed">Настроить его не удалось. Проверьте подключение и повторите.</string>
+    <string name="flow_review_starts">Начинается с</string>
+    <string name="flow_review_access">Для выбранного</string>
+    <string name="flow_review_open_home">Открыть главный экран</string>
+    <string name="flow_review_open_terminal">Открыть терминал</string>
+    <string name="flow_review_open_anyway">Всё равно открыть</string>
+    <string name="setup_progress_waits_terminal">%1$s: ожидает терминал</string>
+
+    <string name="flow_scene_play">Воспроизвести</string>
+    <string name="flow_scene_home_line">Проведите по пустому месту Dock, затем вбок — к следующему окну.</string>
+    <string name="flow_scene_room_title">Место для работы</string>
+    <string name="flow_scene_room_line">Держите рядом несколько терминалов. Ввод идёт в тот, что обведён.</string>
+    <string name="flow_scene_linux_title">Ещё немного Linux</string>
+    <string name="flow_scene_linux_line">Оконные приложения Linux открываются рядом с терминалами. Добавьте их в «Дополнениях».</string>
+    <string name="flow_scene_linux_files">Файлы\n\nзаметки.txt\nфото\nпроекты</string>
+    <string name="flow_scene_linux_note">Что попробовать\n\nОткройте файл из файлового менеджера. Напишите здесь. Сохраните и прочитайте в терминале.</string>
+    <string name="flow_scene_fish_title">Коротко о Fish</string>
+    <string name="flow_fish_offer">Посмотрите, что добавляет настройка Trmx.</string>
+    <string name="flow_scene_fish_line">Те же команды и больше подсказок при вводе.</string>
+    <string name="flow_fish_prompt">Приглашение</string>
+    <string name="flow_fish_prompt_line">Показывает папку, ветку Git и ошибку последней команды.</string>
+    <string name="flow_fish_cd">Переход по папкам</string>
+    <string name="flow_fish_cd_line">cd Music открывает папку. Потом z music вернёт в неё откуда угодно.</string>
+    <string name="flow_fish_list">Список файлов</string>
+    <string name="flow_fish_list_line">ls показывает сначала папки, со значками и цветами.</string>
+    <string name="flow_fish_suggest">Подсказки</string>
+    <string name="flow_fish_suggest_line">Прежние команды появляются серым при вводе. Стрелка вправо принимает подсказку.</string>
+    <string name="flow_scene_store_title">Больше инструментов</string>
+    <string name="flow_scene_store_line">Введите tlstore в терминале, чтобы посмотреть и установить.</string>
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d закреплённое</item>
+        <item quantity="few">%d закреплённых</item>
+        <item quantity="many">%d закреплённых</item>
+        <item quantity="other">%d закреплённых</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d добавлено</item>
+        <item quantity="few">%d добавлено</item>
+        <item quantity="many">%d добавлено</item>
+        <item quantity="other">%d добавлено</item>
+    </plurals>
+</resources>
