@@ -1159,7 +1159,6 @@ public final class EditModeController {
         }
         mMiniature = null;
         mStage = null;
-        mNavBand = null;
         mThingStrip = null;
         mLayoutSwitch = null;
         mLinkRow = null;
@@ -1418,7 +1417,7 @@ public final class EditModeController {
             if (view.getPaddingBottom() != bars.bottom || view.getPaddingLeft() != bars.left
                 || view.getPaddingRight() != bars.right) {
                 view.setPadding(bars.left, 0, bars.right, bars.bottom);
-                // The band under the navigation bar follows the bar's height: stand the views again
+                // The ground and the sheet reach under the bars: stand the views again
                 // (after this pass, never from inside it).
                 view.post(this::place);
             }
@@ -1484,13 +1483,6 @@ public final class EditModeController {
         mTargetsView = new MiniatureTargetsView(context, mTargetSource);
         overlay.addView(mTargetsView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        // Under the cards: the sheet's colour across the navigation bar's band, so the card's side
-        // gaps and bottom corners never show the desktop there.
-        mNavBand = new View(context);
-        mNavBand.setBackground(com.termux.app.surfaces.EditSurfaceLook.sheetBand(context));
-        mNavBand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        overlay.addView(mNavBand, topParams(0));
-        setVisible(mNavBand, false);
         mPreviewColumn = buildPreviewColumn(context);
         overlay.addView(mPreviewColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
@@ -4943,13 +4935,14 @@ public final class EditModeController {
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
-        if (mNavBand != null) {
-            // Across the pane under a tall sheet; under the sheet's own width beside the miniature.
-            setVisible(mNavBand, room.bottomInset > 0);
-            if (room.bottomInset > 0) {
-                setFrame(mNavBand, room.width > room.height ? pose.paneLeft : 0,
-                    room.height - room.bottomInset, 0, room.bottomInset);
+        if (mStage != null) {
+            // The whole overlay, under the system bars too: the stage's own px are the overlay's.
+            ViewGroup.LayoutParams stage = mStage.getLayoutParams();
+            if (stage.width != overlay.getWidth() || stage.height != room.height) {
+                mStage.setLayoutParams(new FrameLayout.LayoutParams(overlay.getWidth(), room.height,
+                    Gravity.TOP | Gravity.LEFT));
             }
+            mStage.setTranslationX(-overlay.getPaddingLeft());
         }
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mPreviewColumn != null) {
@@ -5016,7 +5009,10 @@ public final class EditModeController {
             MiniatureMapper map = mMiniature.mapper();
             board.drawBoard(map.scale(), map.pivotX(), map.pivotY(), map.translationX(), map.translationY());
         }
-        if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
+        if (mStage != null) {
+            float in = overlay.getPaddingLeft();
+            mStage.setHole(left + in, top, right + in, bottom, to.radiusPx);
+        }
         if (mStage != null && mMiniature != null) {
             if (to.board() && mHost instanceof LooksHost && mRoom != null) {
                 // The panel is wallpaper to its edges where the scaled shell does not reach.
@@ -6787,8 +6783,6 @@ public final class EditModeController {
     /** The plain path's side padding: it is text on the stage, not a pill, so it takes no chip padding. */
     static final int STRIP_PATH_PAD_DP = 4;
 
-    /** The sheet's colour under the system navigation bar ({@link #place}). */
-    @Nullable private View mNavBand;
     /** Edit mode's bar, meter and cards, dressed while visible; made with the first one built. */
     @Nullable private com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
 

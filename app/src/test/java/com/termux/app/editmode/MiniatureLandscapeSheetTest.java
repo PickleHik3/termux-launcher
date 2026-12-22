@@ -136,4 +136,17 @@ public class MiniatureLandscapeSheetTest {
         assertTrue("it reaches the right edge, not as far in as it starts: " + params.rightMargin,
             params.rightMargin < layer.getWidth() / 4);
     }
+
+    /** The ground covers the screen under the system's bars too: no strip of the desktop shows at an edge. */
+    @Test public void theGroundReachesUnderTheSystemBars() {
+        openAndLayOut();
+        View stage = controller.stageView();
+        View overlay = (View) stage.getParent();
+        // What the overlay keeps its views out of: the bars.
+        overlay.setPadding(30, 0, 40, 20);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0f, stage.getX(), 0f);
+        assertEquals(overlay.getWidth(), stage.getWidth());
+        assertEquals(overlay.getHeight(), stage.getHeight());
+    }
 }
