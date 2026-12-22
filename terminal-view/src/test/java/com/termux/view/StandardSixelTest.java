@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Typeface;
 
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
@@ -117,6 +119,18 @@ public class StandardSixelTest {
         send("\033Pq#1!120~\033\\");
         assertEquals(0, TerminalView.edgeBackColor(mTerminal.getContent(), 0, 0,
             mTerminal.mColors.mCurrentColors, false, false, 0xFFFFFFFF));
+    }
+
+    /** The 301st picture held: its number is past the last palette colour. */
+    @Test
+    public void aSecondCursorDrawsOverAPicture() {
+        mTerminal.getScreen().setChar(0, 0, '+', TextStyle.encodeBitmap(300, 0, 0));
+        send("\033[?25l\033[>29;2:1:1 q");
+        TerminalRenderer renderer = new TerminalRenderer(20, Typeface.MONOSPACE, null);
+        Bitmap screen = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
+        renderer.render(mTerminal, new Canvas(screen), 0, -1, -1, -1, -1, false, 0, 0f);
+        assertEquals(mTerminal.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR],
+            screen.getPixel((int) (renderer.mFontWidth / 2), renderer.mFontLineSpacing / 2 + renderer.mFontLineSpacingAndAscent));
     }
 
     @Test

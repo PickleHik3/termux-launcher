@@ -1308,6 +1308,8 @@ public final class TerminalBuffer implements TerminalContent {
             int endOfLine = (rectangular || y + 1 == bottom) ? right : rightMargin;
             for (int x = startOfLine; x < endOfLine; x++) {
                 long currentStyle = line.getStyle(x);
+                // A picture's cell holds the picture's number where another holds these.
+                if (TextStyle.isBitmap(currentStyle)) continue;
                 int foreColor = TextStyle.decodeForeColor(currentStyle);
                 int backColor = TextStyle.decodeBackColor(currentStyle);
                 int effect = TextStyle.decodeEffect(currentStyle);

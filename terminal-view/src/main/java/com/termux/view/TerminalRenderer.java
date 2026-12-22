@@ -3270,9 +3270,11 @@ public final class TerminalRenderer {
             int chars = Math.max(1, endIndex - startIndex);
             long style = row.getStyle(startColumn);
             int shape = cursor.shape == 29 ? emulator.getCursorStyle() : kittyCursorShape(cursor.shape);
-            int cellForeground = resolveCellColor(TextStyle.decodeForeColor(style), palette);
-            int cellBackground = resolveCellColor(TextStyle.decodeBackColor(style), palette);
-            if (reverseVideo ^ ((TextStyle.decodeEffect(style) & TextStyle.CHARACTER_ATTRIBUTE_INVERSE) != 0)) {
+            // A picture's cell holds the picture's number where another holds its colours.
+            long colors = TextStyle.isBitmap(style) ? TextStyle.NORMAL : style;
+            int cellForeground = resolveCellColor(TextStyle.decodeForeColor(colors), palette);
+            int cellBackground = resolveCellColor(TextStyle.decodeBackColor(colors), palette);
+            if (reverseVideo ^ ((TextStyle.decodeEffect(colors) & TextStyle.CHARACTER_ATTRIBUTE_INVERSE) != 0)) {
                 int swap = cellForeground;
                 cellForeground = cellBackground;
                 cellBackground = swap;
