@@ -2259,7 +2259,11 @@
     <string name="palette_confirm_title">Выполнить «%1$s»?</string>
     <string name="palette_confirm_run">Запустить</string>
     <string name="palette_action_failed">Не удалось выполнить «%1$s»</string>
-    <string name="palette_no_match">НЕ НАЙДЕНО — ⏎ ВЫПОЛНИТ «%1$s» В ОБОЛОЧКЕ</string>
+    <string name="palette_no_match">НЕ НАЙДЕНО: «%1$s»</string>
+    <string name="palette_run_in_shell">Выполнить «%1$s» в оболочке</string>
+    <string name="palette_shell_empty">ВВЕДИТЕ КОМАНДУ ДЛЯ ОБОЛОЧКИ</string>
+    <string name="palette_shell_no_terminal">ОТКРОЙТЕ ТЕРМИНАЛ, ЧТОБЫ ВЫПОЛНИТЬ КОМАНДУ</string>
+    <string name="palette_android_settings">Настройки Android</string>
     <string name="palette_no_action_match">НЕТ ДЕЙСТВИЙ ПО ЗАПРОСУ «%1$s»</string>
     <string name="palette_contacts_allow">Искать и в контактах</string>
     <string name="palette_contacts_allow_hint">Разрешите доступ к контактам, чтобы искать людей по имени или номеру</string>
@@ -2490,7 +2494,7 @@
     <string name="tool_terminal_jump_previous_prompt">К предыдущему приглашению</string>
     <string name="tool_terminal_jump_next_prompt">К следующему приглашению</string>
     <string name="tool_appearance_surface_editor">Оформление</string>
-    <string name="tool_app_open_settings">Открыть настройки</string>
+    <string name="tool_app_open_settings">Настройки Trmx</string>
     <string name="tool_app_open_look_and_feel">Настройки оформления</string>
     <string name="tool_app_open_apps_bar">Настройки полосы приложений</string>
     <string name="tool_app_command_palette">Палитра команд</string>

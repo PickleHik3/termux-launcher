@@ -1,6 +1,10 @@
 package com.termux.app.terminal;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The rows the palette leads with when the Trmx control bar's search opens it
@@ -65,6 +70,9 @@ final class CommandPaletteTrmxSet {
         }
     }
 
+    /** Null until asked for; empty when nothing answers for the phone's settings. */
+    @Nullable private static volatile Optional<ComponentName> sAndroidSettings;
+
     private CommandPaletteTrmxSet() {}
 
     /** The section an app is listed in. */
@@ -97,6 +105,39 @@ final class CommandPaletteTrmxSet {
     }
 
     /**
+     * Android's own Settings, named so in search: Trmx has settings too, and two rows that both
+     * say "Settings" leave the tap to luck.
+     */
+    static boolean isAndroidSettings(@NonNull Context context, @NonNull LauncherAppEntry app) {
+        if (app.appRef == null || LauncherEntries.isEntry(app.appRef)) return false;
+        ComponentName settings = androidSettingsActivity(context);
+        return settings != null && settings.getPackageName().equals(app.appRef.packageName)
+            && settings.getClassName().equals(app.appRef.activityName);
+    }
+
+    @Nullable
+    private static LauncherAppEntry androidSettings(@NonNull Context context,
+                                                    @NonNull List<LauncherAppEntry> apps) {
+        for (LauncherAppEntry app : apps) if (isAndroidSettings(context, app)) return app;
+        return null;
+    }
+
+    /** The launcher activity of whatever answers for the phone's settings; asked for once. */
+    @Nullable
+    private static ComponentName androidSettingsActivity(@NonNull Context context) {
+        Optional<ComponentName> known = sAndroidSettings;
+        if (known == null) {
+            PackageManager packages = context.getPackageManager();
+            ComponentName answers = new Intent(Settings.ACTION_SETTINGS).resolveActivity(packages);
+            Intent launch = answers == null ? null
+                : packages.getLaunchIntentForPackage(answers.getPackageName());
+            known = Optional.ofNullable(launch == null ? null : launch.getComponent());
+            sAndroidSettings = known;
+        }
+        return known.orElse(null);
+    }
+
+    /**
      * The one list a typed query shows: the apps matching {@code query} (the drawer's filter, each
      * scored by {@link CommandPaletteAppMatch}) ranked together with {@code others} (the actions,
      * sessions and contacts the caller scored) by {@link CommandPaletteRanking#rank}, so match
@@ -115,10 +156,19 @@ final class CommandPaletteTrmxSet {
         @NonNull Map<String, LauncherAppEntry> appsByKey) {
         String typed = query.trim();
         List<CommandPaletteRanking.Candidate> candidates = new ArrayList<>(others);
+        LauncherAppEntry settings = androidSettings(context, apps);
         if (!typed.isEmpty()) {
-            for (LauncherAppEntry app : LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE)) {
+            List<LauncherAppEntry> matches =
+                new ArrayList<>(LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE));
+            // The name search gives it finds it too, not only its own label.
+            boolean named = settings != null && context.getString(R.string.palette_android_settings)
+                .toLowerCase(Locale.ROOT).startsWith(typed.toLowerCase(Locale.ROOT));
+            if (named && !matches.contains(settings)) matches.add(settings);
+            for (LauncherAppEntry app : matches) {
                 if (isLauncherItself(context, app)) continue;
                 int score = CommandPaletteAppMatch.score(app, typed);
+                if (named && app == settings)
+                    score = Math.max(score, CommandPaletteFilter.SCORE_TITLE_PREFIX);
                 if (score <= 0) continue;
                 Row row = new Row(sectionOf(app), app);
                 CommandPaletteFilter.Entry entry = entryFor(context, row,
@@ -218,7 +268,8 @@ final class CommandPaletteTrmxSet {
         else subtitle = context.getString(R.string.palette_app_row_subtitle, app.appRef.packageName);
         String stroke = shortcuts.get(stableId);
         return new CommandPaletteFilter.Entry(LauncherToolRegistry.TOOL_APP_LAUNCH,
-            app.label == null ? "" : app.label, subtitle, categoryOf(row.section),
+            isAndroidSettings(context, app) ? context.getString(R.string.palette_android_settings)
+                : app.label == null ? "" : app.label, subtitle, categoryOf(row.section),
             stroke == null ? Collections.<String>emptyList() : Collections.singletonList(stroke),
             true, null, false, LauncherToolRegistry.ToolRisk.MEDIUM, arguments, null, null,
             stableId).withHint(hint);

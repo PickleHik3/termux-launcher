@@ -2226,7 +2226,11 @@
     <string name="palette_confirm_title">Executar %1$s?</string>
     <string name="palette_confirm_run">Executar</string>
     <string name="palette_action_failed">Não foi possível executar %1$s</string>
-    <string name="palette_no_match">NADA ENCONTRADO — ⏎ EXECUTA “%1$s” NO SHELL</string>
+    <string name="palette_no_match">NADA ENCONTRADO PARA “%1$s”</string>
+    <string name="palette_run_in_shell">Executar “%1$s” no shell</string>
+    <string name="palette_shell_empty">DIGITE UM COMANDO PARA EXECUTAR NO SHELL</string>
+    <string name="palette_shell_no_terminal">ABRA UM TERMINAL PARA EXECUTAR UM COMANDO</string>
+    <string name="palette_android_settings">Configurações do Android</string>
     <string name="palette_no_action_match">NENHUMA AÇÃO CORRESPONDE A “%1$s”</string>
     <string name="palette_contacts_allow">Buscar também nos contatos</string>
     <string name="palette_contacts_allow_hint">Permita o acesso aos contatos para achar pessoas por nome ou número</string>
@@ -2455,7 +2459,7 @@
     <string name="tool_terminal_jump_previous_prompt">Ir para o prompt anterior</string>
     <string name="tool_terminal_jump_next_prompt">Ir para o próximo prompt</string>
     <string name="tool_appearance_surface_editor">Aparência</string>
-    <string name="tool_app_open_settings">Abrir configurações</string>
+    <string name="tool_app_open_settings">Configurações do Trmx</string>
     <string name="tool_app_open_look_and_feel">Configurações de aparência</string>
     <string name="tool_app_open_apps_bar">Configurações da barra de apps</string>
     <string name="tool_app_command_palette">Paleta de comandos</string>

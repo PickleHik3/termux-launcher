@@ -359,6 +359,8 @@ public final class TerminalCommandPaletteController
     private String mQuery = "";
     /** Caret position inside {@link #mQuery}, clamped to [0, length]. */
     private int mQueryCursor;
+    /** The arrows put the selection on the shell's row, for this query. */
+    private boolean mShellPicked;
     private int mFocus = 0;
     @Nullable private CommandPaletteFilter.Entry mPendingEntry;
     private String mCrumb = "";
@@ -1362,6 +1364,10 @@ public final class TerminalCommandPaletteController
     private void buildListRows(@NonNull List<CommandPaletteView.Row> rows) {
         // A leading ">" limits the search to launcher actions; ">" alone browses them all.
         CommandPaletteRanking.Query query = CommandPaletteRanking.Query.parse(mQuery);
+        if (query.shell) {
+            buildShellRows(rows, query);
+            return;
+        }
         if (!query.actionsOnly) {
             buildBarRows(rows, query);
             return;
@@ -1423,13 +1429,35 @@ public final class TerminalCommandPaletteController
             }
             addEntryRow(rows, entry);
         }
+        if (found.isEmpty()) {
+            // Nothing matched: the shell is offered, never taken. Enter alone runs nothing.
+            if (offersShell()) {
+                addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text, "↓ ⏎"));
+            } else {
+                rows.add(CommandPaletteView.Row.notice(
+                    mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
+                mRowEntries.add(null);
+            }
+        }
         if (!mContactsAccess && !mContactsRequested)
             addEntryRow(rows, TerminalCommandPalette.buildContactsAllowEntry(mUiContext));
-        if (found.isEmpty()) {
-            rows.add(0, CommandPaletteView.Row.notice(
-                mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
-            mRowEntries.add(0, null);
+    }
+
+    /** A line starting with {@code !}: the command it holds, one Enter away. */
+    private void buildShellRows(@NonNull List<CommandPaletteView.Row> rows,
+                                @NonNull CommandPaletteRanking.Query query) {
+        if (offersShell() && !query.text.isEmpty()) {
+            addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text, "⏎"));
+            return;
         }
+        rows.add(CommandPaletteView.Row.notice(mUiContext.getString(offersShell()
+            ? R.string.palette_shell_empty : R.string.palette_shell_no_terminal)));
+        mRowEntries.add(null);
+    }
+
+    /** With no terminal in front there is no shell to hand a command to. */
+    private boolean offersShell() {
+        return CommandPaletteDoor.offersTerminalRows(mTrmxHost.front());
     }
 
     /**
@@ -1517,9 +1545,10 @@ public final class TerminalCommandPaletteController
         // rather than as a search box waiting for one.
         if (mMode == Mode.LIST && mQuery.trim().isEmpty())
             return mUiContext.getString(R.string.palette_meta_idle);
+        boolean shell = CommandPaletteRanking.Query.parse(mQuery).shell;
         int count = 0;
         for (CommandPaletteFilter.Entry entry : mRowEntries)
-            if (entry != null && !isContactsAllow(entry)) count++;
+            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry))) count++;
         boolean actions = CommandPaletteTiles.countsActions(mQuery);
         return mUiContext.getResources().getQuantityString(
             actions ? R.plurals.palette_meta_actions : R.plurals.palette_meta_results,
@@ -1531,20 +1560,28 @@ public final class TerminalCommandPaletteController
             mFocus = -1;
             return;
         }
-        if (mFocus < 0 || mFocus >= mRowEntries.size() || mRowEntries.get(mFocus) == null)
-            mFocus = firstSelectable();
+        CommandPaletteFilter.Entry focused = mFocus < 0 || mFocus >= mRowEntries.size()
+            ? null : mRowEntries.get(mFocus);
+        // Rows can change under the selection (apps and contacts load late): it never slides onto
+        // the shell's row by itself.
+        if (focused == null || (isShell(focused) && !mShellPicked)) mFocus = firstSelectable();
     }
 
     /**
-     * The row a fresh query focuses. Never the allow row: with nothing else
-     * matched, ⏎ still hands the query to the shell rather than asking for access.
+     * The row a fresh query focuses. Never the allow row, and the shell's only when the line asked
+     * for the shell: an unmatched search leaves nothing for ⏎ to run.
      */
     private int firstSelectable() {
+        boolean shell = CommandPaletteRanking.Query.parse(mQuery).shell;
         for (int i = 0; i < mRowEntries.size(); i++) {
             CommandPaletteFilter.Entry entry = mRowEntries.get(i);
-            if (entry != null && !isContactsAllow(entry)) return i;
+            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry))) return i;
         }
         return -1;
+    }
+
+    private static boolean isShell(@NonNull CommandPaletteFilter.Entry entry) {
+        return TerminalCommandPalette.TOOL_RUN_IN_SHELL.equals(entry.toolName);
     }
 
     private static boolean isContactsAllow(@NonNull CommandPaletteFilter.Entry entry) {
@@ -1565,6 +1602,7 @@ public final class TerminalCommandPaletteController
         int next = CommandPaletteTiles.step(mFocus, forward, selectable, count);
         if (next == mFocus) return;
         mFocus = next;
+        mShellPicked = mRowEntries.get(next) != null && isShell(mRowEntries.get(next));
         mView.setRows(mRows, mFocus);
         aimHeight();
         playTick();
@@ -1812,7 +1850,8 @@ public final class TerminalCommandPaletteController
             mView.setHeader(headerMeta(), mCrumb);
             return;
         }
-        mFocus = 0;
+        mFocus = -1;
+        mShellPicked = false;
         rebuildRows();
     }
 
@@ -2108,22 +2147,19 @@ public final class TerminalCommandPaletteController
             if (pending != null) runEntry(withArgument(pending, mQuery));
             return;
         }
-        if (mFocus < 0 || mFocus >= mRowEntries.size()) {
-            runQueryInShell();
-            return;
-        }
+        if (mFocus < 0 || mFocus >= mRowEntries.size()) return;
         CommandPaletteFilter.Entry entry = mRowEntries.get(mFocus);
-        if (entry == null) {
-            runQueryInShell();
-            return;
-        }
-        activate(entry);
+        if (entry != null) activate(entry);
     }
 
     private void activate(@NonNull CommandPaletteFilter.Entry entry) {
         if (!entry.enabled) {
             AppNotice.show(mUiContext, entry.disabledReason != null
                 ? entry.disabledReason : mUiContext.getString(R.string.palette_empty), false);
+            return;
+        }
+        if (isShell(entry)) {
+            runInShell(CommandPaletteRanking.Query.parse(mQuery).text);
             return;
         }
         notePick(entry);
@@ -2280,15 +2316,13 @@ public final class TerminalCommandPaletteController
         }
     }
 
-    /** No match: ⏎ hands the query to the shell verbatim. */
-    private void runQueryInShell() {
-        // An actions-only search never reaches the shell: ">name" there would truncate a file.
-        if (mMode == Mode.LIST && CommandPaletteRanking.Query.parse(mQuery).actionsOnly) return;
-        String command = mQuery.trim();
+    /** Hands {@code command} to the shell in front, verbatim. */
+    private void runInShell(@NonNull String command) {
+        playTick();
+        // The place may have changed under the row: nothing is written to a shell out of sight.
+        boolean inFront = offersShell();
         collapse();
-        // With no terminal in front there is no shell to hand the query to.
-        if (!CommandPaletteDoor.offersTerminalRows(mTrmxHost.front())) return;
-        if (command.isEmpty()) return;
+        if (command.isEmpty() || !inFront) return;
         com.termux.terminal.TerminalSession session = mPaletteHost.currentSession();
         if (session == null) {
             AppNotice.show(mUiContext, R.string.palette_unavailable_no_session, false);
@@ -2345,8 +2379,8 @@ public final class TerminalCommandPaletteController
         if (index < 0 || index >= mRowEntries.size()) return;
         CommandPaletteFilter.Entry entry = mRowEntries.get(index);
         if (entry == null) return;
-        // The allow row asks for access; it has no chord to bind.
-        if (isContactsAllow(entry)) return;
+        // The allow row asks for access and the shell's runs a typed line: no chord to bind.
+        if (isContactsAllow(entry) || isShell(entry)) return;
         mFocus = index;
         beginCapture(entry);
     }
