@@ -294,7 +294,7 @@
     <string name="settings_widget_pane_enabled_summary">Show a widget page beside the terminal</string>
     <string name="settings_widget_grid_columns_title">Grid columns</string>
     <string name="settings_widget_grid_rows_title">Grid rows</string>
-    <string name="widget_picker_no_space">No room for a %1$d × %2$d widget on this %3$d × %4$d page. You can make the grid bigger in Settings.</string>
+    <string name="widget_picker_no_space">No room for a %1$d × %2$d widget on this %3$d × %4$d page. You can make the grid bigger in edit mode.</string>
     <string name="termux_x11_no_display">No display is running.</string>
     <string name="termux_x11_start_failed">The display could not start.</string>
     <string name="termux_x11_start_failed_generic">The display stopped as it started.</string>
@@ -3390,9 +3390,9 @@
     <string name="weather_card_today">TODAY</string>
     <string name="weather_card_unavailable">Weather unavailable</string>
     <string name="weather_card_unavailable_location">Weather needs a location fix</string>
-    <string name="weather_card_location_ask">See the forecast for where you are. The weather uses your approximate location, or a place you pick in Settings → Status bar.</string>
+    <string name="weather_card_location_ask">See the forecast for where you are. The weather uses your approximate location, or a place you pick on the Weather widget.</string>
     <string name="weather_card_allow_location">Allow location</string>
-    <string name="weather_card_unavailable_place">Can\'t find %1$s. Check Settings → Status bar.</string>
+    <string name="weather_card_unavailable_place">Can\'t find %1$s. Tap the Weather widget to pick another place.</string>
 
     <!-- The extra-keys offer card's heading kicker. -->
     <string name="extra_keys_default_offer_kicker">Trmx Launcher</string>

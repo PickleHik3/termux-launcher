@@ -221,7 +221,7 @@
     <string name="settings_home_widgets_header">Widgets do Início</string>
     <string name="settings_widget_pane_enabled_title">Widgets do Início</string>
     <string name="settings_widget_pane_enabled_summary">Mostrar uma página de widgets ao lado do terminal</string>
-    <string name="widget_picker_no_space">Não há espaço para um widget de %1$d × %2$d nesta página de %3$d × %4$d. Você pode aumentar a grade nas Configurações.</string>
+    <string name="widget_picker_no_space">Não há espaço para um widget de %1$d × %2$d nesta página de %3$d × %4$d. Você pode aumentar a grade no modo de edição.</string>
     <string name="termux_x11_no_display">Nenhum display em execução.</string>
     <string name="termux_x11_start_failed">Não foi possível iniciar o display.</string>
     <string name="termux_x11_start_failed_generic">O display parou ao iniciar.</string>
@@ -2797,9 +2797,9 @@
     <string name="weather_card_today">HOJE</string>
     <string name="weather_card_unavailable">Clima indisponível</string>
     <string name="weather_card_unavailable_location">O clima precisa da localização</string>
-    <string name="weather_card_location_ask">Veja a previsão de onde você está. O clima usa sua localização aproximada ou um lugar escolhido em Configurações → Barra de status.</string>
+    <string name="weather_card_location_ask">Veja a previsão de onde você está. O clima usa sua localização aproximada ou um lugar escolhido no widget Clima.</string>
     <string name="weather_card_allow_location">Permitir localização</string>
-    <string name="weather_card_unavailable_place">%1$s não foi encontrado. Verifique Configurações → Barra de status.</string>
+    <string name="weather_card_unavailable_place">%1$s não foi encontrado. Toque no widget Clima para escolher outro lugar.</string>
     <string name="open_guide_title">Como se mover</string>
     <string name="open_guide_summary">Demonstrações curtas de como se mover pelo Trmx.</string>
     <string name="termux_ai_import_profile">Ajustes do formato do modelo</string>

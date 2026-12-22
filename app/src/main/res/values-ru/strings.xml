@@ -223,7 +223,7 @@
     <string name="settings_home_widgets_header">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_title">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_summary">Показывать страницу виджетов рядом с терминалом</string>
-    <string name="widget_picker_no_space">На странице %3$d × %4$d нет места для виджета %1$d × %2$d. Сетку можно увеличить в настройках.</string>
+    <string name="widget_picker_no_space">На странице %3$d × %4$d нет места для виджета %1$d × %2$d. Сетку можно увеличить в режиме правки.</string>
     <string name="termux_x11_no_display">Дисплей не запущен.</string>
     <string name="termux_x11_start_failed">Не удалось запустить дисплей.</string>
     <string name="termux_x11_start_failed_generic">Дисплей остановился при запуске.</string>
@@ -2835,9 +2835,9 @@
     <string name="weather_card_today">СЕГОДНЯ</string>
     <string name="weather_card_unavailable">Погода недоступна</string>
     <string name="weather_card_unavailable_location">Для погоды нужно местоположение</string>
-    <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в меню Настройки → Строка состояния.</string>
+    <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в виджете «Погода».</string>
     <string name="weather_card_allow_location">Разрешить местоположение</string>
-    <string name="weather_card_unavailable_place">Место «%1$s» не найдено. Проверьте: Настройки → Строка состояния.</string>
+    <string name="weather_card_unavailable_place">Место «%1$s» не найдено. Нажмите на виджет «Погода», чтобы выбрать другое.</string>
     <string name="open_guide_title">Как перемещаться</string>
     <string name="open_guide_summary">Короткие показы перемещения по Trmx.</string>
     <string name="termux_ai_import_profile">Настройки формата модели</string>

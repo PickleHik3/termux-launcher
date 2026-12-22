@@ -221,7 +221,7 @@
     <string name="settings_home_widgets_header">Widgets de Inicio</string>
     <string name="settings_widget_pane_enabled_title">Widgets de Inicio</string>
     <string name="settings_widget_pane_enabled_summary">Muestra una página de widgets junto a la terminal</string>
-    <string name="widget_picker_no_space">No cabe un widget de %1$d × %2$d en esta página de %3$d × %4$d. Puedes ampliar la cuadrícula en Ajustes.</string>
+    <string name="widget_picker_no_space">No cabe un widget de %1$d × %2$d en esta página de %3$d × %4$d. Puedes ampliar la cuadrícula en el modo de edición.</string>
     <string name="termux_x11_no_display">No hay ninguna pantalla en marcha.</string>
     <string name="termux_x11_start_failed">La pantalla no se pudo iniciar.</string>
     <string name="termux_x11_start_failed_generic">La pantalla se detuvo al iniciarse.</string>
@@ -2797,9 +2797,9 @@
     <string name="weather_card_today">HOY</string>
     <string name="weather_card_unavailable">Tiempo no disponible</string>
     <string name="weather_card_unavailable_location">El tiempo necesita una ubicación</string>
-    <string name="weather_card_location_ask">Mira el pronóstico de donde estás. El tiempo usa tu ubicación aproximada o un lugar que elijas en Ajustes → Barra de estado.</string>
+    <string name="weather_card_location_ask">Mira el pronóstico de donde estás. El tiempo usa tu ubicación aproximada o un lugar que elijas en el widget Tiempo.</string>
     <string name="weather_card_allow_location">Permitir ubicación</string>
-    <string name="weather_card_unavailable_place">No se encuentra %1$s. Revisa Ajustes → Barra de estado.</string>
+    <string name="weather_card_unavailable_place">No se encuentra %1$s. Toca el widget Tiempo para elegir otro lugar.</string>
     <string name="open_guide_title">Cómo moverse</string>
     <string name="open_guide_summary">Demostraciones breves de cómo moverte por Trmx.</string>
     <string name="termux_ai_import_profile">Ajustes de formato del modelo</string>
