@@ -24,6 +24,7 @@ import com.termux.app.install.InstallRun;
 import com.termux.app.install.InstallScreen;
 import com.termux.app.setup.MesaFirstSetup;
 import com.termux.app.setup.MesaSetupRun;
+import com.termux.app.setup.ShellNews;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -118,12 +119,15 @@ public final class SetupProgress {
     public SetupStatus outstanding() {
         if (watchers.isEmpty()) downloads = TaiDownloadHub.get(app).snapshot();
         List<SetupStatus> all = all();
-        return all.isEmpty() ? null : all.get(0);
+        for (SetupStatus status : all)
+            if (status.kind != SetupStatus.Kind.READY) return status;
+        return null;
     }
 
     /** Puts {@code status} away; it comes back only as {@link SetupStatus.Dismissed} says. */
     public void dismiss(@NonNull SetupStatus status) {
         dismissed.add(status);
+        if (status.about == SetupStatus.About.SHELL) ShellNews.told(app);
         changed();
     }
 
@@ -152,6 +156,7 @@ public final class SetupProgress {
                 parts.modelFailedAtMs = Math.max(parts.modelFailedAtMs, download.updatedAtMs);
         }
         parts.graphicsWaiting = MesaSetupRun.cardState(app) == MesaFirstSetup.CardState.WAITING;
+        parts.shellReady = run.state() != InstallRun.State.RUNNING && ShellNews.ready(app);
         return SetupStatus.of(parts);
     }
 
@@ -164,6 +169,7 @@ public final class SetupProgress {
             case MODELS: return context.getString(attention ? R.string.setup_progress_models_failed
                 : status.kind == SetupStatus.Kind.WAITING ? R.string.setup_progress_models_waiting
                 : R.string.setup_progress_models);
+            case SHELL: return context.getString(R.string.setup_progress_shell_ready);
             case GRAPHICS: return context.getString(R.string.setup_progress_graphics_waiting);
             case INSTALL:
             default:
@@ -181,6 +187,7 @@ public final class SetupProgress {
         switch (status.kind) {
             case ATTENTION: return context.getString(R.string.setup_progress_short_attention);
             case WAITING: return context.getString(R.string.setup_progress_short_waiting);
+            case READY: return context.getString(R.string.setup_progress_short_shell_ready);
             case WORKING:
             default: return context.getString(R.string.setup_progress_short_working);
         }
@@ -198,6 +205,11 @@ public final class SetupProgress {
 
     /** Opens where {@code status} is followed and tried again; the install screen for null. */
     public static void open(@NonNull Context context, @Nullable SetupStatus status) {
+        if (status != null && status.about == SetupStatus.About.SHELL) {
+            // Read; there is nowhere to go for it.
+            get(context).dismiss(status);
+            return;
+        }
         Intent intent;
         // From a Settings page the screen goes on top of it, so Back returns there.
         SettingsActivity settings = context instanceof SettingsActivity ? (SettingsActivity) context : null;

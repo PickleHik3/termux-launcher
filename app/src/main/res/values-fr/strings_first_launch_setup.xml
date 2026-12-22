@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_setup_engine_title">Moteur du terminal</string>
-    <string name="first_setup_engine_termux">Termux</string>
-    <string name="first_setup_engine_libghostty">libghostty</string>
     <string name="first_setup_section_recommended">Recommandé</string>
     <string name="first_setup_section_ai">Fonctions d’IA</string>
     <string name="first_setup_section_quick">Démarrage rapide</string>
@@ -32,15 +29,24 @@
     <string name="first_setup_key_hint">Copiez votre clé, puis appuyez ici pour la coller</string>
     <string name="first_setup_key_pasted">Clé collée, finissant par %1$s. Appuyez pour en coller une autre.</string>
     <string name="first_setup_key_page">Où obtenir une clé gratuite</string>
-    <string name="first_setup_shell_title">Outils du shell</string>
-    <string name="first_setup_shell_line">shell fish avec le thème Material</string>
     <string name="first_setup_fastfetch_title">fastfetch</string>
     <string name="first_setup_fastfetch_line">fastfetch avec prise en charge des .gif</string>
     <string name="first_setup_unavailable_edition">Absent de cette édition.</string>
-    <string name="first_setup_unavailable_engine">Ce téléphone ne peut pas le charger.</string>
     <string name="first_setup_unavailable_models">Ce téléphone ne peut pas exécuter de modèles.</string>
     <string name="first_setup_unavailable_64bit">Nécessite un téléphone 64 bits.</string>
     <string name="first_setup_installed_note">Installé</string>
     <string name="first_setup_installed">Déjà configuré.</string>
     <string name="install_title_first_setup">Première configuration</string>
+    <string name="first_setup_shell_heading">Votre terminal, à votre façon</string>
+    <string name="first_setup_shell_trmx_title">Configuration Trmx</string>
+    <string name="first_setup_shell_trmx_line">Notre configuration de Fish, avec une invite et des couleurs de fichiers qui suivent votre palette Material.</string>
+    <string name="first_setup_shell_trmx_later">Elle s’installe après la configuration. Les nouveaux terminaux s’ouvrent dans Fish dès qu’elle est prête.</string>
+    <string name="first_setup_shell_trmx_keeps_config">Ajoute l’invite et les outils. Votre propre config.fish reste tel quel.</string>
+    <string name="first_setup_shell_trmx_in_use">C’est ce que vous avez actuellement.</string>
+    <string name="first_setup_shell_stock_title">Partir de zéro</string>
+    <string name="first_setup_shell_stock_line">Le bon vieux Termux (Bash).</string>
+    <string name="first_setup_shell_stock_line_edition">Le shell fourni avec cette édition (Bash).</string>
+    <string name="first_setup_shell_back_line">Fish et ses fichiers restent installés.</string>
+    <string name="first_setup_shell_keep_title">Garder mon shell</string>
+    <string name="first_setup_shell_keep_line">Les nouveaux terminaux continuent de s’ouvrir dans %1$s.</string>
 </resources>

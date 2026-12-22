@@ -12,4 +12,6 @@
     <string name="setup_progress_short_waiting">Ожидание</string>
     <string name="setup_progress_short_attention">Не завершено</string>
     <string name="setup_progress_dismiss">Скрыть ход настройки</string>
+    <string name="setup_progress_shell_ready">Новые терминалы открываются в Fish</string>
+    <string name="setup_progress_short_shell_ready">Fish готов</string>
 </resources>

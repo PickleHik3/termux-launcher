@@ -6,11 +6,11 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * What the First time setup card holds until the flow finishes: the terminal engine and what to
- * download and install. Nothing here is written or started before {@link FirstLaunchJobs#start}.
+ * What the terminal step and the First time setup card hold until the flow finishes: the shell and
+ * what to download and install. Nothing here is written or started before {@link FirstLaunchJobs#start}.
  */
 final class FlowPicks {
-    /** The terminal engine: libghostty (Fast) when true, Termux (Standard) when false. */
+    /** The terminal engine a fresh install starts on, libghostty when true; Settings changes it. */
     boolean fastEngine = true;
     /** GUI apps, and which display they open on. */
     boolean guiApps;
@@ -31,7 +31,10 @@ final class FlowPicks {
     @NonNull String assistantProvider = "groq";
     /** The key pasted for it; empty until pasted. Held in memory only until the flow finishes. */
     @NonNull String assistantKey = "";
-    boolean shellTools;
+    /** Your terminal: the Trmx setup (Fish) when true, the edition's own or present shell when false. */
+    boolean trmxShell;
+    boolean shellSeeded;
+    boolean shellSkipped;
     boolean fastfetch;
     /**
      * The card was passed with Skip: nothing on it is written, downloaded or installed, whatever

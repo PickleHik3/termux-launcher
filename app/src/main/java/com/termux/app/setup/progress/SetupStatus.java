@@ -20,6 +20,8 @@ public final class SetupStatus {
     public enum Kind {
         /** Stopped, and only the user can go on. */
         ATTENTION,
+        /** Finished with something the user can use now: said until it is sent away. */
+        READY,
         /** Running. */
         WORKING,
         /** Waits for a connection or its turn, and goes on by itself. */
@@ -27,7 +29,7 @@ public final class SetupStatus {
     }
 
     /** What it is about, which is also where a tap goes. */
-    public enum About { TERMINAL, INSTALL, MODELS, GRAPHICS }
+    public enum About { TERMINAL, INSTALL, MODELS, GRAPHICS, SHELL }
 
     @NonNull public final Kind kind;
     @NonNull public final About about;
@@ -61,6 +63,8 @@ public final class SetupStatus {
         /** When a model download last failed or ran out of space, or 0. */
         long modelFailedAtMs;
         boolean graphicsWaiting;
+        /** The Trmx setup asked for is in: new terminals open in Fish. */
+        boolean shellReady;
     }
 
     /** Everything outstanding, what needs the user first; empty once all of it is done. */
@@ -77,6 +81,7 @@ public final class SetupStatus {
         }
         if (parts.modelFailedAtMs > 0L)
             all.add(new SetupStatus(Kind.ATTENTION, About.MODELS, null, "models" + parts.modelFailedAtMs));
+        if (parts.shellReady) all.add(new SetupStatus(Kind.READY, About.SHELL, null, "shell"));
         if (parts.install == InstallRun.State.RUNNING)
             all.add(new SetupStatus(Kind.WORKING, About.INSTALL, parts.job, ""));
         else if (parts.next != null)
@@ -89,16 +94,21 @@ public final class SetupStatus {
         return all;
     }
 
+    /** Told once by its key, unlike work, which is one thing however many jobs it takes. */
+    private boolean news() {
+        return kind == Kind.ATTENTION || kind == Kind.READY;
+    }
+
     /**
      * What the user sent away. Work sent away stays away until all of it has ended, however many
      * jobs follow; something that needs the user comes up anyway, once each.
      */
     static final class Dismissed {
         private boolean work;
-        @NonNull private final Set<String> attention = new HashSet<>();
+        @NonNull private final Set<String> news = new HashSet<>();
 
         void add(@NonNull SetupStatus status) {
-            if (status.kind == Kind.ATTENTION) attention.add(status.key);
+            if (status.news()) news.add(status.key);
             else work = true;
         }
 
@@ -108,13 +118,13 @@ public final class SetupStatus {
             boolean working = false;
             Set<String> keys = new HashSet<>();
             for (SetupStatus status : all) {
-                if (status.kind == Kind.ATTENTION) keys.add(status.key);
+                if (status.news()) keys.add(status.key);
                 else working = true;
             }
             if (!working) work = false;
-            attention.retainAll(keys);
+            news.retainAll(keys);
             for (SetupStatus status : all) {
-                if (status.kind == Kind.ATTENTION ? !attention.contains(status.key) : !work) return status;
+                if (status.news() ? !news.contains(status.key) : !work) return status;
             }
             return null;
         }

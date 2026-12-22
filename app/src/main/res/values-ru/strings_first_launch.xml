@@ -3,6 +3,7 @@
     <string name="first_launch_showcase_name">Добро пожаловать</string>
     <string name="first_launch_showcase_continue">Начать</string>
     <string name="first_launch_layout_name">Раскладка</string>
+    <string name="first_launch_terminal_name">Терминал</string>
     <string name="first_launch_first_time_setup_name">Первая настройка</string>
     <string name="first_launch_permissions_name">Разрешения</string>
     <string name="first_launch_getting_around_name">Как перемещаться</string>

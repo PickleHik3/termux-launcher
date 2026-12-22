@@ -113,7 +113,8 @@ public final class SetupStatusCard extends FrameLayout {
         }
         mCard.setContentDescription(SetupProgress.text(getContext(), status));
         mGlyph.setImageDrawable(tinted(status.kind == SetupStatus.Kind.ATTENTION
-            ? R.drawable.ic_rl_warning : R.drawable.ic_rl_download));
+            ? R.drawable.ic_rl_warning : status.kind == SetupStatus.Kind.READY
+            ? R.drawable.ic_symbol_check : R.drawable.ic_rl_download));
         if (getParent() == null && !open()) return;
         ink();
         place();

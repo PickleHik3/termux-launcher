@@ -83,14 +83,17 @@ earlier picks still count.
    (starts in the terminal, with your Home pages a step away) or **Terminal only** (no Home page).
    The launcher above the card changes as you tap. The same choice is **Settings → System → Use
    Trmx as**.
-3. **First time setup**: pick the terminal engine, then what to download and install: GUI apps,
-   Android integration, Voice Dictate, Read aloud, Coding agents, the Assistant, Shell tools and
-   fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
-4. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
+3. **Terminal**: pick **Trmx setup** (Fish with a prompt and file colours that follow your
+   wallpaper's palette) or **Start fresh** (Bash, as in Termux). Fish installs after the guide;
+   terminals already open stay as they are, and new ones open in Fish once it is ready. Your own
+   `config.fish` is kept.
+4. **First time setup**: pick what to download and install: GUI apps, Android integration, Voice
+   Dictate, Read aloud, Coding agents, the Assistant and fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
+5. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
    is allowed.
-5. **Getting around**: short demos, one row open at a time. You can open them again from
+6. **Getting around**: short demos, one row open at a time. You can open them again from
    **Settings → System → About & help → Getting around**.
-6. **Look**: pick **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**. This step has no
+7. **Look**: pick **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**. This step has no
    **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
    and Global's corners, tint and grain go back to what ships. Your wallpaper, pages and layouts
    stay.

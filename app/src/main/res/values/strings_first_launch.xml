@@ -5,6 +5,7 @@
     <string name="first_launch_showcase_name">Welcome</string>
     <string name="first_launch_showcase_continue">Get started</string>
     <string name="first_launch_layout_name">Layout</string>
+    <string name="first_launch_terminal_name">Terminal</string>
     <string name="first_launch_first_time_setup_name">First time setup</string>
     <string name="first_launch_permissions_name">Permissions</string>
     <string name="first_launch_getting_around_name">Getting around</string>

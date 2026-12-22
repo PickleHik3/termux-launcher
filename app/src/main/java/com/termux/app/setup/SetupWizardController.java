@@ -229,6 +229,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             if (ShowcaseSection.available(mHost.context()))
                 mSections.add(new ShowcaseSection());
             mSections.add(new LayoutSection());
+            mSections.add(new TerminalSection());
             mSections.add(new FirstTimeSetupSection());
             mSections.add(new PermissionsSection());
             mSections.add(new GettingAroundSection());
