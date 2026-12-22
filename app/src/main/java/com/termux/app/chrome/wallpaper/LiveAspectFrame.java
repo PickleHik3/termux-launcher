@@ -19,6 +19,7 @@ public final class LiveAspectFrame extends FrameLayout {
 
     private float mRatio = 2f;
     private int mMaxHeight = Integer.MAX_VALUE;
+    private float mCorner;
 
     public LiveAspectFrame(@NonNull Context context) {
         this(context, null);
@@ -26,10 +27,10 @@ public final class LiveAspectFrame extends FrameLayout {
 
     public LiveAspectFrame(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
-        float radius = 16f * context.getResources().getDisplayMetrics().density;
+        mCorner = 16f * context.getResources().getDisplayMetrics().density;
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), mCorner);
             }
         });
         setClipToOutline(true);
@@ -40,6 +41,13 @@ public final class LiveAspectFrame extends FrameLayout {
         if (heightOverWidth <= 0f || heightOverWidth == mRatio) return;
         mRatio = heightOverWidth;
         requestLayout();
+    }
+
+    /** The rounded corners' radius, px; 16dp until it is set. */
+    public void setCorner(float px) {
+        if (px == mCorner) return;
+        mCorner = px;
+        invalidateOutline();
     }
 
     /** The tallest the frame gets; wider than the ratio allows then narrows to keep the aspect. */

@@ -415,6 +415,9 @@ public final class WallpaperLiveHost {
             mVideo.setContentChangedListener(() -> {
                 if (mKind == WallpaperMotion.Kind.VIDEO) notifyContentChanged();
             });
+            mList.setContentChangedListener(() -> {
+                if (mKind == WallpaperMotion.Kind.SHADER) notifyContentChanged();
+            });
             for (View page : new View[] {mList.root(), mEditor.root(), mVideo.root()}) {
                 page.setVisibility(View.GONE);
                 mLive.addView(page, new FrameLayout.LayoutParams(
@@ -902,6 +905,7 @@ public final class WallpaperLiveHost {
         View row = mKindRow;
         MaterialButtonToggleGroup group = mKindGroup;
         if (row == null || group == null || mKindChips != null) return;
+        if (mList != null) mList.forCard();
         Context context = mContext;
         float density = context.getResources().getDisplayMetrics().density;
         row.setPadding(0, Math.round(8 * density), 0, Math.round(4 * density));
@@ -1014,13 +1018,16 @@ public final class WallpaperLiveHost {
     }
 
     /**
-     * The height at {@code widthPx} of Photo (the picker's controls) or Video (all of its page),
-     * with the kind row; -1 on Shader, which fills the room it is given.
+     * The height at {@code widthPx} of Photo (the picker's controls), Video or Shader's list (all of
+     * its page), with the kind row; -1 for a page that fills the room it is given (the shader
+     * editor, and the list until its tiles are in).
      */
     public int contentHeightPx(int widthPx) {
         if (mReleased || widthPx <= 0) return -1;
         boolean video = mKind == WallpaperMotion.Kind.VIDEO && mVideo != null;
-        if (mKind != WallpaperMotion.Kind.PHOTO && !video) return -1;
+        int shaders = mKind == WallpaperMotion.Kind.SHADER && mList != null && mPage == Page.LIST
+            ? mList.contentHeightPx(widthPx) : -1;
+        if (mKind != WallpaperMotion.Kind.PHOTO && !video && shaders < 0) return -1;
         int row = 0;
         View kindRow = mKindRow;
         if (kindRow != null) {
@@ -1034,6 +1041,7 @@ public final class WallpaperLiveHost {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             row += note.getMeasuredHeight();
         }
+        if (shaders >= 0) return row + shaders;
         return row + (video ? mVideo.contentHeightPx(widthPx) : mPicker.contentHeightPx(widthPx));
     }
 
@@ -1067,7 +1075,10 @@ public final class WallpaperLiveHost {
             in.setVisibility(View.VISIBLE);
             in.setAlpha(1f);
         }
+        boolean changed = mPage != next;
         mPage = next;
+        // The list is as tall as its content; the editor fills the room.
+        if (changed) notifyContentChanged();
     }
 
     private void showVideo() {

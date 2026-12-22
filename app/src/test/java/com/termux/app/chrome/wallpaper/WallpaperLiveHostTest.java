@@ -186,6 +186,30 @@ public class WallpaperLiveHostTest {
         }
     }
 
+    /** In the card a shader's tile is a Photo tile's size, so the page must grow to hold what is under it. */
+    @Test
+    public void theShaderSideAsksForItsWholeHeight_soBackToPhotoIsNotClipped() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("127.gif"));
+        WallpaperLiveHost host = open(true);
+        host.forCard();
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_third);
+        host.list().showForTest(java.util.Arrays.asList("Rain window", "Slow Burn"), WallpaperMotion.video("127.gif"));
+        int width = 1100;
+        int asked = host.contentHeightPx(width);
+        assertTrue("Shader asks for a height of its own, not the fixed one", asked > 0);
+        View root = host.root();
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(asked, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, width, asked);
+        View back = root.findViewById(R.id.shader_list_back_to_photo);
+        assertEquals(View.VISIBLE, back.getVisibility());
+        int bottom = back.getHeight();
+        for (View v = back; v != root; v = (View) v.getParent()) bottom += v.getTop();
+        assertTrue("bottom " + bottom + " within " + asked, bottom <= asked);
+        host.release();
+    }
+
     @Test
     public void theVideoSideReportsAChangeWhenItsContentGrows() {
         WallpaperLiveHost host = open(true);

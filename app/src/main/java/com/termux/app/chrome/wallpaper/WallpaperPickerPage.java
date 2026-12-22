@@ -366,6 +366,15 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     /** The gap between two tiles of the card's grid, dp. */
     private static final int GRID_GAP_DP = 8;
     static final int GRID_COLUMNS = 5;
+    /** Height over width of a tile in the card's grid. */
+    static final float GRID_TILE_RATIO = GRID_TILE_H_DP / (float) GRID_TILE_W_DP;
+    /** The corner radius of a tile in the card's grid (the theme's medium corner), dp. */
+    static final int GRID_TILE_CORNER_DP = 12;
+
+    /** The width of one of the card grid's tiles in a row {@code rowWidth} px wide. */
+    static int gridTileWidth(int rowWidth, float density) {
+        return Math.max(1, (rowWidth - (GRID_COLUMNS - 1) * Math.round(GRID_GAP_DP * density)) / GRID_COLUMNS);
+    }
 
     /** Pager positions: Lock first. */
     static final int POS_LOCK = 0;
@@ -1373,7 +1382,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 return;
             }
             int width = MeasureSpec.getSize(widthMeasureSpec);
-            int height = Math.round(width * (GRID_TILE_H_DP / (float) GRID_TILE_W_DP));
+            int height = Math.round(width * GRID_TILE_RATIO);
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         }
