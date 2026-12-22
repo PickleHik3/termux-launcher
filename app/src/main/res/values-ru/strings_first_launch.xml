@@ -7,13 +7,21 @@
     <string name="first_launch_first_time_setup_name">Первая настройка</string>
     <string name="first_launch_permissions_name">Разрешения</string>
     <string name="first_launch_getting_around_name">Как перемещаться</string>
-    <string name="first_launch_look_name">Look</string>
+    <string name="first_launch_look_name">Внешний вид</string>
     <string name="first_launch_done">Готово</string>
-    <string name="first_launch_look_title">Выберите Look</string>
-    <string name="first_launch_look_line">Он действует на все панели, карточки и окна. Нажмите, чтобы увидеть его выше.</string>
+    <string name="first_launch_look_title">На ваш вкус</string>
+    <string name="first_launch_look_line">Нажмите на Look, шрифт или размер, чтобы увидеть его выше.</string>
     <string name="first_launch_look_line_updater">Это заменит текущий вид. Стекло, углы и оттенок начнутся с выбранного Look. Обои, страницы и раскладки останутся.</string>
     <string name="first_launch_look_wallpaper">Размытие обоев</string>
     <string name="first_launch_look_wallpaper_line">Сначала Android запросит доступ к хранилищу. Без него панели останутся сплошными.</string>
+    <string name="first_launch_look_font">Шрифт</string>
+    <string name="first_launch_look_text_size">Размер текста</string>
+    <string name="first_launch_look_text_size_value">Размер текста · %1$d dp</string>
+    <string name="first_launch_look_font_android">Моноширинный Android</string>
+    <string name="first_launch_look_font_now">Текущий шрифт</string>
+    <string name="first_launch_look_font_download">Это образец. Шрифт загрузится после настройки, %1$s.</string>
+    <string name="first_launch_look_picture">Обои</string>
+    <string name="first_launch_look_picture_line">Выберите другую картинку</string>
     <string name="first_launch_look_foot">Сменить можно в любой момент в разделе «Оформление».</string>
     <string name="first_launch_look_apply">Применить</string>
 </resources>

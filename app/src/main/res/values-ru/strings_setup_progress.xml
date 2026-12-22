@@ -4,6 +4,8 @@
     <string name="setup_progress_none">Сейчас ничего не настраивается.</string>
     <string name="setup_progress_installing">Настраивается: %1$s</string>
     <string name="setup_progress_failed">Не завершено: %1$s</string>
+    <string name="setup_progress_font">Устанавливается шрифт терминала</string>
+    <string name="setup_progress_font_failed">Шрифт терминала не загрузился</string>
     <string name="setup_progress_models">Загружаются модели ИИ</string>
     <string name="setup_progress_models_waiting">Загрузка модели ИИ ожидает</string>
     <string name="setup_progress_models_failed">Модель ИИ не загрузилась</string>

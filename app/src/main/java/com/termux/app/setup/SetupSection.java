@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 /** One step of the first-launch flow: a card on the flow's sheet. */
@@ -26,6 +27,12 @@ interface SetupSection {
 
     /** Whether the miniature of the launcher stays above the sheet for this step. */
     default boolean showsMiniature() { return false; }
+
+    /**
+     * What stands over the launcher's Dock while this step is up, or null. The launcher is then
+     * not a miniature: it is lifted at its real size until its Dock stands on the sheet.
+     */
+    @Nullable default View createStage(@NonNull Context context, @NonNull SetupState state) { return null; }
 
     /** The step fills the window and draws its own ground (the showcase). */
     default boolean fullScreen() { return false; }

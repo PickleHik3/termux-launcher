@@ -69,6 +69,12 @@ public final class TerminalSampleView extends AppCompatTextView {
         if (axes != null) setFontVariationSettings(axes);
     }
 
+    /** Wears a font the terminals do not wear yet. */
+    public void showFace(@NonNull Typeface face) {
+        setFontVariationSettings(null);
+        setTypeface(face);
+    }
+
     /** The terminal's text size in px, which no system font scale touches. */
     public void setTerminalSize(int px) {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, px);

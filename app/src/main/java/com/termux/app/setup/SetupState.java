@@ -109,6 +109,9 @@ final class SetupState {
         /** Turns the launcher above the card to its Home page. */
         void showHome();
 
+        /** Opens the wallpaper picker; the step comes back after it. */
+        void pickWallpaper();
+
         /** Whether Android keeps the wallpaper's picture from the launcher. */
         boolean wallpaperRefused();
     }

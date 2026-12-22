@@ -4,6 +4,8 @@
     <string name="setup_progress_none">Aucune configuration en cours.</string>
     <string name="setup_progress_installing">Configuration : %1$s</string>
     <string name="setup_progress_failed">Non terminé : %1$s</string>
+    <string name="setup_progress_font">Installation de la police du terminal</string>
+    <string name="setup_progress_font_failed">La police du terminal n’a pas été téléchargée</string>
     <string name="setup_progress_models">Téléchargement des modèles d’IA</string>
     <string name="setup_progress_models_waiting">Le téléchargement du modèle d’IA est en attente</string>
     <string name="setup_progress_models_failed">Un modèle d’IA n’a pas été téléchargé</string>

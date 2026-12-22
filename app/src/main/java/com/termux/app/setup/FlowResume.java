@@ -13,6 +13,8 @@ final class FlowResume {
 
     private static int sIndex = -1;
     private static boolean sUpdater;
+    /** The wallpaper picker has the screen, the flow waiting behind it. */
+    private static boolean sPicking;
     @Nullable private static FlowPicks sPicks;
 
     private FlowResume() {}
@@ -39,6 +41,14 @@ final class FlowResume {
         return Math.max(0, Math.min(sIndex, steps - 1));
     }
 
+    static void picking(boolean picking) {
+        sPicking = picking;
+    }
+
+    static boolean isPicking() {
+        return pending() && sPicking;
+    }
+
     static boolean updater() {
         return sUpdater;
     }
@@ -52,6 +62,7 @@ final class FlowResume {
     static void clear() {
         sIndex = -1;
         sUpdater = false;
+        sPicking = false;
         sPicks = null;
     }
 }

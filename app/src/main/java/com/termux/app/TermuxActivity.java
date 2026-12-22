@@ -3547,7 +3547,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mWallpaperStillRefused;
                     }
                     @Override public boolean isAppearanceEditorOpen() {
-                        return mAppearance.isOpen();
+                        return mAppearance.isOpen() || mAppearanceHandover.pending() != null;
                     }
                     @Override public android.app.Activity activity() {
                         return TermuxActivity.this;
@@ -3555,8 +3555,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public com.termux.app.look.TrmxLookStore looks() {
                         return trmxLooks();
                     }
-                    @Override public void applyLook(String lookId) {
+                    @Override public void applyLook(String lookId, int textPx) {
                         applyFirstLaunchLook(lookId);
+                        if (textPx <= 0 || mPreferences == null) return;
+                        mPreferences.setFontSize(textPx);
+                        if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.applyGlobalFontSize();
                     }
                 });
         }
@@ -13216,8 +13219,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (mAppearance.reopen(carried, reveal == null ? null : reveal::signal))
                 mAppearanceFromSettings = fromSettings;
-            else if (reveal != null)
-                reveal.signal();
+            else {
+                if (reveal != null) reveal.signal();
+                resumeSetupWizardAfterPicker();
+            }
         };
         if (root != null) root.post(open);
         else open.run();
