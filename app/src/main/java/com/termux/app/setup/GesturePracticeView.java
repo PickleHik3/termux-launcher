@@ -155,6 +155,8 @@ final class GesturePracticeView extends LinearLayout {
         if (!mPractice.next()) return false;
         mDrawnPlace = null;
         refresh();
+        // The step may be scrolled past the exercise's name; the next one starts from its name.
+        post(() -> requestRectangleOnScreen(new android.graphics.Rect(0, 0, getWidth(), dp(48))));
         return true;
     }
 

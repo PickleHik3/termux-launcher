@@ -62,6 +62,8 @@ final class FirstTimeSetupSection implements SetupSection {
 
     @Nullable private SetupState mState;
     /** The Linux apps row's size line, while the card is up. */
+    /** The apps' ticks while the row is off: what would be installed, not what will be. */
+    private static final float BOX_OFF_ALPHA = 0.5f;
     @Nullable private TextView mSize;
     @Nullable private FlowRows.Row mLinux;
     private final Runnable mSized = this::showSize;
@@ -151,6 +153,7 @@ final class FirstTimeSetupSection implements SetupSection {
                 box.setTextColor(SetupUi.onSurface(row.root));
                 box.setMinHeight(SetupUi.dp(context, 48));
                 box.setChecked(choices.starters.contains(app));
+                box.setAlpha(picks.guiApps ? 1f : BOX_OFF_ALPHA);
                 box.setOnCheckedChangeListener((button, on) -> {
                     guide.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on).apply();
                     // Ticking an app is asking for it.
@@ -188,6 +191,10 @@ final class FirstTimeSetupSection implements SetupSection {
         }, () -> stop(clip));
         row.withSwitch(picks.guiApps, (button, on) -> {
             picks.guiApps = on;
+            for (int i = 0; i < row.inside.getChildCount(); i++) {
+                View child = row.inside.getChildAt(i);
+                if (child instanceof MaterialCheckBox) child.setAlpha(on ? 1f : BOX_OFF_ALPHA);
+            }
             // What it would install shows as soon as it is asked for.
             if (on && !row.isOpen()) group.toggle(row);
         });
