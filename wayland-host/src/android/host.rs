@@ -518,7 +518,7 @@ pub struct Toplevel {
     /// The side of the corner squares the last post leaves see-through, launcher pixels (0: none).
     posted_corner: u32,
     /// The solid colours of the last post's first and last row (`edge_rows`, 0 for not solid); a
-    /// composed tree has none. Told to the launcher when they change, like the opacity.
+    /// tree with parts of its own has none, menus over the window leave them. Told to the launcher when they change, like the opacity.
     posted_edges: (u32, u32),
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
@@ -2706,6 +2706,7 @@ impl State {
                 })
                 .collect()
         };
+        let own = scene.iter().filter(|l| !l.overlay).count();
         let canvas_logical = (0.0, 0.0, content.2, content.3);
         let tree_corner = opaque::clear_corner(&covers_of(0..scene.len()), canvas_logical);
         // One lent surface that fills the canvas, with nothing over it, is shown as it is.
@@ -2734,7 +2735,7 @@ impl State {
                     Some((lent, crop, Some(corner), desc.fourcc))
                 });
                 if let Some((lent, crop, corner, fourcc)) = shown_as_is {
-                    let frame = LentFrame { crop, shown, content, corner, damage: None, tree: true, fourcc };
+                    let frame = LentFrame { crop, shown, content, corner, damage: None, own, fourcc };
                     if let Some(result) = show_lent(t, &lent, frame) {
                         self.scene = scene;
                         return result;
@@ -2743,8 +2744,7 @@ impl State {
             }
         }
         let corner = tree_corner;
-        // Nor does a tree's first row belong to one surface: a part may cover it.
-        t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
+        t.posted_edges = edge_rows::of_tree(own, t.posted_edges);
         t.posted_opaque = corner.is_some();
         t.posted_corner = corner.map_or(0, |c| opaque::corner_px(c, scale));
         t.content = content;
@@ -3549,8 +3549,8 @@ struct LentFrame {
     /// Opaque but for corner squares of this side, logical; None when not opaque.
     corner: Option<f64>,
     damage: Option<Rect>,
-    /// The tree's frame has no first row of one surface (`posted_edges` reset), a root's keeps its own.
-    tree: bool,
+    /// How many surfaces of its own the window shows, for its edge rows (`edge_rows::of_tree`).
+    own: usize,
     fourcc: u32,
 }
 
@@ -3574,9 +3574,7 @@ fn show_lent(t: &mut Toplevel, lent: &LentBuffer, frame: LentFrame) -> Option<Re
         t.buffer_size = size;
         t.posted_opaque = frame.corner.is_some();
         t.posted_corner = corner_px;
-        if frame.tree {
-            t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
-        }
+        t.posted_edges = edge_rows::of_tree(frame.own, t.posted_edges);
         t.shown = frame.shown;
         t.content = frame.content;
     }
@@ -3598,7 +3596,7 @@ fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option
     }
     let map = surface_map(desc.width, desc.height, layout.buffer_scale, layout.viewport_src, layout.viewport_dst);
     let corner = surface_clear_corner(t.shell.wl_surface().as_ref(), desc.format.opaque, (map.width, map.height), logical);
-    let frame = LentFrame { crop: shown, shown, content: logical, corner, damage, tree: false, fourcc: desc.fourcc };
+    let frame = LentFrame { crop: shown, shown, content: logical, corner, damage, own: 1, fourcc: desc.fourcc };
     show_lent(t, &lent, frame)
 }
 

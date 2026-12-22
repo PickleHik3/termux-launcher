@@ -2734,11 +2734,9 @@
     <string name="termux_fonts_tuning_title">Ajustes</string>
     <string name="termux_fonts_nerd_icons_title">Ícones Nerd Font</string>
     <string name="termux_fonts_nerd_icons_summary">Mostra os ícones que prompts e listas de arquivos usam, com qualquer fonte.</string>
-    <string name="termux_fonts_ligatures_title">Ligaduras</string>
-    <string name="termux_fonts_ligatures_none_summary">Instale uma fonte para escolher</string>
-    <string name="termux_fonts_ligatures_never">Sempre ligadas (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Separar sob o cursor (disable_ligatures cursor)</string>
-    <string name="termux_fonts_ligatures_always">Desligadas (disable_ligatures always)</string>
+    <string name="termux_fonts_ligatures_title">Juntar símbolos como -&gt; e !=</string>
+    <string name="termux_fonts_ligatures_summary">Desenha os símbolos como uma só forma, separada sob o cursor.</string>
+    <string name="termux_fonts_ligatures_none_summary">Instale uma fonte para usar</string>
     <string name="termux_fonts_weight_title">Peso</string>
     <string name="termux_fonts_weight_static_summary">Só famílias variáveis têm eixo de peso</string>
     <string name="termux_fonts_weight_summary">wght %1$d (eixo %2$d–%3$d)</string>

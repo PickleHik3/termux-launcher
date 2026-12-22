@@ -66,6 +66,8 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
     /** The text size row, which a search for "font size" lands on. */
     public static final String KEY_SIZE = "fonts_size";
 
+    private static final String KEY_LIGATURES = "fonts_ligatures";
+
     /** The Compact size row, which the window bar's font toggle opens this screen on. */
     public static final String KEY_COMPACT_SIZE = "font_toggle_compact_size";
 
@@ -125,22 +127,17 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
 
     // ------------------------------------------------------------------ wiring
 
-    private static final String[] LIGATURE_VALUES = {FontInstaller.LIGATURES_NEVER,
-        FontInstaller.LIGATURES_CURSOR, FontInstaller.LIGATURES_ALWAYS};
-
     private void configureStaticRows(@NonNull Context context) {
-        com.termux.app.fragments.settings.SegmentedPillPreference ligatures = findPreference("fonts_ligatures");
+        SwitchPreferenceCompat ligatures = findPreference(KEY_LIGATURES);
         if (ligatures != null) {
-            CharSequence[] labels = new CharSequence[LIGATURE_VALUES.length];
-            for (int i = 0; i < LIGATURE_VALUES.length; i++) labels[i] = ligatureLabel(LIGATURE_VALUES[i]);
-            ligatures.setSegments(LIGATURE_VALUES, labels);
             // Not preference-store-backed (app:persistent="false"): the value lives on the active
-            // font family's own options, so the listener applies it there instead of relying on
-            // the pill's own persistString, which is a no-op for a non-persistent preference.
-            ligatures.setOnPreferenceChangeListener((preference, value) -> {
+            // font family's own options.
+            ligatures.setOnPreferenceChangeListener((preference, joined) -> {
                 FontCatalog.Family active = activeFamily(context);
                 if (active == null) return false;
-                reapply(context, active, options(context, active).withLigatures(String.valueOf(value)));
+                reapply(context, active, options(context, active).withLigatures(
+                    Boolean.TRUE.equals(joined) ? FontInstaller.LIGATURES_CURSOR
+                        : FontInstaller.LIGATURES_ALWAYS));
                 return true;
             });
         }
@@ -318,13 +315,13 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
 
         FontInstaller.Options options = active == null
             ? null : new FontSettings(context).getOptions(active);
-        com.termux.app.fragments.settings.SegmentedPillPreference ligatures = findPreference("fonts_ligatures");
+        SwitchPreferenceCompat ligatures = findPreference(KEY_LIGATURES);
         if (ligatures != null) {
             ligatures.setEnabled(tunable);
-            ligatures.setValue(options == null ? FontInstaller.LIGATURES_NEVER : options.ligatures);
-            ligatures.setSummary(options == null
-                ? getString(R.string.termux_fonts_ligatures_none_summary)
-                : null);
+            ligatures.setChecked(options == null
+                || !FontInstaller.LIGATURES_ALWAYS.equals(options.ligatures));
+            ligatures.setSummary(tunable ? R.string.termux_fonts_ligatures_summary
+                : R.string.termux_fonts_ligatures_none_summary);
         }
         Preference weight = findPreference("fonts_weight");
         if (weight != null) {
@@ -635,17 +632,6 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
     @NonNull
     private FontInstaller.Options options(@NonNull Context context, @NonNull FontCatalog.Family family) {
         return new FontSettings(context).getOptions(family);
-    }
-
-    @NonNull
-    private String ligatureLabel(@NonNull String policy) {
-        if (FontInstaller.LIGATURES_CURSOR.equals(policy)) {
-            return getString(R.string.termux_fonts_ligatures_cursor);
-        }
-        if (FontInstaller.LIGATURES_ALWAYS.equals(policy)) {
-            return getString(R.string.termux_fonts_ligatures_always);
-        }
-        return getString(R.string.termux_fonts_ligatures_never);
     }
 
     private void openUrl(@NonNull Context context, @NonNull String url) {
