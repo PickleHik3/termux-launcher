@@ -13081,6 +13081,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
         if (carry != null) carry.drop();
         mChrome.onTrimMemory();
+        if (mRetroVeil != null) mRetroVeil.followBehind();
         clearInAppKeyboardBackdrop();
         // Under this pressure the kept keyboard glass goes too, and the frame it still points at.
         mInAppKeyboardBackdropDrawable = null;

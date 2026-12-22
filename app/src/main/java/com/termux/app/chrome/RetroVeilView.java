@@ -112,6 +112,12 @@ public final class RetroVeilView extends View {
         mBehind = behind;
     }
 
+    /** The wallpaper frame held now, null for none. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable Bitmap heldFrame() {
+        return mFrame;
+    }
+
     /** Whether {@link #followBehind} has anything to follow: a tint, in sight. */
     public boolean followsBehind() {
         return mBehind != null && share() > 0f && RetroVeil.tintAmount(mStyle) > 0f;
