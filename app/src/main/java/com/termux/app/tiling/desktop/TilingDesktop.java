@@ -4257,21 +4257,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Folded alone, a bare window's pane reaches down under the capsules too.
             page.setBare(bareIds, mBareReachPx, state.focused, Math.round(shownNow.bareBelow), mTopRowShowsHistory,
                 bareLine);
-            if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
-                frontLined = state.focused;
-            }
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
             // the focused tile's, or with a Float focused the tile focused last while it is held,
-            // else the first held tile shown (none known after a restart, or the last one closed).
+            // else the first held tile on screen (none known after a restart, or the last one closed).
             if (state.focused != TilingStack.NO_PANE) mLastFocusedTile.put(number, state.focused);
             if (number == current && fullScreen == null && !fills) {
                 frontWindow = state.focused;
                 Long last = mLastFocusedTile.get(number);
                 if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)) frontWindow = last;
-                for (int i = 0; frontWindow == TilingStack.NO_PANE && i < shown.placements.size(); i++) {
-                    long tile = shown.placements.get(i).paneId;
-                    if (live.contains(tile)) frontWindow = tile;
+                if (frontWindow == TilingStack.NO_PANE) {
+                    // The windows beside the one on screen are held too: the nearest is it.
+                    float nearest = Float.MAX_VALUE;
+                    for (ScrollingLayoutPolicy.Placement p : shown.placements) {
+                        float away = TilingLivePolicy.screensAway(p.left, p.right, scroll, viewport.width);
+                        if (!live.contains(p.paneId) || away >= nearest) continue;
+                        nearest = away;
+                        frontWindow = p.paneId;
+                    }
                 }
+                // Under a focused Float too: its ground and line are what the screen shows round it.
+                if (bareIds.contains(frontWindow)) frontLined = frontWindow;
             }
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
