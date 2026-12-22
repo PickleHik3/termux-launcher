@@ -464,4 +464,15 @@ public class TerminalRowTest extends TestCase {
         // assertEquals('Z', line.mText[line.findStartOfColumn(COLUMNS - 2)]);
         // assertEquals(' ', line.mText[line.findStartOfColumn(COLUMNS - 1)]);
     }
+
+	/** What is left of a wide character keeps its look, not the look of what stood there before it. */
+	public void testTheBlankLeftByAWideCharacterHasItsStyle() {
+		TerminalRow row = new TerminalRow(4, TextStyle.NORMAL);
+		long before = TextStyle.encode(1, 2, 0), wide = TextStyle.encode(3, 4, 0), narrow = TextStyle.encode(5, 6, 0);
+		row.setChar(1, 'x', before);
+		row.setChar(0, 0x65E5, wide);
+		row.setChar(0, 'n', narrow);
+		assertEquals(narrow, row.getStyle(0));
+		assertEquals(wide, row.getStyle(1));
+	}
 }

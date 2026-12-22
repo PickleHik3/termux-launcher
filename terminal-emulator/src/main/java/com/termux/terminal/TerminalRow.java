@@ -313,6 +313,12 @@ public final class TerminalRow {
         final char[] sourceChars = (this == line) ? Arrays.copyOf(line.mText, line.mText.length) : line.mText;
         final byte[] sourceWidths = (this == line)
             ? Arrays.copyOf(line.mCharWidths, line.mCharWidths.length) : line.mCharWidths;
+        // Within one row the copy may write over cells it has yet to read, their look included.
+        final long[] sourceStyles = (this == line) ? line.mStyle.clone() : line.mStyle;
+        final int[] sourceDecorations = (this == line && line.mDecorationColors != null)
+            ? line.mDecorationColors.clone() : line.mDecorationColors;
+        final int[] sourceHyperlinks = (this == line && line.mHyperlinkIds != null)
+            ? line.mHyperlinkIds.clone() : line.mHyperlinkIds;
         int latestNonCombiningWidth = 0;
         boolean droppingHalvedCharacter = false;
         for (int i = x1; i < x2; i++) {
@@ -336,8 +342,9 @@ public final class TerminalRow {
                 sourceX1 += latestNonCombiningWidth;
                 latestNonCombiningWidth = w;
             }
-            setChar(destinationX, codePoint, line.getStyle(sourceX1), line.getDecorationColor(sourceX1),
-                line.getHyperlinkId(sourceX1), w, true);
+            setChar(destinationX, codePoint, sourceStyles[sourceX1],
+                sourceDecorations == null ? TextStyle.DECORATION_COLOR_DEFAULT : sourceDecorations[sourceX1],
+                sourceHyperlinks == null ? 0 : sourceHyperlinks[sourceX1], w, true);
         }
     }
 
@@ -546,9 +553,7 @@ public final class TerminalRow {
         mCharWidths[start] = 2;
         // The cell after this one is gone, so a hint that points at it no longer does.
         mHintColumn = mHintIndex = 0;
-        mStyle[column + 1] = mStyle[column];
-        setDecorationColor(column + 1, getDecorationColor(column));
-        setHyperlinkId(column + 1, getHyperlinkId(column));
+        giveSecondCellTheLookOf(column);
         mHasNonOneWidthOrSurrogateChars = true;
         return true;
     }
@@ -647,6 +652,9 @@ public final class TerminalRow {
                 if (!walked)
                     located = scanForColumn(columnToSet);
             }
+            // It joins the character there, whose style may just have changed on one cell alone.
+            if (updateCellMetadata && columnToSet + 1 < mColumns && mCharWidths[located >> 1] == 2)
+                giveSecondCellTheLookOf(columnToSet);
         } else {
             boolean textMoved = false;
             // Check if we are overwriting the second half of a wide character starting at the previous column:
@@ -671,6 +679,7 @@ public final class TerminalRow {
                     setChar(columnToSet + 1, ' ', style);
                     textMoved = true;
                 }
+                if (updateCellMetadata && columnToSet + 1 < mColumns) giveSecondCellTheLookOf(columnToSet);
             }
             if (textMoved) {
                 located = locateColumn(columnToSet);
@@ -783,6 +792,17 @@ public final class TerminalRow {
                 mSpaceUsed -= nextLen;
             }
         }
+    }
+
+    /**
+     * A wide character's second cell has its style, decoration color and link. With what stood
+     * there before, a tap on it would miss the link, and the blank left when something narrow takes
+     * the first cell would show the old colors.
+     */
+    private void giveSecondCellTheLookOf(int column) {
+        mStyle[column + 1] = mStyle[column];
+        setDecorationColor(column + 1, getDecorationColor(column));
+        setHyperlinkId(column + 1, getHyperlinkId(column));
     }
 
     private int zeroWidthCodePointsCount(int start, int end) {

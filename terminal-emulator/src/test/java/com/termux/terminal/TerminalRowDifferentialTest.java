@@ -9,7 +9,9 @@ import java.util.Random;
  * sequence of operations. Both are driven by the same seeded random calls (ASCII, CJK, emoji,
  * combining marks, surrogates, controls, overwrites of either half of a wide character, narrow to
  * wide and wide to narrow replacement, widening, interval copies, resizes, clears) and compared
- * cell by cell after every call.
+ * cell by cell after every call. Two rules came after the copy was frozen, and the calls on it
+ * follow them: a wide character's second cell has its look, and a copy within a row takes the
+ * colors the cells had before it.
  */
 public class TerminalRowDifferentialTest extends TestCase {
 
@@ -84,7 +86,49 @@ public class TerminalRowDifferentialTest extends TestCase {
         }
     }
 
+    /** Style, decoration color and link of every wide character's first cell, copied to its second. */
+    private static void giveSecondCellsTheirLook(LegacyTerminalRow row) {
+        try {
+            java.lang.reflect.Method decoration = LegacyTerminalRow.class.getDeclaredMethod("setDecorationColor", int.class, int.class);
+            java.lang.reflect.Method hyperlink = LegacyTerminalRow.class.getDeclaredMethod("setHyperlinkId", int.class, int.class);
+            decoration.setAccessible(true);
+            hyperlink.setAccessible(true);
+            for (int i = 0, column = 0; i < row.getSpaceUsed(); i++) {
+                int width = row.getDisplayWidthAt(i);
+                if (width == 2 && column + 1 < row.mStyle.length) {
+                    row.mStyle[column + 1] = row.mStyle[column];
+                    decoration.invoke(row, column + 1, row.getDecorationColor(column));
+                    hyperlink.invoke(row, column + 1, row.getHyperlinkId(column));
+                }
+                if (width > 0) column += width;
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** An equal row, for a copy onto {@code row} that must not read what it has already written. */
+    private static LegacyTerminalRow twinOf(LegacyTerminalRow row) {
+        LegacyTerminalRow twin = new LegacyTerminalRow(row.mStyle.length, TextStyle.NORMAL);
+        System.arraycopy(row.mStyle, 0, twin.mStyle, 0, row.mStyle.length);
+        try {
+            for (java.lang.reflect.Field field : LegacyTerminalRow.class.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isFinal(field.getModifiers())) continue;
+                field.setAccessible(true);
+                Object value = field.get(row);
+                if (value instanceof char[]) value = ((char[]) value).clone();
+                else if (value instanceof byte[]) value = ((byte[]) value).clone();
+                else if (value instanceof int[]) value = ((int[]) value).clone();
+                field.set(twin, value);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+        return twin;
+    }
+
     private static void assertSameRow(String label, TerminalRow actual, LegacyTerminalRow legacy) {
+        giveSecondCellsTheirLook(legacy);
         int columns = columnsOf(actual);
         assertEquals(label + " columns", legacy.mStyle.length, columns);
         assertEquals(label + " spaceUsed", legacy.getSpaceUsed(), actual.getSpaceUsed());
@@ -216,7 +260,7 @@ public class TerminalRowDifferentialTest extends TestCase {
                     actualThrown = e;
                 }
                 try {
-                    legacy.copyInterval(intoOther ? legacySource : legacy, x1, x2, destination);
+                    legacy.copyInterval(intoOther ? legacySource : twinOf(legacy), x1, x2, destination);
                 } catch (RuntimeException e) {
                     legacyThrown = e;
                 }
@@ -359,7 +403,7 @@ public class TerminalRowDifferentialTest extends TestCase {
                     if (kind < 7) legacy.setChar(column, cp, TextStyle.NORMAL);
                     else if (kind < 8) legacy.widenCell(column);
                     else if (kind < 9) legacy.appendCodePointToCell(column, cp);
-                    else legacy.copyInterval(legacy, 0, column + 1, 0);
+                    else legacy.copyInterval(twinOf(legacy), 0, column + 1, 0);
                 } catch (RuntimeException e) {
                     legacyThrown = e;
                 }

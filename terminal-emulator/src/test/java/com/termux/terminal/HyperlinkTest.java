@@ -163,4 +163,11 @@ public class HyperlinkTest extends TerminalTestCase {
         assertEquals(mainLinkId, mTerminal.getScreen().getHyperlinkIdAt(0, 0));
         assertEquals(URI, mTerminal.getHyperlinkUriAt(0, 0));
     }
+
+    /** Both cells of a wide character open its link. */
+    public void testTheSecondCellOfAWideCharacterIsPartOfItsLink() {
+        withTerminalSized(8, 2).enterString(open("", URI) + "\u65e5" + close());
+        assertEquals(URI, mTerminal.getHyperlinkUriAt(0, 0));
+        assertEquals(URI, mTerminal.getHyperlinkUriAt(0, 1));
+    }
 }
