@@ -5,6 +5,7 @@
 //! it, at most once per frame tick.
 
 pub mod activation;
+pub mod buffer_age;
 pub mod clipboard;
 pub mod compose;
 pub mod cursor;
@@ -28,6 +29,7 @@ pub mod protocol;
 pub mod teardown;
 pub mod toplevel_icon;
 pub mod touch_pointer;
+pub mod tree_damage;
 pub mod vsync;
 pub mod text_field;
 pub mod xkbroot;

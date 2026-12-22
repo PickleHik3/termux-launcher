@@ -78,6 +78,15 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
 - The primary selection (select, middle-click to paste) crosses between Wayland and X11 clients
   only, never to Android's clipboard.
+- A window of several surfaces (subsurfaces, an open menu) is composed, and a frame draws only what
+  changed since the last one (`wayland-host/src/tree_damage.rs`); one that changes nothing is not
+  posted. `tlwayland-testclient --tree` opens such a window with everything moving, `--tree caret`
+  or `--tree menu` with one small change at a time, `--tree alone` the same window with nothing over
+  it; a pixel left stale on it is a host bug.
+- A window on its view is locked whole and drawn where the buffer it got back is behind
+  (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
+  time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
+  have no row padding draws every such frame whole.
 - Pointer looks: a client's `wp_cursor_shape_v1` name becomes Android's pointer icon on the
   window's view (`wayland-host/src/cursor.rs`); a cursor picture of the app's own (Xwayland, old
   toolkits) shows the arrow, and the Trackpad mode's drawn pointer ignores both. Check without an

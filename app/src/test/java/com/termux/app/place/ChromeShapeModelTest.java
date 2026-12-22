@@ -772,6 +772,22 @@ public class ChromeShapeModelTest {
         assertEquals(layout, in.layout());
     }
 
+    @Test
+    public void theKeyboardsCardIsKnownWithoutBuildingTheShape() {
+        for (LayoutStyle style : LayoutStyle.values()) for (KeyboardForm form : KeyboardForm.values())
+            for (Edge status : Edge.values()) for (Edge apps : Edge.values())
+                for (boolean hidden : new boolean[] {false, true}) {
+                    PlaceLayout layout = layout(new Slot(hidden, status, 0), Slot.on(apps, Element.APPS),
+                        GONE, form, true);
+                    ChromeShape shape = shape(layout, style);
+                    Piece keyboard = piece(shape, form == KeyboardForm.SPLIT ? PieceId.KEYBOARD_LEFT
+                        : PieceId.KEYBOARD);
+                    assertEquals(style + " " + form + " " + status + " " + apps + " " + hidden,
+                        !shape.cardOf(keyboard).docked(),
+                        ChromeShapeModel.keyboardIsCard(layout, style));
+                }
+    }
+
     // ---------------------------------------------------------------- the shipped arrangement
 
     @Test

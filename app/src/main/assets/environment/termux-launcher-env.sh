@@ -82,8 +82,11 @@ case ${1:-} in
         for _tl_env_name in $_tl_env_names; do
             if eval "[ -n \"\${$_tl_env_name+set}\" ]"; then
                 eval "_tl_env_value=\$$_tl_env_name"
-                # fish's single quotes take \' and \\ as escapes.
-                _tl_env_value=$(printf '%s' "$_tl_env_value" | sed "s/[\\\\']/\\\\&/g")
+                # fish's single quotes take \' and \\ as escapes. Only a value with one of them
+                # pays for the processes: this runs before a new window's first prompt.
+                case $_tl_env_value in
+                    *[\\\']*) _tl_env_value=$(printf '%s' "$_tl_env_value" | sed "s/[\\\\']/\\\\&/g") ;;
+                esac
                 printf "set -gx %s '%s'\n" "$_tl_env_name" "$_tl_env_value"
             else
                 printf 'set -e %s\n' "$_tl_env_name"

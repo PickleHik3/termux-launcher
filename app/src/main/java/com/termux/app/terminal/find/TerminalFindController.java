@@ -55,6 +55,14 @@ public final class TerminalFindController
         return true;
     }
 
+    /** The searched terminal took another size: its rows are {@code snapshot} now. */
+    public void rowsMoved(@NonNull List<TerminalFindModel.Line> snapshot) {
+        TerminalFindModel current = model;
+        if (current == null || host == null) return;
+        current.rowsMoved(snapshot);
+        host.onFindChanged(current);
+    }
+
     /** The query while it is typed; once committed there is no text to edit, only the copy mode. */
     private final FieldEditor.Field queryField = new FieldEditor.Field() {
         @Nullable @Override public String fieldText() { return model == null ? null : model.query(); }
