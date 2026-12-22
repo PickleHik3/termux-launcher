@@ -9,9 +9,13 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.launcher.data.LauncherCategoryAsk;
+import com.termux.app.launcher.data.LauncherCategoryReviewStore;
 import com.termux.app.launcher.data.LauncherCategorySortPlan;
 import com.termux.app.launcher.data.LauncherCategorySortService;
+import com.termux.app.notice.AppNotice;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,6 +33,14 @@ public final class CategorySortNow {
         t.setDaemon(true);
         return t;
     });
+
+    /** What came of asking a model for moves. */
+    public enum Proposed {
+        STARTED,
+        /** Another sort is running: the question is kept, and the drawer offers to ask it after. */
+        WAITING,
+        NO_MODEL
+    }
 
     private CategorySortNow() {}
 
@@ -62,44 +74,46 @@ public final class CategorySortNow {
 
     /**
      * Asks the model for moves to review ({@link LauncherCategorySortService#ACTION_PROPOSE}), or
-     * opens the drawer's settings when no model can run; {@code extras} names what to ask.
+     * opens the drawer's settings when no model can run.
      */
-    public static void propose(@NonNull Context context, @NonNull java.util.function.Consumer<Intent> extras) {
-        propose(context, extras, null);
+    public static void propose(@NonNull Context context, @NonNull LauncherCategoryAsk ask) {
+        propose(context, ask, null);
     }
 
     /**
-     * As {@link #propose(Context, java.util.function.Consumer)}, but {@code started} hears whether
-     * the model was asked, on the main thread, in place of opening the settings when it was not.
+     * As {@link #propose(Context, LauncherCategoryAsk)}, but {@code outcome} hears how it went, on
+     * the main thread, in place of opening the settings when no model can run.
      */
-    public static void propose(@NonNull Context context, @NonNull java.util.function.Consumer<Intent> extras,
-                               @Nullable java.util.function.Consumer<Boolean> started) {
+    public static void propose(@NonNull Context context, @NonNull LauncherCategoryAsk ask,
+                               @Nullable java.util.function.Consumer<Proposed> outcome) {
         Context app = context.getApplicationContext();
         IO.execute(() -> {
             LauncherCategorySortPlan plan = null;
             boolean runnable = false;
             try {
                 plan = CategorySortDialogs.resolvePlan(app);
-                // A run already going would drop this start without a word: say it did not start.
-                runnable = isRunnable(app, plan) && !LauncherCategorySortService.isRunning();
+                runnable = isRunnable(app, plan);
             } catch (RuntimeException ignored) {
             }
             final LauncherCategorySortPlan resolved = plan;
             final boolean go = runnable;
             new Handler(Looper.getMainLooper()).post(() -> {
-                if (go && resolved != null) {
-                    Intent intent = sortIntent(app, resolved, false)
-                        .setAction(LauncherCategorySortService.ACTION_PROPOSE);
-                    extras.accept(intent);
+                Proposed how = Proposed.NO_MODEL;
+                if (go && LauncherCategorySortService.isRunning()) {
+                    new LauncherCategoryReviewStore(app).keepAsked(ask);
+                    how = Proposed.WAITING;
+                    AppNotice.show(app, app.getString(R.string.app_drawer_category_sort_busy), true);
+                } else if (go && resolved != null) {
+                    Intent intent = ask.into(sortIntent(app, resolved, false)
+                        .setAction(LauncherCategorySortService.ACTION_PROPOSE));
                     try {
                         ContextCompat.startForegroundService(app, intent);
-                        if (started != null) started.accept(true);
-                        return;
+                        how = Proposed.STARTED;
                     } catch (RuntimeException ignored) {
                     }
                 }
-                if (started != null) started.accept(false);
-                else SettingsActivity.openAppDrawerSettings(app);
+                if (outcome != null) outcome.accept(how);
+                else if (how == Proposed.NO_MODEL) SettingsActivity.openAppDrawerSettings(app);
             });
         });
     }

@@ -14,11 +14,27 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class LauncherCategorySuggestionsTest {
 
     private static final AppDrawerCategoryList LIST = AppDrawerCategoryList.defaults();
+
+    /** What the phone shows: Portuguese names, and a few apps. */
+    private static final Map<String, String> LABELS = new HashMap<>();
+    private static final Map<String, List<String>> APPS = new HashMap<>();
+    static {
+        LABELS.put("games", "Jogos");
+        LABELS.put("entertainment", "Mídia");
+        APPS.put("entertainment", Arrays.asList("YouTube", "Netflix", "Spotify"));
+        APPS.put("utilities", Arrays.asList("FiiO Control", "Wavelet", "Poweramp", "Clock"));
+    }
+
+    private static List<Change> parse(String reply) {
+        return LauncherCategorySuggestions.parse(reply, LIST, APPS, LABELS);
+    }
 
     private static List<Change.Type> types(List<Change> changes) {
         List<Change.Type> types = new ArrayList<>();
@@ -30,14 +46,14 @@ public class LauncherCategorySuggestionsTest {
         String reply = "Sure! Here are my suggestions:\n```json\n{\"changes\": ["
             + "{\"type\": \"add\", \"name\": \"Audio\", \"description\": \"music players and DACs\", \"after\": \"entertainment\"},"
             + "{\"type\": \"rename\", \"id\": \"information_reading\", \"name\": \"News & Reading\"},"
-            + "{\"type\": \"merge\", \"id\": \"shopping_food\", \"into\": \"other\"}"
+            + "{\"type\": \"merge\", \"id\": \"shopping_food\", \"into\": \"finance\"}"
             + "]}\n```\nLet me know!";
 
-        List<Change> changes = LauncherCategorySuggestions.parse(reply, LIST);
+        List<Change> changes = parse(reply);
 
         assertEquals(Arrays.asList(Change.Type.ADD, Change.Type.RENAME, Change.Type.MERGE), types(changes));
         assertEquals("entertainment", changes.get(0).after);
-        assertEquals("other", changes.get(2).into);
+        assertEquals("finance", changes.get(2).into);
     }
 
     @Test public void changesToFixedCategoriesUnknownIdsAndExistingNamesAreDropped() {
@@ -45,13 +61,14 @@ public class LauncherCategorySuggestionsTest {
             + "{\"type\": \"rename\", \"id\": \"other\", \"name\": \"Misc\"},"
             + "{\"type\": \"merge\", \"id\": \"linux_apps\", \"into\": \"utilities\"},"
             + "{\"type\": \"rename\", \"id\": \"no_such\", \"name\": \"Stuff\"},"
+            + "{\"type\": \"merge\", \"id\": \"finance\", \"into\": \"other\"},"
             + "{\"type\": \"add\", \"name\": \"Games\"},"
             + "{\"type\": \"split\", \"id\": \"utilities\", \"into\": [{\"name\": \"Tools\"}]},"
             + "{\"type\": \"rename\", \"id\": \"games\", \"name\": \"Play\"},"
             + "{\"type\": \"merge\", \"id\": \"games\", \"into\": \"entertainment\"}"
             + "]}";
 
-        List<Change> changes = LauncherCategorySuggestions.parse(reply, LIST);
+        List<Change> changes = parse(reply);
 
         assertEquals(Collections.singletonList(Change.Type.RENAME), types(changes));
         assertEquals("games", changes.get(0).slug);
@@ -64,10 +81,9 @@ public class LauncherCategorySuggestionsTest {
         reply.append("]}");
 
         int before = LIST.editable().size();
-        List<Change> changes = LauncherCategorySuggestions.parse(reply.toString(), LIST);
+        List<Change> changes = parse(reply.toString());
 
         assertEquals(LauncherCategorySuggestions.MAX_CATEGORIES - before, changes.size());
-        assertTrue(LauncherCategorySuggestions.parse("I can't help with that.", LIST).isEmpty());
     }
 
     @Test public void aSplitReplacesItsCategoryAndAMergeCanJoinACategoryAddedAlongsideIt() {
@@ -104,10 +120,31 @@ public class LauncherCategorySuggestionsTest {
         String reply = "{\"changes\": [{\"type\": \"split\", \"id\": \"entertainment\", \"into\": ["
             + "{\"name\": \"Games\"}, {\"name\": \"Music\"}, {\"name\": \"Video\"}]}]}";
 
-        List<Change> changes = LauncherCategorySuggestions.parse(reply, LIST);
+        List<Change> changes = parse(reply);
 
         assertEquals(1, changes.size());
         assertEquals(2, changes.get(0).parts.size());
         assertEquals("Music", changes.get(0).parts.get(0).name);
+    }
+
+    @Test public void aNameTheCategoryOrAnotherAlreadyShowsIsNoRename() {
+        assertTrue(parse("{\"changes\": [{\"type\": \"rename\", \"id\": \"games\", \"name\": \"jogos\"},"
+            + "{\"type\": \"rename\", \"id\": \"travel\", \"name\": \"Mídia\"}]}").isEmpty());
+    }
+
+    @Test public void aNewGroupNeedsAppsOfItsOwn() {
+        List<Change> changes = parse("{\"changes\": ["
+            + "{\"type\": \"add\", \"name\": \"Streaming\", \"apps\": [\"YouTube\", \"Netflix\", \"Spotify\"]},"
+            + "{\"type\": \"add\", \"name\": \"Clocks\", \"apps\": [\"Clock\", \"Made up\", \"Another\"]},"
+            + "{\"type\": \"add\", \"name\": \"Audio gear\", \"apps\": [\"FiiO Control\", \"Wavelet\", \"Poweramp\"]}]}");
+
+        assertEquals(1, changes.size());
+        assertEquals("Audio gear", changes.get(0).name);
+    }
+
+    @Test public void aReplyCutShortIsUnreadNotAnEmptyAnswer() {
+        assertNull(parse("{\"changes\": [{\"type\": \"add\", \"name\": \"Audio\"}, {\"type\": \"re"));
+        assertNull(parse("I can't help with that."));
+        assertTrue(parse("{\"changes\": []}").isEmpty());
     }
 }

@@ -840,13 +840,19 @@
     </plurals>
     <string name="app_drawer_category_review_notice_hint">Appuyez pour vérifier</string>
     <plurals name="app_drawer_category_ai_notice">
-        <item quantity="one">Ajouter une catégorie IA ? %1$d appli y irait</item>
-        <item quantity="many">Ajouter une catégorie IA ? %1$d applis y iraient</item>
-        <item quantity="other">Ajouter une catégorie IA ? %1$d applis y iraient</item>
+        <item quantity="one">%1$d appli a sa place dans une nouvelle catégorie IA</item>
+        <item quantity="many">%1$d applis ont leur place dans une nouvelle catégorie IA</item>
+        <item quantity="other">%1$d applis ont leur place dans une nouvelle catégorie IA</item>
     </plurals>
-    <string name="app_drawer_category_ai_notice_hint">Appuyez pour voir lesquelles</string>
+    <string name="app_drawer_category_notice_sorting">Classement de vos applis…</string>
+    <string name="app_drawer_category_notice_review">Vérifier</string>
+    <string name="app_drawer_category_notice_unfinished">Vos applis n’ont pas été classées</string>
+    <string name="app_drawer_category_notice_try_again">Réessayer</string>
+    <string name="app_drawer_category_sort_busy">Un autre classement est en cours. Réessayez depuis le tiroir quand il sera terminé</string>
+    <string name="app_drawer_category_unfinished_title">Impossible de classer vos applis</string>
+    <string name="app_drawer_category_unfinished_body">Le classement s’est arrêté avant la fin.</string>
+    <string name="app_drawer_category_unfinished_dismiss">Ignorer</string>
     <string name="app_drawer_category_ai_title">Ajouter une catégorie IA ?</string>
-    <string name="app_drawer_category_ai_body">%1$s y irait.</string>
     <string name="app_drawer_category_ai_add">Ajouter</string>
     <string name="app_drawer_category_ai_decline">Non merci</string>
     <string name="app_drawer_category_suggest_notice">Des catégories adaptées à vos applis</string>
@@ -860,6 +866,7 @@
     <string name="app_drawer_category_suggest_on_device_later">Pas encore disponible avec le modèle de cet appareil</string>
     <string name="app_drawer_category_suggest_asking">Demande à %1$s…</string>
     <string name="app_drawer_category_suggest_failed">Impossible d’obtenir des suggestions. %1$s</string>
+    <string name="app_drawer_category_suggest_unreadable">Impossible de lire la réponse.</string>
     <string name="app_drawer_category_suggest_none">Vos catégories conviennent déjà à vos applis.</string>
     <string name="app_drawer_category_suggest_review_title">Garder ces changements ?</string>
     <string name="app_drawer_category_suggest_apply">Garder</string>

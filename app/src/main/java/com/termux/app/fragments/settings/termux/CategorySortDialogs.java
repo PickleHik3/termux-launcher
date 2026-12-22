@@ -338,7 +338,7 @@ final class CategorySortDialogs {
             true,
             () -> {
                 dialog.dismiss();
-                CategorySuggestDialogs.showRoutes(context, plan);
+                CategorySuggestDialogs.showRoutes(plan);
             }));
 
         dialog.show();

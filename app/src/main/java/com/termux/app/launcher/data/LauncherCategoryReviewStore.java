@@ -18,16 +18,18 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Keeps the one set of moves waiting to be reviewed (a newer one replaces it), and applies the moves
- * the person ticks. The drawer and the drawer's settings page both offer the review; whichever is
- * in front when the moves arrive hears of it through {@link #setReadyListener}.
+ * Keeps the one set of moves waiting to be reviewed (a newer one replaces it) and the question a
+ * model has not answered yet ({@link LauncherCategoryAsk}), and applies the moves the person ticks.
+ * The drawer and the drawer's settings page both offer the review; whichever is in front hears of
+ * every change through {@link #setListener}.
  */
 public final class LauncherCategoryReviewStore {
 
     static final String PREFS_KEY_REVIEW_V1 = "app_launcher_category_review_v1";
+    static final String PREFS_KEY_ASKED_V1 = "app_launcher_category_asked_v1";
 
     /** Weak: the drawer that listens holds its own listener, and a dead activity is not kept. */
-    @Nullable private static java.lang.ref.WeakReference<Runnable> sReadyListener;
+    @Nullable private static java.lang.ref.WeakReference<Runnable> sListener;
 
     private final Context context;
     private final SharedPreferences preferences;
@@ -52,22 +54,60 @@ public final class LauncherCategoryReviewStore {
         return review == null || review.moves.isEmpty() ? null : review;
     }
 
-    /** Keeps {@code review} for the person and tells whoever listens; an empty one clears instead. */
+    /** Keeps {@code review} for the person; an empty one leaves a review already waiting as it is. */
     public void offer(@NonNull Review review) {
-        if (review.moves.isEmpty()) {
-            clear();
-            return;
-        }
+        if (review.moves.isEmpty()) return;
         preferences.edit().putString(PREFS_KEY_REVIEW_V1, LauncherCategoryMoves.encode(review)).apply();
-        new Handler(Looper.getMainLooper()).post(() -> {
-            java.lang.ref.WeakReference<Runnable> held = sReadyListener;
-            Runnable listener = held == null ? null : held.get();
-            if (listener != null) listener.run();
-        });
+        notifyChanged();
     }
 
     public void clear() {
         preferences.edit().remove(PREFS_KEY_REVIEW_V1).apply();
+        notifyChanged();
+    }
+
+    /** What was asked and has no answer yet: being worked on now, or failed. */
+    @Nullable
+    public LauncherCategoryAsk asked() {
+        try {
+            return LauncherCategoryAsk.decode(preferences.getString(PREFS_KEY_ASKED_V1, null));
+        } catch (ClassCastException e) {
+            return null;
+        }
+    }
+
+    /** Keeps {@code ask}, the newest question, in place of any other. */
+    public void keepAsked(@NonNull LauncherCategoryAsk ask) {
+        synchronized (LauncherCategoryReviewStore.class) {
+            preferences.edit().putString(PREFS_KEY_ASKED_V1, ask.encode()).apply();
+        }
+        notifyChanged();
+    }
+
+    /** {@code ask} was answered, or the person let it go; one asked since is kept. */
+    public void dropAsked(@NonNull LauncherCategoryAsk ask) {
+        synchronized (LauncherCategoryReviewStore.class) {
+            if (ask.isSameAs(asked())) preferences.edit().remove(PREFS_KEY_ASKED_V1).apply();
+        }
+        notifyChanged();
+    }
+
+    /** {@code ask} ended without an answer: kept with its reason, unless another was asked since. */
+    void failAsked(@NonNull LauncherCategoryAsk ask, @Nullable String why) {
+        synchronized (LauncherCategoryReviewStore.class) {
+            if (ask.isSameAs(asked()))
+                preferences.edit().putString(PREFS_KEY_ASKED_V1, ask.failed(why).encode()).apply();
+        }
+        notifyChanged();
+    }
+
+    /** Tells whoever listens, on the main thread, that a review, a question or its run changed. */
+    static void notifyChanged() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            java.lang.ref.WeakReference<Runnable> held = sListener;
+            Runnable listener = held == null ? null : held.get();
+            if (listener != null) listener.run();
+        });
     }
 
     /**
@@ -88,9 +128,9 @@ public final class LauncherCategoryReviewStore {
 
     /**
      * Files moves the person accepted outside a review (the AI offer named them), leaving any
-     * review that waits as it is.
+     * review that waits as it is. A move to where the app already is holds it there.
      */
-    @androidx.annotation.WorkerThread
+    @WorkerThread
     public void file(@NonNull List<Move> accepted) throws IOException {
         apply(LauncherCategoryFile.defaultFile(), accepted);
         LauncherAppDataProvider.getInstance(context).invalidate();
@@ -107,8 +147,13 @@ public final class LauncherCategoryReviewStore {
         LauncherCategoryFile.of(LauncherCategoryMoves.applied(existing, accepted)).write(file);
     }
 
-    /** Who to tell, on the main thread, when moves arrive; null to stop. One listener at a time. */
-    public static void setReadyListener(@Nullable Runnable listener) {
-        sReadyListener = listener == null ? null : new java.lang.ref.WeakReference<>(listener);
+    /** Who to tell of a change, on the main thread. One listener at a time: the latest. */
+    public static void setListener(@NonNull Runnable listener) {
+        sListener = new java.lang.ref.WeakReference<>(listener);
+    }
+
+    /** Stops telling {@code listener}; another that took its place since stays. */
+    public static void removeListener(@NonNull Runnable listener) {
+        if (sListener != null && sListener.get() == listener) sListener = null;
     }
 }
