@@ -513,6 +513,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Home's Workspace is the one shown as 1, under the Display place when that stands first.
         if (coldStart != null && !coldStart.isHome()) coldStart = Place.workspace(mStack.workspaceOneNumber());
         if (coldStart != null) mStack.goTo(coldStart);
+        // Nothing travels to the place a start opens on, so placeChanged never notes it.
+        if (!mStack.current().isHome()) mLastWorkspace = mStack.current().workspaceNumber();
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
         mPictures = new PanePictures(context, mView, mView::frameOf, mView::isMoving,

@@ -4040,6 +4040,22 @@ public class TilingDesktopTest {
         assertFalse("the wall answers these", desktop.goToNamed("left"));
     }
 
+    @Test public void goToTerminalReturnsToTheWorkspaceARestartOpenedOn() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        restartActivity(desktop);
+        desktop = start();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+
+        assertTrue(desktop.goToNamed("widgets"));
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
     @Test public void goToTerminalNeverLandsOnTheDisplayPlace() {
         TilingDesktop desktop = startWithTheDisplayPlaceInFront();
         int panes = desktop.panes().size();
