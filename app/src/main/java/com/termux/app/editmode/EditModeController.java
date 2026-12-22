@@ -4935,15 +4935,6 @@ public final class EditModeController {
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
-        if (mStage != null) {
-            // The whole overlay, under the system bars too: the stage's own px are the overlay's.
-            ViewGroup.LayoutParams stage = mStage.getLayoutParams();
-            if (stage.width != overlay.getWidth() || stage.height != room.height) {
-                mStage.setLayoutParams(new FrameLayout.LayoutParams(overlay.getWidth(), room.height,
-                    Gravity.TOP | Gravity.LEFT));
-            }
-            mStage.setTranslationX(-overlay.getPaddingLeft());
-        }
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mPreviewColumn != null) {
             // The Layout tab has its own head (the Home | Terminal switch): the column goes.
