@@ -602,7 +602,7 @@ public final class EditModeController {
     /** The Dock card's Apps per page (#501). */
     @Nullable private Stepper mAppsStepper;
     /** The Pinned apps item's Icon size and Spacing. */
-    @Nullable private Stepper mDockIconSizeStepper;
+    @Nullable private RowViews mDockIconSize;
     @Nullable private Stepper mDockGapStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
@@ -1175,7 +1175,9 @@ public final class EditModeController {
         mItemFormShown = false;
         mBinView = null;
         mGhostView = null;
-        mBinGlyph = null;
+        mBinOver = null;
+        mWordsView = null;
+        mGhostWords = null;
         mShelfCard = null;
         mPreviewColumn = null;
         mShowHome = null;
@@ -1233,7 +1235,7 @@ public final class EditModeController {
         mEffectsShown = false;
         mRailChips.clear();
         mAppsStepper = null;
-        mDockIconSizeStepper = null;
+        mDockIconSize = null;
         mDockGapStepper = null;
         mAzChips.clear();
         mThemeChips.clear();
@@ -2530,14 +2532,10 @@ public final class EditModeController {
      * starts from portrait's while landscape follows it.
      */
     private void step(@NonNull EditSession.Setting setting, int by) {
-        if (setting == EditSession.Setting.BAR_ICON_SIZE || setting == EditSession.Setting.BAR_GAP) {
+        if (setting == EditSession.Setting.BAR_GAP) {
             EditSession.Bar bar = barSettings();
             if (mSession == null || bar == null) return;
-            if (setting == EditSession.Setting.BAR_ICON_SIZE) {
-                mSession.setBarIconSize(DockIconSteps.stepSize(bar.appIconSize(), by, bar.largestAppIconSize()));
-            } else {
-                mSession.setBarGap(DockIconSteps.stepGap(bar.appGap(), by));
-            }
+            mSession.setBarGap(DockIconSteps.stepGap(bar.appGap(), by));
             refresh();
             return;
         }
@@ -3348,7 +3346,8 @@ public final class EditModeController {
     /** Where the Dock puts the rows that end the Layout tab ({@link DockBoard#layoutFooter}). */
     @Nullable private FrameLayout mLayoutFooter;
     @Nullable private FrameLayout mBinView;
-    @Nullable private EditGlyphButton mBinGlyph;
+    /** Dresses the bin for the finger over it (true) or not. */
+    @Nullable private java.util.function.Consumer<Boolean> mBinOver;
     @Nullable private LinearLayout mShelfCard;
     @Nullable private FrameLayout mArrangeStrip;
     @Nullable private ScrollView mShelfScroll;
@@ -3553,11 +3552,26 @@ public final class EditModeController {
         if (mShelfCard != null) mShelfCard.requestLayout();
     }
 
-    /** The list stands unless a card has its place, or this Dock is Terminal's and holds nothing of its own. */
+    /** The list stands unless a card has its place, this Dock is Terminal's, or it is on its side. */
     private void refreshShelfRoom() {
         if (mShelfScroll != null) {
-            setVisible(mShelfScroll, mSubShown != null || (!mItemFormShown && !mLinkedShown));
+            setVisible(mShelfScroll, !mRailShown && (mSubShown != null || (!mItemFormShown && !mLinkedShown)));
         }
+    }
+
+    /** The Dock stands on its side, where nothing is arranged, and the words that say so. */
+    private boolean mRailShown;
+    @Nullable private TextView mRailNote;
+
+    /** A sentence that stands where the list was, hidden until it is true. */
+    @NonNull
+    private TextView sheetNote(@NonNull Context context, int words) {
+        TextView note = text(context, words, 14, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        note.setSingleLine(false);
+        note.setMaxLines(Integer.MAX_VALUE);
+        note.setEllipsize(null);
+        note.setVisibility(View.GONE);
+        return note;
     }
 
     /** Whether the Dock in front is Terminal's, shared ("Same as Terminal" is on), and the words that say so. */
@@ -3608,14 +3622,11 @@ public final class EditModeController {
             if (board != null) board.tapLink();
         });
         // On, there is nothing of its own to add to: the sentence stands where the list was.
-        TextView note = text(context, R.string.dock_board_linked, 14,
-            com.google.android.material.R.attr.colorOnSurfaceVariant);
-        note.setSingleLine(false);
-        note.setMaxLines(Integer.MAX_VALUE);
-        note.setEllipsize(null);
-        note.setVisibility(View.GONE);
-        link.addView(note);
-        mLinkNote = note;
+        mLinkNote = sheetNote(context, R.string.dock_board_linked);
+        link.addView(mLinkNote);
+        mRailNote = sheetNote(context, R.string.dock_board_railed);
+        mRailNote.setPadding(gap, gap, gap, gap);
+        column.addView(mRailNote);
         link.setPadding(gap, 0, gap, gap / 2);
         link.setVisibility(View.GONE);
         column.addView(link);
@@ -3698,7 +3709,9 @@ public final class EditModeController {
         int layout = front == EditPlaces.HOME ? SWITCH_HOME
             : board.workspaceLayout() == DockBoard.LAYOUT_DISPLAY ? SWITCH_DISPLAY : SWITCH_TERMINAL;
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
-        int link = board.linkState();
+        mRailShown = board.railed();
+        if (mRailNote != null) setVisible(mRailNote, mRailShown);
+        int link = mRailShown ? DockBoard.LINK_NONE : board.linkState();
         if (mLinkRow != null) mLinkRow.setVisibility(link == DockBoard.LINK_NONE || mItemFormShown || mSubShown != null
             ? View.GONE : View.VISIBLE);
         if (mLinkSwitch != null && mLinkSwitch.isChecked() != (link == DockBoard.LINK_ON)) {
@@ -3765,47 +3778,50 @@ public final class EditModeController {
         return view;
     }
 
-    /** The bin: the whole sheet while a Dock item is carried, in the error role, filled while the finger is over it. */
+    /** The bin: a strip at the sheet's end, beside the Dock, in the error role while the finger is over it. */
     @NonNull
     private FrameLayout buildBin(@NonNull Context context) {
         FrameLayout bin = new FrameLayout(context);
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
         int error = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorError, 0xFFB3261E);
         int onError = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnError, 0xFFFFFFFF);
-        EditGlyphButton glyph = new EditGlyphButton(context, R.drawable.ic_rl_delete, ink, error, onError);
-        glyph.dim(true);
-        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout column = new LinearLayout(context);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_HORIZONTAL);
-        column.addView(glyph, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView words = blank(context);
         words.setText(R.string.dock_board_drop_bin);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        words.setCompoundDrawablePadding(dp(8));
+        android.graphics.drawable.Drawable glyph = context.getDrawable(R.drawable.ic_rl_delete);
+        if (glyph != null) glyph.setBounds(0, 0, dp(22), dp(22));
+        words.setCompoundDrawablesRelative(glyph, null, null, null);
         words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT);
-        under.topMargin = dp(8);
-        column.addView(words, under);
-        // High in the sheet: what is carried rides over its lower part, under the words.
-        FrameLayout.LayoutParams high = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        high.topMargin = dp(48);
-        bin.addView(column, high);
+        bin.addView(words, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         bin.setContentDescription(context.getString(R.string.dock_board_drop_bin));
-        look().track(bin, dp(CARD_RADIUS_DP));
-        mBinGlyph = glyph;
+        mBinOver = over -> {
+            int ink = over ? onError : error;
+            bin.setBackground(com.termux.app.surfaces.EditSurfaceLook.removeStrip(context, error, over,
+                dp(CARD_RADIUS_DP - BIN_INSET_DP)));
+            words.setTextColor(ink);
+            words.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
+        };
+        mBinOver.accept(false);
         return bin;
     }
 
-    /** The bin stands over the sheet while carrying ({@code shown}), and goes. */
+    /** The bin's strip: its height, and how far in from the sheet's edges it stands, dp. */
+    private static final int BIN_STRIP_DP = 72;
+    private static final int BIN_INSET_DP = 10;
+    /** The list under the bin while something is carried. */
+    private static final float SHELF_BEHIND_BIN = 0.2f;
+
+    /** The bin stands over the sheet's end while carrying ({@code shown}), the list behind it dimmed, and goes. */
     private void showBin(boolean shown) {
         if (mBinView != null) setVisible(mBinView, shown);
+        if (mShelfScroll != null) mShelfScroll.setAlpha(shown ? SHELF_BEHIND_BIN : 1f);
         if (!shown && mGhostView != null) setVisible(mGhostView, false);
-        if (!shown && mBinGlyph != null) mBinGlyph.dim(true);
+        if (!shown) mGhostOverBin = false;
+        if (!shown && mBinOver != null) mBinOver.accept(false);
     }
 
-    /** What the Dock's overlay hands its carries to in Arrange: the sheet is the bin. */
+    /** What the Dock's overlay hands its carries to in Arrange. */
     private final DockBoard.Bin mBin = new DockBoard.Bin() {
         @Override public void onCarry(boolean carrying) {
             showBin(carrying && mArranging);
@@ -3820,7 +3836,8 @@ public final class EditModeController {
             View sheet = mShelfCard;
             if (sheet == null || sheet.getWidth() <= 0) return null;
             sheet.getLocationOnScreen(mBinAt);
-            // The sheet's rect on screen, carried into the desktop's px through the one mapper.
+            // The strip says it, the whole sheet takes it: a quick drag up does not shoot past. On screen,
+            // carried into the desktop's px through the one mapper.
             MiniatureMapper map = mapper();
             mBinRect.set(map.toDesktopX(mBinAt[0]), map.toDesktopY(mBinAt[1]),
                 map.toDesktopX(mBinAt[0] + sheet.getWidth()), map.toDesktopY(mBinAt[1] + sheet.getHeight()));
@@ -3837,10 +3854,9 @@ public final class EditModeController {
         }
 
         @Override public void onBinHover(boolean over) {
-            EditGlyphButton glyph = mBinGlyph;
-            if (glyph == null) return;
-            if (over) glyph.fill();
-            else glyph.dim(true);
+            if (mBinOver != null) mBinOver.accept(over);
+            mGhostOverBin = over;
+            if (mGhostView != null) fadeGhost(mGhostView, true);
         }
     };
     private final int[] mBinAt = new int[2];
@@ -3887,9 +3903,26 @@ public final class EditModeController {
         overlay.getLocationOnScreen(mGhostAt);
         ghost.setTranslationX(screen.left - mGhostAt[0] - ghost.getLeft());
         ghost.setTranslationY(screen.top - mGhostAt[1] - ghost.getTop());
-        ghost.setAlpha(refused ? 0.6f : 1f);
+        mGhostRefused = refused;
+        boolean stood = ghost.getVisibility() == View.VISIBLE;
         setVisible(ghost, true);
+        fadeGhost(ghost, stood);
         placeWords();
+    }
+
+    private boolean mGhostRefused;
+    private boolean mGhostOverBin;
+    private float mGhostAlpha = 1f;
+    private static final long GHOST_FADE_MS = 120L;
+
+    /** The ghost goes into the bin while the finger is over it, off the bin's words, and pales where it cannot land. */
+    private void fadeGhost(@NonNull View ghost, boolean eased) {
+        float alpha = mGhostOverBin ? 0f : mGhostRefused ? 0.6f : 1f;
+        if (alpha == mGhostAlpha && eased) return;
+        mGhostAlpha = alpha;
+        ghost.animate().cancel();
+        if (eased) ghost.animate().alpha(alpha).setDuration(GHOST_FADE_MS).start();
+        else ghost.setAlpha(alpha);
     }
 
     /** The carried item's picture from the Dock (its owner recycles it after letting go here), or null. */
@@ -3915,12 +3948,17 @@ public final class EditModeController {
     @Nullable private TextView mWordsView;
     @Nullable private String mGhostWords;
 
-    /** Stands the refusal's words above the ghost (below it when the top has no room), or takes them away. */
+    /**
+     * Stands the refusal's words above the ghost (below it when the top has no room), or takes them away.
+     * What is carried from the list has no ghost here: its words stand at the sheet's end, beside the Dock.
+     */
     private void placeWords() {
         FrameLayout overlay = mOverlay;
         TextView ghost = mGhostView;
         String words = mGhostWords;
-        boolean show = overlay != null && ghost != null && words != null && ghost.getVisibility() == View.VISIBLE;
+        if (ghost != null && ghost.getVisibility() != View.VISIBLE) ghost = null;
+        View sheet = mShelfCard;
+        boolean show = overlay != null && words != null && (ghost != null || (mArranging && sheet != null));
         if (!show) {
             if (mWordsView != null) setVisible(mWordsView, false);
             return;
@@ -3943,13 +3981,15 @@ public final class EditModeController {
         int height = dp(32);
         view.measure(View.MeasureSpec.makeMeasureSpec(overlay.getWidth(), View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        float ghostTop = ghost.getTop() + ghost.getTranslationY();
-        float ghostLeft = ghost.getLeft() + ghost.getTranslationX();
-        float centre = ghostLeft + ghost.getLayoutParams().width / 2f;
+        float ghostTop = ghost != null ? ghost.getTop() + ghost.getTranslationY()
+            : sheet.getBottom() + sheet.getTranslationY();
+        float centre = ghost != null
+            ? ghost.getLeft() + ghost.getTranslationX() + ghost.getLayoutParams().width / 2f
+            : (sheet.getLeft() + sheet.getRight()) / 2f;
         float width = view.getMeasuredWidth();
         float left = Math.max(0f, Math.min(overlay.getWidth() - width, centre - width / 2f));
         float top = ghostTop - dp(8) - height;
-        if (top < 0f) top = ghostTop + ghost.getLayoutParams().height + dp(8);
+        if (top < 0f && ghost != null) top = ghostTop + ghost.getLayoutParams().height + dp(8);
         ViewGroup.LayoutParams params = view.getLayoutParams();
         if (params.width != view.getMeasuredWidth()) {
             params.width = view.getMeasuredWidth();
@@ -5015,7 +5055,12 @@ public final class EditModeController {
             mShelfCard}) {
             if (card != null) standCard(card, to.paneLeft, paneRight, frameTop, height, padding, shift + (toTop - frameTop));
         }
-        if (mBinView != null) standCard(mBinView, to.paneLeft, paneRight, frameTop, height, 0, shift + (toTop - frameTop));
+        if (mBinView != null) {
+            int inset = dp(BIN_INSET_DP);
+            int strip = Math.min(height, dp(BIN_STRIP_DP));
+            standCard(mBinView, to.paneLeft + inset, paneRight + inset, frameTop + height - strip - inset, strip, 0,
+                shift + (toTop - frameTop));
+        }
         for (View card : mThingCardViews.values()) {
             // A Dock row's or item's card stands inside Arrange's strip, not in the sheet.
             if (card.getParent() == overlay) {
@@ -5545,13 +5590,19 @@ public final class EditModeController {
             StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
                 mAppsStepper.more);
         }
-        mDockIconSizeStepper = addStepperRow(context, appsRows, R.string.edit_mode_icon_size,
-            R.string.edit_mode_dock_icons_smaller, R.string.edit_mode_dock_icons_bigger,
-            EditSession.Setting.BAR_ICON_SIZE);
+        // No number: the Dock beside the card shows the size as it changes.
+        mDockIconSize = addSliderRow(context, appsRows, EditSession.Setting.BAR_ICON_SIZE, null, null,
+            DockIconSteps.LEAST_SIZE, DockIconSteps.FULL_SIZE, DockIconSteps.SIZE_STEP, R.string.edit_mode_percent,
+            R.string.edit_mode_icon_size, () -> {
+                EditSession.Bar dock = barSettings();
+                return dock == null ? DockIconSteps.FULL_SIZE
+                    : DockIconSteps.shownSize(dock.appIconSize(), dock.largestAppIconSize());
+            });
+        mDockIconSize.value.setVisibility(View.GONE);
         mDockGapStepper = addStepperRow(context, appsRows, R.string.edit_mode_dock_icon_spacing,
             R.string.edit_mode_dock_icon_spacing_less, R.string.edit_mode_dock_icon_spacing_more,
             EditSession.Setting.BAR_GAP);
-        for (Stepper stepper : new Stepper[] {mDockIconSizeStepper, mDockGapStepper}) {
+        for (Stepper stepper : new Stepper[] {mDockGapStepper}) {
             if (stepper.value.getParent() instanceof LinearLayout) {
                 StepperPill.dress((LinearLayout) stepper.value.getParent(), stepper.fewer, stepper.value,
                     stepper.more);
@@ -5697,13 +5748,14 @@ public final class EditModeController {
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
-        if (mDockIconSizeStepper != null && mDockGapStepper != null) {
-            Context context = mDockIconSizeStepper.value.getContext();
-            int largest = bar.largestAppIconSize();
-            int size = DockIconSteps.shownSize(bar.appIconSize(), largest);
-            // No number between the signs: the Dock behind the card shows the size as it changes.
-            showStepper(mDockIconSizeStepper, "",
-                size > DockIconSteps.LEAST_SIZE, size < DockIconSteps.mostSize(largest), accent);
+        if (mDockIconSize != null && mDockGapStepper != null) {
+            Context context = mDockGapStepper.value.getContext();
+            RowViews size = mDockIconSize;
+            // The track ends at the largest icon that fits where the apps stand now.
+            int steps = (DockIconSteps.mostSize(bar.largestAppIconSize()) - size.min) / size.step;
+            if (!size.dragging && size.slider.getMax() != steps) size.slider.setMax(steps);
+            EditSliderRow.showRow(context, size.slider, size.value, false, size.min, size.step, size.valueText,
+                size.reader.read(), size.dragging);
             int gap = bar.appGap();
             showStepper(mDockGapStepper, gap < 0
                     ? context.getString(R.string.edit_mode_dock_icon_spacing_auto) : String.valueOf(gap),

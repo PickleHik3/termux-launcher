@@ -17,6 +17,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
+import com.termux.app.controlbar.dock.edit.DockPlaces;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Kind;
@@ -1379,6 +1380,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public boolean railed() {
+        DockEditorController controller = mController;
+        return controller != null && controller.railed();
+    }
+
+    @Override
     public int linkState() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen() || controller.kind() == DockLayoutKind.HOME) return LINK_NONE;
@@ -1633,13 +1640,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorOverlay overlay = mOverlay;
         if (controller == null || overlay == null || !controller.isOpen() || controller.railed()) return false;
-        if (mCarried != item) {
-            carryLeft(item);
-            DockButton button = buttonOf(item);
-            DockBlock block = button == null ? blockOf(item) : null;
-            if (!controller.beginCarry(button, block)) return false;
-            mCarried = item;
-        }
+        if (mCarried != item && !hold(controller, item)) return false;
         origin();
         float x = rawX - mAt[0];
         float y = rawY - mAt[1];
@@ -1658,7 +1659,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public String dropAt(@NonNull AddItem item, float rawX, float rawY) {
         DockEditorController controller = mController;
         if (controller == null || mCarried != item || !controller.holding()) {
-            carryLeft(item);
+            letGo();
             return null;
         }
         origin();
@@ -1710,10 +1711,40 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void carryLeft(@NonNull AddItem item) {
         DockEditorController controller = mController;
+        // Off the Dock it is still held: the Dock goes on showing where it can go.
+        if (mCarried == null) return;
+        if (controller != null) controller.holdAway();
+        if (mOverlay != null) mOverlay.clearHold();
+    }
+
+    @Override
+    public void carryBegan(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.railed()) return;
+        if (hold(controller, item) && mOverlay != null) mOverlay.invalidate();
+    }
+
+    @Override
+    public void carryEnded(@NonNull AddItem item) {
+        letGo();
+    }
+
+    private boolean hold(@NonNull DockEditorController controller, @NonNull AddItem item) {
+        letGo();
+        DockButton button = buttonOf(item);
+        if (!controller.beginCarry(button, button == null ? blockOf(item) : null)) return false;
+        mCarried = item;
+        return true;
+    }
+
+    /** What is held is put down, and the Dock shows no more places. */
+    private void letGo() {
         if (mCarried == null) return;
         mCarried = null;
-        if (controller != null) controller.holdCancel();
-        if (mOverlay != null) mOverlay.clearHold();
+        if (mController != null) mController.holdCancel();
+        if (mOverlay == null) return;
+        mOverlay.clearHold();
+        mOverlay.invalidate();
     }
 
     /** The Layout tab's table: every block, placed ones too, then the catalogue's buttons for the layout edited. */
@@ -1726,21 +1757,22 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return DockAddEntries.shelf(context, controller.layout(), controller.kind());
     }
 
-    /** A widget as the Dock itself draws it, at the width it is added; a button and a key have their tile. */
+    /** A widget as the Dock itself draws it; a button and a key have their tile. */
     @Nullable
     @Override
-    public android.graphics.Picture picture(@NonNull AddItem item) {
+    public android.graphics.Picture picture(@NonNull AddItem item, int widthPx) {
         LauncherDockEditorHost host = mHost;
         DockBlock block = blockOf(item);
         if (host == null || block == null || !mArranging) return null;
-        return host.stage().picture(block, block.addWidth());
+        return widthPx > 0 ? host.stage().pictureWide(block, widthPx) : host.stage().picture(block, block.addWidth());
     }
 
+    @Nullable
     @Override
-    public boolean picturePlated(@NonNull AddItem item) {
+    public android.graphics.drawable.Drawable pictureGround(float radiusPx,
+                                                            @NonNull java.util.function.IntSupplier leftPx) {
         LauncherDockEditorHost host = mHost;
-        DockBlock block = blockOf(item);
-        return host != null && block != null && host.stage().picturePlated(block);
+        return host == null ? null : host.dockGlass(radiusPx, leftPx);
     }
 
     @Override
@@ -1754,7 +1786,22 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public List<String> suggested() {
         DockEditorController controller = mController;
         return controller == null || !controller.isOpen() ? Collections.emptyList()
-            : DockPickerCatalogue.suggested(controller.layout(), controller.kind());
+            : suggestedFor(controller);
+    }
+
+    /** What is suggested stays as it was when its Dock came up: nothing moves in the list as you add from it. */
+    @NonNull private List<String> mSuggested = Collections.emptyList();
+    @Nullable private DockEditorController mSuggestedBy;
+    @Nullable private DockLayoutKind mSuggestedFor;
+
+    @NonNull
+    private List<String> suggestedFor(@NonNull DockEditorController controller) {
+        if (mSuggestedBy != controller || mSuggestedFor != controller.kind()) {
+            mSuggestedBy = controller;
+            mSuggestedFor = controller.kind();
+            mSuggested = DockPickerCatalogue.suggested(controller.layout(), controller.kind());
+        }
+        return mSuggested;
     }
 
     /** How often the widgets' pictures changed: edit mode draws them again when it moved. */
@@ -1842,7 +1889,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || !controller.isOpen()) return 0;
         int key = 0;
         for (DockBlock block : DockBlock.values()) {
-            if (DockPickerCatalogue.placed(controller.layout(), block)) key |= 1 << block.ordinal();
+            if (!DockPlaces.open(controller.layouts(), controller.kind(), block)) key |= 1 << block.ordinal();
         }
         return key;
     }
@@ -1852,7 +1899,24 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockBlock block = blockOf(item);
         return block != null && controller != null && controller.isOpen()
-            && DockPickerCatalogue.placed(controller.layout(), block);
+            && !DockPlaces.open(controller.layouts(), controller.kind(), block);
+    }
+
+    /** The one on the Dock flashes, as one just placed does. */
+    @Override
+    public void showStanding(@NonNull AddItem item) {
+        DockBlock block = blockOf(item);
+        DockEditorOverlay overlay = mOverlay;
+        if (block == null || overlay == null) return;
+        for (DockEditorStage.Row row : geometry().rows) {
+            for (Item each : row.items) {
+                DockItem held = mController == null ? null : mController.itemAt(each.spot);
+                if (held != null && held.block() == block) {
+                    overlay.flash(each);
+                    return;
+                }
+            }
+        }
     }
 
     /**

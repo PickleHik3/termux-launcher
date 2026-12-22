@@ -649,14 +649,33 @@ public class MiniatureShellTest {
             out[3] = Math.round(box.bottom);
             return true;
         }
-        @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) { arranging = on; }
+        @Nullable DockBoard.Bin bin;
+        @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) {
+            arranging = on;
+            this.bin = bin;
+        }
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
+        boolean railed;
+        @Override public boolean railed() { return railed; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
         @Override public int totalRoom() { return 30 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
+    }
+
+    /** On its side the Dock cannot be arranged: a sentence says so in place of a list that would add nothing. */
+    @Test public void aDockOnItsSideSaysToTurnThePhone() {
+        FakeBoard board = new FakeBoard();
+        board.railed = true;
+        arrange(board);
+        assertEquals(View.GONE, controller.shelfScroll().getVisibility());
+        java.util.ArrayList<View> found = new java.util.ArrayList<>();
+        shell.getRootView().findViewsWithText(found, shell.getContext().getString(com.termux.R.string.dock_board_railed),
+            View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, found.size());
+        assertEquals(View.VISIBLE, found.get(0).getVisibility());
     }
 
     @NonNull
@@ -893,6 +912,21 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /** Why a place refuses is said on every visit, not only the first that needed it. */
+    @Test public void aRefusalIsSaidOnALaterVisitToo() {
+        FakeBoard board = arrange();
+        board.bin.onWords("No room there");
+        assertTrue(controller.wordsView().isShown());
+        controller.leave();
+        ShadowLooper.idleMainLooper();
+        openAndLayOut();
+        controller.openDockLayout();
+        ShadowLooper.idleMainLooper();
+        assertNotNull(board.bin);
+        board.bin.onWords("No room there");
+        assertTrue(controller.wordsView().isShown());
+    }
+
     @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {
         FakeBoard board = arrange();
         board.form = true;
@@ -936,7 +970,7 @@ public class MiniatureShellTest {
         assertFalse(board.arranging);
     }
 
-    @Test public void theSheetIsTheBinWhileCarryingAndComesBack() {
+    @Test public void theBinStandsAtTheSheetsEndWhileCarrying() {
         arrange();
         View bin = controller.binView();
         assertNotNull(bin);
@@ -945,10 +979,12 @@ public class MiniatureShellTest {
         assertEquals(View.VISIBLE, bin.getVisibility());
         ShadowLooper.idleMainLooper();
         View sheet = (View) controller.shelfScroll().getParent();
-        assertEquals("over the whole sheet", sheet.getTop(), bin.getTop());
-        assertEquals(sheet.getHeight(), bin.getHeight());
+        assertTrue("a strip at the sheet's end", bin.getTop() > sheet.getTop() + sheet.getHeight() / 2);
+        assertTrue(bin.getBottom() < sheet.getBottom());
         RectF rect = controller.bin().binRect();
-        assertNotNull("the sheet's rect in the desktop's px", rect);
+        assertNotNull("in the desktop's px", rect);
+        assertEquals("the whole sheet takes it: a drag up past the strip still removes",
+            sheet.getHeight() / (float) sheet.getWidth(), rect.height() / rect.width(), 0.01f);
         assertTrue("it ends over the Dock's panel", bin.getBottom() <= controller.pose().top);
         controller.bin().onCarry(false);
         assertTrue(bin.getVisibility() != View.VISIBLE);

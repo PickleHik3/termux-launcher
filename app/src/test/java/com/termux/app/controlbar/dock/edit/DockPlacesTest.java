@@ -1,0 +1,72 @@
+package com.termux.app.controlbar.dock.edit;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+
+/** Which widgets the editor's list may still offer: greyed only where another copy cannot go in. */
+public class DockPlacesTest {
+
+    private static DockRow row(DockRow.Show show, DockBlock... blocks) {
+        DockItem[] items = new DockItem[blocks.length];
+        for (int i = 0; i < blocks.length; i++) items[i] = DockItem.block(blocks[i], i * 630, 630);
+        return DockRow.of(show, true, Arrays.asList(items));
+    }
+
+    private static DockLayouts home(DockRow... rows) {
+        return DockLayouts.linked(DockLayout.of(Arrays.asList(rows)),
+            DockLayout.of(Collections.singletonList(row(DockRow.Show.ALWAYS))));
+    }
+
+    private static boolean open(DockLayouts layouts, DockBlock block) {
+        return DockPlaces.open(layouts, DockLayoutKind.HOME, block);
+    }
+
+    @Test
+    public void aWidgetThatShowsAlwaysGoesInOnceAndEachLayoutCountsItsOwn() {
+        DockLayouts always = home(row(DockRow.Show.ALWAYS, DockBlock.CLOCK));
+        assertFalse(open(always, DockBlock.CLOCK));
+        assertTrue(open(always, DockBlock.BATTERY));
+        assertTrue("the Terminal Dock has none", DockPlaces.open(always, DockLayoutKind.TERMINAL, DockBlock.CLOCK));
+        assertFalse("the top bar shows whichever keyboard",
+            open(home(row(DockRow.Show.TOP, DockBlock.CLOCK), row(DockRow.Show.ALWAYS)), DockBlock.CLOCK));
+    }
+
+    @Test
+    public void oneThatHidesWithAKeyboardStateMayStandInTheOther() {
+        assertTrue(open(home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.CLOCK)), DockBlock.CLOCK));
+        assertTrue(open(home(row(DockRow.Show.TYPING, DockBlock.CLOCK)), DockBlock.CLOCK));
+        assertFalse("in both states already", open(home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.CLOCK),
+            row(DockRow.Show.TYPING, DockBlock.CLOCK)), DockBlock.CLOCK));
+        assertEquals("a row made for it shows when the first does not",
+            Collections.singletonList(DockRow.Show.TYPING), DockPlaces.rowShows(
+                home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.CLOCK)).of(DockLayoutKind.HOME), DockBlock.CLOCK, false));
+    }
+
+    @Test
+    public void withNoRowOfTheOtherStateAndNoRoomForOneItIsClosed() {
+        DockRow always = row(DockRow.Show.ALWAYS);
+        assertFalse(open(home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.CLOCK), always, always, always), DockBlock.CLOCK));
+        DockLayouts still = home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.CLOCK));
+        still = still.with(DockLayoutKind.HOME, still.of(DockLayoutKind.HOME).withSteady(true));
+        assertFalse("a Dock that stands still shows no typing row", open(still, DockBlock.CLOCK));
+    }
+
+    @Test
+    public void theLettersStandOncePerDock() {
+        assertTrue(open(home(row(DockRow.Show.ALWAYS)), DockBlock.AZ));
+        assertFalse(open(home(row(DockRow.Show.KEYBOARD_DOWN, DockBlock.AZ)), DockBlock.AZ));
+    }
+}

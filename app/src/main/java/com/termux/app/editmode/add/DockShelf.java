@@ -22,8 +22,52 @@ import java.util.function.Predicate;
  */
 public final class DockShelf {
 
-    /** How many tiles stand across the table, whatever its width. */
-    public static final int COLUMNS = 4;
+    /** The list's grid: how many columns stand across it on a phone, and how many a button takes. */
+    public static final int COLUMNS = 12;
+    static final int BUTTON_SPAN = 3;
+    /** Roughly a phone's width, dp: a list twice as wide has twice the columns, so tiles keep their size. */
+    private static final float PHONE_DP = 400f;
+
+    /** The headings of the widgets' two groups. */
+    static final String WIDGETS_APPS = "WIDGETS_APPS";
+    static final String WIDGETS_SYSTEM = "WIDGETS_SYSTEM";
+    private static final java.util.Map<String, Integer> APPS_SPANS = new java.util.HashMap<>();
+    static {
+        // The five fill two rows: 7 and 5, then 5, 4 and 3.
+        APPS_SPANS.put("block:apps", 7);
+        APPS_SPANS.put("block:frequent", 5);
+        APPS_SPANS.put("block:media", 5);
+        APPS_SPANS.put("block:chip", 4);
+        APPS_SPANS.put("block:marks", 3);
+    }
+
+    /** How many columns the widget keyed {@code key} takes. */
+    static int widgetSpan(@NonNull String key) {
+        Integer apps = APPS_SPANS.get(key);
+        return apps != null ? apps : "block:az".equals(key) ? 6 : 4;
+    }
+
+    /** Whether the widget keyed {@code key} shows more the wider it is, so it takes what its row has left. */
+    static boolean widgetGrows(@NonNull String key) {
+        return "block:apps".equals(key) || "block:frequent".equals(key) || "block:media".equals(key)
+            || "block:az".equals(key);
+    }
+
+    /** Whether the widget keyed {@code key} is drawn as wide as its tile; a chip or marks stand at their own width in it. */
+    static boolean widgetFills(@NonNull String key) {
+        return !"block:chip".equals(key) && !"block:marks".equals(key);
+    }
+
+    /** The heading a widget keyed {@code key} stands under. */
+    @NonNull
+    static String widgetGroup(@NonNull String key) {
+        return APPS_SPANS.containsKey(key) ? WIDGETS_APPS : WIDGETS_SYSTEM;
+    }
+
+    /** The columns of a list {@code widthDp} wide. */
+    static int columns(float widthDp) {
+        return COLUMNS * Math.max(1, Math.round(widthDp / PHONE_DP));
+    }
 
     private DockShelf() {}
 
@@ -36,6 +80,8 @@ public final class DockShelf {
         if (group == null) return "";
         switch (group) {
             case "ITEMS": return context.getString(R.string.dock_table_items);
+            case WIDGETS_APPS: return context.getString(R.string.dock_table_widgets_apps);
+            case WIDGETS_SYSTEM: return context.getString(R.string.dock_table_widgets_system);
             case "MULTIPLEXER": return context.getString(R.string.dock_table_multiplexer);
             case "LAUNCHER": return context.getString(R.string.dock_table_launcher);
             case "TERMINAL": return context.getString(R.string.dock_table_terminal);
@@ -107,7 +153,7 @@ public final class DockShelf {
 
     /**
      * The table's cells. With no {@code query}: the tiles of {@code section} alone, with no
-     * heading, and those of no section. Under a query: the tiles of every section whose name or id
+     * heading but the widgets' two, and those of no section. Under a query: the tiles of every section whose name or id
      * holds every word, a heading where the section changes; a section with no tile left has none.
      * Only what {@code placeable} lets through stands.
      */
@@ -127,6 +173,10 @@ public final class DockShelf {
                 }
             } else if (item.group != null && !item.group.equals(section)) {
                 continue;
+            } else if (com.termux.app.controlbar.dock.editor.DockAddEntries.ITEMS.equals(item.group)) {
+                String group = widgetGroup(item.key);
+                if (!group.equals(headed)) out.add(DockTable.headerOf(group));
+                headed = group;
             }
             out.add(DockTable.cellOf(item));
         }
@@ -141,36 +191,49 @@ public final class DockShelf {
         return out;
     }
 
-    /** A tile's width when {@link #COLUMNS} of them and the gaps between share {@code width}. */
-    public static int columnWidth(int width, int gap) {
-        return Math.max(0, (width - (COLUMNS - 1) * gap) / COLUMNS);
+    /**
+     * Fits tiles into rows of {@code columns}: tile {@code i} takes {@code spans[i]} columns, 0 a row of
+     * its own. A tile that does not fit starts the next row, and what a row has left goes to its widest
+     * tile that {@code grows}, as far as a phone's whole row. The spans are widened in place; each tile's
+     * first column and row go into {@code column} and {@code row}. Returns how many rows there are.
+     */
+    static int fit(@NonNull int[] spans, @NonNull boolean[] grows, int count, int columns, @NonNull int[] column,
+                   @NonNull int[] row) {
+        int at = 0;
+        int in = 0;
+        int from = 0;
+        for (int i = 0; i < count; i++) {
+            boolean whole = spans[i] <= 0;
+            if (at > 0 && (whole || at + spans[i] > columns)) {
+                widen(spans, grows, from, i, columns - at, column);
+                in++;
+                at = 0;
+            }
+            if (at == 0) from = i;
+            column[i] = at;
+            row[i] = in;
+            at = whole ? columns : at + spans[i];
+        }
+        if (at > 0) widen(spans, grows, from, count, columns - at, column);
+        return count == 0 ? 0 : in + 1;
     }
 
-    /**
-     * The table's flow: tiles left to right in rows that wrap at {@code maxWidth}, {@code hGap}
-     * between tiles and {@code vGap} between rows; a tile of width {@code -1} (a heading) takes a
-     * row of its own, the whole width. Each tile's left and top go into {@code out}, two per tile;
-     * returns the height of all rows.
-     */
-    public static int flow(@NonNull int[] widths, @NonNull int[] heights, int count, int maxWidth, int hGap,
-                           int vGap, @NonNull int[] out) {
-        int x = 0;
-        int y = 0;
-        int rowHeight = 0;
-        for (int i = 0; i < count; i++) {
-            boolean whole = widths[i] < 0;
-            int width = whole ? maxWidth : widths[i];
-            if (x > 0 && (whole || x + width > maxWidth)) {
-                y += rowHeight + vGap;
-                x = 0;
-                rowHeight = 0;
-            }
-            out[2 * i] = x;
-            out[2 * i + 1] = y;
-            rowHeight = Math.max(rowHeight, heights[i]);
-            x = whole ? maxWidth : x + width + hGap;
+    private static void widen(@NonNull int[] spans, @NonNull boolean[] grows, int from, int to, int left,
+                              @NonNull int[] column) {
+        int widest = -1;
+        for (int i = from; i < to; i++) {
+            if (grows[i] && spans[i] > 0 && (widest < 0 || spans[i] > spans[widest])) widest = i;
         }
-        return count == 0 ? 0 : y + rowHeight;
+        if (widest < 0) return;
+        int more = Math.min(left, COLUMNS - spans[widest]);
+        if (more <= 0) return;
+        spans[widest] += more;
+        for (int i = widest + 1; i < to; i++) column[i] += more;
+    }
+
+    /** Where {@code column} starts across {@code width}, {@code gap} between columns; the end of the last for {@code columns}. */
+    static int columnStart(int width, int gap, int columns, int column) {
+        return Math.round(column * (width + gap) / (float) columns);
     }
 
     /**

@@ -574,7 +574,7 @@ public final class DockEditorGestures {
         if (slot == null || !slot.contains(x, y)) return null;
         int most = Math.max(0, DockLayout.UNITS - width);
         int first = Math.max(0, Math.min(most, geometry.rows.get(0).unitAt(x) - offset));
-        return new Drop(Drop.NEW_ROW, page, first <= SNAP_UNITS ? 0 : most - first <= SNAP_UNITS ? most : first, 0);
+        return new Drop(Drop.NEW_ROW, page, cellAt(first, most), 0);
     }
 
     /**
@@ -601,8 +601,8 @@ public final class DockEditorGestures {
     /**
      * As above, held by line {@code grabLine} of its row: the line it was grabbed on lands on the
      * line under the finger, so a tall item keeps its height and its top follows (never above the
-     * row's first line). Across it follows the finger freely ({@link #settle}): its edges click flush
-     * to a neighbour's or the line's end within {@link #SNAP_UNITS}. What the others there do, and
+     * row's first line). Across, its edges click flush to a neighbour's or the line's end within
+     * {@link #SNAP_UNITS}, else to the cells ({@link #settle}). What the others there do, and
      * whether its lines fit, is the model's answer.
      */
     @Nullable
@@ -639,12 +639,22 @@ public final class DockEditorGestures {
      */
     public static final int SNAP_UNITS = DockLayout.UNITS / 48;
 
+    /** The cells a line shows while something is held over the Dock, and one's units. */
+    public static final int CELLS = 12;
+    public static final int CELL_UNITS = DockLayout.UNITS / CELLS;
+
+    /** The cell nearest {@code first}, no further than {@code most}. */
+    private static int cellAt(int first, int most) {
+        return Math.min(most, Math.round(first / (float) CELL_UNITS) * CELL_UNITS);
+    }
+
     /**
      * Where an item {@code width} units wide and {@code height} lines tall lands across line
      * {@code line} of {@code row} when the finger puts its first unit at {@code first}: held inside
      * the line; an edge within {@link #SNAP_UNITS} of a neighbour's edge, the line's ends or an
-     * edge in another row clicks to it. Over others it stays under the finger: the model parts them.
-     * {@code self} (the item carried, or null) lends no edge.
+     * edge in another row clicks to it, as does {@code self}'s own place (the item carried, or null)
+     * so it can be put back; anywhere else it takes the nearest of the cells shown. Over others the
+     * model parts them.
      */
     static int settle(@NonNull Geometry geometry, @NonNull Row row, int line, int height, int first, int width,
                       @Nullable Item self) {
@@ -665,7 +675,9 @@ public final class DockEditorGestures {
                 best = edge - width;
             }
         }
-        return best;
+        if (self != null && row.items.contains(self) && self.width == width
+            && Math.abs(self.spot.first - first) < nearest) return self.spot.first;
+        return nearest > SNAP_UNITS ? cellAt(first, most) : best;
     }
 
     /** The items of {@code row} standing on any of lines {@code line} to {@code line + height - 1}, but {@code self}. */
@@ -709,7 +721,7 @@ public final class DockEditorGestures {
     /**
      * The units {@code item} covers while a bar handle is dragged to {@code x}: the left handle
      * moves the first unit (the last stays), the right one the end (the first stays). The edge
-     * follows the finger, clicks flush to an edge within {@link #SNAP_UNITS} and stops at the
+     * follows the finger, clicks flush to an edge or a cell within {@link #SNAP_UNITS} and stops at the
      * neighbour beside it, the line's end and the item's least width.
      */
     @NonNull
@@ -750,6 +762,8 @@ public final class DockEditorGestures {
                 snapped = edge;
             }
         }
+        int cell = cellAt(to, DockLayout.UNITS);
+        if (Math.abs(cell - to) < nearest) snapped = cell;
         if (left) return Math.max(stop, Math.min(item.end() - item.least, snapped));
         return Math.min(stop, Math.max(item.spot.first + item.least, snapped));
     }

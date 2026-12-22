@@ -202,10 +202,15 @@ public final class DockButtonRows {
     static DockButtonRows within(@NonNull DockButtonRows room, @NonNull DockLayout layout,
                                  @NonNull ControlBarPlacement.Place place) {
         DockButtonRows rows = new DockButtonRows(layout, place);
-        if (!rows.mGridTypingIndex.equals(room.mGridTypingIndex) || !rows.mGridDownIndex.equals(room.mGridDownIndex)) return null;
-        Collections.copy(rows.mGridTypingDp, room.mGridTypingDp);
-        Collections.copy(rows.mGridDownDp, room.mGridDownDp);
-        return rows;
+        return rows.takeHeights(room) ? rows : null;
+    }
+
+    /** Takes {@code room}'s row heights; false, with nothing taken, when these are not the same rows. */
+    boolean takeHeights(@NonNull DockButtonRows room) {
+        if (!mGridTypingIndex.equals(room.mGridTypingIndex) || !mGridDownIndex.equals(room.mGridDownIndex)) return false;
+        Collections.copy(mGridTypingDp, room.mGridTypingDp);
+        Collections.copy(mGridDownDp, room.mGridDownDp);
+        return true;
     }
 
     /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */
