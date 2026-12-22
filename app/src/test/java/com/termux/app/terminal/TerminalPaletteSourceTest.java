@@ -12,7 +12,15 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Which properties are allowed to reach the terminal palette.
@@ -40,6 +48,35 @@ public class TerminalPaletteSourceTest {
         assertEquals("#FFFFFF", exported.getProperty("terminal_foreground"));
         assertTrue(com.termux.app.theme.SchemeTone.isDark(
             android.graphics.Color.parseColor(exported.getProperty("surface"))));
+    }
+
+    /** One key missing skips the whole template, and that tool keeps the wallpaper's colours. */
+    @Test
+    public void aSchemeExportCarriesEveryColourTheBundledTemplatesUse() throws Exception {
+        Properties scheme = new Properties();
+        scheme.setProperty("background", "#FDF6E3");
+        Properties exported = TermuxTerminalSessionActivityClient.schemeExport(null, scheme);
+        assertEquals("light", exported.getProperty("mode"));
+        assertEquals("#000000", exported.getProperty("terminal_cursor"));
+
+        Path root = Path.of("src/main/assets/theme-templates");
+        if (!Files.exists(root)) root = Path.of("app").resolve(root);
+        Pattern colour = Pattern.compile("\\bcolors\\.([a-z0-9_]+)\\.(?:default|dark|light)\\b");
+        Set<String> missing = new TreeSet<>();
+        int used = 0;
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                Matcher names = colour.matcher(
+                    new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+                while (names.find()) {
+                    used++;
+                    if (exported.getProperty(names.group(1)) == null)
+                        missing.add(root.relativize(file) + ": " + names.group(1));
+                }
+            }
+        }
+        assertTrue(used > 0);
+        assertEquals(new TreeSet<String>(), missing);
     }
 
     /**

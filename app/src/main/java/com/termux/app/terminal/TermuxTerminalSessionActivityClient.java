@@ -1384,37 +1384,33 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     /**
-     * The exported role file for a terminal wearing {@code terminalProps}. Without a scheme
-     * ({@code tokens} null) the terminal is on Termux's default colours, so the roles come from
-     * those: leaving the files alone would keep describing the wallpaper palette just turned off.
+     * The exported role file for a terminal wearing {@code terminalProps}, with the colours those
+     * leave out filled in the way the terminal fills them. Without a scheme ({@code tokens} null)
+     * the terminal is on Termux's default colours, so the roles come from those: leaving the files
+     * alone would keep describing the wallpaper palette just turned off.
      */
     @NonNull
     @VisibleForTesting
     static Properties schemeExport(@Nullable LinkedHashMap<String, Integer> tokens,
                                    @NonNull Properties terminalProps) {
-        Properties terminal = terminalProps;
-        if (tokens == null) {
-            terminal = defaultTerminalColors();
-            terminal.putAll(terminalProps);
-            tokens = LauncherThemeTokens.derive(SchemeColors.from(terminal));
-        }
+        Properties terminal = colorKeysOnly(terminalProps);
+        TerminalColorScheme resolved = new TerminalColorScheme();
+        resolved.updateWith(terminal);
+        int[] colors = resolved.mDefaultColors;
+        terminal.setProperty("background", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_BACKGROUND]));
+        terminal.setProperty("foreground", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_FOREGROUND]));
+        terminal.setProperty("cursor", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_CURSOR]));
+        for (int i = 0; i < 16; i++) terminal.setProperty("color" + i, SchemeColors.hex(colors[i]));
+
+        if (tokens == null) tokens = LauncherThemeTokens.derive(SchemeColors.from(terminal));
         Properties exported = LauncherSchemeTheme.exportProperties(tokens);
+        exported.setProperty("background", exported.getProperty("surface"));
+        exported.setProperty("on_background", exported.getProperty("on_surface"));
         for (String key : terminal.stringPropertyNames()) {
             exported.setProperty("terminal_" + key, terminal.getProperty(key));
         }
+        MaterialTerminalColorScheme.addDerivedKeys(exported);
         return exported;
-    }
-
-    /** Termux's own colours, under the names a {@code colors.properties} uses. */
-    @NonNull
-    private static Properties defaultTerminalColors() {
-        int[] colors = new TerminalColorScheme().mDefaultColors;
-        Properties defaults = new Properties();
-        defaults.setProperty("background", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_BACKGROUND]));
-        defaults.setProperty("foreground", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_FOREGROUND]));
-        defaults.setProperty("cursor", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_CURSOR]));
-        for (int i = 0; i < 16; i++) defaults.setProperty("color" + i, SchemeColors.hex(colors[i]));
-        return defaults;
     }
 
     /**
