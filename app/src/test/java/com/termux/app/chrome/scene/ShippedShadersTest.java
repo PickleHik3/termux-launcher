@@ -65,14 +65,21 @@ public class ShippedShadersTest {
         save("oldRewritten", mRetired + "\n// mine", meta("Caustics"));
         save("burn", mBundled.source, meta("Slow Burn"));
         save("burn2", mBundled.source, meta("Slow Burn 2"));
+        save("oldWithTheirPhoto", mRetired, new ShaderStore.Meta("Caustics 4", ShaderSafety.Quality.HALF, 30,
+            "home-garden.jpg", null));
+        save("oldWithDepth", mRetired, new ShaderStore.Meta("Caustics 5", ShaderSafety.Quality.HALF, 30,
+            null, "depth.png"));
+        save("oldOverHome", mRetired, new ShaderStore.Meta("Caustics 6", ShaderSafety.Quality.HALF, 30,
+            "home-system-wallpaper-exact.png", null));
         save("own", "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }", meta("Shader"));
 
-        assertEquals(3, ShippedShaders.sweep(mContext, "oldPlaying"));
+        assertEquals(4, ShippedShaders.sweep(mContext, "oldPlaying"));
 
         Set<String> left = saved();
         // One copy of a bundled shader stays: the next tap plays it again.
         left.remove("burn");
-        assertEquals(new TreeSet<>(java.util.Arrays.asList("oldFaster", "oldPlaying", "oldRenamed", "oldRewritten", "own")),
+        assertEquals(new TreeSet<>(java.util.Arrays.asList("oldFaster", "oldPlaying", "oldRenamed", "oldRewritten",
+            "oldWithDepth", "oldWithTheirPhoto", "own")),
             left);
     }
 

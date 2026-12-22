@@ -28,8 +28,11 @@ import java.util.Set;
 public final class ShippedShaders {
 
     private static final String LOG_TAG = "ShippedShaders";
-    /** How the app names a Home photo it copies in for a scene drawn over one. */
-    static final String HOME_PHOTO_PREFIX = "home-";
+    /**
+     * The name of the Home photo the app copies in for a scene drawn over one: the whole name, as a
+     * photo the user picked keeps its own ("home-garden.jpg").
+     */
+    static final String HOME_PHOTO = "home-system-wallpaper-exact.png";
 
     /** One shipped text: the name and rate a copy of it was saved with. Every one was half quality. */
     private static final class Shipped {
@@ -103,7 +106,7 @@ public final class ShippedShaders {
                                      @NonNull ShaderSafety.Quality quality, int rateHz) {
         return shippedName(meta.name, name) && meta.quality == quality && meta.rateHz == rateHz
             && !meta.keepMoving && meta.knobs.equals(ShaderKnobs.DEFAULT) && meta.depth == null
-            && (meta.texture == null || meta.texture.startsWith(HOME_PHOTO_PREFIX));
+            && (meta.texture == null || meta.texture.equals(HOME_PHOTO));
     }
 
     /** {@code name}, or the numbered name a second copy was given ("Aurora 2"). */
@@ -117,15 +120,16 @@ public final class ShippedShaders {
      * one: {@code inUse} when that is one, so the shader playing is the one its tile stands for. A
      * scene over the user's photo always takes a new copy, of the photo Home has now.
      */
-    @WorkerThread
     @Nullable
     public static String copyOf(@NonNull Context context, @NonNull ShaderExamples.Example example,
                                 @Nullable String inUse) {
         if (example.overPhoto()) return null;
         String found = null;
         for (ShaderStore.Entry e : ShaderStore.list(context)) {
-            if (!isCopyOf(example, ShaderStore.readText(ShaderStore.sourceFile(context, e.id)),
-                ShaderStore.readMeta(context, e.id))) continue;
+            // The settings first: a tap asks this, and few shaders get as far as reading their text.
+            ShaderStore.Meta meta = ShaderStore.readMeta(context, e.id);
+            if (!untouched(meta, example.name, example.quality, example.rateHz)
+                || !isCopyOf(example, ShaderStore.readText(ShaderStore.sourceFile(context, e.id)), meta)) continue;
             if (e.id.equals(inUse)) return e.id;
             if (found == null) found = e.id;
         }
@@ -159,6 +163,13 @@ public final class ShippedShaders {
         }
         if (gone > 0) Logger.logInfo(LOG_TAG, "Removed " + gone + " untouched copies of bundled shaders");
         return gone;
+    }
+
+    /** Whether the saved shader {@code id} is still one the app ships or shipped, untouched. */
+    @WorkerThread
+    public static boolean isUntouched(@NonNull Context context, @NonNull String id) {
+        return kindOf(ShaderExamples.load(context), ShaderStore.readText(ShaderStore.sourceFile(context, id)),
+            ShaderStore.readMeta(context, id)) != Kind.OWN;
     }
 
     @NonNull

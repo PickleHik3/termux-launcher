@@ -689,7 +689,7 @@ public final class WallpaperLiveHost {
     @Nullable private volatile String mStartedFrom;
     private volatile boolean mStartedKnown;
 
-    /** Deletes the preview-only copies except the one {@code keep} names. */
+    /** Deletes the preview-only copies except the one {@code keep} names and any the user has edited since. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {
         final Context app = mContext.getApplicationContext();
         final List<String> drop = new ArrayList<>();
@@ -697,7 +697,9 @@ public final class WallpaperLiveHost {
         mCopies.clear();
         if (drop.isEmpty()) return;
         IO.execute(() -> {
-            for (String id : drop) ShaderStore.delete(app, id);
+            for (String id : drop) {
+                if (com.termux.app.chrome.scene.ShippedShaders.isUntouched(app, id)) ShaderStore.delete(app, id);
+            }
         });
     }
 
