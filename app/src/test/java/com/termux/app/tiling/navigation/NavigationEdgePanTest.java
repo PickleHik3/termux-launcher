@@ -116,6 +116,14 @@ public class NavigationEdgePanTest {
         pan.moved(500f, 1000f, 0f, 0f, 1000f, 2000f);
         step(pan, 940f, 1000f, ALL, 0L);
         assertEquals("left and come back", Edge.RIGHT, step(pan, 940f, 1000f, ALL, DWELL));
+
+        // Taken a little inside the screen's own edge: the rest of the way there is enough.
+        pan.reset();
+        pan.pickedUpAt(980f, 1000f, 0f, 0f, 1000f, 2000f);
+        assertEquals(Edge.NONE, step(pan, 980f, 1000f, ALL, 0L));
+        assertEquals(Edge.NONE, step(pan, 980f, 1000f, ALL, DWELL));
+        step(pan, 999f, 1000f, ALL, DWELL);
+        assertEquals("pushed to the screen's edge", Edge.RIGHT, step(pan, 999f, 1000f, ALL, 2 * DWELL));
     }
 
     @Test

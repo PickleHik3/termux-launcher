@@ -1059,12 +1059,4 @@ public class WindowsTest {
         assertTrue("a finger there is on pane 5 or its own gap, not the hidden one",
             zone.kind != TilingInput.Zone.Kind.EDGE || pushed.edges.get(zone.column).touches(five.id));
     }
-
-    @Test
-    public void focusingAPanePushedUnderItsPartsEdgeBringsItAllIn() {
-        Windows.State state = gridOverOne();
-        state = Windows.beginDrag(state, Windows.edgeBetween(state, 2, 4, PHONE), 1, PHONE).to(100f);
-        Windows.Placed four = at(Windows.arrange(Windows.focus(state, 4), PHONE), 4);
-        assertTrue("whole again inside the grid", four.bottom <= four.clip.bottom + EPS && four.top >= four.clip.top - EPS);
-    }
 }

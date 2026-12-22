@@ -751,7 +751,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                              @NonNull PaneSpot spot) {
         if (!frame.isShown() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return;
         frame.getLocationOnScreen(at);
-        spot.pane(paneId, at[0], at[1], at[0] + frame.getWidth(), at[1] + frame.getHeight(), radiusPx);
+        Rect shown = new Rect(0, 0, frame.getWidth(), frame.getHeight());
+        if (frame instanceof PaneFrame && !((PaneFrame) frame).shownPart(shown)) return;
+        spot.pane(paneId, at[0] + shown.left, at[1] + shown.top, at[0] + shown.right, at[1] + shown.bottom, radiusPx);
     }
 
     /** The pane whose card is open (#496): its pill wears the accent; NO_PANE for none. */
@@ -951,6 +953,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * animations has {@link #setMotionKind} on {@link StackMotion.Kind#FADE}.
      */
     void moveTo(int level, boolean animate) {
+        // A carry's slide still running would go on adding to the place this sets.
+        finishCarrySlide();
         if (mMotion != null) mMotion.cancel();
         mMotion = null;
         // A fade cut short by another move ends here (its end action does not run when cancelled).
@@ -1306,20 +1310,36 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         int n = 0;
         for (PaneFrame frame : page.mFrames.values()) {
             if (!frame.hasTabBar() || frame.getVisibility() != VISIBLE || frame.hiddenByCover()) continue;
+            if (!frame.shownPart(mShownRect)) continue;
+            int first = n;
             int k = frame.mTabBar.touchRects(frame.getWidth(), mPillRects, n * 4);
             for (int i = 0; i < k; i++) {
-                int at = (n + i) * 4;
-                mPillRects[at] += frame.getLeft();
-                mPillRects[at + 2] += frame.getLeft();
-                mPillRects[at + 1] += frame.getTop();
-                mPillRects[at + 3] += frame.getTop();
+                int from = (first + i) * 4;
+                // A bar cut away with its pane's end takes no press.
+                if (!cutTo(mShownRect, mPillRects, from)) continue;
+                int at = n++ * 4;
+                mPillRects[at] = mPillRects[from] + frame.getLeft();
+                mPillRects[at + 1] = mPillRects[from + 1] + frame.getTop();
+                mPillRects[at + 2] = mPillRects[from + 2] + frame.getLeft();
+                mPillRects[at + 3] = mPillRects[from + 3] + frame.getTop();
             }
-            n += k;
         }
         return n;
     }
 
     @NonNull private float[] mPillRects = new float[0];
+    /** What shows of the pane being looked at ({@link Page#shownPart}, {@link PaneFrame#shownPart}). */
+    @NonNull private final float[] mShownPart = new float[4];
+    @NonNull private final Rect mShownRect = new Rect();
+
+    /** Cuts the rectangle at {@code at} of {@code rects} to {@code shown}; false when nothing is left. */
+    private static boolean cutTo(@NonNull Rect shown, @NonNull float[] rects, int at) {
+        rects[at] = Math.max(rects[at], shown.left);
+        rects[at + 1] = Math.max(rects[at + 1], shown.top);
+        rects[at + 2] = Math.min(rects[at + 2], shown.right);
+        rects[at + 3] = Math.min(rects[at + 3], shown.bottom);
+        return rects[at + 2] > rects[at] && rects[at + 3] > rects[at + 1];
+    }
 
     /**
      * Listens for a tap on any pane (a tile, a Float or Home's Float, of any kind): while it
@@ -1485,14 +1505,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** A tile and where its pill or tab bar takes a press ({@link TilingTabStrip#touchRects}). */
         private void addFrame(@NonNull CursorTarget.Scene scene, @NonNull PaneFrame frame, int dx, int dy) {
-            if (!frame.isShown() || frame.getWidth() <= 0) return;
+            // Only what shows takes the cursor: a pushed pane's hidden end lies under the pane beyond it.
+            if (!frame.isShown() || !frame.shownPart(mShownRect)) return;
             frame.getLocationInWindow(mTrackpadAt);
             float l = mTrackpadAt[0] - dx;
             float t = mTrackpadAt[1] - dy;
-            scene.addPane(frame.mPaneId, l, t, l + frame.getWidth(), t + frame.getHeight());
+            scene.addPane(frame.mPaneId, l + mShownRect.left, t + mShownRect.top, l + mShownRect.right, t + mShownRect.bottom);
             if (!frame.hasTabBar()) return;
             int n = frame.mTabBar.touchRects(frame.getWidth(), mHeaderRects, 0);
             for (int i = 0; i < n; i++) {
+                if (!cutTo(mShownRect, mHeaderRects, i * 4)) continue;
                 scene.addHeader(frame.mPaneId, l + mHeaderRects[i * 4], t + mHeaderRects[i * 4 + 1],
                     l + mHeaderRects[i * 4 + 2], t + mHeaderRects[i * 4 + 3], l, t);
             }
@@ -2138,7 +2160,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         PaneFrame best = null;
         float bestDistance = Float.MAX_VALUE;
         for (PaneFrame frame : page.mFrames.values()) {
-            if (frame.getVisibility() != VISIBLE || frame.getWidth() <= 0) continue;
+            if (frame.getVisibility() != VISIBLE || !frame.shownPart(mShownRect)) continue;
             float left = frame.getLeft() + frame.getTranslationX();
             float top = frame.getTop() + frame.getTranslationY();
             for (View v = (View) frame.getParent(); v != null && v != this; ) {
@@ -2150,8 +2172,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
                 v = v.getParent() instanceof View ? (View) v.getParent() : null;
             }
-            float right = left + frame.getWidth();
-            float bottom = top + frame.getHeight();
+            left += mShownRect.left;
+            top += mShownRect.top;
+            float right = left + mShownRect.width();
+            float bottom = top + mShownRect.height();
             float dx = Math.max(0f, Math.max(left - x, x - right));
             float dy = Math.max(0f, Math.max(top - y, y - bottom));
             float distance = dx * dx + dy * dy;
@@ -2224,6 +2248,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Override
     protected void onDetachedFromWindow() {
         finishSlides();
+        finishCarrySlide();
         mGlassAim.detach();
         mHandler.removeCallbacks(mHoldElapsed);
         mHandler.removeCallbacks(mRepeatSink);
@@ -2333,6 +2358,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     void setNavigating(boolean on) {
         if (mNavigating == on) return;
+        if (!on) finishCarrySlide();
         mNavigating = on;
         applyTrackpad();
         mHandler.removeCallbacks(mLongPress);
@@ -2689,8 +2715,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 continue;
             }
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (!page.shownPart(p, mShownPart)) continue;
                 NavigationSettle.Candidate window = new NavigationSettle.Candidate(level, p.paneId,
-                    left + p.left - scroll, top + p.top, left + p.right - scroll, top + p.bottom);
+                    left + mShownPart[0] - scroll, top + mShownPart[1], left + mShownPart[2] - scroll, top + mShownPart[3]);
                 // Beside, a window of Workspace 1 scrolled on its own can stand outside its viewport.
                 if (mAxis.sideways() && level == 1) window = window.clippedTo(left, left + room.width());
                 if (window != null) candidates.add(window);
@@ -2884,7 +2911,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         invalidate();
     }
 
-    /** Where the carried pane would land with the finger where it is now. */
     /** The finger carries the pane to ({@code x}, {@code y}). */
     private void carryTo(float x, float y) {
         mCarryX = x;
@@ -2894,6 +2920,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         scheduleEdgeFrame();
     }
 
+    /** Where the carried pane would land with the finger where it is now. */
     private void updateDrop() {
         mDropAt = null;
         if (mCarried == NavigationDrop.NO_PANE) return;
@@ -3000,14 +3027,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 // What shows of the pane is what it can be dropped on: a pushed one is cut at its part's edge.
                 Page page = mPages.get(level);
-                Windows.Box clip = page == null ? null : page.mClips.get(p.paneId);
-                float left = clip == null ? p.left : Math.max(p.left, clip.left);
-                float top = clip == null ? p.top : Math.max(p.top, clip.top);
-                float right = clip == null ? p.right : Math.min(p.right, clip.right);
-                float bottom = clip == null ? p.bottom : Math.min(p.bottom, clip.bottom);
-                if (p.paneId != mCarried && (left >= right || top >= bottom)) continue;
-                mDropTiles.add(new NavigationDrop.Tile(p.paneId, p.column, left, top, Math.max(left, right),
-                    Math.max(top, bottom)));
+                if (page == null || (!page.shownPart(p, mShownPart) && p.paneId != mCarried)) continue;
+                mDropTiles.add(new NavigationDrop.Tile(p.paneId, p.column, mShownPart[0], mShownPart[1],
+                    mShownPart[2], mShownPart[3]));
             }
         }
         index = NavigationDrop.index(mDropTiles, mCarried, catchPx, mDropSpan);
@@ -3295,8 +3317,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarrySlideY = dy;
         mCarrySlideDone = 0f;
         if (mMotionKind == StackMotion.Kind.FADE) {
-            carrySlideTo(1f);
             landCarrySlide();
+            // Held still at the edge it goes on from the place that came, as after a slide.
+            scheduleEdgeFrame();
             return;
         }
         android.animation.ValueAnimator slide = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -3485,8 +3508,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /**
-     * Pane {@code id}'s slot as page {@code level} lays it out, strip coordinates, into
-     * {@code out}: its own frame, or a tab's group's; false for none.
+     * What shows of pane {@code id}'s slot on page {@code level}, strip coordinates, into
+     * {@code out}: its own frame's, or a tab's group's; false for none.
      */
     private boolean laidFrame(int level, long id, @NonNull float[] out) {
         Page page = mPages.get(level);
@@ -3499,11 +3522,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (p.paneId != shown) continue;
-            out[0] = p.left;
-            out[1] = p.top;
-            out[2] = p.right;
-            out[3] = p.bottom;
-            return true;
+            return page.shownPart(p, out);
         }
         return false;
     }
@@ -4102,6 +4121,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (a.size() != b.size()) return false;
             for (int i = 0; i < a.size(); i++) if (!a.get(i).sameGap(b.get(i))) return false;
             return true;
+        }
+
+        /** What of {@code p} shows, strip coordinates (left, top, right, bottom), into {@code out}; false when nothing does. */
+        boolean shownPart(@NonNull ScrollingLayoutPolicy.Placement p, @NonNull float[] out) {
+            Windows.Box clip = mClips.get(p.paneId);
+            out[0] = clip == null ? p.left : Math.max(p.left, clip.left);
+            out[1] = clip == null ? p.top : Math.max(p.top, clip.top);
+            out[2] = Math.max(out[0], clip == null ? p.right : Math.min(p.right, clip.right));
+            out[3] = Math.max(out[1], clip == null ? p.bottom : Math.min(p.bottom, clip.bottom));
+            return out[2] > out[0] && out[3] > out[1];
         }
 
         /** Whether pane {@code id} may show at ({@code x}, {@code y}) in the strip: not where its part of the window cuts it. */
@@ -5755,6 +5784,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether a keyboard-up cover shows nothing of the frame (folded into a tab, #487). */
         boolean hiddenByCover() {
             return mCover != null && mCover.isEmpty();
+        }
+
+        /** What of the frame shows, in its own coordinates, into {@code out}: less what its part, its window or the keyboard cuts. False when nothing does. */
+        boolean shownPart(@NonNull Rect out) {
+            if (mClipped) out.set(mClip);
+            else out.set(0, 0, getWidth(), getHeight());
+            return !out.isEmpty();
         }
 
         /**

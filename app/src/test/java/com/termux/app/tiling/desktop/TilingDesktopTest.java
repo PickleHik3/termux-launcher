@@ -1992,6 +1992,12 @@ public class TilingDesktopTest {
         });
 
         assertTrue("and once it is let go", shownBottom(pushed) <= big[1]);
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        trackpad.warpForTest(at[0] + pushed.getWidth() / 2f, big[1] + 40f);
+        trackpad.button(TrackpadGesture.LEFT, true, android.os.SystemClock.uptimeMillis());
+        trackpad.button(TrackpadGesture.LEFT, false, android.os.SystemClock.uptimeMillis());
+        idle();
+        assertEquals("the cursor there is on the pane below, not the hidden end", 2, desktop.frontFocusedPaneId());
         assertEquals("the pane below has not moved", big[1], inRoot(frame(desktop, 2))[1]);
     }
 
@@ -5262,6 +5268,55 @@ public class TilingDesktopTest {
         assertEquals("pushing on up does", 1f, view(desktop).position(), 0f);
         touch(android.view.MotionEvent.ACTION_CANCEL, t0, android.os.SystemClock.uptimeMillis(), x - 60f, 0f);
         idle();
+    }
+
+    /** Pane 1 carried from Workspace 1's middle to the bottom edge; panes 2 and 3, 3 on Workspace 2. */
+    private TilingDesktop carriedToTheBottom() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 0; i < 2; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.movePane(3, Place.workspace(2));
+        desktop.focusPane(1);
+        idle();
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), 500f,
+            view(desktop).getHeight() - 2f);
+        return desktop;
+    }
+
+    @Test public void aFingerHeldStillAtAnEdgeGoesOnFromPlaceToPlaceWithReducedMotion() {
+        TilingDesktop desktop = carriedToTheBottom();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("past Workspace 2, to the new one below", 3f, view(desktop).position(), 0f);
+    }
+
+    @Test public void leavingTheModeWhileTheViewSlidesRestsOnAPlace() {
+        host.motion = true;
+        TilingDesktop desktop = carriedToTheBottom();
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            for (int i = 0; i < 100 && view(desktop).position() == 1f; i++)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+            assertTrue("sliding", view(desktop).position() < 2f);
+            view(desktop).moveTo(1, false);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400L));
+            assertEquals("nothing is added to the place set", 1f, view(desktop).position(), 0f);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        assertTrue(desktop.leaveNavigation());
+        idle();
+        assertEquals(1f, view(desktop).position(), 0f);
     }
 
     @Test public void aCarryLetGoWhileTheViewSlidesLandsOnThePlaceItWasGoingTo() {

@@ -35,6 +35,8 @@ final class GapHandles {
     @Nullable private View mStrip;
     private int mGap = -1;
     private float mLit;
+    /** The handle is on its way to lit, or there; else to rest. */
+    private boolean mLighting;
     private int mLitColour = Color.WHITE;
     @Nullable private ValueAnimator mMotion;
 
@@ -89,6 +91,7 @@ final class GapHandles {
         ValueAnimator before = mMotion;
         mMotion = null;
         if (before != null) before.cancel();
+        mLighting = to > 0f;
         if (!animate || mLit == to) {
             step(to);
             return;
@@ -106,7 +109,9 @@ final class GapHandles {
         mLit = lit;
         View strip = mStrip;
         if (strip != null) strip.invalidate();
-        if (lit == 0f && mMotion == null) {
+        // Dimmed: the strip is let go, or it would be kept after its page has gone.
+        if (lit == 0f && !mLighting) {
+            mMotion = null;
             mStrip = null;
             mGap = -1;
         }

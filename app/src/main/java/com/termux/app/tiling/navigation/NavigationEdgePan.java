@@ -46,6 +46,8 @@ public final class NavigationEdgePan {
     private long mEnteredMs;
     private float mTopBand;
     private float mBottomBand;
+    private float mAbove;
+    private float mBelow;
     /** By {@link #EDGES}: how deep in the band the finger must be for the edge to wake; 0 for one awake. */
     @NonNull private final float[] mWakeAt = new float[EDGES.length];
 
@@ -61,15 +63,20 @@ public final class NavigationEdgePan {
      * can go on over them, so that much less of the band stands inside, though never under half of it.
      */
     public void setBars(float abovePx, float belowPx) {
-        mTopBand = Math.max(mBandPx * LEAST_INSIDE, mBandPx - Math.max(0f, abovePx));
-        mBottomBand = Math.max(mBandPx * LEAST_INSIDE, mBandPx - Math.max(0f, belowPx));
+        mAbove = Math.max(0f, abovePx);
+        mBelow = Math.max(0f, belowPx);
+        mTopBand = Math.max(mBandPx * LEAST_INSIDE, mBandPx - mAbove);
+        mBottomBand = Math.max(mBandPx * LEAST_INSIDE, mBandPx - mBelow);
     }
 
     /** The finger took the pane at ({@code x}, {@code y}): the edges it is at sleep until it asks for them. */
     public void pickedUpAt(float x, float y, float left, float top, float right, float bottom) {
         for (int i = 0; i < EDGES.length; i++) {
             float depth = depth(EDGES[i], x, y, left, top, right, bottom);
-            mWakeAt[i] = depth > 0f ? depth + mBandPx * WAKE : 0f;
+            // Never deeper than the finger can go, less a finger's error at the screen's very edge.
+            float deepest = reach(EDGES[i]) - mBandPx * WAKE / 4f;
+            mWakeAt[i] = depth <= 0f ? 0f
+                : Math.max(depth + mBandPx * WAKE / 8f, Math.min(depth + mBandPx * WAKE, deepest));
         }
     }
 
@@ -106,6 +113,11 @@ public final class NavigationEdgePan {
             case BOTTOM: return y - (bottom - mBottomBand);
             default: return 0f;
         }
+    }
+
+    /** How deep in {@code edge}'s band a finger at the screen's own edge is, px. */
+    private float reach(@NonNull Edge edge) {
+        return edge == Edge.TOP ? mTopBand + mAbove : edge == Edge.BOTTOM ? mBottomBand + mBelow : mBandPx;
     }
 
     private static int bit(@NonNull Edge edge) {
