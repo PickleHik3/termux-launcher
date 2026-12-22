@@ -148,7 +148,7 @@ terminal and others only on Home), and each answer was wrong for someone.
   twelve columns, each widget the width it wants there, on the Dock's own glass. A widget that can go in
   once per keyboard state is greyed while it stands and a tap on it lights the one on the Dock; each
   layout counts its own, so it can stand on Home, Terminal and Display alike. Buttons go in as often as
-  wanted and are never greyed. While something is carried the Dock shows twelve cells a line in the rows
+  wanted (one on the top row stands only there) and are never greyed. While something is carried the Dock shows twelve cells a line in the rows
   that take it, free cells brighter, and holds its size. What is let go lands flush with a neighbour or
   the line's end when it is that near, else where it was lifted from, else on the nearest cell; a width
   is still free. The cells are a landing aid, not a saved grid: the layout keeps units. A tap adds to the

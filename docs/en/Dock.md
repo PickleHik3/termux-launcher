@@ -155,7 +155,7 @@ edit.
 
 - **Add.** Tap something in the list, or hold it and drag it down to where you want it. The Dock then
   shows the places it can go. A widget that is already on this Dock is greyed; a tap on it shows you
-  where. Buttons can go in as often as you like. The chips and
+  where. A button can go in more than once, unless it is on the top bar. The chips and
   the search bar find the rest: Suggested, Widgets, Launcher, Windows, Terminal, Keys and Macros.
   **App…**, first in Launcher, adds any app as its own button.
 - **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,
