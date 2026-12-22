@@ -65,6 +65,12 @@ final class BootstrapRecovery {
         boolean canRetry() {
             return step != null;
         }
+
+        /** The phone could not reach the server: a connection is all it needs. */
+        boolean offline() {
+            return step == Step.DOWNLOAD && (text.contains("UnknownHostException")
+                || text.contains("ConnectException") || text.contains("SocketTimeoutException"));
+        }
     }
 
     @Nullable private static WeakReference<AlertDialog> sShown;
@@ -100,6 +106,7 @@ final class BootstrapRecovery {
         TextView message = new TextView(activity);
         M3.textAppearance(message, com.google.android.material.R.attr.textAppearanceBodyMedium);
         message.setText(failure.step == null ? failure.text
+            : failure.offline() ? activity.getString(R.string.bootstrap_error_offline)
             : activity.getString(R.string.bootstrap_error_step_body, activity.getString(failure.step.label)));
         body.addView(message);
         if (failure.step != null) addDetails(activity, body, failure.text, gap);

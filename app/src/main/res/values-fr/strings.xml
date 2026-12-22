@@ -1004,6 +1004,7 @@
     <string name="bootstrap_installer_body">Installation des paquets de base…</string>
     <string name="bootstrap_error_title">Le terminal n’est pas prêt</string>
     <string name="bootstrap_error_step_body">La configuration s’est arrêtée à cette étape : %1$s. Rien n’a changé dans votre dossier personnel.\n\nRéessayez maintenant, ou continuez avec vos applis et ouvrez un terminal quand vous voudrez terminer.</string>
+    <string name="bootstrap_error_offline">La configuration a besoin d’Internet pour télécharger les fichiers du terminal. Vérifiez votre connexion et réessayez. Rien n’a changé dans votre dossier personnel.</string>
     <string name="settings_use_as_still_home_title">Trmx est toujours votre appli d’accueil</string>
     <string name="settings_use_as_still_home_message">Le bouton Accueil ouvre toujours le terminal. Vous pouvez choisir une autre appli d’accueil maintenant ou garder celle-ci.</string>
     <string name="settings_use_as_choose_home">Choisir une autre appli d’accueil</string>
