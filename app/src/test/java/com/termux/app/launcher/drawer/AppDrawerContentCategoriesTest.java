@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -271,6 +272,21 @@ public class AppDrawerContentCategoriesTest {
         layout();
         assertEquals(AppDrawerCategoryExpansionModel.State.OVERVIEW,
             content.getCategoryView().expansionState());
+    }
+
+    /** An update keeps the app's id; its tile must still take the new entry, which draws the new icon. */
+    @Test public void anUpdatedAppReplacesItsOldEntryInTheTiles() {
+        LauncherAppEntry before = apps().get(0);
+        LauncherAppEntry after = new LauncherAppEntry(before.appRef, before.label, null, false,
+            before.applicationCategory, 0L, 2L);
+        search.setCatalogue(Collections.singletonList(before));
+        search.setCatalogue(Collections.singletonList(after));
+        layout();
+        List<LauncherAppEntry> shown = new java.util.ArrayList<>();
+        for (AppDrawerCategoryBucket tile : content.getCategoryView().getTileAdapter().buckets())
+            shown.addAll(tile.previews());
+        assertFalse(shown.isEmpty());
+        for (LauncherAppEntry entry : shown) assertSame(after, entry);
     }
 
     @Test public void zeroCatalogueShowsNonFocusableEmptyStateAndLeavesBodyAsCloseChrome() {

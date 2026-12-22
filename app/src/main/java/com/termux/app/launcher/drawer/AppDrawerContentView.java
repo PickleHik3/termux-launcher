@@ -247,7 +247,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private Runnable mTypingHook;
     private final AppDrawerCategoryClassifier mCategoryClassifier;
     /** What the last category pass classified, so an identical rebind skips the pipeline. */
-    @Nullable private List<String> mClassifiedIds;
+    @Nullable private List<LauncherAppEntry> mClassified;
     private long mClassifiedUsageVersion = -1L;
     private int mClassifiedListVersion = -1;
     private long mClassifiedAtMs;
@@ -926,8 +926,8 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Runs the category pipeline over {@code catalogue}, unless the last run saw the same apps, the
-     * same usage history and happened within {@link #CLASSIFY_REUSE_WINDOW_MS}.
+     * Runs the category pipeline over {@code catalogue}, unless the last run saw the same entries
+     * (an updated app is a new one: the tiles must not keep the old), the same usage history and happened within {@link #CLASSIFY_REUSE_WINDOW_MS}.
      *
      * <p>Every open rebinds the grid, and a rebind pushes the catalogue and then re-applies the
      * results, so the pipeline ran two or three times per pull on identical input — each run a
@@ -940,28 +940,18 @@ public final class AppDrawerContentView extends FrameLayout
         long now = System.currentTimeMillis();
         long usageVersion = mUsageStats.version();
         int listVersion = LauncherCategoryListStore.version();
-        if (!force && mClassifiedIds != null && usageVersion == mClassifiedUsageVersion
+        if (!force && mClassified != null && usageVersion == mClassifiedUsageVersion
             && listVersion == mClassifiedListVersion
             && now - mClassifiedAtMs >= 0 && now - mClassifiedAtMs < CLASSIFY_REUSE_WINDOW_MS
-            && sameCatalogue(catalogue, mClassifiedIds))
+            && AppDrawerSameList.entries(mClassified, catalogue))
             return;
         setCategoryBuckets(mCategoryClassifier.classify(catalogue, mUsageStats,
             AppDrawerSystemRoleResolver.resolve(getContext()), now));
         logCategoryDebugReport();
-        List<String> ids = new ArrayList<>(catalogue.size());
-        for (LauncherAppEntry entry : catalogue) ids.add(entry.appRef.stableId());
-        mClassifiedIds = ids;
+        mClassified = new ArrayList<>(catalogue);
         mClassifiedUsageVersion = usageVersion;
         mClassifiedListVersion = listVersion;
         mClassifiedAtMs = now;
-    }
-
-    private static boolean sameCatalogue(@NonNull List<LauncherAppEntry> catalogue,
-                                         @NonNull List<String> ids) {
-        if (catalogue.size() != ids.size()) return false;
-        for (int i = 0; i < ids.size(); i++)
-            if (!ids.get(i).equals(catalogue.get(i).appRef.stableId())) return false;
-        return true;
     }
 
     private void logCategoryDebugReport() {

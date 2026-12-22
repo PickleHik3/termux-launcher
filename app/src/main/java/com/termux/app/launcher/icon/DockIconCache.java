@@ -183,7 +183,8 @@ public final class DockIconCache {
     /**
      * The cache key for one render. Pure, so the identity rules can be tested without a cache:
      * the pipeline version, the badge and the pack treatment all change what the pixels look
-     * like, and {@code iconPackIdentity} says which pack produced them.
+     * like, {@code iconPackIdentity} says which pack produced them, and the entry's
+     * {@link LauncherAppEntry#artworkId} which version of the app.
      *
      * <p>{@code entry.iconPackArtwork} stays in the key beside the identity rather than being
      * replaced by it: it is not "which pack" but "was this app's artwork treated at all", and it
@@ -210,7 +211,7 @@ public final class DockIconCache {
                 : "")
             + (entry.iconPackArtwork ? "p" : "")
             + "[" + (iconPackIdentity == null ? "" : iconPackIdentity) + "]"
-            + entry.appRef.stableId() + "@" + sizePx;
+            + entry.artworkId() + "@" + sizePx;
     }
 
     /**

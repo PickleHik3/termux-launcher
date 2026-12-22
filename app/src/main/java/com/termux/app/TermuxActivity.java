@@ -36956,11 +36956,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
         com.termux.app.launcher.data.LauncherConfigRepository.getInstance(this)
             .addListener(mControlBarPinnedListener);
-        mControlBarArtworkListener = () -> mArrangementAutosaveHandler.post(() -> {
-            if (mControlBar == null) return;
-            mControlBar.refreshPinnedApps();
-            mControlBar.refreshButtonIcons();
-        });
+        mControlBarArtworkListener = new com.termux.app.launcher.data.LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() {
+                mArrangementAutosaveHandler.post(() -> {
+                    if (mControlBar == null) return;
+                    mControlBar.refreshPinnedApps();
+                    mControlBar.refreshButtonIcons();
+                });
+            }
+
+            @Override public void onAppIconsUpdated() {
+                onIconArtworkInvalidated();
+            }
+        };
         com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
             .addIconArtworkListener(mControlBarArtworkListener);
         // A pin resolves only against a loaded catalogue (findByRef), which under Trmx nothing
