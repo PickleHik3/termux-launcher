@@ -42,7 +42,7 @@ final class FirstLaunchJobs {
      * install runner or a worker, and one that needs a network waits for it.
      */
     @NonNull
-    static Started start(@NonNull Context context, @NonNull FlowPicks picks) {
+    static Started start(@NonNull Context context, @NonNull FlowPicks picks, @NonNull TerminalState terminal) {
         if (!claim(picks)) return Started.NOTHING;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
@@ -54,6 +54,7 @@ final class FirstLaunchJobs {
         FirstTimeSetupPlan.Facts facts;
         try {
             facts = FirstTimeSetupFacts.read(app, false);
+            facts.noTerminal = terminal == TerminalState.UNSUPPORTED;
             jobs = FirstTimeSetupPlan.jobs(picks, facts);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not plan the picks", e);

@@ -147,7 +147,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // load and TermuxActivity handles reloads
         mProperties = TermuxAppSharedProperties.getProperties();
         mShellManager = TermuxShellManager.getShellManager();
-        runStartForeground();
+        if (!sNotificationHeld) runStartForeground();
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
         openWaylandSocket();
@@ -186,8 +186,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Logger.logDebug(LOG_TAG, "onStartCommand");
+        // Another app's command promised a notification when it started the service.
+        if (intent != null && intent.getAction() != null) sNotificationHeld = false;
         // Run again in case service is already started and onCreate() is not called
-        runStartForeground();
+        if (!sNotificationHeld) runStartForeground();
         String action = null;
         if (intent != null) {
             Logger.logVerboseExtended(LOG_TAG, "Intent Received:\n" + IntentUtils.getIntentString(intent));
@@ -256,16 +258,60 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // every attached client goes.
         for (TermuxTerminalSessionActivityClient client : detachAllActivityClients())
             unsetTermuxTerminalSessionClient(client);
+        // Only rebuilt (a font size, a language): the next one binds in a moment, and a service that
+        // stopped meanwhile for having no shell yet would close it.
+        if (mActivityReturns) {
+            mActivityReturns = false;
+            return false;
+        }
         // An empty service kept running for the Home it showed has no reason to stay once the
         // activity is gone: it stops, as plain Termux's does with its last shell.
         updateNotification();
         return false;
     }
 
+    /** The activity that is unbinding is being rebuilt, not closed. */
+    private boolean mActivityReturns;
+
+    /** The activity goes for a configuration change: its unbinding leaves an empty service running. */
+    void expectActivityBack() {
+        mActivityReturns = true;
+    }
+
+    /**
+     * The first launch has not introduced the app yet: the service stays out of the shade. Its
+     * notification's channel makes Android ask to allow notifications by itself (the app targets
+     * sdk 28), which would come before a word about what they are for. Set by the activity before
+     * it starts the service, which it then does without promising a notification.
+     */
+    private static volatile boolean sNotificationHeld;
+    /** It has been in the shade since this process started, so Android has asked: holding it has no use. */
+    private static volatile boolean sNotificationShown;
+
+    /** Holds the notification back, unless it has been shown already. */
+    static void holdNotification() {
+        sNotificationHeld = !sNotificationShown;
+    }
+
+    static boolean isNotificationHeld() {
+        return sNotificationHeld;
+    }
+
+    /** Shows the notification that was held, and keeps the service running with it. */
+    void releaseNotification() {
+        if (!sNotificationHeld) return;
+        sNotificationHeld = false;
+        runStartForeground();
+        // Android drops a start that shows nothing after a while in the background, and the service
+        // would then go with the activity's next rebuild: it is started again, now with its notification.
+        androidx.core.content.ContextCompat.startForegroundService(this, new Intent(this, TermuxService.class));
+    }
+
     /**
      * Make service run in foreground mode.
      */
     private void runStartForeground() {
+        sNotificationShown = true;
         setupNotificationChannel();
         startForeground(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
     }
@@ -991,6 +1037,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * implements the {@link TerminalSessionClient} interface.
      */
     public synchronized void setTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient termuxTerminalSessionActivityClient) {
+        mActivityReturns = false;
         mActivityClientRoster.attach(termuxTerminalSessionActivityClient);
         applyActivityClient(termuxTerminalSessionActivityClient);
     }
@@ -1112,7 +1159,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             // finishes, dropping the user to another launcher (WallRow.lastShellClosedShowsHome).
             LifecycleTrail.service("stop", "nothing left to run and the activity does not keep it");
             requestStopService();
-        } else {
+        } else if (!sNotificationHeld) {
             ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
         }
     }

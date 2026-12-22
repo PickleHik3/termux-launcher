@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_setup_section_recommended">Рекомендуется</string>
     <string name="first_setup_section_ai">Функции ИИ</string>
-    <string name="first_setup_section_quick">Быстрый старт</string>
     <string name="first_setup_gui_title">Приложения Linux</string>
     <string name="first_setup_gui_line">Настольные приложения, каждое в своём окне</string>
     <string name="first_setup_linux_app">%1$s (%2$s)</string>
@@ -10,9 +8,8 @@
     <string name="first_setup_linux_on_the_way">Устанавливается. Нажмите, чтобы посмотреть</string>
     <string name="first_setup_linux_account">Для %1$s нужны имя пользователя и пароль. Нажмите «Другие варианты», чтобы установить.</string>
     <string name="first_setup_android_title">Интеграция с Android</string>
-    <string name="first_setup_android_line">Заменяет Termux:API</string>
     <string name="first_setup_voice_title">Голосовая диктовка</string>
-    <string name="first_setup_voice_line">Говорите в любой оболочке</string>
+    <string name="first_setup_voice_line">Превращает речь в текст, который можно править</string>
     <string name="first_setup_voice_english">Только английский</string>
     <string name="first_setup_voice_all">Все языки</string>
     <string name="first_setup_read_title">Чтение вслух</string>

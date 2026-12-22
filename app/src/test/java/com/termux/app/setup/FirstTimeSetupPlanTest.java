@@ -54,6 +54,22 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
+    public void aPhoneThatCannotRunTheTerminalQueuesNothingThatWaitsForIt() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.shellSeeded = true;
+        picks.trmxShell = true;
+        picks.guiApps = true;
+        picks.voiceDictate = true;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
+        facts.noTerminal = true;
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertTrue(jobs.storeItems.isEmpty());
+        assertFalse(jobs.linuxApps);
+        assertFalse("speech needs no terminal", jobs.models.isEmpty());
+    }
+
+    @Test
     public void linuxAppsInstallOnceAndOnlyWhenPicked() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
@@ -64,9 +80,6 @@ public class FirstTimeSetupPlanTest {
         facts.linuxOnTheWay = false;
         facts.linuxDone = true;
         assertFalse("set up before", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
-        facts.linuxDone = false;
-        picks.skipped = true;
-        assertFalse("card skipped", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
     }
 
     /** Setup has no fields for a full Linux's account: Review says so rather than dropping the pick. */
@@ -174,29 +187,26 @@ public class FirstTimeSetupPlanTest {
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
     }
 
-    /** The picks of a flow that showed the terminal step and skipped the rest. */
+    /** The picks of a flow that showed the terminal choice alone. */
     private static FlowPicks shellPick(FirstTimeSetupPlan.Facts facts) {
         FlowPicks picks = seeded(facts);
         facts.storedFast = picks.fastEngine;
         picks.trmxShell = FirstTimeSetupPlan.startsOnTrmxShell(facts);
         picks.shellSeeded = true;
-        picks.skipped = true;
         return picks;
     }
 
     @Test
-    public void aFreshInstallGetsFishFirstUnlessBashIsPickedOrTheStepSkipped() {
+    public void aFreshInstallGetsFishFirstUnlessBashIsPicked() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = shellPick(facts);
         assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FISH), FirstTimeSetupPlan.jobs(picks, facts).storeItems);
-        picks.skipped = false;
-        assertEquals(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.jobs(picks, facts).storeItems.get(0));
+        picks.fastfetch = true;
+        assertEquals("the shell comes first", FirstTimeSetupPlan.ITEM_FISH,
+            FirstTimeSetupPlan.jobs(picks, facts).storeItems.get(0));
 
-        picks.skipped = true;
+        picks.fastfetch = false;
         picks.trmxShell = false;
-        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
-        picks.trmxShell = true;
-        picks.shellSkipped = true;
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
     }
 
@@ -282,24 +292,10 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
-    public void aSkippedCardStartsNothing() {
-        // Rows switched on before the Skip must not install.
-        FirstTimeSetupPlan.Facts facts = fresh();
-        FlowPicks picks = seeded(facts);
-        facts.storedFast = picks.fastEngine;
-        picks.androidIntegration = true;
-        picks.skipped = true;
-        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
-        picks.skipped = false;
-        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
-    }
-
-    @Test
-    public void skippingTheDownloadsStillGivesAFreshInstallTheFastEngine() {
+    public void withNoExtrasPickedStillGivesAFreshInstallTheFastEngine() {
         FirstTimeSetupPlan.Facts facts = fresh();
         facts.ghosttyAvailable = true;
         FlowPicks picks = seeded(facts);
-        picks.skipped = true;
         assertEquals("ghostty", FirstTimeSetupPlan.jobs(picks, facts).engine);
     }
 

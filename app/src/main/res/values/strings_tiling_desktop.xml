@@ -58,4 +58,6 @@
     <string name="tiling_trackpad_off">Trackpad off</string>
     <string name="tiling_auto_tile_on">Auto tile on</string>
     <string name="tiling_auto_tile_off">Auto tile off</string>
+    <string name="tiling_fit_panes_on">Fit panes on</string>
+    <string name="tiling_fit_panes_off">Fit panes off</string>
 </resources>

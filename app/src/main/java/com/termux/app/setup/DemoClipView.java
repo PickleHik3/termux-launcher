@@ -20,8 +20,8 @@ import com.termux.shared.logger.Logger;
 import java.io.IOException;
 
 /**
- * Plays one recorded clip from the app's assets, fitted inside its own bounds and centred: the
- * showcase and the demos inside the first-launch cards' rows. Silent and looping unless told
+ * Plays one recorded clip from the app's assets, fitted inside its own bounds and centred: a
+ * scene of the first launch, and the demos inside the setup cards' rows. Silent and looping unless told
  * otherwise. It holds a decoder only between {@link #start} and {@link #stop}; leaving the
  * window stops it, so a closed row or a closed flow keeps nothing.
  */
@@ -29,8 +29,6 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
 
     /** Where the row demos live in the assets. */
     static final String DEMOS = "first-launch/demos/";
-    /** The showcase that opens the flow. */
-    static final String SHOWCASE = "first-launch/showcase.mp4";
 
     private static final String LOG_TAG = "DemoClipView";
 
