@@ -165,6 +165,12 @@ final class TrmxSettingRows {
                 com.termux.app.HomeAppChooser.open(context);
                 return true;
             });
+        } else if (TrmxSettingsTree.ACTION_RERUN_SETUP.equals(item.page)) {
+            row.setOnPreferenceClickListener(clicked -> {
+                context.startActivity(com.termux.app.fragments.settings.termux
+                    .SettingsEditorDoors.rerunSetupIntent(context));
+                return true;
+            });
         } else if (TrmxSettingsTree.ACTION_RESET_USAGE_RANKING.equals(item.page)) {
             row.setOnPreferenceClickListener(clicked -> {
                 confirmResetUsageRanking(context);
