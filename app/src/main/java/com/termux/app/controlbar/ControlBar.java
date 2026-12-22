@@ -1956,9 +1956,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
         boolean typing = mStageTyping && (staged == null || !staged.steady());
-        DockButtonRows rows = mStageBoard || staged == null
-            ? DockButtonRows.staged(staged, typing, place)
-            : DockButtonRows.stagedInUse(staged, staged, typing, place);
+        DockButtonRows rows = stagedRows(staged, typing, place);
+        // The Dock stands still under a carry: a row does not shrink because its tallest item is held.
+        if (mStagePreview != null) rows.takeHeights(stagedRows(storedLayout(kind), typing, place));
         mView.setStaged(true, stageRows(kind));
         mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
         syncFrequentApps(false);
@@ -1966,6 +1966,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setButtonRows(rows, mStageGlides);
         mView.syncFrequentKind();
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
+    }
+
+    @NonNull
+    private DockButtonRows stagedRows(@Nullable DockLayout layout, boolean typing,
+                                      @NonNull ControlBarPlacement.Place place) {
+        return mStageBoard || layout == null ? DockButtonRows.staged(layout, typing, place)
+            : DockButtonRows.stagedInUse(layout, layout, typing, place);
     }
 
     /**
