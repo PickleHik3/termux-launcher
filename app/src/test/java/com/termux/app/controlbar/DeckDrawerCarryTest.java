@@ -6,6 +6,9 @@ import android.app.Application;
 import android.graphics.RenderNode;
 import android.os.Build;
 
+import com.termux.app.launcher.icon.AppDeckArt;
+import com.termux.app.launcher.icon.AppDeckBead;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -65,7 +68,8 @@ public class DeckDrawerCarryTest {
         g.place(0f, 200f, 0f, 60f, 48f, 4f, 0, 0, 1, 1f, 0, 1f, 1);
         DeckDrawer drawer = new DeckDrawer(new BarDrawKit(1f));
         drawer.setGeometry(g);
-        AppDeckArt art = new AppDeckArt(icon, icon(1));
+        AppDeckArt art = ReflectionHelpers.callConstructor(AppDeckArt.class,
+            ClassParameter.from(android.graphics.Bitmap.class, icon), ClassParameter.from(android.graphics.Bitmap.class, icon(1)));
         android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(200, 60, android.graphics.Bitmap.Config.ARGB_8888);
         drawer.drawContent(new android.graphics.Canvas(out), g, new DeckDrawer.Source() {
             @Override public int appCount() { return 1; }
