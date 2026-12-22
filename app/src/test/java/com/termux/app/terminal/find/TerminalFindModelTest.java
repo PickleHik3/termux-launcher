@@ -262,6 +262,54 @@ public class TerminalFindModelTest {
         assertEquals("hit b\nw", model.selectedText());
     }
 
+    /** Whatever the width, the cursor and the selection's other end stay on the characters they were on. */
+    @Test public void aTerminalThatWrapsElsewhereKeepsTheCursorAndTheSelectionOnTheirText() {
+        Random random = new Random(11);
+        for (int round = 0; round < 300; round++) {
+            List<String> text = new ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                StringBuilder line = new StringBuilder();
+                for (int c = random.nextInt(4) == 0 ? 0 : 1 + random.nextInt(40); c > 0; c--) line.append((char) ('a' + random.nextInt(26)));
+                text.add(line.toString());
+            }
+            text.add("end");
+            TerminalFindModel model = new TerminalFindModel(wrapped(text, 5 + random.nextInt(30), random.nextInt(3)));
+            model.typeText("" + (char) ('a' + random.nextInt(26)));
+            for (int i = random.nextInt(4); i > 0; i--) model.step(-1);
+            model.commitQuery();
+            move(model, random);
+            model.command('v', false);
+            move(model, random);
+            for (int turn = 0; turn < 3; turn++) {
+                String selected = model.selectedText().replace("\n", "");
+                // Only blank rows are selected, and they may be gone: there is no text to stay on.
+                if (selected.isEmpty()) break;
+                String counter = model.counter();
+                model.rowsMoved(wrapped(text, 5 + random.nextInt(30), random.nextInt(3)));
+                assertEquals("round " + round, selected, model.selectedText().replace("\n", ""));
+                assertEquals("round " + round, counter, model.counter());
+            }
+        }
+    }
+
+    private static void move(TerminalFindModel model, Random random) {
+        for (int i = random.nextInt(12); i > 0; i--) model.command("hjkl".charAt(random.nextInt(4)), false);
+    }
+
+    /** {@code text} as a terminal {@code width} wide shows it, over some blank rows. */
+    private static List<TerminalFindModel.Line> wrapped(List<String> text, int width, int blank) {
+        List<String> rows = new ArrayList<>();
+        for (String line : text) {
+            int at = 0;
+            do {
+                rows.add(line.substring(at, Math.min(line.length(), at + width)));
+                at += width;
+            } while (at < line.length());
+        }
+        for (int i = 0; i < blank; i++) rows.add("");
+        return rowsFrom(7 - rows.size(), rows.toArray(new String[0]));
+    }
+
     private static List<TerminalFindModel.Line> rowsFrom(int first, String... rows) {
         List<TerminalFindModel.Line> lines = new ArrayList<>();
         for (String text : rows) lines.add(new TerminalFindModel.Line(first++, text));

@@ -83,31 +83,76 @@ public final class TerminalFindModel {
 
     /**
      * The terminal took another size, which moved its rows: {@code snapshot} is where they lie now.
-     * The query, the match it stands on and the cursor stay on the text they were on.
+     * The query, the match it stands on, the cursor and the selection stay on the text they were on.
      */
     public void rowsMoved(@NonNull List<Line> snapshot) {
-        int landmark = landmarkRow();
-        int newerMatches = matches.size() - current;
+        Match was = currentMatch();
+        long match = was == null ? 0 : textFrom(was.row, was.startColumn);
+        long cursor = textFrom(cursorRow, cursorColumn);
+        long anchor = textFrom(anchorRow, anchorColumn);
         lines.clear();
         lines.addAll(snapshot);
         searched = "";
         research();
-        if (!matches.isEmpty()) current = Math.max(0, matches.size() - newerMatches);
-        int moved = landmarkRow() - landmark;
-        cursorRow = clamp(cursorRow + moved, firstRow(), lastRow());
-        anchorRow = clamp(anchorRow + moved, firstRow(), lastRow());
+        if (was != null) current = matchAt(rowOf(match), columnOf(match));
+        cursorRow = rowOf(cursor);
+        cursorColumn = columnOf(cursor);
+        anchorRow = rowOf(anchor);
+        anchorColumn = columnOf(anchor);
     }
 
     /**
-     * The row that tells how far the text moved: the current match's, else the last with anything on
-     * it. Lines that wrap differently now move the rows above them by another amount.
+     * How much text lies from a place to the end of it. Lines wrap at another column when the width
+     * changes and the oldest may be gone, but this stays. A blank row counts as one; below the last
+     * text it is the rows since, negative.
      */
-    private int landmarkRow() {
-        Match match = currentMatch();
-        if (match != null) return match.row;
-        for (int i = lines.size() - 1; i >= 0; i--)
-            if (!lines.get(i).text.trim().isEmpty()) return lines.get(i).row;
-        return lastRow();
+    private long textFrom(int row, int column) {
+        int newest = newestText();
+        int index = row - firstRow();
+        if (index > newest) return newest - index;
+        long text = extent(index) - Math.min(column, extent(index) - 1);
+        for (int i = index + 1; i <= newest; i++) text += extent(i);
+        return text;
+    }
+
+    /** The row {@link #textFrom} gave {@code text} for; the oldest when that text is gone. */
+    private int rowOf(long text) {
+        return firstRow() + indexOf(text);
+    }
+
+    private int columnOf(long text) {
+        int index = indexOf(text);
+        int newest = newestText();
+        // From a blank row below the text that is no longer there: the end of the text.
+        if (text <= 0) return index == newest ? extent(index) - 1 : 0;
+        for (int i = index + 1; i <= newest; i++) text -= extent(i);
+        return (int) Math.max(0, extent(index) - text);
+    }
+
+    private int indexOf(long text) {
+        int index = newestText();
+        if (text <= 0) return clamp((int) (index - text), 0, Math.max(0, lines.size() - 1));
+        while (index > 0 && text > extent(index)) text -= extent(index--);
+        return Math.max(0, index);
+    }
+
+    private int extent(int index) { return Math.max(1, lines.get(index).text.length()); }
+
+    /** The last row with anything on it, as an index; -1 when there is none. */
+    private int newestText() {
+        int index = lines.size() - 1;
+        while (index >= 0 && lines.get(index).text.trim().isEmpty()) index--;
+        return index;
+    }
+
+    /** The match at a place, else the last one before it, else the first; -1 without matches. */
+    private int matchAt(int row, int column) {
+        int at = matches.isEmpty() ? -1 : 0;
+        for (int i = 0; i < matches.size(); i++) {
+            Match match = matches.get(i);
+            if (match.row < row || match.row == row && match.startColumn <= column) at = i;
+        }
+        return at;
     }
 
     @NonNull public String query() { return query.toString(); }
