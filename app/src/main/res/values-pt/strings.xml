@@ -1003,7 +1003,7 @@
     <string name="permission_run_command_description">executar comandos arbitrários no ambiente do &TERMUX_APP_NAME; e acessar arquivos</string>
     <string name="bootstrap_installer_body">Instalando os pacotes básicos…</string>
     <string name="bootstrap_error_title">O terminal não está pronto</string>
-    <string name="bootstrap_error_step_body">A configuração parou nesta etapa: %1$s. Nada mudou na sua pasta pessoal. Tente de novo agora, ou continue usando seus apps e abra um terminal quando quiser terminar.</string>
+    <string name="bootstrap_error_step_body">A configuração parou nesta etapa: %1$s. Nada mudou na sua pasta pessoal.\n\nTente de novo agora, ou continue usando seus apps e abra um terminal quando quiser terminar.</string>
     <string name="bootstrap_step_prepare">liberar espaço para o terminal</string>
     <string name="bootstrap_step_download">baixar os arquivos do terminal</string>
     <string name="bootstrap_step_install">instalar os arquivos do terminal</string>

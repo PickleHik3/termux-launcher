@@ -1019,7 +1019,7 @@
     <string name="permission_run_command_description">выполнять любые команды в окружении &TERMUX_APP_NAME; и получать доступ к файлам</string>
     <string name="bootstrap_installer_body">Установка базовых пакетов…</string>
     <string name="bootstrap_error_title">Терминал ещё не готов</string>
-    <string name="bootstrap_error_step_body">Настройка остановилась на шаге: %1$s. В домашней папке ничего не изменилось. Повторите сейчас или пользуйтесь приложениями дальше и откройте терминал, когда захотите закончить.</string>
+    <string name="bootstrap_error_step_body">Настройка остановилась на шаге: %1$s. В домашней папке ничего не изменилось.\n\nПовторите сейчас или пользуйтесь приложениями дальше и откройте терминал, когда захотите закончить.</string>
     <string name="bootstrap_step_prepare">подготовка места для терминала</string>
     <string name="bootstrap_step_download">скачивание файлов терминала</string>
     <string name="bootstrap_step_install">установка файлов терминала</string>
