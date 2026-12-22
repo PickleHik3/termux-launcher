@@ -65,7 +65,6 @@ public final class ShaderStore {
 
     private ShaderStore() {}
 
-    /** A shader's settings; immutable. */
     /** Whose work a shader is, as the file it came in said; kept so sharing it on says so too. */
     public static final class About {
         public static final About NONE = new About("", "", "", "", "");
@@ -100,6 +99,7 @@ public final class ShaderStore {
         }
     }
 
+    /** A shader's settings; immutable. */
     public static final class Meta {
         @NonNull public final String name;
         @NonNull public final ShaderSafety.Quality quality;
