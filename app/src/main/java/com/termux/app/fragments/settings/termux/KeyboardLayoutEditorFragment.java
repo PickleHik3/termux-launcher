@@ -18,6 +18,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Keep;
@@ -144,7 +145,9 @@ public class KeyboardLayoutEditorFragment extends Fragment
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         content.addView(buildNameField(context));
-        content.addView(buildXmlField(context), new LinearLayout.LayoutParams(
+        View xmlField = buildXmlField(context);
+        content.addView(buildXmlLabel(context));
+        content.addView(xmlField, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(saveBar(context));
 
@@ -468,7 +471,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
     @NonNull
     private View buildXmlField(@NonNull Context context) {
         mXmlLayout = new TextInputLayout(context);
-        mXmlLayout.setHint(getString(R.string.settings_keyboard_layout_editor_xml));
+        mXmlLayout.setHintEnabled(false);
         mXmlInput = new TextInputEditText(context);
         mXmlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
             | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -479,6 +482,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
         mXmlInput.setTypeface(Typeface.MONOSPACE);
         mXmlInput.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE));
+        mXmlInput.setHint(R.string.settings_keyboard_layout_editor_xml);
         mXmlInput.setGravity(Gravity.TOP | Gravity.START);
         mXmlInput.setHorizontallyScrolling(true);
         mXmlInput.setVerticalScrollBarEnabled(true);
@@ -497,6 +501,27 @@ public class KeyboardLayoutEditorFragment extends Fragment
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
         return mXmlLayout;
+    }
+
+    /**
+     * The XML field's label, dressed as Name's floating one. Its own view: the field is never empty,
+     * and the floating label loses its room and its edge in a field that fills the screen.
+     */
+    @NonNull
+    private View buildXmlLabel(@NonNull Context context) {
+        TextView label = new TextView(context);
+        label.setText(R.string.settings_keyboard_layout_editor_xml);
+        label.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        label.setPaddingRelative(mXmlInput.getPaddingStart(), 0, mXmlInput.getPaddingEnd(), 0);
+        int resting = MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY);
+        int focused = MaterialColors.getColor(context,
+            androidx.appcompat.R.attr.colorPrimary, Color.WHITE);
+        label.setTextColor(resting);
+        // The field says it itself, as its hint.
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mXmlInput.setOnFocusChangeListener((field, has) -> label.setTextColor(has ? focused : resting));
+        return label;
     }
 
     /** Discard and Save, the way the extra-keys editor lays them out. */
