@@ -98,9 +98,10 @@ public interface DockEditorStage {
         return null;
     }
 
-    /** Whether {@link #picture} of {@code block} holds a plate of its own now: a deck of apps, while it has any. */
-    default boolean picturePlated(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        return false;
+    /** {@link #picture} {@code widthPx} px wide, or as near as {@code block}'s least and the whole line allow. */
+    @Nullable
+    default android.graphics.Picture pictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+        return null;
     }
 
     /**

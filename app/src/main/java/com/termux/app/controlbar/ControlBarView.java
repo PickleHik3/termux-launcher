@@ -1786,11 +1786,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mMainHandler.postDelayed(mTellPictures, PICTURES_SETTLE_MS);
     }
 
-    /** Whether {@code block} draws a plate of its own now: a deck of apps does while it holds any. */
-    boolean platesItself(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        if (block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) return !mPinned.isEmpty();
-        return block == com.termux.app.controlbar.dock.DockBlock.FREQUENT_APPS && !mFrequent.empty();
-    }
+    /** While {@link #blockPicture} records: the apps' own plate is left out, as the list's tile is the ground. */
+    private boolean mPicturing;
 
     /**
      * {@code block} drawn by this Dock as it would stand {@code width} units wide in a row of its own:
@@ -1819,6 +1816,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A deck that stands keeps its icons at the size it stands at; DeckDrawer scales them for the picture.
         mArtFeed.holdDensity(mDeckShown);
         mFrequent.holdArt(mFrequent.onDeck());
+        mPicturing = true;
+        if (block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
+            // With nothing playing the list still shows what the widget looks like.
+            mReadingDrawer.setSampleMedia(new com.termux.app.statusbar.TopPaneMediaState("",
+                getContext().getString(R.string.dock_sample_song), getContext().getString(R.string.dock_sample_artist),
+                null, null, 80_000L, 200_000L, true, 0L, 0, null, false, 0f, true));
+        }
         try {
             mButtonRows = DockButtonRows.staged(com.termux.app.controlbar.dock.DockLayout.of(
                 Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
@@ -1841,8 +1845,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mPlacedListener = placed;
             mArtFeed.holdDensity(false);
             mFrequent.holdArt(false);
+            mPicturing = false;
+            mReadingDrawer.setSampleMedia(null);
             placeCells();
         }
+    }
+
+    /** {@link #blockPicture} {@code widthPx} px wide, or as near as the block's least and the line allow. */
+    @Nullable
+    android.graphics.Picture blockPictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+        if (mStageRowRects.isEmpty()) return null;
+        // An item's drawn width is its units of the line, less the air to the next one.
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        float line = mStageRowRects.get(0).width() + gap;
+        return line <= gap ? null : blockPicture(block,
+            Math.round((widthPx + gap) * com.termux.app.controlbar.dock.DockLayout.UNITS / line));
     }
 
     private void carryItem(@NonNull MotionEvent event) {
@@ -5890,7 +5907,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
         if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
         if (mDeckShown && !deckEmpty) {
-            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline());
+            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline() && !mPicturing);
             int armed = mDrop.armed();
             if (armed >= 0) {
                 // A pin armed to take the carried app as a folder grows, as Home's icon does.
@@ -5903,7 +5920,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mFrequent.onDeck()) {
             // With nothing opened yet the item draws nothing, as the apps do with nothing pinned.
             if (mFrequent.empty() && mStaged) drawEmptyFrequentNote(canvas);
-            mFrequent.draw(canvas, mPinnedLook.outline(), mPressFrequent ? mPressIndex : -1, mPressScale);
+            mFrequent.draw(canvas, mPinnedLook.outline() && !mPicturing, mPressFrequent ? mPressIndex : -1, mPressScale);
         }
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);

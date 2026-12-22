@@ -167,6 +167,7 @@ public class DockEditorGesturesTest {
 
     /** How far from its place an edge may be moved by a click to its neighbour. */
     private static final int SNAP = DockEditorGestures.SNAP_UNITS;
+    private static final int CELL = DockEditorGestures.CELL_UNITS;
 
     @Test
     public void anEdgeWithinTheSnapDistanceOfANeighbourLandsFlushAndOneBeyondItDoesNot() {
@@ -179,8 +180,8 @@ public class DockEditorGesturesTest {
         assertEquals(wideEnd, DockEditorGestures.settle(g, row, 0, 1, wideEnd + SNAP - 1, width, null));
         // The right edge a little short of the neighbour's start clicks to it.
         assertEquals(wideStart - width, DockEditorGestures.settle(g, row, 0, 1, wideStart - width - SNAP + 1, width, null));
-        // One unit further it stays where it is put.
-        assertEquals(wideEnd + SNAP + 1, DockEditorGestures.settle(g, row, 0, 1, wideEnd + SNAP + 1, width, null));
+        // Further off it takes the nearest of the cells shown: the sixth starts at 1260.
+        assertEquals(6 * CELL, DockEditorGestures.settle(g, row, 0, 1, wideEnd + SNAP + 1, width, null));
         // The line's ends and the edges of items in other rows click too.
         int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
         assertEquals(units - width, DockEditorGestures.settle(g, row, 0, 1, units - width - SNAP + 1, width, null));
@@ -192,20 +193,30 @@ public class DockEditorGesturesTest {
     }
 
     @Test
-    public void overAnotherItemItStaysUnderTheFinger() {
+    public void overAnotherItemItTakesTheNearestCell() {
         Geometry g = geometry();
         // Well off the snap distance of any edge: the model parts the others for it there.
-        assertEquals(3 * C + C / 2, DockEditorGestures.settle(g, g.row(0), 0, 1, 3 * C + C / 2, 2 * C, null));
+        assertEquals(4 * CELL, DockEditorGestures.settle(g, g.row(0), 0, 1, 3 * C + C / 2, 2 * C, null));
+    }
+
+    /** An item off the cells, let go about where it was picked up, goes back to its very place. */
+    @Test
+    public void anItemLetGoWhereItWasStaysThere() {
+        Item off = new Item(DockEdit.Spot.of(0, 0, 3 * C + 20), new DockEditorStage.Box(0, 0, 10, 10), C);
+        Row row = new Row(0, new DockEditorStage.Box(0, 0, 400, 50), 0, 1, java.util.Collections.singletonList(off));
+        Geometry g = new Geometry(new DockEditorStage.Box(0, 0, 400, 50), java.util.Collections.singletonList(row));
+        assertEquals(3 * C + 20, DockEditorGestures.settle(g, row, 0, 1, 3 * C + 45, C, off));
+        assertEquals("a cell away it moves", 5 * CELL, DockEditorGestures.settle(g, row, 0, 1, 5 * CELL - 30, C, off));
     }
 
     @Test
     public void aHeldButtonLandsCentredUnderTheFingerAndSettled() {
         Geometry g = geometry();
         int width = C;
-        // Over free room of row 2 (x of unit 7.5 cells): centred on the finger.
+        // Over free room of row 2 (x of unit 7.5 cells): centred on the finger, on the nearest cell.
         DockEditorGestures.Drop drop = DockEditorGestures.place(g, width, px(7 * C + C / 2), 190);
         assertEquals(2, drop.row);
-        assertEquals(7 * C + C / 2 - width / 2, drop.first, 3);
+        assertEquals(8 * CELL, drop.first);
         // Between the rows' bounds but inside the card: the nearest row.
         assertEquals(0, DockEditorGestures.place(g, width, 100, 105).row);
     }

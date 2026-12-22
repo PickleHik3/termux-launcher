@@ -438,6 +438,19 @@ public final class EditSurfaceLook {
         return Math.max(1f, PhysicalSurface.RIM_DP * context.getResources().getDisplayMetrics().density);
     }
 
+    /**
+     * The strip that takes away what is let go on it: solid, a wash of {@code error} over the raised step,
+     * and {@code error} itself while something is {@code over} it.
+     */
+    @NonNull
+    public static Drawable removeStrip(@NonNull Context context, @ColorInt int error, boolean over, float radiusPx) {
+        GradientDrawable strip = new GradientDrawable();
+        strip.setCornerRadius(radiusPx);
+        strip.setColor(over ? error : androidx.core.graphics.ColorUtils.compositeColors(
+            (error & 0x00FFFFFF) | 0x29000000, raisedFill(context) | 0xFF000000));
+        return strip;
+    }
+
     /** A raised pill at {@code radiusPx}: the accent while {@code lit}, else the Physical surface. */
     @NonNull
     public static Drawable raisedPill(@NonNull Context context, boolean lit, float radiusPx) {

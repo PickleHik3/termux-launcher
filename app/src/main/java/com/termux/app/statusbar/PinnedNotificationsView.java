@@ -250,7 +250,7 @@ public final class PinnedNotificationsView extends View {
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setScreenReaderFocusable(true);
-        mIcons = new PinnedNotificationIconCache(context);
+        mIcons = new PinnedNotificationIconCache(context, this::onIconsChanged);
         mAvatars = new PinnedAvatarCache(context);
         ViewConfiguration configuration = ViewConfiguration.get(context);
         mTouchSlop = configuration.getScaledTouchSlop();
@@ -287,6 +287,13 @@ public final class PinnedNotificationsView extends View {
         mBandSurface = bandSurface;
         resolveColors();
         mInks.clear();
+        invalidate();
+    }
+
+    /** An icon may be another one now, and a card's tint is taken from its icon. */
+    private void onIconsChanged() {
+        mTints.clear();
+        mWashShaders.clear();
         invalidate();
     }
 
