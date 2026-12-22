@@ -87,8 +87,11 @@ earlier picks still count.
    wallpaper's palette) or **Start fresh** (Bash, as in Termux). Fish installs after the guide;
    terminals already open stay as they are, and new ones open in Fish once it is ready. Your own
    `config.fish` is kept.
-4. **First time setup**: pick what to download and install: GUI apps, Android integration, Voice
-   Dictate, Read aloud, Coding agents, the Assistant and fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
+4. **First time setup**: pick what to download and install: Linux apps, Android integration, Voice
+   Dictate, Read aloud, Coding agents, the Assistant and fastfetch. Nothing is picked for you. A row
+   the phone cannot run says why. **Linux apps** lists the starter apps and about how much they
+   download; **More choices** opens the full guide, with desktops, a full Linux and the display. The
+   downloads start after the guide ends.
 5. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
    is allowed.
 6. **Appearance**: pick a Look (**Minimal**, **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
@@ -100,7 +103,7 @@ earlier picks still count.
    to watch first, and where the everyday things are. You can open it again, with short demos, from
    **Settings → System → About & help → Getting around**.
 8. **Review**: what you can use now, what still needs you (such as a key), what installs when
-   you finish, and your choices. Tap one to change it. **Finish** goes to your launcher; **Finish and
+   you finish and about how much it downloads, and your choices. Tap one to change it. **Finish** goes to your launcher; **Finish and
    show progress** opens the installs. The terminal already open stays in Bash; open a new one once
    Fish is installed.
 

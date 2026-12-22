@@ -3,6 +3,7 @@ package com.termux.app.setup;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.View;
@@ -14,9 +15,19 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.checkbox.MaterialCheckBox;
 
 import com.termux.R;
 import com.termux.ai.FreeAssistantProviders;
+import com.termux.app.fragments.settings.termux.GuiAppsSetupGuideFragment;
+import com.termux.app.fragments.settings.termux.InstallRunFragment;
+import com.termux.app.install.PackageEstimate;
+import com.termux.app.install.PackageEstimates;
+import com.termux.app.wayland.LinuxDisplayBackend;
+import com.termux.app.x11.GuiAppsSetup;
+import com.termux.app.x11.GuiAppsSetupGuide;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,10 +60,19 @@ final class FirstTimeSetupSection implements SetupSection {
         return true;
     }
 
+    @Nullable private SetupState mState;
+    /** The Linux apps row's size line, while the card is up. */
+    @Nullable private TextView mSize;
+    @Nullable private FlowRows.Row mLinux;
+    private final Runnable mSized = this::showSize;
+    private boolean mLeftForGuide;
+    private boolean mOpenLinux;
+
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
         mDemos.clear();
+        mState = state;
         FlowPicks picks = state.picks();
         // The card is up again: what it shows is what the flow's end starts, however it is left
         // (Continue, Back or a step dot). Only a Skip from here drops it.
@@ -89,6 +109,9 @@ final class FirstTimeSetupSection implements SetupSection {
 
     @Override
     public void onHidden() {
+        PackageEstimates.get().unwatch(mSized);
+        mSize = null;
+        mLinux = null;
         stopDemos();
         if (mGroup != null) mGroup.closeAll();
     }
@@ -105,37 +128,103 @@ final class FirstTimeSetupSection implements SetupSection {
             picks.guiApps = false;
             return;
         }
-        DemoClipView[] clips = new DemoClipView[2];
-        Runnable showPicked = () -> {
-            boolean wayland = picks.wayland && facts.waylandBuilt;
-            for (int i = 0; i < clips.length; i++) {
-                if (clips[i] == null) continue;
-                boolean mine = (i == 0) == wayland;
-                clips[i].setVisibility(mine ? View.VISIBLE : View.GONE);
-                if (!mine) clips[i].stop();
-                else if (row.isOpen()) clips[i].start();
-            }
-        };
-        if (facts.waylandBuilt) {
-            View pills = FlowRows.pills(context, new CharSequence[] {
-                context.getString(R.string.first_setup_display_wayland),
-                context.getString(R.string.first_setup_display_x11)},
-                picks.wayland ? 0 : 1, index -> {
-                    picks.wayland = index == 0;
-                    showPicked.run();
-                });
-            row.inside.addView(pills, SetupUi.matchWrap(0));
+        // The picks are the Linux guide's own, so its page and this row always agree.
+        SharedPreferences guide = GuiAppsSetupGuide.preferences(context);
+        if (facts.linuxOnTheWay) {
+            row.setLine(context.getString(R.string.first_setup_linux_on_the_way));
+            row.onTap(() -> {
+                mLeftForGuide = true;
+                InstallRunFragment.open(context);
+            });
+            return;
         }
-        clips[0] = demo(row, "gui-wayland");
-        clips[1] = demo(row, "gui-x11");
-        showPicked.run();
-        row.expandable(group, () -> {
-            for (DemoClipView clip : clips)
-                if (clip != null && clip.getVisibility() == View.VISIBLE) clip.start();
-        }, () -> {
-            for (DemoClipView clip : clips) if (clip != null) clip.stop();
+        if (facts.linuxNeedsAccount) {
+            FlowRows.body(row.inside, context.getString(R.string.first_setup_linux_account,
+                GuiAppsSetupGuide.systemName(context, GuiAppsSetupGuide.read(guide, facts.edition))), 0);
+        } else {
+            GuiAppsSetupGuide.Choices choices = GuiAppsSetupGuide.read(guide, facts.edition);
+            for (GuiAppsSetup.StarterApp app : GuiAppsSetupGuide.startersOffered(facts.edition, choices.route)) {
+                MaterialCheckBox box = new MaterialCheckBox(context);
+                box.setText(context.getString(R.string.first_setup_linux_app,
+                    context.getString(GuiAppsSetupGuideFragment.starterTitle(app)),
+                    GuiAppsSetup.starterAppName(choices.route, choices.distro, app)));
+                box.setTextColor(SetupUi.onSurface(row.root));
+                box.setMinHeight(SetupUi.dp(context, 48));
+                box.setChecked(choices.starters.contains(app));
+                box.setOnCheckedChangeListener((button, on) -> {
+                    guide.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on).apply();
+                    // Ticking an app is asking for it.
+                    if (on && row.toggle != null) row.toggle.setChecked(true);
+                    showSize();
+                });
+                row.inside.addView(box, SetupUi.matchWrap(0));
+            }
+            if (choices.desktop != null)
+                FlowRows.body(row.inside, context.getString(R.string.first_setup_linux_app,
+                    context.getString(R.string.settings_gui_apps_starter_desktop), choices.desktop.name), 6);
+            mSize = FlowRows.body(row.inside, "", 6);
+            ViewCompat.setAccessibilityLiveRegion(mSize, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+            boolean wayland = GuiAppsSetupGuide.chosenDisplay(context) == LinuxDisplayBackend.WAYLAND;
+            FlowRows.body(row.inside, context.getString(wayland
+                ? R.string.settings_gui_apps_display_wayland_summary
+                : R.string.settings_gui_apps_display_x11_summary), 6);
+        }
+        TextView more = SetupUi.text(context, 14f, false, SetupUi.accent(row.root));
+        more.setText(R.string.first_setup_linux_more);
+        more.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        more.setMinHeight(SetupUi.dp(context, 48));
+        more.setClickable(true);
+        more.setFocusable(true);
+        more.setOnClickListener(view -> {
+            mLeftForGuide = true;
+            context.startActivity(GuiAppsSetupGuideFragment.intent(context));
         });
-        row.withSwitch(picks.guiApps, (button, on) -> picks.guiApps = on);
+        row.inside.addView(more, SetupUi.matchWrap(0));
+        DemoClipView clip = demo(row, "gui-wayland");
+        mLinux = row;
+        row.expandable(group, () -> {
+            start(clip);
+            showSize();
+        }, () -> stop(clip));
+        row.withSwitch(picks.guiApps, (button, on) -> {
+            picks.guiApps = on;
+            // What it would install shows as soon as it is asked for.
+            if (on && !row.isOpen()) group.toggle(row);
+        });
+        // Back from the guide, or from another step: the choices are what the person was at.
+        if (mOpenLinux) group.openFirst(row);
+        mOpenLinux = false;
+    }
+
+    /** What the Linux apps picked would download. Asked only while the row is open: working it out fetches lists. */
+    private void showSize() {
+        TextView view = mSize;
+        if (view == null || mLinux == null || !mLinux.isOpen()) return;
+        Context context = view.getContext();
+        List<String> packages = GuiAppsSetupGuide.packages(context);
+        view.setText(packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
+            : PackageEstimate.text(context, PackageEstimates.get().of(context, packages)));
+    }
+
+    @Override
+    public void onShown() {
+        PackageEstimates.get().watch(mSized);
+        showSize();
+    }
+
+    /** Back from the guide, whose picks may have changed, or whose install may be running. */
+    @Override
+    public void onResumed() {
+        SetupState.Actions actions = mState == null ? null : mState.actions();
+        if (!mLeftForGuide || actions == null) {
+            // The network may have come back.
+            showSize();
+            return;
+        }
+        mLeftForGuide = false;
+        mOpenLinux = true;
+        PackageEstimates.get().forget();
+        actions.refresh();
     }
 
     private void itemRow(@NonNull LinearLayout container, @NonNull FirstTimeSetupPlan.RowId id,

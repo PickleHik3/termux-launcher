@@ -1,12 +1,14 @@
 package com.termux.app.install;
 
 import android.content.Context;
+import android.text.format.Formatter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
+import com.termux.R;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.shell.command.environment.UnixShellEnvironment;
 import com.termux.shared.termux.TermuxConstants;
@@ -63,10 +65,25 @@ public final class PackageEstimate {
     /** Added to the phone, never less than 0. */
     public final long diskBytes;
 
-    private PackageEstimate(@NonNull State state, long downloadBytes, long diskBytes) {
+    @VisibleForTesting
+    public PackageEstimate(@NonNull State state, long downloadBytes, long diskBytes) {
         this.state = state;
         this.downloadBytes = downloadBytes;
         this.diskBytes = diskBytes;
+    }
+
+    /** {@code estimate} in words; null reads as still being worked out. */
+    @NonNull
+    public static String text(@NonNull Context context, @Nullable PackageEstimate estimate) {
+        if (estimate == null) return context.getString(R.string.settings_gui_apps_size_working);
+        switch (estimate.state) {
+            case SIZED: return context.getString(R.string.settings_gui_apps_size,
+                Formatter.formatShortFileSize(context, estimate.downloadBytes),
+                Formatter.formatShortFileSize(context, estimate.diskBytes));
+            case INSTALLED: return context.getString(R.string.settings_gui_apps_size_installed);
+            case OFFLINE: return context.getString(R.string.settings_gui_apps_size_offline);
+            default: return context.getString(R.string.settings_gui_apps_size_unknown);
+        }
     }
 
     /**

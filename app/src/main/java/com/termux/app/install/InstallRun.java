@@ -93,10 +93,13 @@ public final class InstallRun {
     public static final class Unfinished {
         @NonNull public final InstallJob job;
         public final long startedAtMs;
+        /** How it stands: it failed, or the launcher closed before it was through. */
+        @NonNull final State state;
 
-        Unfinished(@NonNull InstallJob job, long startedAtMs) {
+        Unfinished(@NonNull InstallJob job, long startedAtMs, @NonNull State state) {
             this.job = job;
             this.startedAtMs = startedAtMs;
+            this.state = state;
         }
     }
 
@@ -166,6 +169,8 @@ public final class InstallRun {
     static final String KEY_RUNNING_KEY = "launcher_install_running_key";
     static final String KEY_RUNNING_LIMIT = "launcher_install_running_limit";
     static final String KEY_RUNNING_INTERRUPTS = "launcher_install_running_interrupts";
+    /** The jobs in line, stored while they wait: found on a start, they never ran and are said to be unfinished. */
+    static final String KEY_WAITING = "launcher_install_waiting";
 
     @SuppressLint("StaticFieldLeak") // the application context only
     @Nullable private static InstallRun instance;
@@ -203,6 +208,14 @@ public final class InstallRun {
         listeners.add(new InstallNotice(app, this));
         SharedPreferences store = store(app);
         InstallJob.Kind cut = store == null ? null : InstallJob.Kind.of(store.getString(KEY_RUNNING_KIND, null));
+        if (store != null && store.contains(KEY_WAITING)) {
+            // Each its own moment: Home tells one from another by it.
+            long now = System.currentTimeMillis();
+            for (InstallJob never : waitingFrom(store.getString(KEY_WAITING, null))) {
+                unfinished.add(new Unfinished(never, now++, State.INTERRUPTED));
+            }
+            store.edit().remove(KEY_WAITING).apply();
+        }
         if (cut != null) {
             String label = store.getString(KEY_RUNNING_LABEL, "");
             String command = store.getString(KEY_RUNNING_COMMAND, "");
@@ -230,6 +243,46 @@ public final class InstallRun {
                 });
             });
         }
+    }
+
+    /** Stores the line as it stands; a job with a password keeps its name but not its command. */
+    private void keepWaiting() {
+        SharedPreferences store = store(app);
+        if (store == null) return;
+        if (queue.isEmpty()) {
+            store.edit().remove(KEY_WAITING).apply();
+            return;
+        }
+        org.json.JSONArray jobs = new org.json.JSONArray();
+        try {
+            for (InstallJob waiting : queue) {
+                jobs.put(new org.json.JSONObject().put("kind", waiting.kind.name()).put("label", waiting.label)
+                    .put("key", waiting.key).put("command", waiting.secret == null ? waiting.command : "")
+                    .put("limit", waiting.limitMs).put("interrupts", waiting.interrupts));
+            }
+        } catch (org.json.JSONException e) {
+            return;
+        }
+        store.edit().putString(KEY_WAITING, jobs.toString()).apply();
+    }
+
+    @NonNull
+    private static List<InstallJob> waitingFrom(@Nullable String stored) {
+        List<InstallJob> jobs = new ArrayList<>();
+        try {
+            org.json.JSONArray read = new org.json.JSONArray(stored == null ? "[]" : stored);
+            for (int i = 0; i < read.length(); i++) {
+                org.json.JSONObject one = read.getJSONObject(i);
+                InstallJob.Kind kind = InstallJob.Kind.of(one.optString("kind"));
+                if (kind == null) continue;
+                InstallJob job = InstallJob.of(kind, one.optString("command"))
+                    .named(one.optString("label"), one.optString("key")).limit(one.optLong("limit"));
+                jobs.add(one.optBoolean("interrupts") ? job.interruptedToStop() : job);
+            }
+        } catch (org.json.JSONException e) {
+            Logger.logWarn(LOG_TAG, "Could not read the waiting installs");
+        }
+        return jobs;
     }
 
     private static void forgetRunning(@NonNull SharedPreferences store) {
@@ -312,6 +365,7 @@ public final class InstallRun {
         if (holds(next)) return true;
         if (state == State.RUNNING) {
             queue.add(next);
+            keepWaiting();
             changed();
             return true;
         }
@@ -324,6 +378,7 @@ public final class InstallRun {
     public void stop() {
         if (state != State.RUNNING || stopRequested) return;
         queue.clear();
+        keepWaiting();
         stopRequested = true;
         signalStop();
         changed();
@@ -385,7 +440,7 @@ public final class InstallRun {
     /** Puts the last job in {@link #unfinished} if it needs the user and another is taking its place. */
     private void keepUnfinished() {
         if (job != null && (state == State.FAILED || state == State.INTERRUPTED)) {
-            unfinished.add(new Unfinished(job, startedAtMs));
+            unfinished.add(new Unfinished(job, startedAtMs, state));
         }
     }
 
@@ -396,7 +451,7 @@ public final class InstallRun {
         keepUnfinished();
         job = kept.job;
         startedAtMs = kept.startedAtMs;
-        state = State.FAILED;
+        state = kept.state;
         summary = null;
         synchronized (lock) {
             // What it wrote went with the next job's log.
@@ -521,6 +576,7 @@ public final class InstallRun {
             else edit.remove(KEY_RUNNING_COMMAND);
             edit.apply();
         }
+        keepWaiting();
         Logger.logInfo(LOG_TAG, "Starting " + next);
         changed();
         worker.execute(() -> run(next));

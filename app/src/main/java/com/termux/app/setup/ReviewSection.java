@@ -8,10 +8,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.AppEdition;
 import com.termux.app.fonts.FontCatalog;
+import com.termux.app.install.PackageEstimate;
+import com.termux.app.install.PackageEstimates;
 import com.termux.app.setup.progress.SetupProgress;
 import com.termux.app.setup.progress.SetupStatus;
 import com.termux.app.wall.UseAs;
+import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -40,6 +44,9 @@ final class ReviewSection implements SetupSection {
         });
     };
 
+    /** A size came in: the page is made again with it. */
+    private final Runnable mSized = this::onResumed;
+
     @Override
     public int nameRes() {
         return R.string.first_launch_review_name;
@@ -53,11 +60,13 @@ final class ReviewSection implements SetupSection {
     @Override
     public void onShown() {
         if (mPage != null) SetupProgress.get(mPage.getContext()).watch(mWatcher);
+        PackageEstimates.get().watch(mSized);
     }
 
     @Override
     public void onHidden() {
         if (mPage != null) SetupProgress.get(mPage.getContext()).unwatch(mWatcher);
+        PackageEstimates.get().unwatch(mSized);
         mPage = null;
     }
 
@@ -87,7 +96,7 @@ final class ReviewSection implements SetupSection {
         mPage = page;
         FlowRows.heading(page, R.string.first_launch_review_title, R.string.first_launch_review_line);
         addReady(context, page, state, outstanding);
-        addAttention(context, page, state, outstanding);
+        addAttention(context, page, state, facts, outstanding);
         addUnderWay(context, page, outstanding);
         addInstalls(context, page, state, jobs);
         addChoices(context, page, state, facts, jobs);
@@ -112,19 +121,24 @@ final class ReviewSection implements SetupSection {
     }
 
     private static void addAttention(@NonNull Context context, @NonNull LinearLayout page,
-                                     @NonNull SetupState state, @NonNull List<SetupStatus> outstanding) {
+                                     @NonNull SetupState state, @NonNull FirstTimeSetupPlan.Facts facts,
+                                     @NonNull List<SetupStatus> outstanding) {
         List<SetupStatus> failed = new ArrayList<>();
         for (SetupStatus status : outstanding)
             if (status.kind == SetupStatus.Kind.ATTENTION) failed.add(status);
         boolean key = FirstTimeSetupPlan.assistantLacksKey(state.picks());
         boolean voice = !state.picks().skipped && state.picks().voiceDictate
             && !PermissionsSection.granted(context, PermissionRows.Id.MICROPHONE);
-        if (failed.isEmpty() && !key && !voice) return;
+        boolean linux = FirstTimeSetupPlan.linuxLacksAccount(state.picks(), facts);
+        if (failed.isEmpty() && !key && !voice && !linux) return;
         LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_attention);
         for (SetupStatus status : failed) addStatus(context, rows, status);
         if (key)
             change(state, FlowRows.row(rows, R.string.first_setup_assistant_title,
                 R.string.first_launch_review_key), FirstTimeSetupSection.class);
+        if (linux)
+            change(state, FlowRows.row(rows, R.string.first_setup_gui_title,
+                R.string.first_launch_review_linux_account), FirstTimeSetupSection.class);
         if (voice)
             change(state, FlowRows.row(rows, R.string.first_setup_voice_title,
                 R.string.first_launch_review_microphone), PermissionsSection.class);
@@ -165,20 +179,47 @@ final class ReviewSection implements SetupSection {
             change(state, FlowRows.row(rows, itemTitle(item), 0),
                 FirstTimeSetupPlan.ITEM_FISH.equals(item) ? TerminalSection.class
                     : FirstTimeSetupSection.class);
-        if (jobs.graphics)
-            change(state, FlowRows.row(rows, R.string.first_setup_gui_title, 0),
-                FirstTimeSetupSection.class);
-        for (String model : jobs.models)
+        boolean unsized = !jobs.storeItems.isEmpty();
+        int sized = 0;
+        long bytes = 0;
+        if (jobs.linuxApps) {
+            List<String> packages = GuiAppsSetupGuide.packages(context);
+            PackageEstimate size = packages == null ? null : PackageEstimates.get().of(context, packages);
+            String names = String.join(", ", GuiAppsSetupGuide.names(GuiAppsSetupGuide.read(
+                GuiAppsSetupGuide.preferences(context), AppEdition.of(context.getPackageName()))));
+            String cost = packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
+                : PackageEstimate.text(context, size);
+            change(state, FlowRows.row(rows, context.getString(R.string.first_setup_gui_title),
+                names.isEmpty() ? cost : names + "\n" + cost), FirstTimeSetupSection.class);
+            if (size != null && size.state == PackageEstimate.State.SIZED) {
+                sized++;
+                bytes += size.downloadBytes;
+            } else if (size == null || size.state != PackageEstimate.State.INSTALLED) {
+                unsized = true;
+            }
+        }
+        for (String model : jobs.models) {
+            sized++;
+            bytes += AiModelDownloads.catalogSizes().bytesOf(model);
             change(state, FlowRows.row(rows, modelTitle(model), 0).withNote(AiModelRows.formatSize(
                 AiModelDownloads.catalogSizes().bytesOf(model))), FirstTimeSetupSection.class);
+        }
         FontCatalog.Family font = LookSection.picked(context, state.picks());
-        if (font != null && !FirstFont.isInstalled(font))
+        if (font != null && !FirstFont.isInstalled(font)) {
+            sized++;
+            bytes += font.downloadBytes;
             change(state, FlowRows.row(rows, font.displayName, null)
                 .withNote(AiModelRows.formatSize(font.downloadBytes)), LookSection.class);
+        }
         if (rows.getChildCount() == 0) {
             FlowRows.row(rows, R.string.first_launch_review_installs_none, 0);
             return;
         }
+        // One size alone is on its own row already.
+        if (sized > 1 || sized == 1 && unsized)
+            FlowRows.row(rows, context.getString(unsized ? R.string.first_launch_review_total_at_least
+                : R.string.first_launch_review_total,
+                android.text.format.Formatter.formatShortFileSize(context, bytes)), null);
         SetupState.Actions actions = state.actions();
         if (actions != null)
             FlowRows.row(rows, R.string.first_launch_review_follow,

@@ -83,26 +83,6 @@ public final class MesaSetupRun {
         });
     }
 
-    /**
-     * Asks for the graphics packages: the First time setup card's GUI apps row, once the flow has
-     * finished. Arms a step never armed (or given up) and checks; a step already pending or done
-     * is left as it is. Cheap and silent off the Termux edition. Main thread.
-     */
-    public static void arm(@NonNull Context context) {
-        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        if (AppEdition.of(app.getPackageName()) != AppEdition.TERMUX) return;
-        InstallRun runner = InstallRun.get(app);
-        EXECUTOR.execute(() -> {
-            SharedPreferences store = store(app);
-            if (store == null) return;
-            MesaFirstSetup.Phase stored = MesaFirstSetup.phaseOf(store.getString(KEY_PHASE, null));
-            if (stored == MesaFirstSetup.Phase.NOT_ARMED || stored == MesaFirstSetup.Phase.GAVE_UP)
-                store.edit().putString(KEY_PHASE, MesaFirstSetup.Phase.PENDING.name())
-                    .remove(KEY_FAILED_AT).putInt(KEY_TRIES, 0).commit();
-            checkAndTell(app, runner);
-        });
-    }
-
     /** What the Setup card says now, from what is stored; cheap enough for the main thread. */
     @NonNull
     public static MesaFirstSetup.CardState cardState(@NonNull Context context) {

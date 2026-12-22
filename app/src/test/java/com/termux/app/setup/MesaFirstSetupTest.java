@@ -175,18 +175,15 @@ public class MesaFirstSetupTest {
     }
 
     /**
-     * The launcher only finishes a pending step from the bootstrap's callback; the First time setup
-     * card's GUI apps pick is what arms it, so a fresh install fetches no graphics unasked.
+     * The launcher only finishes a step an earlier version left pending, so a fresh install fetches
+     * no graphics unasked: they come with Linux apps.
      */
-    @Test public void theLauncherNeverArmsItFromTheBootstrapAndGuiAppsDoes() throws Exception {
+    @Test public void theLauncherNeverArmsItFromTheBootstrap() throws Exception {
         String activity = source("com/termux/app/TermuxActivity.java");
         int first = activity.indexOf("MesaSetupRun.");
         assertTrue(first >= 0);
         assertEquals("one call", first, activity.lastIndexOf("MesaSetupRun."));
         assertTrue(activity.startsWith("MesaSetupRun.start(this, false);", first));
-        String jobs = source("com/termux/app/setup/FirstLaunchJobs.java");
-        assertTrue(jobs.contains("if (jobs.graphics)"));
-        assertTrue(jobs.contains("MesaSetupRun.arm(app)"));
         // The run waits behind any other install and goes through the one runner, with a time limit.
         String run = source("com/termux/app/setup/MesaSetupRun.java");
         assertTrue(run.contains("runner.busy()"));

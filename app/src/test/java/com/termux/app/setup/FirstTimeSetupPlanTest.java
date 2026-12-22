@@ -26,16 +26,18 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
-    public void freshInstallStartsRecommendedOnAndEngineOnLibghostty() {
+    public void noExtraIsPickedUntilThePersonPicksIt() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
         assertTrue(picks.fastEngine);
-        assertTrue(picks.guiApps);
-        assertTrue(picks.wayland);
-        assertTrue(picks.androidIntegration);
-        assertFalse(picks.voiceDictate || picks.readAloud || picks.codingAgents || picks.assistant
-            || picks.fastfetch);
+        assertFalse(picks.guiApps || picks.androidIntegration || picks.voiceDictate || picks.readAloud
+            || picks.codingAgents || picks.assistant || picks.fastfetch);
         assertEquals("groq", picks.assistantProvider);
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertEquals("ghostty", jobs.engine);
+        assertFalse(jobs.linuxApps);
+        assertTrue(jobs.storeItems.isEmpty() && jobs.models.isEmpty());
+        assertNull(jobs.provider);
     }
 
     @Test
@@ -52,36 +54,33 @@ public class FirstTimeSetupPlanTest {
     }
 
     @Test
-    public void freshDefaultsStartGraphicsDisplayAndTools() {
-        FirstTimeSetupPlan.Facts facts = fresh();
-        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(seeded(facts), facts);
-        assertEquals("ghostty", jobs.engine);
-        assertEquals("wayland", jobs.display);
-        assertTrue(jobs.graphics);
-        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_ANDROID), jobs.storeItems);
-        assertTrue(jobs.models.isEmpty());
-        assertNull(jobs.provider);
-    }
-
-    @Test
-    public void graphicsOnlyWhenGuiAppsIsPicked() {
+    public void linuxAppsInstallOnceAndOnlyWhenPicked() {
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
-        picks.guiApps = false;
-        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
-        assertFalse(jobs.graphics);
-        assertNull(jobs.display);
+        picks.guiApps = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        facts.linuxOnTheWay = true;
+        assertFalse("on its way", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        facts.linuxOnTheWay = false;
+        facts.linuxDone = true;
+        assertFalse("set up before", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        facts.linuxDone = false;
+        picks.skipped = true;
+        assertFalse("card skipped", FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
     }
 
+    /** Setup has no fields for a full Linux's account: Review says so rather than dropping the pick. */
     @Test
-    public void x11PickWritesX11AndABuildWithoutWaylandIsX11() {
+    public void aFullLinuxWaitsForItsAccountInTheGuide() {
         FirstTimeSetupPlan.Facts facts = fresh();
+        facts.linuxNeedsAccount = true;
         FlowPicks picks = seeded(facts);
-        picks.wayland = false;
-        assertEquals("x11", FirstTimeSetupPlan.jobs(picks, facts).display);
-        facts.waylandBuilt = false;
-        picks.wayland = true;
-        assertEquals("x11", FirstTimeSetupPlan.jobs(picks, facts).display);
+        assertFalse(FirstTimeSetupPlan.linuxLacksAccount(picks, facts));
+        picks.guiApps = true;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).linuxApps);
+        assertTrue(FirstTimeSetupPlan.linuxLacksAccount(picks, facts));
+        facts.linuxOnTheWay = true;
+        assertFalse("the guide started it", FirstTimeSetupPlan.linuxLacksAccount(picks, facts));
     }
 
     @Test
@@ -90,12 +89,10 @@ public class FirstTimeSetupPlanTest {
         facts.edition = AppEdition.NIX;
         assertEquals(FirstTimeSetupPlan.Unavailable.EDITION,
             FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.GUI_APPS, facts));
-        assertFalse(FirstTimeSetupPlan.startsOn(FirstTimeSetupPlan.RowId.GUI_APPS, facts));
         FlowPicks picks = seeded(facts);
         picks.guiApps = true;
         FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
-        assertFalse(jobs.graphics);
-        assertNull(jobs.display);
+        assertFalse(jobs.linuxApps);
     }
 
     @Test
@@ -236,6 +233,7 @@ public class FirstTimeSetupPlanTest {
         assertEquals(FirstTimeSetupPlan.Unavailable.SIXTY_FOUR_BIT,
             FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.AGENTS, facts));
         FlowPicks picks = seeded(facts);
+        picks.androidIntegration = true;
         FirstTimeSetupPlan.setAgentsOn(picks, true);
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.contains(FirstTimeSetupPlan.ITEM_ANDROID));
         assertFalse(FirstTimeSetupPlan.jobs(picks, facts).storeItems.contains(FirstTimeSetupPlan.ITEM_OPENCODE));
@@ -285,10 +283,11 @@ public class FirstTimeSetupPlanTest {
 
     @Test
     public void aSkippedCardStartsNothing() {
-        // The Recommended rows start switched on for a fresh install; Skip must not install them.
+        // Rows switched on before the Skip must not install.
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
         facts.storedFast = picks.fastEngine;
+        picks.androidIntegration = true;
         picks.skipped = true;
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
         picks.skipped = false;
@@ -322,7 +321,7 @@ public class FirstTimeSetupPlanTest {
         FirstTimeSetupPlan.Jobs first = FirstTimeSetupPlan.jobs(picks, facts);
         facts.onTheWay.addAll(FirstTimeSetupPlan.jobItems(FirstTimeSetupPlan.jobKey(first.storeItems)));
         facts.onTheWay.add(FirstTimeSetupPlan.READ_ALOUD_MODEL);
-        facts.graphicsOnTheWay = true;
+        facts.linuxOnTheWay = true;
         picks.fastfetch = true;
         facts.updater = true;
         facts.onTheWay.add(FirstTimeSetupPlan.ITEM_FISH);
@@ -331,7 +330,7 @@ public class FirstTimeSetupPlanTest {
         FirstTimeSetupPlan.Jobs second = FirstTimeSetupPlan.jobs(picks, facts);
         assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FASTFETCH), second.storeItems);
         assertEquals(Arrays.asList(FirstTimeSetupPlan.voiceModel(facts, true)), second.models);
-        assertFalse(second.graphics);
+        assertFalse(second.linuxApps);
         assertFalse("another set is another job", FirstTimeSetupPlan.jobKey(first.storeItems)
             .equals(FirstTimeSetupPlan.jobKey(second.storeItems)));
     }

@@ -47,7 +47,6 @@ final class FirstTimeSetupPlan {
         boolean ghosttyAvailable = true;
         /** The engine stored now: libghostty when true. */
         boolean storedFast;
-        boolean waylandBuilt = true;
         boolean is64Bit = true;
         boolean modelsSupported = true;
         /** Whether a phone this fast gets a local Assistant to start on. */
@@ -59,11 +58,14 @@ final class FirstTimeSetupPlan {
         /** The catalogue id of the local Assistant model, or null when the phone offers none. */
         @Nullable String assistantModel;
         @NonNull Set<String> installedModels = new HashSet<>();
-        boolean graphicsDone;
+        /** Set up Linux apps has finished here before. */
+        boolean linuxDone;
+        /** What it would install is a full Linux, which asks for an account only the guide can ask for. */
+        boolean linuxNeedsAccount;
         @NonNull Set<String> installedItems = new HashSet<>();
         /** Store items and models on their way already, from an earlier setup: never asked for twice. */
         @NonNull final Set<String> onTheWay = new HashSet<>();
-        boolean graphicsOnTheWay;
+        boolean linuxOnTheWay;
         /** The shell new terminals open in, by name. */
         @NonNull String loginShell = LoginShell.STOCK;
         /** That shell is Fish with the store's setup. */
@@ -110,7 +112,7 @@ final class FirstTimeSetupPlan {
     static boolean done(@NonNull RowId row, @NonNull Facts facts, @NonNull FlowPicks picks) {
         switch (row) {
             case GUI_APPS:
-                return facts.graphicsDone;
+                return facts.linuxDone;
             case ANDROID:
                 return facts.itemDone(ITEM_ANDROID);
             case VOICE:
@@ -131,13 +133,6 @@ final class FirstTimeSetupPlan {
             default:
                 return false;
         }
-    }
-
-    /** Whether the row begins switched on: the Recommended ones on a fresh install, none otherwise. */
-    static boolean startsOn(@NonNull RowId row, @NonNull Facts facts) {
-        if (facts.updater) return false;
-        return (row == RowId.GUI_APPS || row == RowId.ANDROID)
-            && unavailable(row, facts) == Unavailable.NONE;
     }
 
     /** What the terminal step offers beside the Trmx setup. */
@@ -163,17 +158,15 @@ final class FirstTimeSetupPlan {
             && otherShell(facts) == OtherShell.STOCK;
     }
 
-    /** Sets {@code picks} to what the card starts on. */
+    /** Sets {@code picks} to what the card starts on: no extra is installed that was not asked for. */
     static void seed(@NonNull FlowPicks picks, @NonNull Facts facts) {
         picks.fastEngine = facts.updater ? facts.storedFast
             : facts.ghosttyAvailable;
-        picks.wayland = facts.waylandBuilt;
         picks.voiceEnglishOnly = facts.english;
         picks.assistantLocal = facts.localAssistantFirst && facts.assistantModel != null;
         picks.assistantProvider = "groq";
-        picks.guiApps = startsOn(RowId.GUI_APPS, facts) && !done(RowId.GUI_APPS, facts, picks);
-        picks.androidIntegration = startsOn(RowId.ANDROID, facts)
-            && !done(RowId.ANDROID, facts, picks);
+        picks.guiApps = false;
+        picks.androidIntegration = false;
         picks.voiceDictate = false;
         picks.readAloud = false;
         picks.codingAgents = false;
@@ -193,12 +186,10 @@ final class FirstTimeSetupPlan {
     static final class Jobs {
         /** The terminal engine to store ("ghostty" or "standard"), or null to leave it. */
         @Nullable String engine;
-        /** The display GUI apps open on ("wayland" or "x11"), or null to leave it. */
-        @Nullable String display;
         /** New terminals open in the edition's own shell again. */
         boolean stockShell;
-        /** Install the graphics packages (Mesa and its add-on). */
-        boolean graphics;
+        /** Set up Linux apps with what its guide has picked. */
+        boolean linuxApps;
         /** Store items to install, in order. */
         @NonNull final List<String> storeItems = new ArrayList<>();
         /** Catalogue model ids to download, smallest first by the caller's sizes. */
@@ -208,7 +199,7 @@ final class FirstTimeSetupPlan {
         @NonNull String key = "";
 
         boolean isEmpty() {
-            return !stockShell && engine == null && display == null && !graphics && storeItems.isEmpty()
+            return !stockShell && engine == null && !linuxApps && storeItems.isEmpty()
                 && models.isEmpty() && provider == null;
         }
     }
@@ -236,10 +227,7 @@ final class FirstTimeSetupPlan {
     private static void addCard(@NonNull Jobs jobs, @NonNull FlowPicks picks, @NonNull Facts facts) {
         boolean gui = picks.guiApps && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE
             && !done(RowId.GUI_APPS, facts, picks);
-        if (gui) {
-            jobs.display = picks.wayland && facts.waylandBuilt ? "wayland" : "x11";
-            jobs.graphics = facts.edition == AppEdition.TERMUX && !facts.graphicsOnTheWay;
-        }
+        jobs.linuxApps = gui && !facts.linuxNeedsAccount && !facts.linuxOnTheWay;
         if (picks.androidIntegration && !done(RowId.ANDROID, facts, picks))
             jobs.storeItems.add(ITEM_ANDROID);
         if (picks.codingAgents && unavailable(RowId.AGENTS, facts) == Unavailable.NONE) {
@@ -267,6 +255,12 @@ final class FirstTimeSetupPlan {
                 jobs.key = picks.assistantKey.trim();
             }
         }
+    }
+
+    /** Linux apps were asked for in a way that needs the guide: a full Linux and its account. */
+    static boolean linuxLacksAccount(@NonNull FlowPicks picks, @NonNull Facts facts) {
+        return !picks.skipped && picks.guiApps && facts.linuxNeedsAccount && !facts.linuxOnTheWay
+            && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE && !done(RowId.GUI_APPS, facts, picks);
     }
 
     /** An outside service was picked for the Assistant and nothing pasted to use it with. */

@@ -383,6 +383,59 @@ public final class GuiAppsSetupGuide {
     }
 
     /**
+     * The install of what is picked, noted as asked for, with the display shown as chosen stored;
+     * null when the edition builds none (nix). {@code user} and {@code password} are the account a
+     * container gets; Termux's own apps take none.
+     */
+    @Nullable
+    public static com.termux.app.install.InstallJob job(@NonNull Context context,
+                                                        @NonNull Set<GuiAppsSetup.Distro> installed,
+                                                        @Nullable String user, @Nullable String password) {
+        SharedPreferences prefs = preferences(context);
+        AppEdition edition = AppEdition.of(context.getPackageName());
+        com.termux.app.wayland.LinuxDisplayBackend display = chosenDisplay(context);
+        String command = command(prefs, edition, installed, display, user, password);
+        if (command == null) return null;
+        // An untouched default (Wayland Display, recommended) is stored now.
+        if (com.termux.BuildConfig.WAYLAND_DISPLAY && !displayStored(context)) chooseDisplay(context, display);
+        asked(prefs, edition, display);
+        // Starting the setup answers the Display place's offer, so the place stops making it.
+        try {
+            DistroSetupStore.dismissCurrent(context.getApplicationContext());
+        } catch (RuntimeException e) {
+            // Nothing the user asked for depends on this.
+        }
+        return LinuxAppsNeeds.setupJob(command, needsAccount(prefs, edition) ? password : null, edition, display,
+            hasAdreno());
+    }
+
+    /** Whether the picks install a full Linux, which asks for a username and a password first. */
+    public static boolean needsAccount(@NonNull SharedPreferences prefs, @NonNull AppEdition edition) {
+        return read(prefs, edition).route == GuiAppsSetup.Route.DISTRO;
+    }
+
+    /** The apps and the desktop picked, by name. */
+    @NonNull
+    public static List<String> names(@NonNull Choices choices) {
+        List<String> names = new ArrayList<>();
+        for (GuiAppsSetup.StarterApp app : choices.starters) {
+            names.add(GuiAppsSetup.starterAppName(choices.route, choices.distro, app));
+        }
+        if (choices.desktop != null) names.add(choices.desktop.name);
+        return names;
+    }
+
+    private static boolean hasAdreno() {
+        return new java.io.File(X11GpuProbe.KGSL_DEVICE).exists();
+    }
+
+    /** {@link #packages(SharedPreferences, AppEdition, com.termux.app.wayland.LinuxDisplayBackend, boolean)} for this phone. */
+    @Nullable
+    public static List<String> packages(@NonNull Context context) {
+        return packages(preferences(context), AppEdition.of(context.getPackageName()), chosenDisplay(context), hasAdreno());
+    }
+
+    /**
      * The packages installing the picks would ask Termux for, to work out their size; null when that
      * is not known beforehand (a container fetches its own packages once it is there; VAJ's
      * repository may lack what its setup asks for on the side).
@@ -461,11 +514,7 @@ public final class GuiAppsSetupGuide {
         }
         Choices choices = read(prefs, edition);
         String name = systemName(context, choices);
-        List<String> apps = new ArrayList<>();
-        for (GuiAppsSetup.StarterApp app : choices.starters) {
-            apps.add(GuiAppsSetup.starterAppName(choices.route, choices.distro, app));
-        }
-        if (choices.desktop != null) apps.add(choices.desktop.name);
+        List<String> apps = names(choices);
         if (!apps.isEmpty()) {
             return context.getString(R.string.settings_gui_apps_row_with, name, android.text.TextUtils.join(", ", apps));
         }
