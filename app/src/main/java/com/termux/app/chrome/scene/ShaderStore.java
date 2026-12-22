@@ -66,6 +66,40 @@ public final class ShaderStore {
     private ShaderStore() {}
 
     /** A shader's settings; immutable. */
+    /** Whose work a shader is, as the file it came in said; kept so sharing it on says so too. */
+    public static final class About {
+        public static final About NONE = new About("", "", "", "", "");
+        @NonNull public final String tagline;
+        @NonNull public final String author;
+        @NonNull public final String licence;
+        @NonNull public final String credit;
+        @NonNull public final String source;
+
+        public About(@NonNull String tagline, @NonNull String author, @NonNull String licence,
+                     @NonNull String credit, @NonNull String source) {
+            this.tagline = tagline;
+            this.author = author;
+            this.licence = licence;
+            this.credit = credit;
+            this.source = source;
+        }
+
+        @NonNull
+        static About read(@NonNull JSONObject o) {
+            return new About(o.optString("tagline"), o.optString("author"), o.optString("licence"),
+                o.optString("credit"), o.optString("source"));
+        }
+
+        /** Puts what is known into {@code o}, under the names a scene file uses. */
+        void write(@NonNull JSONObject o) throws JSONException {
+            if (!tagline.isEmpty()) o.put("tagline", tagline);
+            if (!author.isEmpty()) o.put("author", author);
+            if (!licence.isEmpty()) o.put("licence", licence);
+            if (!credit.isEmpty()) o.put("credit", credit);
+            if (!source.isEmpty()) o.put("source", source);
+        }
+    }
+
     public static final class Meta {
         @NonNull public final String name;
         @NonNull public final ShaderSafety.Quality quality;
@@ -81,6 +115,7 @@ public final class ShaderStore {
         public final boolean keepMoving;
         /** Speed, Intensity, Colours and the own knobs' values (spec §4). */
         @NonNull public final ShaderKnobs knobs;
+        @NonNull public final About about;
 
         public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
                     @Nullable String texture, @Nullable String depth) {
@@ -95,6 +130,13 @@ public final class ShaderStore {
         public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
                     @Nullable String texture, @Nullable String depth, boolean keepMoving,
                     @NonNull ShaderKnobs knobs) {
+            this(name, quality, rateHz, texture, depth, keepMoving, knobs, About.NONE);
+        }
+
+        public Meta(@NonNull String name, @NonNull ShaderSafety.Quality quality, int rateHz,
+                    @Nullable String texture, @Nullable String depth, boolean keepMoving,
+                    @NonNull ShaderKnobs knobs, @NonNull About about) {
+            this.about = about;
             this.keepMoving = keepMoving;
             this.knobs = knobs;
             this.name = name;
@@ -118,7 +160,7 @@ public final class ShaderStore {
                     ShaderSafety.Quality.parse(o.optString("quality", "half")),
                     o.optInt("rate", 30), o.has("texture") ? o.optString("texture", null) : null,
                     o.has("depth") ? o.optString("depth", null) : null,
-                    o.optBoolean("keepMoving", false), ShaderKnobs.read(o));
+                    o.optBoolean("keepMoving", false), ShaderKnobs.read(o), About.read(o));
             } catch (JSONException e) {
                 return defaults(fallbackName);
             }
@@ -135,6 +177,7 @@ public final class ShaderStore {
                 if (depth != null) o.put("depth", depth);
                 if (keepMoving) o.put("keepMoving", true);
                 knobs.write(o);
+                about.write(o);
                 return o.toString(2);
             } catch (JSONException e) {
                 throw new IllegalStateException(e);

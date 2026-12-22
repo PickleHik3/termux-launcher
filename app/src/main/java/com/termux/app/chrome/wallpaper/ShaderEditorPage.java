@@ -67,11 +67,23 @@ public final class ShaderEditorPage {
         public final boolean keepMoving;
         /** Speed, Intensity, Colours and the own knobs' values. */
         @NonNull public final ShaderKnobs knobs;
+        /** Whose work it is, carried as {@link #keepMoving} is. */
+        @NonNull public final ShaderStore.About about;
 
         Draft(@NonNull String id, @NonNull String name, @NonNull String source,
               @NonNull ShaderSafety.Quality quality, int rateHz, @Nullable String texture,
               @Nullable String savedTexture, @Nullable String depth, @Nullable String savedDepth,
               boolean isNew, boolean isExample, boolean keepMoving, @NonNull ShaderKnobs knobs) {
+            this(id, name, source, quality, rateHz, texture, savedTexture, depth, savedDepth, isNew, isExample,
+                keepMoving, knobs, ShaderStore.About.NONE);
+        }
+
+        Draft(@NonNull String id, @NonNull String name, @NonNull String source,
+              @NonNull ShaderSafety.Quality quality, int rateHz, @Nullable String texture,
+              @Nullable String savedTexture, @Nullable String depth, @Nullable String savedDepth,
+              boolean isNew, boolean isExample, boolean keepMoving, @NonNull ShaderKnobs knobs,
+              @NonNull ShaderStore.About about) {
+            this.about = about;
             this.keepMoving = keepMoving;
             this.knobs = knobs;
             this.isExample = isExample;
@@ -91,7 +103,13 @@ public final class ShaderEditorPage {
         @NonNull
         Draft withName(@NonNull String other) {
             return new Draft(id, other, source, quality, rateHz, texture, savedTexture, depth, savedDepth, isNew,
-                isExample, keepMoving, knobs);
+                isExample, keepMoving, knobs, about);
+        }
+
+        /** The settings to save or share it with. */
+        @NonNull
+        ShaderStore.Meta meta() {
+            return new ShaderStore.Meta(name, quality, rateHz, texture, depth, keepMoving, knobs, about);
         }
     }
 
@@ -182,6 +200,7 @@ public final class ShaderEditorPage {
     private boolean mKeepMoving;
     /** Speed, Intensity, Colours and the own knobs, as the rows show them. */
     @NonNull private ShaderKnobs mKnobs = ShaderKnobs.DEFAULT;
+    @NonNull private ShaderStore.About mAbout = ShaderStore.About.NONE;
     /** The own knobs the open text declares, as their rows show them. */
     @NonNull private List<ShaderParams.Param> mParams = java.util.Collections.emptyList();
     /** Re-reads which knob rows apply, a moment after the text stops changing. */
@@ -432,6 +451,7 @@ public final class ShaderEditorPage {
             mRateValue = m.rateHz;
             mKeepMoving = m.keepMoving;
             mKnobs = m.knobs;
+            mAbout = m.about;
             cancelRun();
             mTexture = example ? null : m.texture;
             mSavedTexture = mIsNew ? null : m.texture;
@@ -534,7 +554,7 @@ public final class ShaderEditorPage {
     public Draft draft() {
         String name = ShaderEditorLogic.nameOrDefault(textOf(mName), mContext.getString(R.string.shader_default_name));
         return new Draft(mId, name, textOf(mCode), mQualityValue, mRateValue, mTexture, mSavedTexture, mDepth,
-            mSavedDepth, mIsNew, mIsExample, mKeepMoving, mKnobs);
+            mSavedDepth, mIsNew, mIsExample, mKeepMoving, mKnobs, mAbout);
     }
 
     @NonNull

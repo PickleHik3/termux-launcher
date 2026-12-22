@@ -80,6 +80,7 @@
     <string name="scene_import_unknown_entry">В файле не только шейдерные обои, поэтому он не открыт.</string>
     <string name="scene_import_too_large">Эти шейдерные обои слишком велики.</string>
     <string name="scene_import_needs_newer">Этим шейдерным обоям нужна более новая версия лаунчера.</string>
+    <string name="scene_import_needs_android_13">Обоям с шейдером нужен Android 13 или новее.</string>
     <string name="scene_import_mismatch">Скачанное не совпало с копией в галерее, поэтому не открыто.</string>
     <string name="scene_import_unreadable">Не удалось прочитать эти шейдерные обои.</string>
     <string name="scene_import_does_not_build">Эти шейдерные обои не работают на этом телефоне.</string>

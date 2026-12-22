@@ -80,6 +80,7 @@
     <string name="scene_import_unknown_entry">Diese Datei enthält mehr als einen Shader-Hintergrund und wurde deshalb nicht geöffnet.</string>
     <string name="scene_import_too_large">Dieser Shader-Hintergrund ist zu groß zum Öffnen.</string>
     <string name="scene_import_needs_newer">Dieser Shader-Hintergrund braucht eine neuere Version des Launchers.</string>
+    <string name="scene_import_needs_android_13">Shader-Hintergründe brauchen Android 13 oder neuer.</string>
     <string name="scene_import_mismatch">Der Download stimmte nicht mit der Kopie der Galerie überein und wurde deshalb nicht geöffnet.</string>
     <string name="scene_import_unreadable">Dieser Shader-Hintergrund konnte nicht gelesen werden.</string>
     <string name="scene_import_does_not_build">Dieser Shader-Hintergrund läuft auf diesem Handy nicht.</string>
