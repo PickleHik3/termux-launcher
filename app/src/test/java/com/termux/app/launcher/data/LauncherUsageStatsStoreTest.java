@@ -108,6 +108,26 @@ public class LauncherUsageStatsStoreTest {
             Arrays.asList(never)).isEmpty());
     }
 
+    /** Hundreds of launches from last year are gone: one launch today counts one, not the old hundreds. */
+    @Test public void oneLaunchTodayDoesNotBringAnOldHabitBack() {
+        String old = "com.example.old/Main";
+        String now = "com.example.now/Main";
+        long today = System.currentTimeMillis();
+        long day = 24L * 60L * 60L * 1000L;
+        put("{\"" + old + "\":{\"count\":900,\"last\":" + (today - 200L * day) + "}}");
+        LauncherUsageStatsStore store = new LauncherUsageStatsStore(context);
+        store.recordLaunch(old);
+        for (int i = 0; i < 3; i++) store.recordLaunch(now);
+        assertTrue(store.use(now, today) > store.use(old, today));
+        assertEquals(901, store.launchCount(old));
+        assertEquals("half in two weeks", store.use(now, today) / 2.0, store.use(now, today + 14L * day), 0.01);
+
+        // Read back from the store, the use is the one kept, not the count again.
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofSeconds(1));
+        assertEquals(store.use(old, today), new LauncherUsageStatsStore(context).use(old, today), 0.01);
+    }
+
     private void put(String json) { preferences.edit().putString(KEY, json).commit(); }
 
     private static LauncherAppEntry app(String pkg, String label, int userId) {
