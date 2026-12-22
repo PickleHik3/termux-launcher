@@ -1442,7 +1442,7 @@ public final class WallpaperLiveHost {
      * drawn over the user's photo takes a copy of the Home photo; with none to take, its editor
      * opens so the Photo row can pick one.
      */
-    private void pickExample(@NonNull String slug) {
+    void pickExample(@NonNull String slug) {
         if (mList == null || mEditor == null || mReleased) return;
         ShaderExamples.Example example = ShaderExamples.find(mContext, slug);
         if (example == null || example.source == null) return;

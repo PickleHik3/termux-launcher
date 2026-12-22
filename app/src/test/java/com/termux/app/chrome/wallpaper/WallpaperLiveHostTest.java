@@ -615,6 +615,40 @@ public class WallpaperLiveHostTest {
         assertEquals(null, mStore.getString(com.termux.app.chrome.scene.VideoImport.KEY_VIDEO_FOLDER, null));
     }
 
+    /** The copies a visit makes go when another wallpaper is chosen, but not one the user has edited. */
+    @Test
+    public void aCopyEditedThisVisitStaysWhenAnotherWallpaperIsChosen() throws Exception {
+        java.util.List<String> slugs = new java.util.ArrayList<>();
+        for (com.termux.app.chrome.scene.ShaderExamples.Example e
+            : com.termux.app.chrome.scene.ShaderExamples.load(mActivity)) if (!e.overPhoto()) slugs.add(e.slug);
+        WallpaperLiveHost host = open(true);
+        String edited = pickedCopy(host, slugs.get(0));
+        String untouched = pickedCopy(host, slugs.get(1));
+        String source = ShaderStore.readText(ShaderStore.sourceFile(mActivity, edited));
+        ShaderStore.writeSource(mActivity, edited, source + "\n// mine");
+
+        host.previewMotion(WallpaperMotion.photo());
+        host.release();
+
+        for (int i = 0; i < 100 && ShaderStore.sourceFile(mActivity, untouched).isFile(); i++) Thread.sleep(50);
+        assertFalse("the untouched copy goes", ShaderStore.sourceFile(mActivity, untouched).isFile());
+        assertTrue("the edited one stays", ShaderStore.sourceFile(mActivity, edited).isFile());
+    }
+
+    /** Taps the bundled shader {@code slug} and waits for the copy that plays it. */
+    @NonNull
+    private String pickedCopy(@NonNull WallpaperLiveHost host, @NonNull String slug) throws Exception {
+        WallpaperMotion before = stored();
+        host.pickExample(slug);
+        for (int i = 0; i < 100 && before.equals(stored()); i++) {
+            Thread.sleep(50);
+            ShadowLooper.idleMainLooper();
+        }
+        assertEquals(slug + " plays", WallpaperMotion.Kind.SHADER, stored().kind);
+        assertFalse(before.equals(stored()));
+        return stored().id;
+    }
+
     @Test
     public void failedShaderDoneKeepsTriesAndPreview() throws Exception {
         String id = savedShader("Waves");
