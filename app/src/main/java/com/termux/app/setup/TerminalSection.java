@@ -88,9 +88,13 @@ final class TerminalSection implements SetupSection {
         });
         dress.run();
         SetupState.Actions actions = state.actions();
-        if (available && actions != null)
-            FlowRows.row(FlowRows.section(page, 0), R.string.flow_scene_fish_title, R.string.flow_fish_offer)
+        if (available && actions != null) {
+            LinearLayout looks = FlowRows.section(page, 0);
+            FlowRows.row(looks, R.string.flow_scene_fish_title, R.string.flow_fish_offer)
                 .onTap(() -> actions.show(FlowScene.FISH_GUIDE));
+            FlowRows.row(looks, R.string.flow_scene_store_title, R.string.flow_store_offer)
+                .onTap(() -> actions.show(FlowScene.STORE));
+        }
         FlowRows.body(page, context.getString(R.string.flow_terminal_foot), 14);
         return page;
     }
