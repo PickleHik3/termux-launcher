@@ -5934,9 +5934,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Allocation-free: a drag calls it per move.
          */
         private void applyClip() {
-            // Lifted over the keyboard the focused pane shows whole, its cursor row clear: no cut, no fade.
+            // Lifted over the keyboard the focused pane shows its whole height, its cursor row clear:
+            // no cut and no fade at its top or bottom. Sideways its window still cuts it.
             mClipLifted = lifted();
-            boolean boxed = !mClipLifted && mBoxed;
             // The room's air is over and under the window: a part inside it is cut at its own edge.
             int airTop = mBox[1] <= mWindowTop + PushedEdge.EPS ? mAirTopPx : 0;
             int airBottom = mBox[3] >= mWindowBottom - PushedEdge.EPS ? mAirBottomPx : 0;
@@ -5948,15 +5948,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int h = dragged || params == null ? Math.round(shownHeight()) : Math.max(params.height, getHeight());
             mClip.set(0, 0, Math.max(0, w), Math.max(0, h));
             int cut = PushedEdge.NONE;
-            if (boxed && params != null) {
+            if (mBoxed && params != null) {
                 float x = params.leftMargin + getTranslationX();
                 float y = params.topMargin + getTranslationY();
                 // A pushed pane goes on under the room's air and dissolves at the bar's or the Dock's edge.
-                cut = PushedEdge.cuts(x, y, x + w, y + h, mBox[0], mBox[1], mBox[2], mBox[3], airTop, airBottom, mCuts);
+                float boxTop = mClipLifted ? y : mBox[1];
+                float boxBottom = mClipLifted ? y + h : mBox[3];
+                cut = PushedEdge.cuts(x, y, x + w, y + h, mBox[0], boxTop, mBox[2], boxBottom, airTop, airBottom, mCuts);
                 int l = Math.round(mBox[0] - x);
-                int t = Math.round(mBox[1] - airTop - y);
+                int t = Math.round(boxTop - airTop - y);
                 int r = Math.round(mBox[2] - x);
-                int b = Math.round(mBox[3] + airBottom - y);
+                int b = Math.round(boxBottom + airBottom - y);
                 if (l > 0 || t > 0 || r < w || b < h) {
                     mClip.set(Math.max(0, l), Math.max(0, t), Math.min(w, r), Math.min(h, b));
                     // Pushed wholly out of its part: nothing of it shows.

@@ -1806,7 +1806,6 @@
     <string name="tai_bench_pref_summary">Les modèles qui tournent bien sur ce téléphone</string>
     <string name="tai_bench_pref_summary_run">Meilleur : %1$s tok/s · dernier test %2$s</string>
     <string name="tai_bench_choose_title">Choisir des modèles</string>
-    <string name="tai_bench_run_title">Test en cours</string>
     <string name="tai_bench_result_title">Résultat</string>
     <string name="tai_bench_loading">Lecture…</string>
     <string name="tai_bench_tps">%1$s tok/s</string>
@@ -1848,6 +1847,7 @@
     <string name="tai_bench_mark_not_installed">non installé</string>
     <string name="tai_bench_new_best">Nouveau record</string>
     <string name="tai_bench_banner_running">Test en cours · %1$d modèles sur %2$d</string>
+    <string name="tai_bench_banner_paused">Test en pause · %1$d modèles sur %2$d</string>
     <string name="tai_bench_banner_open">Ouvrir</string>
     <string name="tai_bench_device_title">Ce téléphone</string>
     <string name="tai_bench_device_reading">Lecture du téléphone…</string>

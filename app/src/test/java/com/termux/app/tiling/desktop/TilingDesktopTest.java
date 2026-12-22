@@ -1333,6 +1333,31 @@ public class TilingDesktopTest {
             bottom.dissolvingSides());
     }
 
+    /** The same lift on a pane also pushed sideways: it drew over the window beside it. */
+    @Test public void aLiftedPaneKeepsItsSidewaysCut() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.LEFT);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 100f, 0f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        assertEquals("pushed, it dissolves at the window beside it", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+
+        pushed.liftTarget().setTranslationY(-300f);
+        assertEquals("lifted, it is still cut there", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+    }
+
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
         TilingDesktop desktop = pushingRows();
         int topBefore = bounds(frame(desktop, 1))[3];
@@ -2496,6 +2521,23 @@ public class TilingDesktopTest {
         assertEquals("the focus stays", before, desktop.stack().focusedPaneId());
         assertEquals(2, desktop.stack().workspace(1).panes().size());
         assertTrue(desktop.claimsShell(shell));
+    }
+
+    @Test public void aShellAdoptedOutOfViewWithNoTerminalToBorrowASizeFromStillGetsOne() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+        List<String> sizes = new ArrayList<>();
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> {
+            sizes.add(columns + "x" + rows);
+            return true;
+        });
+
+        assertTrue(desktop.adoptShell(shell, false));
+
+        assertEquals("its command runs only once it has a size", java.util.Collections.singletonList("80x24"), sizes);
     }
 
     // The Display place holds its one pane (ADR 0055): a terminal nobody asked for never joins it.
@@ -6847,7 +6889,10 @@ public class TilingDesktopTest {
     }
 
     @NonNull private static TerminalSession newShell() {
-        return new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        // A size would start the shell's process, which a JVM test has no code for.
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        return shell;
     }
 
     private final class FakeHost implements TilingDesktop.Host {

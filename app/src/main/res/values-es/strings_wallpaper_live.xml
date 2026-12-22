@@ -80,6 +80,7 @@
     <string name="scene_import_unknown_entry">Este archivo contiene algo más que un fondo con shader, así que no se abrió.</string>
     <string name="scene_import_too_large">Este fondo con shader es demasiado grande para abrirlo.</string>
     <string name="scene_import_needs_newer">Este fondo con shader necesita una versión más nueva del launcher.</string>
+    <string name="scene_import_needs_android_13">Los fondos con shader necesitan Android 13 o posterior.</string>
     <string name="scene_import_mismatch">La descarga no coincidía con la copia de la galería, así que no se abrió.</string>
     <string name="scene_import_unreadable">No se pudo leer este fondo con shader.</string>
     <string name="scene_import_does_not_build">Este fondo con shader no funciona en este teléfono.</string>

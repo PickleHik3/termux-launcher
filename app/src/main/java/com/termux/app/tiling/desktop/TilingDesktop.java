@@ -2376,7 +2376,28 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public boolean adoptShell(@Nullable TerminalSession shell, boolean focus) {
         if (mDestroyed || shell == null || shell.mHandle == null || claimsShell(shell)) return false;
         placeShell(shell, shell.getCwd(), focus);
+        // Its command runs only once it has a size, and a tile out of view (a Workspace behind, a
+        // stopped launcher) is never laid out. Its view gives it its own later.
+        if (!borrowSize(shell)) shell.updateSize(80, 24, 10, 20);
         return true;
+    }
+
+    /**
+     * Gives {@code shell} the size of a terminal of the stack that already has one. True when it
+     * has a size now.
+     */
+    public boolean borrowSize(@NonNull TerminalSession shell) {
+        if (shell.getEmulator() != null) return true;
+        for (TilingPane pane : panes()) {
+            TerminalSession reference = paneShell(pane.id());
+            com.termux.terminal.TerminalEmulator emulator =
+                reference == null || reference == shell ? null : reference.getEmulator();
+            if (emulator == null) continue;
+            shell.updateSize(emulator.mColumns, emulator.mRows, emulator.getCellWidthPixels(),
+                emulator.getCellHeightPixels());
+            return true;
+        }
+        return false;
     }
 
     /** Opens a terminal tile for {@code shell} in {@code dir}: in front and focused, or quietly with the focus kept. */

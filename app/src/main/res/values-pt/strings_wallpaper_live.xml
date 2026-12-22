@@ -80,6 +80,7 @@
     <string name="scene_import_unknown_entry">Este arquivo contém mais do que um papel de parede shader, então não foi aberto.</string>
     <string name="scene_import_too_large">Este papel de parede shader é grande demais para abrir.</string>
     <string name="scene_import_needs_newer">Este papel de parede shader precisa de uma versão mais nova do launcher.</string>
+    <string name="scene_import_needs_android_13">Papéis de parede shader precisam do Android 13 ou mais recente.</string>
     <string name="scene_import_mismatch">O download não corresponde à cópia da galeria, então não foi aberto.</string>
     <string name="scene_import_unreadable">Não foi possível ler este papel de parede shader.</string>
     <string name="scene_import_does_not_build">Este papel de parede shader não funciona neste celular.</string>

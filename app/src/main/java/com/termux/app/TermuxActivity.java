@@ -13261,8 +13261,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSuggestionBarView != null) {
             mSuggestionBarView.releaseResources();
         }
+        if (isChangingConfigurations()) TermuxService.expectActivityBack();
         if (mTermuxService != null) {
-            if (isChangingConfigurations()) mTermuxService.expectActivityBack();
             // Do not leave service and session clients with references to activity.
             mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
@@ -27106,7 +27106,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : mTermuxTerminalSessionActivityClient.getCurrentStoredSession();
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell,
+            if (canBecomeTile(shell)) adoptShellIntoTile(shell,
                 com.termux.app.terminal.ServiceShellAdoption.opensFocused(shell, current));
         }
     }
@@ -35902,7 +35902,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
             // shell is no window of this kind.
             if (!canBecomeTile(session)) return false;
-            if (mTilingDesktop == null || !mTilingDesktop.adoptShell(session, true)) return false;
+            if (!adoptShellIntoTile(session, true)) return false;
             if (getTermuxTerminalSessionClient() != null) {
                 getTermuxTerminalSessionClient().checkForFontAndColors();
                 getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
@@ -36106,17 +36106,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean seedTrmxPaneSize(@NonNull TerminalSession shell) {
         if (shell.getEmulator() != null) return true;
-        if (mTilingDesktop != null) {
-            for (com.termux.app.tiling.TilingPane pane : mTilingDesktop.panes()) {
-                TerminalSession reference = mTilingDesktop.paneShell(pane.id());
-                TerminalEmulator emulator = reference == null || reference == shell ? null : reference.getEmulator();
-                if (emulator == null) continue;
-                shell.updateSize(emulator.mColumns, emulator.mRows, emulator.getCellWidthPixels(),
-                    emulator.getCellHeightPixels());
-                return true;
-            }
-        }
-        return seedWindowSize(shell);
+        return mTilingDesktop != null && mTilingDesktop.borrowSize(shell) || seedWindowSize(shell);
+    }
+
+    /** Takes a shell nobody drew yet into a tile. False when the desktop did not take it. */
+    private boolean adoptShellIntoTile(@NonNull TerminalSession shell, boolean focus) {
+        return mTilingDesktop != null && mTilingDesktop.adoptShell(shell, focus);
     }
 
     private boolean seedWindowSize(@NonNull TerminalSession shell) {
@@ -40018,8 +40013,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void adoptShellQuietly(TerminalSession session) {
-            if (mTilingDesktop == null || !canBecomeTile(session)) return;
-            mTilingDesktop.adoptShell(session, false);
+            if (canBecomeTile(session)) adoptShellIntoTile(session, false);
         }
 
         @Override public void captureTerminalDeparture() {
