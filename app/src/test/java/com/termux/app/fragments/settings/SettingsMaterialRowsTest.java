@@ -258,11 +258,16 @@ public class SettingsMaterialRowsTest {
 
     /** A row that leaves Settings for an editor ends with a pencil where the chevron goes. */
     @Test public void aRowThatOpensAnEditorEndsWithAPencil() {
-        Preference card = new Preference(RuntimeEnvironment.getApplication());
-        card.setKey(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX + "GLOBAL");
-        SettingsLayoutUtils.applyRowLayout(card);
-        assertNull(card.getIcon());
-        assertEquals(R.layout.preference_widget_editor_door, card.getWidgetLayoutResource());
+        for (String key : new String[] {
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX + "GLOBAL",
+            com.termux.app.fragments.settings.trmx.TrmxSettingsRoot.KEY_EDIT,
+            com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class.getName()}) {
+            Preference door = new Preference(RuntimeEnvironment.getApplication());
+            door.setKey(key);
+            SettingsLayoutUtils.applyRowLayout(door);
+            assertNull(key, door.getIcon());
+            assertEquals(key, R.layout.preference_widget_editor_door, door.getWidgetLayoutResource());
+        }
 
         Preference link = new Preference(RuntimeEnvironment.getApplication());
         link.setKey("some_page");

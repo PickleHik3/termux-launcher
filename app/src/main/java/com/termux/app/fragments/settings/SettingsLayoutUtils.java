@@ -58,19 +58,21 @@ public final class SettingsLayoutUtils {
     }
 
     private static void applyLayouts(@NonNull PreferenceGroup screen, boolean rootRows) {
-        boolean seenCategory = false;
+        boolean opensPage = true;
         for (int i = 0; i < screen.getPreferenceCount(); i++) {
             Preference preference = screen.getPreference(i);
             if (preference instanceof PreferenceCategory) {
                 preference.setIconSpaceReserved(false);
-                // The first section header on a page has no hairline divider above it.
-                preference.setLayoutResource(seenCategory
-                    ? R.layout.preference_settings_category
-                    : R.layout.preference_settings_category_first);
-                seenCategory = true;
+                // Less air above a header that opens the page; one under other rows keeps it all.
+                preference.setLayoutResource(opensPage
+                    ? R.layout.preference_settings_category_first
+                    : R.layout.preference_settings_category);
+                opensPage = false;
                 applyChildLayouts((PreferenceGroup) preference, rootRows);
             } else {
                 applyItemLayout(preference, rootRows);
+                // The search field keeps its own air below.
+                if (preference.isVisible() && !(preference instanceof SettingsSearchPreference)) opensPage = false;
             }
         }
     }
@@ -163,16 +165,18 @@ public final class SettingsLayoutUtils {
         String key = preference.getKey();
         if (key == null) return false;
         return EDITOR_DOOR_KEYS.contains(key)
+            || com.termux.app.fragments.settings.trmx.TrmxSettingsTree.isLayoutEditor(key)
             || key.startsWith(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX)
             || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX
                 + com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_ARRANGE_DOCK);
     }
 
-    /** The "Edit on screen" rows of the older pages, which open the appearance editor. */
+    /** The root's Appearance row, and the "Edit on screen" rows of the older pages. */
     private static final Set<String> EDITOR_DOOR_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
         "home_layout_editor", "terminal_layout_editor", "status_layout_editor",
         "terminal_text_layout_editor", "terminal_windows_layout_editor", "fonts_layout_editor",
-        "customize_keyboard_surface"));
+        "customize_keyboard_surface",
+        com.termux.app.fragments.settings.trmx.TrmxSettingsRoot.KEY_EDIT));
 
     private static boolean usesCardLayout(@NonNull Preference preference) {
         return "tai_model_privacy_notice".equals(preference.getKey());

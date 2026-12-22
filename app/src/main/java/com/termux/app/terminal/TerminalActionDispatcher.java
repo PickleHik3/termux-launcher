@@ -965,7 +965,7 @@ public final class TerminalActionDispatcher {
                     String refusal = client.signals().clipboardReadRefusal();
                     if (ShellSignals.REFUSAL_READ_DISABLED.equals(refusal)) {
                         return error(403, refusal,
-                            "Reading the clipboard is switched off in Settings > Terminal > Let programs read the clipboard");
+                            "Reading the clipboard is switched off in Settings > Workspace > Clipboard & compatibility > Let programs read the clipboard");
                     }
                     if (refusal != null) {
                         return error(409, refusal, "The launcher is not on screen, so the clipboard cannot be read");

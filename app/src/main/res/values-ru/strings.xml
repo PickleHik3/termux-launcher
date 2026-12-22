@@ -223,7 +223,7 @@
     <string name="settings_home_widgets_header">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_title">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_summary">Показывать страницу виджетов рядом с терминалом</string>
-    <string name="widget_picker_no_space">На странице %3$d × %4$d нет места для виджета %1$d × %2$d. Сетку можно увеличить в настройках.</string>
+    <string name="widget_picker_no_space">На странице %3$d × %4$d нет места для виджета %1$d × %2$d. Сетку можно увеличить в режиме правки.</string>
     <string name="termux_x11_no_display">Дисплей не запущен.</string>
     <string name="termux_x11_start_failed">Не удалось запустить дисплей.</string>
     <string name="termux_x11_start_failed_generic">Дисплей остановился при запуске.</string>
@@ -263,7 +263,7 @@
     <string name="settings_gui_apps_starter_desktop">Рабочий стол</string>
     <string name="settings_gui_apps_desktop_none">Без рабочего стола</string>
     <string name="settings_gui_apps_desktop_none_summary">Только приложения выше</string>
-    <string name="settings_gui_apps_desktop_note">Чтобы рабочий стол открывался вместе с дисплеем, выберите его в пункте «Запускать с»: Настройки › Приложения Linux.</string>
+    <string name="settings_gui_apps_desktop_note">Чтобы рабочий стол открывался вместе с дисплеем, выберите его в пункте «Запускать с»: Настройки › Workspace › Запуск.</string>
     <string name="settings_gui_apps_step_source">Источник</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Приложения</string>
@@ -2835,9 +2835,9 @@
     <string name="weather_card_today">СЕГОДНЯ</string>
     <string name="weather_card_unavailable">Погода недоступна</string>
     <string name="weather_card_unavailable_location">Для погоды нужно местоположение</string>
-    <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в меню Настройки → Строка состояния.</string>
+    <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в виджете «Погода».</string>
     <string name="weather_card_allow_location">Разрешить местоположение</string>
-    <string name="weather_card_unavailable_place">Место «%1$s» не найдено. Проверьте: Настройки → Строка состояния.</string>
+    <string name="weather_card_unavailable_place">Место «%1$s» не найдено. Нажмите на виджет «Погода», чтобы выбрать другое.</string>
     <string name="open_guide_title">Как перемещаться</string>
     <string name="open_guide_summary">Короткие показы перемещения по Trmx.</string>
     <string name="termux_ai_import_profile">Настройки формата модели</string>
@@ -3355,7 +3355,7 @@
         <item quantity="other">Открыто %d карточки</item>
     </plurals>
     <string name="setup_cards_title">Карточки настройки</string>
-    <string name="setup_cards_line">Открывается сам, только когда появляется новая карточка; всегда доступен: Настройки › Общие › Настройка.</string>
+    <string name="setup_cards_line">Открывается сам, только когда появляется новая карточка.</string>
     <string name="setup_cards_open_launcher">Открыть лаунчер</string>
     <string name="setup_cards_settings">Настройки</string>
     <string name="setup_cards_continue">Продолжить</string>

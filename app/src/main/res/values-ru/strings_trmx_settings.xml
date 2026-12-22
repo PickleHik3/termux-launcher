@@ -117,8 +117,7 @@
     </string-array>
     <string name="trmx_settings_search_hint">Поиск в настройках</string>
     <string name="trmx_settings_edit_summary">Изменить вид главного экрана и окон</string>
-    <string name="trmx_settings_changed_title">Изменённые</string>
-    <string name="trmx_settings_changed_row_title">Изменённое</string>
+    <string name="trmx_settings_changed_row_title">Изменённые настройки</string>
     <string name="trmx_settings_changed_row_summary">Что отличается от значений по умолчанию, и сброс</string>
     <string name="trmx_settings_changed_none">Все настройки по умолчанию</string>
     <plurals name="trmx_settings_changed_count">

@@ -128,8 +128,8 @@ Adding the repository URL by hand works too: set **Filter APKs by regular expres
   - [Termux:API](https://github.com/PickleHik3/termux-api/releases)
   - [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases)
   - [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases), which runs the scripts in `~/.termux/boot/` after a restart
-- A Nerd Font from the in-app font picker (**Settings › Terminal › Font**); it configures the font properly for the kitty protocol features
-- A speech model from **Settings › Keyboard › Voice input** if you want on-device dictation; see [Voice input](docs/en/Voice_Input.md)
+- A Nerd Font from the in-app font picker (**Settings › Workspace › Terminal fonts**); it configures the font properly for the kitty protocol features
+- A speech model from **Settings › Keyboard & input › Voice input** if you want on-device dictation; see [Voice input](docs/en/Voice_Input.md)
 
 The built-in terminal keyboard is enabled on fresh installs; an external keyboard app is optional.
 

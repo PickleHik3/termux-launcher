@@ -46,6 +46,7 @@ public class X11AppsPreferencesFragmentTest {
     private Context context;
     private X11AppSettingsStore store;
     private Supplier<List<LinuxAppCatalog.LinuxApp>> realCatalog;
+    private org.robolectric.android.controller.ActivityController<SettingsActivity> controller;
     private SettingsActivity activity;
 
     @Before
@@ -69,9 +70,15 @@ public class X11AppsPreferencesFragmentTest {
 
     private X11AppsPreferencesFragment launch() throws InterruptedException {
         Application app = RuntimeEnvironment.getApplication();
-        activity = Robolectric.buildActivity(SettingsActivity.class,
+        controller = Robolectric.buildActivity(SettingsActivity.class,
             SettingsActivity.createFragmentIntent(app, X11AppsPreferencesFragment.class,
-                R.string.settings_x11_apps_title)).create().start().resume().get();
+                R.string.settings_x11_apps_title)).create().start().resume();
+        return shown();
+    }
+
+    /** The page as it stands in the activity, once its list is read. */
+    private X11AppsPreferencesFragment shown() throws InterruptedException {
+        activity = controller.get();
         activity.getSupportFragmentManager().executePendingTransactions();
         Fragment fragment = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
         assertTrue(fragment instanceof X11AppsPreferencesFragment);
@@ -165,5 +172,25 @@ public class X11AppsPreferencesFragmentTest {
         assertEquals(View.GONE, bar(page).getVisibility());
         assertFalse(store.hiddenInDrawer("firefox"));
         assertFalse(activity.isFinishing());
+    }
+
+    @Test
+    public void turningThePhoneKeepsTheSearchAndTheSelection() throws InterruptedException {
+        X11AppsPreferencesFragment page = launch();
+        search(page, "office");
+        page.onAppHeld("libreoffice-calc");
+
+        controller.recreate();
+        page = shown();
+        assertTrue(row(page, "libreoffice-writer").isVisible());
+        assertFalse(row(page, "firefox").isVisible());
+        assertEquals(View.VISIBLE, bar(page).getVisibility());
+        ShadowLooper.idleMainLooper();
+        com.google.android.material.textfield.TextInputLayout field = (com.google.android.material.textfield.TextInputLayout)
+            page.requireView().findViewById(R.id.settings_search_input).getParent().getParent();
+        assertTrue("the kept search can be cleared", field.isEndIconVisible());
+        bar(page).findViewById(R.id.linux_apps_selection_hide).performClick();
+        assertTrue(store.hiddenInDrawer("libreoffice-calc"));
+        assertFalse(store.hiddenInDrawer("libreoffice-writer"));
     }
 }

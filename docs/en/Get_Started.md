@@ -107,10 +107,8 @@ earlier picks still count.
    show progress** opens the installs. The terminal already open stays in Bash; open a new one once
    Fish is installed.
 
-Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). To see the
-guide again, run setup from Settings; it shows the same steps without Appearance. The older **Setup
-cards** sheet is still in Settings for now. Hint cards on Home teach a gesture each and leave once
-you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
+Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). Hint cards on Home
+teach a gesture each and leave once you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
 
 Then run these in your first terminal:
 

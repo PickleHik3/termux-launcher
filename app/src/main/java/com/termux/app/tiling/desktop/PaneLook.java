@@ -89,6 +89,13 @@ public final class PaneLook {
         default String tintKey() { return ""; }
 
         /**
+         * The rest of the material the panes' glass is built with (the Grain, and the Depth, Edge
+         * brightness and Edge width of its refraction) as text; equal when none of it changed.
+         */
+        @NonNull
+        default String materialKey() { return ""; }
+
+        /**
          * Moves when something the panes' contrast floor was measured on has moved (a new
          * wallpaper, a pane now laid out), so open panes are dressed again ({@link PaneInkFloor}).
          */
@@ -164,7 +171,7 @@ public final class PaneLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.materialKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
             + "/" + look.titleOfLonePane()
             + "/" + look.floorGeneration();
     }

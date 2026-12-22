@@ -221,7 +221,7 @@
     <string name="settings_home_widgets_header">Widgets de l’accueil</string>
     <string name="settings_widget_pane_enabled_title">Widgets de l’accueil</string>
     <string name="settings_widget_pane_enabled_summary">Afficher une page de widgets à côté du terminal</string>
-    <string name="widget_picker_no_space">Pas de place pour un widget de %1$d × %2$d sur cette page de %3$d × %4$d. Vous pouvez agrandir la grille dans les Paramètres.</string>
+    <string name="widget_picker_no_space">Pas de place pour un widget de %1$d × %2$d sur cette page de %3$d × %4$d. Vous pouvez agrandir la grille en mode édition.</string>
     <string name="termux_x11_no_display">Aucun affichage en cours.</string>
     <string name="termux_x11_start_failed">L’affichage n’a pas pu démarrer.</string>
     <string name="termux_x11_start_failed_generic">L’affichage s’est arrêté au démarrage.</string>
@@ -261,7 +261,7 @@
     <string name="settings_gui_apps_starter_desktop">Bureau</string>
     <string name="settings_gui_apps_desktop_none">Sans bureau</string>
     <string name="settings_gui_apps_desktop_none_summary">Seulement les applis ci-dessus</string>
-    <string name="settings_gui_apps_desktop_note">Pour ouvrir le bureau avec l’affichage, choisissez-le dans Démarrer avec, sous Paramètres › Applis Linux.</string>
+    <string name="settings_gui_apps_desktop_note">Pour ouvrir le bureau avec l’affichage, choisissez-le dans Démarrer avec, sous Paramètres › Workspace › Démarrage.</string>
     <string name="settings_gui_apps_step_source">Source</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Applis</string>
@@ -2797,9 +2797,9 @@
     <string name="weather_card_today">AUJOURD’HUI</string>
     <string name="weather_card_unavailable">Météo indisponible</string>
     <string name="weather_card_unavailable_location">La météo a besoin de votre position</string>
-    <string name="weather_card_location_ask">Consultez les prévisions là où vous êtes. La météo utilise votre position approximative, ou un lieu choisi dans Paramètres → Barre d’état.</string>
+    <string name="weather_card_location_ask">Consultez les prévisions là où vous êtes. La météo utilise votre position approximative, ou un lieu choisi sur le widget Météo.</string>
     <string name="weather_card_allow_location">Autoriser la position</string>
-    <string name="weather_card_unavailable_place">%1$s est introuvable. Vérifiez Paramètres → Barre d’état.</string>
+    <string name="weather_card_unavailable_place">%1$s est introuvable. Appuyez sur le widget Météo pour choisir un autre lieu.</string>
     <string name="open_guide_title">Se déplacer</string>
     <string name="open_guide_summary">De courtes démos pour se déplacer dans Trmx.</string>
     <string name="termux_ai_import_profile">Réglages du format du modèle</string>
@@ -3307,7 +3307,7 @@
         <item quantity="other">%d cartes ouvertes</item>
     </plurals>
     <string name="setup_cards_title">Cartes de configuration</string>
-    <string name="setup_cards_line">Ne s’ouvre seul que pour une nouvelle carte ; à retrouver à tout moment dans Paramètres › Général › Configuration.</string>
+    <string name="setup_cards_line">Ne s’ouvre seul que pour une nouvelle carte.</string>
     <string name="setup_cards_open_launcher">Ouvrir le lanceur</string>
     <string name="setup_cards_settings">Paramètres</string>
     <string name="setup_cards_continue">Continuer</string>

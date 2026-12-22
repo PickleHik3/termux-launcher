@@ -508,6 +508,11 @@ public final class TrmxSettingsTree {
         return null;
     }
 
+    /** Whether {@code page} is the keyboard's layout editor, which opens on a layout and not as a plain page. */
+    public static boolean isLayoutEditor(@Nullable String page) {
+        return page != null && page.endsWith(".KeyboardLayoutEditorFragment");
+    }
+
     /** A way down to a v1 page: its group, then the v1 pages to open in order. */
     public static final class Route {
         @NonNull public final Group group;

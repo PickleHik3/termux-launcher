@@ -18,8 +18,7 @@ The short version:
 ## Where it lives
 <!-- asked: how do i find ai settings | i cannot open the ai settings page | ai settings -->
 
-Open **Settings → AI features → On-device AI**. It sits in the **Terminal** group, after **Display**, with the
-summary "Models, voice and local API". The page has five groups:
+Open **Settings → AI features → On-device AI**. The page has five groups:
 
 - **Runtime**: **Runtime status**, with the loaded model and quick actions.
 - **Models**: **Model centre**, **Models for this phone**, **Benchmark** ("Which models this

@@ -2,6 +2,7 @@
 <resources>
     <string name="bw_feeds_weather_empty">Noch kein Wetter</string>
     <string name="bw_feeds_weather_no_location">Das Wetter braucht einen Standort</string>
+    <string name="bw_feeds_weather_place_not_found">%1$s wurde nicht gefunden</string>
     <string name="bw_feeds_weather_tap_refresh">Zum Aktualisieren tippen</string>
     <string name="bw_feeds_weather_set_place">Ort festlegen</string>
     <string name="bw_feeds_weather_updated_ago">Vor %1$d min aktualisiert</string>

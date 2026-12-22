@@ -69,6 +69,9 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
     static final String KEY_PREFIX = SettingsRowIcons.LINUX_APP_KEY_PREFIX;
     /** The app still to open, kept across a recreate. */
     private static final String STATE_OPEN = "x11_apps_open";
+    /** What was searched for and the apps selected, kept across a recreate (the phone turned). */
+    private static final String STATE_QUERY = "x11_apps_query";
+    private static final String STATE_SELECTED = "x11_apps_selected";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService loadExecutor = Executors.newSingleThreadExecutor(runnable -> {
@@ -115,8 +118,12 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         setPreferenceScreen(screen);
         store = new X11AppSettingsStore(context);
         Bundle args = getArguments();
-        if (savedInstanceState != null) openOnBind = savedInstanceState.getString(STATE_OPEN);
-        else if (args != null) openOnBind = args.getString(SettingsActivity.EXTRA_INITIAL_PLACE);
+        if (savedInstanceState != null) {
+            openOnBind = savedInstanceState.getString(STATE_OPEN);
+            query = savedInstanceState.getString(STATE_QUERY, "");
+            List<String> ids = savedInstanceState.getStringArrayList(STATE_SELECTED);
+            if (ids != null) selected.addAll(ids);
+        } else if (args != null) openOnBind = args.getString(SettingsActivity.EXTRA_INITIAL_PLACE);
 
         Preference loading = new Preference(context);
         loading.setKey("x11_apps_loading");
@@ -151,6 +158,10 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         bar.findViewById(R.id.linux_apps_selection_close).setOnClickListener(v -> endSelection());
         hideButton.setOnClickListener(v -> setSelectedHidden(true));
         showButton.setOnClickListener(v -> setSelectedHidden(false));
+        // On its side with the keyboard up there is no room for both the list and the bar.
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) v.post(this::placeBar);
+        });
         return frame;
     }
 
@@ -193,6 +204,8 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (openOnBind != null) outState.putString(STATE_OPEN, openOnBind);
+        outState.putString(STATE_QUERY, query);
+        outState.putStringArrayList(STATE_SELECTED, new ArrayList<>(selected));
     }
 
     @Override
@@ -337,6 +350,11 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
     }
 
     private void toggle(@NonNull String appId) {
+        // Picking apps comes after searching for them: the keyboard gives its room back.
+        View page = getView();
+        android.view.inputmethod.InputMethodManager ime = !selected.isEmpty() || page == null ? null
+            : page.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (ime != null) ime.hideSoftInputFromWindow(page.getWindowToken(), 0);
         if (!selected.remove(appId)) selected.add(appId);
         showSelection();
     }
@@ -381,7 +399,7 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         endSelectionOnBack.setEnabled(selecting);
         View bar = selectionBar;
         if (bar == null) return;
-        bar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        placeBar();
         if (selectionCount != null) {
             selectionCount.setText(getResources().getQuantityString(R.plurals.settings_x11_apps_selected,
                 selected.size(), selected.size()));
@@ -389,15 +407,23 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         boolean[] actions = drawerActions();
         if (hideButton != null) hideButton.setVisibility(actions[0] ? View.VISIBLE : View.GONE);
         if (showButton != null) showButton.setVisibility(actions[1] ? View.VISIBLE : View.GONE);
+    }
+
+    /** The bar shows while apps are selected and it leaves the list at least its own height. */
+    private void placeBar() {
+        View bar = selectionBar;
+        if (bar == null) return;
+        int room = ((View) bar.getParent()).getHeight();
+        boolean fits = room == 0 || room >= 2 * bar.getHeight();
+        bar.setVisibility(selected.isEmpty() ? View.GONE : fits ? View.VISIBLE : View.INVISIBLE);
         // The last rows scroll clear of the bar while it shows.
         RecyclerView list = getListView();
-        if (list != null) {
-            bar.post(() -> {
-                int base = Math.round(24f * list.getResources().getDisplayMetrics().density);
-                int extra = bar.getVisibility() == View.VISIBLE ? bar.getHeight() : 0;
-                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), base + extra);
-            });
-        }
+        if (list == null) return;
+        bar.post(() -> {
+            int base = Math.round(24f * list.getResources().getDisplayMetrics().density);
+            int extra = bar.getVisibility() == View.VISIBLE ? bar.getHeight() : 0;
+            list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), base + extra);
+        });
     }
 
     /** A row that shows whether it is selected. */

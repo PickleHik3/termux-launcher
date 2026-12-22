@@ -170,6 +170,19 @@ public final class PaneLookSettings implements PaneLook.Source {
         return com.termux.app.chrome.TrmxGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
     }
 
+    @Nullable private java.util.function.Supplier<com.termux.app.chrome.GlassRefraction.Look> mRefraction;
+
+    /** The refraction the panes' glass is built with now; the supplier answers null for none. */
+    public void setRefraction(@Nullable java.util.function.Supplier<com.termux.app.chrome.GlassRefraction.Look> look) {
+        mRefraction = look;
+    }
+
+    @NonNull @Override
+    public String materialKey() {
+        return mLooks.wear(com.termux.app.look.Wearer.TILED_WINDOW).grainStop + "/"
+            + (mRefraction == null ? null : mRefraction.get());
+    }
+
     /** The rim is always drawn: its opacity is the colour's alpha ({@link RimColour}); the old switch is not read. */
     @Override public boolean rimOn() { return true; }
 
