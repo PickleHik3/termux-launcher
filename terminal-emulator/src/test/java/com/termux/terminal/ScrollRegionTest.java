@@ -180,5 +180,12 @@ public class ScrollRegionTest extends TerminalTestCase {
 	public void testCursorOutsideTheSideMargins() {
 		withTerminalSized(10, 2).enterString("\033[?69h\033[3;5s\033[1;8H\033[C").assertCursorAt(0, 8);
 		enterString("\033[9C").assertCursorAt(0, 9);
+		// Back and forward index scroll at the margins only.
+		withTerminalSized(6, 1).enterString("abcdef\033[?69h\033[3;4s\033[1;6H\0339").assertLinesAre("abcdef").assertCursorAt(0, 5);
+		enterString("\033[1;1H\0336").assertLinesAre("abcdef").assertCursorAt(0, 0);
+	}
+
+	public void testLowerLeftCorner() {
+		withTerminalSized(6, 3).enterString("\033F").assertCursorAt(2, 0);
 	}
 }

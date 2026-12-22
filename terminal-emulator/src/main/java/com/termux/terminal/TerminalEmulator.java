@@ -3791,8 +3791,9 @@ public final class TerminalEmulator {
                 break;
             case // Back index (http://www.vt100.net/docs/vt510-rm/DECBI). Move left, insert blank column if start.
             '6':
-                if (mCursorCol > mLeftMargin) {
-                    mCursorCol--;
+                if (mCursorCol != mLeftMargin) {
+                    // Left of the margin it moves too, and at the edge of the screen it stays.
+                    if (mCursorCol > 0) mCursorCol--;
                     mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
@@ -3810,8 +3811,8 @@ public final class TerminalEmulator {
                 break;
             case // Forward Index (http://www.vt100.net/docs/vt510-rm/DECFI). Move right, insert blank column if end.
             '9':
-                if (mCursorCol < mRightMargin - 1) {
-                    mCursorCol++;
+                if (mCursorCol != mRightMargin - 1) {
+                    if (mCursorCol < mColumns - 1) mCursorCol++;
                     mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
@@ -3837,7 +3838,7 @@ public final class TerminalEmulator {
                 break;
             case // Cursor to lower-left corner of screen
             'F':
-                setCursorRowCol(0, mBottomMargin - 1);
+                setCursorRowCol(mBottomMargin - 1, 0);
                 break;
             case // Tab set
             'H':
