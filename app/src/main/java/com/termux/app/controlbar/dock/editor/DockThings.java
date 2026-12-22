@@ -1380,6 +1380,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public boolean railed() {
+        DockEditorController controller = mController;
+        return controller != null && controller.railed();
+    }
+
+    @Override
     public int linkState() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen() || controller.kind() == DockLayoutKind.HOME) return LINK_NONE;

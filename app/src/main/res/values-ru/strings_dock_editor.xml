@@ -201,6 +201,7 @@
     </plurals>
     <string name="dock_board_link">Как в Терминале</string>
     <string name="dock_board_linked">Приложения Linux используют Dock Терминала. Выключите, чтобы у них был свой.</string>
+    <string name="dock_board_railed">Поверните телефон вертикально, чтобы изменить Dock.</string>
     <string name="dock_editor_number">Номер</string>
     <string name="dock_table_items">Виджеты</string>
     <string name="dock_table_widgets_apps">Приложения и медиа</string>

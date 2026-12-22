@@ -653,10 +653,25 @@ public class MiniatureShellTest {
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
+        boolean railed;
+        @Override public boolean railed() { return railed; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
         @Override public int totalRoom() { return 30 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
+    }
+
+    /** On its side the Dock cannot be arranged: a sentence says so in place of a list that would add nothing. */
+    @Test public void aDockOnItsSideSaysToTurnThePhone() {
+        FakeBoard board = new FakeBoard();
+        board.railed = true;
+        arrange(board);
+        assertEquals(View.GONE, controller.shelfScroll().getVisibility());
+        java.util.ArrayList<View> found = new java.util.ArrayList<>();
+        shell.getRootView().findViewsWithText(found, shell.getContext().getString(com.termux.R.string.dock_board_railed),
+            View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, found.size());
+        assertEquals(View.VISIBLE, found.get(0).getVisibility());
     }
 
     @NonNull

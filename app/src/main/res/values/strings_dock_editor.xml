@@ -246,6 +246,7 @@
     </plurals>
     <string name="dock_board_link">Same as Terminal</string>
     <string name="dock_board_linked">Linux apps use your Terminal Dock. Turn this off to give them their own.</string>
+    <string name="dock_board_railed">Turn your phone upright to edit the Dock.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
     <string name="dock_table_items">Widgets</string>

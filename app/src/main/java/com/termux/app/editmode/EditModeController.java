@@ -3550,11 +3550,26 @@ public final class EditModeController {
         if (mShelfCard != null) mShelfCard.requestLayout();
     }
 
-    /** The list stands unless a card has its place, or this Dock is Terminal's and holds nothing of its own. */
+    /** The list stands unless a card has its place, this Dock is Terminal's, or it is on its side. */
     private void refreshShelfRoom() {
         if (mShelfScroll != null) {
-            setVisible(mShelfScroll, mSubShown != null || (!mItemFormShown && !mLinkedShown));
+            setVisible(mShelfScroll, !mRailShown && (mSubShown != null || (!mItemFormShown && !mLinkedShown)));
         }
+    }
+
+    /** The Dock stands on its side, where nothing is arranged, and the words that say so. */
+    private boolean mRailShown;
+    @Nullable private TextView mRailNote;
+
+    /** A sentence that stands where the list was, hidden until it is true. */
+    @NonNull
+    private TextView sheetNote(@NonNull Context context, int words) {
+        TextView note = text(context, words, 14, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        note.setSingleLine(false);
+        note.setMaxLines(Integer.MAX_VALUE);
+        note.setEllipsize(null);
+        note.setVisibility(View.GONE);
+        return note;
     }
 
     /** Whether the Dock in front is Terminal's, shared ("Same as Terminal" is on), and the words that say so. */
@@ -3605,14 +3620,11 @@ public final class EditModeController {
             if (board != null) board.tapLink();
         });
         // On, there is nothing of its own to add to: the sentence stands where the list was.
-        TextView note = text(context, R.string.dock_board_linked, 14,
-            com.google.android.material.R.attr.colorOnSurfaceVariant);
-        note.setSingleLine(false);
-        note.setMaxLines(Integer.MAX_VALUE);
-        note.setEllipsize(null);
-        note.setVisibility(View.GONE);
-        link.addView(note);
-        mLinkNote = note;
+        mLinkNote = sheetNote(context, R.string.dock_board_linked);
+        link.addView(mLinkNote);
+        mRailNote = sheetNote(context, R.string.dock_board_railed);
+        mRailNote.setPadding(gap, gap, gap, gap);
+        column.addView(mRailNote);
         link.setPadding(gap, 0, gap, gap / 2);
         link.setVisibility(View.GONE);
         column.addView(link);
@@ -3695,7 +3707,9 @@ public final class EditModeController {
         int layout = front == EditPlaces.HOME ? SWITCH_HOME
             : board.workspaceLayout() == DockBoard.LAYOUT_DISPLAY ? SWITCH_DISPLAY : SWITCH_TERMINAL;
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
-        int link = board.linkState();
+        mRailShown = board.railed();
+        if (mRailNote != null) setVisible(mRailNote, mRailShown);
+        int link = mRailShown ? DockBoard.LINK_NONE : board.linkState();
         if (mLinkRow != null) mLinkRow.setVisibility(link == DockBoard.LINK_NONE || mItemFormShown || mSubShown != null
             ? View.GONE : View.VISIBLE);
         if (mLinkSwitch != null && mLinkSwitch.isChecked() != (link == DockBoard.LINK_ON)) {

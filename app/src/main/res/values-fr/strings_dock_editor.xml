@@ -198,6 +198,7 @@
     </plurals>
     <string name="dock_board_link">Identique au Terminal</string>
     <string name="dock_board_linked">Les applis Linux utilisent le Dock du Terminal. Désactivez pour leur donner le leur.</string>
+    <string name="dock_board_railed">Tenez votre téléphone à la verticale pour modifier le Dock.</string>
     <string name="dock_editor_number">Numéro</string>
     <string name="dock_table_items">Widgets</string>
     <string name="dock_table_widgets_apps">Applis et média</string>
