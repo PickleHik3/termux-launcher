@@ -1699,12 +1699,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         syncAfterBulkWrite();
     }
 
-    /** The Dock card's options and the apps row's Most used switch back as they ship. */
+    /** The Dock card's options back as they ship. */
     private void resetDockOptions() {
         Context context = mHost.context();
         for (String key : new String[] {"app_launcher_notification_dots",
-            "app_launcher_quick_reply_swipe", "app_launcher_bw_icons",
-            "app_launcher_most_used_page"}) {
+            "app_launcher_quick_reply_swipe", "app_launcher_bw_icons"}) {
             boolean shipped = EditorSettingsSnapshot.defaultOf(key);
             if (AppearanceSettingsStore.getBoolean(context, key, shipped) != shipped)
                 AppearanceSettingsStore.putBoolean(context, key, shipped);
@@ -6350,16 +6349,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
         @NonNull @Override public CharSequence iconSizeName() {
             return chosenIconSize().name();
-        }
-
-        @Override public boolean mostUsed() {
-            return AppearanceSettingsStore.getBoolean(mHost.context(),
-                "app_launcher_most_used_page", false);
-        }
-
-        @Override public void setMostUsed(boolean on) {
-            AppearanceSettingsStore.putBoolean(mHost.context(), "app_launcher_most_used_page", on);
-            settingsWritten();
         }
 
         @NonNull @Override public CharSequence iconPack() {

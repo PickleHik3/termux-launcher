@@ -97,9 +97,9 @@ public class AppDeckLayoutTest {
     @Test
     public void aTallerDeckHoldsMoreRowsOfIcons() {
         AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
-        one.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 1);
+        one.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 1);
         AppDeckLayout.Geometry two = new AppDeckLayout.Geometry();
-        two.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1.6f, 2);
+        two.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 1.6f, 2);
         assertEquals(1, one.rows);
         assertEquals(2, two.rows);
         assertEquals("the icons keep their size", 1f, two.scale, EPS);
@@ -124,11 +124,11 @@ public class AppDeckLayoutTest {
     @Test
     public void aTallerDeckWithRowsOffGrowsOneRow() {
         AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
-        one.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 1);
+        one.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 1);
         AppDeckLayout.Geometry two = new AppDeckLayout.Geometry();
         two.multiRow = false;
         two.gapDp = 8;
-        two.place(0f, 400f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1.6f, 2);
+        two.place(0f, 400f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 1.6f, 2);
         assertEquals(1, two.rows);
         assertEquals(1.6f, two.scale, EPS);
         int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(two.iconDensity(1f));
@@ -142,11 +142,11 @@ public class AppDeckLayoutTest {
     @Test
     public void aTallDeckWithFewAppsUsesOnlyTheRowsItNeeds() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 3, 1f, 0, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 3, 1f, 0, 1f, 2);
         assertEquals(2, g.rows);
         assertEquals(1, g.rowsShown);
         assertEquals((g.deckTop + g.deckBottom) / 2f, g.slotCentreY(0), EPS);
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, g.perRow + 1, 1f, 0, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, g.perRow + 1, 1f, 0, 1f, 2);
         assertEquals(2, g.rowsShown);
         assertEquals(1, g.pages);
     }
@@ -155,10 +155,10 @@ public class AppDeckLayoutTest {
     @Test
     public void rowsShrinkTheirIconsOnlyAsFarAsTheyMust() {
         AppDeckLayout.Geometry roomy = new AppDeckLayout.Geometry();
-        roomy.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 2);
+        roomy.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 2);
         assertEquals(1f, roomy.scale, EPS);
         AppDeckLayout.Geometry tight = new AppDeckLayout.Geometry();
-        tight.place(0f, 240f, 0f, 84f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 2);
+        tight.place(0f, 240f, 0f, 84f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 2);
         assertEquals(2, tight.rows);
         assertTrue(tight.scale < 1f && tight.scale >= AppDeckLayout.ROW_LEAST_SCALE);
     }
@@ -180,7 +180,7 @@ public class AppDeckLayoutTest {
     @Test
     public void aPinPartedAtARowsEndMovesToTheNextRowsStart() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 1f, 2);
         int perRow = g.perRow;
         assertEquals(-(perRow - 1) * g.targetPx, g.shiftAcross(perRow - 1, 1), EPS);
         assertEquals(g.rowPx, g.shiftDown(perRow - 1, 1), EPS);
@@ -191,21 +191,18 @@ public class AppDeckLayoutTest {
         assertEquals(0f, g.shiftAcross(3, 0), EPS);
     }
 
-    /**
-     * A carry hides the Most-used page, which may leave one page: the page marks' band is held,
-     * so the icons keep the line they stood on before the carry (review 2026-12-12).
-     */
+    /** Beside a deck that marks its pages, one page keeps the marks' band: both stand on one line. */
     @Test
-    public void aCarryKeepsTheIconsLine() {
-        AppDeckLayout.Geometry rest = new AppDeckLayout.Geometry();
-        rest.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 2, 1f, 1);
-        assertEquals("the pins' page and the Most-used page", 2, rest.pages);
-        AppDeckLayout.Geometry carried = new AppDeckLayout.Geometry();
-        carried.railHeld = true;
-        carried.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 0, 1f, 1);
-        assertEquals(1, carried.pages);
-        assertEquals(rest.iconCentreY, carried.iconCentreY, EPS);
-        assertEquals(rest.slotCentreY(0), carried.slotCentreY(0), EPS);
+    public void oneHeldPageStandsOnThePagedDecksLine() {
+        AppDeckLayout.Geometry paged = new AppDeckLayout.Geometry();
+        paged.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 1f, 1);
+        assertTrue(paged.pages > 1);
+        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
+        one.railHeld = true;
+        one.place(0f, 120f, 0f, 68f, 40f, 6f, 0, 0, 2, 1f, 0, 1f, 1);
+        assertEquals(1, one.pages);
+        assertEquals(paged.iconCentreY, one.iconCentreY, EPS);
+        assertEquals(paged.slotCentreY(0), one.slotCentreY(0), EPS);
     }
 
     /** One page has no page marks to stand above: its icons sit in the middle of the item. */
@@ -392,7 +389,7 @@ public class AppDeckLayoutTest {
         // A band 1.5 times the one-line row grows the icons, the margins and the gap alike.
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
         g.gapDp = 8;
-        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 0, 1.5f);
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 1.5f);
         assertEquals(1.5f, g.scale, EPS);
         int d = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(g.iconDensity(1f));
         assertEquals(12f, iconLeft(g, 1) - (iconLeft(g, 0) + d), EPS);

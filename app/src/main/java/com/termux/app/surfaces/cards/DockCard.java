@@ -78,8 +78,7 @@ public final class DockCard {
             R.string.editor_dock_option_notification_dots, 0),
         QUICK_REPLY(R.drawable.ic_ms_swipe_up_alt, R.string.editor_dock_option_quick_reply,
             R.string.editor_dock_option_quick_reply_hint),
-        MONOCHROME(R.drawable.ic_ed_monochrome, R.string.editor_dock_option_monochrome, 0),
-        MOST_USED(R.drawable.ic_ms_star, R.string.editor_dock_most_used, 0);
+        MONOCHROME(R.drawable.ic_ed_monochrome, R.string.editor_dock_option_monochrome, 0);
 
         @DrawableRes final int glyph;
         @StringRes final int word;
@@ -119,8 +118,6 @@ public final class DockCard {
         @NonNull default CharSequence iconSizeName() {
             return "";
         }
-        boolean mostUsed();
-        void setMostUsed(boolean on);
         /** The apps row's icon pack as its row names it. */
         @NonNull CharSequence iconPack();
         void pickIconPack();
@@ -143,8 +140,7 @@ public final class DockCard {
         EditorRows.CardRows rows = new EditorRows.CardRows();
         if (offers.appsRow)
             rows.tier(1, Row.DOCK_APP_ICONS)
-                .tier(2, Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME,
-                    Row.DOCK_MOST_USED);
+                .tier(2, Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME);
         return rows
             .pair(3, Row.OPACITY, Row.FROST)
             .build();
@@ -220,12 +216,11 @@ public final class DockCard {
                         context.getString(option.word)));
                 List<Option> options = chipOptions();
                 mOptions = com.termux.app.surfaces.rows.SwitchChipsRow.build(context, items,
-                    (index, checked) -> setChip(options.get(index), checked));
+                    (index, checked) -> mHost.setOption(options.get(index), checked));
                 restateOptions();
                 return mOptions.root;
             }
-            case DOCK_MONOCHROME:
-            case DOCK_MOST_USED: {
+            case DOCK_MONOCHROME: {
                 return new android.widget.Space(context);
             }
             case DOCK_APP_ICONS: {
@@ -322,20 +317,7 @@ public final class DockCard {
     static List<Option> chipOptions() {
         List<Option> options = new ArrayList<>(SHOW_HIDE);
         options.add(Option.MONOCHROME);
-        options.add(Option.MOST_USED);
         return options;
-    }
-
-    /** Most used is the apps row's; every other chip is a dock option. */
-    private boolean chipOn(@NonNull Option option) {
-        return option == Option.MOST_USED ? mHost.mostUsed() : mHost.option(option);
-    }
-
-    private void setChip(@NonNull Option option, boolean on) {
-        if (option == Option.MOST_USED)
-            mHost.setMostUsed(on);
-        else
-            mHost.setOption(option, on);
     }
 
     private void restateOptions() {
@@ -344,7 +326,7 @@ public final class DockCard {
             return;
         List<Option> options = chipOptions();
         for (int i = 0; i < options.size(); i++)
-            chips.setChecked(i, chipOn(options.get(i)));
+            chips.setChecked(i, mHost.option(options.get(i)));
     }
 
     /** A picker option that previews its choice by its glyph. */

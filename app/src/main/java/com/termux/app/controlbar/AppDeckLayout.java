@@ -168,17 +168,6 @@ public final class AppDeckLayout {
         return (apps + perPage - 1) / perPage;
     }
 
-    /**
-     * How many pages {@code pinned} pins and then {@code trailing} Most-used apps take at
-     * {@code perPage}: the pins' pages, then one more for the Most-used apps, which never share a
-     * page with a pin. At least one.
-     */
-    public static int pageCount(int pinned, int trailing, int perPage) {
-        if (perPage <= 0) return 1;
-        int pins = pinned <= 0 ? 0 : pageCount(pinned, perPage);
-        return Math.max(1, pins + (trailing > 0 ? 1 : 0));
-    }
-
     /** Where the deck stands while a swipe has travelled {@code dragPx} from page {@code page}. */
     public static float dragPosition(int page, float dragPx, float pageWidthPx, int pages) {
         float pos = page - (pageWidthPx > 0f ? dragPx / pageWidthPx : 0f);
@@ -237,19 +226,18 @@ public final class AppDeckLayout {
         /** The most apps a page could hold here ({@link AppDeckLayout#capacity}, less the leading cells). */
         public int capacity;
         public int pages = 1;
-        /** The pins, which fill the first pages, and the Most-used apps on the page after them. */
-        public int pinned;
-        public int trailing;
+        /** The apps the deck holds, page after page. */
+        public int apps;
         /** The rail's centre line, in the deck's bottom band. */
         public float railCentreY;
         /**
-         * A deck on one line (the top row): no band for page dots, one page, no Most-used page; the
+         * A deck on one line (the top row): no band for page dots, one page; the
          * pins past what the line holds are not shown. Set before {@link #place}.
          */
         public boolean oneLine;
         /**
-         * The rail's band stays though one page shows: a carry holds the Most-used page back and
-         * the icons must not leave their line under it. Set before {@link #place}.
+         * The rail's band stays though one page shows: the deck beside this one marks its pages, and
+         * the icons of the two stand on one line. Set before {@link #place}.
          */
         public boolean railHeld;
         /**
@@ -306,18 +294,7 @@ public final class AppDeckLayout {
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted) {
             place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, leading, apps, density,
-                wanted, 0);
-        }
-
-        /**
-         * As above with {@code mostUsed} Most-used apps after the {@code apps} pins: they stand
-         * alone on the last page, as many as a page holds.
-         */
-        public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
-                          float gapPx, int pillCells, int leading, int apps, float density, int wanted,
-                          int mostUsed) {
-            place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, leading, apps, density,
-                wanted, mostUsed, 1f);
+                wanted, 1f);
         }
 
         /**
@@ -327,9 +304,9 @@ public final class AppDeckLayout {
          */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted,
-                          int mostUsed, float scale) {
+                          float scale) {
             place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, leading, apps, density, wanted,
-                mostUsed, scale, 1);
+                scale, 1);
         }
 
         /**
@@ -340,7 +317,7 @@ public final class AppDeckLayout {
          */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted,
-                          int mostUsed, float scale, int lines) {
+                          float scale, int lines) {
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
             rows = oneLine || !multiRow ? 1 : rowsFor(lines, (deckBottom - deckTop) / density);
@@ -392,18 +369,17 @@ public final class AppDeckLayout {
             }
             perRow = wanted <= 0 ? most : Math.min(wanted, most);
             perPage = perRow * rows;
-            pinned = Math.max(0, apps);
-            trailing = oneLine ? 0 : Math.max(0, Math.min(mostUsed, perPage));
-            pages = oneLine ? Math.min(1, pageCount(pinned, 0, perPage)) : pageCount(pinned, trailing, perPage);
-            // The rail's band is kept only while there are pages to mark (or one held back for a
-            // carry): one page stands in the middle.
+            this.apps = Math.max(0, apps);
+            pages = oneLine ? 1 : pageCount(this.apps, perPage);
+            // The rail's band is kept only while there are pages to mark (or its neighbour's are,
+            // railHeld): one page stands in the middle.
             float band = pages > 1 || railHeld ? (rows > 1 ? ROWS_RAIL_BAND_DP : RAIL_BAND_DP) * density : 0f;
             rowsTop = deckTop;
             rowsPx = Math.max(0f, deckBottom - deckTop - band);
             iconCentreY = rowsTop + rowsPx / 2f;
             railCentreY = deckBottom - band / 2f;
             radiusPx = RADIUS_DP * density;
-            spread(pinned + trailing);
+            spread(this.apps);
         }
 
         /** The density the icons are drawn at: {@link #iconDensity}, or {@code density} before the deck is placed. */
@@ -411,57 +387,29 @@ public final class AppDeckLayout {
             return iconDensity > 0f ? iconDensity : density;
         }
 
-        /** Whether the deck holds nothing: no pin, no Most-used app, no cell before the apps. */
+        /** Whether the deck holds nothing: no app, no cell before the apps. */
         public boolean isEmpty() {
-            return pinned + trailing + leading == 0;
+            return apps + leading == 0;
         }
 
-        /** How many pages the pins take, before the Most-used page. */
-        public int pinnedPages() {
-            return pinned <= 0 || perPage <= 0 ? 0 : pageCount(pinned, perPage);
-        }
-
-        /** The page app {@code index} (pins first, then the Most-used apps) stands on. */
+        /** The page app {@code index} stands on. */
         public int pageOf(int index) {
-            if (perPage <= 0) return 0;
-            return index < pinned ? index / perPage : pinnedPages();
+            return perPage <= 0 ? 0 : index / perPage;
         }
 
         /** The slot on its page app {@code index} stands in. */
         public int slotOf(int index) {
-            if (perPage <= 0) return 0;
-            return index < pinned ? index % perPage : index - pinned;
+            return perPage <= 0 ? 0 : index % perPage;
         }
 
         /** The index of the first app on {@code page}. */
         public int firstOf(int page) {
-            return page < pinnedPages() ? page * Math.max(1, perPage) : pinned;
+            return page * Math.max(1, perPage);
         }
 
         /** How many apps stand on {@code page}. */
         public int shownOn(int page) {
-            if (perPage <= 0) return 0;
-            if (page < pinnedPages()) return Math.min(perPage, pinned - page * perPage);
-            return page == pinnedPages() ? trailing : 0;
-        }
-
-        /** Whether app {@code index} is one of the Most-used apps rather than a pin. */
-        public boolean isMostUsed(int index) {
-            return index >= pinned;
-        }
-
-        /** Whether {@code page} is the Most-used apps page. */
-        public boolean isMostUsedPage(int page) {
-            return trailing > 0 && page == pinnedPages();
-        }
-
-        /**
-         * The page to show once the deck is placed again, {@code page} shown before: the Most-used
-         * page stays the Most-used page when the pins' pages before it grew or shrank
-         * ({@code wasMostUsed}, from {@link #isMostUsedPage} before the place); any other page keeps its number.
-         */
-        public int followPage(int page, boolean wasMostUsed) {
-            return wasMostUsed && trailing > 0 ? pinnedPages() : page;
+            return Math.max(0, Math.min(perPage, apps - page * perPage));
         }
 
         /**
@@ -512,7 +460,7 @@ public final class AppDeckLayout {
                 && pillLeft == other.pillLeft && pillRight == other.pillRight
                 && iconCentreY == other.iconCentreY && targetPx == other.targetPx
                 && firstSlotLeft == other.firstSlotLeft && perPage == other.perPage
-                && pages == other.pages && pinned == other.pinned && trailing == other.trailing
+                && pages == other.pages && apps == other.apps
                 && railCentreY == other.railCentreY && rows == other.rows && perRow == other.perRow
                 && rowsShown == other.rowsShown && rowsTop == other.rowsTop && rowPx == other.rowPx
                 && radiusPx == other.radiusPx && iconDensity == other.iconDensity
@@ -539,8 +487,7 @@ public final class AppDeckLayout {
             firstSlotLeft = other.firstSlotLeft;
             perPage = other.perPage;
             pages = other.pages;
-            pinned = other.pinned;
-            trailing = other.trailing;
+            apps = other.apps;
             railCentreY = other.railCentreY;
             rows = other.rows;
             perRow = other.perRow;

@@ -42,30 +42,6 @@ public class DockPagingModelTest {
     }
 
     @Test
-    public void theMostUsedPageIsAnExtraTrailingPageWhenItIsShown() {
-        assertEquals(2, DockPagingModel.pinnedPageCount(6, 3, false));
-        assertEquals(3, DockPagingModel.pinnedPageCount(6, 3, true));
-        // Even an empty pinned row gets a second page from the dynamic one.
-        assertEquals(1, DockPagingModel.pinnedPageCount(0, 3, false));
-        assertEquals(2, DockPagingModel.pinnedPageCount(0, 3, true));
-    }
-
-    @Test
-    public void theMostUsedPageOwnsTheIndexAfterTheRealPinnedPages() {
-        assertEquals(2, DockPagingModel.dynamicPageIndex(6, 3, true));
-        assertTrue(DockPagingModel.isMostUsedDynamicPage(2, 6, 3, true));
-        assertFalse(DockPagingModel.isMostUsedDynamicPage(1, 6, 3, true));
-        assertFalse(DockPagingModel.isMostUsedDynamicPage(3, 6, 3, true));
-    }
-
-    @Test
-    public void withoutTheMostUsedPageNoIndexIsDynamic() {
-        assertEquals(-1, DockPagingModel.dynamicPageIndex(6, 3, false));
-        assertFalse(DockPagingModel.isMostUsedDynamicPage(2, 6, 3, false));
-        assertFalse(DockPagingModel.isMostUsedDynamicPage(0, 0, 3, false));
-    }
-
-    @Test
     public void pinnedPagesStartAtWholeMultiplesOfTheCapacity() {
         assertEquals(0, DockPagingModel.pinnedPageStart(0, 4));
         assertEquals(4, DockPagingModel.pinnedPageStart(1, 4));
@@ -362,22 +338,9 @@ public class DockPagingModelTest {
 
     @Test
     public void aRailPagesTheSameWayARowDoesWithTheColumnsOwnPerPage() {
-        // A 300px column of 100px slots holds 3 items per page; 7 pinned items make 3 real
-        // pages, and the most-used page trails them as page index 3.
+        // A 300px column of 100px slots holds 3 items per page; 7 pinned items make 3 pages.
         int perPage = DockPagingModel.railItemsPerPage(300, 100);
         assertEquals(3, perPage);
         assertEquals(3, DockPagingModel.realPinnedPageCount(7, perPage));
-        assertEquals(4, DockPagingModel.pinnedPageCount(7, perPage, true));
-        assertEquals(3, DockPagingModel.dynamicPageIndex(7, perPage, true));
-        assertTrue(DockPagingModel.isMostUsedDynamicPage(3, 7, perPage, true));
-        assertFalse(DockPagingModel.isMostUsedDynamicPage(2, 7, perPage, true));
-    }
-
-    @Test
-    public void aRailWithNoRecentEntriesGetsNoExtraPage() {
-        int perPage = DockPagingModel.railItemsPerPage(300, 100);
-        assertEquals(3, DockPagingModel.pinnedPageCount(7, perPage, false));
-        assertEquals(-1, DockPagingModel.dynamicPageIndex(7, perPage, false));
-        assertFalse(DockPagingModel.isMostUsedDynamicPage(3, 7, perPage, false));
     }
 }

@@ -334,8 +334,8 @@ public class EditorCardSheetFitTest {
             Fixture fixture = new Fixture(EditorCard.DOCK, scale);
             fixture.layOut();
             List<com.google.android.material.chip.Chip> chips = dockChips(fixture.sheet.rows());
-            assertEquals("scale " + scale + ": the four show/hide options, Monochrome icons and Most used",
-                6, chips.size());
+            assertEquals("scale " + scale + ": the four show/hide options and Monochrome icons",
+                5, chips.size());
             for (com.google.android.material.chip.Chip chip : chips) {
                 assertTrue(chip.getText() + ": single line, ellipsized", chip.getMaxLines() == 1
                     || chip.isSingleLine());
@@ -931,8 +931,6 @@ public class EditorCardSheetFitTest {
         @Override public int appIconsFrom() { return 3; }
         @Override public int appIconsTo() { return 10; }
         @Override public void setAppIcons(int count) {}
-        @Override public boolean mostUsed() { return true; }
-        @Override public void setMostUsed(boolean on) {}
         @NonNull @Override public CharSequence iconPack() { return "System"; }
         @Override public void pickIconPack() {}
         @Override public boolean azGlass() { return false; }

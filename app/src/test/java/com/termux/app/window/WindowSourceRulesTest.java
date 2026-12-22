@@ -313,7 +313,6 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/surfaces/SurfaceEditorController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/surfaces/cards/DockCard.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/terminal/TerminalCommandPaletteController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules

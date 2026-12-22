@@ -81,7 +81,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Notification badge | `notifications.badge_style` | dot, count | dot | Whether an app icon shows a dot or the number of notifications. |
 | Quick reply swipe | `home.quick_reply_swipe` | false, true | true | Swipe up on an app icon that has a notification to reply from the dock. |
 | Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
-| Frequent apps in dock | `drawer.most_used_page` | false, true | false | Adds a page to the dock with the apps you open most. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
 | Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |
 | Button names | `dock.button_names` | false, true | true | Shows a small name under each icon on the Dock. |

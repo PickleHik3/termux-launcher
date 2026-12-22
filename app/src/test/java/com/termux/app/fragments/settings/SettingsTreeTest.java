@@ -107,7 +107,6 @@ public class SettingsTreeTest {
         {"GeneralPreferencesFragment", "app_launcher_help"},
         {"TerminalTextPreferencesFragment", "fullscreen"},
         {"LauncherPreferencesFragment", "app_haptics_enabled"},
-        {"LauncherPreferencesFragment", "app_launcher_most_used_page"},
         {"LauncherDockPreferencesFragment", "app_launcher_default_buttons"},
         {"LauncherPreferencesFragment", "app_launcher_input_char"},
         {"LauncherPreferencesFragment", "app_launcher_quick_reply_swipe"},

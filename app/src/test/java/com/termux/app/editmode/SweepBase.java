@@ -261,7 +261,6 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.ICON_SIZE, "m");
             keyedOthers.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);
-            keyedOthers.put(EditSession.Keyed.MOST_USED_PAGE, EditSession.OFF);
             keyedOthers.put(EditSession.Keyed.DOCK_FORM, EditSession.Keyed.DOCK_DOCKED);
             try {
                 colours = new TerminalColours(new TerminalColours.Source() {

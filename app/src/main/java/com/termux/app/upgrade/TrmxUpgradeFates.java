@@ -118,7 +118,6 @@ public final class TrmxUpgradeFates {
         // Home, the drawer and notifications.
         m.put(SettingDeclarations.NOTIFICATION_DOTS.id, Fate.CARRY);
         m.put(SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id, Fate.CARRY);
-        m.put(SettingDeclarations.MOST_USED_PAGE.id, Fate.CARRY);
         // App search's two rows (Workspace › Search) kept their v1 keys.
         m.put(SettingDeclarations.OPEN_ONLY_MATCH.id, Fate.CARRY);
         m.put(SettingDeclarations.PALETTE_GLANCE.id, Fate.CARRY);

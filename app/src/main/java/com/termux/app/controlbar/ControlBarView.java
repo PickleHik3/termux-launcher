@@ -418,12 +418,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         @Nullable public final LauncherAppEntry entry;
         /** The dock folder this tile opens, its {@link #icon} the folder's preview; null for an app. */
         @Nullable public final String folderId;
-        /**
-         * An app of the Most-used apps page rather than a pin: it stands after every pin, opens and
-         * holds as an app, and is never carried, reordered or dropped into.
-         */
-        public final boolean mostUsed;
-
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label) {
             this(icon, label, null);
         }
@@ -441,13 +435,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
                          @Nullable String packageName, @Nullable LauncherAppEntry entry,
                          @Nullable String folderId) {
-            this(icon, label, packageName, entry, folderId, false);
-        }
-
-        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
-                         @Nullable String packageName, @Nullable LauncherAppEntry entry,
-                         @Nullable String folderId, boolean mostUsed) {
-            this.mostUsed = mostUsed;
             this.icon = icon;
             this.label = label;
             this.packageName = packageName;
@@ -600,8 +587,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Nullable private ReadingGlyphs mGlyphs;
     @Nullable private ControlBarRows mRows;
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
-    /** How many of {@link #mPinned} are pins, which stand first; the rest are Most-used apps. */
-    private int mPinCount;
     @NonNull private final Access mAccess;
     /** The place badge's backing for the ink ({@link PlacePill}), worked out as the ink changes. */
     private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, PLACE_TARGET);
@@ -718,9 +703,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private int mPinFit;
     /** The matches the rail's run holds at once (a rail has no page to turn). */
     private static final int SEARCH_RAIL_CAPACITY = 6;
-    /** The page a carry's hidden Most-used page left, and the page it clamped to; -1 when none. */
-    private int mCarryPageBefore = -1;
-    private int mCarryClampedTo = -1;
     /** Where the deck stands now, in pages: mid-swipe or settling it is between two. */
     private float mPagePos;
     /** The first pinned app on the page in front: {@link #mPinnedCells}' index 0. */
@@ -802,7 +784,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private final BuiltinWidgetGlass.SystemWatch mSystemWatch;
     @NonNull private final DeckDrawer.Source mDeckSource = new DeckDrawer.Source() {
         @Override public int appCount() {
-            return deckAppCount();
+            return mPinned.size();
         }
 
         @NonNull @Override public PinnedApp app(int index) {
@@ -1875,7 +1857,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private int topPinArtCount() {
         if (!topHoldsDeck()) return 0;
         // Before the deck is placed its line's capacity is unknown: every pin, trimmed once placed.
-        return mDeck.perPage > 0 ? Math.min(mPinCount, mDeck.perPage) : mPinCount;
+        return mDeck.perPage > 0 ? Math.min(mPinned.size(), mDeck.perPage) : mPinned.size();
     }
 
     /** The pins the top spot last rendered art for, so a new line capacity feeds them again. */
@@ -2876,20 +2858,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             case PINNED_APPS:
                 // The deck fills its span: no leading tools and no tools pill of its own (the
                 // layout's buttons beside it are those).
-                // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
-                boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
                 // On the top row the deck is one line of icons, as many as fit, on one page: in the
                 // top spot, and on the editor's board, which stands the top row in this view.
                 mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
-                // A carry hides the Most-used page: its page mark's band stays, so the icons hold their line.
-                mDeck.railHeld = carryHoldsDeck() && !mDeck.oneLine && mPinned.size() > mPinCount;
-                mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
-                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
-                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale,
-                    appsLines);
-                followDeckPage(onMostUsed);
+                mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinned.size(),
+                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage, appsScale, appsLines);
                 followDeckCorner();
-                if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
+                if (mDeckOpenCell) mDeck.spread(mPinned.size() + 1);
                 settleDeck();
                 break;
             case AZ:
@@ -3889,8 +3864,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float[] oldXY = expecting ? pinPlaces() : new float[0];
         int[] oldPage = expecting ? pinPages() : new int[0];
         mPinned = new ArrayList<>(apps);
-        mPinCount = 0;
-        while (mPinCount < mPinned.size() && !mPinned.get(mPinCount).mostUsed) mPinCount++;
         feedPinArt();
         // Pins picked into Home's carry stay empty in the places they now stand.
         if (!mPickedPins.isEmpty()) syncPickedPins();
@@ -3904,7 +3877,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (expecting) {
             List<String> newKeys = pinKeys();
-            int at = mArrival.arrived(oldKeys, newKeys, mPinCount, android.os.SystemClock.uptimeMillis());
+            int at = mArrival.arrived(oldKeys, newKeys, mPinned.size(), android.os.SystemClock.uptimeMillis());
             if (at >= 0) startArrival(at, oldKeys, oldXY, oldPage, newKeys);
         }
         invalidate();
@@ -3918,11 +3891,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArrival.expect(key, android.os.SystemClock.uptimeMillis());
     }
 
-    /** The pins' keys, in order, the Most-used page's apps left out. */
+    /** The pins' keys, in order. */
     @NonNull
     private List<String> pinKeys() {
-        List<String> keys = new ArrayList<>(mPinCount);
-        for (int i = 0; i < mPinCount && i < mPinned.size(); i++) keys.add(DeckArrival.keyOf(mPinned.get(i)));
+        List<String> keys = new ArrayList<>(mPinned.size());
+        for (int i = 0; i < mPinned.size(); i++) keys.add(DeckArrival.keyOf(mPinned.get(i)));
         return keys;
     }
 
@@ -3932,9 +3905,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     @NonNull
     private float[] pinPlaces() {
-        float[] xy = new float[2 * mPinCount];
+        float[] xy = new float[2 * mPinned.size()];
         if (!mDeckShown) return xy;
-        for (int i = 0; i < mPinCount; i++) {
+        for (int i = 0; i < mPinned.size(); i++) {
             int slot = mDeck.slotOf(i);
             xy[2 * i] = mDeck.pageOf(i) * mDeck.pageWidth() + mDeck.slotLeft(slot) + mDeck.targetPx / 2f;
             xy[2 * i + 1] = mDeck.slotCentreY(slot);
@@ -3945,9 +3918,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Each pin's page as last placed. */
     @NonNull
     private int[] pinPages() {
-        int[] pages = new int[mPinCount];
+        int[] pages = new int[mPinned.size()];
         if (!mDeckShown) return pages;
-        for (int i = 0; i < mPinCount; i++) pages[i] = mDeck.pageOf(i);
+        for (int i = 0; i < mPinned.size(); i++) pages[i] = mDeck.pageOf(i);
         return pages;
     }
 
@@ -3962,14 +3935,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         Context context = getContext();
         if (!ValueAnimator.areAnimatorsEnabled() || com.termux.app.AnimationSpeed.isOff(context)) return;
         boolean grows = !ReducedMotion.isEnabled(context);
-        mArrival.begin(at, oldKeys, oldXY, oldPage, newKeys, pinPlaces(), pinPages(), mPinCount, grows);
+        mArrival.begin(at, oldKeys, oldXY, oldPage, newKeys, pinPlaces(), pinPages(), mPinned.size(), grows);
         int page = mDeck.pageOf(at);
         mArrivalDelayMs = 0L;
         if (page != mAppPage) {
             setAppPage(page, true);
             if (grows) mArrivalDelayMs = AppDeckLayout.PAGE_SETTLE_MS;
         }
-        if (mArrivalOffsets.length < 2 * mPinCount) mArrivalOffsets = new float[2 * mPinCount];
+        if (mArrivalOffsets.length < 2 * mPinned.size()) mArrivalOffsets = new float[2 * mPinned.size()];
         ValueAnimator animator = mArrivalAnimator;
         if (animator == null) {
             animator = ValueAnimator.ofFloat(0f, 1f);
@@ -4187,14 +4160,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mSearchShown;
     }
 
-    /** How many pins the bar holds, apps and folders; the Most-used apps are not counted. */
+    /** How many pins the bar holds, apps and folders. */
     int pinnedAppCount() {
-        return mPinCount;
-    }
-
-    /** How many apps the deck draws: the pins and the Most-used apps one page holds. */
-    private int deckAppCount() {
-        return mDeckShown ? mPinCount + mDeck.trailing : mPinned.size();
+        return mPinned.size();
     }
 
     /** The packages whose pinned icons carry a notification dot; empty while dots are off. */
@@ -5216,54 +5184,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * The page in front after the deck was placed again ({@link AppDeckLayout.Geometry#followPage}):
-     * the Most-used page keeps its place when capacity moves it. {@link #mAppPage} is the one page
-     * the drawing settles to (the page animator reads it each frame), the hit targets are placed for
-     * and TalkBack reads, so all of them follow it here.
-     */
-    private void followDeckPage(boolean onMostUsed) {
-        int followed = mDeck.followPage(mAppPage, onMostUsed);
-        if (followed == mAppPage) return;
-        mAppPage = followed;
-        // TalkBack is told after the layout pass, once however many pages followed in it.
-        if (!mFollowAnnouncePending) {
-            mFollowAnnouncePending = true;
-            mMainHandler.post(mFollowAnnounce);
-        }
-    }
-
-    private boolean mFollowAnnouncePending;
-
-    /** Whether TalkBack is yet to be told, after the layout pass, that the deck's page followed. */
-    @androidx.annotation.VisibleForTesting
-    boolean followAnnouncePending() {
-        return mFollowAnnouncePending;
-    }
-    private final Runnable mFollowAnnounce = new Runnable() {
-        @Override public void run() {
-            mFollowAnnouncePending = false;
-            mAccess.invalidateRoot();
-        }
-    };
-
-    /**
-     * The deck just placed is shown: its page held to its pages (a carry's Most-used page aside),
-     * its drawer given the geometry and the page in front's pins their cells.
+     * The deck just placed is shown: its page held to its pages, its drawer given the geometry and
+     * the page in front's pins their cells.
      */
     private void settleDeck() {
         mDeckShown = true;
         int last = mDeck.pages - 1;
-        if (carryHoldsDeck()) {
-            // The Most-used page steps aside for a carry: the page the user was on comes back after it.
-            if (mAppPage > last && mCarryClampedTo < 0) {
-                mCarryPageBefore = mAppPage;
-                mCarryClampedTo = last;
-            }
-        } else if (mCarryClampedTo >= 0) {
-            if (mAppPage == mCarryClampedTo && mCarryPageBefore <= last) mAppPage = mCarryPageBefore;
-            mCarryClampedTo = -1;
-            mCarryPageBefore = -1;
-        }
         if (mAppPage > last) {
             mAppPage = last;
             stopPageAnimation();
@@ -5531,17 +5457,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 }
                 float limit = to - later * (tool + gap);
                 int fit = 0;
-                for (float probe = at; fit < mPinCount && probe + tool <= limit + gap / 2f;
+                for (float probe = at; fit < mPinned.size() && probe + tool <= limit + gap / 2f;
                      probe += tool + gap) {
                     fit++;
                 }
                 // More pins than fit: the last cell turns to the next apps, so none is out of reach.
                 mPinFit = fit;
-                int perRun = RunPages.perPage(fit, mPinCount);
-                mRunPages = RunPages.pageCount(fit, mPinCount);
+                int perRun = RunPages.perPage(fit, mPinned.size());
+                mRunPages = RunPages.pageCount(fit, mPinned.size());
                 if (mRunPage >= mRunPages) mRunPage = 0;
                 mPinnedFirst = mRunPage * perRun;
-                int shown = Math.min(perRun, mPinCount - mPinnedFirst);
+                int shown = Math.min(perRun, mPinned.size() - mPinnedFirst);
                 float first = at;
                 for (int i = 0; i < shown; i++) {
                     mPinnedCells.add(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, at, at + tool));
@@ -6692,7 +6618,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         // On the deck the finger stays the icon's: a move past the lift distance lifts it. On the
         // top row the hold is the pin's menu alone: a carry belongs to the Dock's own deck.
-        if (mDeckShown && mTopSpot == null && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
+        if (mDeckShown && mTopSpot == null) mPinCarry.longPress();
         else mPinCarry.cancel();
         mHeldPin = mPinnedFirst + index;
         Rect held = new Rect();
@@ -7024,7 +6950,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 openDeckCell(true);
                 x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
             }
-            mDrop.begin(mPinCount, mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
+            mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
         }
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
@@ -7067,11 +6993,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Pin {@code index} was lifted off the deck: its slot stays empty while it is carried. */
     void beginLift(int index) {
-        if (!mDeckShown || index < 0 || index >= mPinCount) return;
+        if (!mDeckShown || index < 0 || index >= mPinned.size()) return;
         mLiftSource = index;
-        // The Most-used page steps aside for the carry, which counts the pins alone.
-        if (mDeck.trailing > 0) place();
-        mDrop.begin(mPinCount, mDeck.perPage, mAppPage, index, mergeable(index));
+        mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, index, mergeable(index));
         applyShifts(false);
     }
 
@@ -7116,7 +7040,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The deck's hidden-by-pick mask, from the picked keys and the pins as they stand. */
     private void syncPickedPins() {
-        int n = mPinCount;
+        int n = mPinned.size();
         if (mPickedMask.length < n) mPickedMask = new boolean[n];
         java.util.Arrays.fill(mPickedMask, false);
         boolean any = false;
@@ -7144,11 +7068,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         endDrop();
     }
 
-    /** Whether a carry is under way, which hides the Most-used page: the drop counts pins alone. */
-    private boolean carryHoldsDeck() {
-        return mLiftSource >= 0 || mDeckOpenCell;
-    }
-
     private void endDrop() {
         removeCallbacks(mEdgeTurn);
         removeCallbacks(mPartTick);
@@ -7156,10 +7075,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mDropOver = false;
         mDrop.end();
         openDeckCell(false);
-        // However a carry ended, the Most-used page comes back once nothing is carried.
-        if (mDeckShown && !carryHoldsDeck() && mPinned.size() > mPinCount && mDeck.trailing == 0) {
-            place();
-        }
         if (mShiftAnimator != null) mShiftAnimator.cancel();
         java.util.Arrays.fill(mShift, 0f);
         java.util.Arrays.fill(mShiftTo, 0f);
@@ -7170,7 +7085,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Whether each pin takes the app carried (pin {@code lifted}, or -1 from outside) as a folder; reused. */
     @NonNull
     private boolean[] mergeable(int lifted) {
-        int n = mPinCount;
+        int n = mPinned.size();
         if (mMergeable.length < n) mMergeable = new boolean[n];
         // A folder carried takes no folder; an app may go into any other pin (the store says no
         // to a folder that is full or holds it already).
@@ -7342,7 +7257,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
     private void applyShifts(boolean animate) {
-        int n = mPinCount;
+        int n = mPinned.size();
         // Two numbers a pin: across, and down to another row of a tall deck.
         if (mShift.length < 2 * n) {
             mShift = java.util.Arrays.copyOf(mShift, 2 * n);
@@ -7370,7 +7285,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 animator.setInterpolator(mEase);
                 animator.addUpdateListener(a -> {
                     float f = (float) a.getAnimatedValue();
-                    int count = Math.min(2 * mPinCount, mShift.length);
+                    int count = Math.min(2 * mPinned.size(), mShift.length);
                     for (int i = 0; i < count; i++) {
                         mShift[i] = mShiftFrom[i] + (mShiftTo[i] - mShiftFrom[i]) * f;
                     }
@@ -7473,11 +7388,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The app page in front, for tests. */
     int appPage() {
         return mAppPage;
-    }
-
-    /** The page position the deck is drawn at now (between two pages while it settles), for tests. */
-    float drawnAppPage() {
-        return mPagePos;
     }
 
     /** How many app pages the deck has; 1 when it is not shown. */
@@ -7933,8 +7843,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int index = id - APP_BASE;
             if (index >= mPinnedCells.size()) return null;
             PinnedApp app = mPinned.get(mPinnedFirst + index);
-            // A Most-used app is not a pin: say so, so it is not taken for one.
-            return app.mostUsed ? context.getString(R.string.control_bar_most_used_app, app.label) : app.label;
+            return app.label;
         }
         if (id >= TOOL_BASE) {
             int index = id - TOOL_BASE;
@@ -8155,11 +8064,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
             }
             int pin = pinOfNode(id);
-            if (pin >= 0 && pin < mPinCount && mEditTap == null) {
+            if (pin >= 0 && pin < mPinned.size() && mEditTap == null) {
                 // The moves a drag makes, for a screen reader.
                 Context context = getContext();
                 if (pin > 0) addPinAction(node, Listener.PIN_MOVE_LEFT, context.getString(R.string.deck_pin_move_left));
-                if (pin < mPinCount - 1) {
+                if (pin < mPinned.size() - 1) {
                     addPinAction(node, Listener.PIN_MOVE_RIGHT, context.getString(R.string.deck_pin_move_right));
                 }
                 if (mPinned.get(pin).folderId != null || mPinned.get(pin).entry != null) {

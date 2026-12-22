@@ -366,8 +366,6 @@ public final class SuggestionBarView extends GridLayout
     private LauncherIconResolver iconResolver;
     private IconPackRepository iconPackRepository;
     private List<PinnedItem> pinnedItems = new ArrayList<>();
-    private boolean mostUsedPageEnabled = false;
-    @Nullable private List<LauncherAppEntry> mostUsedEntriesCache;
     private List<SuggestionBarButton> injectedSuggestionButtons;
 
     private PopupWindow folderPopupWindow;
@@ -618,12 +616,6 @@ public final class SuggestionBarView extends GridLayout
     private boolean quickReplyHandedOff;
     /** Whoever draws this row's page ticks; told them on every publish. */
     @Nullable private PageTicksListener pageTicksListener;
-    /**
-     * How many most-used apps the column on screen holds after its last pin: what the last
-     * committed render put there, so the rail's ticks follow the column as drawn rather than a
-     * fresh resolve of the list, which a catalogue in flight can answer empty for.
-     */
-    private int railMostUsedSlots;
     /**
      * The latched owner of the current stream, mirrored from {@link #gestureArbiter} at the two
      * points it is consulted. Replaces the {@code horizontalIntent} boolean the move handler used to
@@ -1007,7 +999,6 @@ public final class SuggestionBarView extends GridLayout
         if (java.util.Objects.equals(drawerTilePlace, place)) return;
         drawerTilePlace = place;
         // A page holds a different number of apps now.
-        invalidateMostUsedCache();
         pinnedPageIndex = DockPagingModel.clampPage(pinnedPageIndex, getPinnedPagesCount());
         lastSurfaceRenderSignature = 0;
         if (configRepository != null && activeAzLetter == null
@@ -1049,7 +1040,6 @@ public final class SuggestionBarView extends GridLayout
         if (paletteTileOn == on && paletteTileStoredColumn == stored) return;
         paletteTileOn = on;
         paletteTileStoredColumn = stored;
-        invalidateMostUsedCache();
         pinnedPageIndex = DockPagingModel.clampPage(pinnedPageIndex, getPinnedPagesCount());
         lastSurfaceRenderSignature = 0;
         if (configRepository != null && activeAzLetter == null
@@ -1080,7 +1070,6 @@ public final class SuggestionBarView extends GridLayout
         if (floatTileOn == on && floatTileStoredColumn == stored) return;
         floatTileOn = on;
         floatTileStoredColumn = stored;
-        invalidateMostUsedCache();
         pinnedPageIndex = DockPagingModel.clampPage(pinnedPageIndex, getPinnedPagesCount());
         lastSurfaceRenderSignature = 0;
         if (configRepository != null && activeAzLetter == null
@@ -1624,10 +1613,6 @@ public final class SuggestionBarView extends GridLayout
         if (this.vertical == vertical) return false;
         this.vertical = vertical;
         invalidateRenderedIconCaches();
-        // A page lying down holds one app fewer beside the Drawer tile, which a rail does not lay.
-        invalidateMostUsedCache();
-        // The slots on screen were laid along the old axis; the next render says what stands now.
-        railMostUsedSlots = 0;
         lastSurfaceRenderSignature = 0;
         requestLayout();
         return true;
@@ -2256,7 +2241,7 @@ public final class SuggestionBarView extends GridLayout
 
     /**
      * As {@link #showAppMenuFor(View, LauncherAppEntry)}; {@code pinned} false is an app the bar
-     * shows without a pin (its Most-used page), whose card offers Pin, not Remove from dock.
+     * shows without a pin (its Frequent apps), whose card offers Pin, not Remove from dock.
      */
     public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry, boolean pinned) {
         dismissShortcutsPopup();
@@ -3905,7 +3890,6 @@ public final class SuggestionBarView extends GridLayout
             pinnedItems = configRepository.loadPinnedItems();
         }
         boolean pinnedSurface = !azPreview && TextUtils.isEmpty(lastInput.trim()) && pinnedItems != null && !pinnedItems.isEmpty();
-        int mostUsedSlots = 0;
         if (pinnedSurface) {
             pinnedItemsPerPage = computePinnedItemsPerPage();
             int totalPages = getPinnedPagesCount();
@@ -3916,27 +3900,11 @@ public final class SuggestionBarView extends GridLayout
             buttonCount = com.termux.app.dock.PaletteTilePolicy.columnCount(
                 Math.max(1, pinnedItemsPerPage), drawerTileActive(), paletteTileActive(),
                 floatTileActive());
-            if (isMostUsedDynamicPage(pinnedPageIndex)) {
-                // Dynamic most-used page: render ranked apps as launch-only buttons. pinnedForSlots
-                // stays empty so the render loop binds them with pinnedIndex -1 (no drag/reorder),
-                // and they are never written back to pinnedItems / persisted.
-                entries = new ArrayList<>(resolveMostUsedPageEntries());
-            } else {
-                for (int i = pinnedPageOffset; i < pinnedItems.size() && pinnedForSlots.size() < pinnedItemsPerPage; i++) {
-                    PinnedItem item = pinnedItems.get(i);
-                    if (item != null) pinnedForSlots.add(item);
-                }
-                entries = entriesForPinnedItems(pinnedForSlots, drawnSlotPositions);
-                // A rail is one page, so the most-used page stands after its last pin, bound the
-                // way that page is lying down: launch-only, past the pins' drawn slots.
-                List<LauncherAppEntry> mostUsed = railMostUsedEntries();
-                if (!mostUsed.isEmpty()) {
-                    entries = new ArrayList<>(entries);
-                    entries.addAll(mostUsed);
-                    buttonCount += mostUsed.size();
-                    mostUsedSlots = mostUsed.size();
-                }
+            for (int i = pinnedPageOffset; i < pinnedItems.size() && pinnedForSlots.size() < pinnedItemsPerPage; i++) {
+                PinnedItem item = pinnedItems.get(i);
+                if (item != null) pinnedForSlots.add(item);
             }
+            entries = entriesForPinnedItems(pinnedForSlots, drawnSlotPositions);
         }
         if (!azPreview) {
             int[] drawn = new int[drawnSlotPositions.size()];
@@ -3964,8 +3932,6 @@ public final class SuggestionBarView extends GridLayout
             // track of what it rendered is concerned, this rendered it.
             return true;
         }
-        railMostUsedSlots = mostUsedSlots;
-
         resetTransientVisualState();
         folderDragHoverIndex = -1;
         reorderDiscard();
@@ -4795,7 +4761,6 @@ public final class SuggestionBarView extends GridLayout
             if (!LauncherAppLauncher.launchEntry(context, entry)) return;
             if (activeAzLetter != null) clearAzPreview();
             getUsageStatsStore().recordLaunch(entry.appRef.stableId());
-            invalidateMostUsedCache();
             if (terminalView != null) terminalView.clearInputLine();
             dismissFolderPopup();
             dismissAppContextPopup();
@@ -4821,7 +4786,6 @@ public final class SuggestionBarView extends GridLayout
                     clearAzPreview();
                 }
                 getUsageStatsStore().recordLaunch(entry.appRef.stableId());
-                invalidateMostUsedCache();
                 if (terminalView != null) {
                     terminalView.clearInputLine();
                 }
@@ -4914,7 +4878,6 @@ public final class SuggestionBarView extends GridLayout
             clearAzPreview();
         }
         getUsageStatsStore().recordLaunch(entry.appRef.stableId());
-        invalidateMostUsedCache();
 
         if (terminalView != null) {
             terminalView.clearInputLine();
@@ -5344,7 +5307,6 @@ public final class SuggestionBarView extends GridLayout
             if (configRepository != null) {
                 pinnedItems = configRepository.loadPinnedItems();
             }
-            invalidateMostUsedCache();
             reloadWithInput("", lastTerminalView);
         }, pinEditorListener);
     }
@@ -9721,16 +9683,10 @@ public final class SuggestionBarView extends GridLayout
     private void performPinnedPageTransitionHaptic(int targetPage) {
         if (!rowHapticsEnabled)
             return;
-        Haptics.tick(this, pinnedPageTransitionHaptic(
-            isMostUsedDynamicPage(targetPage), Build.VERSION.SDK_INT));
+        Haptics.tick(this, pinnedPageTransitionHaptic(Build.VERSION.SDK_INT));
     }
 
-    static int pinnedPageTransitionHaptic(boolean mostUsedPage, int sdkInt) {
-        if (mostUsedPage) {
-            return sdkInt >= Build.VERSION_CODES.R
-                ? android.view.HapticFeedbackConstants.GESTURE_END
-                : android.view.HapticFeedbackConstants.CONTEXT_CLICK;
-        }
+    static int pinnedPageTransitionHaptic(int sdkInt) {
         return sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
             ? android.view.HapticFeedbackConstants.SEGMENT_TICK
             : android.view.HapticFeedbackConstants.CLOCK_TICK;
@@ -9885,9 +9841,6 @@ public final class SuggestionBarView extends GridLayout
                 pageEntries.add(activeAzCandidates.get(i));
             }
             return pageEntries;
-        }
-        if (isMostUsedDynamicPage(pageIndex)) {
-            return new ArrayList<>(resolveMostUsedPageEntries());
         }
         List<PinnedItem> pageItems = swipePreviewPinnedItems.isEmpty()
             ? buildSwipePreviewPinnedItems(pageIndex)
@@ -10320,12 +10273,6 @@ public final class SuggestionBarView extends GridLayout
         boolean azPages = hasAzOverflowPages();
         boolean overflow = azPages || hasPinnedOverflowPages();
         int accent = resolvePageIndicatorAccentColor();
-        if (!azPages && railCarriesMostUsed()) {
-            // The rail's two pages are the pins and the most-used apps after them in one column:
-            // the same two ticks a row shows, lit by the scroll, not a page turn.
-            return new PageTicks(2, railScrollPagePosition(), true, vertical,
-                tickBackdrop, tickInk, accent);
-        }
         int pages = azPages ? getAzVisiblePageCount()
             : (overflow ? getPinnedVisiblePageCount() : 1);
         float position = azPages ? getAzVisualPagePosition()
@@ -10351,31 +10298,6 @@ public final class SuggestionBarView extends GridLayout
     @Override
     public void onRailScrolled() {
         if (vertical) publishPageTicks();
-    }
-
-    /**
-     * Whether the rail's column holds its pins with the most-used apps after them, as last
-     * rendered. Read off the column rather than resolved afresh: the ticks describe what is drawn,
-     * and a resolve while the catalogue reloads answers no apps for a column still showing five.
-     */
-    private boolean railCarriesMostUsed() {
-        return vertical && railMostUsedSlots > 0;
-    }
-
-    /**
-     * Where the rail's scroll stands between its two pages: 0 at the top of the pins, 1 with the
-     * column scrolled to its end, where the most-used apps are; 0 while the column fits.
-     */
-    private float railScrollPagePosition() {
-        ViewParent parent = getParent();
-        if (!(parent instanceof View)) return 0f;
-        // The scroller the rail sits in: its scroll is what the ticks follow, a read for the
-        // indicator and not a number the rail places itself by.
-        View scroller = (View) parent;
-        int inside = scroller.getHeight() - scroller.getPaddingTop() - scroller.getPaddingBottom();
-        int range = getHeight() - inside;
-        if (range <= 0) return 0f;
-        return Math.max(0f, Math.min(1f, scroller.getScrollY() / (float) range));
     }
 
     /** The ticks' accent: the launcher's own, which is what the dock's ticks were drawn from. */
@@ -10845,7 +10767,6 @@ public final class SuggestionBarView extends GridLayout
     private void invalidateAzRankCache() {
         azCachedRankLetter = null;
         azCachedRankedCandidates = new ArrayList<>();
-        invalidateMostUsedCache();
     }
 
     private void invalidateAzRenderState() {
@@ -10935,8 +10856,8 @@ public final class SuggestionBarView extends GridLayout
         return DockPagingModel.pinnedItemsPerPage(pinnedRowAppSlots());
     }
 
-    /** Pages occupied by the user's persisted pinned items (excludes the dynamic most-used page). */
-    private int getRealPinnedPagesCount() {
+    /** Pages occupied by the user's persisted pinned items. */
+    private int getPinnedPagesCount() {
         // Pass the slot count rather than maxButtonCount: lying down the field is 1 until the first
         // successful pinned render and after az/non-pinned renders, so feeding *that* here would
         // report one page per pinned item (the "dozens of empty page ticks" failure), while
@@ -10947,97 +10868,6 @@ public final class SuggestionBarView extends GridLayout
 
     private int pinnedItemCount() {
         return pinnedItems == null ? 0 : pinnedItems.size();
-    }
-
-    private int getPinnedPagesCount() {
-        return DockPagingModel.pinnedPageCount(pinnedItemCount(),
-            vertical ? computePinnedItemsPerPage() : pinnedRowAppSlots(), hasMostUsedTrailingPage());
-    }
-
-    /**
-     * The optional dynamic page is shown only when the toggle is on AND there is at least one
-     * most-used candidate to fill it. Must NOT call {@link #getPinnedPagesCount()} (recursion).
-     * The same answer standing up: a rail carries the page too, at the end of its column
-     * ({@link #railMostUsedEntries}).
-     */
-    private boolean hasMostUsedDynamicPage() {
-        return mostUsedPageEnabled && !resolveMostUsedPageEntries().isEmpty();
-    }
-
-    /**
-     * Whether the most-used apps are a page of their own after the pins, as they are lying down.
-     * A rail scrolls along the axis a page would turn on, so it stays one page and stands them
-     * after its last pin instead.
-     */
-    private boolean hasMostUsedTrailingPage() {
-        return !vertical && hasMostUsedDynamicPage();
-    }
-
-    /** The most-used apps a rail stands after its last pin; none lying down or with the page off. */
-    @NonNull
-    private List<LauncherAppEntry> railMostUsedEntries() {
-        return vertical ? resolveMostUsedPageEntries() : Collections.emptyList();
-    }
-
-    /** The dynamic page is always the trailing page, right after the real pinned pages. */
-    private boolean isMostUsedDynamicPage(int pageIndex) {
-        return DockPagingModel.isMostUsedDynamicPage(pageIndex, pinnedItemCount(),
-            vertical ? computePinnedItemsPerPage() : pinnedRowAppSlots(), hasMostUsedTrailingPage());
-    }
-
-    /** Page index of the dynamic most-used page, or -1 when it isn't shown. */
-    public int getPinnedDynamicPageIndex() {
-        return DockPagingModel.dynamicPageIndex(pinnedItemCount(),
-            vertical ? computePinnedItemsPerPage() : pinnedRowAppSlots(), hasMostUsedTrailingPage());
-    }
-
-    /**
-     * Top most-used apps (excluding currently pinned), filling one page of the row lying down.
-     * Standing up that is still the row's page, not the rail's every-pin column, so the rail
-     * carries the same few apps the row's trailing page would. Cached until dirty.
-     */
-    @NonNull
-    private List<LauncherAppEntry> resolveMostUsedPageEntries() {
-        if (!mostUsedPageEnabled) return java.util.Collections.emptyList();
-        if (mostUsedEntriesCache != null) return mostUsedEntriesCache;
-        List<LauncherAppEntry> result = new ArrayList<>();
-        if (allApps != null && !allApps.isEmpty()) {
-            Set<String> pinnedIds = new HashSet<>();
-            if (pinnedItems != null) {
-                for (PinnedItem item : pinnedItems) {
-                    if (item instanceof PinnedAppItem) {
-                        pinnedIds.add(((PinnedAppItem) item).appRef.stableId());
-                    } else if (item instanceof PinnedFolderItem) {
-                        for (PinnedAppItem folderApp : ((PinnedFolderItem) item).apps) {
-                            pinnedIds.add(folderApp.appRef.stableId());
-                        }
-                    }
-                }
-            }
-            List<LauncherAppEntry> candidates = new ArrayList<>();
-            for (LauncherAppEntry entry : allApps) {
-                if (!pinnedIds.contains(entry.appRef.stableId())) candidates.add(entry);
-            }
-            List<LauncherAppEntry> ranked = getUsageStatsStore().rankForAz(candidates);
-            int limit = DockPagingModel.pinnedItemsPerPage(pinnedRowAppSlots());
-            for (int i = 0; i < ranked.size() && result.size() < limit; i++) {
-                result.add(ranked.get(i));
-            }
-        }
-        mostUsedEntriesCache = result;
-        return result;
-    }
-
-    private void invalidateMostUsedCache() {
-        mostUsedEntriesCache = null;
-    }
-
-    public void setMostUsedPageEnabled(boolean enabled) {
-        if (mostUsedPageEnabled == enabled) return;
-        mostUsedPageEnabled = enabled;
-        invalidateMostUsedCache();
-        // Caller (applySuggestionBarPreferences) re-renders afterwards; just keep the page index valid.
-        pinnedPageIndex = DockPagingModel.clampPage(pinnedPageIndex, getPinnedPagesCount());
     }
 
     private int getAzPagesCount() {

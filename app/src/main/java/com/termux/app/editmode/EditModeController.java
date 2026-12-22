@@ -608,8 +608,6 @@ public final class EditModeController {
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLabelsSwitch;
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mMonochromeSwitch;
-    /** The Dock card's Frequent apps in dock switch. */
-    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mFrequentAppsSwitch;
     /** The Apps item's Rows of apps: a taller item shows a row of apps a line, or one row of bigger icons. */
     @Nullable private com.google.android.material.materialswitch.MaterialSwitch mDockAppRowsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
@@ -1257,7 +1255,6 @@ public final class EditModeController {
         mHomeKeyedChips.clear();
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
-        mFrequentAppsSwitch = null;
         mDockAppRowsSwitch = null;
         mDockAppRowsHint = null;
         // A form built anew stands live until an Apps item's card says how tall it is.
@@ -5528,7 +5525,7 @@ public final class EditModeController {
      * The Dock card (the control bar, shown as Dock since #482), in two tabs, its title line and tab row
      * made by the Dock things' section. Appearance: Opacity and Blur (the bar's own, with Follow Global;
      * its Margin is Global's one Margin since #499), Form and the Dock's side in landscape. Layout: Cells across, Rows, Row
-     * height, Apps per page, Frequent apps, the rail's side and the tools each place holds (tap to switch
+     * height, Apps per page, the rail's side and the tools each place holds (tap to switch
      * one on or off, hold and drag to reorder), then Reset and Copy. The rows this card builds stand in
      * the section's groups ({@link com.termux.app.controlbar.dock.editor.DockThings.EditMode}).
      * Where status stands, how it looks and what it shows are the Status bar's card.
@@ -5559,8 +5556,8 @@ public final class EditModeController {
         mDockTitle = title;
         mDockColumn = card;
 
-        // Appearance goes on after Form with the Dock's side in landscape. Apps per page and Frequent
-        // apps are the Pinned apps item's: its form stands them. All are kept here and moved into
+        // Appearance goes on after Form with the Dock's side in landscape. Apps per page and
+        // the icons' rows are the Pinned apps item's: its form stands them. All are kept here and moved into
         // each rebuild of the Dock's cards.
         LinearLayout appearanceExtras = tabGroup(context);
         LinearLayout rail = new LinearLayout(context);
@@ -5607,15 +5604,6 @@ public final class EditModeController {
         });
         mDockAppRowsHint = underSwitchLabel(context, mDockAppRowsSwitch, R.string.edit_mode_dock_app_rows_hint);
         showDockAppRowsReach();
-        EditSession.Keyed dockKeyed = paneSettings();
-        if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
-            mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
-                if (mSession == null) return;
-                mSession.setKeyedChoice(EditSession.Keyed.MOST_USED_PAGE,
-                    on ? EditSession.ON : EditSession.OFF);
-                refresh();
-            });
-        }
         mDockAppsRows = appsRows;
 
         Thing dockThing = mThings.find(ThingIds.DOCK);
@@ -5756,15 +5744,6 @@ public final class EditModeController {
             mSettingSwitch = true;
             try {
                 mDockAppRowsSwitch.setChecked(bar.appRows());
-            } finally {
-                mSettingSwitch = false;
-            }
-        }
-        EditSession.Keyed keyed = paneSettings();
-        if (keyed != null) {
-            mSettingSwitch = true;
-            try {
-                showSwitch(mFrequentAppsSwitch, keyed, EditSession.Keyed.MOST_USED_PAGE);
             } finally {
                 mSettingSwitch = false;
             }

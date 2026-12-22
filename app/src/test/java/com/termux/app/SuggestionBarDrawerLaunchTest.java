@@ -44,7 +44,7 @@ import static org.junit.Assert.assertTrue;
  * <p>The observable proof that {@code launchEntryFromDrawer} really goes through
  * {@code launchEntryFromTouch} rather than straight to {@code launchEntry} is the touch-launch
  * delay: nothing starts on the calling frame, the activity appears only after the press animation
- * window. Usage recording matters because the most-used page and the A-Z ranking are built from it —
+ * window. Usage recording matters because the frequent apps and the A-Z ranking are built from it —
  * a drawer that launched without recording would slowly make the dock wrong.
  *
  * <p>The clone/work-profile branch is checked by its refusal: an entry marked {@code clonedProfile}

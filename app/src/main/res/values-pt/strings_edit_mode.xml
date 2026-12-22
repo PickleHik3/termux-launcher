@@ -118,7 +118,6 @@
     <string name="edit_mode_full_screen">Tela cheia</string>
     <string name="edit_mode_card_status">Barra de status</string>
     <string name="edit_mode_apps_per_page">Apps por página</string>
-    <string name="edit_mode_frequent_apps">Apps frequentes no Dock</string>
     <string name="edit_mode_apps_per_page_fewer">Menos apps por página</string>
     <string name="edit_mode_apps_per_page_more">Mais apps por página</string>
     <string name="edit_mode_dock_icons_smaller">Ícones menores</string>

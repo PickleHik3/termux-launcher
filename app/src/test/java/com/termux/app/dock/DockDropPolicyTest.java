@@ -44,7 +44,7 @@ public class DockDropPolicyTest {
         assertEquals(5, DockDropPolicy.insertIndex(1, 5, 10, 2));
     }
 
-    /** The most-used page comes after every pin: an icon dropped there joins the end of the row. */
+    /** An icon dropped on a page past the pins joins the end of the row. */
     @Test
     public void aPagePastThePinsAppends() {
         assertEquals(10, DockDropPolicy.insertIndex(2, 5, 10, 11));

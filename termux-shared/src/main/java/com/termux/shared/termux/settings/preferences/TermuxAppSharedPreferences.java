@@ -2520,18 +2520,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_APP_NOTIFICATION_HISTORY_MASK_CODES, value, false);
     }
 
-    public boolean isAppLauncherMostUsedPageEnabled() {
-        return isAppLauncherAppsRowEnabled() && SharedPreferenceUtils.getBoolean(
-            mSharedPreferences,
-            TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE,
-            TERMUX_APP.DEFAULT_APP_LAUNCHER_MOST_USED_PAGE
-        );
-    }
-
-    public void setAppLauncherMostUsedPageEnabled(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE, value, false);
-    }
-
     /**
      * The A-Z index scrolls the apps row, so it is meaningless on its own: with the apps row off
      * it is a strip of letters that scrubs nothing. Coupled the same way the notification dots and

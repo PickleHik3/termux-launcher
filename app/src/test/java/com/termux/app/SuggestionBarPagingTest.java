@@ -21,14 +21,10 @@ import static org.junit.Assert.assertEquals;
  */
 public class SuggestionBarPagingTest {
     @Test
-    public void pinnedPageHaptics_distinguishPinnedAndMostUsedDestinations() {
+    public void aPageTurnTicksOnceInTheStrongestFormThePhoneHas() {
         assertEquals(HapticFeedbackConstants.SEGMENT_TICK,
-            SuggestionBarView.pinnedPageTransitionHaptic(false, 34));
-        assertEquals(HapticFeedbackConstants.GESTURE_END,
-            SuggestionBarView.pinnedPageTransitionHaptic(true, 34));
+            SuggestionBarView.pinnedPageTransitionHaptic(34));
         assertEquals(HapticFeedbackConstants.CLOCK_TICK,
-            SuggestionBarView.pinnedPageTransitionHaptic(false, Build.VERSION_CODES.P));
-        assertEquals(HapticFeedbackConstants.CONTEXT_CLICK,
-            SuggestionBarView.pinnedPageTransitionHaptic(true, Build.VERSION_CODES.P));
+            SuggestionBarView.pinnedPageTransitionHaptic(Build.VERSION_CODES.P));
     }
 }

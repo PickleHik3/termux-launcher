@@ -3,7 +3,6 @@
     <string name="editor_dock_row_options">Показать/скрыть</string>
     <string name="editor_dock_appearance">Оформление</string>
     <string name="editor_dock_bar_az">A–Z</string>
-    <string name="editor_dock_most_used">Ряд самых частых</string>
     <string name="editor_dock_icon_pack">Набор значков</string>
     <string name="editor_dock_icon_pack_global">Как на главном экране</string>
     <string name="editor_dock_apps_in_dock">Приложения на Dock</string>

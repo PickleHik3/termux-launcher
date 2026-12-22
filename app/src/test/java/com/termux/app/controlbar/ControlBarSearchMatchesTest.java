@@ -7,8 +7,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
-import android.os.SystemClock;
-import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -23,16 +21,15 @@ import org.robolectric.annotation.Config;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The App deck with a Most-used apps page: its place after the pins, and what a tap or hold on it means. */
+/** The terminal's app search matches on the deck: they stand in the pins' place, and the pins come back. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
-public class ControlBarMostUsedPageTest {
+public class ControlBarSearchMatchesTest {
 
     private static final int WIDTH = 360;
     private static final int HEIGHT = 120;
     private final List<String> heard = new ArrayList<>();
     private ControlBarView view;
-    private long t;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -48,91 +45,19 @@ public class ControlBarMostUsedPageTest {
         view.setOverviewTapEnabled(true);
         // Five apps a page, as the pages below count them.
         view.setAppsPerPage(5);
-        t = SystemClock.uptimeMillis();
     }
 
-    private void apps(int pins, int mostUsed) {
+    private void apps(int pins) {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (int i = 0; i < pins; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
-        for (int i = 0; i < mostUsed; i++) {
-            apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
-        }
         view.setPinnedApps(apps);
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, WIDTH, HEIGHT);
     }
 
-    private AppDeckLayout.Geometry deck() {
-        return view.deckGeometry();
-    }
-
-    private void tap(float x, float y) {
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 50L, MotionEvent.ACTION_UP, x, y, 0));
-    }
-
-    @Test public void thePageComesAfterThePinsPagesAndGoneWithoutMostUsedApps() {
-        apps(6, 0);
-        int without = view.appPageCount();
-        assertEquals(2, without);
-        apps(6, 3);
-        assertEquals(without + 1, view.appPageCount());
-        assertEquals(3, deck().shownOn(2));
-        apps(6, 0);
-        assertEquals(without, view.appPageCount());
-    }
-
-    @Test public void aTapOnThePagesSlotOpensThatAppByItsIndexAfterThePins() {
-        apps(6, 3);
-        view.setAppPage(2, false);
-        float x = deck().slotLeft(1) + deck().targetPx / 2f;
-        tap(x, deck().iconCentreY);
-        assertEquals("the second most-used app, index 6 + 1", java.util.Arrays.asList("app 7"), heard);
-    }
-
-    @Test public void aMostUsedAppIsNotLiftedAndALiftedPinHidesThePageUntilItEnds() {
-        apps(6, 3);
-        view.beginLift(7);
-        assertFalse(view.deckHidden(7));
-        assertEquals(3, view.appPageCount());
-        view.beginLift(0);
-        assertEquals("the carry counts pins alone", 2, view.appPageCount());
-        view.endDeckCarry();
-        assertEquals(3, view.appPageCount());
-        assertTrue(view.deckShown());
-    }
-
-    @Test public void aCancelledCarryBringsThePageBackOnThePageTheUserWasOn() {
-        apps(6, 3);
-        view.setAppPage(2, false);
-        assertEquals(3, view.appPageCount());
-        // A drag from outside over the deck: the extra cell opens and the page steps aside.
-        view.openDeckCell(true);
-        assertEquals(2, view.appPageCount());
-        view.endDeckCarry();
-        assertEquals(3, view.appPageCount());
-        assertEquals("still on the Most-used page", 2, view.appPage());
-        view.beginLift(0);
-        view.endDeckCarry();
-        assertEquals(3, view.appPageCount());
-        assertEquals(2, view.appPage());
-    }
-
-    @Test public void theRailHoldsThePinsAloneSoMostUsedAppsAreNeverPins() {
-        apps(3, 8);
-        view.setForm(ControlBarForm.RAIL);
-        view.measure(View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 80, 800);
-        int cells = 0;
-        android.graphics.Rect out = new android.graphics.Rect();
-        for (int i = 0; i < 11; i++) if (view.pinnedCell(i, out)) cells++;
-        assertEquals(3, cells);
-    }
-
     @Test public void searchMatchesStandInThePinsPlaceAndThePageComesBack() {
-        apps(6, 3);
+        apps(11);
         view.setAppPage(2, false);
         List<ControlBarView.PinnedApp> found = new ArrayList<>();
         for (int i = 0; i < 3; i++) found.add(new ControlBarView.PinnedApp(null, "Found " + i, "found" + i));
@@ -140,20 +65,19 @@ public class ControlBarMostUsedPageTest {
         assertTrue(view.searchShown());
         assertEquals("one page of matches", 1, view.appPageCount());
         assertEquals(3, view.pinnedAppCount());
-        float x = deck().slotLeft(1) + deck().targetPx / 2f;
         view.setSearchResults(null, -1);
         assertFalse(view.searchShown());
         assertEquals(3, view.appPageCount());
         assertEquals("back on the page the user was on", 2, view.appPage());
-        assertEquals(6, view.pinnedAppCount());
+        assertEquals(11, view.pinnedAppCount());
     }
 
     @Test public void aPinsRefreshDuringASearchWaitsForItsEnd() {
-        apps(6, 0);
+        apps(6);
         List<ControlBarView.PinnedApp> found = new ArrayList<>();
         found.add(new ControlBarView.PinnedApp(null, "Found", "found"));
         view.setSearchResults(found, 0);
-        apps(4, 0);
+        apps(4);
         assertEquals(1, view.pinnedAppCount());
         view.setSearchResults(null, -1);
         assertEquals(4, view.pinnedAppCount());
