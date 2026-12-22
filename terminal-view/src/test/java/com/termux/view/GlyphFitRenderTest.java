@@ -126,6 +126,16 @@ public class GlyphFitRenderTest {
         RecordingCanvas canvas = render(renderer(), "\u23FA\u23FA b");
         assertEquals(3, canvas.draws.size());
         assertEquals(canvas.draws.get(0).size, canvas.draws.get(1).size, 0.01f);
+
+        canvas = render(renderer(), "\u26A0\uFE0F\u26A0\uFE0F b");
+        assertEquals(canvas.draws.get(0).size, canvas.draws.get(1).size, 0.01f);
+    }
+
+    @Test
+    public void aWideSymbolBesideABoxBorderUsesTheBlankAfterIt() {
+        TerminalRenderer renderer = renderer();
+        Draw symbol = render(renderer, "\u2502\u23FA b").of("\u23FA");
+        assertTrue("wider than its own cell", symbol.advance > 1.5f * renderer.mFontWidth);
     }
 
     @Test
@@ -166,10 +176,17 @@ public class GlyphFitRenderTest {
     }
 
     @Test
-    public void aFlagInASizedBlockStaysOneFlag() {
-        RecordingCanvas canvas = render(renderer(),
-            "\033]66;s=2:w=2;\uD83C\uDDEF\uD83C\uDDF5\033\\");
-        assertEquals(1, canvas.draws.size());
+    public void aCharacterOfSeveralCodePointsInASizedBlockStaysWhole() {
+        String flag = "\uD83C\uDDEF\uD83C\uDDF5";
+        String thumbWithSkinTone = "\uD83D\uDC4D\uD83C\uDFFD";
+        String family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67";
+        String consonantWithVowelSign = "\u0939\u093F";
+        for (String character : new String[] {flag, thumbWithSkinTone, family,
+            consonantWithVowelSign}) {
+            RecordingCanvas canvas = render(renderer(),
+                "\033]66;s=2:w=6;" + character + "\033\\");
+            assertEquals(character, 1, canvas.draws.size());
+        }
     }
 
     private static final class SilentOutput extends TerminalOutput {

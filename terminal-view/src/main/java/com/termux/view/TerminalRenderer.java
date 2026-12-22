@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.terminal.KittyImagePlaceholder;
 import com.termux.terminal.KittyPlacement;
+import com.termux.terminal.KittyTextSizing;
 import com.termux.terminal.KittyUnicodePlaceholder;
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalContent;
@@ -1798,8 +1799,8 @@ public final class TerminalRenderer {
                 if ((symbolTypeface != null || fallbackTypeface != null) && isPrivateUse(codePoint)) {
                     wantedColumns = symbolExpansionColumns(measuredCodePointWidth, mFontWidth,
                         mSymbolExpansion.maxColumnsFor(codePoint));
-                } else if (offGrid && GlyphFit.isSymbol(codePoint) && (currentCharIndex == 0
-                    || !GlyphFit.isSymbol(Character.codePointBefore(line, currentCharIndex)))) {
+                } else if (offGrid && GlyphFit.isSymbol(codePoint)
+                    && !followsSymbol(line, currentCharIndex)) {
                     wantedColumns = symbolExpansionColumns(measuredCodePointWidth, mFontWidth,
                         Math.min(2, mSymbolExpansion.maxColumnsFor(codePoint)));
                 }
@@ -2106,34 +2107,26 @@ public final class TerminalRenderer {
             || faces.standsAlone(codePoint, bold, italic);
     }
 
-    /** One of the letters that make a flag in pairs. */
-    private static boolean isRegionalIndicator(int codePoint) {
-        return codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF;
+    /** Whether the character before {@code index} is a symbol, with or without its emoji form. */
+    private static boolean followsSymbol(char[] text, int index) {
+        if (index > 0 && text[index - 1] == EMOJI_PRESENTATION) index--;
+        return index > 0 && GlyphFit.isSymbol(Character.codePointBefore(text, index));
     }
 
     /**
-     * Where the face run of a block's text that starts at {@code start} ends (exclusive). A
-     * zero-width code point — a combining mark, a joiner, a variation selector — stays with the
-     * code point before it, which is the rule plain cells follow: resolution is on the base code
-     * point, never on a continuation of its cluster.
+     * Where the face run of a block's text that starts at {@code start} ends (exclusive). It holds
+     * whole characters ({@link KittyTextSizing#characterEnd}), which is the rule plain cells
+     * follow: resolution is on the base code point, never on a continuation of its cluster.
      */
     static int blockRunEnd(String text, int start, boolean bold, boolean italic,
                            BlockFaces faces) {
-        final int first = text.codePointAt(start);
-        final Object face = faces.faceOf(first, bold, italic);
-        final boolean alone = blockClusterStandsAlone(text, start, bold, italic, faces);
-        int index = start + Character.charCount(first);
-        if (isRegionalIndicator(first) && index < text.length()
-            && isRegionalIndicator(text.codePointAt(index)))
-            index += Character.charCount(text.codePointAt(index));
-        while (index < text.length()) {
-            final int codePoint = text.codePointAt(index);
-            if (WcWidth.width(codePoint) > 0 && (alone
-                || faces.faceOf(codePoint, bold, italic) != face
-                || blockClusterStandsAlone(text, index, bold, italic, faces)))
-                break;
-            index += Character.charCount(codePoint);
-        }
+        final Object face = faces.faceOf(text.codePointAt(start), bold, italic);
+        int index = KittyTextSizing.characterEnd(text, start);
+        if (blockClusterStandsAlone(text, start, bold, italic, faces)) return index;
+        while (index < text.length()
+            && faces.faceOf(text.codePointAt(index), bold, italic) == face
+            && !blockClusterStandsAlone(text, index, bold, italic, faces))
+            index = KittyTextSizing.characterEnd(text, index);
         return index;
     }
 
@@ -2181,7 +2174,7 @@ public final class TerminalRenderer {
         final SymbolMap symbolMap = symbolMapWithGlyphFor(codePoint);
         if (symbolMap == null || symbolMap.typeface == null) {
             if (!GlyphFit.isSymbol(codePoint) || mBoxDrawingPolicy.synthesizes(codePoint)
-                || (start > 0 && GlyphFit.isSymbol(text.codePointBefore(start)))) return end;
+                || followsSymbol(text.toCharArray(), start)) return end;
             final Typeface fallback = fallbackTypefaceFor(codePoint, bold, italic);
             configureFont(bold, italic, null, fallback);
             mTextPaint.setTextSize(mTextSize);
@@ -2197,14 +2190,11 @@ public final class TerminalRenderer {
             mFontWidth * sizeScale, mSymbolExpansion.maxColumnsFor(codePoint));
     }
 
-    /** How many wcwidth columns the code points in {@code [start, end)} of a block take. */
+    /** How many wcwidth columns the characters in {@code [start, end)} of a block take. */
     static int blockRunColumns(String text, int start, int end) {
         int columns = 0;
-        for (int index = start; index < end; ) {
-            final int codePoint = text.codePointAt(index);
-            columns += Math.max(0, WcWidth.width(codePoint));
-            index += Character.charCount(codePoint);
-        }
+        for (int index = start; index < end; index = KittyTextSizing.characterEnd(text, index))
+            columns += KittyTextSizing.characterCells(text, index);
         return columns;
     }
 

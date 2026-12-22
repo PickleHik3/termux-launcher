@@ -196,52 +196,75 @@ public final class KittyTextSizing {
     // --- Block geometry -------------------------------------------------------------------
 
     /**
-     * Split text into graphemes as this terminal understands them: a base character plus whatever
-     * zero-width marks follow it. With {@code w=0} each of these becomes a block of its own.
+     * Where the character that starts at {@code start} ends: its base code point with the marks,
+     * vowel signs and skin tone after it, a joined emoji whole, or both letters of a flag. The
+     * renderer splits a block's text by the same rule, so what is counted here is what it draws.
      */
+    public static int characterEnd(@NonNull String text, int start) {
+        final int first = text.codePointAt(start);
+        int end = start + Character.charCount(first);
+        if (isRegionalIndicator(first) && end < text.length()
+            && isRegionalIndicator(text.codePointAt(end)))
+            end += Character.charCount(first);
+        while (end < text.length() && continuesCharacter(text, end))
+            end += Character.charCount(text.codePointAt(end));
+        return end;
+    }
+
+    /** How many terminal cells the character that starts at {@code start} takes at normal size. */
+    public static int characterCells(@NonNull String text, int start) {
+        final int first = text.codePointAt(start);
+        if (isRegionalIndicator(first)) {
+            final int next = start + Character.charCount(first);
+            if (next < text.length() && isRegionalIndicator(text.codePointAt(next))) return 2;
+        }
+        return Math.max(0, WcWidth.width(first));
+    }
+
+    private static boolean continuesCharacter(String text, int index) {
+        final int codePoint = text.codePointAt(index);
+        if (WcWidth.width(codePoint) <= 0) return true;
+        final int type = Character.getType(codePoint);
+        if (type == Character.COMBINING_SPACING_MARK) return true;
+        final int previous = text.codePointBefore(index);
+        // A skin tone follows the emoji it colours, or the selector that made it one.
+        if (codePoint >= 0x1F3FB && codePoint <= 0x1F3FF)
+            return previous == 0xFE0F || Character.getType(previous) == Character.OTHER_SYMBOL;
+        // Only an emoji is joined into one picture; in a script the joiner shapes its neighbours.
+        return previous == 0x200D && type == Character.OTHER_SYMBOL;
+    }
+
+    /** One of the letters that make a flag in pairs. */
+    private static boolean isRegionalIndicator(int codePoint) {
+        return codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF;
+    }
+
+    /** Split text into its characters. With {@code w=0} each of these becomes a block of its own. */
     @NonNull
     static List<String> splitGraphemes(@NonNull String text) {
         List<String> graphemes = new ArrayList<>();
-        int clusterStart = -1;
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            int next = i + Character.charCount(codePoint);
-            if (WcWidth.width(codePoint) > 0 || clusterStart < 0) {
-                if (clusterStart >= 0) graphemes.add(text.substring(clusterStart, i));
-                clusterStart = i;
-            }
-            i = next;
+        for (int start = 0, end; start < text.length(); start = end) {
+            end = characterEnd(text, start);
+            graphemes.add(text.substring(start, end));
         }
-        if (clusterStart >= 0) graphemes.add(text.substring(clusterStart));
         return graphemes;
     }
 
     /** The number of terminal cells a string would take at normal size. */
     static int measureCells(@NonNull String text) {
         int cells = 0;
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            int width = WcWidth.width(codePoint);
-            if (width > 0) cells += width;
-            i += Character.charCount(codePoint);
-        }
+        for (int start = 0; start < text.length(); start = characterEnd(text, start))
+            cells += characterCells(text, start);
         return Math.max(cells, text.isEmpty() ? 0 : 1);
     }
 
-    /** Cut text to at most {@code cells} terminal cells, keeping whole graphemes. */
+    /** Cut text to at most {@code cells} terminal cells, keeping whole characters. */
     @NonNull
     static String cutToCells(@NonNull String text, int cells) {
         int used = 0;
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            int width = WcWidth.width(codePoint);
-            if (width > 0) {
-                // Zero-width marks after the last grapheme that fits belong to it, so the cut is
-                // only ever made just before a base character.
-                if (used + width > cells) return text.substring(0, i);
-                used += width;
-            }
-            i += Character.charCount(codePoint);
+        for (int start = 0; start < text.length(); start = characterEnd(text, start)) {
+            used += characterCells(text, start);
+            if (used > cells) return text.substring(0, start);
         }
         return text;
     }

@@ -61,10 +61,10 @@ final class GlyphFit {
 
     /**
      * Whether the code point is a picture or sign rather than text, which may use the blank cell
-     * after it: symbols, arrows, dingbats and emoji.
+     * after it: symbols, arrows, dingbats and emoji. Box drawing belongs to the grid, so it is none.
      */
     static boolean isSymbol(int codePoint) {
-        if (codePoint < 0x2000) return false;
+        if (codePoint < 0x2000 || (codePoint >= 0x2500 && codePoint <= 0x259F)) return false;
         if (codePoint >= 0x2700 && codePoint <= 0x27BF) return true;
         final int type = Character.getType(codePoint);
         return type == Character.OTHER_SYMBOL || type == Character.MATH_SYMBOL;
