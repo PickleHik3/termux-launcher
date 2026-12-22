@@ -13,8 +13,9 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   Main activity `.app.TermuxActivity`, also the HOME activity.
 - Emulator build: `gradle-slot :app:assembleDebug`, install
   `app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk` (`ad install` keeps data;
-  `ad install <apk> --fresh`, flag after the path, for a first run). Swapping one debug build for
-  another needs an uninstall first. Pong build tiers are in [building.md](building.md).
+  `ad install <apk> --fresh`, flag after the path, for a first run). One debug build installs over
+  another. `scripts/app-driver.sh` (its header lists the commands) installs, gets past the first run and
+  opens the main screens; use it before driving those by hand. Pong build tiers are in [building.md](building.md).
 - The launcher becomes home after an install, but a fresh install may not take the role:
   `ad shell cmd package set-home-activity com.termux/.app.TermuxActivity`. Before handing the emulator
   over: `... set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity`.
@@ -24,8 +25,10 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   `~/.local/state/ad/leases/<slot>`. Never take a lease over; ask the holding session.
 - Owed checks: `project-docs/device-checks.md` (agent-drivable) and `project-docs/developer-checks.md`
   (the developer's hand; never worked by an agent).
-- A fresh install opens a first-run flow (setup sheet "How will you use it?", Welcome tour, media
-  permission, "Appearance was reset", a tip); Skip/Dismiss each, waiting about 2 s between. The setup
+- A fresh install downloads the bootstrap (only "Installing bootstrap packages…" until then, and no
+  shell), then opens an eight-page setup flow: Skip on most pages, Continue on Appearance, Finish on the
+  last. The Dock is in the `ui` tree underneath it, so `control_bar` does not mean it is over. Tips
+  follow one after another. `app-driver.sh ready` clears all of it. The setup
   cards sheet reopens only for a never-shown card: Settings > General > Setup, or
   `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; one card
   with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
@@ -80,7 +83,7 @@ as it does while no window exists).
 
 | Place | How to get there | Notes |
 |---|---|---|
-| Settings | `ad shell am start -n com.termux/.app.activities.SettingsActivity` | Root: Home, Dock, Terminal, Look, Keyboard, Notifications, On-device AI, General. Reopens on its last page: Back to the root before searching; the search icon (about 964,240) must be tapped before `settings_search_input` exists. Navigate up from a top-level page leaves Settings. Dialogs (Use as, Animation speed, Terminal effect) are not in `ad ui`. `am start` brings an existing task forward, maybe on a sub-page |
+| Settings | `ad shell am start -n com.termux/.app.activities.SettingsActivity` | Root: Edit, Home, Gestures, Workspace, AI features, Keyboard & input, System. Reopens on its last page: Back to the root before searching; the search icon (about 964,240) must be tapped before `settings_search_input` exists. Navigate up from a top-level page leaves Settings. Dialogs (Use as, Animation speed, Terminal effect) are not in `ad ui`. `am start` brings an existing task forward, maybe on a sub-page |
 | Edit mode (Appearance) | Ctrl+Alt+, (`input keycombination 113 57 55`, tap the terminal first), or palette > type `edit` > Edit mode, or long-press Home ~540,1200 > Edit. A named card: `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.DOCK_TUNING true --es com.termux.app.extra.DOCK_TUNING_SECTION home\|dock\|status\|keyboard\|terminal\|workspace` | Bar on top (Back, Add, path, Undo, Revert, Done), miniature under it, sheet below with chips Global / Wallpaper / Home / Dock / Workspace / Keyboard (`edit_strip_dock`). The sheet opens on the last page used: tap the chip, then the page, before the controls. A filled dot at a slider's right end means detached; tap to follow Global again. Sliders are vertical and fill from the bottom; a drag must start inside the slider; a vertical swipe sets by x, so scroll the sheet at x about 90. Values are not in `ui`: read the label from a screenshot or `zoom`. Corners slider y about 956 on Global. Theme or font-scale change closes the editor with edits kept. Edit mode drops the in-app keyboard: `launcherctl keyboard show` after |
 | Edit Dock | Edit mode > Dock chip > Edit Dock row, Settings > Dock layout, or tap a Dock item | The Dock at the bottom of the page, the list above it, Home / Terminal / Display in the bar. A drag carries at once (`ad swipe X1 Y1 X2 Y2 900`): over the Dock makes a row, onto the sheet removes. A tap picks (card in the sheet), the same tap again lets go; drag the bars at a picked item's sides or top edge to size it. A tile needs a hold first (one `motionevent` call: DOWN, `sleep 1`, MOVE, UP). Layout lives in `dock_layouts.xml` (absent = shipped) |
 | Dock style, pins and the Pinned apps switches | There is one Pinned apps design (Glass tray); the layout store ignores any stored `dock_design`. `app_launcher_dock_style` is `docked` or `floating`, absent by default. Reflection and Outline are lines `bar.<home\|terminal\|linux_apps>.reflection = off` and `.outline = off` in a Dock layout's text (absent = on). Pins: `app_launcher_pinned_items_v2` | A fresh emulator has only Terminal pinned: seed activities from `cmd package query-activities --brief`. Reflections are faint at rest: judge from a `zoom` crop |
@@ -88,8 +91,8 @@ as it does while no window exists).
 | Home actions sheet | Hold empty Home ~1.2-1.5 s (about 540,1200; where no widget or icon is) and screenshot at once | Terminal, Add a widget, Add an app, Add a page, Edit pages, Edit widgets, Wallpaper, Look/Appearance, Launcher settings. A dialog: tap coordinates, and rows shift up about 148 px with a Remove page cell or the "Set as default home" row. On a full page it opens only from the gap above the page dots (about 540,2030), elsewhere a hold enters edit mode |
 | Edit pages | Home actions sheet > Edit pages | Card menu (Set as home, Rename, Remove) from a 1.2 s body hold; reorder by one-call body drag; Add page / Add display / Add assistant are not in `ui` (y about 2257) |
 | Page swipes | The Terminal page exists only while a terminal window is open (a cleared app set up as "Home screen" has none: open one with `launcherctl window open -- bash` or the Dock's "+" first). Home to Terminal: one shell call, `ad adb shell 'input motionevent DOWN 900 1500; for x in 800 700 600 500 400 300 200 150; do input motionevent MOVE $x 1500; done; input motionevent UP 150 1500'`; reverse the x values to go back. An Assistant page between needs two | Split over several `ad` calls it becomes a long-press that selects text (tap empty terminal space to clear). Starts at x <= 100 or >= 1000 do not take. Window to Home with the keyboard up: the house key in the extra-keys row |
-| Command palette | Home: `ad swipe 540 1700 540 900 700`. From a window: keyboard up, then `input swipe 540 2250 540 1950 400` on the space bar. Or the Dock's search glyph | Type to filter, `ad key DPAD_DOWN` selects. `ad type` reaches it only when opened from the Dock's Search field; otherwise tap the in-app keys (rows at y about 1826 / 1968 / 2081; symbols are corner flicks, `>` is an up-right flick on v). A tap outside closes it; Back may not. Entries: App drawer, Display, Overview (type `overview`), Assistant, Edit mode, Keyboard on/off |
-| App drawer | Palette > "App drawer" (the dock's swipe-down gesture opens it about one time in three on the emulator; do not rely on it). Verify with `ad find app_drawer_host`; `ad back` closes it (if it stays open, `ad home` then `am start -n com.termux/.app.TermuxActivity`) | Ids `app_drawer_host`, `app_drawer_glass`. A swipe on the dock's A-Z letters scrubs that letter's apps into the dock and does not open the drawer. "Open keyboard automatically" is `app_launcher_drawer_search_on_open`, default off |
+| Command palette | Home: `ad tap Search` (the Dock's glyph). From a window: keyboard up, then `input swipe 540 2250 540 1950 400` on the space bar | Type to filter, `ad key DPAD_DOWN` selects. `ad type` reaches it only when opened from the Dock's Search field; otherwise tap the in-app keys (rows at y about 1826 / 1968 / 2081; symbols are corner flicks, `>` is an up-right flick on v). A tap outside closes it; Back may not. Entries: App drawer, Display, Overview (type `overview`), Assistant, Edit mode, Keyboard on/off |
+| App drawer | Home: `ad swipe 540 1700 540 900 700`, or palette > "All apps". The first swipe after an app start that went to a terminal can be ignored: swipe again (`app-driver.sh drawer` does). Verify with `ad find app_drawer_host`; `ad back` closes it (if it stays open, `ad home` then `am start -n com.termux/.app.TermuxActivity`) | Ids `app_drawer_host`, `app_drawer_glass`. A swipe on the dock's A-Z letters scrubs that letter's apps into the dock and does not open the drawer. "Open keyboard automatically" is `app_launcher_drawer_search_on_open`, default off |
 | Dock icons and pins | Hold an empty dock spot (about 700-800,2165) for the pin editor; hold a pinned icon for Change icon / Uninstall / Unpin / New float here; hold the status bar or the keyboard's frame margin for Edit/Hide | Popups and dialogs are not in `ad ui`: screenshot. `ad long` can launch the app or close the popup: use `input motionevent DOWN x y`, hold 1.2-1.5 s, UP in one call (an App menu opens on release: `input swipe X Y X Y 4000`, screenshot 3 s later; dismiss with Back, never a tap). Pin editor rows shift after each removal; space taps about 1.5 s. The Terminal entry's tap opens a Home float, hold > New window opens a window. The Dock's "+" (about 68,2173) makes a new window, inheriting the focused pane's folder |
 | Windows and panes | `launcherctl pane open` / `window open -- CMD` (a command is required) on a Workspace tiles a split; the Dock's grid glyph also opens a split. A window header at rest is one capsule ("Terminal 1 of 1", about 540,190); a tap opens its card (Tiled / Maximised / Floating / Full screen / Split beside / Split below) | Pane divider: `motionevent` DOWN at the handle (about 540,1160), MOVE. A float's bottom-right 28 dp is its resize grip: start page swipes clear of it. Float title bar: minimise 725,456, maximise 830,456, close 935,456. Close a window by chip: tap the selected chip, then its x |
 | Switcher | The top bar's left chip (about 110,199): tap opens Home / Workspaces / New, hold opens Overview | Window marks are the top bar's chips, in window order |
@@ -127,9 +130,8 @@ under it.
 - `ad ui` does not see dialogs or popups, can be empty right after a launch, and truncates terminal
   text (read it from a `zoom` crop or run the command through `ad runas`). `ad shot` can return a
   stale frame; `adb exec-out screencap -p` is reliable. Dock crop: `ad zoom 0,1455,1080,1650`.
-- `ad logcat` follows forever: use `timeout 20 adb -s emulator-5554 logcat -d` (a crash:
-  `logcat -d -b crash`; per process `--pid=$(ad adb shell pidof com.termux)`). `ad -s emu stop PKG`
-  force-stops a package.
+- `ad logcat com.termux` prints the last 300 lines and ends (`--out FILE` for all, `--follow` to stream);
+  a crash is `ad crash`. `ad -s emu stop PKG` force-stops a package.
 - Force-stop after a density or font-scale change. Rotation: `ad adb shell settings put system
   user_rotation N` with `accelerometer_rotation 0` (restore `accelerometer_rotation 1`). Dark mode:
   `cmd uimode night yes`; set it before entering Edit mode. Two-pane Settings: `wm size 1600x2560` +
@@ -156,8 +158,7 @@ under it.
   it rather than waking it. The developer's own terminal is usually in front on a tablet: never type
   into it.
 - The F-Droid site can be blocked; `mirror.cyberbits.eu/fdroid/repo/` serves the same APKs.
-- The only AVD is tl16 (API 36). `-s emulator-5554` does not resolve until the emulator is up: `ad -s
-  emu emu start`. Renderer: `-gpu auto` crashes qemu in libEGL; the drop-in
+- `-s emulator-5554` does not resolve until the emulator is up: `ad -s emu emu start`. Renderer: `-gpu auto` crashes qemu in libEGL; the drop-in
   `~/.config/systemd/user/android-emulator.service.d/gpu.conf` uses `-gpu swangle -feature -Vulkan`.
   A cold boot needs the quickboot snapshot (`~/.android/avd/tl16.avd/snapshots`) moved aside.
 - A release build for the emulator: `scripts/dev-install.sh` keeps arm64 libs only and is for pong.

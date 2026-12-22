@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Drives the launcher on a leased emulator: the steps that are about this app, on top of the
+# android-control skill's `ad`, which does the single ones (tap, wait, ui, shot, zoom).
+#
+#   ad lease acquire --any "what you are checking"    # prints the slot; then `ad -s SLOT emu start`
+#   SLOT=<slot> scripts/app-driver.sh COMMAND
+#
+#   fresh [apk]     wipe-install the debug APK, wait for the bootstrap, clear the first run (2-3 min)
+#   update [apk]    install over the top (keeps data), relaunch
+#   ready           start the app, wait for the bootstrap, clear the first-run flow and tips
+#   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output
+#   term 'CMD'      run CMD in a new window on screen, print what the window shows; exit 1 if it failed
+#   home            Home page 1, with nothing open over it
+#   drawer          the app drawer
+#   settings        Settings
+#   shot NAME       screenshot to $OUT/NAME.png, prints the path
+#   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (under 1 min)
+#   smoke edit      the same for edit mode: every surface on its strip
+#   done            stock launcher back as home, app stopped, lease released
+#
+# A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
+# Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
+# ad). The default APK is this checkout's debug x86_64 build (gradle-slot :app:assembleDebug).
+set -u
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -gt 0 ] || usage
+SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
+PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+AD=${AD:-$HOME/.claude/skills/android-control/ad}
+ACT=$PKG/com.termux.app.TermuxActivity
+F=/data/data/$PKG/files
+export AD_RUNAS_PRELUDE="P=$F; export HOME=\$P/home PREFIX=\$P/usr TMPDIR=\$P/usr/tmp PATH=\$P/usr/bin:/system/bin LD_PRELOAD=\$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd \$HOME"
+
+fails=0
+a() { "$AD" -s "$SLOT" "$@"; }
+die() { echo "FAIL $*" >&2; exit 1; }
+# Emulators only, whatever the name: `fresh` wipes data, and the rest taps and types.
+case "$(a shell 'getprop ro.boot.qemu; getprop ro.kernel.qemu')" in
+    *1*) ;; *) die "$SLOT is not a running emulator you hold the lease on" ;;
+esac
+tree() { a ui 2>/dev/null; }
+step() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
+# within SECS CMD...: retry CMD until it succeeds; gives up after SECS.
+within() { local end=$((SECONDS + $1)); shift; until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 1; done; }
+sees() { local t; t=$(tree); grep -qE "$1" <<<"$t"; }
+tshell() { a runas "$PKG" "$1"; }
+shot() { mkdir -p "$OUT"; a shot "$OUT/$1.png"; }
+apk() { echo "$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk"; }
+
+bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
+# One move through the first run: Skip where a page has it, else Continue, else Finish; then the
+# tips, which come one after another. The Dock is in the tree under the sheet, so its presence
+# alone does not mean the flow is over.
+settled() {
+    local t b; t=$(tree)
+    for b in Skip Continue Finish; do
+        if grep -q "Button text=\"$b\"" <<<"$t"; then a tap "$b" >/dev/null; return 1; fi
+    done
+    if grep -q 'desc="Dismiss tip"' <<<"$t"; then a tap "Dismiss tip" >/dev/null; return 1; fi
+    grep -q 'id=control_bar' <<<"$t"
+}
+ready() {
+    start
+    within 90 bootstrapped || die "no bootstrap after 90 s (it is downloaded from GitHub); see $(shot stuck)"
+    within 180 settled || die "the first-run flow did not clear; see $(shot stuck)"
+    sleep 2; within 20 settled || die "a tip did not clear; see $(shot stuck)"
+    echo "ok   ready"
+}
+start() { # am warns on stderr when the app is already in front
+    a shell cmd package set-home-activity "$ACT" >/dev/null
+    a shell am start -W -n "$ACT" >/dev/null 2>&1
+}
+install() { # install <apk or ""> [--fresh]
+    local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
+    a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
+    ready
+}
+front() { tshell 'launcherctl motion-log places' | grep -o '"front":"[^"]*"'; }
+home() {
+    a shell am start -n "$ACT" >/dev/null 2>&1
+    sees 'id=app_drawer_host' && { a back >/dev/null; sleep 1; }
+    tshell 'launcherctl motion-log go home:1' >/dev/null; sleep 1
+    [[ $(front) == *Home* ]]
+}
+# The first swipe is now and then ignored, so try three times and say so when it took more than one.
+drawer() {
+    local n; home
+    for n in 1 2 3; do
+        a swipe 540 1700 540 900 700 >/dev/null
+        within 3 sees 'id=app_drawer_host' && { [ $n = 1 ] || echo "note the drawer took $n swipes"; return 0; }
+    done
+    return 1
+}
+settings() { a shell am start -n "$PKG/com.termux.app.activities.SettingsActivity" >/dev/null 2>&1; within 10 sees 'text="Settings"'; }
+term() {
+    # The command goes in as a script, so its quotes reach the shell as written.
+    local b; b=$(printf '%s\n' "$1" | base64 -w0)
+    tshell "echo $b | base64 -d > \$TMPDIR/driver-cmd.sh
+        id=\$(launcherctl window open --print-id --title driver -- bash -l) || exit 1
+        sleep 1
+        launcherctl pane write \"\$id\" --enter '. \$TMPDIR/driver-cmd.sh; echo \"[exit \$?]\"' >/dev/null
+        launcherctl pane wait \"\$id\" --regex '\\[exit [0-9]+\\]' --timeout 20000 >/dev/null
+        launcherctl pane read \"\$id\" --lines 40" |
+    python3 -I -c 'import json,sys; t=sys.stdin.read(); r=json.loads(t) if t[:1]=="{" else sys.exit("no answer from launcherctl; is the app in front? (app-driver.sh ready)"); print(r.get("text", r)); sys.exit("[exit 0]" not in r.get("text",""))'
+}
+crashed() { a crash 2>/dev/null | grep -q "$PKG"; }
+smoke() {
+    a logclear >/dev/null 2>&1
+    home; step "home" $?; shot 1-home
+    term 'echo driver-$((6*7))' | grep -q '^driver-42'; step "a command runs in a new window" $?; shot 2-terminal
+    drawer; step "drawer opens" $?; shot 3-drawer
+    settings; step "settings opens" $?; shot 4-settings
+    home
+    ! crashed; step "no crash" $?
+    return $((fails > 0))
+}
+# Edit mode is open when its Done button is in the tree.
+editing() { sees 'desc="Done,'; }
+# A strip entry's centre as "x y"; the strip scrolls, so a later one may not be there yet.
+chip() { tree | grep "edit_strip_$1" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '; }
+smoke_edit() {
+    local n=1 c at first
+    a logclear >/dev/null 2>&1
+    home
+    a shell am start -n "$ACT" --es com.termux.app.extra.EDIT_MODE_CARD rest >/dev/null 2>&1
+    within 10 editing; step "edit mode opens" $?; shot edit-0-open
+    for c in global wallpaper home workspace dock keyboard; do
+        at=$(chip $c)
+        if [ -z "$at" ]; then
+            first=$(chip dock); [ -z "$first" ] || a swipe $first $((${first% *} - 500)) ${first#* } 500 >/dev/null 2>&1
+            sleep 1; at=$(chip $c)
+        fi
+        [ -n "$at" ] && a tap $at >/dev/null 2>&1; step "edit strip: $c" $?
+        sleep 1.5; shot "edit-$n-$c"; n=$((n + 1))
+    done
+    # Back first closes what the last card raised (a keyboard, a selection), then edit mode.
+    for c in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
+    ! editing; step "Back leaves edit mode" $?
+    ! crashed; step "no crash" $?
+    return $((fails > 0))
+}
+
+case "$1" in
+fresh)  install "${2:-}" --fresh ;;
+update) install "${2:-}" ;;
+smoke)  case "${2:-}" in edit) smoke_edit ;; "") smoke ;; *) usage ;; esac ;;
+ready|home|drawer|settings) "$1" ;;
+sh)     tshell "${2:?CMD}" ;;
+term)   term "${2:?CMD}" ;;
+shot)   shot "${2:?NAME}" ;;
+done)
+    a shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+    a stop "$PKG"; a lease release ;;
+*)      usage ;;
+esac
