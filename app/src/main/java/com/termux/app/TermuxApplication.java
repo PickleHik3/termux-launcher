@@ -32,6 +32,7 @@ import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.theme.NightMode;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.notice.AppNotice;
 import com.termux.launcherctl.LauncherCtlApiServer;
 import com.termux.launcherctl.LauncherCtlStartPolicy;
@@ -298,6 +299,9 @@ public class TermuxApplication extends Application {
         int nightModeMask = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (nightModeMask == mLastNightModeMask) return;
         mLastNightModeMask = nightModeMask;
+        // An app or an icon pack can ship a night version of an icon, and no package changes to tell of it.
+        LauncherAppDataProvider apps = LauncherAppDataProvider.peekInstance();
+        if (apps != null && apps.hasLoadedApps()) apps.refreshAfterPackageChange(null, null);
         refreshThemeTemplatesForNightModeFlip(newConfig);
     }
 

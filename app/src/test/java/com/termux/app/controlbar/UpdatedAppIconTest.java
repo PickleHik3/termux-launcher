@@ -14,6 +14,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -23,12 +24,14 @@ import android.os.Build;
 import android.os.Looper;
 
 import com.termux.app.SuggestionBarView;
+import com.termux.app.TermuxApplication;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedIconOverride;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
 import org.junit.Before;
@@ -153,6 +156,28 @@ public class UpdatedAppIconTest {
         land();
 
         assertHue("after the choice", Color.BLUE, art(feed));
+    }
+
+    /** An app's icon can have a night version, and no package changes when the night comes. */
+    @Test public void theNightDrawsEveryIconAgain() throws Exception {
+        DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
+        LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
+        provider.addIconArtworkListener(told);
+        show(feed);
+        assertHue("by day", Color.RED, art(feed));
+
+        redraw(PKG, Color.BLUE);
+        Configuration night = new Configuration(context.getResources().getConfiguration());
+        night.uiMode = (night.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | Configuration.UI_MODE_NIGHT_YES;
+        TermuxApplication app = new TermuxApplication();
+        ReflectionHelpers.callInstanceMethod(app, "attachBaseContext",
+            ReflectionHelpers.ClassParameter.from(Context.class, context));
+        ReflectionHelpers.setField(app, "mReady", true);
+        TermuxAppSharedPreferences.build(context, false).setTerminalDynamicColorsEnabled(false);
+        app.onConfigurationChanged(night);
+        land();
+
+        assertHue("by night", Color.BLUE, art(feed));
     }
 
     /** The refresh asked for has landed, and everyone it tells has been told. */
