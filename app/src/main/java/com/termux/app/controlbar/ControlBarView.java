@@ -236,6 +236,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
+        /**
+         * The held button {@code item} was slid along the Dock: it lifts, and the finger, now at
+         * ({@code x}, {@code y}) of {@code geometry}, carries it. False where it cannot be moved.
+         */
+        default boolean onItemLift(@NonNull ControlBarView from,
+                                   @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry geometry,
+                                   @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Item item,
+                                   float x, float y) {
+            return false;
+        }
+
+        /** The carried button's finger is at ({@code x}, {@code y}) of the geometry it lifted with. */
+        default void onItemCarry(float x, float y) { }
+
+        /** The carried button was let go, or taken away ({@code canceled}): it goes back. */
+        default void onItemDrop(boolean canceled) { }
+
         /** The finger that raised the hint is at ({@code rawX}, {@code rawY}): whether it is on the hint's row. */
         default boolean onHintMove(float rawX, float rawY) {
             return false;
@@ -1579,7 +1596,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * the rows drawn follow, morphing like any change of the room.
      */
     void setButtonRows(@NonNull DockButtonRows rows) {
-        if (rows.equals(mButtonRows)) return;
+        setButtonRows(rows, false);
+    }
+
+    /** As above; with {@code glide} the items slide from where they stand to their new places. */
+    void setButtonRows(@NonNull DockButtonRows rows, boolean glide) {
+        if (rows.equals(mButtonRows)) {
+            mLanding.clear();
+            return;
+        }
+        glide = glide && getWidth() > 0 && !mKit.form.isRail() && !ReducedMotion.isEnabled(getContext())
+            && ValueAnimator.areAnimatorsEnabled();
+        List<DockGlide.Piece> before = glide ? DockGlide.standing(mGlide, gridPieces()) : null;
+        List<RectF> plates = glide ? copies(mButtonPills) : null;
+        List<RectF> rules = glide ? copies(mButtonDividers) : null;
+        endGlide();
+        if (before != null) before.addAll(mLanding);
+        mLanding.clear();
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
         mButtonRows = rows;
@@ -1591,7 +1624,231 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
         place();
+        if (glide && mGlide.begin(before, gridPieces(), plates, mButtonPills, rules, mButtonDividers)) startGlide();
         invalidate();
+    }
+
+    // ---- a button carried along the live Dock (DockItemMove) ---------------------------------------
+
+    /** A held button is carried along the Dock; the finger is its alone until it lifts. */
+    private boolean mItemCarried;
+    /** The carried button as the Dock drew it: recorded, not a bitmap, which app icons kept on the GPU refuse. */
+    @Nullable private android.graphics.Picture mItemPicture;
+    /** Where the carried button is drawn, room coordinates, and where in it the finger holds. */
+    @NonNull private final RectF mItemBox = new RectF();
+    private float mItemGrabX;
+    private float mItemGrabY;
+    /** The carried button's cells while the Dock cannot stand without it (it is its row's only one). */
+    @NonNull private final RectF mItemHole = new RectF();
+    /** What was let go: where each was, for the next change of rows to slide it in from. */
+    @NonNull private final List<DockGlide.Piece> mLanding = new ArrayList<>();
+
+    /** The rows being set are the carry's own: it goes on over them. */
+    private boolean mItemRows;
+
+    /** The rows as the carry would leave them; anything else that changes the rows ends it. */
+    void setCarriedRows(@NonNull DockButtonRows rows) {
+        mItemRows = true;
+        try {
+            setButtonRows(rows, true);
+        } finally {
+            mItemRows = false;
+        }
+    }
+
+    boolean itemCarried() {
+        return mItemCarried;
+    }
+
+    /** The next rows set hold {@code item}, let go at {@code box} (the stage's coordinates): it slides in from there. */
+    void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF box) {
+        RectF from = new RectF(box);
+        from.offset(-mStageViewX, -mStageViewY - contentTopPx());
+        mLanding.add(new DockGlide.Piece(item, from));
+    }
+
+    /**
+     * A finger holding a button whose hint is up went sideways: the button lifts. Up is the hint
+     * card's, so only a move more along the Dock than across it lifts.
+     */
+    private boolean liftItem(@NonNull MotionEvent event) {
+        float dx = event.getX() - mDownX;
+        float dy = event.getY() - mDownY;
+        if (mStaged || mTopSpot != null || mSearchShown || mKit.form.isRail() || Math.abs(dx) <= Math.abs(dy)
+            || !com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(dx, dy,
+                com.termux.app.launcher.widget.HomeIconLift.liftDistancePx(mTouchSlop))) return false;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry geometry = stageGeometryNow(true);
+        float top = contentTopPx();
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Item held = null;
+        for (com.termux.app.controlbar.dock.editor.DockEditorStage.Row row : geometry.rows) {
+            for (com.termux.app.controlbar.dock.editor.DockEditorStage.Item item : row.items) {
+                if (item.bounds.contains(mHintCell.centerX() + mStageViewX, mHintCell.centerY() + mStageViewY + top)) held = item;
+            }
+        }
+        if (held == null) return false;
+        RectF cell = new RectF(held.bounds.left - mStageViewX, held.bounds.top - mStageViewY - top,
+            held.bounds.right - mStageViewX, held.bounds.bottom - mStageViewY - top);
+        android.graphics.Picture picture = itemPicture(cell);
+        // The press ends with nothing sent before the rows change under it.
+        mDownOnButtons = false;
+        mTouch = TOUCH_NONE;
+        cancelButton();
+        dropHint();
+        if (!mListener.onItemLift(this, geometry, held, event.getX() + mStageViewX, event.getY() + mStageViewY)) {
+            mTouchSpent = true;
+            return true;
+        }
+        mItemCarried = true;
+        mItemPicture = picture;
+        mItemBox.set(cell);
+        mItemGrabX = mDownX - cell.left;
+        mItemGrabY = mDownY - top - cell.top;
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        android.view.ViewParent parent = getParent();
+        if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+        carryItem(event);
+        return true;
+    }
+
+    /** What stands on {@code cell}, without its plate; null when it cannot be drawn. */
+    @Nullable
+    private android.graphics.Picture itemPicture(@NonNull RectF cell) {
+        ControlBarRows rows = placedRows();
+        int width = Math.round(cell.width());
+        int height = Math.round(cell.height());
+        if (rows == null || width <= 0 || height <= 0) return null;
+        android.graphics.Picture picture = new android.graphics.Picture();
+        Canvas canvas = picture.beginRecording(width, height);
+        try {
+            canvas.clipRect(0, 0, width, height);
+            canvas.translate(-cell.left, -cell.top);
+            drawItems(canvas, rows);
+        } catch (RuntimeException e) {
+            // Before Android 9 a recording refuses them too: the button is carried unseen, never a crash.
+            return null;
+        } finally {
+            picture.endRecording();
+        }
+        return picture;
+    }
+
+    private void carryItem(@NonNull MotionEvent event) {
+        float width = mItemBox.width();
+        float height = mItemBox.height();
+        // It rides under the finger, inside the card: the Dock is all it can stand on.
+        float left = Math.max(0f, Math.min(getWidth() - width, event.getX() - mItemGrabX));
+        float top = Math.max(0f, Math.min(contentHeightPx() - height, event.getY() - contentTopPx() - mItemGrabY));
+        mItemBox.set(left, top, left + width, top + height);
+        // A finger a little off the card still carries along it.
+        float near = dp(TOOL_DP);
+        float y = event.getY();
+        float on = Math.max(contentTopPx() + 1f, Math.min(getHeight() - 1f, y));
+        mListener.onItemCarry(Math.max(1f, Math.min(getWidth() - 1f, event.getX())) + mStageViewX,
+            (Math.abs(on - y) <= near ? on : y) + mStageViewY);
+        invalidate();
+    }
+
+    /** The carry's own events; every one is taken until the finger lifts. */
+    private void itemTouch(@NonNull MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                carryItem(event);
+                break;
+            case MotionEvent.ACTION_UP:
+                endItemCarry(false);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                endItemCarry(true);
+                mTouchSpent = true;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void endItemCarry(boolean canceled) {
+        if (!mItemCarried) return;
+        mItemCarried = false;
+        mItemPicture = null;
+        mItemHole.setEmpty();
+        mListener.onItemDrop(canceled);
+        invalidate();
+    }
+
+    /** Where the carried button is drawn, in the geometry's coordinates. */
+    @NonNull
+    RectF itemBox() {
+        RectF box = new RectF(mItemBox);
+        box.offset(mStageViewX, mStageViewY + contentTopPx());
+        return box;
+    }
+
+    /** The rows stay as they are with {@code box} (the geometry's coordinates) left empty; null for none. */
+    void setItemHole(@Nullable com.termux.app.controlbar.dock.editor.DockEditorStage.Box box) {
+        if (box == null) mItemHole.setEmpty();
+        else mItemHole.set(box.left - mStageViewX, box.top - mStageViewY - contentTopPx(),
+            box.right - mStageViewX, box.bottom - mStageViewY - contentTopPx());
+        invalidate();
+    }
+
+    /** The items on their way to where a parting put them ({@link #setButtonRows(DockButtonRows, boolean)}). */
+    @NonNull private final DockGlide mGlide = new DockGlide();
+    @Nullable private ValueAnimator mGlideAnimator;
+
+    private void startGlide() {
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(com.termux.app.dock.DockReorderPolicy.SLIDE_MS);
+        animator.setInterpolator(mEase);
+        animator.addUpdateListener(a -> {
+            if (mGlideAnimator != a) return;
+            float f = (float) a.getAnimatedValue();
+            if (f >= 1f) endGlide();
+            else mGlide.at(f);
+            invalidate();
+        });
+        mGlideAnimator = animator;
+        animator.start();
+    }
+
+    /** Everything stands where it was placed. */
+    private void endGlide() {
+        ValueAnimator animator = mGlideAnimator;
+        mGlideAnimator = null;
+        if (animator != null) animator.cancel();
+        mGlide.end();
+    }
+
+    @NonNull
+    private static List<RectF> copies(@NonNull List<RectF> of) {
+        List<RectF> out = new ArrayList<>(of.size());
+        for (RectF each : of) out.add(new RectF(each));
+        return out;
+    }
+
+    /** Every item of the page in front with its cells, room coordinates, as {@link #placeGrid} placed them. */
+    @NonNull
+    private List<DockGlide.Piece> gridPieces() {
+        List<DockGlide.Piece> out = new ArrayList<>();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(placedTyping());
+        if (mStageRowRects.size() != grid.size()) return out;
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        int cells = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            RectF band = mStageRowRects.get(i);
+            com.termux.app.controlbar.dock.DockGrid across =
+                new com.termux.app.controlbar.dock.DockGrid(band.left, band.right, gap, cells);
+            com.termux.app.controlbar.dock.DockGrid down = DockButtonRows.lines(row, band.top, band.bottom, gap);
+            for (com.termux.app.controlbar.dock.DockItem item
+                : row.itemsOf(mDockPages > 1 ? DockPages.rowPage(row, mDockPage) : 0)) {
+                if (item.first() < 0 || item.end() > cells || item.lineEnd() > row.lines()) continue;
+                com.termux.app.controlbar.dock.DockGrid.Span span = across.span(item);
+                out.add(new DockGlide.Piece(item, new RectF(span.from, down.from(item.line()), span.to,
+                    down.to(item.line(), item.height()))));
+            }
+        }
+        return out;
     }
 
     /**
@@ -1826,7 +2083,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Where the staged layout stands, as last built after a placing or a layout pass. */
     @NonNull private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry mStageGeometry =
         com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
-    /** Each staged grid row's rectangle as placed, room coordinates, beside {@code gridRows}. */
+    /** Each grid row's rectangle as placed, room coordinates, beside {@code gridRows}. */
     @NonNull private final List<RectF> mStageRowRects = new ArrayList<>();
     /** The geometry is built once after the pass that placed or laid out the bar, out of it. */
     private boolean mStagePosted;
@@ -1845,6 +2102,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull
     com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometry() {
         return mStageGeometry;
+    }
+
+    private boolean mStageHeld;
+
+    /** Keeps the geometry as it is while the staged rows preview a drop, or lets it follow them again. */
+    void holdStageGeometry(boolean hold) {
+        if (hold == mStageHeld) return;
+        // What stands now is what the drops are read against, a pass still waiting included.
+        if (hold && mStagePosted) {
+            mMainHandler.removeCallbacks(mBuildStage);
+            buildStageGeometry();
+        }
+        mStageHeld = hold;
+        if (!hold) postStageGeometry();
     }
 
     /** Builds the geometry after this pass (a placing or a layout), once however often it is asked. */
@@ -1866,6 +2137,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The geometry as placed now; the listener hears it only when it differs from the last. */
     private void buildStageGeometry() {
         mStagePosted = false;
+        // While something is carried its drops are read against the Dock as it stood when it was picked up.
+        if (mStageHeld) return;
         com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry next = stageGeometryNow();
         if (sameGeometry(next, mStageGeometry)) return;
         mStageGeometry = next;
@@ -1875,9 +2148,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @NonNull
     private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometryNow() {
+        return stageGeometryNow(false);
+    }
+
+    /** As above; {@code live} for the Dock outside the editor, for a button lifted off it. */
+    @NonNull
+    private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometryNow(boolean live) {
         com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry empty =
             com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
-        if (!mStaged || mKit.form.isRail() || placement() != DockPlacement.Case.CHANGED || getWidth() <= 0) {
+        if (!mStaged && !live || mKit.form.isRail() || placement() != DockPlacement.Case.CHANGED || getWidth() <= 0) {
             return empty;
         }
         int height = contentHeightPx();
@@ -2239,7 +2518,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             mPlacingTopRow = row.isTop();
             float bottom = y + gridRowPx(typing, i);
-            if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
+            mStageRowRects.add(new RectF(left, y, right, bottom));
             if (i == givesWay) {
                 // The terminal's app search matches stand in its band, across every cell; the Dock
                 // keeps its height, so nothing above it moves.
@@ -3137,6 +3416,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mHints = true;
     /** The finger down raised a hint, and is still down. */
     private boolean mHintUp;
+    /** That finger has been on the hint's card. */
+    private boolean mHintEntered;
     /** The button the hint is about, its cell, and its tool cell's index (-1 for a button's). */
     @Nullable private com.termux.app.controlbar.dock.DockButton mHintButton;
     @NonNull private final RectF mHintCell = new RectF();
@@ -3155,6 +3436,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void raiseHint(boolean usable) {
         com.termux.app.controlbar.dock.DockButton button = mHintButton;
         if (button == null) return;
+        mHintEntered = false;
         mHintUp = mListener.onHint(this, button, viewCell(mHintCell), usable);
         if (mHintUp) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     }
@@ -3169,7 +3451,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The finger under a hint moved: onto the hint, a key that can be held is held from there. */
     private void moveHint(@NonNull MotionEvent event) {
-        if (!mListener.onHintMove(event.getRawX(), event.getRawY())) return;
+        if (!mListener.onHintMove(event.getRawX(), event.getRawY())) {
+            // Once on its card the finger is the card's: coming off it moves nothing.
+            if (!mHintEntered) liftItem(event);
+            return;
+        }
+        mHintEntered = true;
         DockButtonPress press = mButtonPress;
         if (press == null) return;
         DockButtonPress.Fire fire = press.holdNow();
@@ -5408,8 +5695,40 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         ControlBarRows rows = placedRows();
         if (rows == null) return;
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
-        mButtonDrawer.drawPills(canvas, mButtonPills);
-        mButtonDrawer.drawDividers(canvas, mButtonDividers);
+        if (!mGlide.running()) {
+            mButtonDrawer.drawPills(canvas, mButtonPills);
+            mButtonDrawer.drawDividers(canvas, mButtonDividers);
+            int whole = canvas.save();
+            if (!mItemHole.isEmpty()) canvas.clipOutRect(mItemHole);
+            drawItems(canvas, rows);
+            canvas.restoreToCount(whole);
+            drawCarried(canvas);
+            return;
+        }
+        mGlide.drawOnWay(mButtonPills, true, () -> mButtonDrawer.drawPills(canvas, mButtonPills));
+        mGlide.drawOnWay(mButtonDividers, false, () -> mButtonDrawer.drawDividers(canvas, mButtonDividers));
+        // Each item is the Dock's drawing cut to that item, where it is on its way.
+        for (DockGlide.Piece piece : mGlide.pieces()) {
+            int saved = canvas.save();
+            canvas.clipRect(piece.box);
+            canvas.translate(piece.dx(), piece.dy());
+            drawItems(canvas, rows);
+            canvas.restoreToCount(saved);
+        }
+        drawCarried(canvas);
+    }
+
+    /** The button under the finger, over everything it passes. */
+    private void drawCarried(@NonNull Canvas canvas) {
+        if (!mItemCarried || mItemPicture == null) return;
+        int saved = canvas.save();
+        canvas.translate(mItemBox.left, mItemBox.top);
+        canvas.drawPicture(mItemPicture);
+        canvas.restoreToCount(saved);
+    }
+
+    /** What stands on the plates: every item of the rows as placed. */
+    private void drawItems(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
         drawTopRow(canvas, rows);
         // With nothing pinned the apps draw nothing; a carried app brings the plate back as its target,
         // and the Dock editor marks the item's place with its glyph.
@@ -5716,6 +6035,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean takeTouch(@NonNull MotionEvent event) {
         mLastRawX = event.getRawX();
         mLastRawY = event.getRawY();
+        if (mItemCarried) {
+            if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+                itemTouch(event);
+                return true;
+            }
+            // A carry whose stream was lost goes back before the new press starts.
+            endItemCarry(true);
+        }
         // Any lean ends with the finger, lifted or taken away; a step this lift takes is shown after it.
         if (event.getActionMasked() == MotionEvent.ACTION_UP
             || event.getActionMasked() == MotionEvent.ACTION_CANCEL) navRelease();
@@ -5774,6 +6101,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 beginButton(x, y);
             }
         }
+        // Held and slid along, Search moves as any button does; up is still its rail's.
+        if (mHintUp && mDownOnSearch && !mDownOnButtons && event.getActionMasked() == MotionEvent.ACTION_MOVE
+            && liftItem(event)) return true;
         // Search's own slide up is the A–Z rail's, so its press goes on below.
         if (mHintUp && (mDownOnButtons || !mDownOnSearch)) {
             switch (event.getActionMasked()) {
@@ -6242,9 +6572,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private void cancelGestures() {
         cancelButton();
-        boolean live = mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp
+        boolean live = mItemCarried && !mItemRows || mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp
             || mMarkHeld || mPinCarry.held() || mPinCarry.lifted();
         mDownOnButtons = false;
+        if (!mItemRows) endItemCarry(true);
         endGestures();
         if (live) mTouchSpent = true;
     }

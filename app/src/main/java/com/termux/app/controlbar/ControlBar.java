@@ -1910,6 +1910,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mStageKind == null) return;
         mStageKind = null;
         mStageBoard = false;
+        mStagePreview = null;
+        mView.holdStageGeometry(false);
         if (mStageRaised) {
             mStageRaised = false;
             lower();
@@ -1919,11 +1921,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncAzRow();
     }
 
+    /** The staged Dock with a drop tried out ({@link DockEditorStage#preview}); null for the stored one. */
+    @Nullable private DockLayout mStagePreview;
+    /** The next staged rows slide to their places. */
+    private boolean mStageGlides;
+
     /** The staged layout to the view, read from the store again (each editor step saves through it). */
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockLayout staged = storedLayout(kind);
+        DockLayout staged = mStagePreview != null ? mStagePreview : storedLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
         // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
         // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
@@ -1933,7 +1940,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
         mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
-        mView.setButtonRows(rows);
+        mView.setButtonRows(rows, mStageGlides);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
 
@@ -1982,6 +1989,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mStageBoard == board) return;
             mStageBoard = board;
             syncStage();
+        }
+
+        @Override
+        public void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+                             float right, float bottom) {
+            mView.landFrom(item, new android.graphics.RectF(left, top, right, bottom));
+        }
+
+        @Override
+        public void preview(@Nullable DockLayout layout) {
+            if (mStageKind == null || java.util.Objects.equals(layout, mStagePreview)) return;
+            if (layout != null) mView.holdStageGeometry(true);
+            mStagePreview = layout;
+            mStageGlides = true;
+            try {
+                syncStage();
+            } finally {
+                mStageGlides = false;
+            }
+            if (layout == null) mView.holdStageGeometry(false);
         }
 
         @NonNull

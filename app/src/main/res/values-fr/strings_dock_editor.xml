@@ -123,7 +123,7 @@
     <string name="dock_refusal_no_item">Il n’y a rien à cet endroit.</string>
     <string name="dock_refusal_first_page">Les blocs vont sur la première page.</string>
     <string name="dock_refusal_no_room">Plus de place dans cette rangée. Libérez-en ou utilisez une autre page.</string>
-    <string name="dock_refusal_no_room_there">Pas de place ici. Déposez sur un espace libre, ou sur un élément de même largeur pour échanger.</string>
+    <string name="dock_refusal_no_room_there">Pas de place ici. Rétrécissez d’abord un élément de cette rangée.</string>
     <string name="dock_refusal_too_tall_there">Trop haut pour cet endroit. Déposez plus haut, ou réduisez d’abord sa hauteur.</string>
     <string name="dock_editor_step_unavailable">Non disponible</string>
     <string name="dock_refusal_rows_show_apart">Il ne peut s’étendre que dans une rangée ayant les mêmes réglages d’affichage et de page.</string>

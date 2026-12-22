@@ -125,7 +125,7 @@
     <string name="dock_refusal_no_item">В этом месте ничего нет.</string>
     <string name="dock_refusal_first_page">Блоки ставятся на первую страницу.</string>
     <string name="dock_refusal_no_room">В этом ряду нет места. Освободите его или возьмите другую страницу.</string>
-    <string name="dock_refusal_no_room_there">Там нет места. Отпустите на свободном месте или на элементе той же ширины, чтобы поменять их.</string>
+    <string name="dock_refusal_no_room_there">Там нет места. Сначала сузьте что-нибудь в этом ряду.</string>
     <string name="dock_refusal_too_tall_there">Слишком высоко для этого места. Отпустите выше или сначала уменьшите высоту.</string>
     <string name="dock_editor_step_unavailable">Недоступно</string>
     <string name="dock_refusal_rows_show_apart">Расти можно только в ряд с такими же настройками показа и страницы.</string>

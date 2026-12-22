@@ -491,6 +491,7 @@ final class DockEditorOverlay extends View {
         mCarryRefused = false;
         mOverBin = false;
         DockItem held = mController.itemAt(item.spot);
+        mCarried = held;
         float room = item.bounds.width() - 4 * mDensity;
         mCarryLabel = held == null || room <= 0 ? "" : android.text.TextUtils.ellipsize(
             held.isBlock() ? DockEditorCards.blockName(getContext(), held.block())
@@ -653,7 +654,7 @@ final class DockEditorOverlay extends View {
         mHeldPlace = place;
         mHeldPlaceSet = true;
         Row row = place == null ? null : mGeometry.row(place.drop.row);
-        mGhost = row == null ? null : span(row, place.drop.first, place.width, place.drop.line, 1);
+        mGhost = row == null ? null : span(row, place.first, place.width, place.drop.line, 1);
         mGhostValid = place != null && place.valid;
         invalidate();
     }
@@ -1023,7 +1024,8 @@ final class DockEditorOverlay extends View {
             // The board: free cells wear dots and each item a dashed outline round the cells it
             // takes, its reserved area, so room an item holds but leaves empty still reads as its
             // (the developer, 2026-12-11). A selected item wears its ring instead; no row outlines.
-            List<RectF> outlines = boardOutlines();
+            // While the items part for a carry they are not where these stand: the landing alone is outlined.
+            List<RectF> outlines = mController.previewing() ? java.util.Collections.<RectF>emptyList() : boardOutlines();
             for (int i = 0; i < outlines.size(); i++) canvas.drawRoundRect(outlines.get(i), radius, radius, mCellPaint);
         }
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
@@ -1063,7 +1065,7 @@ final class DockEditorOverlay extends View {
             canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsStroke : mRefusedStroke);
         }
         if (mCarrying) drawCarried(canvas, radius);
-        if (!mDragging) {
+        if (!mDragging && !mController.previewing()) {
             for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), mRingRadii.get(i), mRingRadii.get(i), mRingPaint);
             if (mHasSingle && mBoard) {
                 // The board: the ring and one corner to pull, no bars at the sides.
@@ -1169,22 +1171,40 @@ final class DockEditorOverlay extends View {
         canvas.drawRoundRect(mScratch, r, r, mHandlePaint);
     }
 
-    /** A point of the view as the board's own, undrawn coordinates: x. */
-    float boardX(float x, float y) {
-        if (!mBoard) return x;
-        mTouchPoint[0] = x;
-        mTouchPoint[1] = y;
-        mBoardInverse.mapPoints(mTouchPoint);
-        return mTouchPoint[0];
+    /** A whole group is picked up at its {@code plate} with the finger at ({@code x}, {@code y}): its picture rides. */
+    void beginGroupGhost(@NonNull DockEdit.Spot spot, @NonNull Box plate, int width, int lines, float x, float y) {
+        Item item = new Item(spot, plate, width, lines);
+        mCarryItem = item;
+        mCarryLabel = getContext().getString(R.string.dock_editor_group);
+        mCarryGrabX = x - plate.left;
+        mCarryGrabY = y - plate.top;
+        if (mCarryHost != null) mCarryHost.onCarried(item);
+        moveGroupGhost(x, y, false);
     }
 
-    /** As {@link #boardX}: y. */
-    float boardY(float x, float y) {
-        if (!mBoard) return y;
-        mTouchPoint[0] = x;
-        mTouchPoint[1] = y;
-        mBoardInverse.mapPoints(mTouchPoint);
-        return mTouchPoint[1];
+    void moveGroupGhost(float x, float y, boolean refused) {
+        Item item = mCarryItem;
+        if (item == null) return;
+        // Above the finger, as one item rides ({@link #track}).
+        float lift = DockEditorGestures.carryLift(item.bounds.height(), mCarryGrabY, CARRY_GAP_DP * mDensity);
+        float left = x - mCarryGrabX;
+        float top = y - mCarryGrabY - lift;
+        mCarryRect.set(left, top, left + item.bounds.width(), top + item.bounds.height());
+        mCarryRefused = refused;
+        hostGhost(false);
+    }
+
+    /** The group is let go; how far its picture had gone from its place, or null when none was carried. */
+    @Nullable
+    float[] endGroupGhost() {
+        Item item = mCarryItem;
+        if (item == null) return null;
+        float[] by = {mCarryRect.left - item.bounds.left, mCarryRect.top - item.bounds.top};
+        hostGhost(true);
+        mCarryItem = null;
+        mCarryRefused = false;
+        if (mCarryHost != null) mCarryHost.onCarried(null);
+        return by;
     }
 
     /** Where a carried group would land ({@code box}, null for nowhere) and whether it fits there. */
@@ -1552,6 +1572,8 @@ final class DockEditorOverlay extends View {
                     : DockEditorGestures.carryDrop(mGeometry, item, down.cell, down.line, x, y);
                 mCarryRefused = !over && drop == null;
                 if (drop == null) {
+                    if (mDrop != null || !mPreviewing) mController.previewCarry(item.spot, null, false);
+                    mPreviewing = true;
                     mDrop = null;
                     mGhost = null;
                     mGhostValid = true;
@@ -1562,10 +1584,16 @@ final class DockEditorOverlay extends View {
                 if (!drop.equals(mDrop)) {
                     mDrop = drop;
                     Row row = mGeometry.row(drop.row);
-                    mGhost = row == null ? null : span(row, drop.first, item.width,
-                        drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
-                    com.termux.app.controlbar.dock.edit.DockEdit.Result trial = mController.trialMove(item.spot, drop);
+                    DockEdit.Result trial = mController.trialMove(item.spot, drop);
                     mGhostValid = trial.isOk();
+                    // The outline stands where it lands, in the room the others make for it.
+                    DockItem lands = trial.isOk()
+                        ? DockEdit.itemAt(trial.layouts().of(mController.kind()), trial.spot()) : null;
+                    mGhost = row == null ? null : span(row, lands == null ? drop.first : lands.first(),
+                        lands == null ? item.width : lands.width(),
+                        drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
+                    mController.previewCarry(item.spot, trial, false);
+                    mPreviewing = true;
                     mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), trial);
                 }
                 sayWhileCarrying(mDrop != null && !mGhostValid ? mCarryWords : null);
@@ -1664,7 +1692,20 @@ final class DockEditorOverlay extends View {
         }
     }
 
+    /** The Dock shows what the carry would do ({@link DockEditorController#previewCarry}). */
+    private boolean mPreviewing;
+    /** The item carried, as the layout holds it. */
+    @Nullable private DockItem mCarried;
+
     private void resetTouch() {
+        if (mPreviewing) {
+            mPreviewing = false;
+            if (mCarried != null && !mOverBin) {
+                mController.landFrom(mCarried, mCarryRect.left, mCarryRect.top, mCarryRect.right, mCarryRect.bottom);
+            }
+            mController.endPreview();
+        }
+        mCarried = null;
         endCarry();
         mHold = DockEditorGestures.Hold.PRESSED;
         mSize = null;
@@ -1688,6 +1729,10 @@ final class DockEditorOverlay extends View {
     protected void onDetachedFromWindow() {
         if (mFlashing != null) mFlashing.cancel();
         endRowSwipe(true);
+        if (mPreviewing) {
+            mPreviewing = false;
+            mController.endPreview();
+        }
         endCarry();
         removeCallbacks(mLongPress);
         removeCallbacks(mUnsay);

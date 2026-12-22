@@ -410,23 +410,11 @@ public class DockEditTest {
     }
 
     @Test
-    public void moveOntoAnItemOfTheSameWidthSwaps() {
-        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, C));
-        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
-        assertEquals("esc", items(next, 0, 0).get(1).button().tap().value());
-    }
-
-    @Test
-    public void swapReachesAnotherRowAndPage() {
+    public void anItemLetGoOnAnotherRowsItemPartsThatRow() {
         DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 1, 1, 0));
-        assertEquals("right", items(next, 0, 0).get(0).button().tap().value());
+        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
         assertEquals("esc", items(next, 1, 1).get(0).button().tap().value());
-    }
-
-    @Test
-    public void moveOntoAnItemOfAnotherWidthIsRefused() {
-        assertTrue(refused(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, 2 * C)).contains("room"));
-        refused(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, C));
+        assertEquals("right", items(next, 1, 1).get(1).button().tap().value());
     }
 
     @Test

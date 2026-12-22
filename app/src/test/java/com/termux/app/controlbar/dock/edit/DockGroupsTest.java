@@ -202,8 +202,6 @@ public class DockGroupsTest {
         assertEquals("tab", row.itemAt(0, 0, 5 * C).button().tap().value());
         assertNull(row.itemAt(0, 0, 0));
         assertEquals(DockEdit.Spot.of(0, 0, 4 * C, 0), moved.spot());
-        // Onto something that stands outside it: refused, and nothing moves.
-        assertNotNull(refused(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 0, 0, 2 * C)));
         // To another row that shows as its own does.
         DockLayouts down = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 1, 0, 3 * C));
         assertEquals(Collections.singletonList(new DockGroup(0, 3 * C, 1, 2 * C)), rows(down).get(1).trim(0).groups());

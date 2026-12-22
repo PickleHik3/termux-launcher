@@ -27,7 +27,7 @@ public enum DockRefusal {
     NO_ITEM("There is nothing in that place.", R.string.dock_refusal_no_item),
     BLOCK_FIRST_PAGE("Blocks go on the first page.", R.string.dock_refusal_first_page),
     NO_ROOM("There is no room for it in that row: make room or use another page.", R.string.dock_refusal_no_room),
-    NO_ROOM_THERE("There is no room there: drop it on free room, or on something as wide to swap places.",
+    NO_ROOM_THERE("There is no room there: make something in that row narrower first.",
         R.string.dock_refusal_no_room_there),
     NO_ROOM_WIDTH("There is no room to make it that wide.", R.string.dock_refusal_no_room_width),
     NO_ROOM_HEIGHT("There is no room to make it that tall.", R.string.dock_refusal_no_room_height),

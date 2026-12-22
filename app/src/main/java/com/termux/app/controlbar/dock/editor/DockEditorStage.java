@@ -82,6 +82,22 @@ public interface DockEditorStage {
         return false;
     }
 
+    /**
+     * Shows {@code layout} in place of the stored one while something is carried over it, the items
+     * sliding to their places; null shows the stored one again. {@link #geometry()} stays as it was
+     * until then: a drop is read against the Dock as it stood when the carry began.
+     */
+    default void preview(@Nullable com.termux.app.controlbar.dock.DockLayout layout) {
+    }
+
+    /**
+     * {@code item} was let go over the Dock, drawn from ({@code left}, {@code top}) to ({@code right},
+     * {@code bottom}) of the geometry's coordinates: when the preview ends it slides in from there.
+     */
+    default void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+                          float right, float bottom) {
+    }
+
     /** The one listener, or null to stop listening. */
     void setListener(@Nullable Listener listener);
 

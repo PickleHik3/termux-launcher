@@ -180,7 +180,7 @@
     <string name="dock_refusal_no_item">There is nothing in that place.</string>
     <string name="dock_refusal_first_page">Blocks go on the first page.</string>
     <string name="dock_refusal_no_room">No room in this row. Make room or use another page.</string>
-    <string name="dock_refusal_no_room_there">No room there. Drop it on free room, or on something as wide to swap.</string>
+    <string name="dock_refusal_no_room_there">No room there. Make something in that row narrower first.</string>
     <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
     <string name="dock_editor_step_unavailable">Not available</string>
     <string name="dock_refusal_rows_show_apart">It can grow only into a row with the same Show and page settings.</string>

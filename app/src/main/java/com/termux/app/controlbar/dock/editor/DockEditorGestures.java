@@ -608,9 +608,8 @@ public final class DockEditorGestures {
      * As above, held by line {@code grabLine} of its row: the line it was grabbed on lands on the
      * line under the finger, so a tall item keeps its height and its top follows (never above the
      * row's first line). Across it follows the finger freely ({@link #settle}): its edges click flush
-     * to a neighbour's or the line's end within {@link #SNAP_UNITS}, and where it would land on
-     * others it slides into the nearest free room it fits, or onto an item as wide to swap. Whether
-     * its lines fit there is the model's answer.
+     * to a neighbour's or the line's end within {@link #SNAP_UNITS}. What the others there do, and
+     * whether its lines fit, is the model's answer.
      */
     @Nullable
     public static Drop drop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, int grabLine,
@@ -650,9 +649,8 @@ public final class DockEditorGestures {
      * Where an item {@code width} units wide and {@code height} lines tall lands across line
      * {@code line} of {@code row} when the finger puts its first unit at {@code first}: held inside
      * the line; an edge within {@link #SNAP_UNITS} of a neighbour's edge, the line's ends or an
-     * edge in another row clicks to it; where it would then stand on others, onto the one item as
-     * wide it lands on (a swap), else into the nearest free room it fits when that is no further
-     * than its own width. {@code self} (the item carried, or null) counts as free.
+     * edge in another row clicks to it. Over others it stays under the finger: the model parts them.
+     * {@code self} (the item carried, or null) lends no edge.
      */
     static int settle(@NonNull Geometry geometry, @NonNull Row row, int line, int height, int first, int width,
                       @Nullable Item self) {
@@ -673,48 +671,7 @@ public final class DockEditorGestures {
                 best = edge - width;
             }
         }
-        first = best;
-        List<Item> others = othersOn(row, line, height, self);
-        Item hit = null;
-        int hits = 0;
-        for (Item other : others) {
-            if (other.spot.first < first + width && first < other.end()) {
-                hit = other;
-                hits++;
-            }
-        }
-        if (hits == 0) return first;
-        if (hits == 1 && hit.width == width && hit.height == height && hit.spot.line == line) return hit.spot.first;
-        // The nearest free room it fits, no further than its own width.
-        int found = first;
-        int distance = width + 1;
-        int from = 0;
-        while (from <= most) {
-            int to = DockLayout.UNITS;
-            int next = -1;
-            for (Item other : others) {
-                if (other.end() <= from) continue;
-                if (other.spot.first <= from) {
-                    next = Math.max(next, other.end());
-                } else {
-                    to = Math.min(to, other.spot.first);
-                }
-            }
-            if (next >= 0) {
-                from = next;
-                continue;
-            }
-            if (to - from >= width) {
-                int at = Math.max(from, Math.min(to - width, first));
-                if (Math.abs(at - first) < distance) {
-                    distance = Math.abs(at - first);
-                    found = at;
-                }
-            }
-            if (to >= DockLayout.UNITS) break;
-            from = to;
-        }
-        return found;
+        return best;
     }
 
     /** The items of {@code row} standing on any of lines {@code line} to {@code line + height - 1}, but {@code self}. */
@@ -900,6 +857,16 @@ public final class DockEditorGestures {
             return new Target(Kind.EMPTY_CELL, row.index, unit, row.itemAt(line, unit), line);
         }
         return null;
+    }
+
+    /** As {@link #cellTarget} on the row nearest the finger, wherever on the Dock's card it is; null off the card. */
+    @Nullable
+    public static Target nearestCell(@NonNull Geometry geometry, float x, float y) {
+        Row row = geometry.isEmpty() || !geometry.card.contains(x, y) ? null : nearestRow(geometry, y);
+        if (row == null) return null;
+        int unit = Math.max(0, Math.min(DockLayout.UNITS - 1, row.unitAt(x)));
+        int line = row.lineAt(y);
+        return new Target(Kind.EMPTY_CELL, row.index, unit, row.itemAt(line, unit), line);
     }
 
     /**
