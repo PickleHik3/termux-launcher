@@ -32,6 +32,7 @@ terminal.cursor_style	Cursor. The terminal cursor's shape: a block, a bar or an 
 terminal.cursor_blink	Cursor blink. Whether the terminal cursor blinks. People say: the cursor blinking is distracting; make the cursor blink; stop the cursor blinking
 terminal.adaptive_legibility	Keep text readable. Shifts the terminal's colours with what is behind the glass, so text stays readable. People say: text is hard to read on my wallpaper; the terminal text gets lost on the glass
 linux.display_server	Display server. Whether Linux apps open on X11 or on Wayland, each app in its own window. People say: open linux apps in their own windows; use wayland; go back to x11
+linux.one_at_a_time	One Linux app at a time. Opens each Linux app full size. You can still split or float it yourself. People say: open linux apps full screen; linux apps are too small; stop putting linux apps side by side
 cutout.mode	Camera cutout. Keeps clear of the camera where the phone reports it, or where you place it. People say: the camera covers the bar; something is hidden under the camera; my phone reports the camera in the wrong place
 cutout.inset	Room around the camera. How much space is kept clear around the camera cutout, in dp. People say: things sit too close to the camera; leave more room around the camera
 keyboard.key_sound	Key sound. Plays a click as you type on the launcher keyboard. People say: the keyboard is silent; turn off the typing sound; keys should click

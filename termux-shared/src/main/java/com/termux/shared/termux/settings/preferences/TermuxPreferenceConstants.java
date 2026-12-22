@@ -1687,6 +1687,14 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_NAMES_PINNED = "terl_dock_names_pinned";
 
         /**
+         * Whether each Linux app opens in a window of its own and nothing opens beside it unasked. On
+         * for a new install; one from before it keeps its Linux apps tiling ({@link #KEY_LINUX_APPS_ALONE_PINNED}).
+         */
+        public static final String KEY_LINUX_APPS_ALONE = "linux_apps_alone";
+        public static final boolean DEFAULT_VALUE_LINUX_APPS_ALONE = true;
+        public static final String KEY_LINUX_APPS_ALONE_PINNED = "linux_apps_alone_pinned";
+
+        /**
          * Which way a swipe on the Dock moves (2026-12-12): {@link #TRMX_DOCK_SWIPE_NATURAL} moves the
          * screen with the finger, as Home's pages turn (a swipe left brings the window on the right);
          * {@link #TRMX_DOCK_SWIPE_DIRECTIONAL} goes the way the finger points, as the four-arrow button's

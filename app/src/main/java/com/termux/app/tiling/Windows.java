@@ -76,13 +76,15 @@ public final class Windows {
          * keeps its frame.
          */
         @Nullable final float[] bleed;
+        /** One Linux app at a time: a Linux app is placed in a window of its own, and nothing is placed beside one. */
+        final boolean linuxAlone;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
-            this(width, height, gap, density, minWidth, minHeight, null);
+            this(width, height, gap, density, minWidth, minHeight, null, false);
         }
 
         private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
-                        @Nullable float[] bleed) {
+                        @Nullable float[] bleed, boolean linuxAlone) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
@@ -90,16 +92,22 @@ public final class Windows {
             this.minWidth = Math.max(0f, minWidth);
             this.minHeight = Math.max(0f, minHeight);
             this.bleed = bleed;
+            this.linuxAlone = linuxAlone;
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone);
         }
 
         @NonNull
         public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone);
+        }
+
+        @NonNull
+        public Metrics withLinuxAlone(boolean linuxAlone) {
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, linuxAlone);
         }
 
         /**
@@ -112,7 +120,7 @@ public final class Windows {
         public Metrics withBare(float left, float top, float right, float bottom) {
             if (windowsShown(width, density, gap) != 1) return this;
             return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
-                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)});
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)}, linuxAlone);
         }
 
         /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
@@ -468,6 +476,17 @@ public final class Windows {
     @NonNull
     public static State sync(@NonNull List<long[]> tiles, @Nullable State previous, long focused,
                              @NonNull Metrics metrics, boolean autoTile) {
+        return sync(tiles, previous, focused, metrics, autoTile, java.util.Collections.<Long>emptySet());
+    }
+
+    /**
+     * {@link #sync} for a Workspace whose Linux apps are {@code linux}: with One Linux app at a time
+     * on, each opens a window of its own and a new pane opens beside its window, not in it. Panes
+     * already placed stay where they are, so a split or a drop by hand holds.
+     */
+    @NonNull
+    static State sync(@NonNull List<long[]> tiles, @Nullable State previous, long focused,
+                      @NonNull Metrics metrics, boolean autoTile, @NonNull java.util.Set<Long> linux) {
         Map<Long, Long> shownOf = new HashMap<>();
         for (long[] tile : tiles) {
             if (tile.length == 0) continue;
@@ -498,7 +517,9 @@ public final class Windows {
             placed.add(id);
             Window window = target >= 0 && target < windows.size() ? windows.get(target) : null;
             long at = window == null ? NONE : splitting != NONE && find(window.root, splitting) ? splitting : lastLeaf(window.root);
-            WindowPlacement.Kind kind = placementIn(window, at, autoTile, metrics);
+            boolean alone = metrics.linuxAlone && (linux.contains(id) || window != null && holdsAny(window, linux));
+            WindowPlacement.Kind kind = alone ? WindowPlacement.Kind.NEW_WINDOW
+                : placementIn(window, at, autoTile, metrics);
             if (kind == WindowPlacement.Kind.NEW_WINDOW) {
                 target = target < 0 ? 0 : target + 1;
                 windows.add(Math.min(target, windows.size()), new Window(new Leaf(id), new long[0]));
@@ -576,6 +597,11 @@ public final class Windows {
         if (first == null) return second;
         if (second == null) return first;
         return split.with(first, second);
+    }
+
+    private static boolean holdsAny(@NonNull Window window, @NonNull java.util.Set<Long> ids) {
+        for (long id : window.panes()) if (ids.contains(id)) return true;
+        return false;
     }
 
     /** Where a new window goes when pane {@code at} of {@code window} (null for none) is the one it would split. */

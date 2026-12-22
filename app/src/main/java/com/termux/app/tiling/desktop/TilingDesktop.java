@@ -1581,7 +1581,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         float[] cell = cellSize();
         Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
-            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]);
+            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]).withLinuxAlone(mLook.linuxAppsAlone());
         if (mLook.frameSinglePane()) return metrics;
         // A window of one tile fills the screen: it reaches past the room to the bare room.
         return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,

@@ -129,6 +129,7 @@ public final class TrmxUpgradeFates {
         // Terminals, Linux apps, the camera cutout, the keyboard, keys.
         m.put(SettingDeclarations.TERMINAL_CORE.id, Fate.CARRY);
         m.put(SettingDeclarations.LINUX_DISPLAY_SERVER.id, Fate.CARRY);
+        m.put(SettingDeclarations.LINUX_APPS_ALONE.id, Fate.CARRY);
         m.put(SettingDeclarations.CUTOUT_MODE.id, Fate.CARRY);
         m.put(SettingDeclarations.CUTOUT_INSET.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_KEY_SOUND.id, Fate.CARRY);
@@ -310,7 +311,7 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_ICON_SIZE, TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SECTION,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED,
-            TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED,
+            TERMUX_APP.KEY_TRMX_DOCK_NAMES_PINNED, TERMUX_APP.KEY_LINUX_APPS_ALONE_PINNED,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_ANDROID_KEYBOARD,

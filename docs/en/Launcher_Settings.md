@@ -59,7 +59,8 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
   **Clipboard** (what programs may read, and the keyboard resize workaround) and **Terminal core**
   (Standard or Fast, for builds that have it; see
   [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)).
-- **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **Desktops**,
+- **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **One Linux app
+  at a time**, **Desktops**,
   **Per app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
   and **Fixes**. See [The Linux display](X11_Display.md), [Desktops](Desktops.md) and
   [The environment Linux apps get](Linux_Environment.md).

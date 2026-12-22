@@ -110,6 +110,14 @@ public class AppDrawerSharedPreferencesTest {
         assertFalse(preferences.isTrmxDockNames());
     }
 
+    @Test public void anUpgradeKeepsItsLinuxAppsTilingAndAFreshInstallOpensThemAlone() {
+        preferences.pinLinuxAppsAlone(true);
+        assertTrue(preferences.isLinuxAppsAlone());
+        raw.edit().clear().commit();
+        preferences.pinLinuxAppsAlone(false);
+        assertFalse(preferences.isLinuxAppsAlone());
+    }
+
     @Test public void theSectionDefaultsToAppsAndRoundTrips() {
         assertEquals("apps", preferences.getAppLauncherDrawerSection());
         preferences.setAppLauncherDrawerSection("categories");

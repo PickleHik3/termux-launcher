@@ -146,6 +146,10 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   picks a change up at once.
   - **Set up Linux apps**, **Display server**, **Desktops**, **Per app**, **Graphics
     acceleration**, **Environment**, and the pages below.
+  - **One Linux app at a time** (Wayland): each app opens full size in a window of its own, and new
+    terminals open beside that window rather than in it. Split or float an app yourself when you want
+    two at once. It is on for a new install; if you are updating, your apps keep tiling until you turn
+    it on. What is open stays where it is when you change it.
   - **Settings → Keyboard & input → Input**: **Touch**, **Use Android keyboard**, **Keyboard pops
     up** and **Share the clipboard**.
   - **Resolution and scaling**: **Resolution**, **Scale**, **Fixed size** or **Custom size**,
