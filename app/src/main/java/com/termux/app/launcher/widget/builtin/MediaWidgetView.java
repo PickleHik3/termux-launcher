@@ -124,7 +124,7 @@ public class MediaWidgetView extends BuiltinWidgetView {
     /** The app offered again may be updated under the card; held here, since the provider holds it weakly. */
     private final LauncherAppDataProvider.IconArtworkListener iconsUpdated =
         new LauncherAppDataProvider.IconArtworkListener() {
-            @Override public void onIconArtworkInvalidated() { if (state == null) bind(); }
+            @Override public void onIconArtworkInvalidated() { if (isStarted() && state == null) bind(); }
 
             @Override public void onAppIconsUpdated() { onIconArtworkInvalidated(); }
         };

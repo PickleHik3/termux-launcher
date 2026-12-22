@@ -65,7 +65,7 @@ public final class PackageIcons {
             BitmapDrawable icon = new BitmapDrawable(context.getResources(), bitmap);
             held.put(packageName, new Held(version, icon));
             return icon;
-        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+        } catch (PackageManager.NameNotFoundException | RuntimeException | OutOfMemoryError e) {
             return null;
         }
     }

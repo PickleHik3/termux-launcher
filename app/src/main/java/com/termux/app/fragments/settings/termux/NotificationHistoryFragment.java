@@ -101,7 +101,8 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
     private final TaiBenchListAdapter adapter = new TaiBenchListAdapter(this);
     /** Small, byte-bounded icon store: the list can be hundreds of apps long. */
     private final PackageIcons icons = new PackageIcons(ICON_CACHE_BYTES);
-    @Nullable private List<AppInfo> apps;
+    /** Written on the main thread; the reader asks only whether there is one. */
+    @Nullable private volatile List<AppInfo> apps;
     @NonNull private String query = "";
     @Nullable private TermuxAppSharedPreferences preferences;
     private boolean binding;
@@ -186,7 +187,9 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
                     byPackage.put(pkg, new AppInfo(pkg, label == null ? pkg : label.toString(),
                         LauncherAppDataProvider.artworkVersionOf(pm, pkg)));
                 }
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException e) {
+                // A list read before stays; a first one shows what was read.
+                if (apps != null) return;
             }
             List<AppInfo> result = new ArrayList<>(byPackage.values());
             Collator collator = Collator.getInstance(Locale.getDefault());
