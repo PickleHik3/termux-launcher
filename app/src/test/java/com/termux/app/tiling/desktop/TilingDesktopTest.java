@@ -4019,6 +4019,37 @@ public class TilingDesktopTest {
         assertNotNull(frame(desktop, two).getParent());
     }
 
+    @Test public void goToHomeAndGoToTerminalMoveBetweenHomeAndTheLastWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        desktop.goTo(Place.workspace(2));
+        idle();
+
+        assertTrue(desktop.goToNamed("widgets"));
+        idle();
+        assertTrue(desktop.stack().current().isHome());
+
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals("the one last in front, not the first", Place.workspace(2), desktop.stack().current());
+
+        assertTrue("already there", desktop.goToNamed("terminal"));
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertFalse("the wall answers these", desktop.goToNamed("left"));
+    }
+
+    @Test public void goToTerminalNeverLandsOnTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertFalse(desktop.stack().current().isHome());
+        assertFalse(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        assertEquals("nothing was opened", panes, desktop.panes().size());
+    }
+
     @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

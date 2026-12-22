@@ -2516,6 +2516,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
+    /**
+     * The places the wall's Go to actions name, as the desktop has them: Home, and for a terminal
+     * the Workspace last in front (the one in front stays). False for any other name, and when
+     * there is no such place. It opens nothing.
+     */
+    public boolean goToNamed(@NonNull String name) {
+        if (mDestroyed) return false;
+        switch (name.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "home":
+            case "widgets":
+                if (!mHasHome) return false;
+                home();
+                return true;
+            case "workspace":
+            case "terminal": {
+                int display = mStack.displayPlaceNumber();
+                int front = currentLevel();
+                if (front > 0 && front != display) return true;
+                int count = mStack.reachableCount();
+                if (mLastWorkspace > 0 && mLastWorkspace <= count && mLastWorkspace != display)
+                    return goToLevel(mLastWorkspace);
+                for (int number = 1; number <= count; number++)
+                    if (number != display) return goToLevel(number);
+                return false;
+            }
+            default: return false;
+        }
+    }
+
     /** Whether Go to Display has somewhere to go: a Display place, or a display pane open. */
     public boolean hasDisplay() {
         return !mDestroyed && (mStack.displayPlaceNumber() > 0 || mStack.lastDisplayPane() != TilingStack.NO_PANE);

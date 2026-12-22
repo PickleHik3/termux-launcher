@@ -39751,6 +39751,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 openAssistant();
                 return true;
             }
+            // On Trmx Home and the Workspaces are the desktop's places; the wall has Home's pages alone.
+            if (mTilingDesktop != null && mTilingDesktop.goToNamed(page)) return true;
             // Go to Terminal means a terminal: on the display window, the terminal window behind
             // it comes in front (a fresh shell when there is none).
             if ("terminal".equalsIgnoreCase(page.trim())) bringTerminalWindowInFront();
