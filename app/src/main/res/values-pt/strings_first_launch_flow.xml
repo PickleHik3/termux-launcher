@@ -79,7 +79,7 @@
     <string name="flow_fish_prompt">O prompt</string>
     <string name="flow_fish_prompt_line">Mostra a pasta atual, o branch do Git e se o último comando falhou.</string>
     <string name="flow_fish_cd">Navegar pelas pastas</string>
-    <string name="flow_fish_cd_line">cd Music abre uma pasta. Depois, z music volta a ela de qualquer lugar.</string>
+    <string name="flow_fish_cd_line">cd Music abre uma pasta. Depois, cd music volta a ela de qualquer lugar.</string>
     <string name="flow_fish_list">Listar arquivos</string>
     <string name="flow_fish_list_line">ls mostra as pastas primeiro, com ícones e cores.</string>
     <string name="flow_fish_suggest">Sugestões</string>

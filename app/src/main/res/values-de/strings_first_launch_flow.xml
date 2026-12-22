@@ -79,7 +79,7 @@
     <string name="flow_fish_prompt">Der Prompt</string>
     <string name="flow_fish_prompt_line">Zeigt den aktuellen Ordner, den Git-Branch und ob der letzte Befehl fehlschlug.</string>
     <string name="flow_fish_cd">Ordner wechseln</string>
-    <string name="flow_fish_cd_line">cd Music öffnet einen Ordner. Danach führt z music von überall dorthin zurück.</string>
+    <string name="flow_fish_cd_line">cd Music öffnet einen Ordner. Danach führt cd music von überall dorthin zurück.</string>
     <string name="flow_fish_list">Dateien auflisten</string>
     <string name="flow_fish_list_line">ls zeigt Ordner zuerst, mit Symbolen und Farben.</string>
     <string name="flow_fish_suggest">Vorschläge</string>

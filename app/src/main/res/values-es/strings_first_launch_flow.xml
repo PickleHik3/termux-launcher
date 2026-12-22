@@ -79,7 +79,7 @@
     <string name="flow_fish_prompt">El prompt</string>
     <string name="flow_fish_prompt_line">Muestra la carpeta en la que estás, la rama de Git y si falló el último comando.</string>
     <string name="flow_fish_cd">Cambiar de carpeta</string>
-    <string name="flow_fish_cd_line">cd Music abre una carpeta. Después, z music vuelve a ella desde cualquier sitio.</string>
+    <string name="flow_fish_cd_line">cd Music abre una carpeta. Después, cd music vuelve a ella desde cualquier sitio.</string>
     <string name="flow_fish_list">Listar archivos</string>
     <string name="flow_fish_list_line">ls muestra primero las carpetas, con iconos y colores.</string>
     <string name="flow_fish_suggest">Sugerencias</string>

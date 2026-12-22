@@ -82,7 +82,7 @@
     <string name="flow_fish_prompt">The prompt</string>
     <string name="flow_fish_prompt_line">Shows the folder you are in, the Git branch, and whether the last command failed.</string>
     <string name="flow_fish_cd">Moving around</string>
-    <string name="flow_fish_cd_line">cd Music opens a folder. After that, z music goes back to it from anywhere.</string>
+    <string name="flow_fish_cd_line">cd Music opens a folder. After that, cd music goes back to it from anywhere.</string>
     <string name="flow_fish_list">Listing files</string>
     <string name="flow_fish_list_line">ls shows folders first, with icons and colours.</string>
     <string name="flow_fish_suggest">Suggestions</string>
