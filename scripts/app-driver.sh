@@ -79,13 +79,15 @@ install() { # install <apk or ""> [--fresh]
 front() { tshell 'launcherctl motion-log places' | grep -o '"front":"[^"]*"'; }
 # Edit mode is open when its Done button is in the tree.
 editing() { sees 'desc="Done,'; }
+# Not the same as "! editing": a tree that could not be read says nothing.
+edit_closed() { local t; t=$(tree); [ -n "$t" ] && ! grep -q 'desc="Done,' <<<"$t"; }
 home() {
     local n
     a shell am start -n "$ACT" >/dev/null 2>&1
     # An edit mode left open covers Home without changing the page underneath; Back first closes
     # what its card raised (a keyboard, a selection), then edit mode.
     for n in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
-    ! editing || return 1
+    within 5 edit_closed || return 1
     sees 'id=app_drawer_host' && { a back >/dev/null; sleep 1; }
     tshell 'launcherctl motion-log go home:1' >/dev/null; sleep 1
     [[ $(front) == *Home* ]]
@@ -99,8 +101,8 @@ drawer() {
     done
     return 1
 }
-# The front activity, not a label: the drawer shows an app called Settings too.
-in_settings() { a top 2>/dev/null | grep -q "$PKG/.*SettingsActivity"; }
+# The focused window, not a label: the drawer shows an app called Settings too.
+in_settings() { a top 2>/dev/null | grep -q "mCurrentFocus.*$PKG/.*SettingsActivity"; }
 settings() { a shell am start -n "$PKG/com.termux.app.activities.SettingsActivity" >/dev/null 2>&1; within 10 in_settings; }
 term() {
     # The command goes in as a script, so its quotes reach the shell as written.
@@ -144,7 +146,7 @@ smoke_edit() {
     done
     # Back first closes what the last card raised (a keyboard, a selection), then edit mode.
     for c in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
-    ! editing; step "Back leaves edit mode" $?
+    within 5 edit_closed; step "Back leaves edit mode" $?
     no_crash; step "no crash" $?
     return $((fails > 0))
 }

@@ -29,9 +29,9 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   shell), then opens an eight-page setup flow: Skip on most pages, Continue on Appearance, Finish on the
   last. The Dock is in the `ui` tree underneath it, so `control_bar` does not mean it is over. Tips
   follow one after another. `app-driver.sh ready` clears all of it. The setup
-  cards sheet reopens only for a never-shown card, by
-  `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; one card
-  with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
+  flow starts again with
+  `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`, and one card
+  of the cards sheet opens with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.
   A cold start shows about 3 s of splash: poll `ui` before tapping.
 
 ## Running commands inside the app
@@ -102,7 +102,7 @@ as it does while no window exists).
 | Icon packs | Settings > Home > Icon pack, or hold a dock icon > Change dock icon | "Pinned app icons only" (`icon_pack_pinned_only`) is on by default, so packs show on Home only with it off. Tap tiles by label |
 | Terminal engine | Settings > Workspace > Terminal core (Termux = Standard, libghostty = Fast); applies to new windows | DA1 on Fast is `?62;4;22;52c`, Standard `?64;1;2;4;6;9;15;18;21;22c`. Read a reply with `stty -echo -icanon min 0 time 10; printf QUERY; sleep 1.5; dd bs=512 count=1 \| cat -v`. A plain install needs `pkg update -y` (about 3 min) first |
 | AI models | Settings > AI features > On-device AI > Model centre. The Assistant page is one swipe left of Home; off on a fresh install (palette > `assistant` > Go to Assistant > Turn on) | Export/Import use the system folder picker. `emu` keeps Gemma E2B: an Assistant send fails `autoload_preflight_not_clean` until `tai load --cpu`, and again after `tai unload`. No `tai chat`: curl `/v1/chat/completions` (endpoint and token in `~/.launcherctl/`). The GPU probe cache `files/tai/gpu-probe.json` can be deleted to probe again |
-| Backup & restore | Last row of Settings | Export uses the system Save picker (Save about 927,2273) |
+| Backup & restore | Settings > System > Backup & restore | Export uses the system Save picker (Save about 927,2273) |
 | Display (X11) | Palette > Display, or `launcherctl launch mousepad\|chromium\|xeyes` (about 20 s; `launcherctl launch Display` answers 500) | First run needs `xkeyboard-config` from x11-repo: the window's `x11_pane_install` button (a terminal that closes itself after about 90 s), or `apt install -y x11-repo && apt update && apt install -y xkeyboard-config`. "No display is running": `ad tap "Start display"`, about 15 s until `x11_display_view`. Controls from a hold on the display window (about 1030,262); Stop is power at 604,285 then confirm. Stop by `kill <termux-x11 pid>`, never `pkill -f` a pattern in your own command line (it kills your shell); `ps -o` fails, read `/proc/*/cmdline`. No X client or proot-distro on the emulator. Drawer apps get fcitx5 from the launcher; one started by hand needs `GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx DBUS_SESSION_BUS_ADDRESS=unix:path=$PREFIX/tmp/termux-x11-im-bus-0`. `ad type` never reaches X apps; in-app keyboard taps do. The launcher rewrites `termux-x11*` scripts only when `X11CliInstaller.VERSION` changes: after such a build, check `$PREFIX/bin/termux-x11-gpu-setup` and `termux-x11-im` are the new ones. Graphics benchmark: last row of Settings > Workspace > Set up Linux apps; its toast shows on the launcher after Settings closes, so `ad frames 6 <dir> -- tap "Run benchmark"` |
 | Voice pill | Needs a microphone: pong only | With no speech model the dictate action opens Google's dictation dialog |
 
