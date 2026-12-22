@@ -35,7 +35,7 @@ Ten items; each brings whatever it needs along with it. Ask about any of them fi
 | --- | --- |
 | `btop` | A resource monitor that sees the whole phone, run as the shell user through [Shizuku](Shizuku.md#the-privileged-lane). Launcher only. |
 | `claude-code` | Claude Code, Anthropic's coding agent for the terminal. About 200 MB. Sign in by running `claude`. |
-| `codex` | Codex, OpenAI's coding agent, from Termux's own package (in the io.vaj.tl edition, the last codex-termux build). About 400 MB. Sign in by running `codex`. |
+| `codex` | Codex, OpenAI's coding agent, from Termux's own package, about 400 MB (in the io.vaj.tl edition, the last codex-termux build, about 275 MB). Sign in by running `codex`. |
 | `dawn` | A writing pad for the terminal: your markdown takes shape as you type. |
 | `fastfetch` | System information beside an animated logo. Launcher only. |
 | `fish-shell` | The fish shell with the launcher's setup: a prompt that follows your wallpaper colours, `eza`, `zoxide` and two plugins. |
@@ -129,8 +129,9 @@ command.
 
 The programs tlstore brings itself live under `~/.local` (in `~/.local/bin`, larger tools in
 `~/.local/lib`), never in Termux's own `bin`, so a bootstrap reinstall never takes them with it.
-Codex and the parts of `fish-shell` are Termux packages, and go where `pkg` puts them. Configs go where the program that reads them expects, under `~/.config`. The list of items is
-signed, and tlstore only accepts a newer list whose signature checks out.
+Codex, `fish`, `eza` and `zoxide` are Termux packages, and go where `pkg` puts them. Configs go where
+the program that reads them expects, under `~/.config`. The list of items is signed, and tlstore only
+accepts a newer list whose signature checks out.
 
 ## More
 <!-- asked: where is the full tlstore guide | i can not find the guide | read the guide -->
