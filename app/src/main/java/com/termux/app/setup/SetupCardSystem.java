@@ -121,7 +121,7 @@ public final class SetupCardSystem {
     }
 
     /** This launcher holds the home role (Q and up), or is what the HOME intent resolves to. */
-    static boolean isDefaultHome(@NonNull Context context) {
+    public static boolean isDefaultHome(@NonNull Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             RoleManager roles = context.getSystemService(RoleManager.class);
             if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME))

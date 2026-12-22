@@ -1020,6 +1020,11 @@
     <string name="bootstrap_installer_body">Установка базовых пакетов…</string>
     <string name="bootstrap_error_title">Терминал ещё не готов</string>
     <string name="bootstrap_error_step_body">Настройка остановилась на шаге: %1$s. В домашней папке ничего не изменилось.\n\nПовторите сейчас или пользуйтесь приложениями дальше и откройте терминал, когда захотите закончить.</string>
+    <string name="bootstrap_error_offline">Для настройки нужен интернет, чтобы скачать файлы терминала. Проверьте подключение и повторите попытку. В домашней папке ничего не изменилось.</string>
+    <string name="settings_use_as_still_home_title">Trmx по-прежнему ваш главный экран</string>
+    <string name="settings_use_as_still_home_message">Кнопка «Домой» по-прежнему открывает терминал. Можно выбрать другой главный экран сейчас или оставить как есть.</string>
+    <string name="settings_use_as_choose_home">Выбрать другой главный экран</string>
+    <string name="settings_use_as_keep_home">Оставить</string>
     <string name="bootstrap_step_prepare">подготовка места для терминала</string>
     <string name="bootstrap_step_download">скачивание файлов терминала</string>
     <string name="bootstrap_step_install">установка файлов терминала</string>

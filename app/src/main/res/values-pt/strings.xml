@@ -1004,6 +1004,11 @@
     <string name="bootstrap_installer_body">Instalando os pacotes básicos…</string>
     <string name="bootstrap_error_title">O terminal não está pronto</string>
     <string name="bootstrap_error_step_body">A configuração parou nesta etapa: %1$s. Nada mudou na sua pasta pessoal.\n\nTente de novo agora, ou continue usando seus apps e abra um terminal quando quiser terminar.</string>
+    <string name="bootstrap_error_offline">A configuração precisa da internet para baixar os arquivos do terminal. Verifique sua conexão e tente de novo. Nada mudou na sua pasta pessoal.</string>
+    <string name="settings_use_as_still_home_title">O Trmx ainda é seu app de início</string>
+    <string name="settings_use_as_still_home_message">O botão Início continua abrindo o terminal. Você pode escolher outro app de início agora ou manter assim.</string>
+    <string name="settings_use_as_choose_home">Escolher outro app de início</string>
+    <string name="settings_use_as_keep_home">Manter</string>
     <string name="bootstrap_step_prepare">liberar espaço para o terminal</string>
     <string name="bootstrap_step_download">baixar os arquivos do terminal</string>
     <string name="bootstrap_step_install">instalar os arquivos do terminal</string>

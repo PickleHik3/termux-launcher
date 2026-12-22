@@ -44,4 +44,12 @@ public class BootstrapRunTest {
         assertFalse(new File(prefix, "tmp/wayland-0").exists());
         assertFalse(staging.exists());
     }
+
+    @Test
+    public void onlyADownloadThatReachedNoServerAsksForAConnection() {
+        String unreachable = "java.net.UnknownHostException: Unable to resolve host";
+        assertTrue(BootstrapRecovery.Failure.at(BootstrapRecovery.Step.DOWNLOAD, unreachable).offline());
+        assertFalse(BootstrapRecovery.Failure.at(BootstrapRecovery.Step.DOWNLOAD, "HTTP 404").offline());
+        assertFalse(BootstrapRecovery.Failure.at(BootstrapRecovery.Step.INSTALL, unreachable).offline());
+    }
 }

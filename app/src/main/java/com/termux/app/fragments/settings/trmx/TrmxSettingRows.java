@@ -168,6 +168,11 @@ final class TrmxSettingRows {
                     .SettingsEditorDoors.dockEditorIntent(context));
                 return true;
             });
+        } else if (TrmxSettingsTree.ACTION_HOME_APP.equals(item.page)) {
+            row.setOnPreferenceClickListener(clicked -> {
+                com.termux.app.HomeAppChooser.open(context);
+                return true;
+            });
         } else if (TrmxSettingsTree.ACTION_RESET_USAGE_RANKING.equals(item.page)) {
             row.setOnPreferenceClickListener(clicked -> {
                 confirmResetUsageRanking(context);

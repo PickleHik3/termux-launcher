@@ -153,6 +153,8 @@ public final class TrmxSettingsTree {
 
     /** The action that closes Settings and opens the Dock editor over the live desktop. */
     public static final String ACTION_ARRANGE_DOCK = "ARRANGE_DOCK";
+    /** Android's own choice of the phone's home app. */
+    public static final String ACTION_HOME_APP = "HOME_APP";
 
     /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
     public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
@@ -395,6 +397,8 @@ public final class TrmxSettingsTree {
         // System: battery, backup, permissions, diagnostics, about and updates.
         group(Group.SYSTEM);
         row(UseAsAdapter.ID, R.array.trmx_settings_use_as_labels);
+        action(ACTION_HOME_APP, R.string.first_launch_perm_home_app,
+            R.string.settings_set_default_launcher_summary);
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
         row(LowMemoryPresetAdapter.ID);

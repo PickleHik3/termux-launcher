@@ -91,6 +91,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 
 - **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
+- **Default home app** opens Android's own choice, to make Trmx your home screen or stop using it.
 - **Battery & performance**: **Reduce idle activity** and **Low memory preset**; under **Glass**,
   **Glass refraction** and **Live blur**; under **Motion**, **Live windows while swiping** and
   **Animation speed**. Each glass and motion switch says what you get when it is on and what you

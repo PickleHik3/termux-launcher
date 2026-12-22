@@ -285,7 +285,7 @@
         <item>swipe_up</item>
         <item>off</item>
     </string-array>
-    <string name="settings_use_as_still_home_title">Trmx Launcher is still your home screen</string>
+    <string name="settings_use_as_still_home_title">Trmx is still your home app</string>
     <string name="settings_use_as_still_home_message">Pressing Home keeps opening the terminal. You can choose another home app now, or keep it this way.</string>
     <string name="settings_use_as_choose_home">Choose another home app</string>
     <string name="settings_use_as_keep_home">Keep</string>
@@ -1150,6 +1150,7 @@
     <string name="bootstrap_installer_body">Installing bootstrap packages…</string>
     <string name="bootstrap_error_title">The terminal is not ready</string>
     <string name="bootstrap_error_step_body">Setup stopped while %1$s. Nothing in your home folder changed.\n\nTry again now, or carry on with your apps and open a terminal when you want to finish.</string>
+    <string name="bootstrap_error_offline">Setup needs the internet to download the terminal’s files. Check your connection and try again. Nothing in your home folder changed.</string>
     <string name="bootstrap_step_prepare">making room for the terminal</string>
     <string name="bootstrap_step_download">downloading the terminal’s files</string>
     <string name="bootstrap_step_install">putting the terminal’s files in place</string>

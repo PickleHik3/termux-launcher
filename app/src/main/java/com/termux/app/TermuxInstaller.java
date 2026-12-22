@@ -238,6 +238,7 @@ final class TermuxInstaller {
         for (Waiter waiter : waited) if (!waiter.isGone()) told.add(waiter);
         if (told.isEmpty()) told.add(waited.get(waited.size() - 1));
         if (failure == null) {
+            cancelBootstrapErrorNotifications(told.get(0).activity);
             for (Waiter waiter : told) waiter.whenDone.run();
         } else {
             Waiter last = told.get(told.size() - 1);
@@ -470,8 +471,24 @@ final class TermuxInstaller {
         return dialog;
     }
 
+    private static final String BOOTSTRAP_ERROR_TITLE = TermuxConstants.TERMUX_APP_NAME + " Bootstrap Error";
+
+    /** The terminal is set up: the reports of the tries before it are old news. */
+    private static void cancelBootstrapErrorNotifications(@NonNull Context context) {
+        android.app.NotificationManager manager = context.getSystemService(android.app.NotificationManager.class);
+        if (manager == null) return;
+        try {
+            for (android.service.notification.StatusBarNotification shown : manager.getActiveNotifications()) {
+                CharSequence title = shown.getNotification().extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
+                if (title != null && BOOTSTRAP_ERROR_TITLE.contentEquals(title)) manager.cancel(shown.getId());
+            }
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not clear the setup's error notification", e);
+        }
+    }
+
     private static void sendBootstrapCrashReportNotification(Activity activity, String message) {
-        final String title = TermuxConstants.TERMUX_APP_NAME + " Bootstrap Error";
+        final String title = BOOTSTRAP_ERROR_TITLE;
         // Add info of all install Termux plugin apps as well since their target sdk or installation
         // on external/portable sd card can affect Termux app files directory access or exec.
         TermuxCrashUtils.sendCrashReportNotification(activity, LOG_TAG, title, null, "## " + title + "\n\n" + message + "\n\n" + TermuxUtils.getTermuxDebugMarkdownString(activity), true, false, TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES, true);
