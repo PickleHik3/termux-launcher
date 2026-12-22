@@ -28,6 +28,7 @@ pub mod protocol;
 pub mod teardown;
 pub mod toplevel_icon;
 pub mod touch_pointer;
+pub mod tree_damage;
 pub mod vsync;
 pub mod text_field;
 pub mod xkbroot;

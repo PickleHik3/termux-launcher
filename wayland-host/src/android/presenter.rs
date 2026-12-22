@@ -14,6 +14,8 @@ use super::window::{NativeWindow, PostTiming};
 /// What became of a frame.
 pub enum Posted {
     Shown(PostTiming),
+    /// The frame on show is this one already: nothing was posted.
+    Unchanged,
     /// The window has no view nor layer to show it.
     Nowhere,
     /// Every layer buffer was busy: the frame runs again on the next tick.

@@ -74,6 +74,10 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
 - The primary selection (select, middle-click to paste) crosses between Wayland and X11 clients
   only, never to Android's clipboard.
+- A window of several surfaces (subsurfaces, an open menu) is composed, and a frame draws only what
+  changed since the last one (`wayland-host/src/tree_damage.rs`); one that changes nothing is not
+  posted. `tlwayland-testclient --tree` opens such a window with everything moving, `--tree caret`
+  or `--tree menu` with one small change at a time; a pixel left stale on it is a host bug.
 - Pointer looks: a client's `wp_cursor_shape_v1` name becomes Android's pointer icon on the
   window's view (`wayland-host/src/cursor.rs`); a cursor picture of the app's own (Xwayland, old
   toolkits) shows the arrow, and the Trackpad mode's drawn pointer ignores both. Check without an

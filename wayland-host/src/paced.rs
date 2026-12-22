@@ -307,6 +307,12 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.overdue = false;
     }
 
+    /// Until when the held buffer, a dmabuf, may still be written; None when its fence had
+    /// signalled before it took effect.
+    pub fn settles_at(&self) -> Option<Instant> {
+        self.committed.filter(|_| !self.held_final).map(|c| c + SETTLE_WINDOW)
+    }
+
     /// How long before `now` the held buffer was committed; None when nothing was committed.
     pub fn commit_age(&self, now: Instant) -> Option<Duration> {
         self.committed.map(|c| now.saturating_duration_since(c))
@@ -336,6 +342,13 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     /// Surface is blank). False when nothing is held.
     pub fn repaint(&mut self) -> bool {
         self.damage = Damage::Full;
+        self.part_changed()
+    }
+
+    /// Another surface of the window's view changed (a subsurface, a popup): the view is drawn
+    /// again on the next shown tick. The held buffer's own damage stays as it is; what the others
+    /// changed is `TreeDamage`'s to say.
+    pub fn part_changed(&mut self) -> bool {
         self.dirty = self.held.current().is_some();
         self.forced = self.dirty;
         self.dirty
@@ -546,6 +559,21 @@ mod tests {
         tick(&mut p, true, false);
         assert!(p.repaint());
         assert_eq!(tick(&mut p, true, false).0, Some(1));
+    }
+
+    #[test]
+    fn a_changed_part_draws_the_view_again_and_leaves_the_held_buffers_damage_alone() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        assert!(!p.part_changed());
+        p.commit_buffer(1);
+        tick(&mut p, true, false);
+        p.take_damage();
+        assert!(p.part_changed());
+        assert_eq!(tick(&mut p, true, false).0, Some(1));
+        assert_eq!(p.take_damage(), Some((0, 0, 0, 0)));
+        p.commit_damaged(2, Some((1, 2, 3, 4)));
+        assert!(p.part_changed());
+        assert_eq!(p.take_damage(), Some((1, 2, 3, 4)));
     }
 
     #[test]

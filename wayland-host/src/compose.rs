@@ -131,6 +131,43 @@ pub fn clear(dst: &mut [u8], dst_stride: usize, canvas: (i32, i32)) -> bool {
     true
 }
 
+/// The bytes of an RGBA canvas from the corner of `area` on, to draw that part of it alone: `clear`
+/// and `draw` take it as a canvas of `area`'s size, with places moved by `in_part`. None when
+/// `area` is empty or not on the canvas's bytes.
+pub fn part_of(dst: &mut [u8], dst_stride: usize, area: Rect) -> Option<&mut [u8]> {
+    let (x, y, w, h) = area;
+    if x < 0 || y < 0 || w <= 0 || h <= 0 || (x as usize + w as usize) * 4 > dst_stride {
+        return None;
+    }
+    dst.get_mut(y as usize * dst_stride + x as usize * 4..)
+}
+
+/// A place on the canvas as a place on its `area` part.
+pub fn in_part(place: Rect, area: Rect) -> Rect {
+    (place.0.saturating_sub(area.0), place.1.saturating_sub(area.1), place.2, place.3)
+}
+
+/// The canvas pixels that `damage` (buffer pixels) can change when the `src_rect` part of the
+/// buffer is drawn into `dst_rect` by `draw`; empty when it lies outside that part.
+pub fn damage_on_canvas(damage: Rect, src_rect: Rect, dst_rect: Rect) -> Rect {
+    // One axis: the damaged span inside the source, stretched to the destination. A resampled
+    // pixel takes the source pixel under its centre, so a pixel more on either side holds them all.
+    let span = |d: i32, dl: i32, s: i32, sl: i32, to: i32| -> (i64, i64) {
+        let (d, dl, s, sl, to) = (d as i64, dl.max(0) as i64, s as i64, sl.max(0) as i64, to.max(0) as i64);
+        let (a, b) = ((d - s).clamp(0, sl), (d - s + dl).clamp(0, sl));
+        if a >= b || sl == to {
+            return (a, b);
+        }
+        ((a * to / sl - 1).max(0), ((b * to + sl - 1) / sl + 1).min(to))
+    };
+    let (x0, x1) = span(damage.0, damage.2, src_rect.0, src_rect.2, dst_rect.2);
+    let (y0, y1) = span(damage.1, damage.3, src_rect.1, src_rect.3, dst_rect.3);
+    if x1 <= x0 || y1 <= y0 {
+        return (0, 0, 0, 0);
+    }
+    (dst_rect.0.saturating_add(x0 as i32), dst_rect.1.saturating_add(y0 as i32), (x1 - x0) as i32, (y1 - y0) as i32)
+}
+
 /// Draws the `src_rect` part of a client buffer (`stride` bytes per row, first pixel at `offset`
 /// in `src`) into `dst_rect` of an RGBA canvas, cut to the canvas. Equal sizes copy pixel for
 /// pixel; otherwise each canvas pixel takes the nearest source pixel. False when nothing could be
