@@ -35,20 +35,29 @@ public final class LauncherCategoryMoves {
         /** Where the app is now. */
         @NonNull public final String fromSlug;
         @NonNull public final String toSlug;
+        /** The built-in rules are sure the app belongs elsewhere: the person decides, app by app. */
+        public final boolean doubtful;
 
         public Move(@NonNull String packageName, @NonNull String label, @NonNull String fromSlug,
                     @NonNull String toSlug) {
+            this(packageName, label, fromSlug, toSlug, false);
+        }
+
+        public Move(@NonNull String packageName, @NonNull String label, @NonNull String fromSlug,
+                    @NonNull String toSlug, boolean doubtful) {
             this.packageName = packageName;
             this.label = label;
             this.fromSlug = fromSlug;
             this.toSlug = toSlug;
+            this.doubtful = doubtful;
         }
 
         @Override public boolean equals(Object other) {
             if (!(other instanceof Move)) return false;
             Move that = (Move) other;
             return packageName.equals(that.packageName) && label.equals(that.label)
-                && fromSlug.equals(that.fromSlug) && toSlug.equals(that.toSlug);
+                && fromSlug.equals(that.fromSlug) && toSlug.equals(that.toSlug)
+                && doubtful == that.doubtful;
         }
 
         @Override public int hashCode() {
@@ -56,7 +65,7 @@ public final class LauncherCategoryMoves {
         }
 
         @NonNull @Override public String toString() {
-            return packageName + ": " + fromSlug + " -> " + toSlug;
+            return packageName + ": " + fromSlug + " -> " + toSlug + (doubtful ? "?" : "");
         }
     }
 
@@ -90,12 +99,14 @@ public final class LauncherCategoryMoves {
      * @param nowByPackage where each app is now, by package
      * @param answers the model's category per package
      * @param dragged packages (lower-cased) the person placed by hand: never moved
+     * @param sure where the built-in rules are sure an app belongs, by package: an answer that says
+     *     otherwise is a doubtful move
      */
     @NonNull
     public static List<Move> plan(@NonNull Map<String, String> nowByPackage,
                                   @NonNull Map<String, String> answers,
                                   @NonNull Map<String, String> labelByPackage,
-                                  @NonNull Set<String> dragged) {
+                                  @NonNull Set<String> dragged, @NonNull Map<String, String> sure) {
         List<Move> moves = new ArrayList<>();
         for (Map.Entry<String, String> answer : answers.entrySet()) {
             String packageName = answer.getKey();
@@ -107,10 +118,19 @@ public final class LauncherCategoryMoves {
             // hold it there against every later rule and sort.
             if (AppDrawerCategory.OTHER.slug.equals(answer.getValue())) continue;
             String label = labelByPackage.get(packageName);
-            moves.add(new Move(packageName, label == null ? packageName : label, now, answer.getValue()));
+            moves.add(new Move(packageName, label == null ? packageName : label, now, answer.getValue(),
+                contradicts(answer.getValue(), sure.get(packageName))));
         }
         Collections.sort(moves, (a, b) -> a.label.compareToIgnoreCase(b.label));
         return moves;
+    }
+
+    /**
+     * The rules could have said {@code answer} and are sure of another. A category the person made
+     * is one they know nothing of, so they never speak against it.
+     */
+    private static boolean contradicts(@NonNull String answer, @Nullable String sure) {
+        return sure != null && !sure.equals(answer) && AppDrawerCategory.builtInFromSlug(answer) != null;
     }
 
     /** "These apps belong in {@code slug}": a move for each member not already there. */
@@ -118,10 +138,10 @@ public final class LauncherCategoryMoves {
     public static List<Move> fill(@NonNull String slug, @NonNull Collection<String> members,
                                   @NonNull Map<String, String> nowByPackage,
                                   @NonNull Map<String, String> labelByPackage,
-                                  @NonNull Set<String> dragged) {
+                                  @NonNull Set<String> dragged, @NonNull Map<String, String> sure) {
         Map<String, String> answers = new LinkedHashMap<>();
         for (String packageName : members) answers.put(packageName, slug);
-        return plan(nowByPackage, answers, labelByPackage, dragged);
+        return plan(nowByPackage, answers, labelByPackage, dragged, sure);
     }
 
     /**
@@ -157,8 +177,10 @@ public final class LauncherCategoryMoves {
             if (review.categorySlug != null) root.put("category", review.categorySlug);
             JSONArray moves = new JSONArray();
             for (Move move : review.moves) {
-                moves.put(new JSONObject().put("package", move.packageName).put("label", move.label)
-                    .put("from", move.fromSlug).put("to", move.toSlug));
+                JSONObject item = new JSONObject().put("package", move.packageName).put("label", move.label)
+                    .put("from", move.fromSlug).put("to", move.toSlug);
+                if (move.doubtful) item.put("doubtful", true);
+                moves.put(item);
             }
             root.put("moves", moves);
             return root.toString();
@@ -180,7 +202,7 @@ public final class LauncherCategoryMoves {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject item = array.getJSONObject(i);
                 moves.add(new Move(item.getString("package"), item.optString("label", item.getString("package")),
-                    item.getString("from"), item.getString("to")));
+                    item.getString("from"), item.getString("to"), item.optBoolean("doubtful")));
             }
             return new Review(reason, category, moves);
         } catch (JSONException | IllegalArgumentException e) {

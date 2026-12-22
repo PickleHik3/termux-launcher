@@ -94,6 +94,11 @@ benchmarked only on the fixed list and its tuned descriptions.
     so other phones will leave more). Gemma 4 E4B, asked about pong's apps in one block, disagreed on
     27 of the 51 it answered that the rules are sure of; the rules read right in nearly all.
 
+18. **The rules check the model.** (22 December.) A move to one of the shipped categories, for an app
+    the rules are sure belongs in another, is doubtful: it comes first in the review, under "Check
+    these", and unticked. The rules know nothing of a category you made, so a move into one is never
+    doubtful, right or wrong.
+
 ## Assumed, confirmed with the design
 
 - Suggestions, Recently added, Linux apps, Desktops and Other stay fixed: they can't be renamed or
