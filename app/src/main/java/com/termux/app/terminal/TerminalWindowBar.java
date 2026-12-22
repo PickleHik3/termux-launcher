@@ -2917,16 +2917,17 @@ public final class TerminalWindowBar extends HorizontalScrollView {
 
     /** Process is represented only by a Nerd Font glyph; visible text is the compact directory. */
     @NonNull
-    public static WindowItem itemFor(@Nullable TerminalSession session, int index) {
+    public static WindowItem itemFor(@NonNull Context context, @Nullable TerminalSession session, int index) {
         if (session == null) {
-            String fallback = "window " + (index + 1);
+            String fallback = context.getString(R.string.window_tab_spoken_number, index + 1);
             return new WindowItem(glyph(0xE795) + " " + (index + 1), fallback);
         }
         String process = processName(session.getTitle());
         String directory = directoryName(session.getCwd(), session.getTitle());
-        String spokenProcess = process == null ? "terminal" : process;
+        String spokenProcess = process == null
+            ? context.getString(R.string.window_tab_spoken_terminal) : process;
         return new WindowItem(processGlyph(process) + " " + directory,
-            spokenProcess + " in " + directory);
+            context.getString(R.string.window_tab_spoken, spokenProcess, directory));
     }
 
     /**

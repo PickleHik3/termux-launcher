@@ -26,5 +26,11 @@
     <string name="bw_signals_notifications_description">%1$s from %2$s, newest from %3$s on %4$s</string>
     <string name="bw_signals_notifications_description_empty">Notifications, nothing new</string>
     <string name="bw_signals_notifications_description_denied">Notifications. Allow notification access to see them here</string>
-
+    <!-- The widget picker's sample messages. -->
+    <string name="bw_signals_sample_mum">Mum</string>
+    <string name="bw_signals_sample_dinner">Are you coming for dinner tonight? Let me know</string>
+    <string name="bw_signals_sample_plans">I\'ve sent the updated plans. See you tomorrow.</string>
+    <string name="bw_signals_sample_eight">Dinner is at eight</string>
+    <string name="bw_signals_sample_late">Running late</string>
+    <string name="bw_signals_sample_call">Call me when you can</string>
 </resources>

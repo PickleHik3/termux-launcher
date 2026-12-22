@@ -21,4 +21,10 @@
     <string name="bw_signals_notifications_description">%1$s de %2$s, la plus récente de %3$s sur %4$s</string>
     <string name="bw_signals_notifications_description_empty">Notifications, rien de nouveau</string>
     <string name="bw_signals_notifications_description_denied">Notifications. Autorisez l’accès aux notifications pour les voir ici</string>
+    <string name="bw_signals_sample_mum">Maman</string>
+    <string name="bw_signals_sample_dinner">Tu viens dîner ce soir ? Dis-moi</string>
+    <string name="bw_signals_sample_plans">J’ai envoyé les plans à jour. À demain.</string>
+    <string name="bw_signals_sample_eight">On dîne à huit heures</string>
+    <string name="bw_signals_sample_late">Je suis en retard</string>
+    <string name="bw_signals_sample_call">Appelle-moi quand tu peux</string>
 </resources>

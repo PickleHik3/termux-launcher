@@ -148,7 +148,8 @@ public class TerminalWindowBarTest {
 
     @Test
     public void nullSession_usesStableWindowNumber() {
-        TerminalWindowBar.WindowItem item = TerminalWindowBar.itemFor(null, 2);
+        TerminalWindowBar.WindowItem item = TerminalWindowBar.itemFor(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext(), null, 2);
         assertEquals("window 3", item.spokenLabel);
         assertTrue(item.label.endsWith(" 3"));
     }
