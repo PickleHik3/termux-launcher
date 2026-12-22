@@ -81,6 +81,19 @@ public class KittyTextSizingTest extends TerminalTestCase {
 		assertEquals(KittyTextSizing.MAX_PAYLOAD_BYTES, request.text.length());
 	}
 
+	public void testACharacterOfSeveralCodePointsIsCountedAndCutWhole() {
+		String thumbWithSkinTone = "\uD83D\uDC4D\uD83C\uDFFD";
+		String family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67";
+		String flag = "\uD83C\uDDEF\uD83C\uDDF5";
+		for (String character : new String[] {thumbWithSkinTone, family, flag}) {
+			assertEquals(2, KittyTextSizing.measureCells(character));
+			assertEquals(character, KittyTextSizing.cutToCells(character + "x", 2));
+			assertEquals(2, KittyTextSizing.splitGraphemes(character + character).size());
+		}
+		// A consonant and its vowel sign share the consonant's cell.
+		assertEquals(1, KittyTextSizing.measureCells("\u0939\u093F"));
+	}
+
 	public void testGraphemeSplitKeepsMarksWithTheirBase() {
 		List<String> graphemes = KittyTextSizing.splitGraphemes("ábc");
 		assertEquals(3, graphemes.size());
@@ -127,6 +140,18 @@ public class KittyTextSizingTest extends TerminalTestCase {
 		enterString("\033]66;w=2;abcdef\033\\");
 		assertEquals("ab", textOfBlockAt(0, 0));
 		assertCursorAt(0, 2);
+	}
+
+	/** Text drawn at a fraction of the block's size has that much more room in the same cells. */
+	public void testTextAtAFractionFillsTheForcedWidth() {
+		withTerminalSized(20, 6);
+		enterString("\033]66;n=1:d=2:w=2;Half?\033\\");
+		assertEquals("Half", textOfBlockAt(0, 0));
+		assertCursorAt(0, 2);
+		// n is not under d, so there is no fraction and the text has the block's own cells.
+		withTerminalSized(20, 6);
+		enterString("\033]66;n=3:d=2:w=2;abcd\033\\");
+		assertEquals("ab", textOfBlockAt(0, 0));
 	}
 
 	public void testScaleIsCappedAtSeven() {

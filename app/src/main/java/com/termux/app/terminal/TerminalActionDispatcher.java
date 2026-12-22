@@ -1453,14 +1453,15 @@ public final class TerminalActionDispatcher {
         performance.put("windowFrames", frames);
 
         JSONArray panes = new JSONArray();
-        java.util.List<TerminalView> visiblePanes = host.paneViews();
+        java.util.List<TerminalView> paneViews = host.paneViews();
         TerminalView activePane = host.focusedView();
-        for (int i = 0; i < visiblePanes.size(); i++) {
-            TerminalView pane = visiblePanes.get(i);
+        for (int i = 0; i < paneViews.size(); i++) {
+            TerminalView pane = paneViews.get(i);
             TerminalRenderMetrics.Snapshot render = pane.getRenderMetricsSnapshot();
             JSONObject item = new JSONObject();
             item.put("index", i);
             item.put("active", pane == activePane);
+            item.put("visible", pane.isShown());
             item.put("drawCount", render.drawCount);
             item.put("frameBudgetMs", nanosToMillis(render.frameBudgetNanos));
             item.put("averageRenderMs", averageMillis(render.totalRenderNanos, render.drawCount));

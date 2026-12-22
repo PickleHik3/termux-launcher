@@ -304,7 +304,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The view showing {@code session}, which may be a pane other than the focused one. */
     @Nullable TerminalView viewForSession(@Nullable TerminalSession session);
 
-    /** Every pane view currently on screen, focused or not. */
+    /** Every pane view that exists, in view or not. */
     @NonNull List<TerminalView> paneViews();
 
     /** The split-pane model, or null before one exists. */

@@ -43,6 +43,12 @@ public class TextSizingRenderTest {
     }
 
     @Test
+    public void aFractionThatIsNotUnderOneIsIgnored() {
+        assertEquals(1f, TextBlockGeometry.sizeScale(1, 3, 2, false), EPSILON);
+        assertEquals(2f, TextBlockGeometry.sizeScale(2, 2, 2, false), EPSILON);
+    }
+
+    @Test
     public void aDemotedBlockIsDrawnAtNormalSize() {
         assertEquals(1f, TextBlockGeometry.sizeScale(4, 0, 0, true), EPSILON);
         assertEquals(1f, TextBlockGeometry.sizeScale(4, 1, 2, true), EPSILON);
