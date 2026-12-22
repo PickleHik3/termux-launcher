@@ -97,6 +97,29 @@ public class SetupRunTest {
         assertFalse(first.isOpen());
     }
 
+    /** Opened by mistake, or only to look: Back on the first step ends the run, its picks with it. */
+    @Test
+    public void backOnTheFirstStepLeavesARepeatRun() {
+        SetupWizardController run = controller(activity());
+        run.open(true);
+        pause();
+        run.onContinue();
+        run.handleBack();
+        assertTrue("the first step again", run.isOpen());
+        run.handleBack();
+        assertFalse(run.isOpen());
+        assertFalse("nothing left to carry on", controller(activity()).resumeRun());
+    }
+
+    @Test
+    public void backOnTheFirstStepKeepsAFirstLaunch() {
+        mPrefs.setSetupWizardVersion(0);
+        SetupWizardController run = controller(activity());
+        run.open(false);
+        run.handleBack();
+        assertTrue(run.isOpen());
+    }
+
     @Test
     public void aDoubleTapAnswersOnePage() {
         Activity activity = activity();

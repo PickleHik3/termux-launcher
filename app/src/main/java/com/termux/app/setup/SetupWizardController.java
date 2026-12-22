@@ -131,6 +131,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     private boolean mSuspended;
     /** Getting around alone, opened from Settings: nothing is written or marked when it closes. */
     private boolean mGuideOnly;
+    /** Setup was finished before and is up again because it was asked for: it can be left. */
+    private boolean mRepeat;
     @Nullable private SetupSection mShown;
     @Nullable private SetupState mState;
     private final List<SetupSection> mSections = new ArrayList<>();
@@ -194,6 +196,13 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         open(updater, false);
     }
 
+    /** Opens the whole flow for someone who asked for it again (Settings), over the cards or the guide. */
+    public void openAgain() {
+        if (mOpen && (mGuideOnly || mCards != null))
+            close(false);
+        open(true);
+    }
+
     /**
      * Opens the run that was under way in this process when its activity went, where it was; true
      * when one is up. A repeat run is due by no version, so only this brings it back.
@@ -222,6 +231,9 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (mOpen)
             return;
         mGuideOnly = guideOnly;
+        TermuxAppSharedPreferences prefs = mHost.preferences();
+        mRepeat = !guideOnly && prefs != null
+            && SetupWizardGate.canLeave(prefs.getSetupWizardVersion());
         View root = mHost.findView(R.id.terminal_root_container);
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         if (root == null || content == null)
@@ -374,7 +386,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         return true;
     }
 
-    /** Back: the page under this one, or the step before; on the first step nothing. */
+    /** Back: the page under this one, or the step before; on the first step only a repeat run is left. */
     public boolean handleBack() {
         if (!isActive())
             return false;
@@ -589,7 +601,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         page.progress = step ? context.getString(R.string.flow_progress, mIndex + 1, mSections.size()) : "";
         page.announce = step ? context.getString(R.string.flow_progress_spoken, mIndex + 1,
             mSections.size(), name) : name;
-        page.back = !step || mIndex > 0;
+        page.back = !step || mIndex > 0 || mRepeat;
         page.onWallpaper = section.onWallpaper();
         page.secondary = section.secondary(context, state);
         page.primary = primary(section, state);
@@ -841,6 +853,17 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             close(true);
         else if (mIndex > 0)
             goTo(mIndex - 1);
+        else if (mRepeat)
+            leaveUnchanged();
+    }
+
+    /** Back out of a repeat run: the draft goes, and a wallpaper that was tried gives way to the old one. */
+    private void leaveUnchanged() {
+        Context context = mHost.context();
+        FlowResume.clear();
+        close(true);
+        SetupWallpaper.wear(context, null, () -> mHost.wallpaper().changed(false));
+        SetupWallpaper.finish(context, null, () -> {});
     }
 
     @Override

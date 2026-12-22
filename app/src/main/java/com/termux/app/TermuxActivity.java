@@ -2791,7 +2791,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 if (rerunSetup) {
                     if (launchIntent != null) launchIntent.removeExtra(EXTRA_RERUN_SETUP);
-                    setupWizard().open(true);
+                    openSetupAgain();
                     return;
                 }
                 if (openSetupWizardIfDue()) return;
@@ -3886,7 +3886,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         intent.removeExtra(EXTRA_RERUN_SETUP);
         View contentView = findViewById(android.R.id.content);
         if (contentView == null) return;
-        contentView.post(() -> setupWizard().open(true));
+        contentView.post(this::openSetupAgain);
+    }
+
+    /** Setup's pages again. Edit mode can still be up under a trip to Settings: it is left first. */
+    private void openSetupAgain() {
+        mEditMode.leave();
+        setupWizard().openAgain();
     }
 
     @Override

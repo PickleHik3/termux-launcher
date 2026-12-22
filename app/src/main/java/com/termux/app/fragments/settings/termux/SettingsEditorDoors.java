@@ -153,6 +153,14 @@ public final class SettingsEditorDoors {
         return intent;
     }
 
+    /** Setup's pages over the launcher, with the choices as they stand. */
+    @NonNull
+    public static Intent rerunSetupIntent(@NonNull Context context) {
+        return new Intent(context, TermuxActivity.class)
+            .putExtra(TermuxActivity.EXTRA_RERUN_SETUP, true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
     /** Starts {@code intent} from {@code row} on {@code page}, growing out of the row. */
     public static void open(@NonNull PreferenceFragmentCompat page, @NonNull Preference row,
                             @NonNull Intent intent) {

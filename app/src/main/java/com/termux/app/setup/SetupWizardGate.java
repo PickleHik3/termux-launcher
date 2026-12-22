@@ -58,6 +58,11 @@ public final class SetupWizardGate {
         return new Decision(storedVersion < CURRENT, tourCompleted || useAsWritten || firstRunSeen);
     }
 
+    /** Whether Back on the first step leaves the flow: only for someone who has finished it before. */
+    public static boolean canLeave(int storedVersion) {
+        return storedVersion >= CURRENT;
+    }
+
     /**
      * Whether a press of Home closes what the setup sheet shows. The first-launch flow stays up
      * (it comes back in front with the launcher); the card sheet and Getting around opened from
