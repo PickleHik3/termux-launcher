@@ -97,6 +97,16 @@ public class FontInstallerTest {
     }
 
     @Test
+    public void ligaturesOff_dropsTheSetsAFamilyKeepsThemIn() {
+        FontCatalog.Family neon = family("monaspace-neon");
+        FontInstaller.Options on = FontInstaller.Options.recommendedFor(neon);
+        assertTrue(FontInstaller.buildManagedConfig(neon, on, SYMBOLS)
+            .contains("font_features regular     +calt +ss01"));
+        assertFalse(FontInstaller.buildManagedConfig(neon,
+            on.withLigatures(FontInstaller.LIGATURES_ALWAYS), SYMBOLS).contains("font_features"));
+    }
+
+    @Test
     public void weightSlider_movesBoldWithItAndKeepsTheContrast() {
         FontCatalog.Family maple = family("maple-mono");
         FontInstaller.Options options = FontInstaller.Options.recommendedFor(maple)

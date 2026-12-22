@@ -111,6 +111,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @NonNull private String mLastFontErrorSummary = "";
     /** The resolved faces, so a new pane does not re-read and re-scan the font config. */
     private final TerminalFontMemo mFontMemo = new TerminalFontMemo();
+    /** The faces each pane wears, so that a pane is handed a font only when it changed. */
+    private final java.util.Map<com.termux.view.TerminalView, TerminalFontLoader.Faces> mWornFaces =
+        new java.util.WeakHashMap<>();
     private final Runnable mForegroundTerminalRefreshRunnable;
 
     /**
@@ -293,7 +296,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void onReloadActivityStyling() {
         // Set terminal fonts and colors
-        checkForFontAndColors();
+        applyTerminalColors();
+        applyTerminalFonts(true);
     }
 
     @Override
@@ -1276,7 +1280,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public void checkForFontAndColors() {
         applyTerminalColors();
-        applyTerminalFonts();
+        applyTerminalFonts(false);
     }
 
     /**
@@ -1442,21 +1446,20 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         return true;
     }
 
-    /** Load the configured faces and apply them to every pane that has a renderer. */
-    public void applyTerminalFonts() {
+    /**
+     * Apply the configured faces to every pane that has a renderer and wears others. A new font
+     * makes a pane a new renderer, and this runs on every change of pane.
+     *
+     * @param reload load the faces afresh, for a config edit or a return from Settings
+     */
+    private void applyTerminalFonts(boolean reload) {
         try {
-            // Always a fresh load: this is the path a config edit or a return from Settings takes.
-            TerminalFontMemo.Entry loaded = mFontMemo.reload();
+            TerminalFontMemo.Entry loaded = reload ? mFontMemo.reload() : mFontMemo.current();
             TerminalFontConfig.Result config = loaded.config;
             TerminalFontLoader.Faces faces = loaded.faces;
             reportFontErrors(faces.errors);
             for (com.termux.view.TerminalView v : mHost.paneViews()) {
-                if (v.isFontInitialized())
-                    v.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
-                        faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
-                        faces.fontVariations, faces.fontMetricsAdjustments,
-                        faces.boxDrawingPolicy, fallbackTypefaces(faces),
-                        faces.symbolExpansion);
+                if (v.isFontInitialized() && mWornFaces.get(v) != faces) wear(v, faces);
             }
             // kitty.conf's cursor_trail* directives are read from the same file, at the same time.
             if (mHost.paneController() != null)
@@ -1474,13 +1477,19 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         try {
             TerminalFontLoader.Faces faces = mFontMemo.current().faces;
             for (String error : faces.errors) Logger.logError(LOG_TAG, "Font config: " + error);
-            view.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
-                faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
-                faces.fontVariations, faces.fontMetricsAdjustments,
-                faces.boxDrawingPolicy, fallbackTypefaces(faces), faces.symbolExpansion);
+            wear(view, faces);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyFontToView()", e);
         }
+    }
+
+    private void wear(@NonNull com.termux.view.TerminalView view,
+                      @NonNull TerminalFontLoader.Faces faces) {
+        view.setTypeface(faces.regular, faces.bold, faces.italic, faces.boldItalic,
+            faces.symbolMaps, faces.ligaturePolicy, faces.fontFeatures,
+            faces.fontVariations, faces.fontMetricsAdjustments,
+            faces.boxDrawingPolicy, fallbackTypefaces(faces), faces.symbolExpansion);
+        mWornFaces.put(view, faces);
     }
 
     /**

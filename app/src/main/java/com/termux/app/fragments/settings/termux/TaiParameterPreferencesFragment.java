@@ -651,7 +651,7 @@ public class TaiParameterPreferencesFragment extends MaterialPreferenceFragment 
 
     @NonNull
     private String overrideValueLabel(@NonNull String field, @Nullable String value) {
-        if (value == null || value.isEmpty() || "auto".equalsIgnoreCase(value)) return "auto";
+        if (value == null || value.isEmpty() || "auto".equalsIgnoreCase(value)) return getString(R.string.tai_override_auto);
         if (TaiSettings.FIELD_ENABLE_THINKING.equals(field) || TaiSettings.FIELD_ENABLE_SPECULATIVE_DECODING.equals(field)) {
             if ("true".equalsIgnoreCase(value)) return getString(R.string.termux_ai_enabled);
             if ("false".equalsIgnoreCase(value)) return getString(R.string.termux_ai_disabled);

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_failure_memory">Mémoire libre insuffisante pour ce modèle. Fermez des applis et réessayez.</string>
+    <string name="tai_failure_file">Le fichier du modèle est absent ou illisible. Téléchargez-le à nouveau.</string>
+    <string name="tai_failure_busy">L’IA est occupée à autre chose. Réessayez quand elle aura fini.</string>
+    <string name="tai_failure_load_stopped">Le chargement a été arrêté.</string>
+    <string name="tai_failure_no_answer">L’IA sur l’appareil n’a pas répondu. Réessayez.</string>
+    <string name="tai_download_insecure">le lien doit commencer par https://</string>
+    <string name="tai_download_failed">le téléchargement s’est arrêté</string>
+    <string name="tai_download_channel">Téléchargements de modèles d’IA</string>
+    <string name="tai_download_channel_description">Avancement des téléchargements de modèles</string>
+    <string name="tai_runtime_notice_title">IA sur l’appareil</string>
+    <string name="tai_runtime_channel_description">S’affiche quand un modèle d’IA est utilisé</string>
+    <string name="tai_runtime_notice_preparing">Préparation</string>
+    <string name="tai_runtime_notice_loading">Chargement du modèle</string>
+    <string name="tai_runtime_notice_ready">Modèle prêt</string>
+    <string name="tai_runtime_notice_generating">Rédaction d’une réponse</string>
+    <string name="tai_runtime_notice_speaking">Lecture à voix haute</string>
+    <string name="tai_runtime_notice_image">Création d’une image</string>
+    <string name="tai_runtime_notice_depth">Création d’une image de profondeur</string>
+    <string name="tai_runtime_notice_bench">Test en cours</string>
+    <string name="tai_override_auto">auto</string>
+    <string name="tai_override_profile">profil</string>
+    <string name="tai_override_on">activé</string>
+    <string name="tai_override_off">désactivé</string>
+    <string name="tai_override_minutes">%1$s min</string>
+</resources>

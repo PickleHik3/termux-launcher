@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_check_section_title">Funktionstests</string>
+    <string name="tai_check_section_summary">Wie jede Funktion auf diesem Handy läuft. Tippe auf eine, um sie einzeln zu testen.</string>
+    <string name="tai_check_action">Alle testen</string>
+    <string name="tai_check_not_checked">Noch nicht geprüft</string>
+    <string name="tai_check_older_version">Von einer älteren Version</string>
+    <string name="tai_check_wrong_answers">Antworten sahen falsch aus</string>
+    <string name="tai_check_could_not_run">Lief auf diesem Handy nicht</string>
+    <string name="tai_check_stopped">Vor dem Ende gestoppt</string>
+    <string name="tai_check_row_desc">%1$s: %2$s. Zum erneuten Testen tippen.</string>
+    <string name="tai_check_row_run">Testen</string>
+    <string name="tai_check_row_run_again">Erneut testen</string>
+    <string name="tai_check_name_cleanup">Diktat glätten</string>
+    <string name="tai_check_name_sorting">App-Kategorien</string>
+    <string name="tai_check_name_assistant">Assistent</string>
+    <string name="tai_check_name_dawn_chat">Dawn-Chat</string>
+    <string name="tai_check_name_dawn_search">Dawn-Suche</string>
+    <string name="tai_check_name_read_aloud">Vorlesen</string>
+    <string name="tai_check_figure_cleanup">Eine Minute Sprache in %1$s s geglättet</string>
+    <string name="tai_check_figure_sorting">%1$s s pro App</string>
+    <string name="tai_check_figure_chat">Schreibt %1$s Tokens pro Sekunde</string>
+    <string name="tai_check_figure_search">Liest %1$s Notizen pro Sekunde</string>
+    <string name="tai_check_figure_read_aloud">Spricht nach %1$s s</string>
+    <plurals name="tai_check_sheet_summary">
+        <item quantity="one">Führt %d Funktion so aus, wie du sie nutzt.</item>
+        <item quantity="other">Führt %d Funktionen so aus, wie du sie nutzt.</item>
+    </plurals>
+    <string name="tai_check_phase_feature">echte Nutzung</string>
+    <string name="tai_fn_check_offer">Prüfen, wie es auf diesem Handy läuft</string>
+    <string name="tai_fn_check_offer_dismiss">Nicht jetzt</string>
+</resources>

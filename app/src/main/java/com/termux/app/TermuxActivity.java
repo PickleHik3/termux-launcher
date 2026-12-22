@@ -5330,6 +5330,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
         Trace.beginSection("Frost.terminal.storedWear");
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().refreshStored();
+        // The Dock editor's widgets stand on the Dock's glass.
+        mAddSheet.refreshShelfGrounds();
         Trace.endSection();
         // So does the bare window's glass the screen around it wears.
         Trace.beginSection("Frost.terminal.bareGlass");
@@ -16366,6 +16368,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink());
         host.setSearchFocus(this::handSystemImeToSearch);
+        host.setDockGlass((radiusPx, leftPx) -> {
+            View dock = mControlBar == null ? null : mControlBar.view();
+            if (dock == null || dock.getWidth() <= 0) return null;
+            int[] at = new int[2];
+            // Every tile shows the wallpaper the Dock stands on, as the widget will wear it there: where the
+            // Dock is laid out, not where the editor draws it smaller.
+            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(dock, at, new int[2]);
+            return mChromeGlass.sampleGlass(com.termux.app.look.Wearer.DOCK, radiusPx, out -> {
+                out[0] = at[0] + leftPx.getAsInt();
+                out[1] = at[1];
+            });
+        });
         return host;
     }
 
@@ -25662,7 +25676,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void onFailure(@NonNull String code, @NonNull String message, boolean anyTranscriptDelivered) {
-            String detail = message.isEmpty() ? code : message;
+            String said = com.termux.ai.TaiFailureText.of(TermuxActivity.this, code, message);
+            String detail = said.isEmpty() ? code : said;
             if (anyTranscriptDelivered || !mVoiceTiedToKeyboard
                 || mInAppKeyboard == null || !mInAppKeyboard.isVisible()) {
                 // Text already came through, or nothing to fall back for (the recognizer types
@@ -25834,9 +25849,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mActivePane != null ? mActivePane : mTerminalView;
     }
 
-    /** All terminal pane views currently rendered (leaves of the active tab). */
+    /** Every terminal pane view that exists, in view or not. */
     java.util.List<TerminalView> getTerminalPaneViews() {
-        if (mPaneController != null) return new java.util.ArrayList<>(0);
+        if (mPaneController != null) return mPaneController.allPaneViews();
         java.util.List<TerminalView> panes = new java.util.ArrayList<>(1);
         if (mTerminalView != null) panes.add(mTerminalView);
         return panes;
@@ -25846,7 +25861,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTerminalFrameMetricsMonitor.snapshot();
     }
 
-    /** Reset the window and every currently visible pane to the same benchmark origin. */
+    /** Reset the window and every pane to the same benchmark origin. */
     void resetTerminalPerformanceMetrics() {
         mTerminalFrameMetricsMonitor.reset();
         for (TerminalView pane : getTerminalPaneViews()) pane.resetRenderMetrics();
@@ -31086,13 +31101,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // to put it on screen: the drawer had already read the old catalogue in bind() on the way
         // open. It turned up on the next open, or when `termux-reload-settings` came through the
         // package path, which is what made this look like a reload was required.
+        //
+        // No package changed: Linux apps are listed anew on every refresh, each with its icon's own
+        // version, so the other apps keep their entries and nothing else is drawn again.
+        java.util.Set<String> noPackage = java.util.Collections.emptySet();
         if (isLauncherCatalogEnabled() && mSuggestionBarView != null) {
-            mSuggestionBarView.refreshAllApps(null);
+            mSuggestionBarView.refreshAllApps(noPackage);
         } else {
             // The drawer's catalogue is not the dock's: it refreshes even with the suggestion bar
             // switched off or its view not built yet.
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
-                .refreshAsync(null, this::refreshFrequentApps);
+                .refreshAsync(noPackage, this::refreshFrequentApps);
         }
         if (mSheets.appDrawerControllerIfBuilt() != null) {
             mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged();
@@ -34083,8 +34102,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable TerminalSession session, int index, @Nullable String windowName) {
         if (session == null) {
             return windowName == null
-                ? com.termux.app.terminal.TerminalWindowBar.itemFor(null, index)
-                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(windowName, null);
+                ? com.termux.app.terminal.TerminalWindowBar.itemFor(this, null, index)
+                : com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, null);
         }
         int pid = session.getPid();
         com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
@@ -34094,14 +34113,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (windowName != null) {
             String process = info != null && !info.idle ? glyphProcessFor(info)
                 : com.termux.app.terminal.TerminalWindowBar.processName(session.getTitle());
-            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(windowName, process);
+            return com.termux.app.terminal.TerminalWindowBar.itemForNamed(this, windowName, process);
         }
         if (info != null && !info.idle && info.processName != null) {
-            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(
+            return com.termux.app.terminal.TerminalWindowBar.itemForForegroundProcess(this,
                 glyphProcessFor(info), info.openFile);
         }
         // Idle or not yet resolved: directory basename via the existing title/cwd derivation.
-        return com.termux.app.terminal.TerminalWindowBar.itemFor(session, index);
+        return com.termux.app.terminal.TerminalWindowBar.itemFor(this, session, index);
     }
 
     /**
@@ -40733,11 +40752,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mSuggestionBarView != null && mSuggestionBarView.holdsCatalogue(),
                 provider != null && provider.hasLoadedApps())) {
             case DOCK:
-                mSuggestionBarView.pruneInvalidIconOverrides();
+                // The refresh first: it asks which packs are in use, and a removed one is until its choices go.
                 mSuggestionBarView.refreshAllApps(drainPendingChangedPackages());
+                mSuggestionBarView.pruneInvalidIconOverrides();
                 break;
             case SNAPSHOT:
-                provider.refreshAfterPackageChange(drainPendingChangedPackages());
+                provider.refreshAfterPackageChange(drainPendingChangedPackages(), null);
                 break;
             default:
                 // Nothing lists apps yet: the first load scans the packages as they are, and

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_card_title">Taste %1$s</string>
+    <string name="key_card_nothing">Nichts</string>
+    <string name="key_card_as_shipped">Wie geliefert</string>
+    <string name="key_card_reset">Taste zurücksetzen</string>
+    <string name="key_card_tap">Tippen</string>
+    <string name="key_card_swipe_up">Nach oben wischen</string>
+    <string name="key_card_swipe_down">Nach unten wischen</string>
+    <string name="key_card_swipe_left">Nach links wischen</string>
+    <string name="key_card_swipe_right">Nach rechts wischen</string>
+    <string name="key_card_swipe_up_left">Nach links oben wischen</string>
+    <string name="key_card_swipe_up_right">Nach rechts oben wischen</string>
+    <string name="key_card_swipe_down_left">Nach links unten wischen</string>
+    <string name="key_card_swipe_down_right">Nach rechts unten wischen</string>
+</resources>

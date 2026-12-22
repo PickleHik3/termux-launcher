@@ -325,7 +325,8 @@ public final class PhotoShaderNotification {
     private static void ensureChannel(@NonNull Context app) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = app.getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
             app.getString(R.string.photo_shader_notification_channel), NotificationManager.IMPORTANCE_LOW);
         channel.setDescription(app.getString(R.string.photo_shader_notification_channel_description));

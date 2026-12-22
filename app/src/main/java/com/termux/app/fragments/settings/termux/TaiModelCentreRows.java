@@ -192,9 +192,13 @@ final class TaiModelCentreRows {
         return gatedNoteShown || needsToken(error);
     }
 
-    /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st: the English ordinal the "in line" pill uses. */
+    /**
+     * The place in line for the "in line" pill: 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st where
+     * the text is the English one, and the bare number where it says "position 3".
+     */
     @NonNull
-    static String ordinal(int value) {
+    static String ordinal(int value, boolean english) {
+        if (!english) return String.valueOf(value);
         int mod100 = value % 100;
         String suffix;
         if (mod100 >= 11 && mod100 <= 13) suffix = "th";
@@ -283,7 +287,8 @@ final class TaiModelCentreRows {
             }
             case WAITING: {
                 String pill = input.queuePosition > 0
-                    ? context.getString(R.string.tai_centre_pill_waiting_at, ordinal(input.queuePosition))
+                    ? context.getString(R.string.tai_centre_pill_waiting_at, ordinal(input.queuePosition,
+                        context.getResources().getBoolean(R.bool.tai_centre_ordinal_is_english)))
                     : context.getString(R.string.tai_centre_pill_waiting);
                 return new State(phase, pill, Tone.NEUTRAL, input.bytesRead > 0L ? bytes : "", "",
                     Bar.DETERMINATE, Math.max(0, progress), actions);

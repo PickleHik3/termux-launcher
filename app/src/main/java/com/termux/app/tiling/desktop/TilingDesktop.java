@@ -339,7 +339,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Long, Long> mLinux = new HashMap<>();
     /**
      * Linux host window id to the solid colours of the first and last row of what it shows
-     * ({@code 0xFFRRGGBB}), as the host last read them; absent for a pane with none. Kept here
+     * ({@code 0xFFRRGGBB}, 0 for one that is not), as the host last read them; absent until it has. Kept here
      * rather than in a frame: a tab that is not shown has no frame yet, and the frame of a shown one
      * is rebuilt.
      */
@@ -2236,15 +2236,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     public void linuxEdgeRows(long linuxId, int top, int bottom) {
         if (mDestroyed) return;
-        if (top == 0 && bottom == 0) {
-            mLinuxEdges.remove(linuxId);
-        } else {
-            int[] edges = mLinuxEdges.get(linuxId);
-            if (edges == null) mLinuxEdges.put(linuxId, new int[] {top, bottom});
-            else {
-                edges[0] = top;
-                edges[1] = bottom;
-            }
+        // Two zeros are kept as well: rows read and not solid are not rows never read.
+        int[] edges = mLinuxEdges.get(linuxId);
+        if (edges == null) mLinuxEdges.put(linuxId, new int[] {top, bottom});
+        else {
+            edges[0] = top;
+            edges[1] = bottom;
         }
         long id = paneOfLinux(linuxId);
         TilingDesktopView.PaneFrame frame = id == TilingStack.NO_PANE ? null : mView.frameOf(id);
@@ -4241,14 +4238,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Each window clips its own panes; the edges between them carry the handles (ADR 0048).
             // Folded, the focused pane stands over every window.
             boolean windowed = fullScreen == null && maxed == layout && (covered == null || !covered.folded());
-            Map<Long, Integer> windowOf = new HashMap<>();
-            if (windowed) for (Windows.Placed p : arranged.placed) windowOf.put(p.id, p.window);
+            Map<Long, Windows.Box> clips = windowed ? arranged.clips() : Collections.<Long, Windows.Box>emptyMap();
             // A row that hides its neighbours (folded, maximised, full screen) has none to drag into.
             page.setRowMode(fullScreen != null ? 3 : maxed != layout ? 2 : covered != null && covered.folded() ? 1 : 0);
             // Shortened above the keyboard every pane still shows whole: its edges drag as ever, where they show.
             boolean shortened = covered != null && covered.shortened();
             // Shortened above the keyboard, the windows shorten with their panes: a pushed pane still dissolves at the edge.
-            page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
+            page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows,
+                shortened ? covered.clips(clips) : clips, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
             // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
             Set<Long> bareIds = new HashSet<>();
@@ -5039,8 +5036,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mAttached.add(id);
             if (pane.kind() == PaneKind.LINUX_APP) {
                 frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(contentId)));
-                int[] edges = mLinuxEdges.get(contentId);
-                frame.setLinuxEdgeRows(edges == null ? 0 : edges[0], edges == null ? 0 : edges[1]);
+                frame.startLinuxEdgeRows(mLinuxEdges.get(contentId));
             } else frame.setCardGround();
         } else if (mAttached.contains(id)) letContentGo(pane);
     }

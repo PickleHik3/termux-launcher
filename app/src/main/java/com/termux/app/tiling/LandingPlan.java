@@ -243,10 +243,21 @@ public final class LandingPlan {
         // Bare windows over the keyboard stand as the page draws them.
         ScrollingLayoutPolicy.Layout layout = full != null ? shown.layout
             : shown.overBare(state.focused, Windows.bareWindows(state, metrics), metrics);
+        // What of each pane shows: a pushed one is cut at its part's edge, as the page cuts it. One alone over
+        // the room (full screen, maximised, over the keyboard) shows whole.
+        boolean whole = full != null || shown.maxed != shown.row || (shown.covered != null && shown.covered.folded());
+        Map<Long, Windows.Box> clips = whole ? new java.util.HashMap<Long, Windows.Box>()
+            : shown.covered == null ? arranged.clips() : shown.covered.clips(arranged.clips());
         List<Frame> out = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (!shown.shows(p.paneId)) continue;
-            out.add(new Frame(p.paneId, p.left, p.top, p.right, p.bottom));
+            Windows.Box clip = clips.get(p.paneId);
+            float left = clip == null ? p.left : Math.max(p.left, clip.left);
+            float top = clip == null ? p.top : Math.max(p.top, clip.top);
+            float right = clip == null ? p.right : Math.min(p.right, clip.right);
+            float bottom = clip == null ? p.bottom : Math.min(p.bottom, clip.bottom);
+            if (left >= right || top >= bottom) continue;
+            out.add(new Frame(p.paneId, left, top, right, bottom));
         }
         return out;
     }

@@ -335,7 +335,8 @@ public final class TilingInput {
      * The zone a press at ({@code x}, {@code y}) lands in on a Workspace of windows: the air round the
      * room (as {@link #holdAt}, corners excluded), or the edge between two panes of a window ({@link Zone.Kind#EDGE}),
      * each taking a strip {@code stripPx} across centred on it; the gap between two windows is no edge
-     * (a push never crosses a window). {@code edges} are in strip coordinates, scrolled by {@code scroll}.
+     * (a push never crosses a window). Only what shows of an edge takes a press: a push can carry a gap
+     * under the part beyond it. {@code edges} are in strip coordinates, scrolled by {@code scroll}.
      */
     @NonNull
     public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
@@ -368,14 +369,14 @@ public final class TilingInput {
             if (e.horizontal) {
                 float mid = (e.top + e.bottom) / 2f;
                 float reach = edgeReach(e, stripPx);
-                if (px >= e.left && px < e.right && py >= mid - reach && py < mid + reach) {
+                if (px >= e.shownFrom() && px < e.shownTo() && py >= mid - reach && py < mid + reach) {
                     return new Zone(Zone.Kind.EDGE, py < mid ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM, i,
                         x, roomTop + mid);
                 }
             } else {
                 float mid = (e.left + e.right) / 2f;
                 float reach = edgeReach(e, stripPx);
-                if (py >= e.top && py < e.bottom && px >= mid - reach && px < mid + reach) {
+                if (py >= e.shownFrom() && py < e.shownTo() && px >= mid - reach && px < mid + reach) {
                     return new Zone(Zone.Kind.EDGE, px < mid ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, i,
                         roomLeft + mid - scroll, y);
                 }
@@ -398,16 +399,16 @@ public final class TilingInput {
         float reach = edgeReach(e, stripPx);
         if (e.horizontal) {
             float mid = (e.top + e.bottom) / 2f;
-            out[0] = e.left;
+            out[0] = e.shownFrom();
             out[1] = mid - reach;
-            out[2] = e.right;
+            out[2] = e.shownTo();
             out[3] = mid + reach;
         } else {
             float mid = (e.left + e.right) / 2f;
             out[0] = mid - reach;
-            out[1] = e.top;
+            out[1] = e.shownFrom();
             out[2] = mid + reach;
-            out[3] = e.bottom;
+            out[3] = e.shownTo();
         }
     }
 

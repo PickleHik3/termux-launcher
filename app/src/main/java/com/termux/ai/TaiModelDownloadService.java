@@ -320,9 +320,9 @@ public final class TaiModelDownloadService extends Service implements TaiDownloa
     private String formatError(@NonNull String error) {
         switch (error) {
             case "insecure_url":
-                return "Insecure URL: HTTPS required";
+                return getString(R.string.tai_download_insecure);
             case "":
-                return "Download failed";
+                return getString(R.string.tai_download_failed);
             default:
                 return error;
         }
@@ -354,9 +354,10 @@ public final class TaiModelDownloadService extends Service implements TaiDownloa
 
     private void ensureChannel() {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "On-device AI model downloads", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Progress for On-device AI model downloads");
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.tai_download_channel), NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription(getString(R.string.tai_download_channel_description));
         manager.createNotificationChannel(channel);
     }
 

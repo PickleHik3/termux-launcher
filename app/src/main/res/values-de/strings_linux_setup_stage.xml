@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_gui_apps_row_running">Wird installiert. Tippe für den Fortschritt</string>
+    <string name="settings_gui_apps_row_waiting">Wartet, bis eine andere Installation fertig ist</string>
+    <string name="settings_gui_apps_row_unfinished">Die Installation wurde nicht fertig. Tippe, um fortzufahren</string>
+    <string name="settings_gui_apps_row_next_step">Installiert. Tippe für den nächsten Schritt</string>
+    <string name="settings_gui_apps_stage_installed">Linux-Apps sind installiert. Tippe auf „Weiter“, um fortzufahren.</string>
+    <string name="settings_gui_apps_stage_unfinished">Die letzte Installation wurde nicht fertig. Du kannst sie erneut starten.</string>
+    <string name="settings_gui_apps_install_again">Erneut installieren</string>
+</resources>

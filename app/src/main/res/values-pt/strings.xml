@@ -821,6 +821,8 @@
     <string name="app_drawer_category_review_title_fill">Mover apps para %1$s</string>
     <string name="app_drawer_category_review_title_resort">Para onde os apps vão agora</string>
     <string name="app_drawer_category_review_title_list">Mover apps para suas novas categorias</string>
+    <string name="app_drawer_category_review_check">Confira estes</string>
+    <string name="app_drawer_category_review_rest">Os outros</string>
     <string name="app_drawer_category_review_apply">Mover</string>
     <string name="app_drawer_category_review_discard">Não mover</string>
     <string name="app_drawer_category_review_later">Agora não</string>
@@ -1720,6 +1722,7 @@
     <string name="tai_centre_kind_from_link">de um link</string>
     <string name="tai_centre_meta_voice_input">entrada de voz</string>
     <string name="tai_centre_pill_waiting">Na fila</string>
+    <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">Na fila · posição %1$s</string>
     <string name="tai_centre_pill_checking">Verificando arquivo…</string>
     <string name="tai_centre_pill_paused">Pausado</string>
@@ -2731,11 +2734,9 @@
     <string name="termux_fonts_tuning_title">Ajustes</string>
     <string name="termux_fonts_nerd_icons_title">Ícones Nerd Font</string>
     <string name="termux_fonts_nerd_icons_summary">Mostra os ícones que prompts e listas de arquivos usam, com qualquer fonte.</string>
-    <string name="termux_fonts_ligatures_title">Ligaduras</string>
-    <string name="termux_fonts_ligatures_none_summary">Instale uma fonte para escolher</string>
-    <string name="termux_fonts_ligatures_never">Sempre ligadas (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Separar sob o cursor (disable_ligatures cursor)</string>
-    <string name="termux_fonts_ligatures_always">Desligadas (disable_ligatures always)</string>
+    <string name="termux_fonts_ligatures_title">Juntar símbolos como -&gt; e !=</string>
+    <string name="termux_fonts_ligatures_summary">Desenha os símbolos como uma só forma, separada sob o cursor.</string>
+    <string name="termux_fonts_ligatures_none_summary">Instale uma fonte para usar</string>
     <string name="termux_fonts_weight_title">Peso</string>
     <string name="termux_fonts_weight_static_summary">Só famílias variáveis têm eixo de peso</string>
     <string name="termux_fonts_weight_summary">wght %1$d (eixo %2$d–%3$d)</string>

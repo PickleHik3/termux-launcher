@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Schritt %1$d von %2$d: %3$s</string>
+    <string name="flow_terminal_preparing">Terminal wird vorbereitet…</string>
+    <string name="flow_terminal_failed">Terminal nicht bereit</string>
+    <string name="flow_try_again">Erneut versuchen</string>
+    <string name="flow_details">Details</string>
+
+    <string name="flow_welcome_title">Dein Handy.\nDein Terminal.</string>
+    <string name="flow_welcome_line">Ein Startbildschirm mit einem echten Terminal, nur einen Wisch entfernt.</string>
+    <string name="flow_welcome_swipe_up">Wische auf dem Dock nach oben</string>
+    <string name="flow_welcome_swipe_down">Wische auf dem Dock nach unten</string>
+    <string name="flow_welcome_back_up">Das ist ein Workspace. Wische nach oben, um zu Home zu gehen</string>
+    <string name="flow_welcome_back_down">Das ist ein Workspace. Wische nach unten, um zu Home zu gehen</string>
+
+    <string name="flow_layout_title">Wähle, wo es losgeht.</string>
+    <string name="flow_layout_home">Zuerst Home</string>
+    <string name="flow_layout_home_line">Öffnet Home, Workspaces sind einen Wisch entfernt.</string>
+    <string name="flow_layout_terminal_home">Zuerst Terminal</string>
+    <string name="flow_layout_terminal_home_line">Öffnet ein Terminal, Home ist einen Wisch entfernt.</string>
+    <string name="flow_layout_terminal">Nur Terminal</string>
+    <string name="flow_layout_terminal_line">Öffnet ein Terminal. Es gibt kein Home.</string>
+
+    <string name="flow_customize_title">Mach es zu deinem.</string>
+    <string name="flow_look_value">%1$s · %2$d dp</string>
+    <string name="flow_look_own">Dein eigener</string>
+    <string name="flow_terminal_foot">Du kannst die Shell später mit chsh wechseln und die Terminal-Engine in den Einstellungen.</string>
+
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">Keine angehefteten Apps</string>
+    <string name="flow_dock_clock">Uhr und Datum</string>
+    <string name="flow_dock_clock_line">Auf deiner ersten Home-Seite. Dort kannst du sie verschieben oder entfernen.</string>
+    <string name="flow_dock_pinned">Angeheftete Apps</string>
+    <string name="flow_dock_add">App hinzufügen</string>
+    <string name="flow_dock_earlier">%1$s nach vorn verschieben</string>
+    <string name="flow_dock_later">%1$s nach hinten verschieben</string>
+    <string name="flow_dock_remove">%1$s lösen</string>
+    <string name="flow_dock_foot">Angeheftete Apps bleiben, wo du sie hinlegst. Häufige Apps sind getrennt und ändern sich, während du dein Handy benutzt.</string>
+
+    <string name="flow_extras_name">Extras</string>
+    <string name="flow_extras_line">Nichts davon ist zum Start nötig. In den Einstellungen findest du später alles.</string>
+    <string name="flow_extras_none">Keine</string>
+    <string name="flow_extras_home">Home-Kurzbefehle</string>
+    <string name="flow_extras_sleep">Doppeltippen zum Ausschalten</string>
+    <string name="flow_extras_sleep_line">Tippe doppelt auf eine leere Stelle von Home, um den Bildschirm auszuschalten.</string>
+    <string name="flow_access_sleep_line">Schalte Trmx unter „Bedienungshilfen“ ein. Das dient nur dazu, den Bildschirm auszuschalten und die Benachrichtigungsleiste zu öffnen.</string>
+    <string name="flow_extras_tools">Terminal-Werkzeuge</string>
+    <string name="flow_extras_android">Android-Werkzeuge für die Shell</string>
+    <string name="flow_extras_android_line">Befehle für Zwischenablage, Benachrichtigungen, Sensoren und mehr. Damit brauchst du Termux:API nicht.</string>
+
+    <string name="flow_review_title">Bereit, wenn du es bist.</string>
+    <string name="flow_review_title_preparing">Fast geschafft.</string>
+    <string name="flow_review_title_failed">Das Terminal braucht noch einen Versuch.</string>
+    <string name="flow_review_title_unsupported">Das Terminal läuft hier nicht.</string>
+    <string name="flow_review_preparing_home">Wird noch vorbereitet. Home funktioniert schon, und du kannst das Terminal von dort öffnen, sobald es bereit ist.</string>
+    <string name="flow_review_preparing">Wird noch vorbereitet. Du kannst weitermachen, sobald es bereit ist.</string>
+    <string name="flow_review_failed_home">Es konnte nicht eingerichtet werden. Home funktioniert ohne, und du kannst es jetzt oder später erneut versuchen.</string>
+    <string name="flow_review_failed">Es konnte nicht eingerichtet werden. Prüfe Verbindung und freien Speicher und versuche es erneut.</string>
+    <string name="flow_review_unsupported">Dieses Handy kann es nicht ausführen. Unter „Details“ steht, warum.</string>
+    <string name="flow_review_starts">Startet mit</string>
+    <string name="flow_review_access">Für deine Auswahl</string>
+    <string name="flow_review_open_home">Home öffnen</string>
+    <string name="flow_review_open_terminal">Terminal öffnen</string>
+    <string name="flow_review_open_anyway">Trotzdem öffnen</string>
+    <string name="setup_progress_waits_terminal">%1$s wartet auf das Terminal</string>
+
+    <string name="flow_scene_play">Abspielen</string>
+    <string name="flow_scene_home_line">Wische auf einer leeren Stelle des Docks, dann zur Seite für das nächste Fenster.</string>
+    <string name="flow_scene_room_title">Platz zum Arbeiten</string>
+    <string name="flow_scene_room_line">Halte mehrere Terminals nebeneinander offen. Das umrandete nimmt deine Eingaben an.</string>
+    <string name="flow_scene_linux_title">Etwas mehr Linux</string>
+    <string name="flow_scene_linux_line">Linux-Apps mit Fenstern öffnen sich neben deinen Terminals. Füge sie unter „Extras“ hinzu.</string>
+    <string name="flow_scene_linux_files">Dateien\n\nnotizen.txt\nfotos\nprojekte</string>
+    <string name="flow_scene_linux_note">Zum Ausprobieren\n\nÖffne eine Datei im Dateimanager. Schreib hier etwas. Speichere sie und lies sie im Terminal.</string>
+    <string name="flow_scene_fish_title">Ein kurzer Blick auf Fish</string>
+    <string name="flow_fish_offer">Sieh dir an, was die „Trmx-Einrichtung“ hinzufügt.</string>
+    <string name="flow_scene_fish_line">Dieselben Befehle, mit mehr Hilfe beim Tippen.</string>
+    <string name="flow_fish_prompt">Der Prompt</string>
+    <string name="flow_fish_prompt_line">Zeigt den aktuellen Ordner, den Git-Branch und ob der letzte Befehl fehlschlug.</string>
+    <string name="flow_fish_cd">Ordner wechseln</string>
+    <string name="flow_fish_cd_line">cd Music öffnet einen Ordner. Danach führt z music von überall dorthin zurück.</string>
+    <string name="flow_fish_list">Dateien auflisten</string>
+    <string name="flow_fish_list_line">ls zeigt Ordner zuerst, mit Symbolen und Farben.</string>
+    <string name="flow_fish_suggest">Vorschläge</string>
+    <string name="flow_fish_suggest_line">Schon benutzte Befehle erscheinen beim Tippen in Grau. Die Pfeiltaste nach rechts übernimmt einen.</string>
+    <string name="flow_scene_store_title">Weitere Werkzeuge finden</string>
+    <string name="flow_scene_store_line">Gib tlstore in einem Terminal ein, um sie anzusehen und zu installieren.</string>
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d angeheftete App</item>
+        <item quantity="other">%d angeheftete Apps</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d hinzugefügt</item>
+        <item quantity="other">%d hinzugefügt</item>
+    </plurals>
+</resources>

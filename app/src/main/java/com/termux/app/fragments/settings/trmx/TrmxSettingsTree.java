@@ -113,7 +113,7 @@ public final class TrmxSettingsTree {
         @Nullable public final String id;
         /** A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an action's name; null otherwise. */
         @Nullable public final String page;
-        /** A heading's, a link's or a card row's title; 0 for a setting, whose declaration names it. */
+        /** A heading's, a link's or a card row's title; 0 for a setting, which {@link TrmxSettingWords} names. */
         @StringRes public final int titleRes;
         /** A link's or card row's one-line summary, or 0. */
         @StringRes public final int summaryRes;

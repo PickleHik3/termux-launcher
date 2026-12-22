@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_line">Probiere hier ein paar Gesten aus. Nichts auf dieser Karte ändert etwas an deinem Handy.</string>
+    <string name="practice_count">Übung %1$d von %2$d</string>
+    <string name="practice_places_title">Zwischen Orten wechseln</string>
+    <string name="practice_overview_title">Alles Offene sehen</string>
+    <string name="practice_leader_title">Einen Bereich mit der Trmx-Taste öffnen</string>
+    <string name="practice_leader_title_keys">Einen Bereich mit der Tastatur öffnen</string>
+    <string name="practice_swipe_up">Wische auf einer leeren Stelle des Docks nach oben, um von Home zu einem Workspace zu gehen. Tippen auf „Terminal“ tut dasselbe.</string>
+    <string name="practice_swipe_down">Wische auf einer leeren Stelle des Docks nach unten, um von Home zu einem Workspace zu gehen. Tippen auf „Terminal“ tut dasselbe.</string>
+    <string name="practice_swipe_left">Wische auf dem Dock nach links zum nächsten Fenster. Tippen auf seine Marke tut dasselbe.</string>
+    <string name="practice_swipe_right">Wische auf dem Dock nach rechts zum nächsten Fenster. Tippen auf seine Marke tut dasselbe.</string>
+    <string name="practice_places_done">Du bist im nächsten Fenster. Wische in die andere Richtung, um zurückzugehen.</string>
+    <string name="practice_tap_number">Tippe auf die Workspace-Nummer, um die Übersicht zu öffnen.</string>
+    <string name="practice_tap_window">Hier sind alle Seiten und Fenster. Tippe auf eines, um hinzugehen.</string>
+    <string name="practice_overview_done">Dort hast du getippt. Die Nummer holt die Übersicht jederzeit zurück.</string>
+    <string name="practice_leader_trmx">Wische auf Ctrl nach rechts oben und lass los, oder tippe auf Ctrl und Alt. Auf einer Hardwaretastatur halte Ctrl+Alt und drücke %1$s.</string>
+    <string name="practice_leader_keys">Drücke %1$s, dann %2$s.</string>
+    <string name="practice_leader_key">Drücke jetzt %1$s.</string>
+    <string name="practice_leader_done">Im selben Fenster hat sich ein zweiter Bereich geöffnet. „Neues Terminal“ im Dock tut dasselbe.</string>
+    <string name="practice_show_me">Zeig es mir</string>
+    <string name="practice_again">Noch einmal</string>
+    <string name="practice_home">Home</string>
+    <string name="practice_workspace">Workspace 1</string>
+    <string name="practice_terminal">Terminal</string>
+    <string name="practice_clock">Uhr</string>
+    <string name="practice_new_terminal">Neues Terminal</string>
+    <string name="everyday_section">Jeden Tag</string>
+    <string name="everyday_apps">Alle deine Apps</string>
+    <string name="everyday_apps_line">Wische auf einer leeren Stelle von Home nach oben.</string>
+    <string name="everyday_keyboard_line">Tippe in einem Terminal im Dock auf „Tastatur“. Der Griff an ihrem oberen Rand räumt sie weg.</string>
+    <string name="everyday_terminal">Noch ein Terminal</string>
+    <string name="everyday_terminal_line">Tippe im Dock auf „Neues Terminal“.</string>
+    <string name="everyday_settings">Einstellungen</string>
+    <string name="everyday_settings_line">Halte eine leere Stelle auf Home und tippe auf „Einstellungen“.</string>
+    <string name="everyday_settings_line_terminal">Tippe im Dock auf „Suche“, gib „Einstellungen“ ein und tippe auf „Trmx-Einstellungen“.</string>
+    <string name="practice_leader_done_key">Im selben Fenster hat sich ein zweiter Bereich geöffnet.</string>
+    <string name="everyday_terminal_line_key">Drücke in einem Terminal die Trmx-Taste, dann %1$s.</string>
+    <string name="practice_next">Nächste Geste</string>
+</resources>

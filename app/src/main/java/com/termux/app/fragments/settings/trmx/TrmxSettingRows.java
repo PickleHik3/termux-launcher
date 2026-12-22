@@ -207,7 +207,7 @@ final class TrmxSettingRows {
             Preference leader = new Preference(context);
             leader.setKey(declaration.id);
             leader.setPersistent(false);
-            leader.setTitle(declaration.title);
+            leader.setTitle(TrmxSettingWords.name(context, declaration));
             LeaderRow.bind(context, leader);
             return leader;
         }
@@ -220,7 +220,7 @@ final class TrmxSettingRows {
                     toggle.setSummaryOn(says.on);
                     toggle.setSummaryOff(says.off);
                 } else {
-                    toggle.setSummary(declaration.summary);
+                    toggle.setSummary(TrmxSettingWords.line(context, declaration));
                 }
                 row = toggle;
                 break;
@@ -236,7 +236,7 @@ final class TrmxSettingRows {
                     ListPreference list = new ListPreference(context);
                     list.setEntries(labels);
                     list.setEntryValues(values);
-                    list.setDialogTitle(declaration.title);
+                    list.setDialogTitle(TrmxSettingWords.name(context, declaration));
                     list.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
                     row = list;
                 }
@@ -247,14 +247,14 @@ final class TrmxSettingRows {
                 slider.setMin(declaration.min);
                 slider.setMax(declaration.max);
                 slider.setShowValue(true);
-                slider.setSummary(declaration.summary);
+                slider.setSummary(TrmxSettingWords.line(context, declaration));
                 row = slider;
                 break;
             }
             case TEXT: {
                 EditTextPreference text = new EditTextPreference(context);
-                text.setSummary(declaration.summary);
-                text.setDialogTitle(declaration.title);
+                text.setSummary(TrmxSettingWords.line(context, declaration));
+                text.setDialogTitle(TrmxSettingWords.name(context, declaration));
                 // The setting may keep something other than what was typed (a blank entry is
                 // stored as the default): once the entry is saved, the row reads it back.
                 text.setOnPreferenceChangeListener((preference, value) -> {
@@ -275,7 +275,7 @@ final class TrmxSettingRows {
                 return null;
         }
         row.setKey(declaration.id);
-        row.setTitle(declaration.title);
+        row.setTitle(TrmxSettingWords.name(context, declaration));
         row.setDefaultValue(declaration.kind == SettingDeclaration.Kind.INTEGER
             ? (Object) declaration.defaultInt
             : declaration.kind == SettingDeclaration.Kind.BOOLEAN

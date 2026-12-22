@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_menu_save">Workspace speichern</string>
+    <string name="saved_workspace_save_title">Workspace speichern</string>
+    <string name="saved_workspace_name_hint">Name</string>
+    <string name="saved_workspace_save">Speichern</string>
+    <string name="saved_workspace_saved">Gespeichert als %1$s</string>
+    <string name="saved_workspace_replace_title">%1$s ersetzen?</string>
+    <string name="saved_workspace_replace_message">Ein gespeicherter Workspace hat schon diesen Namen.</string>
+    <string name="saved_workspace_replace">Ersetzen</string>
+    <string name="saved_workspace_name_invalid">Namen beginnen mit einem Buchstaben oder einer Ziffer und dürfen Leerzeichen, _ - und . enthalten</string>
+    <string name="saved_workspace_name_taken">Ein gespeicherter Workspace heißt schon %1$s</string>
+    <string name="saved_workspace_not_saved">Der Workspace konnte nicht gespeichert werden</string>
+    <string name="saved_workspace_not_opened">%1$s konnte nicht geöffnet werden</string>
+    <string name="saved_workspace_app_not_found">%1$s wurde zum erneuten Öffnen nicht gefunden</string>
+    <string name="saved_workspace_not_changed">%1$s konnte nicht geändert werden</string>
+    <string name="saved_workspace_rename">Umbenennen</string>
+    <string name="saved_workspace_rename_title">%1$s umbenennen</string>
+    <string name="saved_workspace_delete">Löschen</string>
+    <string name="saved_workspace_delete_title">%1$s löschen?</string>
+    <string name="saved_workspace_delete_message">Seine Fenster bleiben offen, wo sie sind.</string>
+    <string name="saved_workspace_open_at_start">Beim Start öffnen</string>
+    <string name="saved_workspace_resume_line">%1$s beginnt eine neue Unterhaltung, wenn du das öffnest</string>
+    <string name="saved_workspace_resume_set_up">Fortsetzen einrichten</string>
+    <string name="saved_workspace_resume_failed">Fortsetzen konnte nicht eingerichtet werden</string>
+    <string name="saved_workspace_resume_codex">Öffne Codex und führe einmal /hooks aus, um dem neuen Hook zu vertrauen.</string>
+    <string name="workspace_restore_program_missing">%1$s wurde nicht gestartet: Es ist nicht installiert.</string>
+    <string name="workspace_restore_agent_fresh">%1$s hat eine neue Unterhaltung begonnen.</string>
+    <string name="workspace_restore_folder_missing">Der Ordner %1$s ist weg, deshalb wurde dein Standardordner geöffnet.</string>
+    <string name="workspace_restore_folder_missing_program">%1$s wurde nicht gestartet: Der Ordner %2$s ist weg.</string>
+</resources>

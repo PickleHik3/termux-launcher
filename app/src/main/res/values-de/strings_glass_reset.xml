@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_layout_cancel">Abbrechen</string>
+    <string name="editor_reset_everything">Alles zurücksetzen</string>
+    <string name="editor_reset_everything_title">Alles zurücksetzen?</string>
+    <string name="editor_reset_everything_line">Glas und Farben kehren zu den Standards zurück, mit der Vorlage „Klar“. Anordnungen, Hintergrundbild, Symbole und Tastaturlayouts bleiben.</string>
+    <string name="editor_reset_everything_confirm">Zurücksetzen</string>
+    <string name="glass_reset_nudge_title">Glasoptionen</string>
+    <string name="glass_reset_nudge_line">Es wird empfohlen, die Glasoptionen auf die Standards zurückzusetzen, um sicher auf die neue Version umzusteigen. Bitte wähle unten.</string>
+    <string name="glass_reset_nudge_decline">Ablehnen</string>
+    <string name="glass_reset_nudge_accept">Annehmen</string>
+</resources>

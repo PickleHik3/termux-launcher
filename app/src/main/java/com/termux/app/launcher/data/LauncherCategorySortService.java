@@ -328,6 +328,7 @@ public final class LauncherCategorySortService extends Service {
         AppDrawerCategoryList list = new LauncherCategoryListStore(this).current();
         Map<String, String> now = LauncherCategoryPendingApps.categoryNow(this, catalogue);
         Set<String> dragged = new LauncherCategoryOverrideStore(this).packages();
+        Map<String, String> sure = LauncherCategoryPendingApps.sure(catalogue, LauncherCategoryPendingApps.placement(this));
         AppDrawerCategory fill = ask.fill == null ? null : list.fromSlug(ask.fill);
 
         List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
@@ -393,7 +394,7 @@ public final class LauncherCategorySortService extends Service {
                     update(s -> s.withProcessed(s.processed + batch.size()));
                     updateProgressNotification(false);
                 }
-                moves = LauncherCategoryMoves.fill(fill.slug, members, now, labelByPackage, dragged);
+                moves = LauncherCategoryMoves.fill(fill.slug, members, now, labelByPackage, dragged, list, sure);
             } else {
                 Map<String, String> answers = new LinkedHashMap<>();
                 Collector collector = new Collector(answers);
@@ -406,7 +407,7 @@ public final class LauncherCategorySortService extends Service {
                     LocalRequests requests = new LocalRequests(manager, list, modelId, collector);
                     if (LauncherCategoryLocalSort.run(list, apps, requests).stalled) stopError = requests.lastError;
                 }
-                moves = LauncherCategoryMoves.plan(now, answers, labelByPackage, dragged);
+                moves = LauncherCategoryMoves.plan(now, answers, labelByPackage, dragged, list, sure);
             }
         } finally {
             restoreRuntime(manager, modelId, residentBefore);
@@ -911,7 +912,8 @@ public final class LauncherCategorySortService extends Service {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.category_sort_channel_name), NotificationManager.IMPORTANCE_LOW);
         channel.setDescription(getString(R.string.category_sort_channel_description));
         manager.createNotificationChannel(channel);

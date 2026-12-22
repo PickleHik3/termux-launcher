@@ -959,6 +959,8 @@
     <string name="app_drawer_category_review_title_fill">Move apps into %1$s</string>
     <string name="app_drawer_category_review_title_resort">Where the apps go now</string>
     <string name="app_drawer_category_review_title_list">Move apps to your new categories</string>
+    <string name="app_drawer_category_review_check">Check these</string>
+    <string name="app_drawer_category_review_rest">The rest</string>
     <string name="app_drawer_category_review_apply">Move</string>
     <string name="app_drawer_category_review_discard">Don\'t move</string>
     <string name="app_drawer_category_review_later">Not now</string>
@@ -2086,6 +2088,8 @@
         <string name="tai_centre_meta_default">default</string>
         <string name="tai_centre_meta_voice_input">voice input</string>
         <string name="tai_centre_pill_waiting">Waiting</string>
+        <!-- Whether the line below takes "3rd" or "3": it goes with the text, not the phone. -->
+        <bool name="tai_centre_ordinal_is_english">true</bool>
         <string name="tai_centre_pill_waiting_at">Waiting · %1$s in line</string>
         <string name="tai_centre_pill_checking">Checking file…</string>
         <string name="tai_centre_pill_paused">Paused</string>
@@ -3309,11 +3313,9 @@
     <string name="termux_fonts_tuning_title">Tuning</string>
     <string name="termux_fonts_nerd_icons_title">Nerd Font icons</string>
     <string name="termux_fonts_nerd_icons_summary">Shows the icons that prompts and file lists use, whatever the font.</string>
-    <string name="termux_fonts_ligatures_title">Ligature policy</string>
-    <string name="termux_fonts_ligatures_none_summary">Install a font to choose a policy</string>
-    <string name="termux_fonts_ligatures_never">Always shaped (disable_ligatures never)</string>
-    <string name="termux_fonts_ligatures_cursor">Un-fuse under the cursor (disable_ligatures cursor)</string>
-    <string name="termux_fonts_ligatures_always">Off (disable_ligatures always)</string>
+    <string name="termux_fonts_ligatures_title">Join symbols like -&gt; and !=</string>
+    <string name="termux_fonts_ligatures_summary">Draws them as one shape, split while the cursor is on them.</string>
+    <string name="termux_fonts_ligatures_none_summary">Install a font to use this</string>
     <string name="termux_fonts_weight_title">Weight</string>
     <string name="termux_fonts_weight_static_summary">Only variable families have a weight axis</string>
     <string name="termux_fonts_weight_summary">wght %1$d (axis %2$d–%3$d)</string>

@@ -29,7 +29,7 @@ public class LinuxAppsReachTheDrawerTest {
         assertTrue("the drawer is told, or the new app never reaches the screen",
             body.contains("mSheets.appDrawerControllerIfBuilt().onAppCatalogChanged()"));
         assertTrue("the dock refreshes through the path that fires the catalogue listener",
-            body.contains("mSuggestionBarView.refreshAllApps(null)"));
+            body.contains("mSuggestionBarView.refreshAllApps(noPackage)"));
     }
 
     /**
@@ -39,7 +39,7 @@ public class LinuxAppsReachTheDrawerTest {
     @Test public void theProviderStillRefreshesWithoutASuggestionBar() throws Exception {
         String body = refreshLinuxAppsBody();
         assertTrue("the bar-less branch kicks the provider itself",
-            body.contains(".refreshAsync(null, "));
+            body.contains(".refreshAsync(noPackage, "));
         assertTrue("guarded, so the bar-less case is the one that falls through to it",
             body.contains("isLauncherCatalogEnabled() && mSuggestionBarView != null"));
     }

@@ -74,6 +74,7 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
 | Typing in the terminal | frame p50 15 ms, p90 19 ms | `c37c48778` | `terminal.state` → `performance` |
 | Heavy terminal output | median frame 5 ms, under 3% janky | `ac27b88a9`, `e40f8bc7b` | `terminal.state` → `performance` |
 | Glyph-heavy render, slice 10a | window p95 22 ms; pane render median 2.4 ms; about 336 KB/s allocated, 0 GCs | `project-docs/reference/terminal/kitty-protocol-features.md` | `terminal.state` → `performance` |
+| One full 48 x 40 screen recorded, row cache off | plain English 0.53 ms, Cyrillic 0.52, Chinese/Japanese 0.49, Korean 1.55, symbols 1.85, emoji 2.01, proportional font 3.52, Arabic 4.57 | dbadbc0ccb, 2026-12-22; `docs/research/font-drawing-2026-12-22.md` | `docs/research/font-drawing-2026-12-22/bench/` |
 | At rest, launcher in front | 5 frames in 30 s (0.17 fps) | `scripts/perf-baseline.sh frames`, 1.1.0-pre.1, 2026-10-12 | `dumpsys gfxinfo <pkg>` over 30 s, untouched |
 | At rest, lazy mode on | 1.2 fps, about 2% of a core | `ac27b88a9` | `dumpsys gfxinfo <pkg>` over a minute, plus `top` |
 | At rest, lazy mode off | about 21 fps, from the seconds flip (an open item; any change should lower it) | `project-docs/active/perf-home-terminal-idle-handoff-2026-09-27.md` | as above |
