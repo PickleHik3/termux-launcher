@@ -160,6 +160,8 @@
     <string name="settings_weather_title">Tiempo</string>
     <string name="settings_weather_fahrenheit_title">Fahrenheit</string>
     <string name="settings_weather_location_title">Ubicación</string>
+    <string name="weather_place_automatic">Automática</string>
+    <string name="weather_place_choose">Elegir ciudad</string>
     <string name="settings_weather_location_summary_device">Usa la ubicación del dispositivo</string>
     <string name="settings_status_cutout_header">Recorte de la cámara</string>
     <string name="settings_status_cutout_title">Dejar libre la cámara</string>

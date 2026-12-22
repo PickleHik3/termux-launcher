@@ -161,6 +161,8 @@
     <string name="settings_weather_title">Погода</string>
     <string name="settings_weather_fahrenheit_title">Фаренгейт</string>
     <string name="settings_weather_location_title">Место</string>
+    <string name="weather_place_automatic">Автоматически</string>
+    <string name="weather_place_choose">Выбрать город</string>
     <string name="settings_weather_location_summary_device">Используется местоположение устройства</string>
     <string name="settings_status_cutout_header">Вырез камеры</string>
     <string name="settings_status_cutout_title">Не заходить под камеру</string>

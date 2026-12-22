@@ -159,6 +159,8 @@
     <string name="settings_weather_title">Wetter</string>
     <string name="settings_weather_fahrenheit_title">Fahrenheit</string>
     <string name="settings_weather_location_title">Standort</string>
+    <string name="weather_place_automatic">Automatisch</string>
+    <string name="weather_place_choose">Stadt wählen</string>
     <string name="settings_weather_location_summary_device">Verwendet den Gerätestandort</string>
     <string name="settings_status_cutout_header">Kameraaussparung</string>
     <string name="settings_status_cutout_title">Kamera frei halten</string>

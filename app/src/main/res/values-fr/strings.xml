@@ -160,6 +160,8 @@
     <string name="settings_weather_title">Météo</string>
     <string name="settings_weather_fahrenheit_title">Fahrenheit</string>
     <string name="settings_weather_location_title">Lieu</string>
+    <string name="weather_place_automatic">Automatique</string>
+    <string name="weather_place_choose">Choisir une ville</string>
     <string name="settings_weather_location_summary_device">Utilise la position de l’appareil</string>
     <string name="settings_status_cutout_header">Découpe de la caméra</string>
     <string name="settings_status_cutout_title">Dégager la caméra</string>

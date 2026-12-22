@@ -14,11 +14,7 @@
     <string name="add_page_home">Página do Início</string>
     <string name="add_page_workspace">Workspace</string>
     <string name="widget_undo_failed">Não foi possível restaurar o layout</string>
-    <string name="edit_widget_replace">Substituir este widget</string>
+    <string name="edit_widget_background">Fundo</string>
     <string name="edit_widget_card">Cartão</string>
     <string name="edit_widget_bare">Sem fundo</string>
-    <string name="edit_widget_narrower">Mais estreito</string>
-    <string name="edit_widget_wider">Mais largo</string>
-    <string name="edit_widget_shorter">Mais baixo</string>
-    <string name="edit_widget_taller">Mais alto</string>
 </resources>

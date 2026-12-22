@@ -104,8 +104,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         /** Brings Home in front: the Add sheet selected a widget while a Workspace was. */
         default void showHome() { }
 
-        /** A widget card's replace glyph: opens the Add sheet in replace mode for {@code thingId}. */
-        default void openAddReplacing(@NonNull String thingId) { }
+        /** Edit mode's rows, for a widget's card. */
+        @NonNull default com.termux.app.chrome.wallpaper.CardRows cardRows() {
+            throw new IllegalStateException("a host whose widgets have cards hands their rows");
+        }
         /** The face of every built-in widget numeral. */
         @NonNull default BuiltinWidgetStyle.Numerals builtinWidgetNumerals() {
             return BuiltinWidgetStyle.Numerals.SANS;
@@ -2911,13 +2913,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             this.freshPages = freshPages;
         }
 
-        /** Whether no widget here holds another own Opacity than in {@code other}. */
-        boolean sameOwnGlass(@NonNull EditSnapshot other) {
+        /** Whether every widget here holds the settings its card changes as in {@code other}. */
+        boolean sameSettings(@NonNull EditSnapshot other) {
             java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
             for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
             for (LauncherWidgetRecord mine : records) {
                 LauncherWidgetRecord their = theirs.get(mine.appWidgetId);
-                if (their != null && ownGlassDiffers(mine, their)) return false;
+                if (their != null && settingsDiffer(mine, their)) return false;
             }
             return true;
         }
@@ -3009,7 +3011,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         gestureMark = null;
         if (mark == null || edit == null) return;
         EditSnapshot now = layoutNow();
-        if (!mark.sameLayout(now) || !mark.sameOwnGlass(now)) {
+        if (!mark.sameLayout(now) || !mark.sameSettings(now)) {
             long token = editHistory.push(mark);
             if (editJournal != null) editJournal.recorded(editDomain, token);
         }
@@ -3307,11 +3309,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (visitReplaced.containsKey(was.appWidgetId)) batch.add(was);
                 continue;
             }
-            boolean glass = ownGlassDiffers(now, was);
-            if (now.page != was.page || !now.cell.equals(was.cell) || glass) {
+            boolean settings = settingsDiffer(now, was);
+            if (now.page != was.page || !now.cell.equals(was.cell) || settings) {
                 LauncherWidgetRecord back = now.withPage(was.page).withCell(was.cell);
-                // The widget's own Opacity goes back as it was; its other settings stay.
-                if (glass) back = back.withSizeOptions(ownGlassOf(now.sizeOptions(), was.sizeOptions()));
+                // What its card changed goes back as it was; what the widget itself keeps stays.
+                if (settings) back = back.withSizeOptions(cardSettingsOf(now.sizeOptions(), was.sizeOptions()));
                 batch.add(back);
             }
         }
@@ -3336,16 +3338,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return restored;
     }
 
-    /** Whether two records of one widget hold another own Opacity. */
-    private static boolean ownGlassDiffers(@NonNull LauncherWidgetRecord a, @NonNull LauncherWidgetRecord b) {
+    /** Whether two records of one widget differ in what its card changes: its Opacity and its own settings. */
+    private static boolean settingsDiffer(@NonNull LauncherWidgetRecord a, @NonNull LauncherWidgetRecord b) {
         if (!a.isBuiltin() || !b.isBuiltin()) return false;
-        return WidgetOwnGlass.opacityOf(a.sizeOptions()) != WidgetOwnGlass.opacityOf(b.sizeOptions());
+        return WidgetOwnGlass.opacityOf(a.sizeOptions()) != WidgetOwnGlass.opacityOf(b.sizeOptions())
+            || com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.differ(a.sizeOptions(), b.sizeOptions());
     }
 
-    /** {@code now}'s settings with {@code was}'s own Opacity (left out where it held none). */
+    /** {@code now}'s settings with what the card changes as {@code was} held it. */
     @NonNull
-    private static Bundle ownGlassOf(@NonNull Bundle now, @NonNull Bundle was) {
-        return WidgetOwnGlass.withOpacity(now, WidgetOwnGlass.opacityOf(was));
+    private static Bundle cardSettingsOf(@NonNull Bundle now, @NonNull Bundle was) {
+        return com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.restored(
+            WidgetOwnGlass.withOpacity(now, WidgetOwnGlass.opacityOf(was)), was);
     }
 
     /** Whether the host has been told the edit chrome is up. */
@@ -6046,39 +6050,30 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     };
 
-    /** The widget card's size row: one cell wider or taller (a negative number, narrower or shorter). */
-    private void stepSize(int appWidgetId, int columns, int rows) {
-        if (thingEditRefused() || !selectForThing(appWidgetId) || edit == null) return;
+    /**
+     * A built-in's settings as its card changes them: stored at once, as one step Undo takes back.
+     * False when edit mode may not change this widget (the reason is said once).
+     */
+    private boolean storeSettings(int appWidgetId, @NonNull android.os.Bundle config) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        if (record == null) return;
-        WidgetCellRect now = record.cell;
-        WidgetCellRect wanted = new WidgetCellRect(now.left, now.top,
-            now.left + Math.max(1, now.columnSpan() + columns), now.top + Math.max(1, now.rowSpan() + rows));
-        WidgetEditPolicy.Handle handle = columns != 0 ? WidgetEditPolicy.Handle.RIGHT
-            : WidgetEditPolicy.Handle.BOTTOM;
-        Rect edge = paneBounds(wanted);
-        markGesture();
-        resizeDrag(handle, handle == WidgetEditPolicy.Handle.RIGHT ? edge.right : edge.bottom);
-        endResizeDrag();
+        if (record == null || !record.isBuiltin() || !beginOwnGlass(appWidgetId)) return false;
+        boolean stored = widgets.updateBuiltinConfig(appWidgetId, config);
         settleGesture();
+        if (!stored) return false;
+        render();
         thingsChanged();
+        return true;
     }
 
-    /** The widget card's Card or Bare: a built-in that offers Bare wears it, else it follows the page. */
-    private void setBare(int appWidgetId, boolean bare) {
+    /** The widget card's Glass choice: {@code value} of {@link BuiltinWidgetGlass}, empty to follow the page. */
+    private void setGlass(int appWidgetId, @NonNull String value) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        if (record == null || !record.isBuiltin() || thingEditRefused()) return;
-        android.os.Bundle config = record.sizeOptions();
-        boolean wasBare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(
-            config.getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
-        if (wasBare == bare) return;
-        if (bare) {
-            config.putString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY,
-                com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
-        } else {
-            config.remove(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
-        }
-        if (widgets.updateBuiltinConfig(appWidgetId, config)) render();
+        if (record == null) return;
+        String key = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY;
+        String now = record.sizeOptions().getString(key);
+        if (value.equals(now == null ? "" : now)) return;
+        storeSettings(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.with(
+            record.sizeOptions(), key, value));
     }
 
     /**
@@ -6150,7 +6145,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
         if (record == null || !record.isBuiltin()) { settleGesture(); return; }
         Bundle config = WidgetOwnGlass.withOpacity(record.sizeOptions(), opacity);
-        boolean same = !ownGlassDiffers(record, record.withSizeOptions(config));
+        boolean same = !settingsDiffer(record, record.withSizeOptions(config));
         if (same || widgets.updateBuiltinConfig(appWidgetId, config)) {
             settleGesture();
             render();
@@ -6203,21 +6198,33 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * One widget's card: its name, its own settings gear (when it has one) and its bin in the head.
+     * One widget's card: its name and its bin, then its rows as every edit card has them. A
+     * built-in has all its settings here; an app's widget has a door to that app's own screen,
+     * where it has one. Its size is the handles' on the picture, its place a drag's.
      * Each widget has its own, so a card edit mode keeps for a thing always speaks for that thing.
      */
     private final class WidgetThingCard implements com.termux.app.things.ThingCard {
+        /** The name's size, sp: edit mode's card titles'. */
+        private static final int CARD_TITLE_SP = 18;
         private final int appWidgetId;
         @Nullable private android.widget.TextView title;
-        @Nullable private android.widget.ImageView gear;
-        @Nullable private android.widget.ImageView bin;
-        @Nullable private android.widget.ImageView replace;
-        @Nullable private android.widget.LinearLayout bareRow;
+        @Nullable private View bin;
+        /** Every row; hidden for a widget with none. */
+        @Nullable private android.widget.LinearLayout rows;
+        /** Card or Bare, for the widgets that have a Bare look. */
+        @Nullable private View backgroundRow;
         @Nullable private android.widget.TextView cardChoice;
         @Nullable private android.widget.TextView bareChoice;
-        @Nullable private android.widget.TextView sizeText;
+        /** Whether a card wears glass; until it is moved it follows Home's. */
+        @Nullable private View glassSwitchRow;
+        @Nullable private android.widget.CompoundButton glassSwitch;
         /** The Opacity row, the one the surfaces' cards show; hidden where there is no glass. */
         @Nullable private OwnGlassRow glassRow;
+        /** The built-in's own settings. */
+        @Nullable private com.termux.app.launcher.widget.builtin.BuiltinWidgetRows settingsRows;
+        @Nullable private com.termux.app.statusbar.WeatherPlaceRow placeRow;
+        /** The app's own settings screen. */
+        @Nullable private View appSettings;
 
         WidgetThingCard(int appWidgetId) {
             this.appWidgetId = appWidgetId;
@@ -6225,106 +6232,95 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         @NonNull @Override public View build(@NonNull android.content.Context context,
                                              @NonNull com.termux.app.things.Thing thing) {
+            com.termux.app.chrome.wallpaper.CardRows kit = host.cardRows();
             float density = context.getResources().getDisplayMetrics().density;
             int pad = Math.round(16 * density);
             int touch = Math.round(48 * density);
-            int ink = com.google.android.material.color.MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
             int error = com.google.android.material.color.MaterialColors.getColor(context,
                 androidx.appcompat.R.attr.colorError, 0xFFB3261E);
             android.widget.LinearLayout head = new android.widget.LinearLayout(context);
             head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            head.setPadding(pad + pad / 4, pad / 2, pad / 2, pad / 2);
-            android.widget.TextView name = new android.widget.TextView(context);
-            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-            name.setTextColor(ink);
-            name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            android.widget.TextView name = kit.label(context, "");
+            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,
+                CARD_TITLE_SP);
+            name.setMaxLines(1);
             head.addView(name, new android.widget.LinearLayout.LayoutParams(0,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            android.widget.ImageView swap = glyph(context, R.drawable.ic_ms_swap_horiz, ink,
-                R.string.edit_widget_replace, touch);
-            swap.setOnClickListener(view -> host.openAddReplacing(com.termux.app.things.ThingIds.widget(appWidgetId)));
-            head.addView(swap, new android.widget.LinearLayout.LayoutParams(touch, touch));
-            android.widget.ImageView settings = glyph(context, R.drawable.ic_rl_settings, ink,
-                R.string.widget_edit_settings_label, touch);
-            settings.setOnClickListener(view -> openWidgetSettings(appWidgetId));
-            head.addView(settings, new android.widget.LinearLayout.LayoutParams(touch, touch));
             android.widget.ImageView remove = glyph(context, R.drawable.ic_rl_delete, error,
                 R.string.widget_edit_remove_label, touch);
             remove.setOnClickListener(view -> removeThing(appWidgetId));
             head.addView(remove, new android.widget.LinearLayout.LayoutParams(touch, touch));
             title = name;
-            gear = settings;
             bin = remove;
-            replace = swap;
             android.widget.LinearLayout column = new android.widget.LinearLayout(context);
             column.setOrientation(android.widget.LinearLayout.VERTICAL);
+            column.setPadding(pad, pad / 2, pad, pad / 2);
             column.addView(head);
-            // Card or Bare, for the widgets that have a Bare look.
-            android.widget.LinearLayout looks = row(context, pad, touch);
-            cardChoice = choice(context, R.string.edit_widget_card, ink);
-            cardChoice.setOnClickListener(view -> { setBare(appWidgetId, false); reshow(); });
-            bareChoice = choice(context, R.string.edit_widget_bare, ink);
-            bareChoice.setOnClickListener(view -> { setBare(appWidgetId, true); reshow(); });
-            looks.addView(cardChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
-            looks.addView(bareChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
-            bareRow = looks;
-            column.addView(looks);
+
+            android.widget.LinearLayout group = new android.widget.LinearLayout(context);
+            group.setOrientation(android.widget.LinearLayout.VERTICAL);
+            rows = group;
+            android.widget.LinearLayout looks = new android.widget.LinearLayout(context);
+            cardChoice = kit.chip(context, looks, context.getString(R.string.edit_widget_card),
+                view -> { setGlass(appWidgetId, ""); reshow(); });
+            bareChoice = kit.chip(context, looks, context.getString(R.string.edit_widget_bare), view -> {
+                setGlass(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
+                reshow();
+            });
+            ((android.widget.LinearLayout.LayoutParams) bareChoice.getLayoutParams()).rightMargin = 0;
+            backgroundRow = kit.choiceRow(context, group, R.string.edit_widget_background, looks);
+            glassSwitch = kit.switchRow(context, group, R.string.builtin_widget_glass);
+            glassSwitchRow = group.getChildAt(group.getChildCount() - 1);
             // Opacity of this widget's glass: the surfaces' row, following the Look until moved,
             // with the marker that puts the widget back on it.
             OwnGlassRow glass = new OwnGlassRow(context);
-            glass.ui.view.setPadding(pad + pad / 4, 0, pad / 2, pad / 2);
             glassRow = glass;
-            column.addView(glass.ui.view);
-            // The size: one cell at a time, wider or narrower, taller or shorter.
-            android.widget.LinearLayout size = row(context, pad, touch);
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_left, R.string.edit_widget_narrower, ink,
-                touch, view -> stepSize(appWidgetId, -1, 0)));
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_right, R.string.edit_widget_wider, ink,
-                touch, view -> stepSize(appWidgetId, 1, 0)));
-            android.widget.TextView text = new android.widget.TextView(context);
-            text.setTextColor(ink);
-            text.setGravity(android.view.Gravity.CENTER);
-            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-            size.addView(text, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_up, R.string.edit_widget_shorter, ink,
-                touch, view -> stepSize(appWidgetId, 0, -1)));
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_down, R.string.edit_widget_taller, ink,
-                touch, view -> stepSize(appWidgetId, 0, 1)));
-            sizeText = text;
-            column.addView(size);
+            group.addView(glass.ui.view);
+
+            LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+            BuiltinWidgetKind kind = record == null || !record.isBuiltin() ? null
+                : BuiltinWidgetKind.fromId(record.builtinKind);
+            if (record != null && kind != null) {
+                settingsRows = com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.add(context, kit, group,
+                    builtins.configFields(record), new Settings());
+            }
+            appSettings = kit.door(context, group, R.string.widget_edit_settings_label);
+            appSettings.setOnClickListener(view -> openWidgetSettings(appWidgetId));
+            kit.dress(group);
+            column.addView(group);
+            if (kind == BuiltinWidgetKind.WEATHER || kind == BuiltinWidgetKind.GLANCE) {
+                placeRow = com.termux.app.statusbar.WeatherPlaceRow.add(context, kit, column, group, changed ->
+                    com.termux.app.fragments.settings.termux.WeatherPlacePickerDialog.show(context, changed,
+                        () -> builtins.services().host().onSystemImeRequested(),
+                        () -> builtins.services().host().onSystemImeReleased()));
+            }
             return column;
         }
 
-        @NonNull
-        private android.widget.LinearLayout row(@NonNull android.content.Context context, int pad, int touch) {
-            android.widget.LinearLayout row = new android.widget.LinearLayout(context);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setPadding(pad + pad / 4, 0, pad / 2, pad / 2);
-            return row;
-        }
+        /** The widget as its settings' rows read and write it. */
+        private final class Settings implements com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.Widget {
+            @NonNull @Override public Bundle settings() {
+                LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                return record == null ? new Bundle() : builtins.settingsOf(record);
+            }
 
-        @NonNull
-        private android.widget.TextView choice(@NonNull android.content.Context context, int label, int ink) {
-            android.widget.TextView view = new android.widget.TextView(context);
-            view.setText(label);
-            view.setTextColor(ink);
-            view.setGravity(android.view.Gravity.CENTER);
-            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-            view.setSingleLine(true);
-            view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            return view;
-        }
+            @Override public void set(@NonNull String key, @NonNull String value) {
+                LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                if (record != null) {
+                    storeSettings(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.with(
+                        record.sizeOptions(), key, value));
+                }
+                // Refused or stored, the rows say what the widget holds.
+                reshow();
+            }
 
-        @NonNull
-        private android.widget.ImageView stepper(@NonNull android.content.Context context, int drawable,
-                                                 int says, int ink, int touch,
-                                                 @NonNull android.view.View.OnClickListener click) {
-            android.widget.ImageView view = glyph(context, drawable, ink, says, touch);
-            view.setOnClickListener(click);
-            view.setLayoutParams(new android.widget.LinearLayout.LayoutParams(touch, touch));
-            return view;
+            @Override public void onSystemImeRequested() {
+                builtins.services().host().onSystemImeRequested();
+            }
+
+            @Override public void onSystemImeReleased() {
+                builtins.services().host().onSystemImeReleased();
+            }
         }
 
         @Nullable private com.termux.app.things.Thing shownFor;
@@ -6337,41 +6333,63 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             shownFor = thing;
             LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
             if (title != null && !thing.label.contentEquals(title.getText())) title.setText(thing.label);
-            boolean settings = record != null && (record.isBuiltin() ? builtins.hasSettings(record)
-                : widgets.canReconfigure(appWidgetId));
-            if (gear != null) gear.setVisibility(settings ? View.VISIBLE : View.GONE);
             if (bin != null) bin.setVisibility(record != null ? View.VISIBLE : View.GONE);
-            boolean widget = isWidgetRecord(record);
-            if (replace != null) replace.setVisibility(widget ? View.VISIBLE : View.GONE);
-            boolean bare = offersBare(record);
-            if (bareRow != null) bareRow.setVisibility(bare ? View.VISIBLE : View.GONE);
-            if (bare && cardChoice != null && bareChoice != null) {
-                boolean isBare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(
-                    record.sizeOptions().getString(
-                        com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
-                cardChoice.setAlpha(isBare ? 0.5f : 1f);
-                bareChoice.setAlpha(isBare ? 1f : 0.5f);
-                cardChoice.setSelected(!isBare);
-                bareChoice.setSelected(isBare);
+            String glass = record == null || !record.isBuiltin() ? null : record.sizeOptions().getString(
+                com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
+            boolean bare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(glass);
+            boolean background = offersBare(record);
+            show(backgroundRow, background);
+            if (background && cardChoice != null && bareChoice != null) {
+                host.cardRows().showChip(cardChoice, !bare);
+                host.cardRows().showChip(bareChoice, bare);
             }
-            boolean glassOffered = offersOwnGlass(record);
-            if (glassRow != null) glassRow.ui.view.setVisibility(glassOffered ? View.VISIBLE : View.GONE);
-            if (glassOffered && glassRow != null) glassRow.show(record);
-            if (sizeText != null && record != null) {
-                sizeText.setText(sizeText.getContext().getString(R.string.edit_widget_size,
-                    record.cell.columnSpan(), record.cell.rowSpan()));
+            show(glassSwitchRow, background && !bare);
+            if (glassSwitch != null) {
+                boolean page = pageWearsGlass();
+                glassSwitch.setOnCheckedChangeListener(null);
+                glassSwitch.setChecked(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.resolve(glass, page));
+                // Put where Home's own switch stands, it follows that again.
+                glassSwitch.setOnCheckedChangeListener((button, on) -> {
+                    setGlass(appWidgetId, on == page ? ""
+                        : on ? com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.ON
+                        : com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.OFF);
+                    reshow();
+                });
             }
+            boolean opacity = offersOwnGlass(record);
+            if (glassRow != null) {
+                show(glassRow.ui.view, opacity);
+                if (opacity) glassRow.show(record);
+            }
+            if (settingsRows != null) settingsRows.show();
+            if (placeRow != null) placeRow.show();
+            show(appSettings, record != null && !record.isBuiltin() && widgets.canReconfigure(appWidgetId));
+            if (rows != null) {
+                boolean any = false;
+                for (int i = 0; i < rows.getChildCount(); i++) {
+                    any |= rows.getChildAt(i).getVisibility() == View.VISIBLE;
+                }
+                show(rows, any);
+            }
+        }
+
+        private void show(@Nullable View view, boolean shown) {
+            int visibility = shown ? View.VISIBLE : View.GONE;
+            if (view != null && view.getVisibility() != visibility) view.setVisibility(visibility);
         }
 
         @Override public void released() {
             title = null;
-            gear = null;
             bin = null;
-            replace = null;
-            bareRow = null;
+            rows = null;
+            backgroundRow = null;
             cardChoice = null;
             bareChoice = null;
-            sizeText = null;
+            glassSwitchRow = null;
+            glassSwitch = null;
+            settingsRows = null;
+            placeRow = null;
+            appSettings = null;
             if (glassRow != null) glassRow.settle.cancel();
             glassRow = null;
         }

@@ -69,10 +69,8 @@ public class WeatherWidgetView extends BuiltinWidgetView {
         if (isPreview()) return;
         if (latest == null && needsPlace()) {
             // Nowhere to refresh for: offer the place picker, then fetch for what it gives.
-            WeatherPlacePickerDialog.show(getContext(), () -> {
-                WeatherController c = controller;
-                if (c != null) c.forceRefresh();
-            });
+            WeatherPlacePickerDialog.show(getContext(), null, () -> services.host().onSystemImeRequested(),
+                () -> services.host().onSystemImeReleased());
             return;
         }
         WeatherController current = controller;

@@ -16627,6 +16627,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * A dialog with a text field opens over the launcher ({@code open}): the in-app keyboard steps
+     * aside for the phone's. Or it has closed, and the launcher's comes back.
+     */
+    private void dialogTakesSystemIme(boolean open) {
+        if (open) {
+            if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) mInAppKeyboard.beginExternalTextInput();
+            onSystemImeRequested();
+            return;
+        }
+        View focus = getCurrentFocus();
+        KeyboardUtils.hideSoftKeyboard(this, focus != null ? focus : getWindow().getDecorView());
+        if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
+    }
+
+    /**
      * The Dock's keys, buttons, blocks and rows as edit mode's things, edited as widgets are; the
      * Dock card's grid section and the item and row cards are theirs. Registered once.
      */
@@ -16660,6 +16675,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     @Nullable @Override public View appsRows(int lines) {
                         return mEditMode.dockAppsRows(lines);
+                    }
+                    @Override public void addWeatherPlace(@NonNull Context context,
+                            @NonNull android.widget.LinearLayout column, @NonNull android.widget.LinearLayout group) {
+                        com.termux.app.statusbar.WeatherPlaceRow.add(context, com.termux.app.editmode.EditRows.KIT,
+                            column, group, changed ->
+                                com.termux.app.fragments.settings.termux.WeatherPlacePickerDialog.show(context, changed,
+                                    () -> dialogTakesSystemIme(true), () -> dialogTakesSystemIme(false)));
                     }
                     @Override public void openEditDock() {
                         mEditMode.openDockFromCard();
@@ -18175,17 +18197,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onSystemImeRequested() {
-            // As the Tasks widget's dialog asks for it: the in-app keyboard steps aside.
-            if (mInAppKeyboard != null && mInAppKeyboard.isEnabled())
-                mInAppKeyboard.beginExternalTextInput();
-            TermuxActivity.this.onSystemImeRequested();
+            dialogTakesSystemIme(true);
         }
 
         @Override public void onSystemImeReleased() {
-            View focus = getCurrentFocus();
-            KeyboardUtils.hideSoftKeyboard(TermuxActivity.this,
-                focus != null ? focus : getWindow().getDecorView());
-            if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
+            dialogTakesSystemIme(false);
         }
 
         @Override public void applyTerminalSurfaceAppearance() {
@@ -32814,15 +32830,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
                     }
                 }
+                @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows cardRows() {
+                    return com.termux.app.editmode.EditRows.KIT;
+                }
                 @Override public boolean openEditModeOn(@Nullable String thingId) {
                     mEditMode.openOn(thingId);
                     return mEditMode.isOpen();
                 }
                 @Override public void showHome() {
                     if (mTilingDesktop != null) mTilingDesktop.home();
-                }
-                @Override public void openAddReplacing(@NonNull String thingId) {
-                    mEditMode.openAddReplacing(thingId);
                 }
                 @Override public void onWidgetEditSessionChanged(boolean editing) {
                     // The page's edit bar belongs to the mode: up while a widget is being
@@ -33035,16 +33051,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                 new String[] {permission}, REQUEST_CODE_WIDGET_CALENDAR);
                         }
                         @Override public void onSystemImeRequested() {
-                            if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) {
-                                mInAppKeyboard.beginExternalTextInput();
-                            }
-                            TermuxActivity.this.onSystemImeRequested();
+                            dialogTakesSystemIme(true);
                         }
                         @Override public void onSystemImeReleased() {
-                            View focus = getCurrentFocus();
-                            KeyboardUtils.hideSoftKeyboard(TermuxActivity.this,
-                                focus != null ? focus : getWindow().getDecorView());
-                            if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
+                            dialogTakesSystemIme(false);
                         }
                         @Override public boolean openCommandWindow(@NonNull java.util.List<String> command,
                                                                    @Nullable String title) {

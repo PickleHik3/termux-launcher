@@ -189,6 +189,8 @@
     <string name="settings_weather_title">Weather</string>
     <string name="settings_weather_fahrenheit_title">Fahrenheit</string>
     <string name="settings_weather_location_title">Location</string>
+    <string name="weather_place_automatic">Automatic</string>
+    <string name="weather_place_choose">Choose a city</string>
     <string name="settings_weather_location_summary_device">Uses your device location</string>
     <string name="settings_status_cutout_header">Camera cutout</string>
     <string name="settings_status_cutout_title">Keep clear of the camera</string>
