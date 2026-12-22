@@ -84,13 +84,18 @@ final class PermissionActions {
     }
 
     /**
-     * The phone's box the first time; afterwards the app's notification page, as the box is gone.
-     * Android drops the request, with nothing shown, from an app that targets an older version: the
-     * page is the only way then.
+     * Whether asking for notifications can bring up the phone's box. Android drops the request,
+     * with nothing shown, from an app that targets a version without it: the notification page is
+     * the only way then.
      */
+    static boolean canAskNotifications(@NonNull Context context) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && context.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.TIRAMISU;
+    }
+
+    /** The phone's box the first time; afterwards the app's notification page, as the box is gone. */
     static void askNotifications(@NonNull Activity activity, boolean askedBefore) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedBefore
-            && activity.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.TIRAMISU
+        if (!askedBefore && canAskNotifications(activity)
             && !has(activity, Manifest.permission.POST_NOTIFICATIONS)) {
             ActivityCompat.requestPermissions(activity,
                 new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_CODE_NOTIFICATIONS);

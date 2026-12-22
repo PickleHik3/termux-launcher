@@ -71,15 +71,30 @@ public class SetupRunTest {
         assertFalse(controller.isOpen());
     }
 
+    /** Home after making Trmx the home app starts a second activity, and the run ends there. */
     @Test
-    public void aRunPutAwayForGettingAroundDoesNotComeBack() {
-        Activity activity = activity();
-        SetupWizardController controller = controller(activity);
-        controller.open(true);
-        controller.openGettingAround();
-        controller.handleBack();
-        assertFalse(controller.isOpen());
-        assertFalse(controller.resumeRun());
+    public void aRepeatRunFinishedInAnotherActivityClosesHere() {
+        SetupWizardController first = controller(activity());
+        first.open(true);
+        Activity second = activity();
+        SetupWizardController other = controller(second);
+        assertTrue(other.resumeRun());
+        first.onActivityResumed();
+        assertTrue("still under way", first.isOpen());
+
+        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue,
+                R.string.setup_continue}) {
+            pause();
+            press(second, label);
+        }
+        pause();
+        press(second, R.string.setup_skip);
+        pause();
+        press(second, shows(second, second.getString(R.string.flow_review_open_home))
+            ? R.string.flow_review_open_home : R.string.flow_review_open_terminal);
+        assertFalse(other.isOpen());
+        first.onActivityResumed();
+        assertFalse(first.isOpen());
     }
 
     @Test
