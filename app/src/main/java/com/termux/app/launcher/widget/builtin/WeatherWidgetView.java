@@ -231,7 +231,7 @@ public class WeatherWidgetView extends BuiltinWidgetView {
 
     @NonNull private String emptyMessage() {
         if ("unknown-place".equals(error)) {
-            return getContext().getString(R.string.weather_card_unavailable_place, errorPlace);
+            return getContext().getString(R.string.bw_feeds_weather_place_not_found, errorPlace);
         }
         return getContext().getString("no-location".equals(error)
             ? R.string.bw_feeds_weather_no_location : R.string.bw_feeds_weather_empty);

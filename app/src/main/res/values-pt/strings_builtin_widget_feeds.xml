@@ -2,6 +2,7 @@
 <resources>
     <string name="bw_feeds_weather_empty">Ainda sem clima</string>
     <string name="bw_feeds_weather_no_location">O clima precisa da localização</string>
+    <string name="bw_feeds_weather_place_not_found">%1$s não foi encontrado</string>
     <string name="bw_feeds_weather_tap_refresh">Toque para atualizar</string>
     <string name="bw_feeds_weather_set_place">Definir um local</string>
     <string name="bw_feeds_weather_updated_ago">Atualizado há %1$d min</string>
