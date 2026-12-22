@@ -75,8 +75,8 @@ public interface DockBoard {
     }
 
     /**
-     * Fills {@code holder} with the rows that end the Layout tab (the extra keys card while it is
-     * offered, then Copy as terl.conf). Called on every refresh: it builds
+     * Fills {@code holder} with what ends Edit Dock's sheet (the extra keys card while it is
+     * offered). Called on every refresh: it builds
      * again only when what it shows changed.
      */
     default void layoutFooter(@NonNull android.view.ViewGroup holder) {

@@ -1011,6 +1011,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
             invalidate();
+            picturesMoved();
         });
         // App buttons' icons load their misses on the pinned apps' art thread.
         final DeckArtFeed artFeed = mArtFeed;
@@ -1815,6 +1816,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         Runnable placed = mPlacedListener;
         mAzPlaced = null;
         mPlacedListener = null;
+        // A deck that stands keeps its icons at the size it stands at: the picture draws those scaled.
+        mArtFeed.holdDensity(mDeckShown);
+        mFrequent.holdArt(mFrequent.onDeck());
         try {
             mButtonRows = DockButtonRows.staged(com.termux.app.controlbar.dock.DockLayout.of(
                 Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
@@ -1835,6 +1839,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mPagePos = pagePos;
             mAzPlaced = azPlaced;
             mPlacedListener = placed;
+            mArtFeed.holdDensity(false);
+            mFrequent.holdArt(false);
             placeCells();
         }
     }
@@ -5808,6 +5814,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawEmptyNote(canvas, mEmptyDeckGlyph, mDeck);
     }
 
+    @Nullable private Drawable mEmptyMarksGlyph;
+
     /** The Frequent apps' glyph in its place, as {@link #drawEmptyDeckNote}: no app was opened yet. */
     private void drawEmptyFrequentNote(@NonNull Canvas canvas) {
         if (mEmptyFrequentGlyph == null) {
@@ -5817,8 +5825,22 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawEmptyNote(canvas, mEmptyFrequentGlyph, mFrequent.geometry);
     }
 
+    /** The open windows' glyph in its place on Edit Dock, while no window or page has a mark to show. */
+    private void drawEmptyMarksNote(@NonNull Canvas canvas) {
+        if (mEmptyMarksGlyph == null) {
+            mEmptyMarksGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
+                com.termux.app.controlbar.dock.DockBlock.MARKS.glyphRes());
+        }
+        mEmptyDeckCell.set(mStripStart, mStripBandFrom, mStripStart + mStripRoom, mStripBandTo);
+        drawEmptyNote(canvas, mEmptyMarksGlyph);
+    }
+
     private void drawEmptyNote(@NonNull Canvas canvas, @Nullable Drawable glyph, @NonNull AppDeckLayout.Geometry deck) {
         mEmptyDeckCell.set(deck.plateLeft, deck.deckTop, deck.deckRight, deck.deckBottom);
+        drawEmptyNote(canvas, glyph);
+    }
+
+    private void drawEmptyNote(@NonNull Canvas canvas, @Nullable Drawable glyph) {
         mTools.drawIcon(canvas, glyph, mEmptyDeckCell, dp(ToolDrawer.TOOL_ICON_DP),
             androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, ReadingDrawer.READING_TRACK_ALPHA));
     }
@@ -6029,6 +6051,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         else if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
         else mCapsule.draw(canvas, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (mStaged && !mStripRail && mStrip.count() == 0 && mStripRoom > 0f && mStripBandTo > mStripBandFrom) {
+            drawEmptyMarksNote(canvas);
+        }
         if (rows.home) {
             mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
                 mPillChrome, mPillLitInk);

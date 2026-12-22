@@ -215,6 +215,11 @@ final class FrequentDeck {
         geometry.place(from, to, top, bottom, tool, gap, 0, 0, mShown.size(), mKit.density, 0, scale, mLines);
     }
 
+    /** While {@code held}, placing the deck again renders no icon anew ({@link DeckArtFeed#holdDensity}). */
+    void holdArt(boolean held) {
+        mFeed.holdDensity(held);
+    }
+
     /** The corner the bar's pieces wear is known: the deck takes it, and its cells are read. */
     void settle(float cardCornerPx, float airPx) {
         followCorner(cardCornerPx, airPx);

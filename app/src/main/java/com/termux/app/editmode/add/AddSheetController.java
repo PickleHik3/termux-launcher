@@ -868,7 +868,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddTarget target = dockTarget(offered);
         List<AddItem> items = target == null ? Collections.<AddItem>emptyList() : target.shelfItems(context);
         if (items == null) items = offered;
-        // A sub-page (Replace, Tap, Swipe up): the target says what it offers and takes the tap.
+        // A sub-page (Tap, Swipe up): the target says what it offers and takes the tap.
         boolean picks = target != null && target.tablePicks();
         java.util.function.Predicate<AddItem> placeable = item -> target != null
             && (picks ? target.tableOffers(item) : target.canPlace(item, null));

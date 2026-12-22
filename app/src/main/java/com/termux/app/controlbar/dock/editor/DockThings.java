@@ -301,7 +301,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return this;
         });
         DockEditorController controller = new DockEditorController(host);
-        // A tap on an empty cell aims the table at it; a hold on one lifts its row.
         mController = controller;
         mPushed = Collections.emptyList();
         mSelectionWaitsOn = null;

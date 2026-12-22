@@ -45,6 +45,8 @@ public class EditSurfaceLookRulesTest {
         // The Dock editor's glyph button takes the theme's borderless ripple (interaction only),
         // resolved inline from the attribute.
         ALLOWED.put("app/controlbar/dock/editor/DockEditorLook.java", 1);
+        // A card's row that acts takes the theme's ripple (interaction only), resolved from the attribute.
+        ALLOWED.put("app/controlbar/dock/editor/DockThingCards.java", 1);
         // The picker's rows show keyboard focus with a wash: a state of the row, not a surface.
         ALLOWED.put("app/launcher/widget/WidgetPickerAdapter.java", 2);
     }

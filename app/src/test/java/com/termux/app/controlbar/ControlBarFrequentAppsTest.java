@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -123,6 +124,24 @@ public class ControlBarFrequentAppsTest {
 
     private RectF icon(int index) {
         return view.mFrequent.cells.get(index);
+    }
+
+    /** Drawing the item for Edit Dock's list leaves the standing item's icons as they are. */
+    @Test public void itsPictureForTheListRendersNoStandingIconAnew() {
+        DockLayout tall = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.FREQUENT_APPS, 0, DockLayout.UNITS).withHeight(2))).withLines(2)));
+        bar.setAppRows(false);
+        bar.setDockLayouts(DockLayouts.linked(tall, tall));
+        com.termux.app.controlbar.dock.editor.DockEditorStage stage = bar.editorStage();
+        stage.setBoard(true);
+        stage.show(com.termux.app.controlbar.dock.DockLayoutKind.HOME, false, 0);
+        lay();
+        Object feed = ReflectionHelpers.getField(view.mFrequent, "mFeed");
+        float density = ReflectionHelpers.<Float>getField(feed, "mDensity");
+        assertTrue("bigger icons: " + density, density > activity.getResources().getDisplayMetrics().density);
+        int size = ReflectionHelpers.<Integer>getField(feed, "mSize");
+        assertNotNull(stage.picture(DockBlock.FREQUENT_APPS, DockBlock.FREQUENT_APPS.addWidth()));
+        assertEquals("nothing rendered again", size, (int) ReflectionHelpers.<Integer>getField(feed, "mSize"));
     }
 
     @Test public void oneRowOfAsManyAsFitWithNoPagesAndATapOpensTheOneTapped() {

@@ -1,8 +1,6 @@
 package com.termux.app.controlbar.dock.editor;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;

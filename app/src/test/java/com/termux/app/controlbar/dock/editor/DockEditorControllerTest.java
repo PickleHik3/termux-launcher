@@ -1317,6 +1317,59 @@ public class DockEditorControllerTest {
         assertEquals("one step each", before, stored);
     }
 
+    /** A band is cut into its lines when the tall item leaves: none of them stays behind empty. */
+    @Test
+    public void onEditDockATallItemTakenOutLeavesNoEmptyRow() {
+        storeTerminal(new DockRow(Collections.singletonList(Arrays.asList(key("esc", 0), key("tab", 2))),
+            DockRow.Show.ALWAYS, false), new DockRow(Collections.singletonList(Collections.singletonList(key("z", 0))),
+            DockRow.Show.ALWAYS, false));
+        controller.open();
+        controller.setBoard(true);
+        int rows = stored.of(DockLayoutKind.TERMINAL).rows().size();
+        DockEdit.Spot esc = DockEdit.Spot.of(0, 0, 0);
+        assertTrue(controller.resize(esc, new DockEditorGestures.Size(0, C, 2)));
+        controller.removeCarried(esc);
+        assertEquals("taken out", rows, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(1, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        // Alone in its row: the whole row goes with it.
+        DockEdit.Spot tab = DockEdit.Spot.at(0, 0, terminalItem(0, 0, "tab"));
+        assertTrue(controller.resize(tab, new DockEditorGestures.Size(tab.first, C, 2)));
+        controller.removeCarried(tab);
+        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertNotNull(terminalItem(0, 0, "z"));
+    }
+
+    /** With the Dock's second page in front, New row takes a widget and an item that stands on every page, in view. */
+    @Test
+    public void onEditDockNewRowKeepsWhatItTakesInViewOnALaterPage() {
+        storeTerminal(new DockRow(Arrays.asList(Collections.singletonList(key("a", 0)),
+                Collections.singletonList(key("b", 0))), DockRow.Show.ALWAYS, false),
+            new DockRow(Collections.singletonList(Arrays.asList(key("esc", 0), key("tab", 2))),
+                DockRow.Show.ALWAYS, true));
+        controller.open();
+        controller.setBoard(true);
+        controller.turnTo(1);
+        assertTrue(controller.offersNewRow());
+        assertTrue(controller.move(DockEdit.Spot.of(1, 0, 0),
+            new DockEditorGestures.Drop(DockEditorGestures.Drop.NEW_ROW, 1, 0, 0)));
+        DockRow made = stored.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertNotNull(terminalItem(0, 0, "esc"));
+        assertTrue("on every page, as before", made.everyPage());
+
+        // The top bar, then the slot, then the Dock.
+        stage.geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 0, 440, 160),
+            new DockEditorStage.Box(0, 100, 440, 160), Arrays.asList(DockEditorGesturesTest.row(0, 0, 40),
+                DockEditorGesturesTest.row(1, 110, 160)));
+        controller.openSheet();
+        assertTrue(controller.beginHold(null, com.termux.app.controlbar.dock.DockBlock.CLOCK));
+        DockEditorStage.Box slot = DockEditorGestures.newRowBox(stage.geometry);
+        float x = (slot.left + slot.right) / 2f, y = (slot.top + slot.bottom) / 2f;
+        assertEquals(DockEditorGestures.Drop.NEW_ROW, controller.holdAt(x, y).drop.row);
+        assertTrue(controller.holdRelease(x, y));
+        assertEquals(com.termux.app.controlbar.dock.DockBlock.CLOCK,
+            stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).block());
+    }
+
     @Test
     public void pinnedAppsTallerSaysWhyWhenTheRowUnderShowsDifferently() {
         front = DockLayoutKind.HOME;

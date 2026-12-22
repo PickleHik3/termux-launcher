@@ -1494,19 +1494,27 @@ public final class DockEdit {
     }
 
     /**
-     * {@code step} without row {@code row} (an index after the step) when the step left it empty; the
+     * {@code step} without row {@code row} (an index after the step), {@code lines} lines tall before it, when the step left it empty; the
      * step itself while the row holds anything on any page, is the top row, or is the last row the
      * Dock has.
      */
     @NonNull
-    public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row) {
+    public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row, int lines) {
+        // A band a tall item left is cut into its lines: each that is empty now goes.
+        for (int i = row + Math.max(1, lines) - 1; i > row; i--) step = withoutEmptied(step, kind, i);
+        return withoutEmptied(step, kind, row);
+    }
+
+    /** {@link #withoutEmptied(Result, DockLayoutKind, int, int)} for one row as it stands after the step. */
+    @NonNull
+    private static Result withoutEmptied(@NonNull Result step, @NonNull DockLayoutKind kind, int row) {
         if (!step.isOk()) return step;
         DockLayout layout = step.layouts().of(kind);
         DockRow at = row(layout, row);
         if (at == null || at.isTop()) return step;
         for (List<DockItem> page : at.pages()) if (!page.isEmpty()) return step;
         int others = 0;
-        for (DockRow each : layout.rows()) if (each != at && !each.isTop()) others++;
+        for (DockRow each : layout.rows()) if (each != at && !each.isTop() && layout.standsOnBoard(each)) others++;
         if (others == 0) return step;
         Result gone = removeRow(step.layouts(), kind, row);
         Spot spot = step.spot();

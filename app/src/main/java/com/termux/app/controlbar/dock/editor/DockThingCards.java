@@ -473,8 +473,8 @@ final class DockThingCards {
 
     /** A quiet word-action: plain muted text at the touch height, no pill. */
     /**
-     * The rows that end the Layout tab: the extra keys card while it is offered (Reset this layout
-     * and Copy as terl.conf are on the head's Help). Built again only when the card comes or goes.
+     * What ends Edit Dock's sheet: the extra keys card while it is offered. Built again only when the
+     * card comes or goes.
      */
     static void layoutFooter(@NonNull ViewGroup holder, @NonNull DockEditorController controller) {
         Boolean keys = controller.extraKeysCardShown();

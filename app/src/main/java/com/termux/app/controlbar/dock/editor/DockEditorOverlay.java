@@ -122,6 +122,7 @@ final class DockEditorOverlay extends View {
     /** The board's top row: its small label in the corner of a free first cell, and a dashed line under it while it is empty. */
     private final Paint mTopLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mTopLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mTopGroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.Path mTopLine = new android.graphics.Path();
     @NonNull private String mTopLabel = "";
     private boolean mTopLabelShown;
@@ -262,7 +263,7 @@ final class DockEditorOverlay extends View {
         Target target = mLongPressTarget;
         mLongPressTarget = null;
         if (target == null || mDragging) return;
-        // A hold on an empty cell lifts its row (a tap there aims the table at it): the finger
+        // A hold on an empty cell lifts its row (a tap there picks it): the finger
         // then carries the row to another row's place, the top row's included.
         if (DockEditorGestures.heldDragOf(target) == Drag.MOVE_ROW) {
             mDrag = Drag.MOVE_ROW;
@@ -399,7 +400,10 @@ final class DockEditorOverlay extends View {
         float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
         mTextPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
         mTextPaint.setTextSize(textSize);
-        mTopLabelPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        // It stands on the wallpaper, whatever that is: a ground the ink reads on goes under it.
+        boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(onSurface | 0xFF000000) > 0.4;
+        mTopGroundPaint.setColor(lightInk ? 0x99131419 : 0x99F3F2F9);
+        mTopLabelPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
         mTopLabelPaint.setTextSize(TOP_LABEL_SP * getResources().getDisplayMetrics().scaledDensity);
         mTopLabelPaint.setTextAlign(Paint.Align.CENTER);
         mTopLinePaint.setStyle(Paint.Style.STROKE);
@@ -673,6 +677,9 @@ final class DockEditorOverlay extends View {
         invalidate();
     }
 
+    /** The layout last worked out: a row's own settings (when it shows) change it and not the geometry. */
+    @Nullable private com.termux.app.controlbar.dock.DockLayout mLayoutShown;
+
     /** Works out everything drawn from the controller's geometry and selection; invalidates when it changed. */
     void update() {
         Geometry geometry = mController.geometry();
@@ -683,9 +690,10 @@ final class DockEditorOverlay extends View {
         int pages = mController.pageCount();
         int page = mController.page();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
-            && pages == mPageCount && page == mPageInFront) {
+            && pages == mPageCount && page == mPageInFront && mController.layout() == mLayoutShown) {
             return;
         }
+        mLayoutShown = mController.layout();
         mGeometry = geometry;
         mSelection = selection;
         mPageInFront = page;
@@ -1029,6 +1037,7 @@ final class DockEditorOverlay extends View {
             canvas.drawRoundRect(mGroupAim, radius, radius, mGroupAimFits ? mFitsStroke : mRefusedStroke);
         }
         if (!mController.previewing()) for (int i = 0; i < mTypingMarks.size(); i++) drawTypingMark(canvas, mTypingMarks.get(i));
+        if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopGroundPaint);
         if (mTopLabelShown) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
         if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopLinePaint);
         if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
@@ -1305,7 +1314,7 @@ final class DockEditorOverlay extends View {
                     }
                 }
                 // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
-                // except on an empty cell: a tap there aims the table at it, a hold lifts its row.
+                // except on an empty cell: a tap there picks its row, a hold lifts it.
                 if (mOwnedElsewhere) {
                     Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
                     if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
