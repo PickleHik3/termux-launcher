@@ -1,7 +1,6 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -57,6 +56,7 @@ public class UpdatedAppIconTest {
     private static final int SIZE = 48;
     private static final String PKG = "com.example.updated";
     private static final String OTHER = "com.example.untouched";
+    private static final String PACK = "com.example.pack";
 
     private Context context;
     private ShadowPackageManager packages;
@@ -109,22 +109,67 @@ public class UpdatedAppIconTest {
 
     private void updateTo(int color) {
         install(PKG, color, 2L);
-        provider.refreshAfterPackageChange(Collections.singleton(PKG));
+        provider.refreshAfterPackageChange(Collections.singleton(PKG), null);
         land();
     }
 
-    /** One app's icon was chosen from a pack that dresses nothing else: the pack's update redraws it. */
-    @Test public void aPackOneIconWasChosenFromIsInUse() {
-        assertFalse(provider.touchesIconPackInUse(Collections.singleton("com.example.pack")));
-        LauncherConfigRepository.getInstance(context).saveAppIconOverride(new AppRef(PKG, PKG + ".Main"),
-            new PinnedIconOverride(PinnedIconOverride.SOURCE_ICON_PACK, "com.example.pack", "icon", "Icon"));
-        assertTrue(provider.touchesIconPackInUse(Collections.singleton("com.example.pack")));
+    /**
+     * The pack that dresses one app was updated: nothing about the app itself moved, so its version
+     * cannot tell the old drawing from the new.
+     */
+    @Test public void theDocksAppsDrawAnUpdatedPacksIcon() throws Exception {
+        dressFromPack();
+        DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
+        LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
+        provider.addIconArtworkListener(told);
+        SuggestionBarView dock = new SuggestionBarView(context, null);
+        dock.setAppDataProvider(provider);
+        show(feed);
+        assertHue("before", Color.RED, art(feed));
+        assertHue("the drawer, before", Color.RED, dock.getRenderedIcon(entry(PKG), SIZE));
+
+        redraw(PKG, Color.BLUE);
+        ReflectionHelpers.callInstanceMethod(dock, "refreshAllApps",
+            ReflectionHelpers.ClassParameter.from(Set.class, Collections.singleton(PACK)));
+        land();
+
+        assertHue("the Dock", Color.BLUE, art(feed));
+        assertHue("the drawer", Color.BLUE, dock.getRenderedIcon(entry(PKG), SIZE));
+    }
+
+    /** Change icon, on one app: the Dock's Apps and Frequent apps draw it too. */
+    @Test public void theDocksAppsDrawAnIconChosenForOneApp() throws Exception {
+        DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
+        LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
+        provider.addIconArtworkListener(told);
+        SuggestionBarView dock = new SuggestionBarView(context, null);
+        dock.setAppDataProvider(provider);
+        show(feed);
+        assertHue("before", Color.RED, art(feed));
+
+        dressFromPack();
+        redraw(PKG, Color.BLUE);
+        ReflectionHelpers.callInstanceMethod(dock, "refreshAfterAppIconOverride");
+        land();
+
+        assertHue("after the choice", Color.BLUE, art(feed));
     }
 
     /** The refresh asked for has landed, and everyone it tells has been told. */
     private void land() {
         provider.loadBlockingForTest();
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** {@link #PKG} alone takes its icon from {@link #PACK}. */
+    private void dressFromPack() {
+        LauncherConfigRepository.getInstance(context).saveAppIconOverride(new AppRef(PKG, PKG + ".Main"),
+            new PinnedIconOverride(PinnedIconOverride.SOURCE_ICON_PACK, PACK, "icon", "Icon"));
+    }
+
+    /** {@code pkg}'s icon is another picture though the app is the same: what a pack's change looks like from here. */
+    private void redraw(String pkg, int color) {
+        packages.addActivityIcon(new ComponentName(pkg, pkg + ".Main"), new ColorDrawable(color));
     }
 
     private void show(DeckArtFeed feed) {

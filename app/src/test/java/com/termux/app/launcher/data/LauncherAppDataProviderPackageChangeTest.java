@@ -59,7 +59,7 @@ public class LauncherAppDataProviderPackageChangeTest {
         assertNull("sanity: the held snapshot predates the install",
             onlyEntryFor(sideloaded, provider.getAllApps()));
 
-        provider.refreshAfterPackageChange(Collections.singleton(sideloaded));
+        provider.refreshAfterPackageChange(Collections.singleton(sideloaded), null);
         // One worker, FIFO: this returns after the refresh above has landed.
         provider.loadBlockingForTest();
 

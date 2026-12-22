@@ -55,6 +55,8 @@ public final class LauncherAppDataProvider {
     private final LauncherIconStore iconStore;
     /** Memoized {@link #iconPackIdentity()}; null means "ask the packages again". */
     @Nullable private String iconPackIdentity;
+    /** How many times all the artwork went stale: the part of the identity no package's version tells. */
+    private int artworkRevision;
     private List<LauncherAppEntry> cachedApps = Collections.emptyList();
     private final Map<String, LauncherAppEntry> cachedById = new LinkedHashMap<>();
     private final Map<String, LauncherAppEntry> cachedFirstByPackage = new HashMap<>();
@@ -409,7 +411,8 @@ public final class LauncherAppDataProvider {
 
     /**
      * The icon-pack configuration now in force, as a token that changes whenever the treatment
-     * does. Every cache of treated artwork keys on it — the store here, and the rendered-icon
+     * does, and whenever all the artwork went stale ({@link #dropArtwork}: a pack one app's icon
+     * was chosen from was updated, a pack's calendar turned its day). Every cache of treated artwork keys on it — the store here, and the rendered-icon
      * caches that live with their surfaces — so a pack switch cannot serve a render made under the
      * previous pack. Read from the packages once and held until an invalidation.
      */
@@ -420,9 +423,17 @@ public final class LauncherAppDataProvider {
             iconPackIdentity = preferences == null ? "" : iconPackRepository.activeIconPackIdentity(
                 preferences.getAppLauncherIconPackPackage(),
                 preferences.getAppLauncherPinnedIconPackPackage());
+            iconPackIdentity += "#" + artworkRevision;
             iconStore.setIconPackIdentity(iconPackIdentity);
         }
         return iconPackIdentity;
+    }
+
+    /** Nothing drawn until now is good: the raw artwork goes, and every drawing is filed under a new identity. */
+    private synchronized void dropArtwork() {
+        artworkRevision++;
+        iconPackIdentity = null;
+        iconStore.invalidateAll();
     }
 
     /**
@@ -498,7 +509,7 @@ public final class LauncherAppDataProvider {
      * finds the parse waiting.
      */
     public void invalidateIconArtwork(boolean keepParsedPacks) {
-        iconStore.invalidateAll();
+        dropArtwork();
         // The resolver and this provider share the process-wide repository, so this one call
         // drops the parsed packs and the pack resources, and keeping them means not calling it.
         if (!keepParsedPacks)
@@ -683,22 +694,26 @@ public final class LauncherAppDataProvider {
     }
 
     /**
-     * {@link #refreshAsync} for a package change no dock is there to refresh for (the drawer,
-     * Home's icons and search read this snapshot too). An update to an icon pack in use rebuilds
-     * every entry against the pack's new resources and tells the surfaces holding renders, as the
-     * dock's own refresh does.
+     * {@link #refreshAsync} for a package change, {@code landed} run on the main thread once the
+     * new snapshot is in. An update to an icon pack in use, or a change of unknown scope
+     * ({@code null}), draws every icon again: each entry is rebuilt against the packs as they are
+     * now, and the surfaces holding renders are told, after {@code landed}.
      */
-    public void refreshAfterPackageChange(@Nullable Set<String> changedPackages) {
-        if (changedPackages == null || touchesIconPackInUse(changedPackages)) {
-            iconResolver.clearCache();
-            refreshAsync(null, this::notifyIconArtworkInvalidated);
-        } else {
-            refreshAsync(changedPackages, null);
+    public void refreshAfterPackageChange(@Nullable Set<String> changedPackages, @Nullable Runnable landed) {
+        if (changedPackages != null && !touchesIconPackInUse(changedPackages)) {
+            refreshAsync(changedPackages, landed);
+            return;
         }
+        iconResolver.clearCache();
+        dropArtwork();
+        refreshAsync(null, () -> {
+            if (landed != null) landed.run();
+            notifyIconArtworkInvalidated();
+        });
     }
 
     /** Whether one of {@code changedPackages} is an icon pack that dresses any app's icon now. */
-    public boolean touchesIconPackInUse(@NonNull Set<String> changedPackages) {
+    private boolean touchesIconPackInUse(@NonNull Set<String> changedPackages) {
         Set<String> packs = new java.util.HashSet<>();
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences != null) {

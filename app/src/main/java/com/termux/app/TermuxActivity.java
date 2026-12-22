@@ -40662,11 +40662,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mSuggestionBarView != null && mSuggestionBarView.holdsCatalogue(),
                 provider != null && provider.hasLoadedApps())) {
             case DOCK:
-                mSuggestionBarView.pruneInvalidIconOverrides();
+                // The refresh first: it asks which packs are in use, and a removed one is until its choices go.
                 mSuggestionBarView.refreshAllApps(drainPendingChangedPackages());
+                mSuggestionBarView.pruneInvalidIconOverrides();
                 break;
             case SNAPSHOT:
-                provider.refreshAfterPackageChange(drainPendingChangedPackages());
+                provider.refreshAfterPackageChange(drainPendingChangedPackages(), null);
                 break;
             default:
                 // Nothing lists apps yet: the first load scans the packages as they are, and

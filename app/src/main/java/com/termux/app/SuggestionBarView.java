@@ -2382,6 +2382,7 @@ public final class SuggestionBarView extends GridLayout
 
     public void setAppDataProvider(@Nullable LauncherAppDataProvider appDataProvider) {
         this.appDataProvider = appDataProvider;
+        syncIconPackIdentity();
     }
 
     public void setAppCatalogChangedListener(@Nullable Runnable appCatalogChangedListener) {
@@ -2565,8 +2566,8 @@ public final class SuggestionBarView extends GridLayout
      * the dock and drawer for the whole rebuild (seconds, every icon re-resolved).
      *
      * <p>{@code changedPackages} scopes the rebuild — entries of untouched packages are reused
-     * wholesale. Null forces a full rebuild. An update to the active icon pack itself widens to a
-     * full rebuild here, because reused entries would keep the pack's stale artwork.
+     * wholesale. Null forces a full rebuild, and so does an update to an icon pack in use
+     * ({@link LauncherAppDataProvider#refreshAfterPackageChange}).
      */
     /**
      * Whether this dock has loaded the catalogue, on whatever page it last stood. A package change
@@ -2594,22 +2595,13 @@ public final class SuggestionBarView extends GridLayout
             scheduleCatalogRefreshRender();
             return;
         }
-        if (changedPackages != null && appDataProvider.touchesIconPackInUse(changedPackages)) {
-            changedPackages = null;
-        }
-        if (changedPackages == null) {
-            // Full rebuild resolves every icon again — drop the parsed pack caches so it picks up
-            // the new pack resources instead of the 10s-TTL stale ones.
-            if (iconResolver != null) iconResolver.clearCache();
-            if (iconPackRepository != null) iconPackRepository.clearCache();
-        }
-        final boolean everyIcon = changedPackages == null;
-        appDataProvider.refreshAsync(changedPackages, () -> {
+        appDataProvider.refreshAfterPackageChange(changedPackages, () -> {
             allApps = appDataProvider.getAllApps();
             resolvedRefCache.clear();
             shortcutCache.clear();
-            // An updated app's icon is found under its new version; the others' still hold.
-            if (everyIcon) invalidateIconArtwork();
+            // An updated app's icon is found under its new version; the others' still hold, unless
+            // the packs moved. Asked here too: a row off its page is not listening.
+            if (!iconCache.iconPackIdentity().equals(appDataProvider.iconPackIdentity())) invalidateIconArtwork();
             else lastSurfaceRenderSignature = 0;
             pruneUnavailablePinnedItems();
             invalidateAzRankCache();
@@ -7353,11 +7345,7 @@ public final class SuggestionBarView extends GridLayout
 
     private void refreshAfterAppIconOverride() {
         dismissAppContextPopup();
-        invalidateIconArtwork();
-        resolvedRefCache.clear();
-        if (appDataProvider != null) appDataProvider.invalidate();
-        allApps = new ArrayList<>();
-        reloadAllApps();
+        refreshAllApps(null);
     }
 
     /**
