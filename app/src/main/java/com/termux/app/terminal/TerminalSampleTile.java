@@ -38,6 +38,8 @@ public final class TerminalSampleTile extends FrameLayout {
     private static final float TEXT_DP = 10f;
     private static final float INSET_DP = 9f;
     private static final float LINE_SPACING = 1.32f;
+    /** The longest line, in cells. */
+    private static final int COLUMNS = 11;
     /** How much of the theme's colour the ground has at its lighter corner. */
     private static final float GROUND_LIGHT = 0.34f;
 
@@ -292,9 +294,9 @@ public final class TerminalSampleTile extends FrameLayout {
     private static final class Sample extends View {
         private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF mCursor = new RectF();
-        private final float mInset;
-        private final float mLine;
-        private final float mCell;
+        private float mInset;
+        private float mLine;
+        private float mCell;
         int cursorLine = LINES.length - 1;
         int cursorColumn = 4;
         /** A cursor's tile: its text steps back so the cursor is what is seen. */
@@ -302,10 +304,24 @@ public final class TerminalSampleTile extends FrameLayout {
 
         Sample(@NonNull Context context) {
             super(context);
-            android.util.DisplayMetrics screen = context.getResources().getDisplayMetrics();
             mText.setTypeface(Typeface.MONOSPACE);
-            mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, TEXT_DP, screen));
-            mInset = INSET_DP * screen.density;
+            size(1f);
+        }
+
+        /** The whole sample shows in a smaller tile too, drawn smaller. */
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            size(1f);
+            size(Math.min(1f, Math.min(w / (COLUMNS * mCell + 2f * mInset),
+                h / (LINES.length * mLine + mInset))));
+        }
+
+        private void size(float scale) {
+            android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+            mText.setTextSize(scale
+                * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, TEXT_DP, screen));
+            mInset = scale * INSET_DP * screen.density;
             mCell = mText.measureText("0");
             mLine = mText.getTextSize() * LINE_SPACING;
         }
