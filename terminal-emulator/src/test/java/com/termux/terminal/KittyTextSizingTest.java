@@ -129,6 +129,18 @@ public class KittyTextSizingTest extends TerminalTestCase {
 		assertCursorAt(0, 2);
 	}
 
+	/** Text drawn at a fraction of the block's size has that much more room in the same cells. */
+	public void testTextAtAFractionFillsTheForcedWidth() {
+		withTerminalSized(20, 6);
+		enterString("\033]66;n=1:d=2:w=2;Half?\033\\");
+		assertEquals("Half", textOfBlockAt(0, 0));
+		assertCursorAt(0, 2);
+		// n is not under d, so there is no fraction and the text has the block's own cells.
+		withTerminalSized(20, 6);
+		enterString("\033]66;n=3:d=2:w=2;abcd\033\\");
+		assertEquals("ab", textOfBlockAt(0, 0));
+	}
+
 	public void testScaleIsCappedAtSeven() {
 		withTerminalSized(60, 10);
 		enterString("\033]66;s=9:w=1;x\033\\");

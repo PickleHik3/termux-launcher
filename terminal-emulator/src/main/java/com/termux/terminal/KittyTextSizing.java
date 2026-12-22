@@ -83,6 +83,11 @@ public final class KittyTextSizing {
         public boolean isFraction() {
             return numerator > 0 && denominator > 0 && numerator < denominator;
         }
+
+        /** How many cells of text {@link #width} holds: more of them when they are drawn smaller. */
+        int textCells() {
+            return isFraction() ? width * denominator / numerator : width;
+        }
     }
 
     /**

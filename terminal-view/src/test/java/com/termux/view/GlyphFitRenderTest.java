@@ -146,6 +146,32 @@ public class GlyphFitRenderTest {
         assertEquals(1.5f * renderer.mFontWidth, letter.left + letter.advance / 2f, 0.5f);
     }
 
+    @Test
+    public void aWideSymbolInASizedBlockIsNotCutOff() {
+        TerminalRenderer renderer = renderer();
+        Draw symbol = render(renderer, "\033]66;s=2;\u23FA\033\\").of("\u23FA");
+        assertTrue(symbol.left >= -0.5f);
+        assertTrue("inside its two cells", symbol.right() <= 2 * renderer.mFontWidth + 0.5f);
+    }
+
+    @Test
+    public void sizedTextStaysOnItsOwnGrid() {
+        TerminalRenderer renderer = renderer();
+        RecordingCanvas canvas = render(renderer, "\033]66;s=2:w=6;ab\u6F22cd\033\\");
+        Draw han = canvas.of("\u6F22");
+        assertEquals("in the middle of cells 4 to 8", 6 * renderer.mFontWidth,
+            han.left + han.advance / 2f, 0.5f);
+        assertTrue(han.advance <= 4 * renderer.mFontWidth + 0.5f);
+        assertEquals(8 * renderer.mFontWidth, canvas.of("cd").left, 0.5f);
+    }
+
+    @Test
+    public void aFlagInASizedBlockStaysOneFlag() {
+        RecordingCanvas canvas = render(renderer(),
+            "\033]66;s=2:w=2;\uD83C\uDDEF\uD83C\uDDF5\033\\");
+        assertEquals(1, canvas.draws.size());
+    }
+
     private static final class SilentOutput extends TerminalOutput {
         @Override
         public void write(byte[] data, int offset, int count) {
