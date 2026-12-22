@@ -1905,41 +1905,47 @@ public final class TerminalEmulator {
 
     /** Whether the Ghostty core is parsing this session's output. */
     public boolean isGhosttyCoreActive() {
-        return mGhostty != null;
+        return mGhostty != null && mGhostty.isAlive();
     }
 
     /**
-     * Free the Ghostty core. The screen it left stays in this emulator's buffers, its readable
-     * history is handed to the Java transcript (one native read per row, once), and any later
-     * output (the "[Process completed]" line) goes through the Java parser.
+     * Free the Ghostty core of a session that is gone for good. Its history is not copied anywhere
+     * first: a finished session that stays on screen keeps its core until it is dropped. A closing
+     * pane may still draw, so reads are answered as before, the screen and the history rows last
+     * drawn as they were and older history blank. Later output is ignored.
+     */
+    public void closeGhosttyCore() {
+        releaseGhosttyImages();
+        if (mGhostty != null) mGhostty.release();
+    }
+
+    /**
+     * Leave a Ghostty core that would not start: free it and parse with the Java core from here on.
+     * The screen stays; history does not, and a core that never ran has none.
      */
     public void releaseGhosttyCore() {
         GhosttyCore core = mGhostty;
-        GhosttyContent content = mGhosttyContent;
         mGhostty = null;
         mGhosttyContent = null;
+        mGhosttyPending = false;
         releaseGhosttyCompanions();
-        if (core == null) return;
-        try {
-            // Output parsed since the last sync would move history under the rows handed over.
-            if (!mGhosttyPending && core.isAlive()) content.handOverHistory();
-        } catch (RuntimeException e) {
-            Logger.logStackTraceWithMessage(mClient, LOG_TAG, "Terminal core: ghostty history not handed over", e);
-        } finally {
-            mGhosttyPending = false;
-            core.release();
-        }
+        if (core != null) core.release();
     }
 
-    /**
-     * Give back what a pane keeps beside its Ghostty core: the image bitmaps (with their budget and
-     * their memory-trim registration) and the link-id bridge. Every way off the core goes through
-     * here: a pane closing ({@link #releaseGhosttyCore}) and a Ghostty error ({@link #ghosttyFailed}).
-     */
-    private void releaseGhosttyCompanions() {
+    /** Give back the image bitmaps, their budget and their memory-trim registration. */
+    private void releaseGhosttyImages() {
         GhosttyImages images = mGhosttyImages;
         mGhosttyImages = null;
         if (images != null) images.release();
+    }
+
+    /**
+     * Give back what a pane keeps beside its Ghostty core, the images and the link-id bridge, when
+     * the Java core takes over: a core that would not start ({@link #releaseGhosttyCore}) and a
+     * Ghostty error ({@link #ghosttyFailed}).
+     */
+    private void releaseGhosttyCompanions() {
+        releaseGhosttyImages();
         mGhosttyLinks = null;
         mGhosttyCursorShape = -1;
         mGhosttyMouseShape = -1;
@@ -6166,8 +6172,19 @@ public final class TerminalEmulator {
 
     /** Release every kitty graphics resource, including the pending animation tick. */
     public void shutdownKittyGraphics() {
-        if (mGhosttyImages != null) mGhosttyImages.release();
+        releaseGhosttyImages();
+        if (mGhostty != null) mGhostty.dropImages();
         mKittyGraphics.shutdown();
+    }
+
+    /**
+     * Write the line that says the process has ended. The process may have died in the middle of an
+     * escape sequence, which would take the line as its own text, so a Ghostty core is told to
+     * abandon it (CAN) first.
+     */
+    void appendExitLine(String line) {
+        byte[] bytes = (isGhosttyCoreActive() ? "\030" + line : line).getBytes(StandardCharsets.UTF_8);
+        append(bytes, bytes.length);
     }
 
     /**

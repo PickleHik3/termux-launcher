@@ -1327,17 +1327,6 @@ public final class TerminalBuffer implements TerminalContent {
         }
     }
 
-    /**
-     * Give an empty transcript {@code count} blank rows directly above the screen, for a caller that
-     * fills them: the Ghostty core handing its history over when it is released.
-     */
-    void openEmptyTranscript(int count) {
-        if (mActiveTranscriptRows != 0) throw new IllegalStateException("transcript not empty");
-        count = Math.max(0, Math.min(count, mTotalRows - mScreenRows));
-        mActiveTranscriptRows = count;
-        for (int y = -count; y < 0; y++) mLines[externalToInternalRow(y)] = new TerminalRow(mColumns, TextStyle.NORMAL);
-    }
-
     public void clearTranscript() {
         if (mScreenFirstRow < mActiveTranscriptRows) {
             Arrays.fill(mLines, mTotalRows + mScreenFirstRow - mActiveTranscriptRows, mTotalRows, null);

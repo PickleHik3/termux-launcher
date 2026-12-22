@@ -398,6 +398,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             termuxSessions.get(i).killIfExecuting(this, processResult);
             if (!processResult)
                 mShellManager.mTermuxSessions.remove(termuxSessions.get(i));
+            termuxSessions.get(i).getTerminalSession().release();
         }
         for (int i = 0; i < termuxTasks.size(); i++) {
             ExecutionCommand executionCommand = termuxTasks.get(i).getExecutionCommand();
@@ -910,6 +911,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // SIGKILLs a running shell; a no-op once the command has executed.
         termuxSession.killIfExecuting(this, false);
         mShellManager.mTermuxSessions.remove(termuxSession);
+        termuxSession.getTerminalSession().release();
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.termuxSessionListNotifyUpdated();
         updateNotification();
@@ -928,6 +930,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             if (executionCommand != null && executionCommand.isPluginExecutionCommand)
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand);
             mShellManager.mTermuxSessions.remove(termuxSession);
+            termuxSession.getTerminalSession().release();
             // Notify the activity that the sessions list has been updated if it is in the
             // foreground
             if (mTermuxTerminalSessionActivityClient != null)

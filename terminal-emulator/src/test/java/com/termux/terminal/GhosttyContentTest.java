@@ -272,21 +272,29 @@ public class GhosttyContentTest extends TerminalTestCase {
         }
     }
 
-    public void testReleaseHandsTheHistoryToTheJavaTranscript() {
+    /** A closing pane, scrolled back or not, may draw once more after its session is dropped. */
+    public void testAClosedCoreStillAnswersADrawAndIgnoresOutput() {
         if (!libraryBuilt()) return;
         TerminalEmulator ghostty = emulator(8, 4, 100, true);
         feed(ghostty, numbered(0, 300));
         TerminalContent g = ghostty.getContent();
-        List<String> before = new ArrayList<>();
-        for (int y = -g.historyRows(); y < g.screenRows(); y++) before.add(rowText(g, y));
-        long firstIndex = g.firstRowIndex();
-        ghostty.releaseGhosttyCore();
-        TerminalContent java = ghostty.getContent();
-        assertSame(ghostty.getScreen(), java);
+        int history = g.historyRows();
+        List<String> drawn = new ArrayList<>();
+        for (int y = -6; y < g.screenRows(); y++) drawn.add(rowText(g, y));
+        int cores = GhosttyMemory.liveCores();
+
+        ghostty.closeGhosttyCore();
+        assertEquals("the native terminal is freed", cores - 1, GhosttyMemory.liveCores());
+        feed(ghostty, "late output\r\n");
+        ghostty.resize(8, 4, INITIAL_CELL_WIDTH_PIXELS + 1, INITIAL_CELL_HEIGHT_PIXELS);
+        g = ghostty.getContent();
+        assertEquals(history, g.historyRows());
         List<String> after = new ArrayList<>();
-        for (int y = -java.historyRows(); y < java.screenRows(); y++) after.add(rowText(java, y));
-        assertEquals(before, after);
-        assertEquals(firstIndex, java.firstRowIndex());
+        for (int y = 0; y < g.screenRows(); y++) after.add(rowText(g, y));
+        assertEquals(drawn.subList(6, drawn.size()), after);
+        for (int y = -history; y < 0; y++) g.row(y);
+        ghostty.resize(12, 6, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS);
+        for (int y = -ghostty.getContent().historyRows(); y < 6; y++) ghostty.getContent().row(y);
     }
 
     public void testPromptJumpsReachAPromptInHistoryOnTheGhosttyCore() {

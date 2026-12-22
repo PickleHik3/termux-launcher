@@ -121,6 +121,9 @@ public class TerminalSession extends TerminalOutput {
     /** Whether {@link #finishIfRunning()} ended the process, rather than a signal from elsewhere. */
     private boolean mFinishRequested;
 
+    /** Whether the app has dropped this session ({@link #release}). */
+    private boolean mReleased;
+
     /**
      * The file descriptor referencing the master half of a pseudo-terminal pair, resulting from calling
      * {@link JNI#createSubprocess(String, String, String[], String[], int[], int, int, int, int)}.
@@ -449,13 +452,52 @@ public class TerminalSession extends TerminalOutput {
         mTerminalToProcessIOQueue.close();
         mProcessToTerminalIOQueue.close();
         JNI.close(mTerminalFileDescriptor);
+    }
+
+    /**
+     * The process has ended: leave the line that says so. The terminal stays as it is until the app
+     * drops the session ({@link #release}), so a pane that stays can still be scrolled and read; one
+     * already dropped is freed here.
+     */
+    void endTerminal(int exitCode) {
+        if (mEmulator == null) return;
         // A pending kitty animation tick sits on the main looper holding this session's emulator,
         // both its buffers and every stored frame, and re-arms itself each time it runs — so a
         // closed pane keeps its images alive, and keeps decoding them, for the life of the process.
         // The emulator is only safe to touch from the main thread, which is where this runs.
-        if (mEmulator != null) mEmulator.shutdownKittyGraphics();
-        if (mEmulator != null) mEmulator.releaseGhosttyCore();
+        mEmulator.shutdownKittyGraphics();
+        // Working and blocked records end with the process (OSC 7501); done and error stay.
+        mEmulator.onProgramStatusProcessExit();
+        if (mReleased) closeTerminal();
+        if (mShowsExitLine) {
+            String exitDescription = "\r\n[Process completed";
+            if (exitCode > 0) {
+                // Non-zero process exit.
+                exitDescription += " (code " + exitCode + ")";
+            } else if (exitCode < 0) {
+                // Negated signal.
+                exitDescription += " (signal " + (-exitCode) + ")";
+            }
+            mEmulator.appendExitLine(exitDescription + " - press Enter]");
+        }
+        // A finished pane that stays compresses its history like any quiet one.
+        onGhosttyOutput();
+    }
+
+    /**
+     * The app has dropped this session: no pane will show it and nothing will read its text again.
+     * Frees the native terminal behind it, now or, while its process still runs, as soon as that has
+     * ended. A finished session keeps its terminal until this is called, so its text can still be
+     * read, searched and scrolled. Main thread only.
+     */
+    public void release() {
+        mReleased = true;
+        if (!isRunning()) closeTerminal();
+    }
+
+    private void closeTerminal() {
         mGhosttyIdleCompressor.cancel();
+        if (mEmulator != null) mEmulator.closeGhosttyCore();
     }
 
     /**
@@ -944,21 +986,7 @@ public class TerminalSession extends TerminalOutput {
                 drainProcessOutputBeforeExit();
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
-                // Working and blocked records end with the process (OSC 7501); done and error stay.
-                if (mEmulator != null) mEmulator.onProgramStatusProcessExit();
-                String exitDescription = "\r\n[Process completed";
-                if (exitCode > 0) {
-                    // Non-zero process exit.
-                    exitDescription += " (code " + exitCode + ")";
-                } else if (exitCode < 0) {
-                    // Negated signal.
-                    exitDescription += " (signal " + (-exitCode) + ")";
-                }
-                exitDescription += " - press Enter]";
-                if (mShowsExitLine) {
-                    byte[] bytesToWrite = exitDescription.getBytes(StandardCharsets.UTF_8);
-                    mEmulator.append(bytesToWrite, bytesToWrite.length);
-                }
+                endTerminal(exitCode);
                 notifyScreenUpdate();
                 mClient.onSessionFinished(TerminalSession.this);
             } else {
