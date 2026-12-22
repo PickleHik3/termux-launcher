@@ -428,10 +428,9 @@ final class DockEditorOverlay extends View {
         mAccentText.setTextSize(textSize);
         mAccentText.setTextAlign(Paint.Align.RIGHT);
         mPageDotPaint.setColor(onSurface);
-        mSaidFill.setColor(com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorSurfaceInverse, 0xFF303030));
-        mSaidText.setColor(com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceInverse, 0xFFFFFFFF));
+        // The same pill edit mode says a refusal in while something is carried.
+        mSaidFill.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedFill(context) | 0xFF000000);
+        mSaidText.setColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
         mSaidText.setTextSize(textSize);
         mSaidText.setTextAlign(Paint.Align.CENTER);
         // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.

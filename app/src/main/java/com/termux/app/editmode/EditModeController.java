@@ -3804,6 +3804,7 @@ public final class EditModeController {
         if (mBinView != null) setVisible(mBinView, shown);
         if (mShelfScroll != null) mShelfScroll.setAlpha(shown ? SHELF_BEHIND_BIN : 1f);
         if (!shown && mGhostView != null) setVisible(mGhostView, false);
+        if (!shown) mGhostOverBin = false;
         if (!shown && mBinOver != null) mBinOver.accept(false);
     }
 
@@ -3842,6 +3843,8 @@ public final class EditModeController {
 
         @Override public void onBinHover(boolean over) {
             if (mBinOver != null) mBinOver.accept(over);
+            mGhostOverBin = over;
+            if (mGhostView != null) fadeGhost(mGhostView, true);
         }
     };
     private final int[] mBinAt = new int[2];
@@ -3888,9 +3891,26 @@ public final class EditModeController {
         overlay.getLocationOnScreen(mGhostAt);
         ghost.setTranslationX(screen.left - mGhostAt[0] - ghost.getLeft());
         ghost.setTranslationY(screen.top - mGhostAt[1] - ghost.getTop());
-        ghost.setAlpha(refused ? 0.6f : 1f);
+        mGhostRefused = refused;
+        boolean stood = ghost.getVisibility() == View.VISIBLE;
         setVisible(ghost, true);
+        fadeGhost(ghost, stood);
         placeWords();
+    }
+
+    private boolean mGhostRefused;
+    private boolean mGhostOverBin;
+    private float mGhostAlpha = 1f;
+    private static final long GHOST_FADE_MS = 120L;
+
+    /** The ghost goes into the bin while the finger is over it, off the bin's words, and pales where it cannot land. */
+    private void fadeGhost(@NonNull View ghost, boolean eased) {
+        float alpha = mGhostOverBin ? 0f : mGhostRefused ? 0.6f : 1f;
+        if (alpha == mGhostAlpha && eased) return;
+        mGhostAlpha = alpha;
+        ghost.animate().cancel();
+        if (eased) ghost.animate().alpha(alpha).setDuration(GHOST_FADE_MS).start();
+        else ghost.setAlpha(alpha);
     }
 
     /** The carried item's picture from the Dock (its owner recycles it after letting go here), or null. */

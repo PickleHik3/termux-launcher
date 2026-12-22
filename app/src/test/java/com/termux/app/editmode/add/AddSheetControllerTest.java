@@ -129,6 +129,28 @@ public class AddSheetControllerTest {
         assertEquals(at[1] - layer[1], ghost.getTranslationY(), 1f);
     }
 
+    /** The widgets are drawn for the width they stand at before the first frame, not a frame later. */
+    @Test public void widgetsAreDrawnAtTheirWidthBeforeTheFirstFrame() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.picture = new android.graphics.Picture();
+        dock.picture.beginRecording(100, 60);
+        dock.picture.endRecording();
+        f.providers.add(dock);
+        FrameLayout holder = new FrameLayout(f.activity);
+        holder.addView(f.sheet.shelf(f.activity));
+        f.layer.addView(holder);
+        holder.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY));
+        holder.layout(0, 0, 800, 2000);
+        DockShelfFlow.WidgetTile widget = (DockShelfFlow.WidgetTile) tile(f, ESC.label);
+        assertNotNull(widget);
+
+        holder.getViewTreeObserver().dispatchOnPreDraw();
+
+        assertFalse(widget.face.wantsPicture());
+    }
+
     @Nullable
     private static View tile(@NonNull Fixture f, @NonNull String label) {
         ViewGroup flow = f.sheet.shelfFlowForTest();

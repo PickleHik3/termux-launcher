@@ -128,9 +128,10 @@ final class DockShelfFlow extends ViewGroup {
             asks |= child instanceof WidgetTile && ((WidgetTile) child).face.wantsPicture();
         }
         if (!asks || mWidthsTold || mOnWidths == null) return;
-        // Drawing one places the Dock's own cells: after this pass, never inside it.
+        // Drawing one places the Dock's own cells: after this pass and never inside it, yet before the
+        // frame is drawn, so a widget is not seen at one width and then at another.
         mWidthsTold = true;
-        post(() -> {
+        androidx.core.view.OneShotPreDrawListener.add(this, () -> {
             mWidthsTold = false;
             if (mOnWidths != null) mOnWidths.run();
         });
