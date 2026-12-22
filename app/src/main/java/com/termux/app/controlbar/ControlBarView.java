@@ -29,6 +29,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
+import com.termux.app.terminal.PreDrawHook;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.R;
@@ -938,6 +939,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private ControlBarView(@NonNull Context context, @NonNull Listener listener, boolean topSpot) {
         super(context);
+        mBeforeDraw.setOn(true);
         mListener = listener;
         mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
         if (mTopSpot != null) mTopSpot.setGapSink(this::setCameraGap);
@@ -1706,13 +1708,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mLandX;
     private float mLandY;
 
-    @NonNull private final android.view.ViewTreeObserver.OnPreDrawListener mBeforeDraw = this::beforeDraw;
+    /** Always on; it listens only while the Dock is attached. */
+    @NonNull private final PreDrawHook mBeforeDraw = new PreDrawHook(this, this::beforeDraw);
 
     /**
      * After the layout pass and before its frame is drawn: what was let go sets out from the finger though
      * the Dock grew or shrank under it, and the editor's marks are drawn on the Dock of this frame.
      */
-    private boolean beforeDraw() {
+    private void beforeDraw() {
         if (mGlide.running()) {
             locate();
             mGlide.settleLanded(mLandX - mStageAt[0], mLandY - mStageAt[1] - contentTopPx());
@@ -1721,7 +1724,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mMainHandler.removeCallbacks(mBuildStage);
             buildStageGeometry();
         }
-        return true;
     }
 
     /**
@@ -7099,7 +7101,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        getViewTreeObserver().addOnPreDrawListener(mBeforeDraw);
         mSystemWatch.start();
         readSystemAsks();
         if (mTopSpot != null) mTopSpot.attached();
@@ -7107,7 +7108,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @Override
     protected void onDetachedFromWindow() {
-        getViewTreeObserver().removeOnPreDrawListener(mBeforeDraw);
         if (mTopSpot != null) mTopSpot.detached();
         if (mArrivalAnimator != null) mArrivalAnimator.cancel();
         endArrival();
