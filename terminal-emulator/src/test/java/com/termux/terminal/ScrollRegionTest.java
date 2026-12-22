@@ -175,4 +175,10 @@ public class ScrollRegionTest extends TerminalTestCase {
 		withTerminalSized(8, 2).enterString("\033[?69h\033[1;4s\033[1;6Hxyz").assertLinesAre("     xyz", "        ");
 		withTerminalSized(6, 2).enterString("\033[?69h\033[1;4s\033[1;6H\u6f22").assertLinesAre("      ", "\u6f22    ");
 	}
+
+	/** Right of the side margins the cursor goes on to the edge of the screen. */
+	public void testCursorOutsideTheSideMargins() {
+		withTerminalSized(10, 2).enterString("\033[?69h\033[3;5s\033[1;8H\033[C").assertCursorAt(0, 8);
+		enterString("\033[9C").assertCursorAt(0, 9);
+	}
 }

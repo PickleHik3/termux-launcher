@@ -2535,11 +2535,12 @@ public final class TerminalEmulator {
                             't':
                                 // Reverse attributes in rectangular area (DECRARA - http://www.vt100.net/docs/vt510-rm/DECRARA).
                                 boolean reverse = b == 't';
-                                // FIXME: "coordinates of the rectangular area are affected by the setting of origin mode (DECOM)".
-                                int top = Math.min(getArg(0, 1, true) - 1, effectiveBottomMargin) + effectiveTopMargin;
-                                int left = Math.min(getArg(1, 1, true) - 1, effectiveRightMargin) + effectiveLeftMargin;
-                                int bottom = Math.min(getArg(2, mRows, true) + 1, effectiveBottomMargin - 1) + effectiveTopMargin;
-                                int right = Math.min(getArg(3, mColumns, true) + 1, effectiveRightMargin - 1) + effectiveLeftMargin;
+                                // "Coordinates of the rectangular area are affected by the setting of origin mode (DECOM)".
+                                // The bottom and right are inclusive in the sequence and exclusive here.
+                                int top = Math.min(getArg(0, 1, true) - 1 + effectiveTopMargin, effectiveBottomMargin);
+                                int left = Math.min(getArg(1, 1, true) - 1 + effectiveLeftMargin, effectiveRightMargin);
+                                int bottom = Math.min(getArg(2, mRows, true) + effectiveTopMargin, effectiveBottomMargin);
+                                int right = Math.min(getArg(3, mColumns, true) + effectiveLeftMargin, effectiveRightMargin);
                                 if (mArgIndex >= 4) {
                                     if (mArgIndex >= mArgs.length)
                                         mArgIndex = mArgs.length - 1;
@@ -3981,7 +3982,7 @@ public final class TerminalEmulator {
             case 'C':
             case // "CSI${n}a" - Horizontal position relative (HPR). From ISO-6428/ECMA-48.
             'a':
-                setCursorCol(Math.min(mRightMargin - 1, mCursorCol + getArg0(1)));
+                setCursorCol(Math.min(lineEnd(mCursorCol) - 1, mCursorCol + getArg0(1)));
                 break;
             case // "CSI${n}D" - Cursor backward (CUB) ${n} columns.
             'D':
