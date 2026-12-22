@@ -147,7 +147,7 @@ public final class TopPaneWidgetSlot extends ViewGroup implements TopPaneFeed.Ob
         if (mClock != null && !mClockShown) mClock.setVisibility(GONE);
         mNotifications = findViewById(R.id.terminal_pinned_notifications);
         mMedia = findViewById(R.id.terminal_media_widget);
-        mIcons = new PinnedNotificationIconCache(getContext());
+        mIcons = new PinnedNotificationIconCache(getContext(), () -> applyFeed(false));
         if (mNotifications != null) {
             mNotifications.setVisibility(GONE);
             mNotifications.setListener(this::dismissPinned);
