@@ -3,6 +3,7 @@
     <string name="first_launch_showcase_name">Bienvenue</string>
     <string name="first_launch_showcase_continue">Commencer</string>
     <string name="first_launch_layout_name">Disposition</string>
+    <string name="first_launch_terminal_name">Terminal</string>
     <string name="first_launch_first_time_setup_name">Première configuration</string>
     <string name="first_launch_permissions_name">Autorisations</string>
     <string name="first_launch_getting_around_name">Se déplacer</string>

@@ -8,9 +8,12 @@ import com.termux.ai.FreeAssistantProviders;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallRun;
+import com.termux.app.setup.progress.SetupProgress;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -68,6 +71,14 @@ final class FirstLaunchJobs {
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not write the settings", e);
         }
+        if (jobs.stockShell) {
+            if (!LoginShell.use(new File(TermuxConstants.TERMUX_HOME_DIR_PATH),
+                new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, LoginShell.STOCK)))
+                Logger.logError(LOG_TAG, "Could not go back to " + LoginShell.STOCK);
+            // "New terminals open in Fish now" may still be up.
+            ShellNews.told(app);
+            SetupProgress.checkSoon(app);
+        }
         if (jobs.graphics) {
             try {
                 MesaSetupRun.arm(app);
@@ -77,6 +88,7 @@ final class FirstLaunchJobs {
         }
         if (!jobs.storeItems.isEmpty()) {
             try {
+                if (jobs.storeItems.contains(FirstTimeSetupPlan.ITEM_FISH)) ShellNews.asked(app);
                 InstallRun.get(app).start(InstallJob.of(InstallJob.Kind.FIRST_SETUP,
                         FirstTimeSetupPlan.storeCommand(jobs.storeItems))
                     .named("", "first-setup")

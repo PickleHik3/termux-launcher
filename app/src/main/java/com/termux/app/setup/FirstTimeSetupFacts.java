@@ -60,8 +60,11 @@ final class FirstTimeSetupFacts {
         add(facts, FirstTimeSetupPlan.ITEM_CLAUDE, bin + "/claude", local + "/claude");
         add(facts, FirstTimeSetupPlan.ITEM_CODEX, bin + "/codex", local + "/codex");
         add(facts, FirstTimeSetupPlan.ITEM_OPENCODE, bin + "/opencode", local + "/opencode");
-        add(facts, FirstTimeSetupPlan.ITEM_FISH, bin + "/fish");
         add(facts, FirstTimeSetupPlan.ITEM_FASTFETCH, bin + "/fastfetch", local + "/fastfetch");
+        File home = new File(TermuxConstants.TERMUX_HOME_DIR_PATH);
+        facts.loginShell = LoginShell.name(home);
+        facts.trmxShell = LoginShell.isTrmx(home);
+        facts.ownFishConfig = !facts.trmxShell && new File(home, ".config/fish/config.fish").exists();
         return facts;
     }
 

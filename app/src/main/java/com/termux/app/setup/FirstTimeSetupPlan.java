@@ -20,11 +20,11 @@ final class FirstTimeSetupPlan {
     private FirstTimeSetupPlan() {}
 
     enum RowId {
-        ENGINE, GUI_APPS, ANDROID, VOICE, READ_ALOUD, AGENTS, ASSISTANT, SHELL_TOOLS, FASTFETCH
+        GUI_APPS, ANDROID, VOICE, READ_ALOUD, AGENTS, ASSISTANT, SHELL, FASTFETCH
     }
 
     /** Why a row is grey; the section words it. */
-    enum Unavailable { NONE, EDITION, ENGINE, MODELS, SIXTY_FOUR_BIT }
+    enum Unavailable { NONE, EDITION, MODELS, SIXTY_FOUR_BIT }
 
     /** The store's ids for the tools the card installs. */
     static final String ITEM_ANDROID = "termux-api-shims";
@@ -59,6 +59,12 @@ final class FirstTimeSetupPlan {
         @NonNull Set<String> installedModels = new HashSet<>();
         boolean graphicsDone;
         @NonNull Set<String> installedItems = new HashSet<>();
+        /** The shell new terminals open in, by name. */
+        @NonNull String loginShell = LoginShell.STOCK;
+        /** That shell is Fish with the store's setup. */
+        boolean trmxShell;
+        /** There is a config.fish without the Trmx setup in use; edits in it stay. */
+        boolean ownFishConfig;
 
         boolean itemDone(@NonNull String item) {
             return installedItems.contains(item);
@@ -75,8 +81,6 @@ final class FirstTimeSetupPlan {
     @NonNull
     static Unavailable unavailable(@NonNull RowId row, @NonNull Facts facts) {
         switch (row) {
-            case ENGINE:
-                return facts.ghosttyAvailable ? Unavailable.NONE : Unavailable.ENGINE;
             case GUI_APPS:
                 return facts.edition == AppEdition.NIX ? Unavailable.EDITION : Unavailable.NONE;
             case VOICE:
@@ -85,6 +89,8 @@ final class FirstTimeSetupPlan {
             case AGENTS:
                 if (facts.edition == AppEdition.NIX) return Unavailable.EDITION;
                 return facts.is64Bit ? Unavailable.NONE : Unavailable.SIXTY_FOUR_BIT;
+            // The store installs these with the package manager, which that edition has not.
+            case SHELL:
             case FASTFETCH:
                 return facts.edition == AppEdition.NIX ? Unavailable.EDITION : Unavailable.NONE;
             default:
@@ -113,8 +119,8 @@ final class FirstTimeSetupPlan {
             case ASSISTANT:
                 return picks.assistantLocal && facts.assistantModel != null
                     && facts.installedModels.contains(facts.assistantModel);
-            case SHELL_TOOLS:
-                return facts.itemDone(ITEM_FISH);
+            case SHELL:
+                return facts.trmxShell;
             case FASTFETCH:
                 return facts.itemDone(ITEM_FASTFETCH);
             default:
@@ -127,6 +133,29 @@ final class FirstTimeSetupPlan {
         if (facts.updater) return false;
         return (row == RowId.GUI_APPS || row == RowId.ANDROID)
             && unavailable(row, facts) == Unavailable.NONE;
+    }
+
+    /** What the terminal step offers beside the Trmx setup. */
+    enum OtherShell {
+        /** The edition's own shell, which is what runs now. */
+        STOCK,
+        /** The Trmx setup runs now: the edition's own shell again, removing nothing. */
+        BACK_TO_STOCK,
+        /** A shell the person chose themselves: nothing changes. */
+        KEEP
+    }
+
+    @NonNull
+    static OtherShell otherShell(@NonNull Facts facts) {
+        if (facts.trmxShell) return OtherShell.BACK_TO_STOCK;
+        return LoginShell.STOCK.equals(facts.loginShell) ? OtherShell.STOCK : OtherShell.KEEP;
+    }
+
+    /** The terminal step starts on the Trmx setup on a fresh install, else on what is there now. */
+    static boolean startsOnTrmxShell(@NonNull Facts facts) {
+        if (facts.trmxShell) return true;
+        return !facts.updater && unavailable(RowId.SHELL, facts) == Unavailable.NONE
+            && otherShell(facts) == OtherShell.STOCK;
     }
 
     /** Sets {@code picks} to what the card starts on. */
@@ -145,7 +174,6 @@ final class FirstTimeSetupPlan {
         picks.codingAgents = false;
         picks.agents.clear();
         picks.assistant = false;
-        picks.shellTools = false;
         picks.fastfetch = false;
     }
 
@@ -162,6 +190,8 @@ final class FirstTimeSetupPlan {
         @Nullable String engine;
         /** The display GUI apps open on ("wayland" or "x11"), or null to leave it. */
         @Nullable String display;
+        /** New terminals open in the edition's own shell again. */
+        boolean stockShell;
         /** Install the graphics packages (Mesa and its add-on). */
         boolean graphics;
         /** Store items to install, in order. */
@@ -173,7 +203,7 @@ final class FirstTimeSetupPlan {
         @NonNull String key = "";
 
         boolean isEmpty() {
-            return engine == null && display == null && !graphics && storeItems.isEmpty()
+            return !stockShell && engine == null && display == null && !graphics && storeItems.isEmpty()
                 && models.isEmpty() && provider == null;
         }
     }
@@ -182,11 +212,17 @@ final class FirstTimeSetupPlan {
     @NonNull
     static Jobs jobs(@NonNull FlowPicks picks, @NonNull Facts facts) {
         Jobs jobs = new Jobs();
+        // The terminal step has its own Skip. Its shell comes first: it is what a terminal waits for.
+        if (picks.shellSeeded && !picks.shellSkipped) {
+            if (!picks.trmxShell) jobs.stockShell = otherShell(facts) == OtherShell.BACK_TO_STOCK;
+            else if (unavailable(RowId.SHELL, facts) == Unavailable.NONE && !done(RowId.SHELL, facts, picks))
+                jobs.storeItems.add(ITEM_FISH);
+        }
+        // No step asks about the engine, so no Skip passes it.
+        if (facts.ghosttyAvailable && picks.fastEngine != facts.storedFast)
+            jobs.engine = picks.fastEngine ? "ghostty" : "standard";
         // A skipped card starts nothing, whatever its rows were switched to.
         if (picks.skipped) return jobs;
-        if (unavailable(RowId.ENGINE, facts) == Unavailable.NONE
-            && picks.fastEngine != facts.storedFast)
-            jobs.engine = picks.fastEngine ? "ghostty" : "standard";
         boolean gui = picks.guiApps && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE
             && !done(RowId.GUI_APPS, facts, picks);
         if (gui) {
@@ -199,8 +235,6 @@ final class FirstTimeSetupPlan {
             for (String item : AGENT_ITEMS)
                 if (picks.agents.contains(item) && !facts.itemDone(item)) jobs.storeItems.add(item);
         }
-        if (picks.shellTools && !done(RowId.SHELL_TOOLS, facts, picks))
-            jobs.storeItems.add(ITEM_FISH);
         if (picks.fastfetch && unavailable(RowId.FASTFETCH, facts) == Unavailable.NONE
             && !done(RowId.FASTFETCH, facts, picks))
             jobs.storeItems.add(ITEM_FASTFETCH);
@@ -232,6 +266,9 @@ final class FirstTimeSetupPlan {
         // The store's command is written by the app a moment after the shell files land; wait for it.
         script.append("n=0; while ! command -v tlstore >/dev/null 2>&1 && [ $n -lt 60 ]; do sleep 2; n=$((n+1)); done\n");
         script.append("rc=0\n");
+        // The Trmx setup's prompt asks git about the folder it is in, and the shell files lack it.
+        if (items.contains(ITEM_FISH))
+            script.append("command -v git >/dev/null 2>&1 || pkg install -y git || rc=1\n");
         for (String item : items)
             script.append("tlstore install ").append(item).append(" || rc=1\n");
         script.append("exit $rc");

@@ -12,4 +12,6 @@
     <string name="setup_progress_short_waiting">En attente</string>
     <string name="setup_progress_short_attention">Non terminé</string>
     <string name="setup_progress_dismiss">Masquer la progression de la configuration</string>
+    <string name="setup_progress_shell_ready">Les nouveaux terminaux s’ouvrent dans Fish</string>
+    <string name="setup_progress_short_shell_ready">Fish est prêt</string>
 </resources>

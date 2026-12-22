@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_setup_engine_title">Движок терминала</string>
-    <string name="first_setup_engine_termux">Termux</string>
-    <string name="first_setup_engine_libghostty">libghostty</string>
     <string name="first_setup_section_recommended">Рекомендуется</string>
     <string name="first_setup_section_ai">Функции ИИ</string>
     <string name="first_setup_section_quick">Быстрый старт</string>
@@ -32,15 +29,24 @@
     <string name="first_setup_key_hint">Скопируйте ключ и нажмите здесь, чтобы вставить</string>
     <string name="first_setup_key_pasted">Ключ вставлен, оканчивается на %1$s. Нажмите, чтобы вставить другой.</string>
     <string name="first_setup_key_page">Где взять бесплатный ключ</string>
-    <string name="first_setup_shell_title">Инструменты оболочки</string>
-    <string name="first_setup_shell_line">оболочка fish с темой Material</string>
     <string name="first_setup_fastfetch_title">fastfetch</string>
     <string name="first_setup_fastfetch_line">fastfetch с поддержкой .gif</string>
     <string name="first_setup_unavailable_edition">Нет в этой редакции.</string>
-    <string name="first_setup_unavailable_engine">Телефон не сможет это загрузить.</string>
     <string name="first_setup_unavailable_models">Телефон не может запускать модели.</string>
     <string name="first_setup_unavailable_64bit">Нужен 64-битный телефон.</string>
     <string name="first_setup_installed_note">Установлено</string>
     <string name="first_setup_installed">Уже настроено.</string>
     <string name="install_title_first_setup">Первая настройка</string>
+    <string name="first_setup_shell_heading">Терминал на ваш вкус</string>
+    <string name="first_setup_shell_trmx_title">Настройка Trmx</string>
+    <string name="first_setup_shell_trmx_line">Наша настройка Fish: приглашение и цвета файлов следуют вашей палитре Material.</string>
+    <string name="first_setup_shell_trmx_later">Установится после настройки. Когда всё будет готово, новые терминалы откроются в Fish.</string>
+    <string name="first_setup_shell_trmx_keeps_config">Добавит приглашение и инструменты. Ваш config.fish останется как есть.</string>
+    <string name="first_setup_shell_trmx_in_use">Это у вас уже есть.</string>
+    <string name="first_setup_shell_stock_title">Начать с чистого листа</string>
+    <string name="first_setup_shell_stock_line">Старый добрый Termux (Bash).</string>
+    <string name="first_setup_shell_stock_line_edition">Оболочка этой редакции (Bash).</string>
+    <string name="first_setup_shell_back_line">Fish и его файлы останутся установленными.</string>
+    <string name="first_setup_shell_keep_title">Оставить мою оболочку</string>
+    <string name="first_setup_shell_keep_line">Новые терминалы и дальше открываются в %1$s.</string>
 </resources>

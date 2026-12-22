@@ -34,7 +34,7 @@ public class FirstTimeSetupPlanTest {
         assertTrue(picks.wayland);
         assertTrue(picks.androidIntegration);
         assertFalse(picks.voiceDictate || picks.readAloud || picks.codingAgents || picks.assistant
-            || picks.shellTools || picks.fastfetch);
+            || picks.fastfetch);
         assertEquals("groq", picks.assistantProvider);
     }
 
@@ -168,28 +168,65 @@ public class FirstTimeSetupPlanTest {
     @Test
     public void installedToolsShowDoneAndAreNeverInstalledAgain() {
         FirstTimeSetupPlan.Facts facts = fresh();
-        facts.installedItems.add(FirstTimeSetupPlan.ITEM_FISH);
         facts.installedItems.add(FirstTimeSetupPlan.ITEM_FASTFETCH);
         facts.installedItems.add(FirstTimeSetupPlan.ITEM_ANDROID);
         FlowPicks picks = seeded(facts);
-        picks.shellTools = true;
         picks.fastfetch = true;
-        assertTrue(FirstTimeSetupPlan.done(FirstTimeSetupPlan.RowId.SHELL_TOOLS, facts, picks));
         assertTrue(FirstTimeSetupPlan.done(FirstTimeSetupPlan.RowId.ANDROID, facts, picks));
         assertFalse(picks.androidIntegration);
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
     }
 
-    @Test
-    public void shellToolsAndFastfetchInstallInOrder() {
-        FirstTimeSetupPlan.Facts facts = fresh();
+    /** The picks of a flow that showed the terminal step and skipped the rest. */
+    private static FlowPicks shellPick(FirstTimeSetupPlan.Facts facts) {
         FlowPicks picks = seeded(facts);
-        picks.guiApps = false;
-        picks.androidIntegration = false;
-        picks.shellTools = true;
-        picks.fastfetch = true;
-        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.ITEM_FASTFETCH),
-            FirstTimeSetupPlan.jobs(picks, facts).storeItems);
+        facts.storedFast = picks.fastEngine;
+        picks.trmxShell = FirstTimeSetupPlan.startsOnTrmxShell(facts);
+        picks.shellSeeded = true;
+        picks.skipped = true;
+        return picks;
+    }
+
+    @Test
+    public void aFreshInstallGetsFishFirstUnlessBashIsPickedOrTheStepSkipped() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = shellPick(facts);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FISH), FirstTimeSetupPlan.jobs(picks, facts).storeItems);
+        picks.skipped = false;
+        assertEquals(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.jobs(picks, facts).storeItems.get(0));
+
+        picks.skipped = true;
+        picks.trmxShell = false;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+        picks.trmxShell = true;
+        picks.shellSkipped = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+    }
+
+    @Test
+    public void aRepeatedSetupLeavesTheShellAloneUntilAnotherIsPicked() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.updater = true;
+        for (String shell : new String[] {"bash", "zsh", "fish"}) {
+            facts.loginShell = shell;
+            assertTrue(shell, FirstTimeSetupPlan.jobs(shellPick(facts), facts).isEmpty());
+        }
+        facts.trmxShell = true;
+        FlowPicks picks = shellPick(facts);
+        assertTrue(picks.trmxShell);
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+        picks.trmxShell = false;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).stockShell);
+    }
+
+    @Test
+    public void theNixEditionKeepsItsOwnShell() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.edition = AppEdition.NIX;
+        FlowPicks picks = shellPick(facts);
+        assertFalse(picks.trmxShell);
+        picks.trmxShell = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
     }
 
     @Test
@@ -251,10 +288,20 @@ public class FirstTimeSetupPlanTest {
         // The Recommended rows start switched on for a fresh install; Skip must not install them.
         FirstTimeSetupPlan.Facts facts = fresh();
         FlowPicks picks = seeded(facts);
+        facts.storedFast = picks.fastEngine;
         picks.skipped = true;
         assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
         picks.skipped = false;
         assertFalse(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+    }
+
+    @Test
+    public void skippingTheDownloadsStillGivesAFreshInstallTheFastEngine() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.ghosttyAvailable = true;
+        FlowPicks picks = seeded(facts);
+        picks.skipped = true;
+        assertEquals("ghostty", FirstTimeSetupPlan.jobs(picks, facts).engine);
     }
 
     @Test

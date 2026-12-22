@@ -1483,10 +1483,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
-    /** The {@code fallback_font} chain in config order, as the renderer's array form. */
-    private static android.graphics.Typeface[] fallbackTypefaces(
-        @NonNull TerminalFontLoader.Faces faces) {
-        return faces.fallbackFonts.toArray(new android.graphics.Typeface[0]);
+    /**
+     * The {@code fallback_font} chain in config order, as the renderer's array form. The app's own
+     * symbols face comes last, so a prompt's icons show in a font that has none.
+     */
+    private android.graphics.Typeface[] fallbackTypefaces(@NonNull TerminalFontLoader.Faces faces) {
+        java.util.List<android.graphics.Typeface> chain = new java.util.ArrayList<>(faces.fallbackFonts);
+        android.graphics.Typeface symbols =
+            com.termux.shared.termux.font.NerdFontSpans.typeface(mContext);
+        if (symbols != null) chain.add(symbols);
+        return chain.toArray(new android.graphics.Typeface[0]);
     }
 
     private void reportFontErrors(@NonNull java.util.List<String> errors) {

@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The First time setup card: the terminal engine, then what to download and install, in the
+ * The First time setup card: what to download and install, in the
  * settings look. It only holds picks ({@link FlowPicks}); {@link FirstLaunchJobs} runs them after
  * the flow finishes. The rows, their start values and their greying are
  * {@link FirstTimeSetupPlan}'s.
@@ -68,9 +68,6 @@ final class FirstTimeSetupSection implements SetupSection {
         LinearLayout page = FlowRows.page(context);
         FlowRows.heading(page, R.string.first_launch_first_time_setup_name, 0);
 
-        LinearLayout engine = FlowRows.section(page, 0);
-        engineRow(engine, facts, picks);
-
         LinearLayout recommended = FlowRows.section(page, R.string.first_setup_section_recommended);
         guiRow(recommended, group, facts, picks);
         itemRow(recommended, FirstTimeSetupPlan.RowId.ANDROID, R.string.first_setup_android_title,
@@ -84,9 +81,6 @@ final class FirstTimeSetupSection implements SetupSection {
         assistantRow(ai, group, facts, picks);
 
         LinearLayout quick = FlowRows.section(page, R.string.first_setup_section_quick);
-        itemRow(quick, FirstTimeSetupPlan.RowId.SHELL_TOOLS, R.string.first_setup_shell_title,
-            R.string.first_setup_shell_line, facts, picks, picks.shellTools,
-            on -> picks.shellTools = on);
         itemRow(quick, FirstTimeSetupPlan.RowId.FASTFETCH, R.string.first_setup_fastfetch_title,
             R.string.first_setup_fastfetch_line, facts, picks, picks.fastfetch,
             on -> picks.fastfetch = on);
@@ -100,25 +94,6 @@ final class FirstTimeSetupSection implements SetupSection {
     }
 
     // ---- rows -------------------------------------------------------------------------------
-
-    private void engineRow(@NonNull LinearLayout container, @NonNull FirstTimeSetupPlan.Facts facts,
-                           @NonNull FlowPicks picks) {
-        Context context = container.getContext();
-        FlowRows.Row row = FlowRows.row(container, R.string.first_setup_engine_title, 0);
-        FirstTimeSetupPlan.Unavailable why =
-            FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.ENGINE, facts);
-        if (why != FirstTimeSetupPlan.Unavailable.NONE) {
-            picks.fastEngine = false;
-            row.setUnavailable(reason(context, why));
-            return;
-        }
-        View pills = FlowRows.pills(context, new CharSequence[] {
-            context.getString(R.string.first_setup_engine_termux),
-            context.getString(R.string.first_setup_engine_libghostty)},
-            picks.fastEngine ? 1 : 0, index -> picks.fastEngine = index == 1);
-        row.end.addView(pills, new LinearLayout.LayoutParams(SetupUi.dp(context, 210),
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
 
     private void guiRow(@NonNull LinearLayout container, @NonNull FlowRows.Group group,
                         @NonNull FirstTimeSetupPlan.Facts facts, @NonNull FlowPicks picks) {
@@ -465,7 +440,6 @@ final class FirstTimeSetupSection implements SetupSection {
     private static String reason(@NonNull Context context, @NonNull FirstTimeSetupPlan.Unavailable why) {
         switch (why) {
             case EDITION: return context.getString(R.string.first_setup_unavailable_edition);
-            case ENGINE: return context.getString(R.string.first_setup_unavailable_engine);
             case MODELS: return context.getString(R.string.first_setup_unavailable_models);
             case SIXTY_FOUR_BIT: return context.getString(R.string.first_setup_unavailable_64bit);
             default: return "";
