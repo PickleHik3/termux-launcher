@@ -141,7 +141,6 @@
     <!-- The root: search, then Appearance and the groups. -->
     <string name="trmx_settings_search_hint">Search settings</string>
     <string name="trmx_settings_edit_summary">Change how Home and the windows look</string>
-    <string name="trmx_settings_changed_title">Changed</string>
     <string name="trmx_settings_changed_row_title">Changed settings</string>
     <string name="trmx_settings_changed_row_summary">See what differs from its default, and reset it</string>
     <string name="trmx_settings_changed_none">Every setting is at its default</string>

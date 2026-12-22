@@ -42,7 +42,7 @@ public final class TrmxChangedFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
-        if (getActivity() != null) getActivity().setTitle(R.string.trmx_settings_changed_title);
+        if (getActivity() != null) getActivity().setTitle(R.string.trmx_settings_changed_row_title);
         build();
     }
 

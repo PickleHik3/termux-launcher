@@ -163,16 +163,18 @@ public final class SettingsLayoutUtils {
         String key = preference.getKey();
         if (key == null) return false;
         return EDITOR_DOOR_KEYS.contains(key)
+            || key.endsWith(".KeyboardLayoutEditorFragment")
             || key.startsWith(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX)
             || key.equals(com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_KEY_PREFIX
                 + com.termux.app.fragments.settings.trmx.TrmxSettingsTree.ACTION_ARRANGE_DOCK);
     }
 
-    /** The "Edit on screen" rows of the older pages, which open the appearance editor. */
+    /** The root's Appearance row, and the "Edit on screen" rows of the older pages. */
     private static final Set<String> EDITOR_DOOR_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
         "home_layout_editor", "terminal_layout_editor", "status_layout_editor",
         "terminal_text_layout_editor", "terminal_windows_layout_editor", "fonts_layout_editor",
-        "customize_keyboard_surface"));
+        "customize_keyboard_surface",
+        com.termux.app.fragments.settings.trmx.TrmxSettingsRoot.KEY_EDIT));
 
     private static boolean usesCardLayout(@NonNull Preference preference) {
         return "tai_model_privacy_notice".equals(preference.getKey());

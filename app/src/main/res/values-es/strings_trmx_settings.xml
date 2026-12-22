@@ -117,7 +117,6 @@
     </string-array>
     <string name="trmx_settings_search_hint">Buscar en Ajustes</string>
     <string name="trmx_settings_edit_summary">Cambia el aspecto de Inicio y de las ventanas</string>
-    <string name="trmx_settings_changed_title">Cambiados</string>
     <string name="trmx_settings_changed_row_title">Ajustes cambiados</string>
     <string name="trmx_settings_changed_row_summary">Mira lo que no está en su valor predeterminado y restablécelo</string>
     <string name="trmx_settings_changed_none">Todos los ajustes están en su valor predeterminado</string>
