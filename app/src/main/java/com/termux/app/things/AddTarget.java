@@ -138,6 +138,14 @@ public interface AddTarget {
         return null;
     }
 
+    /** {@code item} was picked up from the sheet, wherever the finger is: show where it can go. */
+    default void carryBegan(@NonNull AddItem item) {
+    }
+
+    /** The carry {@link #carryBegan} told of is over, dropped here or not. */
+    default void carryEnded(@NonNull AddItem item) {
+    }
+
     /** The carry moved off this target, or ended without a drop here: let go of what it showed. */
     default void carryLeft(@NonNull AddItem item) {
     }

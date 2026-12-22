@@ -172,6 +172,23 @@ public class AddSheetControllerTest {
         return null;
     }
 
+    /** Picked up with the finger nowhere near the Dock, the Dock knows; let go there, it knows that too. */
+    @Test public void theDockIsToldOfAPickUpBeforeTheFingerReachesIt() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        f.layer.addView(shelf, new FrameLayout.LayoutParams(800, ViewGroup.LayoutParams.WRAP_CONTENT));
+        f.pictureBottom = 0f;
+        f.sheet.shelfHoldForTest(shelf, ESC, 50f, 50f);
+        assertTrue(dock.told);
+        assertEquals("never over it", -1f, dock.lastX, 0f);
+        MotionEvent up = MotionEvent.obtain(0L, 10L, MotionEvent.ACTION_UP, 50f, 50f, 0);
+        shelf.dispatchTouchEvent(up);
+        up.recycle();
+        assertFalse(dock.told);
+    }
+
     /** A target that shows its drops itself (the Dock) is not made to pick them; the others are. */
     @Test public void aDropIsPickedOnlyWhereTheTargetAsks() {
         Fixture f = new Fixture();
@@ -509,6 +526,13 @@ public class AddSheetControllerTest {
             over = false;
             return prefix + item.key;
         }
+
+        /** Told of a pick-up and not yet of its end. */
+        boolean told;
+
+        @Override public void carryBegan(@NonNull AddItem item) { told = true; }
+
+        @Override public void carryEnded(@NonNull AddItem item) { told = false; }
 
         @Override public void carryLeft(@NonNull AddItem item) {
             left++;

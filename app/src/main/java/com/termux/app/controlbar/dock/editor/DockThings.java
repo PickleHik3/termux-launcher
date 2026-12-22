@@ -1640,13 +1640,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorOverlay overlay = mOverlay;
         if (controller == null || overlay == null || !controller.isOpen() || controller.railed()) return false;
-        if (mCarried != item) {
-            carryLeft(item);
-            DockButton button = buttonOf(item);
-            DockBlock block = button == null ? blockOf(item) : null;
-            if (!controller.beginCarry(button, block)) return false;
-            mCarried = item;
-        }
+        if (mCarried != item && !hold(controller, item)) return false;
         origin();
         float x = rawX - mAt[0];
         float y = rawY - mAt[1];
@@ -1665,7 +1659,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public String dropAt(@NonNull AddItem item, float rawX, float rawY) {
         DockEditorController controller = mController;
         if (controller == null || mCarried != item || !controller.holding()) {
-            carryLeft(item);
+            letGo();
             return null;
         }
         origin();
@@ -1717,10 +1711,40 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void carryLeft(@NonNull AddItem item) {
         DockEditorController controller = mController;
+        // Off the Dock it is still held: the Dock goes on showing where it can go.
+        if (mCarried == null) return;
+        if (controller != null) controller.holdAway();
+        if (mOverlay != null) mOverlay.clearHold();
+    }
+
+    @Override
+    public void carryBegan(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.railed()) return;
+        if (hold(controller, item) && mOverlay != null) mOverlay.invalidate();
+    }
+
+    @Override
+    public void carryEnded(@NonNull AddItem item) {
+        letGo();
+    }
+
+    private boolean hold(@NonNull DockEditorController controller, @NonNull AddItem item) {
+        letGo();
+        DockButton button = buttonOf(item);
+        if (!controller.beginCarry(button, button == null ? blockOf(item) : null)) return false;
+        mCarried = item;
+        return true;
+    }
+
+    /** What is held is put down, and the Dock shows no more places. */
+    private void letGo() {
         if (mCarried == null) return;
         mCarried = null;
-        if (controller != null) controller.holdCancel();
-        if (mOverlay != null) mOverlay.clearHold();
+        if (mController != null) mController.holdCancel();
+        if (mOverlay == null) return;
+        mOverlay.clearHold();
+        mOverlay.invalidate();
     }
 
     /** The Layout tab's table: every block, placed ones too, then the catalogue's buttons for the layout edited. */

@@ -181,6 +181,15 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     @Override
     public void close() {
+        endCarry();
+        // The list is made anew for each visit: kept, its tiles would hold the wallpaper's frames.
+        mShelfWidgets.clear();
+        mShelfFrame = null;
+        mShelfFlow = null;
+        mShelfSearch = null;
+        mShelfChips = null;
+        mShelfChipScroll = null;
+        mShelfChipsShown = null;
         if (mView == null) return;
         WidgetAddSource widgets = mHost.widgets();
         if (widgets != null) widgets.cancelCatalog();
@@ -511,6 +520,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         carryOrder(mCarryOrder);
         showGhost(view, item);
         view.forwardCarryTo(this::carryEvent);
+        carryBegan(item);
         carryMove(rawX, rawY);
     }
 
@@ -593,6 +603,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
         for (AddTarget target : ordered) if (target.behind()) out.add(target);
     }
 
+    /** The targets are told as it is picked up: the Dock shows where it can go before the finger is there. */
+    private void carryBegan(@NonNull AddItem item) {
+        for (AddTarget target : mCarryOrder) if (target.canPlace(item, null)) target.carryBegan(item);
+    }
+
     private void carryMove(float rawX, float rawY) {
         AddItem item = mCarried;
         if (item == null) return;
@@ -645,8 +660,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddTarget target = mCarryTarget;
         mCarried = null;
         mCarryTarget = null;
-        mCarryOrder.clear();
         if (item != null && target != null) target.carryLeft(item);
+        // Every one that was told of the pick-up, whether or not the finger ever stood over it.
+        if (item != null) for (AddTarget told : mCarryOrder) told.carryEnded(item);
+        mCarryOrder.clear();
         if (mLiftedWidget != null) mLiftedWidget.setAlpha(1f);
         mLiftedWidget = null;
         mGrabX = Float.NaN;
@@ -1043,6 +1060,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         if (widget != null) liftWidget(frame, target, item, widget, rawX, rawY);
         else showGhost(frame, item);
         frame.forwardCarryTo(this::carryEvent);
+        carryBegan(item);
         carryMove(rawX, rawY);
     }
 

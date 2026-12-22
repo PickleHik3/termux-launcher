@@ -1228,8 +1228,7 @@ public final class DockEditorController {
             ? DockEditorGestures.newRowDrop(geometry(), mPage, width, width / 2, x, y) : null;
         if (drop == null) drop = DockEditorGestures.place(geometry(), width, x, y);
         if (drop == null) {
-            mHeldPlace = null;
-            previewCarry(null, null, false);
+            holdAway();
             return null;
         }
         Placement last = mHeldPlace;
@@ -1261,12 +1260,13 @@ public final class DockEditorController {
             if (result.reason() == null) say(Say.NOT_ALLOWED); else notice(result);
             return false;
         }
-        slideIn(result, x, y);
         mHeldButton = null;
         mHeldBlock = null;
         mHeldPlace = null;
-        // The step first, then the preview's end: the Dock goes from what it showed straight to what it holds.
+        // The step first (it lays the rows out again, which drops a slide set before it), then where it slides
+        // from, then the preview's end: the Dock goes from what it showed straight to what it holds.
         boolean placed = step(result, result.spot());
+        if (placed) slideIn(result, x, y);
         endPreview();
         if (placed) closeSheet();
         return placed;
@@ -1281,6 +1281,12 @@ public final class DockEditorController {
         float across = item.width() * row.unitPx() / 2f;
         float down = (row.bounds.bottom - row.bounds.top) / (float) row.lines / 2f;
         landFrom(item, x - across, y - down, x + across, y + down);
+    }
+
+    /** What is held is off the Dock: the Dock stands as it is stored, and the thing stays held. */
+    public void holdAway() {
+        mHeldPlace = null;
+        if (holding()) previewCarry(null, null, false);
     }
 
     /** Puts the held thing down without adding it. */

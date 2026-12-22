@@ -373,6 +373,23 @@ public class DockThingsIntegrationTest {
         assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
     }
 
+    /** The places show from the pick-up to the end of the carry, on the Dock or off it, and not after. */
+    @Test
+    public void thePlacesShowForAsLongAsSomethingIsHeld() {
+        open();
+        things.arrange(true, null);
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        things.carryBegan(esc);
+        assertFalse("before the finger is over the Dock", things.overlay().gridRows().isEmpty());
+        assertTrue(things.carryOver(esc, cellX(7), rowY()));
+        things.carryLeft(esc);
+        assertFalse("and back over the list", things.overlay().gridRows().isEmpty());
+        things.carryEnded(esc);
+        assertTrue(things.overlay().gridRows().isEmpty());
+        assertFalse(controller().holding());
+    }
+
     /** A tile carried from the table and dropped in the free run after c is placed as a tapped one: it flashes and is let go. */
     @Test
     public void aDroppedTileLeavesTheTableStanding() {
