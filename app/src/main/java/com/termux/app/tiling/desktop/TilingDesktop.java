@@ -5049,6 +5049,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 mKeyboardMoveTravelPx, riseLeftPx));
     }
 
+    /** The Dock covers its whole width from {@code coverPx} of the Workspaces' view on this frame ({@link SlideFloor#reachPx}). */
+    public void setDockCover(float coverPx) {
+        if (!mDestroyed) mView.setDockCover(coverPx);
+    }
+
+    /** {@link #setDockCover}'s last word; NaN before the first. */
+    public float dockCoverPx() {
+        return mView.dockCoverPx();
+    }
+
     /** The keyboard's move landed: the room the panes read is the room the view has again. */
     public void endKeyboardMove() {
         if (mDestroyed) return;

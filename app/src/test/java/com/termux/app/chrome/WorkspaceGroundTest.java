@@ -81,6 +81,23 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void theTintRunsOnToADockThatSankBelowTheWorkspaces() {
+        // The keyboard goes down with the slide: the Dock's top stands at 190, the Workspaces' view
+        // still ends at 160. The Workspace's tint goes on to the Dock, with no edge at 160.
+        strip.setStackPosition(0.5f, false);
+        strip.setDockCover(190f);
+        Bitmap drawn = draw();
+        assertEquals("Home's half", 0, alphaAt(drawn, 50, 70));
+        assertEquals(0xCC, alphaAt(drawn, 50, 150));
+        assertEquals("under the view's bottom", 0xCC, alphaAt(drawn, 50, 185));
+        assertTrue("behind the Dock it fades in", Math.abs(alphaAt(drawn, 50, 196) - 0x66) <= 2);
+        assertEquals("the ink reads what is drawn", 0xCC, strip.groundUnder(new Rect(40, 180, 60, 188)) >>> 24);
+        // The seam rides the Workspace's top edge, which reaches the Dock too.
+        int seam = alphaAt(drawn, 50, 95);
+        assertTrue("a soft seam on the edge (" + seam + ")", seam > 0 && seam < 0xCC);
+    }
+
+    @Test
     public void besideHomeTheTintRidesTheWorkspacesLeftEdge() {
         strip.setStackPosition(0.5f, true);
         Bitmap drawn = draw();
@@ -331,6 +348,49 @@ public class WorkspaceGroundTest {
         assertEquals("the card is a hole", 0, alphaAt(drawn, (int) at[0] + 20, (int) at[1] + 10));
         assertEquals("the camera's gap keeps the tint", 0xCC,
             alphaAt(drawn, (int) at[0] + 70, (int) at[1] + 10));
+    }
+
+    /**
+     * Emulator, 12-22: coming back from Home the Dock goes from two rows to one inside the taller
+     * box it is laid out in, and the tint stayed cut to that box: a pale card above the Dock.
+     */
+    @Test
+    public void aDockDrawnShorterThanItsBoxKeepsTheTintAboveIt() {
+        Attached screen = new Attached();
+        SpanView dock = new SpanView(screen, -1, -1);
+        dock.mTop = 20;
+        screen.add(dock, 10, 120, 80, 50);
+        screen.strip.setChromeCard(dock, 0f, true);
+        screen.strip.setStackPosition(1f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int top = (int) screen.at(dock)[1];
+        assertEquals("above what it draws", 0xCC, alphaAt(drawn, 50, top + 10));
+        assertEquals("the Dock itself is a hole", 0, alphaAt(drawn, 50, top + 30));
+    }
+
+    /**
+     * Emulator, 12-22, phone sideways: the keyboard rising from under the screen is cut where
+     * Android's navigation begins, and a pale slab of the box it stands in showed below the cut.
+     */
+    @Test
+    public void aKeyboardCutAtTheNavigationKeepsTheTintBelowTheCut() {
+        Attached screen = new Attached();
+        android.widget.FrameLayout stack = new android.widget.FrameLayout(screen.root.getContext());
+        screen.add(stack, 10, 110, 80, 60);
+        View keyboard = new View(screen.root.getContext());
+        android.widget.FrameLayout.LayoutParams in = new android.widget.FrameLayout.LayoutParams(80, 50);
+        in.topMargin = 10;
+        stack.addView(keyboard, in);
+        Attached.settle();
+        screen.strip.setChromeCard(keyboard, 0f, true);
+        stack.setClipBounds(new Rect(0, -100, 80, 40));
+        screen.strip.setStackPosition(1f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int top = (int) screen.at(keyboard)[1];
+        assertEquals("the keyboard is a hole", 0, alphaAt(drawn, 50, top + 15));
+        assertEquals("below where it is cut", 0xCC, alphaAt(drawn, 50, top + 42));
     }
 
     @Test
@@ -758,6 +818,10 @@ public class WorkspaceGroundTest {
             mFrom = from;
             mTo = to;
         }
+
+        int mTop;
+
+        @Override public int glassTopPx() { return mTop; }
 
         @Override public int glassFromPx() { return mFrom; }
 

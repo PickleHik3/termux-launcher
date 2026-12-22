@@ -493,6 +493,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     @Nullable private final TopSpot mTopSpot;
 
+    /** Changing rows, the Dock's glass starts at its outline, below the top of the box it is laid out in. */
+    @Override
+    public int glassTopPx() {
+        return drawnTopPx();
+    }
+
     /** The top spot split round the camera wears glass on one side only ({@link TopSpot#wornFromPx}). */
     @Override
     public int glassFromPx() {

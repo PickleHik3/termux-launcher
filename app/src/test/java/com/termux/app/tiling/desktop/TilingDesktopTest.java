@@ -1306,6 +1306,32 @@ public class TilingDesktopTest {
     }
 
     /**
+     * Pong, 12-22: on the way to Home with the keyboard up, the panes were cut where the Dock had
+     * stood, over bare wallpaper, while the Dock sank with the keyboard. The page leaves by as much
+     * as the Dock sank, so it ends behind it and leaves no strip of itself over Home.
+     */
+    @Test public void withTheKeyboardUpAWorkspaceLeavesBehindTheDockThatSank() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.setDockCover(1200f);
+        assertEquals("at rest on its Workspace", 0f, page.getTranslationY(), 0f);
+
+        desktop.homePress(false);
+        desktop.setDockCover(1700f);
+        idle();
+
+        assertEquals("gone as far as the Dock", 1700f, page.getTranslationY(), 0f);
+        desktop.setDockCover(1650f);
+        assertEquals("and stands on it as it moves", 1650f, page.getTranslationY(), 0f);
+    }
+
+    /**
      * Office, 12-17: the focused pushed pane, lifted over the keyboard so its cursor row shows,
      * stood cut to the sliver its window left it, a header over the pane above. Lifted it shows
      * whole; put back it dissolves again.
@@ -5000,6 +5026,33 @@ public class TilingDesktopTest {
         assertEquals("the tab it showed", bottom, tabs.active().id());
         assertEquals("the lit pane", top, two.focusedPane().id());
         assertEquals("the place in front stays", Place.workspace(1), desktop.stack().current());
+    }
+
+    /** A finger pulling a Workspace down toward Home holds it, however far the Dock is below the view. */
+    @Test public void aPageFollowsTheFingerTowardHomeWithTheDockSunk() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        desktop.setDockCover(1800f);
+
+        long now = android.os.SystemClock.uptimeMillis();
+        float[] ys = {300f, 400f, 700f};
+        float held = 0f;
+        for (int i = 0; i < ys.length; i++) {
+            if (i == 2) held = page.getTranslationY();
+            android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now + 16 * i, i == 0
+                ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE, 500f, ys[i], 0);
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        assertEquals("as far as the finger", 300f, page.getTranslationY() - held, 1f);
     }
 
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
