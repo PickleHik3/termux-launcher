@@ -285,6 +285,16 @@ public final class InstallRun {
         return false;
     }
 
+    /** The jobs of {@code kind} that run or wait in line. */
+    @MainThread
+    @NonNull
+    public List<InstallJob> held(@NonNull InstallJob.Kind kind) {
+        List<InstallJob> held = new ArrayList<>();
+        if (state == State.RUNNING && job != null && job.kind == kind) held.add(job);
+        for (InstallJob queued : queue) if (queued.kind == kind) held.add(queued);
+        return held;
+    }
+
     /** Whether a job of {@code kind} is running or waiting in line. */
     @MainThread
     public boolean holdsKind(@NonNull InstallJob.Kind kind) {

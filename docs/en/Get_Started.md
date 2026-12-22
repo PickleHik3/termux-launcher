@@ -91,17 +91,21 @@ earlier picks still count.
    Dictate, Read aloud, Coding agents, the Assistant and fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
 5. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
    is allowed.
-6. **Getting around**: a few moves to try on a practice Dock and keys, with **Show me** if you want
+6. **Appearance**: pick a Look (**Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
+   terminal's font and its text size, and see each on a sample terminal. **Wallpaper** opens the
+   wallpaper picker. A font you do not have yet downloads after setup. This step has no **Skip**.
+   If you are updating, it replaces your current look: each surface's Opacity and Blur and Global's
+   corners, tint and grain go back to what ships. Your wallpaper, pages and layouts stay.
+7. **Getting around**: a few moves to try on a practice Dock and keys, with **Show me** if you want
    to watch first, and where the everyday things are. You can open it again, with short demos, from
    **Settings → System → About & help → Getting around**.
-7. **Appearance**: pick a Look (**Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
-   terminal's font and its text size, and see each on a sample terminal. **Wallpaper** opens the
-   wallpaper picker. A font you do not have yet downloads after setup. This step has no **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
-   and Global's corners, tint and grain go back to what ships. Your wallpaper, pages and layouts
-   stay.
+8. **Review**: what you can use now, what still needs you (such as a key), what installs when
+   you finish, and your choices. Tap one to change it. **Finish** goes to your launcher; **Finish and
+   show progress** opens the installs. The terminal already open stays in Bash; open a new one once
+   Fish is installed.
 
 Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). To see the
-guide again, run setup from Settings; it shows the same steps without Look. The older **Setup
+guide again, run setup from Settings; it shows the same steps without Appearance. The older **Setup
 cards** sheet is still in Settings for now. Hint cards on Home teach a gesture each and leave once
 you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
 

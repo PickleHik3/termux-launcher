@@ -7,7 +7,11 @@ import androidx.annotation.NonNull;
 
 import com.termux.ai.TaiDeviceTier;
 import com.termux.ai.TaiTierPolicy;
+import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiDownloadQueue;
 import com.termux.app.AppEdition;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -34,7 +38,10 @@ final class FirstTimeSetupFacts {
         facts.is64Bit = Build.SUPPORTED_64_BIT_ABIS != null && Build.SUPPORTED_64_BIT_ABIS.length > 0;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         if (prefs != null) facts.storedFast = "ghostty".equals(prefs.getTerminalEngine());
-        facts.graphicsDone = MesaSetupRun.cardState(context) == MesaFirstSetup.CardState.DONE;
+        MesaFirstSetup.CardState graphics = MesaSetupRun.cardState(context);
+        facts.graphicsDone = graphics == MesaFirstSetup.CardState.DONE;
+        facts.graphicsOnTheWay = graphics == MesaFirstSetup.CardState.INSTALLING
+            || graphics == MesaFirstSetup.CardState.WAITING;
         try {
             TaiTierPolicy.Env env = TaiTierPolicy.Env.forDevice(context);
             facts.modelsSupported = env.localModelsSupported();
@@ -54,6 +61,11 @@ final class FirstTimeSetupFacts {
         } catch (RuntimeException e) {
             facts.modelsSupported = false;
         }
+        for (InstallJob job : InstallRun.get(context).held(InstallJob.Kind.FIRST_SETUP))
+            facts.onTheWay.addAll(FirstTimeSetupPlan.jobItems(job.key));
+        for (TaiDownloadHub.Snapshot download : TaiDownloadHub.get(context).snapshot())
+            if (download.isLive() || TaiDownloadQueue.continuesByItself(download.record))
+                facts.onTheWay.add(download.modelId);
         String bin = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
         String local = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin";
         add(facts, FirstTimeSetupPlan.ITEM_ANDROID, local + "/termux-toast");

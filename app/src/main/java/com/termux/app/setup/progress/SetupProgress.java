@@ -123,11 +123,29 @@ public final class SetupProgress {
     /** The one Settings names, sent away or not; null when nothing is outstanding. */
     @Nullable
     public SetupStatus outstanding() {
+        List<SetupStatus> all = allOutstanding();
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /** Everything that still runs, waits or needs the user, sent away or not. */
+    @NonNull
+    public List<SetupStatus> allOutstanding() {
         if (watchers.isEmpty()) downloads = TaiDownloadHub.get(app).snapshot();
         List<SetupStatus> all = all();
-        for (SetupStatus status : all)
-            if (status.kind != SetupStatus.Kind.READY) return status;
-        return null;
+        all.removeIf(status -> status.kind == SetupStatus.Kind.READY);
+        return all;
+    }
+
+    /** Opens the work that runs: the installs', or the model downloads' when {@code onlyModels}. */
+    public static void openWork(@NonNull Context context, boolean onlyModels) {
+        for (SetupStatus status : get(context).allOutstanding()) {
+            if (status.kind == SetupStatus.Kind.WORKING) {
+                open(context, status);
+                return;
+            }
+        }
+        // Not under way yet, as it starts off the main thread.
+        open(context, onlyModels ? SetupStatus.models() : null);
     }
 
     /** Puts {@code status} away; it comes back only as {@link SetupStatus.Dismissed} says. */

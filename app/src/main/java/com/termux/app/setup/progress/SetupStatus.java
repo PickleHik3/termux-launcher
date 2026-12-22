@@ -47,6 +47,12 @@ public final class SetupStatus {
         this.key = key;
     }
 
+    /** The model downloads, before the first of them says so itself. */
+    @NonNull
+    static SetupStatus models() {
+        return new SetupStatus(Kind.WORKING, About.MODELS, null, "");
+    }
+
     /** What the parts of setup say now. */
     static final class Parts {
         boolean terminalFailed;

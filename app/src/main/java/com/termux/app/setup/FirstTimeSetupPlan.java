@@ -6,6 +6,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.AppEdition;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -59,6 +61,9 @@ final class FirstTimeSetupPlan {
         @NonNull Set<String> installedModels = new HashSet<>();
         boolean graphicsDone;
         @NonNull Set<String> installedItems = new HashSet<>();
+        /** Store items and models on their way already, from an earlier setup: never asked for twice. */
+        @NonNull final Set<String> onTheWay = new HashSet<>();
+        boolean graphicsOnTheWay;
         /** The shell new terminals open in, by name. */
         @NonNull String loginShell = LoginShell.STOCK;
         /** That shell is Fish with the store's setup. */
@@ -153,7 +158,7 @@ final class FirstTimeSetupPlan {
 
     /** The terminal step starts on the Trmx setup on a fresh install, else on what is there now. */
     static boolean startsOnTrmxShell(@NonNull Facts facts) {
-        if (facts.trmxShell) return true;
+        if (facts.trmxShell || facts.onTheWay.contains(ITEM_FISH)) return true;
         return !facts.updater && unavailable(RowId.SHELL, facts) == Unavailable.NONE
             && otherShell(facts) == OtherShell.STOCK;
     }
@@ -222,12 +227,18 @@ final class FirstTimeSetupPlan {
         if (facts.ghosttyAvailable && picks.fastEngine != facts.storedFast)
             jobs.engine = picks.fastEngine ? "ghostty" : "standard";
         // A skipped card starts nothing, whatever its rows were switched to.
-        if (picks.skipped) return jobs;
+        if (!picks.skipped) addCard(jobs, picks, facts);
+        jobs.storeItems.removeAll(facts.onTheWay);
+        jobs.models.removeAll(facts.onTheWay);
+        return jobs;
+    }
+
+    private static void addCard(@NonNull Jobs jobs, @NonNull FlowPicks picks, @NonNull Facts facts) {
         boolean gui = picks.guiApps && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE
             && !done(RowId.GUI_APPS, facts, picks);
         if (gui) {
             jobs.display = picks.wayland && facts.waylandBuilt ? "wayland" : "x11";
-            jobs.graphics = facts.edition == AppEdition.TERMUX;
+            jobs.graphics = facts.edition == AppEdition.TERMUX && !facts.graphicsOnTheWay;
         }
         if (picks.androidIntegration && !done(RowId.ANDROID, facts, picks))
             jobs.storeItems.add(ITEM_ANDROID);
@@ -256,7 +267,27 @@ final class FirstTimeSetupPlan {
                 jobs.key = picks.assistantKey.trim();
             }
         }
-        return jobs;
+    }
+
+    /** An outside service was picked for the Assistant and nothing pasted to use it with. */
+    static boolean assistantLacksKey(@NonNull FlowPicks picks) {
+        return !picks.skipped && picks.assistant && !picks.assistantLocal
+            && picks.assistantKey.trim().isEmpty();
+    }
+
+    private static final String JOB_KEY = "first-setup";
+
+    /** The install job's key, which names what it installs: another set is another job. */
+    @NonNull
+    static String jobKey(@NonNull List<String> items) {
+        return JOB_KEY + " " + String.join(" ", items);
+    }
+
+    /** What the job of {@code key} installs. */
+    @NonNull
+    static List<String> jobItems(@NonNull String key) {
+        return key.startsWith(JOB_KEY + " ")
+            ? Arrays.asList(key.substring(JOB_KEY.length() + 1).split(" ")) : Collections.emptyList();
     }
 
     /** The shell script that installs {@code items}, one after another; a failed one does not stop the rest. */

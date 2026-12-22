@@ -1,6 +1,7 @@
 package com.termux.app.setup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -46,6 +47,10 @@ final class FlowPicks {
     /** The terminal's text size in dp; 0 leaves the one there is. */
     int textDp;
     boolean textSeeded;
+    /** The Look tapped on its step, as a Look id; null until that step was shown. */
+    @Nullable String lookId;
+    /** The Look step showed what reads the wallpaper, so passing it by is an answer. */
+    boolean wallpaperOffered;
     /** The card has set its starting picks; a card built again keeps what the person chose. */
     boolean seeded;
     /** The flow's end has started these picks; a second end of the same run starts nothing more. */

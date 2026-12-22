@@ -23,5 +23,29 @@
     <string name="first_launch_look_picture">Papel de parede</string>
     <string name="first_launch_look_picture_line">Escolha outra imagem</string>
     <string name="first_launch_look_foot">Você pode mudá-lo quando quiser em Aparência.</string>
-    <string name="first_launch_look_apply">Aplicar</string>
+
+    <string name="first_launch_review_name">Revisão</string>
+    <string name="first_launch_review_title">Tudo pronto</string>
+    <string name="first_launch_review_line">Toque em uma escolha para mudá-la.</string>
+    <string name="first_launch_review_ready">Pronto para usar</string>
+    <string name="first_launch_review_apps">Início e seus apps</string>
+    <string name="first_launch_review_terminal_ready">Não precisa esperar nenhuma instalação</string>
+    <string name="first_launch_review_terminal_preparing">Ainda em preparação. Ele abre sozinho.</string>
+    <string name="first_launch_review_attention">Precisa da sua atenção</string>
+    <string name="first_launch_review_key">Adicione uma chave para usar o serviço que você escolheu.</string>
+    <string name="first_launch_review_microphone">Permita o microfone para ditar.</string>
+    <string name="first_launch_review_access_line">Não permitido: %1$s. Você pode permitir depois.</string>
+    <string name="first_launch_review_access_all">Tudo permitido</string>
+    <string name="first_launch_review_under_way">Em andamento</string>
+    <string name="first_launch_review_installs">É instalado quando você concluir</string>
+    <string name="first_launch_review_installs_none">Nada para instalar</string>
+    <string name="first_launch_review_follow">Concluir e ver o progresso</string>
+    <string name="first_launch_review_follow_line">Você pode usar o Trmx durante a instalação.</string>
+    <string name="first_launch_review_choices">Suas escolhas</string>
+    <string name="first_launch_review_shell_installs">Configuração Trmx, com Fish. O terminal aberto agora continua no Bash; os novos abrem no Fish quando ele estiver instalado.</string>
+    <string name="first_launch_review_shell_installing">O Fish está sendo instalado. Os novos terminais abrem nele quando estiver pronto.</string>
+    <string name="first_launch_review_shell_now">Os novos terminais abrem no %1$s.</string>
+    <string name="first_launch_review_look_line">%1$s, %2$s, %3$d dp</string>
+    <string name="first_launch_review_wallpaper">A imagem que está no seu telefone</string>
+    <string name="first_launch_review_wallpaper_off">Não aparece atrás do Trmx</string>
 </resources>

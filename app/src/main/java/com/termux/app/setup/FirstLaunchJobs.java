@@ -32,13 +32,17 @@ final class FirstLaunchJobs {
 
     private FirstLaunchJobs() {}
 
+    /** What {@link #start} set going, by the screen that shows it. */
+    enum Started { NOTHING, INSTALLS, MODELS }
+
     /**
      * Writes the picks that are settings and starts the downloads and installs the rest need.
      * Main thread, once. Opens nothing and waits for nothing; everything slow runs on the
      * install runner or a worker, and one that needs a network waits for it.
      */
-    static void start(@NonNull Context context, @NonNull FlowPicks picks) {
-        if (!claim(picks)) return;
+    @NonNull
+    static Started start(@NonNull Context context, @NonNull FlowPicks picks) {
+        if (!claim(picks)) return Started.NOTHING;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
             FirstFont.start(app, picks.font);
@@ -50,9 +54,11 @@ final class FirstLaunchJobs {
             jobs = FirstTimeSetupPlan.jobs(picks, FirstTimeSetupFacts.read(app, false));
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not plan the picks", e);
-            return;
+            return Started.NOTHING;
         }
         run(app, jobs);
+        return jobs.graphics || !jobs.storeItems.isEmpty() ? Started.INSTALLS
+            : jobs.models.isEmpty() ? Started.NOTHING : Started.MODELS;
     }
 
     /**
@@ -96,7 +102,7 @@ final class FirstLaunchJobs {
                 if (jobs.storeItems.contains(FirstTimeSetupPlan.ITEM_FISH)) ShellNews.asked(app);
                 InstallRun.get(app).start(InstallJob.of(InstallJob.Kind.FIRST_SETUP,
                         FirstTimeSetupPlan.storeCommand(jobs.storeItems))
-                    .named("", "first-setup")
+                    .named("", FirstTimeSetupPlan.jobKey(jobs.storeItems))
                     .limit(TOOLS_LIMIT_MS));
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the tools", e);
