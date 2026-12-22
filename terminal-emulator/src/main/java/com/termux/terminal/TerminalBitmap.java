@@ -46,10 +46,8 @@ public class TerminalBitmap {
     private static final String LOG_TAG = "TerminalBitmap";
 
     public TerminalBitmap(int num, TerminalSixel sixel, int Y, int X, int cellW, int cellH, TerminalBuffer screen) {
-        int[] size = wholeCells(sixel.getWidth(), sixel.getHeight(), cellW, cellH, screen.mColumns - X);
-        Bitmap bm = size == null ? sixel.toBitmap(sixel.getRasterWidth(), sixel.getRasterHeight())
-            : sixel.toBitmap(size[0], size[1]);
-        addBitmap(num, bm, Y, X, cellW, cellH, screen);
+        int wide = sixel.cellsWide(cellW, screen.mColumns - X);
+        addBitmap(num, sixel.toBitmap(wide * cellW, sixel.cellsHigh(cellH) * cellH), Y, X, cellW, cellH, screen);
     }
 
     public TerminalBitmap(int num, byte[] image, int Y, int X, int cellW, int cellH, int width, int height, boolean aspect, TerminalBuffer screen) {
@@ -197,23 +195,14 @@ public class TerminalBitmap {
         return newbm;
     }
 
-    /**
-     * The size a picture of {@code w} by {@code h} is padded or cut to, so that it covers whole cells
-     * and no more than {@code columns} of them; null when it already does.
-     */
-    private static int[] wholeCells(int w, int h, int cellW, int cellH, int columns) {
-        if (w <= cellW * columns && w % cellW == 0 && h % cellH == 0) return null;
-        return new int[] {
-            Math.min(cellW * columns, ((w - 1) / cellW) * cellW + cellW),
-            ((h - 1) / cellH) * cellH + cellH
-        };
-    }
-
     static public Bitmap resizeBitmapConstraints(Bitmap bm, int w, int h, int cellW, int cellH, int Columns) {
-        int[] size = wholeCells(w, h, cellW, cellH, Columns);
-        if (size != null) {
+        // Width and height must be multiples of the cell width and height
+        // Bitmap should not extend beyonf screen width
+        if (w > cellW * Columns || (w % cellW) != 0 || (h % cellH) != 0) {
+            int newW = Math.min(cellW * Columns, ((w - 1) / cellW) * cellW + cellW);
+            int newH = ((h - 1) / cellH) * cellH + cellH;
             try {
-                bm = resizeBitmap(bm, size[0], size[1]);
+                bm = resizeBitmap(bm, newW, newH);
             } catch (OutOfMemoryError e) {
                 // Only a minor display glitch in this case
             }

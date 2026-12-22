@@ -91,6 +91,22 @@ public class StandardSixelTest {
         assertEquals("the column the picture starts in", 2, mTerminal.getCursorCol());
     }
 
+    @Test
+    public void aPictureOfWholeCellsTakesThoseCellsAndNoMore() {
+        // 24 x 12 pixels: two cells of one row, with text on both sides and below.
+        send("0123456789\r\nabcdefghij\033[1;3H\033Pq#1!24~-!24~\033\\");
+        assertEquals("01++456789\nabcdefghij", mTerminal.getScreen().getTranscriptText().trim());
+        assertEquals(1, mTerminal.getCursorRow());
+    }
+
+    @Test
+    public void aCancelledPictureDrawsNothingAndTextResumes() {
+        send("\033Pq" + BODY + "\030text\r\n\033Pq" + BODY + "\033\\");
+        assertEquals("text", mTerminal.getScreen().getSelectedText(0, 0, 9, 0));
+        assertEquals("the only picture is the second", String.join("\n", PICTURE) + "\n", drawing(picture(0)));
+        assertEquals(1, mTerminal.getScreen().bitmaps.size());
+    }
+
     private static final class Ignored extends TerminalOutput {
         @Override public void write(byte[] data, int offset, int count) {}
         @Override public void titleChanged(String oldTitle, String newTitle) {}

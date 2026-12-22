@@ -137,6 +137,21 @@ public class TerminalSixel {
         return mHeight;
     }
 
+    /**
+     * How many cells {@code cellWidth} pixels wide the picture takes, no more than {@code room}. One
+     * with nothing drawn takes its pixel store's size, so it still clears the space it asked for.
+     */
+    int cellsWide(int cellWidth, int room) {
+        int width = mWidth > 0 ? mWidth : mPixelsWidth;
+        return Math.min(room, (width - 1) / cellWidth + 1);
+    }
+
+    /** How many cells {@code cellHeight} pixels high the picture takes; see {@link #cellsWide}. */
+    int cellsHigh(int cellHeight) {
+        int height = mHeight > 0 ? mHeight : mPixelsHeight;
+        return (height - 1) / cellHeight + 1;
+    }
+
     public boolean readData(int codePoint, int repeat) {
         if (mPixels == null) {
             return false;

@@ -87,21 +87,11 @@ final class GhosttySixel {
             if (sixel == null || sixel.getPixels() == null) return null;
             int available = columns - cursorX;
             if (available < 1 || cellW < 1 || cellH < 1 || meta == null || meta.length < META_COUNT) return null;
-            int rasterW = sixel.getRasterWidth(), rasterH = sixel.getRasterHeight();
-            int width = rasterW, height = rasterH;
-            int contentW = sixel.getWidth(), contentH = sixel.getHeight();
-            // TerminalBitmap.resizeBitmapConstraints: whole cells, and no wider than the room. A sixel
-            // whose content already is whole cells keeps its raster as it is, as the Java core does.
-            if (contentW > (long) cellW * available || contentW % cellW != 0 || contentH % cellH != 0) {
-                width = (int) Math.min((long) cellW * available, (long) ((contentW - 1) / cellW) * cellW + cellW);
-                height = ((contentH - 1) / cellH) * cellH + cellH;
-            }
-            int cellsW = Math.min(available, (width + cellW - 1) / cellW);
-            int cellsH = (height + cellH - 1) / cellH;
-            if ((long) cellsW * cellW < width) width = cellsW * cellW;
-            if (width < 1 || height < 1 || (long) width * height * 4L > mMaxPixelBytes) return null;
-            meta[META_RASTER_WIDTH] = rasterW;
-            meta[META_RASTER_HEIGHT] = rasterH;
+            int cellsW = sixel.cellsWide(cellW, available), cellsH = sixel.cellsHigh(cellH);
+            int width = cellsW * cellW, height = cellsH * cellH;
+            if ((long) width * height * 4L > mMaxPixelBytes) return null;
+            meta[META_RASTER_WIDTH] = sixel.getRasterWidth();
+            meta[META_RASTER_HEIGHT] = sixel.getRasterHeight();
             meta[META_WIDTH] = width;
             meta[META_HEIGHT] = height;
             meta[META_CELLS_WIDE] = cellsW;

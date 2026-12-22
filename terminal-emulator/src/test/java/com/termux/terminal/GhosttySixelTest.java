@@ -103,12 +103,13 @@ public class GhosttySixelTest extends TerminalTestCase {
         assertEquals(1, meta[GhosttySixel.META_CELLS_HIGH]);
     }
 
-    public void testDecoderKeepsTheRasterWhenTheContentIsWholeCells() {
+    public void testDecoderTakesNoMoreThanItsCellsWhenTheContentIsWholeCells() {
         int[] meta = meta();
-        // 26 x 30 is whole cells, so the Java core keeps its bitmap as it is: 100 x 100 here.
         assertNotNull(decode("\"1;1;26;30#1;2;100;0;0#1!26~-!26~-!26~-!26~-!26~", 0, 20, meta));
-        assertEquals(meta[GhosttySixel.META_RASTER_WIDTH], meta[GhosttySixel.META_WIDTH]);
-        assertEquals(meta[GhosttySixel.META_RASTER_HEIGHT], meta[GhosttySixel.META_HEIGHT]);
+        assertEquals(26, meta[GhosttySixel.META_WIDTH]);
+        assertEquals(30, meta[GhosttySixel.META_HEIGHT]);
+        assertEquals(2, meta[GhosttySixel.META_CELLS_WIDE]);
+        assertEquals(2, meta[GhosttySixel.META_CELLS_HIGH]);
     }
 
     public void testDecoderDropsAnOverlongRepeatAndLaterBytes() {
