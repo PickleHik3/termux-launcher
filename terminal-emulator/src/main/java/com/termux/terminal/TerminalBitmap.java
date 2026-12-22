@@ -4,8 +4,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
 
-import java.util.Properties;
-
 /**
  * A circular buffer of {@link TerminalRow}:s which keeps notes about what is visible on a logical screen and the scroll
  * history.
@@ -14,13 +12,14 @@ import java.util.Properties;
  */
 public class TerminalBitmap {
 
+    /** Runs as the app starts, so it reads the one property and launches nothing for it. */
     private static int initMaxBitmapSize() {
         int defaultSize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM ?
             150 * 1024 * 1024 : 100 * 1024 * 1024;
 
-        Properties systemProperties = AndroidUtils.getSystemProperties(LOG_TAG);
-        String maxTextureSizeString = systemProperties.getProperty("ro.hwui.max_texture_allocation_size");
-        if (maxTextureSizeString == null) {
+        String maxTextureSizeString =
+            DebugSwitch.SYSTEM_PROPERTIES.read("ro.hwui.max_texture_allocation_size");
+        if (maxTextureSizeString == null || maxTextureSizeString.isEmpty()) {
             return defaultSize;
         }
 
