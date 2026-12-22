@@ -46,7 +46,7 @@ public final class SettingsEditorDoors {
      * The card that holds a searchable Settings row the editor owns (SettingsTree's Appearance
      * door), by the row's key. Home's rows (icon and label size, folders, widget numerals, page
      * indicator, wallpaper scrolling, widgets on glass) are the Home card's; the status bar's
-     * switches and clock the Status bar card's; the terminal's effects, panes and font size the
+     * switches and clock the Status bar card's; the terminal's effects and panes the
      * Terminal card's; the floating and split keyboard sizes the Keyboard card's. Every other row
      * the editor holds (theme, wallpaper, colours, icons, full screen), and any key not listed,
      * is Global's.
@@ -74,7 +74,6 @@ public final class SettingsEditorDoors {
             case "split_pane_controls":
             case "pane_dwindle_default":
             case "pane_focus_grows":
-            case "fonts_size":
                 return EditorCard.TERMINAL;
             case "in_app_keyboard_floating_width":
             case "in_app_keyboard_floating_height":

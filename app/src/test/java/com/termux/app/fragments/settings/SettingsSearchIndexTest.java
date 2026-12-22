@@ -134,12 +134,13 @@ public class SettingsSearchIndexTest {
             {"split-pane controls", "split_pane_controls"},
             {"automatic tiling", "pane_dwindle_default"},
             {"focus active pane", "pane_focus_grows"},
-            {"font size", "fonts_size"},
             {"floating keyboard width", "in_app_keyboard_floating_width"},
             {"floating keyboard height", "in_app_keyboard_floating_height"},
             {"split keyboard gap", "in_app_keyboard_split_gap"},
         };
         for (String[] row : moved) assertHit(index, row[0], door, row[1]);
+        // Its own control in Settings again, with a sample (#533).
+        assertHit(index, "font size", PAGES + "TermuxFontsPreferencesFragment", "fonts_size");
         assertHit(index, "wallpaper", door, "use_system_wallpaper");
         assertHit(index, "appearance", door, null);
     }

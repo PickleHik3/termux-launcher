@@ -1,5 +1,5 @@
 # Terminal fonts
-<!-- asked: how do I change the terminal font | my terminal text looks like the wrong font | terminal font picker -->
+<!-- asked: how do I change the terminal font | how do I make terminal text larger | my terminal text looks like the wrong font | terminal font picker -->
 
 This page covers the terminal's font: installing one from the app, the classic Termux `font.ttf`,
 and the hand-written `fonts.conf` for symbol ranges, fallbacks, OpenType features and cell metrics.
@@ -13,8 +13,11 @@ The picker is called **Terminal fonts**. Open it from **Settings → Workspace �
 from the [command palette](Command_Palette_And_Actions.md) (**Terminal fonts**), or by searching
 Settings for "fonts".
 
-The picker has four sections:
+The picker has five sections:
 
+- **Preview**: **Font size** with a sample of the terminal's text at that size. It is the size of
+  every terminal; one you pinched to another size keeps its own. Searching Settings for "font size"
+  opens it, and edit mode's **Terminal font size** is the same setting.
 - **Setup**: the **Active font** card says what the terminal is using now, `font.ttf` or the
   family managed by `~/.termux/fonts.d/10-launcher.conf`.
 - **Tuning**: **Nerd Font icons**, **Ligature policy** and **Weight** (below).
@@ -40,16 +43,13 @@ The palette action `fonts.install` installs a family by id, such as `maple-mono`
 [Command palette and actions](Command_Palette_And_Actions.md#appearance).
 
 ## Tune the selected family
-<!-- asked: how do I make terminal text larger | my ligatures break under the cursor | tune terminal font -->
+<!-- asked: my ligatures break under the cursor | tune terminal font -->
 
-- **Font size** sets the text size, in dp, for every pane you have not pinch-zoomed. Step it with
-  **−** and **+**, type an exact size, or drag the slider; **Default** goes back to 12 dp. It works
-  with any font, and a pane you zoomed keeps its own size.
 - **Nerd Font icons** routes the private-use icon ranges to the bundled symbols font.
 - **Ligature policy**: keep ligatures, break them only under the cursor, or turn them off.
 - **Weight** sets the `wght` axis, for variable families only.
 
-The size is a launcher setting. Each of the other changes rewrites `10-launcher.conf` and applies
+Each change rewrites `10-launcher.conf` and applies
 at once. A family's line metrics decide the
 cell height, so a taller face fits fewer rows, and a full-screen program may need to redraw.
 `modify_font cell_height` in `fonts.conf` gets rows back.

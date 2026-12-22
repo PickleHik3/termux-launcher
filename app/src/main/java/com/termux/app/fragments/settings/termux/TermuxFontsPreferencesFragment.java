@@ -63,6 +63,9 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
 
     private static final String ROW_KEY_PREFIX = "fonts_family_";
 
+    /** The text size row, which a search for "font size" lands on. */
+    public static final String KEY_SIZE = "fonts_size";
+
     /** The Compact size row, which the window bar's font toggle opens this screen on. */
     public static final String KEY_COMPACT_SIZE = "font_toggle_compact_size";
 
@@ -93,6 +96,9 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
         if (getActivity() != null) getActivity().setTitle(R.string.termux_fonts_preferences_title);
         if (context == null) return;
         FontInstallCoordinator.getInstance(context).addListener(this);
+        refreshSizeRow(context);
+        // An install may have finished while the page was away.
+        refreshSampleFont();
         refresh(context);
     }
 
@@ -112,6 +118,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
             AppNotice.show(context, getString(R.string.termux_fonts_install_failed, progress.error), true);
         } else if (progress.state == FontDownloader.State.INSTALLED) {
             AppNotice.show(context, R.string.termux_fonts_installed_toast, false);
+            refreshSampleFont();
         }
         refresh(context);
     }
@@ -144,7 +151,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 return true;
             });
         }
-        // The terminal's font size is the editor's Terminal card.
+        // What the editor's Terminal card holds beside the font size.
         Preference appearance = findPreference("fonts_layout_editor");
         if (appearance != null) {
             appearance.setOnPreferenceClickListener(preference -> {
@@ -166,6 +173,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 return true;
             });
         }
+        configureSizeRow(context);
         configureFontToggleRows(context);
         Preference useFontTtf = findPreference("fonts_use_font_ttf");
         if (useFontTtf != null) {
@@ -174,6 +182,37 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 return true;
             });
         }
+    }
+
+    /** The terminal's text size in dp, the same stored size the Appearance editor sets. */
+    private void configureSizeRow(@NonNull Context context) {
+        TerminalSizePreference size = findPreference(KEY_SIZE);
+        TermuxAppSharedPreferences app = TermuxAppSharedPreferences.build(context);
+        if (size == null || app == null) return;
+        float density = context.getResources().getDisplayMetrics().density;
+        size.setMin(Math.max(1, (int) Math.ceil(app.getMinFontSize() / density)));
+        size.setMax((int) Math.floor(app.getMaxFontSize() / density));
+        size.setValueSuffix(getString(R.string.termux_fonts_size_unit));
+        size.setOnPreferenceChangeListener((preference, value) -> {
+            int px = Math.max(app.getMinFontSize(),
+                Math.min(app.getMaxFontSize(), Math.round((Integer) value * density)));
+            app.setFontSize(px);
+            size.showSize(px);
+            Preference compact = findPreference(KEY_COMPACT_SIZE);
+            // Its size follows this one until it is given its own.
+            if (compact != null) refreshCompactSizeRow(context, compact, app);
+            return true;
+        });
+        refreshSizeRow(context);
+    }
+
+    /** Reads the size again: the editor or a pinch may have changed it since. */
+    private void refreshSizeRow(@NonNull Context context) {
+        TerminalSizePreference size = findPreference(KEY_SIZE);
+        TermuxAppSharedPreferences app = TermuxAppSharedPreferences.build(context);
+        if (size == null || app == null) return;
+        size.setValue(Math.round(app.getFontSize() / context.getResources().getDisplayMetrics().density));
+        size.showSize(app.getFontSize());
     }
 
     /** The Compact size row; the toggle itself is a Status bar card element. */
@@ -479,6 +518,7 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
         if (!applied) {
             AppNotice.show(context, R.string.termux_fonts_reapply_failed, true);
         }
+        refreshSampleFont();
         refresh(context);
     }
 
@@ -490,10 +530,16 @@ public class TermuxFontsPreferencesFragment extends MaterialPreferenceFragment
                 boolean removed = FontInstallCoordinator.getInstance(context).uninstallManagedConfig();
                 AppNotice.show(context, removed
                         ? R.string.termux_fonts_uninstalled : R.string.termux_fonts_uninstall_missing, false);
+                refreshSampleFont();
                 refresh(context);
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
+    }
+
+    private void refreshSampleFont() {
+        TerminalSizePreference size = findPreference(KEY_SIZE);
+        if (size != null) size.refreshFont();
     }
 
     // ----------------------------------------------------------------- dialogs

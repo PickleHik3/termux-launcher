@@ -24,7 +24,7 @@ import com.termux.R;
  * int under the preference's key.
  */
 @Keep
-public final class SliderPreference extends Preference {
+public class SliderPreference extends Preference {
 
     private int mMin;
     private int mMax = 100;

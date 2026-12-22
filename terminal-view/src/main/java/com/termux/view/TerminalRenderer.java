@@ -115,6 +115,11 @@ public final class TerminalRenderer {
             this.symbols = symbols;
         }
 
+        /** The regular face's axes, for a view that shows that face outside a terminal. */
+        @Nullable public String regular() {
+            return regular;
+        }
+
         @Nullable String forRun(boolean isBold, boolean isItalic, boolean isSymbol) {
             if (isSymbol) return symbols;
             if (isBold && isItalic) return boldItalic;

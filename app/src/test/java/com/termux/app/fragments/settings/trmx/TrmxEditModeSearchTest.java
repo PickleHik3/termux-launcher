@@ -64,6 +64,16 @@ public class TrmxEditModeSearchTest {
         assertEquals("KEYBOARD", editModeHit("corners", "Key corners").card);
     }
 
+    /** Settings has the terminal's font size itself, so the search key opens that and not edit mode. */
+    @Test
+    public void searchingFontSizeOpensItsRowInSettings() {
+        for (String query : new String[] {"font size", "terminal font size"}) {
+            TrmxSettingsSearch.Entry first = TrmxSettingsSearch.grouped(
+                TrmxSettingsIndex.build(context).search(query, 60)).get(0);
+            assertEquals(query, "fonts_size", first.key);
+        }
+    }
+
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
         assertEquals("GLOBAL", editModeHit("margin", "Margin").card);

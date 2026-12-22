@@ -2722,6 +2722,8 @@
     <string name="termux_fonts_weight_apply">Appliquer</string>
     <string name="termux_fonts_weight_reset">Valeur de la famille</string>
     <string name="termux_fonts_size_title">Taille de la police</string>
+    <string name="termux_fonts_text_title">Aperçu</string>
+    <string name="termux_fonts_size_summary">Pour tous les terminaux. Celui que vous avez agrandi ou réduit en pinçant garde sa taille.</string>
     <string name="termux_fonts_families_title">Familles</string>
     <string name="termux_fonts_meta_installed">Installé</string>
     <string name="termux_fonts_meta_faces">%1$d styles</string>
