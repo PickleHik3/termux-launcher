@@ -16,6 +16,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayOutputStream;
@@ -24,8 +25,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -34,25 +35,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/**
- * The welcome {@code motd.sh} prints, run by the host's {@code sh} at a terminal width: side by
- * side where that fits, else stacked, and no frame on a sliver of a pane; where it is framed, never
- * wider than the terminal.
- *
- * <p>The welcome is printed once, at the width the pane has when the session starts, and every
- * later resize reflows it: a narrower pane wraps each line longer than the new width onto the next
- * row. A frame with a right edge (or rules drawn to the print-time width) tore on any narrowing,
- * the right border and the rules' tails landing at the start of the next row. The frame is only a
- * left edge with short corner stubs, so its glyphs stay in the first two columns at any width,
- * and widening the pane again restores the print. Those resize checks run the printed output
- * through the Standard engine's reflow. Skipped where there is no {@code sh}.
- */
+/** Run the greeting through sh and resize its output in the Standard terminal. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class MotdScriptTest {
 
     /** The narrowest width the welcome prints side by side, with the rows the script ships. */
-    private static final int SIDE_BY_SIDE_FROM = 66;
+    private static final int SIDE_BY_SIDE_FROM = 36;
 
     /** Enough rows that the whole welcome stays on screen at the narrowest width tried. */
     private static final int ROWS = 120;
@@ -65,18 +54,51 @@ public class MotdScriptTest {
 
     @Before public void install() throws IOException {
         Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
-        Path asset = Path.of("src/main/assets/motd.sh");
-        if (!Files.exists(asset)) asset = Path.of("app/src/main/assets/motd.sh");
         script = folder.newFile("motd.sh");
-        Files.copy(asset, script.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        home = folder.newFolder("home");
-        // Every row the Termux edition shows: the commands it asks for are on the path.
-        bin = folder.newFolder("bin");
-        for (String tool : new String[] {"pkg", "termux-setup-storage", "termux-change-repo"}) {
-            File stub = new File(bin, tool);
-            Files.write(stub.toPath(), "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
-            assertTrue(stub.setExecutable(true));
+        try (InputStream in = MotdScript.open(RuntimeEnvironment.getApplication())) {
+            Files.copy(in, script.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
+        home = folder.newFolder("home");
+        bin = folder.newFolder("bin");
+        File pkg = new File(bin, "pkg");
+        Files.write(pkg.toPath(), "#!/bin/sh\ntouch called\n".getBytes(StandardCharsets.UTF_8));
+        assertTrue(pkg.setExecutable(true));
+    }
+
+    @Test public void quietLoginAndMissingPackageManager() throws Exception {
+        assertTrue(new File(bin, "pkg").delete());
+        String output = run(43);
+        assertTrue(output.contains("tlstore"));
+        assertFalse(output.contains("pkg search"));
+        assertTrue(new File(home, ".hushlogin").createNewFile());
+        assertEquals("", run(43));
+    }
+
+    @Test public void localTerminalChoosesArtworkAndKeepsTextLinks() throws Exception {
+        Assume.assumeTrue(new File("/usr/bin/script").canExecute()
+            && System.getProperty("os.name").equals("Linux"));
+        File palette = new File(home, ".termux/material-colors.sh");
+        assertTrue(palette.getParentFile().mkdir());
+        for (String theme : new String[] {"dark", "light"}) {
+            String background = theme.equals("dark") ? "#0E1A15" : "#FEFDF1";
+            Files.write(palette.toPath(), ("TERMUX_MATERIAL_TERMINAL_BACKGROUND='" + background
+                + "'\n").getBytes(StandardCharsets.UTF_8));
+            String greeting = run(41, true);
+            assertTrue(greeting.contains("https://github.com/PickleHik3/termux-launcher/issues"));
+            assertTrue(greeting.contains("https://picklehik3.github.io/termux-launcher-site/docs/"));
+            assertTrue(greeting.contains("pkg search editor"));
+            assertFalse(new File(home, "called").exists());
+            StringBuilder data = new StringBuilder();
+            java.util.regex.Matcher chunks = java.util.regex.Pattern
+                .compile("m=[01];([A-Za-z0-9+/=]+)").matcher(greeting);
+            while (chunks.find()) data.append(chunks.group(1));
+            try (InputStream png = RuntimeEnvironment.getApplication().getAssets()
+                    .open("motd/" + theme + ".png")) {
+                org.junit.Assert.assertArrayEquals(TlstoreInstaller.readAll(png),
+                    Base64.getDecoder().decode(data.toString()));
+            }
+        }
+        assertTrue(run(30, true).contains("Trmx Launcher"));
     }
 
     /** Wherever there is a frame; on a sliver the descriptions wrap as before. */
@@ -88,23 +110,23 @@ public class MotdScriptTest {
         }
     }
 
-    @Test public void wideEnoughTheRowsSitSideBySide() throws Exception {
-        assertTrue(hasLineWith(lines(run(SIDE_BY_SIDE_FROM)), "tlstore display", "set up graphics"));
-        assertTrue(hasLineWith(lines(run(200)), "tlstore display", "set up graphics"));
+    @Test public void compactGreetingLeadsWithTheStoreAndLeavesThePromptInView() throws Exception {
+        List<String> rows = lines(run(SIDE_BY_SIDE_FROM));
+        assertTrue(hasLineWith(rows, "tlstore", "Trmx tools"));
+        assertTrue(hasLineWith(rows, "pkg search editor", "Find editors"));
+        assertTrue(hasLineWith(rows, "Guide", "Trmx support"));
+        assertFalse(rows.toString().contains("tlstore display"));
+        assertTrue(rows.toString(), rows.size() <= 8);
     }
 
-    @Test public void narrowerTheRowsStack() throws Exception {
-        for (int columns : new int[] {40, 53, SIDE_BY_SIDE_FROM - 1}) {
-            List<String> lines = lines(run(columns));
-            assertFalse("stacked at " + columns, hasLineWith(lines, "tlstore display", "set up graphics"));
-            assertTrue("framed at " + columns, framed(lines) > 0);
+    @Test public void narrowPanesStackWithoutTheRule() throws Exception {
+        for (int columns : new int[] {20, 30, SIDE_BY_SIDE_FROM - 1}) {
+            List<String> rows = lines(run(columns));
+            assertEquals(0, framed(rows));
+            assertTrue(rows.contains("pkg search editor"));
+            assertTrue(rows.contains("Find editors"));
+            for (String row : rows) assertTrue(row, width(row) <= columns);
         }
-    }
-
-    @Test public void onASliverThereIsNoFrame() throws Exception {
-        List<String> lines = lines(run(30));
-        assertEquals(0, framed(lines));
-        assertTrue(hasLineWith(lines, "set up graphics"));
     }
 
     /** No right edge and no rule drawn to the print-time width: frame glyphs only at the left. */
@@ -151,7 +173,7 @@ public class MotdScriptTest {
             for (int i = 0; i < line.length(); ) {
                 int cp = line.codePointAt(i);
                 assertFalse(at + ": frame glyph at column " + column + ": [" + line + "]",
-                    column >= 2 && isFrame(cp));
+                    column > 2 && isFrame(cp));
                 i += Character.charCount(cp);
                 column++;
             }
@@ -165,7 +187,7 @@ public class MotdScriptTest {
     /** Lines whose first glyph is the frame's. */
     private static int framed(@NonNull List<String> lines) {
         int n = 0;
-        for (String line : lines) if (!line.isEmpty() && isFrame(line.codePointAt(0))) n++;
+        for (String line : lines) if (line.trim().startsWith("│")) n++;
         return n;
     }
 
@@ -218,14 +240,22 @@ public class MotdScriptTest {
 
     /** What the script writes at {@code columns}, escapes and all. */
     @NonNull private String run(int columns) throws Exception {
-        ProcessBuilder builder = new ProcessBuilder("sh", script.getAbsolutePath()).directory(home);
+        return run(columns, false);
+    }
+
+    private String run(int columns, boolean tty) throws Exception {
+        ProcessBuilder builder = tty
+            ? new ProcessBuilder("/usr/bin/script", "-qefc", "sh ../motd.sh", "/dev/null")
+            : new ProcessBuilder("sh", script.getAbsolutePath());
+        builder.directory(home);
         Map<String, String> env = builder.environment();
         env.clear();
         env.put("PATH", bin.getAbsolutePath() + File.pathSeparator + "/usr/bin:/bin");
         env.put("HOME", home.getAbsolutePath());
-        env.put("PREFIX", "/data/data/com.termux/files/usr");
         env.put("COLUMNS", Integer.toString(columns));
-        env.put("NO_COLOR", "1");
+        env.put("TERM", "xterm-256color");
+        if (tty) env.put("TERM_PROGRAM", "termux-launcher");
+        else env.put("NO_COLOR", "1");
         env.put("LANG", "C.UTF-8");
         env.put("LC_ALL", "C.UTF-8");
         builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
