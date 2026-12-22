@@ -3,6 +3,7 @@ package com.termux.app.launcher.data;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
 import java.util.Set;
 
 /**
@@ -39,13 +40,11 @@ public final class CatalogueRefreshPlan {
     }
 
     /**
-     * Whether the change touched an icon pack in use. Entries of untouched packages are otherwise
+     * Whether the change touched one of the icon packs in use. Entries of untouched packages are otherwise
      * reused, and a reused entry would keep the pack's previous artwork.
      */
     public static boolean touchesIconPack(@Nullable Set<String> changedPackages,
-            @Nullable String globalPack, @Nullable String pinnedPack) {
-        if (changedPackages == null || changedPackages.isEmpty()) return false;
-        return (globalPack != null && changedPackages.contains(globalPack))
-            || (pinnedPack != null && changedPackages.contains(pinnedPack));
+            @NonNull Set<String> packsInUse) {
+        return changedPackages != null && !Collections.disjoint(changedPackages, packsInUse);
     }
 }

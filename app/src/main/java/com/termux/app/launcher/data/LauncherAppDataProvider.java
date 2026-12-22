@@ -524,10 +524,9 @@ public final class LauncherAppDataProvider {
         /**
          * An app was updated or installed, and the catalogue lists it now. Drawings are filed by
          * {@link LauncherAppEntry#artworkId}, so asking again with the new entries is all it takes.
+         * For a surface that no refresh of its own redraws.
          */
-        default void onAppIconsUpdated() {
-            onIconArtworkInvalidated();
-        }
+        default void onAppIconsUpdated() {}
     }
 
     public synchronized void addIconArtworkListener(@NonNull IconArtworkListener listener) {
@@ -690,21 +689,24 @@ public final class LauncherAppDataProvider {
      * dock's own refresh does.
      */
     public void refreshAfterPackageChange(@Nullable Set<String> changedPackages) {
-        Set<String> scope = changedPackages;
-        if (scope != null) {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-            if (preferences != null && CatalogueRefreshPlan.touchesIconPack(scope,
-                    preferences.getAppLauncherIconPackPackage(),
-                    preferences.getAppLauncherPinnedIconPackPackage())) {
-                scope = null;
-            }
-        }
-        if (scope == null) {
+        if (changedPackages == null || touchesIconPackInUse(changedPackages)) {
             iconResolver.clearCache();
             refreshAsync(null, this::notifyIconArtworkInvalidated);
         } else {
-            refreshAsync(scope, null);
+            refreshAsync(changedPackages, null);
         }
+    }
+
+    /** Whether one of {@code changedPackages} is an icon pack that dresses any app's icon now. */
+    public boolean touchesIconPackInUse(@NonNull Set<String> changedPackages) {
+        Set<String> packs = new java.util.HashSet<>();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
+        if (preferences != null) {
+            packs.add(preferences.getAppLauncherIconPackPackage());
+            packs.add(preferences.getAppLauncherPinnedIconPackPackage());
+        }
+        LauncherConfigRepository.getInstance(context).loadSnapshot().addIconPacks(packs);
+        return CatalogueRefreshPlan.touchesIconPack(changedPackages, packs);
     }
 
     private void applySnapshotLocked(@NonNull Snapshot snapshot) {

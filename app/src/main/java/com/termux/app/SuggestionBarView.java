@@ -687,17 +687,10 @@ public final class SuggestionBarView extends GridLayout
      * The icon pack changed somewhere this row cannot see — the settings screen. Drop what is
      * held and repaint; the rendered caches live here, not in the provider.
      */
-    private final LauncherAppDataProvider.IconArtworkListener iconArtworkListener =
-        new LauncherAppDataProvider.IconArtworkListener() {
-            @Override public void onIconArtworkInvalidated() {
-                invalidateIconArtwork();
-                scheduleCatalogRefreshRender();
-            }
-
-            @Override public void onAppIconsUpdated() {
-                // The refresh that brought them renders the row (refreshAllApps).
-            }
-        };
+    private final LauncherAppDataProvider.IconArtworkListener iconArtworkListener = () -> {
+        invalidateIconArtwork();
+        scheduleCatalogRefreshRender();
+    };
     /** The icons the last config chose; null before the first. */
     @Nullable private String configIconSignature;
     private final LauncherConfigRepository.Listener configListener = snapshot -> post(() -> {
@@ -2601,14 +2594,8 @@ public final class SuggestionBarView extends GridLayout
             scheduleCatalogRefreshRender();
             return;
         }
-        if (changedPackages != null && !changedPackages.isEmpty()) {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-            if (preferences != null
-                && com.termux.app.launcher.data.CatalogueRefreshPlan.touchesIconPack(changedPackages,
-                    preferences.getAppLauncherIconPackPackage(),
-                    preferences.getAppLauncherPinnedIconPackPackage())) {
-                changedPackages = null;
-            }
+        if (changedPackages != null && appDataProvider.touchesIconPackInUse(changedPackages)) {
+            changedPackages = null;
         }
         if (changedPackages == null) {
             // Full rebuild resolves every icon again — drop the parsed pack caches so it picks up

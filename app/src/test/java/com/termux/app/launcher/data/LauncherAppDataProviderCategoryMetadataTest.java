@@ -1,6 +1,7 @@
 package com.termux.app.launcher.data;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
 import android.app.Application;
@@ -101,6 +102,17 @@ public class LauncherAppDataProviderCategoryMetadataTest {
         LauncherAppDataProvider.EntryMetadata neighbor = LauncherAppDataProvider.readProfileMetadata(
             new TestLauncherActivityInfo(info, 101L, false, false), 28);
         assertEquals(101L, neighbor.firstInstallTimeEpochMs);
+    }
+
+    /** Another profile's update times are not readable: a new install path is what tells an update. */
+    @Test public void anUpdateInAnotherProfileIsAnotherArtworkVersion() {
+        ApplicationInfo info = new ApplicationInfo();
+        info.sourceDir = "/data/app/one/base.apk";
+        long before = LauncherAppDataProvider.readProfileMetadata(
+            new TestLauncherActivityInfo(info, 99L, false, false), 28).artworkVersion;
+        info.sourceDir = "/data/app/two/base.apk";
+        assertNotEquals(before, LauncherAppDataProvider.readProfileMetadata(
+            new TestLauncherActivityInfo(info, 99L, false, false), 28).artworkVersion);
     }
 
     @Test public void flagIsGameFillsInOnlyWhenTheDeclaredCategoryIsUndefined() {

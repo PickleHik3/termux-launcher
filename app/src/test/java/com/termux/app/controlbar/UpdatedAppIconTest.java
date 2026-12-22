@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -24,9 +25,11 @@ import android.os.Looper;
 
 import com.termux.app.SuggestionBarView;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.PinnedIconOverride;
 
 import org.junit.After;
 import org.junit.Before;
@@ -73,19 +76,13 @@ public class UpdatedAppIconTest {
         LauncherAppDataProvider.resetForTest();
     }
 
-    @Test public void theDrawerDrawsTheNewIcon() {
-        SuggestionBarView dock = new SuggestionBarView(context, null);
-        assertHue("before", Color.RED, dock.getRenderedIcon(entry(PKG), SIZE));
-
-        updateTo(Color.BLUE);
-
-        assertHue("after the update", Color.BLUE, dock.getRenderedIcon(entry(PKG), SIZE));
-    }
-
     /** The Dock's Apps and Frequent apps items: they ask again only when the catalogue tells them. */
     @Test public void theDocksAppsDrawTheNewIconOnceTold() throws Exception {
         DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
-        LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
+        LauncherAppDataProvider.IconArtworkListener told = new LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() {}
+            @Override public void onAppIconsUpdated() { show(feed); }
+        };
         provider.addIconArtworkListener(told);
         show(feed);
         assertHue("before", Color.RED, art(feed));
@@ -95,7 +92,7 @@ public class UpdatedAppIconTest {
         assertHue("after the update", Color.BLUE, art(feed));
     }
 
-    @Test public void theAppsRowRedrawsOnlyTheUpdatedApp() {
+    @Test public void theDrawerAndTheAppsRowRedrawOnlyTheUpdatedApp() {
         SuggestionBarView dock = new SuggestionBarView(context, null);
         dock.setAppDataProvider(provider);
         Drawable untouched = dock.getRenderedIcon(entry(OTHER), SIZE);
@@ -114,6 +111,14 @@ public class UpdatedAppIconTest {
         install(PKG, color, 2L);
         provider.refreshAfterPackageChange(Collections.singleton(PKG));
         land();
+    }
+
+    /** One app's icon was chosen from a pack that dresses nothing else: the pack's update redraws it. */
+    @Test public void aPackOneIconWasChosenFromIsInUse() {
+        assertFalse(provider.touchesIconPackInUse(Collections.singleton("com.example.pack")));
+        LauncherConfigRepository.getInstance(context).saveAppIconOverride(new AppRef(PKG, PKG + ".Main"),
+            new PinnedIconOverride(PinnedIconOverride.SOURCE_ICON_PACK, "com.example.pack", "icon", "Icon"));
+        assertTrue(provider.touchesIconPackInUse(Collections.singleton("com.example.pack")));
     }
 
     /** The refresh asked for has landed, and everyone it tells has been told. */
