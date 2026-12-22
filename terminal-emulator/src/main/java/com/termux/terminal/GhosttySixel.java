@@ -12,15 +12,10 @@ package com.termux.terminal;
  * right of the cursor, and takes the cells it covers.
  *
  * <p>Bounds: a string longer than {@link TerminalEmulator#MAX_IMAGE_SEQUENCE_LENGTH} and pixels
- * past {@link #maxPixelBytes()} drop the sixel; the rest of the string is read and thrown away,
+ * past {@link SixelReader#MAX_PIXEL_BYTES} drop the sixel; the rest of the string is read and thrown away,
  * and output after it parses as usual.
  */
 final class GhosttySixel {
-
-    /** The least room (bytes of pixels) the Ghostty side can keep an image in: its store's limit. */
-    static long maxPixelBytes() {
-        return Math.min(TerminalBitmap.MAX_BITMAP_SIZE, KittyImageStore.MAX_STORED_BYTES);
-    }
 
     /** Positions in the {@code meta} array {@link #end} fills; mirrored by {@code sx_send_image} in the shim. */
     static final int META_RASTER_WIDTH = 0, META_RASTER_HEIGHT = 1, META_WIDTH = 2, META_HEIGHT = 3,
@@ -35,7 +30,7 @@ final class GhosttySixel {
     private long mBytes;
 
     GhosttySixel(TerminalSessionClient client) {
-        this(client, maxPixelBytes(), TerminalEmulator.MAX_IMAGE_SEQUENCE_LENGTH);
+        this(client, SixelReader.MAX_PIXEL_BYTES, TerminalEmulator.MAX_IMAGE_SEQUENCE_LENGTH);
     }
 
     GhosttySixel(TerminalSessionClient client, long maxPixelBytes, int maxDcsBytes) {

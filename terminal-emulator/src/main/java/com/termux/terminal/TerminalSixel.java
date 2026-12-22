@@ -75,6 +75,8 @@ public class TerminalSixel {
         }
         try {
             Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            // Android's own never is; the stand-in of a test run off a device is.
+            if (bitmap == null) return null;
             bitmap.setPixels(mPixels, 0, mPixelsWidth, 0, 0, Math.min(width, mPixelsWidth), Math.min(height, mPixelsHeight));
             return bitmap;
         } catch (OutOfMemoryError e) {

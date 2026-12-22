@@ -2909,7 +2909,7 @@ public final class TerminalEmulator {
             ESC_P_escape = false;
             ESC_P_sixel = true;
             mDcsSequenceMaxLength = MAX_IMAGE_SEQUENCE_LENGTH;
-            mSixelReader.begin(mClient, TerminalBitmap.MAX_BITMAP_SIZE);
+            mSixelReader.begin(mClient, SixelReader.MAX_PIXEL_BYTES);
             continueSequence(mEscapeState);
         } else {
             ESC_P_escape = false;

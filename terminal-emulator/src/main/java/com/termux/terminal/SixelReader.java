@@ -12,6 +12,12 @@ final class SixelReader {
 
     private static final int NUMBER_CAP = 100_000_000;
 
+    /**
+     * The most a picture's pixels may take. They are on the Java heap until it is finished, so this
+     * is less than a bitmap may; it is also all the Fast engine's image store keeps.
+     */
+    static final long MAX_PIXEL_BYTES = Math.min(TerminalBitmap.MAX_BITMAP_SIZE, KittyImageStore.MAX_STORED_BYTES);
+
     private TerminalSessionClient mClient;
     /** The picture being drawn, or null when none is: not begun, or dropped. */
     private TerminalSixel mSixel;

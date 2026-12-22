@@ -117,7 +117,7 @@ public class GhosttySixelTest extends TerminalTestCase {
     }
 
     public void testDecoderDropsAStringPastTheCapAndReadsTheNext() {
-        GhosttySixel decoder = new GhosttySixel(null, GhosttySixel.maxPixelBytes(), 64);
+        GhosttySixel decoder = new GhosttySixel(null, SixelReader.MAX_PIXEL_BYTES, 64);
         decoder.begin();
         byte[] big = ("#1;2;100;0;0#1" + "~".repeat(200)).getBytes(StandardCharsets.ISO_8859_1);
         decoder.feed(big, big.length);
