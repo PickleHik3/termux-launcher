@@ -99,4 +99,50 @@ public class NavigationEdgePanTest {
         pan.reset();
         assertEquals(Edge.NONE, step(pan, 990f, 1000f, ALL, DWELL));
     }
+
+    @Test
+    public void anEdgeThePaneWasPickedUpAtSleepsUntilTheFingerPushesOnOrComesBack() {
+        NavigationEdgePan pan = pan();
+        pan.pickedUpAt(940f, 1000f, 0f, 0f, 1000f, 2000f);
+        step(pan, 940f, 1000f, ALL, 0L);
+        assertEquals("lifted and held: not asked for", Edge.NONE, step(pan, 935f, 1010f, ALL, 10 * DWELL));
+        assertEquals(Edge.NONE, pan.edge());
+
+        step(pan, 980f, 1000f, ALL, 10 * DWELL + 1);
+        assertEquals("pushed on toward the edge", Edge.RIGHT, step(pan, 980f, 1000f, ALL, 11 * DWELL + 1));
+
+        pan.reset();
+        pan.pickedUpAt(940f, 1000f, 0f, 0f, 1000f, 2000f);
+        pan.moved(500f, 1000f, 0f, 0f, 1000f, 2000f);
+        step(pan, 940f, 1000f, ALL, 0L);
+        assertEquals("left and come back", Edge.RIGHT, step(pan, 940f, 1000f, ALL, DWELL));
+
+        // Taken a little inside the screen's own edge: the rest of the way there is enough.
+        pan.reset();
+        pan.pickedUpAt(980f, 1000f, 0f, 0f, 1000f, 2000f);
+        assertEquals(Edge.NONE, step(pan, 980f, 1000f, ALL, 0L));
+        assertEquals(Edge.NONE, step(pan, 980f, 1000f, ALL, DWELL));
+        step(pan, 999f, 1000f, ALL, DWELL);
+        assertEquals("pushed to the screen's edge", Edge.RIGHT, step(pan, 999f, 1000f, ALL, 2 * DWELL));
+    }
+
+    @Test
+    public void overABarTheBandTakesLessOfWhatThePersonSees() {
+        // What the person sees runs from 200 to 1800, under a deep bar and over the Dock.
+        NavigationEdgePan pan = pan();
+        pan.setBars(200f, 200f);
+        assertEquals("the top pane's titlebar is not the edge", Edge.NONE,
+            pan.edgeAt(500f, 270f, 0f, 200f, 1000f, 1800f, ALL));
+        assertEquals(Edge.TOP, pan.edgeAt(500f, 240f, 0f, 200f, 1000f, 1800f, ALL));
+        assertEquals("on under the bar", Edge.TOP, pan.edgeAt(500f, 20f, 0f, 200f, 1000f, 1800f, ALL));
+        assertEquals(Edge.BOTTOM, pan.edgeAt(500f, 1990f, 0f, 200f, 1000f, 1800f, ALL));
+    }
+
+    @Test
+    public void aShakyFingerAtTheBandsLineKeepsTheDwell() {
+        NavigationEdgePan pan = pan();
+        step(pan, 905f, 1000f, ALL, 0L);
+        step(pan, 895f, 1000f, ALL, DWELL / 2);
+        assertEquals(Edge.RIGHT, step(pan, 905f, 1000f, ALL, DWELL));
+    }
 }
