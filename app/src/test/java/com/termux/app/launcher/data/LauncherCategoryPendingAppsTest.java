@@ -35,30 +35,32 @@ public class LauncherCategoryPendingAppsTest {
     @Test
     public void onlyGuessesAndTheFallToOtherNeedTheModel() {
         for (Source source : Source.values()) {
-            boolean confident = source != Source.HEURISTIC && source != Source.DEFAULT;
+            boolean confident = source != Source.HEURISTIC && source != Source.PLATFORM_BROAD
+                && source != Source.DEFAULT;
             assertEquals(source.name(), confident, LauncherCategoryPendingApps.placedConfidently(
                 new AppDrawerCategoryAssignment(AppDrawerCategory.SOCIAL, source, 1f)));
         }
         // A sure stage that still lands on Other is no answer at all.
         assertFalse(LauncherCategoryPendingApps.placedConfidently(
-            new AppDrawerCategoryAssignment(AppDrawerCategory.OTHER, Source.CURATED_FILL, 1f)));
+            new AppDrawerCategoryAssignment(AppDrawerCategory.OTHER, Source.CURATED, 1f)));
     }
 
     @Test
     public void theBuiltInClassifiersSurePlacementsSkipTheModel() throws Exception {
         Map<String, AppDrawerCategory> roles = new HashMap<>();
         roles.put("com.example.dialer", AppDrawerCategory.SOCIAL);
-        Placement placement = new Placement(curated("com.example.curated,finance,fill\n"), roles);
+        Placement placement = new Placement(curated("com.example.curated,finance\n"), roles);
         List<LauncherAppEntry> catalogue = Arrays.asList(
             app("com.example.curated", "Curated", ApplicationInfo.CATEGORY_UNDEFINED),
             app("com.example.declared", "Declared", ApplicationInfo.CATEGORY_GAME),
             app("com.example.dialer", "Dialer", ApplicationInfo.CATEGORY_UNDEFINED),
-            // "bank" scores FINANCE in the keyword heuristics: a guess, so still the model's.
-            app("com.example.bank", "Bank", ApplicationInfo.CATEGORY_UNDEFINED),
+            app("com.example.bank", "Gulf Bank", ApplicationInfo.CATEGORY_UNDEFINED),
+            // Play declares Productivity for nearly anything: a guess, so still the model's.
+            app("com.example.tool", "Declared too", ApplicationInfo.CATEGORY_PRODUCTIVITY),
             // Nothing at all: the fall to Other.
             app("com.example.mystery", "Mystery", ApplicationInfo.CATEGORY_UNDEFINED));
 
-        assertEquals(Arrays.asList("com.example.bank", "com.example.mystery"),
+        assertEquals(Arrays.asList("com.example.tool", "com.example.mystery"),
             packages(LauncherCategoryPendingApps.pending(catalogue, placement)));
     }
 

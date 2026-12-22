@@ -2,7 +2,6 @@ package com.termux.app.launcher.drawer;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -52,12 +51,11 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedFolderItem;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.io.IOException;
+import java.util.Map;
 
 /**
  * The open drawer's contents: the search pill and the vertical app grid, plus the arbitration that
@@ -250,6 +248,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private List<LauncherAppEntry> mClassified;
     private long mClassifiedUsageVersion = -1L;
     private int mClassifiedListVersion = -1;
+    @Nullable private Map<String, AppDrawerCategory> mClassifiedRoles;
     private long mClassifiedAtMs;
     private static final long CLASSIFY_REUSE_WINDOW_MS = 60_000L;
     private final AppDrawerCloseArmingPolicy mPolicy = new AppDrawerCloseArmingPolicy();
@@ -525,7 +524,7 @@ public final class AppDrawerContentView extends FrameLayout
         mCategoryOrderStore = new LauncherCategoryOrderStore(context);
         mCategoryList = new LauncherCategoryListStore(context);
         mCategoryAssignments = new LauncherCategoryAssignmentSource(mCategoryOverrides, mCategoryList);
-        mCategoryClassifier = new AppDrawerCategoryClassifier(loadCuratedMap(context.getResources()),
+        mCategoryClassifier = new AppDrawerCategoryClassifier(AppDrawerCuratedCategoryMap.shipped(context.getResources()),
             mCategoryAssignments, mCategoryList::current);
         mCategoryEditing = new AppDrawerCategoryEditing(context, new AppDrawerCategoryEditing.Host() {
             @Nullable @Override public SuggestionBarView dock() {
@@ -858,16 +857,6 @@ public final class AppDrawerContentView extends FrameLayout
         applyViewType();
     }
 
-    @NonNull
-    private static AppDrawerCuratedCategoryMap loadCuratedMap(@NonNull Resources resources) {
-        try (InputStream input = resources.openRawResource(
-            com.termux.R.raw.app_drawer_category_overrides)) {
-            return AppDrawerCuratedCategoryMap.parse(input);
-        } catch (IOException | Resources.NotFoundException ignored) {
-            return AppDrawerCuratedCategoryMap.empty();
-        }
-    }
-
     /** Long-press on a category app icon: pick a category for it, go back to auto, or make one. */
     private void showCategoryOverrideDialog(@NonNull LauncherAppEntry entry, @NonNull View anchor) {
         mCategoryEditing.pick(entry, anchor);
@@ -940,17 +929,19 @@ public final class AppDrawerContentView extends FrameLayout
         long now = System.currentTimeMillis();
         long usageVersion = mUsageStats.version();
         int listVersion = LauncherCategoryListStore.version();
+        Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(getContext());
         if (!force && mClassified != null && usageVersion == mClassifiedUsageVersion
-            && listVersion == mClassifiedListVersion
+            && listVersion == mClassifiedListVersion && roles == mClassifiedRoles
             && now - mClassifiedAtMs >= 0 && now - mClassifiedAtMs < CLASSIFY_REUSE_WINDOW_MS
             && AppDrawerSameList.entries(mClassified, catalogue))
             return;
         setCategoryBuckets(mCategoryClassifier.classify(catalogue, mUsageStats,
-            AppDrawerSystemRoleResolver.resolve(getContext()), now));
+            roles, now));
         logCategoryDebugReport();
         mClassified = new ArrayList<>(catalogue);
         mClassifiedUsageVersion = usageVersion;
         mClassifiedListVersion = listVersion;
+        mClassifiedRoles = roles;
         mClassifiedAtMs = now;
     }
 
