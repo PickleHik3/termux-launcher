@@ -283,7 +283,7 @@ public final class PrivilegedLaneBinding {
         }
         if (ctx == null) throw new Unavailable("the privileged lane has not started");
         if (!PrivilegedPolicyStore.isLaneEnabled(ctx)) {
-            throw new Unavailable("the privileged lane is turned off in Settings › Shizuku");
+            throw new Unavailable("the privileged lane is turned off in Settings › System › Permissions & services › Shizuku and root");
         }
         PrivilegedChoice choice = PrivilegedPolicyStore.getChoice(ctx);
         if (!(choice.allowsShizuku() && shizukuAlive() && permissionGranted())) {

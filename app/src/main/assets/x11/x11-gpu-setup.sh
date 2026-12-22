@@ -728,7 +728,7 @@ else
 fi
 case $TABLE in
   *"PKGS['software']="*) eval "$TABLE" ;;
-  *) say "Could not get the list of graphics settings from the launcher. Open Settings > Linux apps >"
+  *) say "Could not get the list of graphics settings from the launcher. Open Settings > Workspace >"
      say "Graphics acceleration and tap Run benchmark there."
      exit 1 ;;
 esac
@@ -1024,7 +1024,7 @@ windowed_pass() {
   fi
   wait_home; case $? in
     0) ;;
-    2) detail "The test in a window needs the home screen: run the benchmark from Settings > Linux apps > Graphics acceleration to include it."
+    2) detail "The test in a window needs the home screen: run the benchmark from Settings > Workspace > Graphics acceleration to include it."
        windows_skipped; return 0 ;;
     *) detail "The home screen did not come to the front, so the test in a window was skipped."
        interrupted; return 0 ;;

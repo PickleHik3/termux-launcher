@@ -2,6 +2,7 @@
 <resources>
     <string name="bw_feeds_weather_empty">Погоды пока нет</string>
     <string name="bw_feeds_weather_no_location">Для погоды нужно местоположение</string>
+    <string name="bw_feeds_weather_place_not_found">Место «%1$s» не найдено</string>
     <string name="bw_feeds_weather_tap_refresh">Нажмите, чтобы обновить</string>
     <string name="bw_feeds_weather_set_place">Указать место</string>
     <string name="bw_feeds_weather_updated_ago">Обновлено %1$d мин назад</string>

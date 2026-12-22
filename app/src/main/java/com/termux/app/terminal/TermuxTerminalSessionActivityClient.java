@@ -27,13 +27,17 @@ import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
 import com.termux.app.theme.LauncherSchemeTheme;
+import com.termux.app.theme.LauncherThemeTokens;
+import com.termux.app.theme.SchemeColors;
 import com.termux.app.theme.templates.PaletteSet;
 import com.termux.app.theme.templates.ThemeTemplates;
 import com.termux.terminal.KittyClipboard;
+import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
+import com.termux.terminal.TextStyle;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -1379,16 +1383,41 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         final Properties snapshot = new Properties();
         snapshot.putAll(terminalProps);
         ThemeTemplates.exportPaletteAndRunPassAsync(mContext, () -> {
-            LinkedHashMap<String, Integer> tokens = LauncherSchemeTheme.tokens();
-            if (tokens == null) return null;
-            Properties exported = LauncherSchemeTheme.exportProperties(tokens);
-            for (String key : snapshot.stringPropertyNames()) {
-                exported.setProperty("terminal_" + key, snapshot.getProperty(key));
-            }
+            Properties exported = schemeExport(LauncherSchemeTheme.tokens(), snapshot);
             // One palette, and honestly so: a scheme file is a scheme file whatever the phone's
             // night setting says, so there is no second mode to derive and no mode file to write.
             return PaletteSet.of(exported);
         });
+    }
+
+    /**
+     * The exported role file for a terminal wearing {@code terminalProps}, with the colours those
+     * leave out filled in the way the terminal fills them. Without a scheme ({@code tokens} null)
+     * the terminal is on Termux's default colours, so the roles come from those: leaving the files
+     * alone would keep describing the wallpaper palette just turned off.
+     */
+    @NonNull
+    @VisibleForTesting
+    static Properties schemeExport(@Nullable LinkedHashMap<String, Integer> tokens,
+                                   @NonNull Properties terminalProps) {
+        Properties terminal = colorKeysOnly(terminalProps);
+        TerminalColorScheme resolved = new TerminalColorScheme();
+        resolved.updateWith(terminal);
+        int[] colors = resolved.mDefaultColors;
+        terminal.setProperty("background", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_BACKGROUND]));
+        terminal.setProperty("foreground", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_FOREGROUND]));
+        terminal.setProperty("cursor", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_CURSOR]));
+        for (int i = 0; i < 16; i++) terminal.setProperty("color" + i, SchemeColors.hex(colors[i]));
+
+        if (tokens == null) tokens = LauncherThemeTokens.derive(SchemeColors.from(terminal));
+        Properties exported = LauncherSchemeTheme.exportProperties(tokens);
+        exported.setProperty("background", exported.getProperty("surface"));
+        exported.setProperty("on_background", exported.getProperty("on_surface"));
+        for (String key : terminal.stringPropertyNames()) {
+            exported.setProperty("terminal_" + key, terminal.getProperty(key));
+        }
+        MaterialTerminalColorScheme.addDerivedKeys(exported);
+        return exported;
     }
 
     /**
@@ -1416,7 +1445,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     /**
      * The colour entries of {@code props}, with everything else dropped and logged.
      *
-     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key it does not recognise, and it
+     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key or colour it cannot read, and it
      * throws while iterating an unordered map — so one stray line in a hand-written
      * {@code colors.properties} does not merely get ignored, it leaves the palette partially applied
      * and skips the session reset and the background update that follow. Filtering here keeps a bad
@@ -1426,10 +1455,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     static Properties colorKeysOnly(@NonNull Properties props) {
         Properties filtered = new Properties();
         for (String key : props.stringPropertyNames()) {
-            if (isTerminalColorKey(key)) {
-                filtered.setProperty(key, props.getProperty(key));
+            String value = props.getProperty(key).trim();
+            if (isTerminalColorKey(key) && TerminalColors.parse(value) != 0) {
+                filtered.setProperty(key, value);
             } else {
-                Logger.logWarn(LOG_TAG, "Ignoring non-colour terminal palette property '" + key + "'");
+                Logger.logWarn(LOG_TAG, "Ignoring terminal palette property '" + key + "': '" + value + "'");
             }
         }
         return filtered;
@@ -1450,7 +1480,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         for (int i = 0; i < index.length(); i++) {
             if (!Character.isDigit(index.charAt(i))) return false;
         }
-        return true;
+        return index.length() <= 3 && Integer.parseInt(index) < TextStyle.NUM_INDEXED_COLORS;
     }
 
     /**

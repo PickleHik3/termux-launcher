@@ -138,12 +138,12 @@ tools, status items, groups and dividers (pinned apps are too tall for it). An i
 either at the top or in the Dock. Drag an item onto the top bar in Edit Dock, or choose **On top**
 on a row's card to move the whole row there.
 
-## With the keyboard up
-<!-- asked: how do I use dock tabs with the keyboard up | dock turns into tabs when I type | keyboard dock tabs -->
+## Pane tabs above the Dock
+<!-- asked: how do I use dock tabs with the keyboard up | what are the pills above the dock | keyboard dock tabs -->
 
-With **Settings → Workspace → Fold windows into tabs** on, raising the keyboard turns the Dock into
-tabs, one per other pane of the Workspace; a tap swaps that pane in. Putting the keyboard away puts
-everything back. See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md#with-the-keyboard-up).
+With **Settings → Workspace → Fold panes into tabs** on, a Workspace of two or more panes shows one
+pane at a time, and every pane has a pill in a row above the Dock; a tap brings that pane in. See
+[Workspaces, windows and panes](Panes_Windows_And_Sessions.md#fold-panes-into-tabs).
 
 ## Arrange the Dock
 <!-- asked: how do I edit the dock layout | I cannot resize items in the dock | edit dock layout -->

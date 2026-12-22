@@ -20,7 +20,7 @@
     <string name="settings_home_gestures_helper_summary">Activa el servicio de accesibilidad del launcher, o conecta Shizuku, para bloquear la pantalla o abrir las notificaciones y los ajustes rápidos con un gesto</string>
     <string name="home_gesture_needs_helper">Activa el servicio de accesibilidad del launcher o conecta Shizuku para este gesto</string>
     <string name="home_gesture_shade_failed">Shizuku no pudo abrirlo. Comprueba que está en marcha.</string>
-    <string name="home_gesture_no_app">Elige una app para este gesto en Ajustes › Inicio</string>
+    <string name="home_gesture_no_app">Elige una app para este gesto en Ajustes › Gestos</string>
     <string name="settings_home_icon_scale_title">Tamaño de los iconos</string>
     <string name="settings_home_label_size_title">Tamaño de las etiquetas</string>
     <string name="settings_home_label_two_lines_title">Etiquetas de dos líneas</string>

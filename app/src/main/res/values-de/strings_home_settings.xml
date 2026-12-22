@@ -20,7 +20,7 @@
     <string name="settings_home_gestures_helper_summary">Schalte die Bedienungshilfe des Launchers ein oder verbinde Shizuku, um per Geste den Bildschirm zu sperren oder Benachrichtigungen und Schnelleinstellungen zu öffnen</string>
     <string name="home_gesture_needs_helper">Schalte für diese Geste die Bedienungshilfe des Launchers ein oder verbinde Shizuku</string>
     <string name="home_gesture_shade_failed">Shizuku konnte das nicht öffnen. Prüfe, ob es läuft.</string>
-    <string name="home_gesture_no_app">Wähle unter Einstellungen › Home eine App für diese Geste</string>
+    <string name="home_gesture_no_app">Wähle unter Einstellungen › Gesten eine App für diese Geste</string>
     <string name="settings_home_icon_scale_title">Symbolgröße</string>
     <string name="settings_home_label_size_title">Beschriftungsgröße</string>
     <string name="settings_home_label_two_lines_title">Zweizeilige Beschriftung</string>

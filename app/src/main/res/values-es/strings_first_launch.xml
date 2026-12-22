@@ -19,7 +19,6 @@
     <string name="first_launch_look_font_now">La fuente que tienes ahora</string>
     <string name="first_launch_look_font_download">Una muestra. La fuente se descarga tras la configuración, %1$s.</string>
     <string name="first_launch_look_picture">Fondo de pantalla</string>
-    <string name="first_launch_look_picture_line">Elegir otra imagen</string>
     <string name="first_launch_look_foot">Puedes cambiarlo cuando quieras en Apariencia.</string>
     <string name="first_launch_review_name">Revisión</string>
     <string name="first_launch_review_attention">Requiere tu atención</string>

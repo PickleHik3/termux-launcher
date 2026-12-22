@@ -30,4 +30,11 @@ public class HistoryTest extends TerminalTestCase {
 		enterString("LMN").assertLinesAre("111", "IJK", "LMN", "444").assertHistoryStartsWith("FGH", "CDE");
 	}
 
+	/** A full history hands its oldest row to the next line, which is not wrapped because that row was. */
+	public void testALineOnARowReusedFromTheHistoryIsNotWrapped() {
+		withTerminalSized(3, 3).enterString("abcdef\r\n");
+		for (int i = 0; i < mTerminal.getScreen().mTotalRows; i++) enterString(i % 10 + "\r\n");
+		for (int row = -mTerminal.getScreen().getActiveTranscriptRows(); row < 3; row++)
+			assertFalse("row " + row, mTerminal.getScreen().getLineWrap(row));
+	}
 }

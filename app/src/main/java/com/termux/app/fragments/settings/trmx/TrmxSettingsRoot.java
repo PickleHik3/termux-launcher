@@ -20,7 +20,7 @@ import com.termux.app.fragments.settings.SettingsSearchPreference;
 public final class TrmxSettingsRoot {
 
     /** The Appearance row's key on the root. */
-    static final String KEY_EDIT = "terl_edit_home";
+    public static final String KEY_EDIT = "terl_edit_home";
 
     @NonNull private final PreferenceFragmentCompat mFragment;
     @NonNull private final TrmxSearchResults mSearch;

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the two command captions short for a phone terminal. -->
+    <string name="motd_tools">Herramientas Trmx</string>
+    <string name="motd_editors">Buscar editores</string>
+    <string name="motd_guide">Guía</string>
+    <string name="motd_support">Ayuda de Trmx</string>
+</resources>

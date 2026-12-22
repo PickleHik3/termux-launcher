@@ -504,4 +504,23 @@ public class UrlDetectorTest extends TerminalTestCase {
         assertEquals("https://example.com/ab", urlAt(5, 0));
         assertNull(urlAt(2, 1));
     }
+
+    /** A tap far up the history finds its address without reading every row from there to the prompt. */
+    public void testALookupInTheHistoryStopsAScreenBelowIt() {
+        String url = "https://example.com/wrapped/by/the/terminal/because/it/is/long";
+        enterString("see " + url + " now\r\n");
+        for (int i = 0; i < 1900; i++) row("line " + i + " https://example.com/" + i);
+        TerminalBuffer screen = mTerminal.getScreen();
+        int top = -screen.getActiveTranscriptRows();
+        int[] lowest = {top};
+        TerminalContent watched = (TerminalContent) java.lang.reflect.Proxy.newProxyInstance(
+            TerminalContent.class.getClassLoader(), new Class<?>[] {TerminalContent.class}, (proxy, method, args) -> {
+                if (method.getName().equals("row")) lowest[0] = Math.max(lowest[0], (Integer) args[0]);
+                return method.invoke(screen, args);
+            });
+        UrlDetector.UrlSpan span = UrlDetector.at(watched, 10, top);
+        assertEquals(url, span.url);
+        assertEquals(2, span.segmentCount());
+        assertTrue("read down to " + (lowest[0] - top) + " rows below", lowest[0] - top < 100);
+    }
 }

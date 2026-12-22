@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Linux apps list's selection bar: what is selected, and what to do with it. -->
+<!-- The Linux apps list's selection bar: what is selected, and what to do with it. The close
+     glyph and the count stand in the columns of the rows' icons and names above. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/linux_apps_selection_bar"
@@ -21,8 +22,8 @@
         android:gravity="center_vertical"
         android:minHeight="64dp"
         android:orientation="horizontal"
-        android:paddingStart="@dimen/settings_space_s"
-        android:paddingEnd="@dimen/settings_space_m">
+        android:paddingStart="@dimen/settings_space_xs"
+        android:paddingEnd="@dimen/settings_gutter">
 
         <ImageButton
             android:id="@+id/linux_apps_selection_close"
@@ -37,7 +38,7 @@
             android:id="@+id/linux_apps_selection_count"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/settings_space_s"
+            android:layout_marginStart="@dimen/settings_space_xs"
             android:layout_weight="1"
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textColor="?attr/colorOnSurface" />

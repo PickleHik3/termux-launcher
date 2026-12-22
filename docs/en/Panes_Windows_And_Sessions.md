@@ -143,13 +143,13 @@ float button, or leader+`V`.
 - **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
 - **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle.
 
-## With the keyboard up
-<!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs when I type | keyboard folds panes -->
+## Fold panes into tabs
+<!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs | show one pane at a time -->
 
-With **Settings → Workspace → Fold windows into tabs** on (the default), raising the keyboard folds
-the Workspace's other panes into tabs in the Dock: the pane you are in takes the room, each other
-pane is one tab, and a tap swaps it in. Putting the keyboard away puts every pane back. Off, every
-pane just gets shorter to end above the keyboard.
+With **Settings → Workspace → Fold panes into tabs** on, a Workspace of two or more panes shows one
+pane at a time, full size, with the keyboard up or down. Every pane has a pill in a row above the
+Dock, the one in front lit; a tap brings that pane in. Off (the default), every pane keeps its
+place, and raising the keyboard makes them shorter to end above it.
 
 ## Overview
 <!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->

@@ -117,7 +117,6 @@
     </string-array>
     <string name="trmx_settings_search_hint">Rechercher dans les paramètres</string>
     <string name="trmx_settings_edit_summary">Changer l’aspect de l’accueil et des fenêtres</string>
-    <string name="trmx_settings_changed_title">Modifiés</string>
     <string name="trmx_settings_changed_row_title">Paramètres modifiés</string>
     <string name="trmx_settings_changed_row_summary">Voir ce qui diffère des valeurs par défaut, et le réinitialiser</string>
     <string name="trmx_settings_changed_none">Tous les paramètres sont par défaut</string>

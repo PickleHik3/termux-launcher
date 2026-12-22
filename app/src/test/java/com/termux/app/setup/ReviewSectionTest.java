@@ -11,6 +11,9 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.termux.R;
+import com.termux.app.chrome.wallpaper.SetupWallpaper;
+import com.termux.app.chrome.wallpaper.TrmxWallpapers;
+import com.termux.app.look.TrmxLooks;
 import com.termux.app.wall.UseAs;
 
 import org.junit.Before;
@@ -38,7 +41,8 @@ public class ReviewSectionTest {
         state = new SetupState(context, false);
         state.setActions((SetupState.Actions) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[] {SetupState.Actions.class}, (proxy, method, arguments) ->
-                method.getName().equals("terminal") ? terminal : null));
+                method.getName().equals("terminal") ? terminal
+                    : method.getName().equals("wallpaperRefused") ? (Object) true : null));
         state.setUseAs(UseAs.HOME);
         state.picks().seeded = true;
         state.picks().shellSeeded = true;
@@ -140,5 +144,23 @@ public class ReviewSectionTest {
         says(false, R.string.flow_review_title);
         says(true, R.string.flow_review_failed_home);
         says(true, R.string.flow_details);
+    }
+
+    @Test
+    public void theWallpaperIsNamedAndOnlyThePhonesAsksForAccess() {
+        SetupWallpaper.setNowForTest(new SetupWallpaper.Now(null, false, false, null));
+        try {
+            state.picks().lookId = TrmxLooks.FROSTED;
+            state.picks().wallpaperOffered = true;
+            state.picks().wallpaper = TrmxWallpapers.RIDGE;
+            says(true, R.string.trmx_wallpaper_ridge);
+            says(false, R.string.first_launch_look_wallpaper);
+            state.picks().wallpaper = SetupWallpaper.PHONE;
+            says(true, R.string.flow_wallpaper_phone);
+            says(true, R.string.first_launch_look_wallpaper);
+            says(false, R.string.trmx_wallpaper_ridge);
+        } finally {
+            SetupWallpaper.setNowForTest(null);
+        }
     }
 }

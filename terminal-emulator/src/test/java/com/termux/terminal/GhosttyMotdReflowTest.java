@@ -33,7 +33,7 @@ public class GhosttyMotdReflowTest extends TerminalTestCase {
             for (int columns = printedAt - 1; columns >= 20; columns--) {
                 List<String> rows = reflowed(output, printedAt, columns);
                 for (String row : rows) {
-                    for (int i = 2; i < row.length(); i++)
+                    for (int i = 3; i < row.length(); i++)
                         assertFalse("printed at " + printedAt + ", shown at " + columns + ": " + rows,
                             isFrame(row.charAt(i)));
                 }

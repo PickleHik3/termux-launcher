@@ -14,9 +14,11 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.launcher.folder.FolderDragOrder;
 import com.termux.app.launcher.folder.LauncherFolderPopupController;
+import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.HomeFolderPolicy;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -216,7 +218,9 @@ final class DockFolderPopupDrag {
             RecyclerView.Adapter<?> adapter = grid.getAdapter();
             if (adapter != null) adapter.notifyItemMoved(source, target);
         }
-        deck.reorder(folderId, entry.appRef, target);
+        List<AppRef> shown = new ArrayList<>(entries.size());
+        for (LauncherAppEntry app : entries) shown.add(app.appRef);
+        deck.reorder(folderId, entry.appRef, shown);
     }
 
     /**

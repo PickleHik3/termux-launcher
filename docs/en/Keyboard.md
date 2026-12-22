@@ -46,7 +46,6 @@ your system keyboard in other apps is unchanged.
 | Ctrl | down-right | Numeric layer |
 | Alt | up-left | Fn layer |
 | Alt | up-right | Clipboard history (see [Clipboard history](Touch_Links_And_Clipboard.md#clipboard-history)) |
-| Alt | down-left | Switch keyboard (the phone's keyboard picker) |
 | Alt | down-right | Open Settings |
 | Space bar | up | [Command palette](Command_Palette_And_Actions.md) |
 | Space bar | slide left / right | Move the text cursor |

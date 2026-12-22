@@ -121,15 +121,17 @@ public final class UrlDetector {
     }
 
     /**
-     * The address whose cells include {@code (column, row)}, or null. The search covers the whole
-     * screen, not a window around the row: an address a program wrapped by hand carries no wrap
-     * flag, so a window would hand back a truncated address where the renderer underlines a whole
-     * one, and a tap would open an address the user never saw.
+     * The address whose cells include {@code (column, row)}, or null. The search covers a whole
+     * screen, not a few rows around this one: an address a program wrapped by hand carries no wrap
+     * flag, so a smaller window would hand back a truncated address where the renderer underlines a
+     * whole one, and a tap would open an address the user never saw. For a row in the history that
+     * is the screen that starts at it, as the renderer has it when scrolled there: reading on to
+     * the prompt would cost more the further up the tap is.
      */
     public static UrlSpan at(TerminalContent screen, int column, int row) {
         if (column < 0 || column >= screen.columns()) return null;
         int first = Math.min(row, 0);
-        int last = Math.max(row, screen.screenRows() - 1);
+        int last = first + screen.screenRows() - 1;
         for (UrlSpan span : find(screen, first, last)) {
             if (span.covers(row, column)) return span;
         }

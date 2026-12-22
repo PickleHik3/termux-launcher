@@ -372,4 +372,30 @@ public class ResizeTest extends TerminalTestCase {
 		resize(12, 4);
 		assertEquals(before.contains("XY"), mTerminal.getScreen().getTranscriptText().contains("XY"));
 	}
+
+	/** History nothing has scrolled into takes no memory, after a change of columns as before it. */
+	public void testAColumnResizeMakesRowsForTheScreenOnly() {
+		withTerminalSized(6, 4).enterString("one\r\ntwo");
+		resize(5, 4);
+		int rows = 0;
+		for (TerminalRow row : mTerminal.getScreen().mLines) if (row != null) rows++;
+		assertEquals(4, rows);
+		enterString("\r\n3\r\n4\r\n5").assertLinesAre("two  ", "3    ", "4    ", "5    ").assertHistoryStartsWith("one  ");
+	}
+
+	/** A short scrollback setting counts the screen's rows too, and a tiny font fits more rows than that. */
+	public void testAScreenWithMoreRowsThanTheHistorySettingCanBeResized() {
+		TerminalBuffer screen = new TerminalBuffer(10, 100, 80);
+		screen.setChar(0, 0, 'a', TextStyle.NORMAL);
+		int[] cursor = {0, 0};
+		screen.resize(9, 120, 100, cursor, TextStyle.NORMAL, false);
+		screen.setChar(0, 105, 'b', TextStyle.NORMAL);
+		assertEquals("a", screen.getSelectedText(0, 0, 9, 5).trim());
+		screen.resize(9, 130, screen.mTotalRows, cursor, TextStyle.NORMAL, false);
+		assertEquals("b", screen.getSelectedText(0, 105, 9, 105));
+
+		screen = new TerminalBuffer(10, 100, 120);
+		screen.setChar(0, 105, 'b', TextStyle.NORMAL);
+		assertEquals("", screen.getSelectedText(0, 0, 9, 5).trim());
+	}
 }

@@ -2,6 +2,7 @@ package com.termux.app.tiling.desktop;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -78,6 +79,23 @@ public class PaneLookSettingsTest {
         assertEquals(0, look.glassBlurDp());
         assertEquals(0, look.floatGlassBlurDp());
         assertFalse("a Float's Blur restyles the windows", raised.equals(PaneLook.fingerprint(look)));
+    }
+
+    /** Open panes are restyled only when the fingerprint moved, so all their glass is built with is in it. */
+    @Test public void theGrainAndTheRefractionReachOpenPanes() {
+        com.termux.app.chrome.GlassRefraction.Look[] glass = {com.termux.app.chrome.GlassRefraction.Look.of(prefs)};
+        look.setRefraction(() -> glass[0]);
+        looks.setGrainStop(0);
+        String base = PaneLook.fingerprint(look);
+        assertEquals("nothing moved", base, PaneLook.fingerprint(look));
+        looks.setGrainStop(2);
+        String grained = PaneLook.fingerprint(look);
+        assertNotEquals("Grain", base, grained);
+        glass[0] = glass[0].withShine(glass[0].shine + 10);
+        String bright = PaneLook.fingerprint(look);
+        assertNotEquals("Edge brightness", grained, bright);
+        glass[0] = glass[0].withEdgeShare(glass[0].edgeSharePercent - 10);
+        assertNotEquals("Edge width", bright, PaneLook.fingerprint(look));
     }
 
     @Test public void anAppsOwnOpacityBeatsTheGlobalOne() {

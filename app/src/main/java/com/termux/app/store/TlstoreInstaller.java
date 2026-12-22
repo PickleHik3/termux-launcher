@@ -191,8 +191,9 @@ public final class TlstoreInstaller {
             release = "unknown";
         }
         return new TlstoreInstaller(new File(BIN_DIR), new File(LIBEXEC_DIR),
-            new File(DATA_HOME_DIR), app.getPackageName(), release,
-            name -> app.getAssets().open(name));
+            new File(DATA_HOME_DIR), app.getPackageName(), release + "/"
+                + app.getResources().getConfiguration().getLocales().get(0).getLanguage(),
+            name -> MOTD_ASSET.equals(name) ? MotdScript.open(app) : app.getAssets().open(name));
     }
 
     // ---- The static face the launcher uses -------------------------------------------------
@@ -433,7 +434,7 @@ public final class TlstoreInstaller {
     }
 
     @NonNull
-    private static byte[] readAll(@NonNull InputStream in) throws IOException {
+    static byte[] readAll(@NonNull InputStream in) throws IOException {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int read;

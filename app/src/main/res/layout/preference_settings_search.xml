@@ -39,7 +39,7 @@
             android:paddingTop="16dp"
             android:paddingBottom="16dp"
             android:hint="@string/settings_search_hint"
-            android:imeOptions="actionSearch"
+            android:imeOptions="actionSearch|flagNoFullscreen|flagNoExtractUi"
             android:inputType="text"
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
