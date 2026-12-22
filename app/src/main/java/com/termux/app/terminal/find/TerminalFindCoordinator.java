@@ -90,6 +90,8 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     /** A Home exit is ending the search: the strip goes at once rather than fading itself. */
     private boolean instantHide;
     @Nullable private TerminalView pane;
+    /** The size of the pane when its rows were read. */
+    private int readRows, readColumns;
 
     public TerminalFindCoordinator(@NonNull Host host, @NonNull ClipboardText clipboardSource) {
         this.host = host;
@@ -119,7 +121,30 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         pane = terminalView;
         showBar(container, terminalView);
         host.installFindInterceptor(controller);
-        return controller.begin(snapshot(terminalView.mEmulator), this);
+        return controller.begin(read(terminalView.mEmulator), this);
+    }
+
+    /**
+     * A pane took another size. When it is the one being searched its rows lie elsewhere now: the
+     * keyboard a search raises to be typed on makes the pane shorter just after its rows were read.
+     */
+    public void onPaneResized() {
+        TerminalView view = pane;
+        if (!controller.isActive() || view == null || view.mEmulator == null) return;
+        if (view.mEmulator.mRows == readRows && view.mEmulator.mColumns == readColumns) return;
+        controller.rowsMoved(read(view.mEmulator));
+        // With its new size the view goes back to its newest rows; the match is shown after that.
+        view.post(() -> {
+            TerminalFindModel model = controller.model();
+            if (model != null && pane == view) reveal(view, model);
+        });
+    }
+
+    @NonNull
+    private List<TerminalFindModel.Line> read(@NonNull TerminalEmulator emulator) {
+        readRows = emulator.mRows;
+        readColumns = emulator.mColumns;
+        return snapshot(emulator);
     }
 
     /** Ends any running session; safe to call from pause, teardown and pane switches. */
@@ -169,8 +194,12 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         if (terminalView == null) return;
         applyOverlay(model);
         terminalView.setFindOverlay(overlay);
+        reveal(terminalView, model);
+    }
+
+    private static void reveal(@NonNull TerminalView view, @NonNull TerminalFindModel model) {
         Integer focus = model.focusRow();
-        if (focus != null) terminalView.revealBufferRow(focus, REVEAL_MARGIN_ROWS);
+        if (focus != null) view.revealBufferRow(focus, REVEAL_MARGIN_ROWS);
     }
 
     @Override
@@ -295,8 +324,9 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
 
     /**
      * The transcript as rows, in the emulator's own row coordinates, so a match's row can be handed
-     * straight back to the view. Taken once per session: a search reads what was on screen when it
-     * was asked, and re-reading under a running command would move every match under the cursor.
+     * straight back to the view. Taken once per session and size of the pane: a search reads what
+     * was on screen when it was asked, and re-reading under a running command would move every
+     * match under the cursor.
      */
     @NonNull
     public static List<TerminalFindModel.Line> snapshot(@NonNull TerminalEmulator emulator) {

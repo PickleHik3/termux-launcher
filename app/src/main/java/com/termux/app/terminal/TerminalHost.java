@@ -209,6 +209,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Raises the scrollback find strip. */
     boolean beginScrollbackFind();
 
+    /** A pane took another size, so a search in it has to read its rows again. */
+    void onPaneResized();
+
     void showHintsOverlay(@NonNull TerminalContent content);
 
     void showScrollbackSearchOverlay(@NonNull TerminalView view);

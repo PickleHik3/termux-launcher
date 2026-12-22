@@ -240,6 +240,34 @@ public class TerminalFindModelTest {
         assertEquals(-2, model.cursorRow());
     }
 
+    /** The keyboard comes up under a search, or the phone is turned: three rows fewer on screen. */
+    @Test public void aTerminalThatChangesSizeKeepsTheSearchOnTheSameText() {
+        String[] text = {"hit a", "x", "hit b", "word c", "hit d", "", ""};
+        TerminalFindModel model = new TerminalFindModel(rowsFrom(0, text));
+        model.typeText("hit");
+        model.step(-1);
+        assertEquals(2, model.matches().get(model.currentIndex()).row);
+
+        // Two of the three were the blank rows under the text.
+        model.rowsMoved(rowsFrom(-1, "hit a", "x", "hit b", "word c", "hit d"));
+        assertEquals("2/3", model.counter());
+        assertEquals(1, model.matches().get(model.currentIndex()).row);
+
+        model.commitQuery();
+        model.command('v', false);
+        model.command('j', false);
+        // The oldest row fell off the top of a full history, and the last line wraps now.
+        model.rowsMoved(rowsFrom(-3, "x", "hit b", "word c", "hit", " d", ""));
+        assertEquals("1/2", model.counter());
+        assertEquals("hit b\nw", model.selectedText());
+    }
+
+    private static List<TerminalFindModel.Line> rowsFrom(int first, String... rows) {
+        List<TerminalFindModel.Line> lines = new ArrayList<>();
+        for (String text : rows) lines.add(new TerminalFindModel.Line(first++, text));
+        return lines;
+    }
+
     private static TerminalFindModel model(String... rows) {
         List<TerminalFindModel.Line> lines = new ArrayList<>();
         int row = 0;

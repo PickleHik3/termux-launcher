@@ -465,6 +465,8 @@ class FakeTerminalHost implements TerminalHost {
         return false;
     }
 
+    @Override public void onPaneResized() {}
+
     @Override public void showHintsOverlay(@NonNull com.termux.terminal.TerminalContent content) {
         record("showHintsOverlay");
     }

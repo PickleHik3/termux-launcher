@@ -81,6 +81,35 @@ public final class TerminalFindModel {
         this.cursorRow = lines.isEmpty() ? 0 : lines.get(lines.size() - 1).row;
     }
 
+    /**
+     * The terminal took another size, which moved its rows: {@code snapshot} is where they lie now.
+     * The query, the match it stands on and the cursor stay on the text they were on.
+     */
+    public void rowsMoved(@NonNull List<Line> snapshot) {
+        int landmark = landmarkRow();
+        int newerMatches = matches.size() - current;
+        lines.clear();
+        lines.addAll(snapshot);
+        searched = "";
+        research();
+        if (!matches.isEmpty()) current = Math.max(0, matches.size() - newerMatches);
+        int moved = landmarkRow() - landmark;
+        cursorRow = clamp(cursorRow + moved, firstRow(), lastRow());
+        anchorRow = clamp(anchorRow + moved, firstRow(), lastRow());
+    }
+
+    /**
+     * The row that tells how far the text moved: the current match's, else the last with anything on
+     * it. Lines that wrap differently now move the rows above them by another amount.
+     */
+    private int landmarkRow() {
+        Match match = currentMatch();
+        if (match != null) return match.row;
+        for (int i = lines.size() - 1; i >= 0; i--)
+            if (!lines.get(i).text.trim().isEmpty()) return lines.get(i).row;
+        return lastRow();
+    }
+
     @NonNull public String query() { return query.toString(); }
     @NonNull public Mode mode() { return mode; }
     @NonNull public Selection selection() { return selection; }

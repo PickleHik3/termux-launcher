@@ -295,6 +295,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     @Override
     public void onEmulatorSet() {
         mHost.requestFlushDockGeometryUpdate();
+        mHost.onPaneResized();
         if (!mTerminalCursorBlinkerStateAlreadySet) {
             // Start terminal cursor blinking if enabled
             // We need to wait for the first session to be attached that's set in
