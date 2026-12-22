@@ -28,6 +28,21 @@ import java.util.Properties;
 public class TerminalPaletteSourceTest {
 
     /**
+     * Wallpaper colours off with no {@code colors.properties}: the terminal goes to Termux's black,
+     * and the exported files have to say so or the welcome prints its near-black logo on it.
+     */
+    @Test
+    public void withoutASchemeTheExportDescribesTheDefaultColours() {
+        Properties exported =
+            TermuxTerminalSessionActivityClient.schemeExport(null, new Properties());
+
+        assertEquals("#000000", exported.getProperty("terminal_background"));
+        assertEquals("#FFFFFF", exported.getProperty("terminal_foreground"));
+        assertTrue(com.termux.app.theme.SchemeTone.isDark(
+            android.graphics.Color.parseColor(exported.getProperty("surface"))));
+    }
+
+    /**
      * The background day/night push (D2) starts from an exported role palette, not from a terminal
      * one: it has to strip the {@code terminal_} prefix and drop noctalia's aliases, or the first
      * {@code terminal_normal_black} throws out of {@code updateWith} and the sessions keep the

@@ -27,13 +27,17 @@ import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
 import com.termux.app.theme.LauncherSchemeTheme;
+import com.termux.app.theme.LauncherThemeTokens;
+import com.termux.app.theme.SchemeColors;
 import com.termux.app.theme.templates.PaletteSet;
 import com.termux.app.theme.templates.ThemeTemplates;
 import com.termux.terminal.KittyClipboard;
+import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
+import com.termux.terminal.TextStyle;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -1372,16 +1376,45 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         final Properties snapshot = new Properties();
         snapshot.putAll(terminalProps);
         ThemeTemplates.exportPaletteAndRunPassAsync(mContext, () -> {
-            LinkedHashMap<String, Integer> tokens = LauncherSchemeTheme.tokens();
-            if (tokens == null) return null;
-            Properties exported = LauncherSchemeTheme.exportProperties(tokens);
-            for (String key : snapshot.stringPropertyNames()) {
-                exported.setProperty("terminal_" + key, snapshot.getProperty(key));
-            }
+            Properties exported = schemeExport(LauncherSchemeTheme.tokens(), snapshot);
             // One palette, and honestly so: a scheme file is a scheme file whatever the phone's
             // night setting says, so there is no second mode to derive and no mode file to write.
             return PaletteSet.of(exported);
         });
+    }
+
+    /**
+     * The exported role file for a terminal wearing {@code terminalProps}. Without a scheme
+     * ({@code tokens} null) the terminal is on Termux's default colours, so the roles come from
+     * those: leaving the files alone would keep describing the wallpaper palette just turned off.
+     */
+    @NonNull
+    @VisibleForTesting
+    static Properties schemeExport(@Nullable LinkedHashMap<String, Integer> tokens,
+                                   @NonNull Properties terminalProps) {
+        Properties terminal = terminalProps;
+        if (tokens == null) {
+            terminal = defaultTerminalColors();
+            terminal.putAll(terminalProps);
+            tokens = LauncherThemeTokens.derive(SchemeColors.from(terminal));
+        }
+        Properties exported = LauncherSchemeTheme.exportProperties(tokens);
+        for (String key : terminal.stringPropertyNames()) {
+            exported.setProperty("terminal_" + key, terminal.getProperty(key));
+        }
+        return exported;
+    }
+
+    /** Termux's own colours, under the names a {@code colors.properties} uses. */
+    @NonNull
+    private static Properties defaultTerminalColors() {
+        int[] colors = new TerminalColorScheme().mDefaultColors;
+        Properties defaults = new Properties();
+        defaults.setProperty("background", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_BACKGROUND]));
+        defaults.setProperty("foreground", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_FOREGROUND]));
+        defaults.setProperty("cursor", SchemeColors.hex(colors[TextStyle.COLOR_INDEX_CURSOR]));
+        for (int i = 0; i < 16; i++) defaults.setProperty("color" + i, SchemeColors.hex(colors[i]));
+        return defaults;
     }
 
     /**
