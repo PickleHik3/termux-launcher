@@ -17,6 +17,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
+import com.termux.app.controlbar.dock.edit.DockPlaces;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Kind;
@@ -1726,21 +1727,22 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return DockAddEntries.shelf(context, controller.layout(), controller.kind());
     }
 
-    /** A widget as the Dock itself draws it, at the width it is added; a button and a key have their tile. */
+    /** A widget as the Dock itself draws it; a button and a key have their tile. */
     @Nullable
     @Override
-    public android.graphics.Picture picture(@NonNull AddItem item) {
+    public android.graphics.Picture picture(@NonNull AddItem item, int widthPx) {
         LauncherDockEditorHost host = mHost;
         DockBlock block = blockOf(item);
         if (host == null || block == null || !mArranging) return null;
-        return host.stage().picture(block, block.addWidth());
+        return widthPx > 0 ? host.stage().pictureWide(block, widthPx) : host.stage().picture(block, block.addWidth());
     }
 
+    @Nullable
     @Override
-    public boolean picturePlated(@NonNull AddItem item) {
+    public android.graphics.drawable.Drawable pictureGround(float radiusPx,
+                                                            @NonNull java.util.function.IntSupplier leftPx) {
         LauncherDockEditorHost host = mHost;
-        DockBlock block = blockOf(item);
-        return host != null && block != null && host.stage().picturePlated(block);
+        return host == null ? null : host.dockGlass(radiusPx, leftPx);
     }
 
     @Override
@@ -1754,7 +1756,22 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public List<String> suggested() {
         DockEditorController controller = mController;
         return controller == null || !controller.isOpen() ? Collections.emptyList()
-            : DockPickerCatalogue.suggested(controller.layout(), controller.kind());
+            : suggestedFor(controller);
+    }
+
+    /** What is suggested stays as it was when its Dock came up: nothing moves in the list as you add from it. */
+    @NonNull private List<String> mSuggested = Collections.emptyList();
+    @Nullable private DockEditorController mSuggestedBy;
+    @Nullable private DockLayoutKind mSuggestedFor;
+
+    @NonNull
+    private List<String> suggestedFor(@NonNull DockEditorController controller) {
+        if (mSuggestedBy != controller || mSuggestedFor != controller.kind()) {
+            mSuggestedBy = controller;
+            mSuggestedFor = controller.kind();
+            mSuggested = DockPickerCatalogue.suggested(controller.layout(), controller.kind());
+        }
+        return mSuggested;
     }
 
     /** How often the widgets' pictures changed: edit mode draws them again when it moved. */
@@ -1842,7 +1859,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || !controller.isOpen()) return 0;
         int key = 0;
         for (DockBlock block : DockBlock.values()) {
-            if (DockPickerCatalogue.placed(controller.layout(), block)) key |= 1 << block.ordinal();
+            if (!DockPlaces.open(controller.layouts(), controller.kind(), block)) key |= 1 << block.ordinal();
         }
         return key;
     }
@@ -1852,7 +1869,24 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockBlock block = blockOf(item);
         return block != null && controller != null && controller.isOpen()
-            && DockPickerCatalogue.placed(controller.layout(), block);
+            && !DockPlaces.open(controller.layouts(), controller.kind(), block);
+    }
+
+    /** The one on the Dock flashes, as one just placed does. */
+    @Override
+    public void showStanding(@NonNull AddItem item) {
+        DockBlock block = blockOf(item);
+        DockEditorOverlay overlay = mOverlay;
+        if (block == null || overlay == null) return;
+        for (DockEditorStage.Row row : geometry().rows) {
+            for (Item each : row.items) {
+                DockItem held = mController == null ? null : mController.itemAt(each.spot);
+                if (held != null && held.block() == block) {
+                    overlay.flash(each);
+                    return;
+                }
+            }
+        }
     }
 
     /**

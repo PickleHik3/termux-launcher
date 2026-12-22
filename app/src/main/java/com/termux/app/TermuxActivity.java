@@ -5273,6 +5273,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass on the stored frame wears the frame that landed, or the one it moved to.
         Trace.beginSection("Frost.terminal.storedWear");
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().refreshStored();
+        // The Dock editor's widgets stand on the Dock's glass.
+        mAddSheet.refreshShelfGrounds();
         Trace.endSection();
         // So does the bare window's glass the screen around it wears.
         Trace.beginSection("Frost.terminal.bareGlass");
@@ -16298,6 +16300,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink());
         host.setSearchFocus(this::handSystemImeToSearch);
+        host.setDockGlass((radiusPx, leftPx) -> {
+            View dock = mControlBar == null ? null : mControlBar.view();
+            if (dock == null || dock.getWidth() <= 0) return null;
+            int[] at = new int[2];
+            // Every tile shows the wallpaper the Dock stands on, as the widget will wear it there: where the
+            // Dock is laid out, not where the editor draws it smaller.
+            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(dock, at, new int[2]);
+            return mChromeGlass.sampleGlass(com.termux.app.look.Wearer.DOCK, radiusPx, out -> {
+                out[0] = at[0] + leftPx.getAsInt();
+                out[1] = at[1];
+            });
+        });
         return host;
     }
 

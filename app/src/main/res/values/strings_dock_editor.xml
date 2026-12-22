@@ -249,6 +249,8 @@
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
     <string name="dock_table_items">Widgets</string>
+    <string name="dock_table_widgets_apps">Apps and media</string>
+    <string name="dock_table_widgets_system">System and information</string>
     <string name="dock_table_multiplexer">Windows and panes</string>
     <string name="dock_table_launcher">Launcher</string>
     <string name="dock_table_terminal">Terminal and keyboard</string>
@@ -270,4 +272,7 @@
     <string name="dock_no_display_open">No display open</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
     <string name="dock_button_moved">Button moved</string>
+    <!-- Now playing in the widget list, while nothing plays. -->
+    <string name="dock_sample_song">Song title</string>
+    <string name="dock_sample_artist">Artist</string>
 </resources>

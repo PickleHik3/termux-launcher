@@ -936,7 +936,7 @@ public class MiniatureShellTest {
         assertFalse(board.arranging);
     }
 
-    @Test public void theSheetIsTheBinWhileCarryingAndComesBack() {
+    @Test public void theBinStandsAtTheSheetsEndWhileCarrying() {
         arrange();
         View bin = controller.binView();
         assertNotNull(bin);
@@ -945,10 +945,10 @@ public class MiniatureShellTest {
         assertEquals(View.VISIBLE, bin.getVisibility());
         ShadowLooper.idleMainLooper();
         View sheet = (View) controller.shelfScroll().getParent();
-        assertEquals("over the whole sheet", sheet.getTop(), bin.getTop());
-        assertEquals(sheet.getHeight(), bin.getHeight());
+        assertTrue("a strip at the sheet's end", bin.getTop() > sheet.getTop() + sheet.getHeight() / 2);
+        assertTrue(bin.getBottom() < sheet.getBottom());
         RectF rect = controller.bin().binRect();
-        assertNotNull("the sheet's rect in the desktop's px", rect);
+        assertNotNull("the strip's rect in the desktop's px", rect);
         assertTrue("it ends over the Dock's panel", bin.getBottom() <= controller.pose().top);
         controller.bin().onCarry(false);
         assertTrue(bin.getVisibility() != View.VISIBLE);

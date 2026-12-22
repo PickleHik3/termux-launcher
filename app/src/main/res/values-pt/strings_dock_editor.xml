@@ -200,6 +200,8 @@
     <string name="dock_board_linked">Os apps Linux usam o Dock do Terminal. Desative para dar a eles um próprio.</string>
     <string name="dock_editor_number">Número</string>
     <string name="dock_table_items">Widgets</string>
+    <string name="dock_table_widgets_apps">Apps e mídia</string>
+    <string name="dock_table_widgets_system">Sistema e informações</string>
     <string name="dock_table_multiplexer">Janelas e painéis</string>
     <string name="dock_table_launcher">Launcher</string>
     <string name="dock_table_terminal">Terminal e teclado</string>
@@ -220,4 +222,7 @@
     <string name="dock_no_display_open">Nenhum display aberto</string>
     <string name="dock_shelf_stands">%1$s está no Dock</string>
     <string name="dock_button_moved">Botão movido</string>
+    <!-- Now playing in the widget list, while nothing plays. -->
+    <string name="dock_sample_song">Nome da música</string>
+    <string name="dock_sample_artist">Artista</string>
 </resources>

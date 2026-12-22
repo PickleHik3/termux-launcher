@@ -997,8 +997,8 @@ public class DockThingsIntegrationTest {
         things.move(cellX(2), rowY());
         things.endMove(false);
         assertNotNull(DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0));
-        assertEquals(2 * C, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL)
-            .rows().get(0).itemsOf(1).get(0).first(), 2);
+        assertEquals(2 * DockEditorGestures.CELL_UNITS, DockLayoutStore.shared(activity).current()
+            .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(1).get(0).first());
     }
 
     @Test

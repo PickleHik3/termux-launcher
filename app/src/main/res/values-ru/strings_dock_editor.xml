@@ -203,6 +203,8 @@
     <string name="dock_board_linked">Приложения Linux используют Dock Терминала. Выключите, чтобы у них был свой.</string>
     <string name="dock_editor_number">Номер</string>
     <string name="dock_table_items">Виджеты</string>
+    <string name="dock_table_widgets_apps">Приложения и медиа</string>
+    <string name="dock_table_widgets_system">Система и сведения</string>
     <string name="dock_table_multiplexer">Окна и панели</string>
     <string name="dock_table_launcher">Лаунчер</string>
     <string name="dock_table_terminal">Терминал и клавиатура</string>
@@ -223,4 +225,7 @@
     <string name="dock_no_display_open">Дисплей не открыт</string>
     <string name="dock_shelf_stands">%1$s уже на Dock</string>
     <string name="dock_button_moved">Кнопка перемещена</string>
+    <!-- Now playing in the widget list, while nothing plays. -->
+    <string name="dock_sample_song">Название песни</string>
+    <string name="dock_sample_artist">Исполнитель</string>
 </resources>

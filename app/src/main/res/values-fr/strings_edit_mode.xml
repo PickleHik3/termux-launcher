@@ -120,8 +120,6 @@
     <string name="edit_mode_apps_per_page">Applis par page</string>
     <string name="edit_mode_apps_per_page_fewer">Moins d’applis par page</string>
     <string name="edit_mode_apps_per_page_more">Plus d’applis par page</string>
-    <string name="edit_mode_dock_icons_smaller">Icônes plus petites</string>
-    <string name="edit_mode_dock_icons_bigger">Icônes plus grandes</string>
     <string name="edit_mode_dock_icon_spacing">Espacement</string>
     <string name="edit_mode_dock_icon_spacing_less">Moins d’espace entre les icônes</string>
     <string name="edit_mode_dock_icon_spacing_more">Plus d’espace entre les icônes</string>

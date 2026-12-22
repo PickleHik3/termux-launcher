@@ -2054,9 +2054,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return mView.blockPicture(block, width);
         }
 
+        @Nullable
         @Override
-        public boolean picturePlated(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-            return mView.platesItself(block);
+        public android.graphics.Picture pictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+                                                    int widthPx) {
+            return mView.blockPictureWide(block, widthPx);
         }
 
         @Override

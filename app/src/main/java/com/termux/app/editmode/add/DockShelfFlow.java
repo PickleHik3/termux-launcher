@@ -32,73 +32,108 @@ final class DockShelfFlow extends ViewGroup {
     static final int CAP_INSET_DP = 4;
     /** The least height of a tile (a key's has no name under it) and of a section's heading, dp. */
     static final int TOUCH_DP = 48;
-    static final int HEADING_DP = 36;
-    /** The air between tiles across and between rows (the prototype's 12 and 10 px), dp. */
-    static final int GAP_ACROSS_DP = 13;
-    static final int GAP_DOWN_DP = 11;
+    static final int HEADING_DP = 28;
+    /** The air between tiles across and between rows, dp. */
+    static final int GAP_ACROSS_DP = 8;
+    static final int GAP_DOWN_DP = 14;
     /** The footprint's corner radius (9 px) and its glyph (17 px), dp. */
     static final int FOOT_RADIUS_DP = 10;
     static final int GLYPH_DP = 19;
     /** The name's text, and a heading's among search results, sp. */
     static final int NAME_SP = 11;
     static final int HEADING_SP = 13;
-    /** A placed-once kind that stands already: drawn at this alpha, neither adds nor carries. */
+    /** What cannot go in again, or not on this phone: drawn at this alpha, neither adds nor carries. */
     static final float STANDS_ALPHA = 0.3f;
 
-    @NonNull private int[] mWidths = new int[0];
-    @NonNull private int[] mHeights = new int[0];
-    @NonNull private int[] mAt = new int[0];
+    @NonNull private int[] mSpans = new int[0];
+    @NonNull private boolean[] mGrows = new boolean[0];
+    @NonNull private int[] mColumns = new int[0];
+    @NonNull private int[] mRows = new int[0];
+    @NonNull private int[] mLefts = new int[0];
+    @NonNull private int[] mTops = new int[0];
+    /** Told after a layout that gave a widget another width: its picture is drawn again at it. */
+    @Nullable private Runnable mOnWidths;
+    private boolean mWidthsTold;
 
     DockShelfFlow(@NonNull Context context) {
         super(context);
     }
 
+    void setOnWidths(@Nullable Runnable told) {
+        mOnWidths = told;
+    }
+
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int width = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+        int width = Math.max(0, MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight());
         int count = getChildCount();
-        if (mWidths.length < count) {
-            mWidths = new int[count];
-            mHeights = new int[count];
-            mAt = new int[2 * count];
-        }
-        float scale = getResources().getDisplayMetrics().density;
-        // One fixed grid: every tile is a column wide, whatever it says.
-        int unbounded = MeasureSpec.makeMeasureSpec(
-            DockShelf.columnWidth(Math.max(0, width), Math.round(GAP_ACROSS_DP * scale)), MeasureSpec.EXACTLY);
-        for (int i = 0; i < count; i++) {
-            View child = getChildAt(i);
-            boolean whole = child.getLayoutParams().width == LayoutParams.MATCH_PARENT;
-            // A widget is as wide as it stands on the Dock, or as its name.
-            child.measure(isWidget(child) ? MeasureSpec.makeMeasureSpec(Math.max(0, width), MeasureSpec.AT_MOST)
-                : whole ? MeasureSpec.makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY) : unbounded,
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            mWidths[i] = child.getVisibility() == GONE ? 0 : whole ? -1 : child.getMeasuredWidth();
-            mHeights[i] = child.getVisibility() == GONE ? 0 : child.getMeasuredHeight();
+        if (mSpans.length < count) {
+            mSpans = new int[count];
+            mGrows = new boolean[count];
+            mColumns = new int[count];
+            mRows = new int[count];
+            mLefts = new int[count];
+            mTops = new int[count];
         }
         float density = getResources().getDisplayMetrics().density;
-        int height = DockShelf.flow(mWidths, mHeights, count, Math.max(0, width),
-            Math.round(GAP_ACROSS_DP * density), Math.round(GAP_DOWN_DP * density), mAt);
-        standOnOneLine(count);
-        setMeasuredDimension(MeasureSpec.getSize(widthSpec), height + getPaddingTop() + getPaddingBottom());
-    }
-
-    /** The widgets of a row stand on one line, their names under it, however tall each is. */
-    private void standOnOneLine(int count) {
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            WidgetTile widget = child instanceof WidgetTile ? (WidgetTile) child : null;
+            mSpans[i] = widget != null ? widget.span
+                : child.getLayoutParams().width == LayoutParams.MATCH_PARENT ? 0 : DockShelf.BUTTON_SPAN;
+            mGrows[i] = widget != null && widget.grows;
+        }
+        int columns = DockShelf.columns(width / density);
+        DockShelf.fit(mSpans, mGrows, count, columns, mColumns, mRows);
+        int across = Math.round(GAP_ACROSS_DP * density);
+        int down = Math.round(GAP_DOWN_DP * density);
+        int top = 0;
         for (int from = 0; from < count; ) {
-            int top = mAt[2 * from + 1];
             int to = from;
-            int tallest = 0;
-            for (; to < count && mAt[2 * to + 1] == top; to++) tallest = Math.max(tallest, mHeights[to]);
-            for (int i = from; i < to; i++) {
-                if (isWidget(getChildAt(i))) mAt[2 * i + 1] = top + tallest - mHeights[i];
+            // The widgets of a row stand as tall as its tallest, so their edges and their names line up.
+            int face = 0;
+            for (; to < count && mRows[to] == mRows[from]; to++) {
+                View child = getChildAt(to);
+                if (child instanceof WidgetTile) face = Math.max(face, ((WidgetTile) child).face.pictureHeight());
             }
+            int tallest = 0;
+            for (int i = from; i < to; i++) {
+                View child = getChildAt(i);
+                int span = mSpans[i] <= 0 ? columns : mSpans[i];
+                int left = DockShelf.columnStart(width, across, columns, mColumns[i]);
+                int right = DockShelf.columnStart(width, across, columns, mColumns[i] + span) - across;
+                if (child instanceof WidgetTile) ((WidgetTile) child).face.standAt(left, face);
+                child.measure(MeasureSpec.makeMeasureSpec(Math.max(0, right - left), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                mLefts[i] = left;
+                mTops[i] = top;
+                tallest = Math.max(tallest, child.getMeasuredHeight());
+            }
+            top += tallest;
+            // A heading stands by what it heads.
+            if (to < count && tallest > 0) top += mSpans[from] <= 0 ? across / 2 : down;
             from = to;
         }
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec), top + getPaddingTop() + getPaddingBottom());
     }
 
-    private static boolean isWidget(@NonNull View child) {
-        return child instanceof WidgetTile;
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        boolean asks = false;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            int left = getPaddingLeft() + mLefts[i];
+            int top = getPaddingTop() + mTops[i];
+            child.layout(left, top, left + child.getMeasuredWidth(), top + child.getMeasuredHeight());
+            asks |= child instanceof WidgetTile && ((WidgetTile) child).face.wantsPicture();
+        }
+        if (!asks || mWidthsTold || mOnWidths == null) return;
+        // Drawing one places the Dock's own cells: after this pass, never inside it.
+        mWidthsTold = true;
+        post(() -> {
+            mWidthsTold = false;
+            if (mOnWidths != null) mOnWidths.run();
+        });
     }
 
     /** Ends a row: what follows starts under it. */
@@ -111,36 +146,39 @@ final class DockShelfFlow extends ViewGroup {
     }
 
     /**
-     * A widget as the Dock draws it, at the size it will stand there, with its name under it. Its
-     * ground is dark or light, whichever shows the Dock's ink.
+     * A widget as the Dock draws it, on the Dock's own glass, with its name under its middle.
      */
     @SuppressLint("ViewConstructor")
     static final class WidgetTile extends LinearLayout {
         /** The ground's corner, dp: the Dock's own plates'. */
-        private static final int CORNER_DP = 18;
+        static final int CORNER_DP = 18;
+        static final int LIFT_DP = 8;
         @NonNull final WidgetFace face;
+        /** How many columns it takes, and whether it takes what its row has left. */
+        final int span;
+        final boolean grows;
 
         WidgetTile(@NonNull Context context, @NonNull android.graphics.Picture picture, int dockInk,
-                   @NonNull CharSequence name) {
+                   @NonNull CharSequence name, int span, boolean grows) {
             super(context);
+            this.span = span;
+            this.grows = grows;
             setOrientation(VERTICAL);
             float density = context.getResources().getDisplayMetrics().density;
             setMinimumHeight(Math.round(TOUCH_DP * density));
             face = new WidgetFace(context, picture, dockInk);
-            addView(face, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+            addView(face, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             TextView label = new TextView(context);
             label.setText(name);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
-            // Quieter than what the widget itself says: "Battery" never competes with its 100%.
-            label.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(EditSurfaceLook.ink(context), 0xB3));
-            label.setSingleLine(true);
+            label.setTextColor(nameInk(context));
+            label.setMaxLines(2);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LayoutParams at = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
+            label.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            LayoutParams at = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
             at.topMargin = Math.round(5 * density);
             addView(label, at);
-            // A name wider than its widget starts where the widget does, so the widgets keep one edge.
-            boolean longer = label.getPaint().measureText(name.toString()) > picture.getWidth();
-            setGravity(longer ? android.view.Gravity.START : android.view.Gravity.CENTER_HORIZONTAL);
             setClickable(true);
             setFocusable(true);
         }
@@ -152,14 +190,19 @@ final class DockShelfFlow extends ViewGroup {
         @NonNull private final Paint mGround = new Paint(Paint.ANTI_ALIAS_FLAG);
         @NonNull private final Paint mRim = new Paint(Paint.ANTI_ALIAS_FLAG);
         @NonNull private final RectF mRect = new RectF();
+        @NonNull private final android.graphics.Path mClip = new android.graphics.Path();
         @NonNull private android.graphics.Picture mPicture;
-        private boolean mPlated;
+        @Nullable private Drawable mGlass;
+        private int mLeft;
+        private int mTall;
+        /** The width the picture was asked at; 0 while it is as wide as the widget is added. */
+        private int mAskedAt;
 
         WidgetFace(@NonNull Context context, @NonNull android.graphics.Picture picture, int dockInk) {
             super(context);
             mPicture = picture;
-            // A step off the sheet, so the widget stands out of it; where the Dock's ink would not read
-            // on that (a dark Dock over a light sheet), the ground the ink was made for.
+            // Where the Dock's glass has no wallpaper to show: a step off the sheet, so the widget stands
+            // out of it, or the ground its ink was made for where that ink would not read on the step.
             int ink = dockInk | 0xFF000000;
             int raised = EditSurfaceLook.raisedFill(context) | 0xFF000000;
             boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(ink) > 0.4;
@@ -176,48 +219,101 @@ final class DockShelfFlow extends ViewGroup {
             return mPicture;
         }
 
-        /** {@code plated}: the picture holds a plate of its own, so none stands behind it. */
-        void show(@NonNull android.graphics.Picture picture, boolean plated) {
-            mPlated = plated;
-            boolean resized = picture.getWidth() != mPicture.getWidth() || picture.getHeight() != mPicture.getHeight();
+        /** Held above the list: a shadow under its outline. */
+        void lift() {
+            setElevation(WidgetTile.LIFT_DP * getResources().getDisplayMetrics().density);
+            setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View view, android.graphics.Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), corner());
+                }
+            });
+        }
+
+        private float corner() {
+            return Math.min(WidgetTile.CORNER_DP * getResources().getDisplayMetrics().density, getHeight() / 2f);
+        }
+
+        int pictureHeight() {
+            return mPicture.getHeight();
+        }
+
+        /** How far the tile stands from the list's left edge: the wallpaper its glass shows is from there. */
+        int leftPx() {
+            return mLeft;
+        }
+
+        /** The Dock's glass for this tile; null stands it on the sheet's own step. */
+        void setGlass(@Nullable Drawable glass) {
+            mGlass = glass;
+            invalidate();
+        }
+
+        /** The flow's answer while it measures: this tile's left edge and its row's height. */
+        void standAt(int left, int tall) {
+            mLeft = left;
+            mTall = tall;
+        }
+
+        /** Whether the tile stands at another width than its picture was drawn for. */
+        boolean wantsPicture() {
+            return getWidth() > 0 && mAskedAt != getWidth();
+        }
+
+        void show(@NonNull android.graphics.Picture picture, int askedAt) {
+            mAskedAt = askedAt;
+            boolean resized = picture.getHeight() != mPicture.getHeight();
             mPicture = picture;
             if (resized) requestLayout();
             invalidate();
         }
 
+        /** The scale the picture is drawn at: its own, less where even its least is wider than the tile. */
+        private float scale() {
+            return mPicture.getWidth() > getWidth() ? getWidth() / (float) Math.max(1, mPicture.getWidth()) : 1f;
+        }
+
+        /** Where the picture stands in the face, in the face's px. */
+        void pictureBounds(@NonNull RectF out) {
+            float scale = scale();
+            float w = mPicture.getWidth() * scale;
+            float h = mPicture.getHeight() * scale;
+            out.set((getWidth() - w) / 2f, (getHeight() - h) / 2f, (getWidth() + w) / 2f, (getHeight() + h) / 2f);
+        }
+
         @Override
         protected void onMeasure(int widthSpec, int heightSpec) {
-            setMeasuredDimension(resolveSize(mPicture.getWidth(), widthSpec), mPicture.getHeight());
+            setMeasuredDimension(MeasureSpec.getSize(widthSpec), Math.max(mTall, mPicture.getHeight()));
         }
 
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
-            float half = mRim.getStrokeWidth() / 2f;
-            float corner = Math.min(WidgetTile.CORNER_DP * getResources().getDisplayMetrics().density, getHeight() / 2f);
-            mRect.set(half, half, getWidth() - half, getHeight() - half);
-            if (!mPlated) {
+            float corner = corner();
+            if (mGlass != null) {
+                mClip.rewind();
+                mClip.addRoundRect(0, 0, getWidth(), getHeight(), corner, corner, android.graphics.Path.Direction.CW);
+                int clipped = canvas.save();
+                canvas.clipPath(mClip);
+                mGlass.setBounds(0, 0, getWidth(), getHeight());
+                mGlass.draw(canvas);
+                canvas.restoreToCount(clipped);
+            } else {
+                float half = mRim.getStrokeWidth() / 2f;
+                mRect.set(half, half, getWidth() - half, getHeight() - half);
                 canvas.drawRoundRect(mRect, corner, corner, mGround);
                 canvas.drawRoundRect(mRect, corner, corner, mRim);
             }
+            pictureBounds(mRect);
             int saved = canvas.save();
-            canvas.translate((getWidth() - mPicture.getWidth()) / 2f, 0f);
+            canvas.translate(mRect.left, mRect.top);
+            float scale = scale();
+            canvas.scale(scale, scale);
             canvas.drawPicture(mPicture);
             canvas.restoreToCount(saved);
         }
     }
 
-    @Override
-    protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-            int left = getPaddingLeft() + mAt[2 * i];
-            int top = getPaddingTop() + mAt[2 * i + 1];
-            child.layout(left, top, left + child.getMeasuredWidth(), top + child.getMeasuredHeight());
-        }
-    }
-
     /**
-     * A tile, one column wide: the cap with its glyph, and the name under it on at most two lines.
+     * A button's tile: the cap with its glyph, and the name under it on at most two lines.
      * A key has no glyph: its cap says the key and nothing stands under it. The caller wires its touch.
      */
     @NonNull
@@ -233,7 +329,7 @@ final class DockShelfFlow extends ViewGroup {
             TextView label = new TextView(context);
             label.setText(name);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
-            label.setTextColor(EditSurfaceLook.ink(context));
+            label.setTextColor(nameInk(context));
             label.setMaxLines(2);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             // A word wider than the tile (Notifications at a large font) breaks with a hyphen, not at any letter.
@@ -267,6 +363,11 @@ final class DockShelfFlow extends ViewGroup {
         androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
         heading.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         return heading;
+    }
+
+    /** A tile's name: quieter than what the tile itself says, so "Battery" never competes with its 100%. */
+    private static int nameInk(@NonNull Context context) {
+        return androidx.core.graphics.ColorUtils.setAlphaComponent(EditSurfaceLook.ink(context), 0xB3);
     }
 
     /** The muted ink: the size line, the dots, a heading. */

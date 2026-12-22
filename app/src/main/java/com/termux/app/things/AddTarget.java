@@ -41,17 +41,22 @@ public interface AddTarget {
     }
 
     /**
-     * {@code item} as it will stand once placed, at that very size, for the shelf to show in place of
-     * a glyph tile; null for one that has a glyph tile (a button, a key).
+     * {@code item} as it stands once placed, {@code widthPx} wide or as near as it may be (0: as wide as it is added), for the
+     * shelf to show in place of a glyph tile; null for one that has a glyph tile (a button, a key).
      */
     @Nullable
-    default android.graphics.Picture picture(@NonNull AddItem item) {
+    default android.graphics.Picture picture(@NonNull AddItem item, int widthPx) {
         return null;
     }
 
-    /** Whether {@link #picture} of {@code item} holds a plate of its own, so the shelf puts none behind it. */
-    default boolean picturePlated(@NonNull AddItem item) {
-        return false;
+    /**
+     * What {@link #picture} stands on where it will go, cut at {@code radiusPx}: the shelf puts it under a
+     * tile {@code leftPx} in from its own left edge. Null where there is no such ground to show.
+     */
+    @Nullable
+    default android.graphics.drawable.Drawable pictureGround(float radiusPx,
+                                                             @NonNull java.util.function.IntSupplier leftPx) {
+        return null;
     }
 
     /** The ink {@link #picture} is drawn in, so the shelf stands it on a ground that shows it. */
@@ -74,9 +79,13 @@ public interface AddTarget {
         return null;
     }
 
-    /** Whether {@code item} is a kind that stands once here and already stands: the shelf dims it. */
+    /** Whether {@code item} stands here already and may not go in again: the shelf greys it. */
     default boolean stands(@NonNull AddItem item) {
         return false;
+    }
+
+    /** A tap on an entry that {@link #stands}: shows where. */
+    default void showStanding(@NonNull AddItem item) {
     }
 
     /**
