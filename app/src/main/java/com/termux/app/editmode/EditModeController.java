@@ -1176,6 +1176,8 @@ public final class EditModeController {
         mBinView = null;
         mGhostView = null;
         mBinOver = null;
+        mWordsView = null;
+        mGhostWords = null;
         mShelfCard = null;
         mPreviewColumn = null;
         mShowHome = null;
@@ -3793,13 +3795,10 @@ public final class EditModeController {
         bin.addView(words, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         bin.setContentDescription(context.getString(R.string.dock_board_drop_bin));
-        android.graphics.drawable.GradientDrawable ground = new android.graphics.drawable.GradientDrawable();
-        ground.setCornerRadius(dp(CARD_RADIUS_DP - BIN_INSET_DP));
-        bin.setBackground(ground);
         mBinOver = over -> {
             int ink = over ? onError : error;
-            ground.setColor(over ? error : androidx.core.graphics.ColorUtils.compositeColors(
-                (error & 0x00FFFFFF) | 0x29000000, com.termux.app.surfaces.EditSurfaceLook.raisedFill(context) | 0xFF000000));
+            bin.setBackground(com.termux.app.surfaces.EditSurfaceLook.removeStrip(context, error, over,
+                dp(CARD_RADIUS_DP - BIN_INSET_DP)));
             words.setTextColor(ink);
             words.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
         };

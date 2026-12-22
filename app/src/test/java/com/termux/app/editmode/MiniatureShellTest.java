@@ -649,7 +649,11 @@ public class MiniatureShellTest {
             out[3] = Math.round(box.bottom);
             return true;
         }
-        @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) { arranging = on; }
+        @Nullable DockBoard.Bin bin;
+        @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) {
+            arranging = on;
+            this.bin = bin;
+        }
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
@@ -906,6 +910,21 @@ public class MiniatureShellTest {
         assertEquals(ThingIds.DOCK, controller.selectedThing());
         assertTrue("and the other surfaces are back", controller.thingStrip().isShown());
         controller.leave();
+    }
+
+    /** Why a place refuses is said on every visit, not only the first that needed it. */
+    @Test public void aRefusalIsSaidOnALaterVisitToo() {
+        FakeBoard board = arrange();
+        board.bin.onWords("No room there");
+        assertTrue(controller.wordsView().isShown());
+        controller.leave();
+        ShadowLooper.idleMainLooper();
+        openAndLayOut();
+        controller.openDockLayout();
+        ShadowLooper.idleMainLooper();
+        assertNotNull(board.bin);
+        board.bin.onWords("No room there");
+        assertTrue(controller.wordsView().isShown());
     }
 
     @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {
