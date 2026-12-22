@@ -37,10 +37,18 @@ final class NameFit {
         mTo = Math.min(mTo, shape.right - in);
     }
 
-    /** A name {@code width} wide, at {@code minScale} at the least: about {@code middle}, moved in by what it lacks there, and smaller only then. */
-    void place(float middle, float width, float minScale) {
+    /** The scale a name {@code width} wide goes in at, {@code minScale} at the least. */
+    float scaleOf(float width, float minScale) {
         float room = Math.max(0f, mTo - mFrom);
-        scale = width <= room || width <= 0f ? 1f : Math.max(minScale, room / width);
+        return width <= room || width <= 0f ? 1f : Math.max(minScale, room / width);
+    }
+
+    /**
+     * A name {@code width} wide drawn at {@code shared}, the least {@link #scaleOf} of the names
+     * beside it: about {@code middle}, moved in by what it lacks there.
+     */
+    void place(float middle, float width, float shared) {
+        scale = shared;
         float half = width * scale / 2f;
         centre = mTo - mFrom < 2f * half ? (mFrom + mTo) / 2f
             : Math.max(mFrom + half, Math.min(mTo - half, middle));

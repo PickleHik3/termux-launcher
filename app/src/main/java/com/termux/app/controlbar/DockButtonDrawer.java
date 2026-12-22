@@ -470,6 +470,17 @@ final class DockButtonDrawer {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         int ink = mKit.ink;
         int accent = mKit.accent;
+        float names = 1f;
+        for (int i = 0; i < items.size() && i < cells.size() && i < mNames.size() && i < mFaces.size(); i++) {
+            NameLine name = mNames.get(i);
+            DockButtonLook.Face face = mFaces.get(i);
+            if (name == null || face != DockButtonLook.Face.TOOL_GLYPH && face != DockButtonLook.Face.ACTION_ICON) continue;
+            RectF cell = cells.get(i);
+            float corner = capShapeIn(cell, pills, plateHeight, capped(face) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
+                dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            names = Math.min(names, mTools.nameScale(cell, dp(ToolDrawer.TOOL_ICON_DP), name, pills,
+                capped(face) ? mPlate : null, corner));
+        }
         for (int i = 0; i < items.size() && i < cells.size(); i++) {
             DockButton button = items.get(i).button();
             RectF cell = cells.get(i);
@@ -510,7 +521,7 @@ final class DockButtonDrawer {
                     Drawable faceIcon = i < mFaceIcons.size() ? mFaceIcons.get(i) : null;
                     if (name != null) {
                         mTools.drawNamed(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk, name,
-                            pills, cap ? mPlate : null, corner);
+                            pills, cap ? mPlate : null, corner, names);
                     } else {
                         mTools.drawIcon(canvas, faceIcon, cell, dp(ToolDrawer.TOOL_ICON_DP), legendInk);
                     }

@@ -261,6 +261,7 @@ final class DockEditorLook {
         com.termux.app.editmode.ChipFit.apply(chip, segment ? SEGMENT_MIN_SP : CHIP_MIN_SP, 14);
         // Chips line up by their boxes: a shrunk word's baseline would push its chip down, cut by the row.
         controls.setBaselineAligned(false);
+        com.termux.app.editmode.ChipFit.even(controls, false);
         controls.addView(chip, params);
         return chip;
     }

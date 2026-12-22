@@ -105,6 +105,7 @@ final class FlowWallpaper {
             if (row == null || row.getChildCount() == perRow) {
                 row = new LinearLayout(context);
                 row.setBaselineAligned(false);
+                com.termux.app.editmode.ChipFit.even(row, false);
                 page.addView(row, SetupUi.matchWrap(cells.isEmpty() ? topMargin : SetupUi.dp(context, 6)));
             }
             View cell = cell(context, page, tile, name(context, tile, hasOwn),
