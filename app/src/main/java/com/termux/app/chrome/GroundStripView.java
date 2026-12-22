@@ -241,8 +241,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * A chrome card whose glass covers only part of it, across: the top bar split round the
-     * camera wears a card each side, and the gap keeps the tint. Read on every followed frame.
+     * A chrome card whose glass covers only part of it: across, the top bar split round the camera
+     * wears a card each side, and the gap keeps the tint; down, a Dock changing rows is drawn
+     * shorter than it is laid out until it lands. Read on every followed frame.
      */
     public interface GlassSpan {
         /** Where its glass starts across it, px; -1 for the whole card. */
@@ -250,6 +251,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
         /** Where its glass ends across it, px; -1 for the whole card. */
         int glassToPx();
+
+        /** How far below its top its glass starts, px. */
+        default int glassTopPx() {
+            return 0;
+        }
     }
 
     /** Whether any chrome card is a hole ({@link #setChromeCard}). */
@@ -280,7 +286,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int at = (from + n) * WorkspaceGround.HOLE_STRIDE;
             int left = 0;
             int right = w;
+            int top = 0;
             if (card instanceof GlassSpan) {
+                top = Math.max(0, Math.min(h, ((GlassSpan) card).glassTopPx()));
                 int fromPx = ((GlassSpan) card).glassFromPx();
                 int toPx = ((GlassSpan) card).glassToPx();
                 if (fromPx >= 0 && toPx > fromPx) {
@@ -289,7 +297,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 }
             }
             into[at] = mChromeAt[0] + left * card.getScaleX();
-            into[at + 1] = mChromeAt[1];
+            into[at + 1] = mChromeAt[1] + top * card.getScaleY();
             into[at + 2] = mChromeAt[0] + right * card.getScaleX();
             into[at + 3] = mChromeAt[1] + h * card.getScaleY();
             into[at + 4] = mChromeRadius[i];

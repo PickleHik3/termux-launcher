@@ -350,6 +350,25 @@ public class WorkspaceGroundTest {
             alphaAt(drawn, (int) at[0] + 70, (int) at[1] + 10));
     }
 
+    /**
+     * Emulator, 12-22: coming back from Home the Dock goes from two rows to one inside the taller
+     * box it is laid out in, and the tint stayed cut to that box: a pale card above the Dock.
+     */
+    @Test
+    public void aDockDrawnShorterThanItsBoxKeepsTheTintAboveIt() {
+        Attached screen = new Attached();
+        SpanView dock = new SpanView(screen, -1, -1);
+        dock.mTop = 20;
+        screen.add(dock, 10, 120, 80, 50);
+        screen.strip.setChromeCard(dock, 0f, true);
+        screen.strip.setStackPosition(1f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        int top = (int) screen.at(dock)[1];
+        assertEquals("above what it draws", 0xCC, alphaAt(drawn, 50, top + 10));
+        assertEquals("the Dock itself is a hole", 0, alphaAt(drawn, 50, top + 30));
+    }
+
     @Test
     public void aBareWindowsGroundRunsUnderTheChromeWhole() {
         Attached screen = new Attached();
@@ -775,6 +794,10 @@ public class WorkspaceGroundTest {
             mFrom = from;
             mTo = to;
         }
+
+        int mTop;
+
+        @Override public int glassTopPx() { return mTop; }
 
         @Override public int glassFromPx() { return mFrom; }
 
