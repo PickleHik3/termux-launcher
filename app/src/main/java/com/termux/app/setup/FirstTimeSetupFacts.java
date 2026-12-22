@@ -12,6 +12,7 @@ import com.termux.ai.TaiDownloadQueue;
 import com.termux.app.AppEdition;
 import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallRun;
+import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -34,14 +35,13 @@ final class FirstTimeSetupFacts {
         } catch (Throwable e) {
             facts.ghosttyAvailable = false;
         }
-        facts.waylandBuilt = com.termux.BuildConfig.WAYLAND_DISPLAY;
         facts.is64Bit = Build.SUPPORTED_64_BIT_ABIS != null && Build.SUPPORTED_64_BIT_ABIS.length > 0;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         if (prefs != null) facts.storedFast = "ghostty".equals(prefs.getTerminalEngine());
-        MesaFirstSetup.CardState graphics = MesaSetupRun.cardState(context);
-        facts.graphicsDone = graphics == MesaFirstSetup.CardState.DONE;
-        facts.graphicsOnTheWay = graphics == MesaFirstSetup.CardState.INSTALLING
-            || graphics == MesaFirstSetup.CardState.WAITING;
+        android.content.SharedPreferences guide = GuiAppsSetupGuide.preferences(context);
+        facts.linuxDone = facts.edition != AppEdition.NIX && GuiAppsSetupGuide.finished(guide, facts.edition);
+        facts.linuxNeedsAccount = facts.edition != AppEdition.NIX && GuiAppsSetupGuide.needsAccount(guide, facts.edition);
+        facts.linuxOnTheWay = InstallRun.get(context).holdsKind(InstallJob.Kind.LINUX_APPS);
         try {
             TaiTierPolicy.Env env = TaiTierPolicy.Env.forDevice(context);
             facts.modelsSupported = env.localModelsSupported();

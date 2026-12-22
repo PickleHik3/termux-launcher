@@ -9,6 +9,7 @@ import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallRun;
 import com.termux.app.setup.progress.SetupProgress;
+import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -20,8 +21,8 @@ import java.util.List;
 
 /**
  * Starts what the First time setup card's picks ask for, once the flow has finished. It calls the
- * routes the app already has: the settings, the graphics step, the install screen's runner for the
- * store's tools, and the Model Centre's downloads. Each step stands alone: one that fails is
+ * routes the app already has: the settings, the install screen's runner for the store's tools and
+ * for Linux apps, and the Model Centre's downloads. Each step stands alone: one that fails is
  * logged and the rest go on, so a pick can never take the start-up down.
  */
 final class FirstLaunchJobs {
@@ -59,7 +60,7 @@ final class FirstLaunchJobs {
             return Started.NOTHING;
         }
         run(app, jobs, facts);
-        return jobs.graphics || !jobs.storeItems.isEmpty() ? Started.INSTALLS
+        return jobs.linuxApps || !jobs.storeItems.isEmpty() ? Started.INSTALLS
             : jobs.models.isEmpty() ? Started.NOTHING : Started.MODELS;
     }
 
@@ -78,10 +79,7 @@ final class FirstLaunchJobs {
         if (jobs.isEmpty()) return;
         try {
             TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app);
-            if (prefs != null) {
-                if (jobs.engine != null) prefs.setTerminalEngine(jobs.engine);
-                if (jobs.display != null) prefs.setLinuxDisplayBackend(jobs.display);
-            }
+            if (prefs != null && jobs.engine != null) prefs.setTerminalEngine(jobs.engine);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Could not write the settings", e);
         }
@@ -93,19 +91,21 @@ final class FirstLaunchJobs {
             ShellNews.told(app);
             SetupProgress.checkSoon(app);
         }
-        if (jobs.graphics) {
-            try {
-                MesaSetupRun.arm(app);
-            } catch (RuntimeException e) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the graphics step", e);
-            }
-        }
         if (!jobs.storeItems.isEmpty()) {
             try {
                 if (jobs.storeItems.contains(FirstTimeSetupPlan.ITEM_FISH)) ShellNews.asked(app);
                 InstallRun.get(app).start(tools(jobs.storeItems, facts));
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the tools", e);
+            }
+        }
+        // After the tools: it is the long one, and the shell is what a terminal waits for.
+        if (jobs.linuxApps) {
+            try {
+                InstallJob linux = GuiAppsSetupGuide.job(app, Collections.emptySet(), null, null);
+                if (linux != null) InstallRun.get(app).start(linux);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Could not start Linux apps", e);
             }
         }
         if (!jobs.models.isEmpty()) {

@@ -37,12 +37,15 @@
     <string name="first_launch_review_terminal_preparing">Still being prepared. It opens by itself.</string>
     <string name="first_launch_review_attention">Needs your attention</string>
     <string name="first_launch_review_key">Add a key to use the service you picked.</string>
+    <string name="first_launch_review_linux_account">Your Linux needs a username and a password.</string>
     <string name="first_launch_review_microphone">Allow the microphone to dictate.</string>
     <string name="first_launch_review_access_line">Not allowed: %1$s. You can allow these later.</string>
     <string name="first_launch_review_access_all">Everything is allowed</string>
     <string name="first_launch_review_under_way">Under way</string>
     <string name="first_launch_review_installs">Installs when you finish</string>
     <string name="first_launch_review_installs_none">Nothing to install</string>
+    <string name="first_launch_review_total">About %1$s to download</string>
+    <string name="first_launch_review_total_at_least">At least %1$s to download</string>
     <string name="first_launch_review_follow">Finish and show progress</string>
     <string name="first_launch_review_follow_line">You can use Trmx while these install.</string>
     <string name="first_launch_review_choices">Your choices</string>

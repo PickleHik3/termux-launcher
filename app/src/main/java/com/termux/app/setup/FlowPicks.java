@@ -13,9 +13,8 @@ import java.util.Set;
 final class FlowPicks {
     /** The terminal engine a fresh install starts on, libghostty when true; Settings changes it. */
     boolean fastEngine = true;
-    /** GUI apps, and which display they open on. */
+    /** Linux apps; which ones is the Linux guide's own pick ({@code GuiAppsSetupGuide}). */
     boolean guiApps;
-    boolean wayland = true;
     boolean androidIntegration;
     /** Voice Dictate; the Permissions card shows Microphone when this is on. */
     boolean voiceDictate;

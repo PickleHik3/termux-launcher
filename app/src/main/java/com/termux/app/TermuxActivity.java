@@ -13487,8 +13487,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             boolean openTerminal = mTerminalWantedAfterSetup;
             mTerminalWantedAfterSetup = false;
             if (bootstrapReturned[0]) mFirstSessionRestyleWanted = true;
-            // Graphics for GUI apps: the First time setup card's GUI apps row arms the step
-            // arms the step; a start only finishes one still pending.
+            // Graphics now come with Linux apps; a start only finishes a step an earlier version left pending.
             com.termux.app.setup.MesaSetupRun.start(this, false);
             // Bootstrap setup may complete after app startup; re-attempt launcher CLI script install.
             LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();

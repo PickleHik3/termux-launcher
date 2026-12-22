@@ -3,10 +3,12 @@
     <string name="first_setup_section_recommended">Recommandé</string>
     <string name="first_setup_section_ai">Fonctions d’IA</string>
     <string name="first_setup_section_quick">Démarrage rapide</string>
-    <string name="first_setup_gui_title">Applis graphiques</string>
-    <string name="first_setup_gui_line">Applis de bureau de Termux, dans une fenêtre</string>
-    <string name="first_setup_display_wayland">Wayland</string>
-    <string name="first_setup_display_x11">X11</string>
+    <string name="first_setup_gui_title">Applis Linux</string>
+    <string name="first_setup_gui_line">Des applis de bureau, chacune dans une fenêtre</string>
+    <string name="first_setup_linux_app">%1$s (%2$s)</string>
+    <string name="first_setup_linux_more">Plus de choix</string>
+    <string name="first_setup_linux_on_the_way">Installation en cours. Appuyez pour la voir</string>
+    <string name="first_setup_linux_account">%1$s demande un nom d’utilisateur et un mot de passe. Appuyez sur Plus de choix pour l’installer.</string>
     <string name="first_setup_android_title">Intégration Android</string>
     <string name="first_setup_android_line">Remplace Termux:API</string>
     <string name="first_setup_voice_title">Dictée vocale</string>

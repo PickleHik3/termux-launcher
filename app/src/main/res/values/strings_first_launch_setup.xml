@@ -5,10 +5,12 @@
     <string name="first_setup_section_ai">AI features</string>
     <string name="first_setup_section_quick">Quick start</string>
 
-    <string name="first_setup_gui_title">GUI apps</string>
-    <string name="first_setup_gui_line">Desktop apps from Termux, in a window</string>
-    <string name="first_setup_display_wayland">Wayland</string>
-    <string name="first_setup_display_x11">X11</string>
+    <string name="first_setup_gui_title">Linux apps</string>
+    <string name="first_setup_gui_line">Desktop apps, each in a window</string>
+    <string name="first_setup_linux_app">%1$s (%2$s)</string>
+    <string name="first_setup_linux_more">More choices</string>
+    <string name="first_setup_linux_on_the_way">Installing. Tap to see it</string>
+    <string name="first_setup_linux_account">%1$s needs a username and a password. Tap More choices to install it.</string>
     <string name="first_setup_android_title">Android integration</string>
     <string name="first_setup_android_line">Replaces the need for Termux:API</string>
 

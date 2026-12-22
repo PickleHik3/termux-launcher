@@ -3,10 +3,12 @@
     <string name="first_setup_section_recommended">Recomendado</string>
     <string name="first_setup_section_ai">Recursos de IA</string>
     <string name="first_setup_section_quick">Início rápido</string>
-    <string name="first_setup_gui_title">Apps gráficos</string>
-    <string name="first_setup_gui_line">Apps de desktop do Termux, em uma janela</string>
-    <string name="first_setup_display_wayland">Wayland</string>
-    <string name="first_setup_display_x11">X11</string>
+    <string name="first_setup_gui_title">Apps Linux</string>
+    <string name="first_setup_gui_line">Apps de desktop, cada um em uma janela</string>
+    <string name="first_setup_linux_app">%1$s (%2$s)</string>
+    <string name="first_setup_linux_more">Mais opções</string>
+    <string name="first_setup_linux_on_the_way">Instalando. Toque para ver</string>
+    <string name="first_setup_linux_account">%1$s precisa de um nome de usuário e uma senha. Toque em Mais opções para instalar.</string>
     <string name="first_setup_android_title">Integração com o Android</string>
     <string name="first_setup_android_line">Dispensa o Termux:API</string>
     <string name="first_setup_voice_title">Ditado por voz</string>

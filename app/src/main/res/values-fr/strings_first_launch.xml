@@ -34,12 +34,15 @@
     <string name="first_launch_review_terminal_preparing">Encore en préparation. Il s’ouvre tout seul.</string>
     <string name="first_launch_review_attention">Demande votre attention</string>
     <string name="first_launch_review_key">Ajoutez une clé pour utiliser le service choisi.</string>
+    <string name="first_launch_review_linux_account">Votre Linux demande un nom d’utilisateur et un mot de passe.</string>
     <string name="first_launch_review_microphone">Autorisez le micro pour dicter.</string>
     <string name="first_launch_review_access_line">Non autorisé : %1$s. Vous pourrez les autoriser plus tard.</string>
     <string name="first_launch_review_access_all">Tout est autorisé</string>
     <string name="first_launch_review_under_way">En cours</string>
     <string name="first_launch_review_installs">S’installe quand vous terminez</string>
     <string name="first_launch_review_installs_none">Rien à installer</string>
+    <string name="first_launch_review_total">Environ %1$s à télécharger</string>
+    <string name="first_launch_review_total_at_least">Au moins %1$s à télécharger</string>
     <string name="first_launch_review_follow">Terminer et voir la progression</string>
     <string name="first_launch_review_follow_line">Vous pouvez utiliser Trmx pendant l’installation.</string>
     <string name="first_launch_review_choices">Vos choix</string>
