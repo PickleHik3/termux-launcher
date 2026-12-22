@@ -263,7 +263,7 @@
     <string name="settings_gui_apps_starter_desktop">Рабочий стол</string>
     <string name="settings_gui_apps_desktop_none">Без рабочего стола</string>
     <string name="settings_gui_apps_desktop_none_summary">Только приложения выше</string>
-    <string name="settings_gui_apps_desktop_note">Чтобы рабочий стол открывался вместе с дисплеем, выберите его в пункте «Запускать с»: Настройки › Приложения Linux.</string>
+    <string name="settings_gui_apps_desktop_note">Чтобы рабочий стол открывался вместе с дисплеем, выберите его в пункте «Запускать с»: Настройки › Workspace › Запуск.</string>
     <string name="settings_gui_apps_step_source">Источник</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Приложения</string>
@@ -3355,7 +3355,7 @@
         <item quantity="other">Открыто %d карточки</item>
     </plurals>
     <string name="setup_cards_title">Карточки настройки</string>
-    <string name="setup_cards_line">Открывается сам, только когда появляется новая карточка; всегда доступен: Настройки › Общие › Настройка.</string>
+    <string name="setup_cards_line">Открывается сам, только когда появляется новая карточка.</string>
     <string name="setup_cards_open_launcher">Открыть лаунчер</string>
     <string name="setup_cards_settings">Настройки</string>
     <string name="setup_cards_continue">Продолжить</string>

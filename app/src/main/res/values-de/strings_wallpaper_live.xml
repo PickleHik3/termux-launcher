@@ -4,7 +4,7 @@
     <string name="wallpaper_kind_video">Video</string>
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Art des Hintergrundbilds</string>
-    <string name="wallpaper_moving_needs_live_blur">Bewegte Hintergründe laufen, wenn „Live-Unschärfe“ unter Einstellungen › Akku &amp; Leistung an ist.</string>
+    <string name="wallpaper_moving_needs_live_blur">Bewegte Hintergründe laufen, wenn „Live-Unschärfe“ unter Einstellungen › System › Akku &amp; Leistung an ist.</string>
     <string name="shader_list_heading">Shader</string>
     <string name="shader_examples_heading">Beispiele</string>
     <string name="shader_gallery_heading">Galerie</string>

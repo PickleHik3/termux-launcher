@@ -261,7 +261,7 @@
     <string name="settings_gui_apps_starter_desktop">Escritorio</string>
     <string name="settings_gui_apps_desktop_none">Sin escritorio</string>
     <string name="settings_gui_apps_desktop_none_summary">Solo las apps de arriba</string>
-    <string name="settings_gui_apps_desktop_note">Para abrir el escritorio con la pantalla, elígelo en Iniciar con, en Ajustes › Apps de Linux.</string>
+    <string name="settings_gui_apps_desktop_note">Para abrir el escritorio con la pantalla, elígelo en Iniciar con, en Ajustes › Workspace › Al iniciar.</string>
     <string name="settings_gui_apps_step_source">Origen</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Apps</string>
@@ -3307,7 +3307,7 @@
         <item quantity="other">%d tarjetas abiertas</item>
     </plurals>
     <string name="setup_cards_title">Tarjetas de configuración</string>
-    <string name="setup_cards_line">Se abre sola únicamente cuando aparece una tarjeta nueva; la tienes siempre en Ajustes › General › Configuración.</string>
+    <string name="setup_cards_line">Se abre sola únicamente cuando aparece una tarjeta nueva.</string>
     <string name="setup_cards_open_launcher">Abrir el launcher</string>
     <string name="setup_cards_settings">Ajustes</string>
     <string name="setup_cards_continue">Continuar</string>

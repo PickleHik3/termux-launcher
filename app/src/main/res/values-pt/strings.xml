@@ -261,7 +261,7 @@
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
     <string name="settings_gui_apps_desktop_none">Sem desktop</string>
     <string name="settings_gui_apps_desktop_none_summary">Só os apps acima</string>
-    <string name="settings_gui_apps_desktop_note">Para abrir o desktop com o display, escolha-o em Iniciar com, em Configurações › Apps Linux.</string>
+    <string name="settings_gui_apps_desktop_note">Para abrir o desktop com o display, escolha-o em Iniciar com, em Configurações › Workspace › Inicialização.</string>
     <string name="settings_gui_apps_step_source">Origem</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Apps</string>
@@ -3307,7 +3307,7 @@
         <item quantity="other">%d cartões abertos</item>
     </plurals>
     <string name="setup_cards_title">Cartões de configuração</string>
-    <string name="setup_cards_line">Só abre sozinho quando surge um cartão novo; encontre-o quando quiser em Configurações › Geral › Configuração.</string>
+    <string name="setup_cards_line">Só abre sozinho quando surge um cartão novo.</string>
     <string name="setup_cards_open_launcher">Abrir o launcher</string>
     <string name="setup_cards_settings">Configurações</string>
     <string name="setup_cards_continue">Continuar</string>

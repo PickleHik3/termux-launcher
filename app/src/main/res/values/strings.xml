@@ -337,7 +337,7 @@
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
     <string name="settings_gui_apps_desktop_none">No desktop</string>
     <string name="settings_gui_apps_desktop_none_summary">Just the apps above</string>
-    <string name="settings_gui_apps_desktop_note">To open the desktop with the display, set Start with to it in Settings › Linux apps.</string>
+    <string name="settings_gui_apps_desktop_note">To open the desktop with the display, set Start with to it in Settings › Workspace › Startup.</string>
     <string name="settings_gui_apps_starter_terminal">Terminal</string>
     <string name="settings_gui_apps_step_source">Source</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
@@ -4051,7 +4051,7 @@
         <item quantity="other">%d cards open</item>
     </plurals>
     <string name="setup_cards_title">Setup cards</string>
-    <string name="setup_cards_line">Opens by itself only when a new card appears; find it any time in Settings › General › Setup.</string>
+    <string name="setup_cards_line">Opens by itself only when a new card appears.</string>
     <string name="setup_cards_open_launcher">Open launcher</string>
     <string name="setup_cards_settings">Settings</string>
     <string name="setup_cards_continue">Continue</string>
