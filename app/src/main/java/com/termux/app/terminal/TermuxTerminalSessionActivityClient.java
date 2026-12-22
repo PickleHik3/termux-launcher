@@ -1438,7 +1438,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     /**
      * The colour entries of {@code props}, with everything else dropped and logged.
      *
-     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key it does not recognise, and it
+     * <p>{@code TerminalColorScheme.updateWith()} throws on the first key or colour it cannot read, and it
      * throws while iterating an unordered map — so one stray line in a hand-written
      * {@code colors.properties} does not merely get ignored, it leaves the palette partially applied
      * and skips the session reset and the background update that follow. Filtering here keeps a bad
@@ -1448,10 +1448,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     static Properties colorKeysOnly(@NonNull Properties props) {
         Properties filtered = new Properties();
         for (String key : props.stringPropertyNames()) {
-            if (isTerminalColorKey(key)) {
-                filtered.setProperty(key, props.getProperty(key));
+            String value = props.getProperty(key).trim();
+            if (isTerminalColorKey(key) && TerminalColors.parse(value) != 0) {
+                filtered.setProperty(key, value);
             } else {
-                Logger.logWarn(LOG_TAG, "Ignoring non-colour terminal palette property '" + key + "'");
+                Logger.logWarn(LOG_TAG, "Ignoring terminal palette property '" + key + "': '" + value + "'");
             }
         }
         return filtered;
@@ -1472,7 +1473,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         for (int i = 0; i < index.length(); i++) {
             if (!Character.isDigit(index.charAt(i))) return false;
         }
-        return true;
+        return index.length() <= 3 && Integer.parseInt(index) < TextStyle.NUM_INDEXED_COLORS;
     }
 
     /**

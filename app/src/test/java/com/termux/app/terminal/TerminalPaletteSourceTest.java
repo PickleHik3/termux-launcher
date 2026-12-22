@@ -161,9 +161,14 @@ public class TerminalPaletteSourceTest {
         props.setProperty("foreground", "#FFFFFF");
         props.setProperty("contrast_level", "harder");
         props.setProperty("not a colour at all", "nonsense");
+        props.setProperty("color4", "89b4fa");
+        props.setProperty("color5", "#89b4fa # blue");
+        props.setProperty("color300", "#89b4fa");
+        props.setProperty("color6", "#89b4fa ");
 
-        new com.termux.terminal.TerminalColorScheme()
-            .updateWith(TermuxTerminalSessionActivityClient.colorKeysOnly(props));
+        com.termux.terminal.TerminalColorScheme scheme = new com.termux.terminal.TerminalColorScheme();
+        scheme.updateWith(TermuxTerminalSessionActivityClient.colorKeysOnly(props));
+        assertEquals(0xff89b4fa, scheme.mDefaultColors[6]);
     }
 
     /** Double-digit indices are real: color10 through color15 are the bright half of the palette. */
