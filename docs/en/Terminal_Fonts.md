@@ -156,7 +156,8 @@ font_features icons liga=0
   reported and its setting dropped.
 - Where the symbol font has no glyph for a code point, the character comes from your text font or
   its fallbacks instead of showing an empty box.
-- Symbol glyphs are scaled evenly to fit the cell, never squeezed on one axis.
+- Symbol glyphs are scaled evenly to fit the cell, never squeezed on one axis. The same holds for
+  every other character; see [How characters fit their cells](#how-characters-fit-their-cells).
 
 Following kitty, a private-use symbol wider than one cell spreads over the blank cells after it, up
 to five, when those blanks look the same (same background, underline and strikethrough). To keep
@@ -181,6 +182,20 @@ fallback_font family="Noto Sans Symbols 2"
 For each cell the order is: an explicit `symbol_map`, box-drawing geometry, the configured face,
 the `fallback_font` chain, the launcher's own symbols font, then Android's own fallback. A fallback
 never changes the cell width; an icon with a blank after it spreads over that blank.
+
+## How characters fit their cells
+<!-- asked: why is my emoji so small | why are chinese characters bigger than the english text | proportional font looks spaced out in the terminal -->
+
+Any font works: a character that is not as wide as its cells is fitted to them without changing its
+shape.
+
+- Too wide: a symbol or emoji uses the blank after it, if there is one. Otherwise the character is
+  drawn smaller.
+- Too narrow: it is centred.
+- Chinese, Japanese and Korean grow to fill their two cells, so they can stand a little taller than
+  the Latin text beside them.
+
+A proportional font therefore looks loose, since every letter keeps a cell of its own.
 
 ## Box drawing, blocks, braille and Powerline
 <!-- asked: how do I fix broken box drawing lines | powerline separators look wrong in the terminal | box drawing geometry -->
@@ -214,8 +229,8 @@ Wedges (`U+1FB3C-U+1FB6F`), inverse shades and pattern fills (`U+1FB90-U+1FBFF`)
 <!-- asked: how do I turn off programming ligatures | my code ligatures are too distracting | ligature policy setting -->
 
 - `disable_ligatures` is `never` (the default), `cursor` or `always`. It affects programming
-  ligatures only, not Arabic, Indic, emoji or combining-mark shaping. Text stays in logical order;
-  there is no bidirectional reordering.
+  ligatures only, not Indic, emoji or combining-mark shaping. Text stays in logical order, with no
+  right-to-left reordering, and Arabic letters do not join.
 - `font_features` and `font_variations` target `regular`, `bold`, `italic`, `bold_italic`,
   `symbols` or a named map. Features are `+tag`, `-tag` or `tag=value`; axes are `tag=value`;
   `none` clears. At most 32 features and 16 axes per target. Use a real variable font when axes

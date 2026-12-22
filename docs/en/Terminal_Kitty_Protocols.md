@@ -9,8 +9,8 @@ Programs negotiate the protocols themselves; there is no compatibility switch to
 <!-- asked: how do I view images in terminal without setup | yazi image previews are not showing | view images in terminal -->
 
 - Underline styles: single, double, curly, dotted and dashed, with their own colour (SGR 58).
-- Shaping for combining marks, Indic conjuncts, Arabic (in logical order), emoji joined with ZWJ,
-  flags and programming ligatures, all within fixed cells.
+- Shaping for combining marks, Indic conjuncts, emoji joined with ZWJ, flags and programming
+  ligatures, all within fixed cells. Arabic letters are drawn separately, left to right.
 - The kitty keyboard protocol and the kitty multiple-cursors protocol (below).
 - Pictures through kitty graphics, Sixel and iTerm inline images (below).
 - Text sizing (OSC 66), colour-scheme reports, OSC 52 and OSC 5522 clipboard access, OSC 99
