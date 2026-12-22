@@ -6385,9 +6385,11 @@ public final class EditModeController {
                 com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            ChipFit.apply(label, 8, 12);
+            // A long name takes more lines (three in large text), so every name keeps one size.
+            label.setMaxLines(3);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(20));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             labelParams.topMargin = dp(4);
             cell.addView(label, labelParams);
             cell.setOnClickListener(view -> {
