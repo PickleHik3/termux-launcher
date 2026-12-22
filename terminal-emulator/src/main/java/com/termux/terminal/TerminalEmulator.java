@@ -1882,8 +1882,8 @@ public final class TerminalEmulator {
         mGhosttyLinks = new GhosttyLinks(mHyperlinks, new GhosttyLinks.UsedIds() {
             @Override
             public void markUsed(boolean[] used) {
-                mMainBuffer.markUsedHyperlinkIds(used);
-                mAltBuffer.markUsedHyperlinkIds(used);
+                mMainBuffer.keepNewestHyperlinkIds(used, 0, Integer.MAX_VALUE);
+                mAltBuffer.keepNewestHyperlinkIds(used, 0, Integer.MAX_VALUE);
                 GhosttyContent content = mGhosttyContent;
                 if (content != null) content.markUsedHyperlinkIds(used);
             }
@@ -4548,11 +4548,12 @@ public final class TerminalEmulator {
         }
         mCurrentHyperlinkId = mHyperlinks.intern(id, uri);
         if (mCurrentHyperlinkId == TerminalHyperlinks.NO_LINK && mHyperlinks.isFull()) {
-            // Saturation is rare. Pay for one complete live-buffer scan here rather than maintaining
-            // fragile reference counts across every erase, copy, scroll, resize, and reflow path.
+            // Pay for one complete live-buffer scan here rather than maintaining fragile reference
+            // counts across every erase, copy, scroll, resize, and reflow path. The scan leaves
+            // room for many links, so a long listing of links does not scan again for each one.
             boolean[] used = new boolean[TerminalHyperlinks.MAX_LINKS + 1];
-            mMainBuffer.markUsedHyperlinkIds(used);
-            mAltBuffer.markUsedHyperlinkIds(used);
+            int marked = mAltBuffer.keepNewestHyperlinkIds(used, 0, TerminalHyperlinks.KEPT_WHEN_FULL);
+            mMainBuffer.keepNewestHyperlinkIds(used, marked, TerminalHyperlinks.KEPT_WHEN_FULL);
             if (mHyperlinks.reclaimUnused(used) > 0)
                 mCurrentHyperlinkId = mHyperlinks.intern(id, uri);
         }

@@ -187,13 +187,31 @@ public final class TerminalRow {
         return (mHyperlinkIds == null) ? 0 : mHyperlinkIds[column];
     }
 
-    /** Mark every pool id referenced by this row without allocating a side table. */
-    void markUsedHyperlinkIds(boolean[] used) {
-        if (mHyperlinkIds == null) return;
+    /** Mark every pool id referenced by this row; returns how many were not marked before. */
+    int markUsedHyperlinkIds(boolean[] used) {
+        if (mHyperlinkIds == null) return 0;
+        int marked = 0;
         for (int hyperlinkId : mHyperlinkIds) {
-            if (hyperlinkId > TerminalHyperlinks.NO_LINK && hyperlinkId < used.length)
+            if (hyperlinkId > TerminalHyperlinks.NO_LINK && hyperlinkId < used.length && !used[hyperlinkId]) {
                 used[hyperlinkId] = true;
+                marked++;
+            }
         }
+        return marked;
+    }
+
+    /** Make every cell whose link is not in {@code kept} ordinary text, so its id can be issued again. */
+    void dropHyperlinkIdsNotIn(boolean[] kept) {
+        if (mHyperlinkIds == null) return;
+        mStamp++;
+        boolean any = false;
+        for (int column = 0; column < mHyperlinkIds.length; column++) {
+            int hyperlinkId = mHyperlinkIds[column];
+            if (hyperlinkId == TerminalHyperlinks.NO_LINK) continue;
+            if (hyperlinkId < kept.length && kept[hyperlinkId]) any = true;
+            else mHyperlinkIds[column] = TerminalHyperlinks.NO_LINK;
+        }
+        if (!any) mHyperlinkIds = null;
     }
 
     private void setDecorationColor(int column, int color) {

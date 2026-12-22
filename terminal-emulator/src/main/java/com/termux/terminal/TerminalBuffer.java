@@ -1264,12 +1264,22 @@ public final class TerminalBuffer implements TerminalContent {
         }
     }
 
-    /** Mark hyperlink ids referenced by the visible screen and active transcript only. */
-    void markUsedHyperlinkIds(boolean[] used) {
-        for (int row = -mActiveTranscriptRows; row < mScreenRows; row++) {
+    /**
+     * Mark the hyperlink ids this buffer keeps: all of the screen's, then the history's from the
+     * newest row up until {@code limit} ids are marked. Rows further up lose the links that were
+     * not marked by then.
+     *
+     * @param marked how many ids are marked in {@code used} already.
+     * @return how many are marked afterwards.
+     */
+    int keepNewestHyperlinkIds(boolean[] used, int marked, int limit) {
+        for (int row = mScreenRows - 1; row >= -mActiveTranscriptRows; row--) {
             TerminalRow line = mLines[externalToInternalRow(row)];
-            if (line != null) line.markUsedHyperlinkIds(used);
+            if (line == null) continue;
+            if (row >= 0 || marked < limit) marked += line.markUsedHyperlinkIds(used);
+            else line.dropHyperlinkIdsNotIn(used);
         }
+        return marked;
     }
 
     /** used to read aloud the character under the cursor in A11Y */
