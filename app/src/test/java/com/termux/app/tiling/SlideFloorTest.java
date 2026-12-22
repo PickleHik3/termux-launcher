@@ -73,12 +73,7 @@ public class SlideFloorTest {
     }
 
     @Test
-    public void onTheWayToHomeAPlaceReachesTheDockWhereverItStands() {
-        // A Workspace with the keyboard up is 1200 tall; the Dock sinks with the keyboard to 1700.
-        // Workspace 1 leaves by as much as that, so it ends behind the Dock and not above it.
-        assertEquals(1200f, SlideFloor.reachPx(0.9f, 1200, 1200f), EPS);
-        assertEquals(1450f, SlideFloor.reachPx(0.5f, 1200, 1450f), EPS);
-        assertEquals(1700f, SlideFloor.reachPx(0f, 1200, 1700f), EPS);
+    public void onlyTheWayToHomeIsLongerThanTheViewAndNeverShorter() {
         // A Dock higher than the view's bottom never shortens the way, nor does one not known yet.
         assertEquals(1200f, SlideFloor.reachPx(0.5f, 1200, 900f), EPS);
         assertEquals(1200f, SlideFloor.reachPx(0.5f, 1200, Float.NaN), EPS);

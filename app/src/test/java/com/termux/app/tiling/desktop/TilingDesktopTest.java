@@ -4986,6 +4986,33 @@ public class TilingDesktopTest {
         assertEquals("the place in front stays", Place.workspace(1), desktop.stack().current());
     }
 
+    /** A finger pulling a Workspace down toward Home holds it, however far the Dock is below the view. */
+    @Test public void aPageFollowsTheFingerTowardHomeWithTheDockSunk() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        desktop.setDockCover(1800f);
+
+        long now = android.os.SystemClock.uptimeMillis();
+        float[] ys = {300f, 400f, 700f};
+        float held = 0f;
+        for (int i = 0; i < ys.length; i++) {
+            if (i == 2) held = page.getTranslationY();
+            android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now + 16 * i, i == 0
+                ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE, 500f, ys[i], 0);
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        assertEquals("as far as the finger", 300f, page.getTranslationY() - held, 1f);
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

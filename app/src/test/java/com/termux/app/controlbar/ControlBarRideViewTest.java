@@ -64,6 +64,10 @@ public class ControlBarRideViewTest {
     private boolean keyboardUp;
     /** Home in front: its bar is two rows with the keyboard down. */
     private boolean homeFront;
+    /** Global's Corners, px. */
+    private float corner;
+    /** The room Android's navigation keeps at the screen's bottom. */
+    private int kept;
     /** Android's mandatory bottom gesture inset. */
     private int gesture;
     /** Room the stack keeps above what it draws (v1's lanes, standing down under the bar). */
@@ -111,7 +115,7 @@ public class ControlBarRideViewTest {
 
     private ControlBarLayout layoutOver(View workspaces) {
         return new ControlBarLayout(bar, host, accessory, workspaces, new ControlBarLayout.Host() {
-            @Override public int keptBottomPx() { return 0; }
+            @Override public int keptBottomPx() { return kept; }
             @Override public int gestureBottomPx() { return gesture; }
             // The in-app keyboard stays laid out while it is down.
             @Override public int keyboardDownLaidOutPx() { return KEYBOARD; }
@@ -178,6 +182,26 @@ public class ControlBarRideViewTest {
             assertTrue("the Dock is round", bar.outlineCornerPx() > 0f);
             assertEquals("at " + reveal, top + bar.outlineCornerPx(), cover[0], 0.5f);
         }
+    }
+
+    /** With no Dock the panes leave behind the keyboard, and end where the navigation cuts it. */
+    @Test public void withNoDockWhatSlidesAwayReachesPastTheKeyboardsCorners() {
+        kept = 24;
+        corner = 20f;
+        View workspaces = new View(host.getContext());
+        host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 400));
+        ControlBarLayout over = layoutOver(workspaces);
+        settle();
+        bar.view().layout(0, H, W, H);
+        float[] cover = {Float.NaN};
+        over.setDockCoverListener(px -> cover[0] = px);
+        for (float reveal : new float[] {1f, 0.5f}) {
+            float down = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+            over.ride(down);
+            assertEquals("at " + reveal, H - KEYBOARD + down + bar.cornerRadiusPx(), cover[0], 0.5f);
+        }
+        over.ride(KEYBOARD - kept - 1);
+        assertEquals("never below where the keyboard is cut", H - kept - MARGIN, cover[0], 0.5f);
     }
 
     private float barDrawnBottom() {
@@ -708,7 +732,7 @@ public class ControlBarRideViewTest {
         @Override public void openDrawer() { calls.add("drawer"); }
         @Override public boolean drawerToolShown() { return false; }
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
-        @Override public float cornerRadiusPx() { return 0f; }
+        @Override public float cornerRadiusPx() { return corner; }
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { calls.add("overview"); }

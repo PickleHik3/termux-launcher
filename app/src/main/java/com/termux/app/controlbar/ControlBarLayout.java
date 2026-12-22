@@ -816,17 +816,24 @@ public final class ControlBarLayout {
 
     /**
      * Tells from where the Dock covers its whole width in the Workspaces' view, when that moved:
-     * the outline a row draws now, or beside a rail the stack as it is drawn, past the round
-     * corners. Asked by every ride and by every frame of a slide through the places, whose morph
+     * the outline a row draws now, past its round corners; beside a rail, or where the layout shows
+     * no Dock, the keyboard as it is drawn, down to where it is cut, its margin over Android's
+     * navigation. Asked by every ride and by every frame of a slide through the places, whose morph
      * changes the outline without one.
      */
     public void tellDockCover() {
         View workspaces = mWorkspaces;
         if (mDockCoverListener == null || workspaces == null || workspaces.getHeight() <= 0) return;
-        float above = !mBar.form().isRail() ? drawnOutlineTopAbovePx()
-            : ControlBarPlacement.bottomAbovePx(mLauncher.keptBottomPx(),
-                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0);
-        float cover = hostBottom() - above + mBar.outlineCornerPx() - workspaces.getTop();
+        float above;
+        if (mBar.form().isRail() || mBar.view().getHeight() <= 0) {
+            int kept = mLauncher.keptBottomPx();
+            above = Math.max(kept + marginPx(), ControlBarPlacement.bottomAbovePx(kept,
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0)
+                - mBar.cornerRadiusPx());
+        } else {
+            above = drawnOutlineTopAbovePx() - mBar.outlineCornerPx();
+        }
+        float cover = hostBottom() - above - workspaces.getTop();
         if (Float.compare(cover, mToldDockCoverPx) == 0) return;
         mToldDockCoverPx = cover;
         mDockCoverListener.onDockCover(cover);
