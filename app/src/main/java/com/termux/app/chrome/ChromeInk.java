@@ -1278,6 +1278,19 @@ public final class ChromeInk {
     }
 
     /**
+     * {@link #windowWallpaper} without a dim: what every window in {@code rootRect} stands on, as
+     * the Workspace's dim leaves the windows out, whichever page is in front.
+     */
+    @ColorInt
+    public int wallpaperBehindWindows(@NonNull Rect rootRect) {
+        readMode();
+        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
+        return answer.sampled
+            ? OnGlass.backdrop(answer.wallpaper, Color.TRANSPARENT, Color.TRANSPARENT)
+            : Color.TRANSPARENT;
+    }
+
+    /**
      * The ink for text on raised glass whose card stands at {@code screenRect} (a popup, the
      * palette, a card, a Float's title bar), as the Dock's ink is chosen: {@code themeInk} where it
      * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there
@@ -3155,6 +3168,15 @@ public final class ChromeInk {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;
         }
+        if (mOnInvalidated != null) mOnInvalidated.run();
+    }
+
+    /** Told after every {@link #invalidate}: a wallpaper read before may read differently now. */
+    @Nullable private Runnable mOnInvalidated;
+
+    /** {@code listener} may run inside a draw: it posts whatever it does. */
+    public void setOnInvalidated(@Nullable Runnable listener) {
+        mOnInvalidated = listener;
     }
 
     /**

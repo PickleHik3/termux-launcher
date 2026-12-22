@@ -4,7 +4,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.page.PageKind;
-import com.termux.view.ContrastFloor;
 
 /**
  * Whether the terminal paints its own surface — the "terminal opacity" tint — over what is behind
@@ -172,17 +171,8 @@ public final class TerminalSurfacePolicy {
      * whatever the backdrop voted, the floor must never darken it. Round 6 (emulator, 50): the
      * palette was pale, but over a bright wallpaper the floor took the only side that reached
      * 4.5:1 and drew the dark theme's windows in near-black text.
-     *
-     * <p>A fixed colour scheme brings its own background, which the panes wear in either theme, so
-     * that decides instead of the theme: a dark scheme's text stays pale in the light theme, and a
-     * light scheme's is left dark in the dark one.
-     *
-     * @param schemeBackground the fixed scheme's background, or null with wallpaper colours on
      */
-    public static boolean holdsPaleInk(boolean nightTheme, @Nullable Integer schemeBackground) {
-        if (schemeBackground != null)
-            return ContrastFloor.contrast(schemeBackground, 0xFFFFFFFF)
-                >= ContrastFloor.contrast(schemeBackground, 0xFF000000);
+    public static boolean holdsPaleInk(boolean nightTheme) {
         return trmxWindowInk(nightTheme, null) == ChromeInk.Polarity.PALE_INK;
     }
 

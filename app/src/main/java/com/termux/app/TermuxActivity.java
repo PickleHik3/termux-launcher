@@ -18558,6 +18558,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
+                // A fixed scheme's text stands on the windows' own Opacity and Tint.
+                if (isFixedTerminalScheme() && mTermuxTerminalSessionActivityClient != null)
+                    mTermuxTerminalSessionActivityClient.onTerminalTextGroundMoving();
                 askForRefusedWallpaper();
                 // A new Tint colour rebuilds the keys' palette too, as any other tint change does;
                 // only then, as an Opacity drag tick leaves the palette as it is.
@@ -26793,7 +26796,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null || mChrome == null || !shouldUseWallpaperPassthroughMode()) {
             return Color.TRANSPARENT;
         }
-        return isFixedTerminalScheme() ? fixedSchemeSurface()
+        return isFixedTerminalScheme() ? fixedSchemeGround().surface
             : mChrome.ink().terminalPaneSurface(paneSurfaceStyle().paneGlassTintColor());
     }
 
@@ -26802,35 +26805,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPreferences != null && !mPreferences.isTerminalDynamicColorsEnabled();
     }
 
+    /** Whether the panes' text is held pale: the dark theme's, or a fixed scheme's where that reads. */
     private boolean paneInkHeldPale() {
-        return com.termux.app.terminal.TermuxTerminalSessionActivityClient.holdsPaleInk(
+        if (isFixedTerminalScheme()) return fixedSchemeGround().heldPale;
+        return com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(
             (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                == android.content.res.Configuration.UI_MODE_NIGHT_YES, mPreferences);
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
     }
 
-    /**
-     * What a pane in a fixed scheme shows behind its text, opaque: the scheme's background as the
-     * windows wear it, lifted by the contrast floor ({@link com.termux.app.tiling.desktop.PaneInkFloor}),
-     * over the wallpaper. Not the pane band's answer, whose tint is the theme's.
-     */
-    private int fixedSchemeSurface() {
-        int background = com.termux.app.terminal.TermuxTerminalSessionActivityClient.schemeBackground();
-        if (mPaneLook == null) return background;
-        View root = findViewById(R.id.activity_termux_root_view);
+    /** What a pane in a fixed scheme shows behind its text. Not the pane band's answer, whose tint is the theme's. */
+    @NonNull
+    private com.termux.app.terminal.FixedSchemeGround fixedSchemeGround() {
+        int background = com.termux.terminal.TerminalColors.COLOR_SCHEME
+            .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND];
         int wallpaper = Color.TRANSPARENT;
-        if (root != null && root.getWidth() > 0 && root.getHeight() > 0) {
+        View root = findViewById(R.id.activity_termux_root_view);
+        if (mPaneLook != null && mChrome != null && shouldUseWallpaperPassthroughMode()
+                && root != null && root.getWidth() > 0 && root.getHeight() > 0) {
             int[] at = new int[2];
             root.getLocationOnScreen(at);
-            wallpaper = mChrome.ink().windowWallpaper(
+            wallpaper = mChrome.ink().wallpaperBehindWindows(
                 new Rect(at[0], at[1], at[0] + root.getWidth(), at[1] + root.getHeight()));
         }
-        if (Color.alpha(wallpaper) == 0) return background;
-        int alpha = com.termux.app.tiling.desktop.PaneInkFloor.groundAlpha(paneInkHeldPale(),
-            com.termux.app.tiling.desktop.PaneLook.glassAlpha(mPaneLook.glassOpacity()), wallpaper,
-            background, com.termux.app.tiling.desktop.PaneGroundTint.paletteForeground(),
+        return com.termux.app.terminal.FixedSchemeGround.of(paneGroundTint().shell(background),
+            com.termux.app.tiling.desktop.PaneGroundTint.paletteForeground(), wallpaper,
+            mPaneLook == null ? 255
+                : com.termux.app.tiling.desktop.PaneLook.glassAlpha(mPaneLook.glassOpacity()),
             trmxLooks().floorShare());
-        return com.termux.view.ContrastFloor.composite((alpha << 24) | (background & 0xFFFFFF), wallpaper);
     }
 
     /** Whether wallpaper passthrough is currently on. */
@@ -39398,10 +39400,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             view.setContrastFloor(com.termux.app.terminal.TermuxTerminalSessionActivityClient
                 .terminalContrastFloor(getPreferences()));
             // Panes held to pale ink: the floor never darkens it (round 6).
-            view.setContrastHeldPale(com.termux.app.terminal.TermuxTerminalSessionActivityClient.holdsPaleInk(
-                (getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                    == android.content.res.Configuration.UI_MODE_NIGHT_YES, getPreferences()));
+            view.setContrastHeldPale(paneInkHeldPale());
             // A pane created while the key inspector is open must report through it too.
             com.termux.app.terminal.TerminalKeyInspector.attachTo(view);
             view.setUseTransparentFrameClear(false);
@@ -40185,7 +40184,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPreferences == null || !shouldUseWallpaperPassthroughMode()) {
                 return Color.TRANSPARENT;
             }
-            return isFixedTerminalScheme() ? fixedSchemeSurface()
+            return isFixedTerminalScheme() ? fixedSchemeGround().surface
                 : mChrome.ink().terminalPaneGround(paneSurfaceStyle().paneGlassTintColor());
         }
 
@@ -40198,8 +40197,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.terminalTextSurface();
         }
 
+        @Override public boolean terminalInkHeldPale() {
+            return paneInkHeldPale();
+        }
+
         @Override public void setTerminalTextGroundListener(@Nullable Runnable listener) {
             mChrome.ink().setOnTerminalPaneGroundChanged(listener);
+            // A fixed scheme's ground is read off the wallpaper, not off the pane band: asked again
+            // for a new picture, and once the window has a size to read it at (a wallpaper ready
+            // before the first layout is announced by nothing else).
+            Runnable fixed = listener == null ? null : () -> {
+                if (isFixedTerminalScheme()) listener.run();
+            };
+            mChrome.ink().setOnInvalidated(fixed);
+            View root = findViewById(R.id.activity_termux_root_view);
+            if (root == null || fixed == null) return;
+            root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot) fixed.run();
+            });
         }
 
         @Override public void seedTerminalTextGround(int ground) {
