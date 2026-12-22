@@ -26816,7 +26816,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What a pane in a fixed scheme shows behind its text. Not the pane band's answer, whose tint is the theme's. */
     @NonNull
-    private com.termux.app.terminal.FixedSchemeGround fixedSchemeGround() {
+    private com.termux.app.tiling.desktop.FixedSchemeGround fixedSchemeGround() {
         int background = com.termux.terminal.TerminalColors.COLOR_SCHEME
             .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND];
         int wallpaper = Color.TRANSPARENT;
@@ -26828,7 +26828,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             wallpaper = mChrome.ink().wallpaperBehindWindows(
                 new Rect(at[0], at[1], at[0] + root.getWidth(), at[1] + root.getHeight()));
         }
-        return com.termux.app.terminal.FixedSchemeGround.of(paneGroundTint().shell(background),
+        return com.termux.app.tiling.desktop.FixedSchemeGround.of(paneGroundTint().shell(background),
             com.termux.app.tiling.desktop.PaneGroundTint.paletteForeground(), wallpaper,
             mPaneLook == null ? 255
                 : com.termux.app.tiling.desktop.PaneLook.glassAlpha(mPaneLook.glassOpacity()),

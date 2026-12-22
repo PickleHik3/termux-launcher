@@ -1,4 +1,4 @@
-package com.termux.app.terminal;
+package com.termux.app.tiling.desktop;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;

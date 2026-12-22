@@ -1,11 +1,10 @@
-package com.termux.app.terminal;
+package com.termux.app.tiling.desktop;
 
 import android.graphics.Color;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.desktop.PaneInkFloor;
 import com.termux.view.ContrastFloor;
 
 /**
