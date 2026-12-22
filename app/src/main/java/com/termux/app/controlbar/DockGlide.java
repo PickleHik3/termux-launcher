@@ -25,6 +25,8 @@ final class DockGlide {
         @NonNull RectF from;
         /** Where it is on this frame. */
         @NonNull final RectF box = new RectF();
+        /** Let go by a finger: it sets out from there on the screen, wherever the Dock itself went meanwhile. */
+        boolean landed;
 
         Piece(@NonNull DockItem item, @NonNull RectF to) {
             this.item = item;
@@ -38,8 +40,9 @@ final class DockGlide {
             return Math.abs(from.right - to.right) < 0.5f ? 0f : box.left - to.left;
         }
 
+        /** How far down: by the middle, where an item is drawn whatever its row's height. */
         float dy() {
-            return box.top - to.top;
+            return box.centerY() - to.centerY();
         }
     }
 
@@ -78,6 +81,7 @@ final class DockGlide {
             if (was < 0) continue;
             taken[was] = true;
             piece.from = new RectF(before.get(was).box);
+            piece.landed = before.get(was).landed;
             moves |= !piece.from.equals(piece.to);
         }
         mPlatesFrom = new RectF[plates.size()];
@@ -117,6 +121,16 @@ final class DockGlide {
     void at(float f) {
         mAt = f;
         for (Piece piece : mPieces) between(piece.from, piece.to, f, piece.box);
+    }
+
+    /** The Dock moved by ({@code -dx}, {@code -dy}) since the items on their way were let go: they stay under the finger. */
+    void settleLanded(float dx, float dy) {
+        for (Piece piece : mPieces) {
+            if (!piece.landed) continue;
+            piece.landed = false;
+            piece.from.offset(dx, dy);
+            between(piece.from, piece.to, mAt, piece.box);
+        }
     }
 
     void end() {

@@ -1693,8 +1693,35 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The next rows set hold {@code item}, let go at {@code box} (the stage's coordinates): it slides in from there. */
     void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF box) {
         RectF from = new RectF(box);
-        from.offset(-mStageViewX, -mStageViewY - contentTopPx());
-        mLanding.add(new DockGlide.Piece(item, from));
+        locate();
+        mLandX = mStageAt[0];
+        mLandY = mStageAt[1] + contentTopPx();
+        from.offset(-mLandX, -mLandY);
+        DockGlide.Piece piece = new DockGlide.Piece(item, from);
+        piece.landed = true;
+        mLanding.add(piece);
+    }
+
+    /** Where the room stood when {@link #landFrom} read it, in the window root's coordinates. */
+    private float mLandX;
+    private float mLandY;
+
+    @NonNull private final android.view.ViewTreeObserver.OnPreDrawListener mBeforeDraw = this::beforeDraw;
+
+    /**
+     * After the layout pass and before its frame is drawn: what was let go sets out from the finger though
+     * the Dock grew or shrank under it, and the editor's marks are drawn on the Dock of this frame.
+     */
+    private boolean beforeDraw() {
+        if (mGlide.running()) {
+            locate();
+            mGlide.settleLanded(mLandX - mStageAt[0], mLandY - mStageAt[1] - contentTopPx());
+        }
+        if (mStagePosted) {
+            mMainHandler.removeCallbacks(mBuildStage);
+            buildStageGeometry();
+        }
+        return true;
     }
 
     /**
@@ -1905,11 +1932,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
-    /** Where the carried button is drawn, in the geometry's coordinates. */
+    /** Where the carried button is drawn, in the window root's coordinates. */
     @NonNull
     RectF itemBox() {
         RectF box = new RectF(mItemBox);
-        box.offset(mStageViewX, mStageViewY + contentTopPx());
+        locate();
+        box.offset(mStageAt[0], mStageAt[1] + contentTopPx());
         return box;
     }
 
@@ -2280,6 +2308,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return stageGeometryNow(false);
     }
 
+    /** Reads the bar's place in the window root into {@link #mStageAt}. */
+    private void locate() {
+        getLocationInWindow(mStageAt);
+        android.view.ViewGroup root = com.termux.app.window.WindowLayers.windowRoot(getRootView()::findViewById);
+        if (root == null) return;
+        root.getLocationInWindow(mStageRootAt);
+        mStageAt[0] -= mStageRootAt[0];
+        mStageAt[1] -= mStageRootAt[1];
+    }
+
     /** As above; {@code live} for the Dock outside the editor, for a button lifted off it. */
     @NonNull
     private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometryNow(boolean live) {
@@ -2293,13 +2331,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         if (height <= 0 || mStageRowRects.size() != grid.size()) return empty;
         // The room's coordinates to the window root's: the bar's place in it, and its row's top.
-        getLocationInWindow(mStageAt);
-        android.view.ViewGroup root = com.termux.app.window.WindowLayers.windowRoot(getRootView()::findViewById);
-        if (root != null) {
-            root.getLocationInWindow(mStageRootAt);
-            mStageAt[0] -= mStageRootAt[0];
-            mStageAt[1] -= mStageRootAt[1];
-        }
+        locate();
         float dx = mStageAt[0];
         float dy = mStageAt[1] + contentTopPx();
         mStageViewX = mStageAt[0];
@@ -7067,6 +7099,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        getViewTreeObserver().addOnPreDrawListener(mBeforeDraw);
         mSystemWatch.start();
         readSystemAsks();
         if (mTopSpot != null) mTopSpot.attached();
@@ -7074,6 +7107,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @Override
     protected void onDetachedFromWindow() {
+        getViewTreeObserver().removeOnPreDrawListener(mBeforeDraw);
         if (mTopSpot != null) mTopSpot.detached();
         if (mArrivalAnimator != null) mArrivalAnimator.cancel();
         endArrival();
