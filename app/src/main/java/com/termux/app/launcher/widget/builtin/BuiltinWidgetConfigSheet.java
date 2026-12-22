@@ -511,9 +511,11 @@ public final class BuiltinWidgetConfigSheet {
                 com.google.android.material.R.attr.colorOnSurface);
             name.setText(option.label);
             name.setGravity(Gravity.CENTER);
-            name.setMaxLines(1);
+            // A long name takes a second line; the pictures stay level above it.
+            name.setMaxLines(2);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nameParams.topMargin = dp(context, 4);
             tile.addView(name, nameParams);
             tile.setContentDescription(option.label);
@@ -527,8 +529,10 @@ public final class BuiltinWidgetConfigSheet {
             frames.add(frame);
             badges.add(badge);
             values.add(option.value);
-            strip.addView(tile, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            // A few fill the card; more are one width, the next one's edge showing there is more.
+            boolean few = field.options.size() <= 4;
+            strip.addView(tile, new LinearLayout.LayoutParams(few ? 0 : dp(context, 96),
+                ViewGroup.LayoutParams.WRAP_CONTENT, few ? 1f : 0f));
         }
         dress.run();
         scroll.addView(strip, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
