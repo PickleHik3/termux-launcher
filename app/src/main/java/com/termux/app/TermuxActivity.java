@@ -36106,29 +36106,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean seedTrmxPaneSize(@NonNull TerminalSession shell) {
         if (shell.getEmulator() != null) return true;
-        if (mTilingDesktop != null) {
-            for (com.termux.app.tiling.TilingPane pane : mTilingDesktop.panes()) {
-                TerminalSession reference = mTilingDesktop.paneShell(pane.id());
-                TerminalEmulator emulator = reference == null || reference == shell ? null : reference.getEmulator();
-                if (emulator == null) continue;
-                shell.updateSize(emulator.mColumns, emulator.mRows, emulator.getCellWidthPixels(),
-                    emulator.getCellHeightPixels());
-                return true;
-            }
-        }
-        return seedWindowSize(shell);
+        return mTilingDesktop != null && mTilingDesktop.borrowSize(shell) || seedWindowSize(shell);
     }
 
-    /**
-     * Takes a shell nobody drew yet into a tile, with a starting size: its command runs only once
-     * it has one, and a tile out of view (a Workspace behind, a stopped launcher) is never laid
-     * out. False when the desktop did not take it.
-     */
+    /** Takes a shell nobody drew yet into a tile. False when the desktop did not take it. */
     private boolean adoptShellIntoTile(@NonNull TerminalSession shell, boolean focus) {
-        if (mTilingDesktop == null || !mTilingDesktop.adoptShell(shell, focus)) return false;
-        // With no terminal to borrow a size from, a standard one; its view gives it its own later.
-        if (!seedTrmxPaneSize(shell)) shell.updateSize(80, 24, 10, 20);
-        return true;
+        return mTilingDesktop != null && mTilingDesktop.adoptShell(shell, focus);
     }
 
     private boolean seedWindowSize(@NonNull TerminalSession shell) {

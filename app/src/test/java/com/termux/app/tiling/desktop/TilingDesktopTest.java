@@ -2523,6 +2523,23 @@ public class TilingDesktopTest {
         assertTrue(desktop.claimsShell(shell));
     }
 
+    @Test public void aShellAdoptedOutOfViewWithNoTerminalToBorrowASizeFromStillGetsOne() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+        List<String> sizes = new ArrayList<>();
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> {
+            sizes.add(columns + "x" + rows);
+            return true;
+        });
+
+        assertTrue(desktop.adoptShell(shell, false));
+
+        assertEquals("its command runs only once it has a size", java.util.Collections.singletonList("80x24"), sizes);
+    }
+
     // The Display place holds its one pane (ADR 0055): a terminal nobody asked for never joins it.
 
     private TilingDesktop startWithTheDisplayPlaceInFront() {
@@ -6872,7 +6889,10 @@ public class TilingDesktopTest {
     }
 
     @NonNull private static TerminalSession newShell() {
-        return new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        // A size would start the shell's process, which a JVM test has no code for.
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        return shell;
     }
 
     private final class FakeHost implements TilingDesktop.Host {
