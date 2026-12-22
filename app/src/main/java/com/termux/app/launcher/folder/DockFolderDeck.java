@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.model.AppRef;
 
+import java.util.List;
+
 /**
  * Trmx's App deck, as the dock folder popup and menu opened from it reach it: they write their
  * changes through the deck (which reads the pins back at once), and an app dragged out of the popup
@@ -13,8 +15,12 @@ import com.termux.app.launcher.model.AppRef;
  */
 public interface DockFolderDeck {
 
-    /** App {@code app} of folder {@code folderId} was let go at slot {@code to} of the popup. */
-    void reorder(@NonNull String folderId, @NonNull AppRef app, int to);
+    /**
+     * App {@code app} of folder {@code folderId} was let go in another slot of the popup, whose apps
+     * now stand in the order {@code shown}. The folder can hold more: the popup leaves out an app
+     * the catalogue does not list.
+     */
+    void reorder(@NonNull String folderId, @NonNull AppRef app, @NonNull List<AppRef> shown);
 
     /** The folder menu's Delete: the folder leaves the deck, with an Undo. */
     void delete(@NonNull String folderId);

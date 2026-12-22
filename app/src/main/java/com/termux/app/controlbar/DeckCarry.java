@@ -509,13 +509,24 @@ final class DeckCarry implements DockFolderDeck {
     // ---- an app in a dock folder's popup -----------------------------------------------------------
 
     @Override
-    public void reorder(@NonNull String folderId, @NonNull AppRef app, int to) {
+    public void reorder(@NonNull String folderId, @NonNull AppRef app, @NonNull List<AppRef> shown) {
+        List<String> keys = new ArrayList<>(shown.size());
+        for (AppRef ref : shown) keys.add(ref.stableId());
+        int to = keys.indexOf(app.stableId());
+        if (to < 0) return;
         ItemWriter writer = writer();
-        writer.snapshot();
+        ItemSnapshot snapshot = writer.snapshot();
         int folder = backend().idOf(DeckPins.folderKey(folderId));
         int member = backend().idOf(memberKey(folderId, app));
         if (folder == 0 || member == 0) return;
-        done(writer.commit(new ItemCommand.Move(member, new Place.Folder(folder, to)),
+        // The rank is among every other member, those the popup leaves out too.
+        keys.remove(to);
+        List<String> others = new ArrayList<>();
+        for (LauncherItem other : snapshot.members(folder)) {
+            if (other.id != member) others.add(other.appKey());
+        }
+        int rank = DeckPins.rankOf(others, keys, to);
+        done(writer.commit(new ItemCommand.Move(member, new Place.Folder(folder, rank)),
             string(R.string.dock_item_moved)));
     }
 
