@@ -186,11 +186,46 @@ public class SuggestionBarPinnedRowTest {
         ReflectionHelpers.setField(bar, "allApps", new ArrayList<>(Collections.singletonList(
             new com.termux.app.launcher.model.LauncherAppEntry(kept, "Kept", null))));
 
+        catalogueListsDisplay(true);
         ReflectionHelpers.callInstanceMethod(bar, "pruneUnavailablePinnedItems");
 
         List<PinnedItem> left = store.loadPinnedItems();
         assertEquals(1, left.size());
         assertEquals(LauncherEntries.terminal().stableId(), ((PinnedAppItem) left.get(0)).appRef.stableId());
+    }
+
+    /** Show Linux apps in drawer off takes them out of the catalogue; turning it on again brings the pins back. */
+    @Test public void linuxPinsStayWhileTheDrawerDoesNotListLinuxApps() {
+        PinnedFolderItem folder = new PinnedFolderItem("tools", "Tools");
+        folder.apps.add(new PinnedAppItem(LauncherEntries.terminal()));
+        folder.apps.add(new PinnedAppItem(com.termux.app.x11.X11Apps.ref("gimp.desktop")));
+        LauncherConfigRepository store = new LauncherConfigRepository(new Store());
+        store.savePinnedItems(java.util.Arrays.<PinnedItem>asList(folder,
+            new PinnedAppItem(com.termux.app.x11.X11Apps.ref("firefox.desktop")),
+            new PinnedAppItem(new AppRef("com.example.gone", "com.example.gone.Main"))));
+        bar.setConfigRepository(store);
+        ReflectionHelpers.setField(bar, "allApps", new ArrayList<>(Collections.singletonList(
+            new com.termux.app.launcher.model.LauncherAppEntry(
+                new AppRef("com.example.alpha", "com.example.alpha.Main"), "Alpha", null))));
+        catalogueListsDisplay(false);
+
+        ReflectionHelpers.callInstanceMethod(bar, "pruneUnavailablePinnedItems");
+
+        List<PinnedItem> left = store.loadPinnedItems();
+        assertEquals("only the uninstalled Android app is gone", 2, left.size());
+        assertEquals(2, ((PinnedFolderItem) left.get(0)).apps.size());
+        assertEquals(com.termux.app.x11.X11Apps.ref("firefox.desktop").stableId(),
+            ((PinnedAppItem) left.get(1)).appRef.stableId());
+    }
+
+    /** The Display entry is in the catalogue exactly while Linux apps are listed. */
+    private void catalogueListsDisplay(boolean listed) {
+        java.util.Map<String, com.termux.app.launcher.model.LauncherAppEntry> byId = ReflectionHelpers.getField(
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(bar.getContext()), "cachedById");
+        AppRef display = LauncherEntries.display();
+        if (listed) byId.put(display.stableId(),
+            new com.termux.app.launcher.model.LauncherAppEntry(display, "Display", null));
+        else byId.remove(display.stableId());
     }
 
     @Test public void uninstallingAPinnedAppLeavesAFolderWhereItWasPutInTheDrawer() {

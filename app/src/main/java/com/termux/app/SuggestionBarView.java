@@ -2639,9 +2639,7 @@ public final class SuggestionBarView extends GridLayout
         for (PinnedItem item : pinnedItems) {
             if (item instanceof PinnedAppItem) {
                 PinnedAppItem appItem = (PinnedAppItem) item;
-                // The launcher's own entries (Terminal, Display) are not installed apps: a catalogue
-                // reload that has not resolved them yet must not take them off the dock.
-                if (com.termux.app.launcher.LauncherEntries.isEntry(appItem.appRef)) {
+                if (staysPinnedUnlisted(appItem.appRef)) {
                     cleaned.add(appItem);
                     continue;
                 }
@@ -2665,7 +2663,7 @@ public final class SuggestionBarView extends GridLayout
                 List<PinnedAppItem> normalizedFolderApps = new ArrayList<>();
                 for (int i = folder.apps.size() - 1; i >= 0; i--) {
                     PinnedAppItem folderApp = folder.apps.get(i);
-                    AppRef normalizedRef = com.termux.app.launcher.LauncherEntries.isEntry(folderApp.appRef)
+                    AppRef normalizedRef = staysPinnedUnlisted(folderApp.appRef)
                         ? folderApp.appRef : resolveNormalizedPinnedRef(folderApp.appRef);
                     if (normalizedRef == null) {
                         changed = true;
@@ -2716,6 +2714,17 @@ public final class SuggestionBarView extends GridLayout
         // was, and the row must not draw a dock the store does not hold.
         pinnedItems = configRepository.loadPinnedItems();
         pinnedPageIndex = DockPagingModel.clampPage(pinnedPageIndex, getPinnedPagesCount());
+    }
+
+    /**
+     * Whether a pin stays when the catalogue does not list it. The launcher's own entries (Terminal,
+     * Display) are not installed apps: a catalogue reload that has not resolved them yet must not
+     * take them off the dock. Nor does switching Show Linux apps in drawer off uninstall one.
+     */
+    private boolean staysPinnedUnlisted(@NonNull AppRef ref) {
+        return com.termux.app.launcher.LauncherEntries.isEntry(ref)
+            || (com.termux.app.x11.X11Apps.isLinuxApp(ref)
+                && !LauncherAppDataProvider.getInstance(getContext()).hasLinuxApps());
     }
 
     @Nullable

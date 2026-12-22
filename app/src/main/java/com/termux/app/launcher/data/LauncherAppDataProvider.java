@@ -275,6 +275,11 @@ public final class LauncherAppDataProvider {
             context.getString(com.termux.R.string.launcher_entry_display));
     }
 
+    /** Whether the catalogue as it stands lists Linux apps: the Display entry comes and goes with them. */
+    public synchronized boolean hasLinuxApps() {
+        return cachedById.containsKey(com.termux.app.launcher.LauncherEntries.display().stableId());
+    }
+
     /** Show Linux apps in drawer, at its default when the preferences cannot be read. */
     private boolean showLinuxApps() {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
