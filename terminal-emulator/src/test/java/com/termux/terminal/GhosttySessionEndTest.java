@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -15,9 +17,14 @@ import org.junit.Test;
  */
 public class GhosttySessionEndTest {
 
-    private static final TerminalSessionClient SILENT_CLIENT = (TerminalSessionClient) Proxy.newProxyInstance(
+    /** What the sessions asked of the app, by method name. */
+    private final Set<String> mAsked = new HashSet<>();
+    private final TerminalSessionClient mClient = (TerminalSessionClient) Proxy.newProxyInstance(
         TerminalSessionClient.class.getClassLoader(), new Class<?>[]{TerminalSessionClient.class},
-        (proxy, method, args) -> method.getReturnType() == boolean.class ? Boolean.FALSE : null);
+        (proxy, method, args) -> {
+            mAsked.add(method.getName());
+            return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
+        });
 
     private int mIdleSteps;
 
@@ -27,7 +34,7 @@ public class GhosttySessionEndTest {
 
     /** A running shell's session holding {@code lines} numbered lines. */
     private TerminalSession session(int lines) {
-        TerminalSession session = new TerminalSession("/bin/sh", null, new String[0], new String[0], 100, SILENT_CLIENT);
+        TerminalSession session = new TerminalSession("/bin/sh", null, new String[0], new String[0], 100, mClient);
         session.mGhosttyIdleScheduler = new GhosttyIdleCompressor.Scheduler() {
             @Override
             public void postDelayed(Runnable runnable, long delayMillis) {
@@ -87,6 +94,29 @@ public class GhosttySessionEndTest {
                 text.contains("\n[Process completed (code 1) - press Enter]"));
             session.release();
         }
+    }
+
+    /** Killed while sending a title, a notification or a clipboard write: the half that came is not acted on. */
+    @Test
+    public void whatTheProcessHadNotFinishedSendingIsNotActedOn() {
+        if (!hostLibrary()) return;
+        TerminalSession ended = session(1);
+        feed(ended, "\033]0;whole\007");
+        mAsked.clear();
+        end(ended, -9);
+        Set<String> anyway = new HashSet<>(mAsked);
+        for (String begun : new String[]{"\033]0;ha", "\033]52;c;aGFsZg==", "\033]9;half a word", "\033]777;notify;a;b",
+            "\033]99;;half", "\033]9;4;1;50", "\033]52;c;?"}) {
+            TerminalSession session = session(1);
+            feed(session, "\033]0;whole\007" + begun);
+            mAsked.clear();
+            end(session, -9);
+            String of = "after " + begun.replace("\033", "ESC ");
+            assertEquals(of, anyway, mAsked);
+            assertEquals(of, "whole", session.getTitle());
+            session.release();
+        }
+        ended.release();
     }
 
     @Test
