@@ -383,6 +383,9 @@ public final class MaterialTerminalColorScheme {
      * the nominal glass flipped it one way and then the other, which a program following the
      * mode (2031) saw as two theme switches. A file of its own, not the app's preferences, so the
      * fresh-install test that reads those is not disturbed by it.
+     *
+     * <p>One for each mode: dark's pale ink, held on after the flip, left light windows a dark
+     * palette for good where nothing measures them again (an opaque Look, no wallpaper access).
      */
     private static final class LastGround {
         @ColorInt final int ground;
@@ -395,11 +398,13 @@ public final class MaterialTerminalColorScheme {
     }
 
     private static final String GROUND_PREFS = "terminal_ground";
-    private static final String GROUND_KEY = "ground";
-    private static final String GROUND_POLARITY_KEY = "polarity";
+    // Keys end in the mode. Those of older builds do not, and are not read: they may be the other mode's.
+    private static final String GROUND_KEY = "ground_";
+    private static final String GROUND_POLARITY_KEY = "polarity_";
 
     /** Null until read from the file or first recorded. */
-    @Nullable private static volatile LastGround sLastGround;
+    @Nullable private static volatile LastGround sLastDayGround;
+    @Nullable private static volatile LastGround sLastNightGround;
 
     /**
      * Records the ground the live palette was built against and the ink it chose, in memory and
@@ -411,11 +416,12 @@ public final class MaterialTerminalColorScheme {
                                       @Nullable ChromeInk.Polarity polarity) {
         LastGround previous = lastGround(context);
         if (previous.ground == ground && previous.polarity == polarity) return;
-        sLastGround = new LastGround(ground, polarity);
+        boolean night = isNight(context);
+        keepInMemory(night, new LastGround(ground, polarity));
         try {
             groundPrefs(context).edit()
-                .putInt(GROUND_KEY, ground)
-                .putString(GROUND_POLARITY_KEY, polarity == null ? null : polarity.name())
+                .putInt(GROUND_KEY + mode(night), ground)
+                .putString(GROUND_POLARITY_KEY + mode(night), polarity == null ? null : polarity.name())
                 .apply();
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Cannot store the terminal ground", e);
@@ -434,21 +440,38 @@ public final class MaterialTerminalColorScheme {
         return lastGround(context).polarity;
     }
 
+    /** The last ground in the mode {@code context} is in. */
     @NonNull
     private static LastGround lastGround(@NonNull Context context) {
-        LastGround last = sLastGround;
+        boolean night = isNight(context);
+        LastGround last = night ? sLastNightGround : sLastDayGround;
         if (last != null) return last;
-        last = loadGround(context);
-        sLastGround = last;
+        last = loadGround(context, mode(night));
+        keepInMemory(night, last);
         return last;
     }
 
+    private static void keepInMemory(boolean night, @NonNull LastGround ground) {
+        if (night) sLastNightGround = ground;
+        else sLastDayGround = ground;
+    }
+
     @NonNull
-    private static LastGround loadGround(@NonNull Context context) {
+    private static String mode(boolean night) {
+        return night ? "night" : "day";
+    }
+
+    private static boolean isNight(@NonNull Context context) {
+        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    @NonNull
+    private static LastGround loadGround(@NonNull Context context, @NonNull String mode) {
         try {
             android.content.SharedPreferences prefs = groundPrefs(context);
             ChromeInk.Polarity polarity = null;
-            String name = prefs.getString(GROUND_POLARITY_KEY, null);
+            String name = prefs.getString(GROUND_POLARITY_KEY + mode, null);
             if (name != null) {
                 try {
                     polarity = ChromeInk.Polarity.valueOf(name);
@@ -456,7 +479,7 @@ public final class MaterialTerminalColorScheme {
                     // A name from a build that called it something else: no ink to keep.
                 }
             }
-            return new LastGround(prefs.getInt(GROUND_KEY, Color.TRANSPARENT), polarity);
+            return new LastGround(prefs.getInt(GROUND_KEY + mode, Color.TRANSPARENT), polarity);
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Cannot read the terminal ground", e);
             return new LastGround(Color.TRANSPARENT, null);
@@ -473,7 +496,8 @@ public final class MaterialTerminalColorScheme {
     /** Drops the in-memory copy so the next read comes from the file, as after a restart. */
     @VisibleForTesting
     static void forgetGroundInMemory() {
-        sLastGround = null;
+        sLastDayGround = null;
+        sLastNightGround = null;
     }
 
     /**
@@ -482,17 +506,13 @@ public final class MaterialTerminalColorScheme {
      * ground was the band's worst end for that ink, and judging the ink again there would hand
      * the files the other polarity than the terminal wears. In the dark theme of {@code context}
      * the panes wear pale ink whatever ink was recorded ({@link TerminalSurfacePolicy#trmxWindowInk}),
-     * as the activity's own build does: the day/night flip's export built on the ink the light
-     * theme had recorded would push near-black text into every shell of the dark theme's windows.
+     * as the activity's own build does.
      */
     @NonNull
     public static PaletteSet createPaletteSetOnLastGround(@NonNull Context context,
                                                           @NonNull TerminalContrastLevel level) {
         LastGround last = lastGround(context);
-        boolean night = (context.getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(night, last.polarity);
+        ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(isNight(context), last.polarity);
         return createPaletteSet(context, level,
             create(context, level, last.ground, ink, ink != null));
     }
