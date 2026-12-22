@@ -511,12 +511,14 @@ public final class BuiltinWidgetConfigSheet {
                 com.google.android.material.R.attr.colorOnSurface);
             name.setText(option.label);
             name.setGravity(Gravity.CENTER);
-            // A long name takes a second line; the pictures stay level above it.
-            name.setMaxLines(2);
+            // A long name takes more lines (three in large text); the pictures stay level above it.
+            name.setMaxLines(3);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nameParams.topMargin = dp(context, 4);
+            // Centred under the frame, which leaves the badge's room at its end.
+            nameParams.rightMargin = frameParams.rightMargin;
             tile.addView(name, nameParams);
             tile.setContentDescription(option.label);
             tile.setClickable(true);
@@ -531,7 +533,7 @@ public final class BuiltinWidgetConfigSheet {
             values.add(option.value);
             // A few fill the card; more are one width, the next one's edge showing there is more.
             boolean few = field.options.size() <= 4;
-            strip.addView(tile, new LinearLayout.LayoutParams(few ? 0 : dp(context, 96),
+            strip.addView(tile, new LinearLayout.LayoutParams(few ? 0 : dp(context, 106),
                 ViewGroup.LayoutParams.WRAP_CONTENT, few ? 1f : 0f));
         }
         dress.run();
@@ -539,6 +541,16 @@ public final class BuiltinWidgetConfigSheet {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // Opened on the choice in force, which may stand past the strip's edge.
+        scroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l <= 0 || or - ol != 0) return;
+            view.post(() -> {
+                int worn = values.indexOf(picked.get(field.key));
+                if (worn < 0) return;
+                View tile = strip.getChildAt(worn);
+                scroll.scrollTo(tile.getLeft() - (scroll.getWidth() - tile.getWidth()) / 2, 0);
+            });
+        });
         card.addView(scroll, scrollParams);
         return card;
     }
