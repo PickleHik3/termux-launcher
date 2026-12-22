@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -22,7 +23,8 @@ import org.robolectric.RobolectricTestRunner;
 @RunWith(RobolectricTestRunner.class)
 public class InstallRunRestoreTest {
 
-    @After public void forget() {
+    /** Before too: the app makes one at its start, so an earlier class's, with its own store, may still stand. */
+    @Before @After public void forget() {
         InstallRun.forgetForTest();
     }
 
