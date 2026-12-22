@@ -225,6 +225,7 @@ public class SettingsActivity extends AppCompatActivity implements
         registerSettingsStyleCallbacks();
         setContentView(R.layout.activity_settings);
         applySettingsSystemBars();
+        giveShortRoomToThePage();
         // Settings is one page at a time on every screen: a wide screen's list pane stays shut.
         View list = findViewById(R.id.settings_list);
         if (list != null && list.getVisibility() == View.VISIBLE) TrmxSettings.keepOnePane(list);
@@ -297,6 +298,26 @@ public class SettingsActivity extends AppCompatActivity implements
     @NonNull
     static String screenTag(int position) {
         return "settings_screen_" + position;
+    }
+
+    /** Less than the title bar, a search field and one row take, dp. */
+    private static final int SHORT_ROOM_DP = 200;
+
+    /**
+     * With the phone sideways the keyboard leaves less room than the title bar and a field take,
+     * and the field typed in was cut: the title bar steps aside until the room is back.
+     */
+    private void giveShortRoomToThePage() {
+        View toolbar = findViewById(com.termux.shared.R.id.toolbar);
+        if (toolbar == null || !(toolbar.getParent() instanceof View)) return;
+        View root = (View) toolbar.getParent();
+        int least = Math.round(SHORT_ROOM_DP * getResources().getDisplayMetrics().density);
+        root.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            int visibility = b - t < least ? View.GONE : View.VISIBLE;
+            if (b == t || toolbar.getVisibility() == visibility) return;
+            // Not from inside the layout pass that found the room short.
+            view.post(() -> toolbar.setVisibility(visibility));
+        });
     }
 
     /** Whether Use as Terminal only hides Home's section: its root row, its pages, its hits. */
