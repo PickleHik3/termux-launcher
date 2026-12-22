@@ -1192,7 +1192,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             params.height = h;
             row.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-            row.layout(row.getLeft(), row.getTop(), row.getLeft() + w, row.getTop() + h);
+            // Its parent stands it on the bar's foot: a new height grows up from there.
+            row.layout(row.getLeft(), row.getBottom() - h, row.getLeft() + w, row.getBottom());
         }
         float density = mView.getResources().getDisplayMetrics().density;
         float foot = mView.getHeight() - ControlBarPlacement.PAD_DP * density - h;
