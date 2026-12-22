@@ -49,6 +49,12 @@ interface SetupSection {
      */
     default boolean onContinue(@NonNull SetupState state) { return true; }
 
+    /**
+     * A key on a hardware keyboard, before anything under the flow sees it. True when the step
+     * took it.
+     */
+    default boolean onKey(@NonNull android.view.KeyEvent event) { return false; }
+
     /** Skip passed this step: it drops whatever it would have started at the flow's end. */
     default void onSkipped(@NonNull SetupState state) {
     }

@@ -30713,6 +30713,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // Setup's practice takes the leader it teaches: the real one would open a real pane.
+        if (mSetupWizard != null && mSetupWizard.onKey(event)) return true;
         // A bare Super opens the bar's search, a second one puts it away (#435). The press and the
         // release go together: both are taken here, or (a Linux window or the Display, which may
         // see Super itself) both are forwarded, never one of them alone.

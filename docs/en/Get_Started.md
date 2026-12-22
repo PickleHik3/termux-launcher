@@ -91,7 +91,8 @@ earlier picks still count.
    Dictate, Read aloud, Coding agents, the Assistant and fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
 5. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
    is allowed.
-6. **Getting around**: short demos, one row open at a time. You can open them again from
+6. **Getting around**: a few moves to try on a practice Dock and keys, with **Show me** if you want
+   to watch first, and where the everyday things are. You can open it again, with short demos, from
    **Settings → System → About & help → Getting around**.
 7. **Appearance**: pick a Look (**Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
    terminal's font and its text size, and see each on a sample terminal. **Wallpaper** opens the
