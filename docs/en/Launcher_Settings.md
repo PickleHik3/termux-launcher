@@ -52,7 +52,7 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
 
 "Windows, terminals and Linux apps".
 
-- **Windows**: **Workspaces** (**Below Home** or **Beside Home**) and **Fold windows into tabs**.
+- **Windows**: **Workspaces** (**Below Home** or **Beside Home**) and **Fold panes into tabs**.
   See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
 - **Terminals**: **Scrollback**, **Bell**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
   **TUI app themes** ([Tools that follow the terminal colours](Look_And_Themes.md#tools-that-follow-the-terminal-colours)),
