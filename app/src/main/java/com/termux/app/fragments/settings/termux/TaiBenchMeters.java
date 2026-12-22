@@ -125,7 +125,7 @@ final class TaiBenchMeters {
         boolean charging = false;
         try {
             if (conditions == null) conditions = new TaiDeviceConditions(app);
-            TaiBenchGuardRules.Snapshot snapshot = conditions.snapshot();
+            TaiBenchGuardRules.Snapshot snapshot = conditions.snapshotWithoutHeadroom();
             thermal = snapshot.thermalStatus;
             percent = snapshot.batteryPercent;
             charging = snapshot.charging;
