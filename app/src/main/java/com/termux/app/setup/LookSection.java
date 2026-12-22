@@ -7,7 +7,6 @@ import android.text.format.Formatter;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
@@ -20,9 +19,6 @@ import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
 import com.termux.R;
 import com.termux.app.fonts.FontCatalog;
-import com.termux.app.fonts.TerminalSampleView;
-import com.termux.app.launcher.popup.PopupGlass;
-import com.termux.app.launcher.popup.PopupGlassPolicy;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxLooks;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -33,21 +29,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Pick a Look, and the terminal's font and text size with it. A sample terminal at its real size
- * stands over the real Dock, both on the Look tapped. It cannot be skipped. A tap wears the Look at once, so the
- * live launcher above the card shows it; the flow's finish then makes it the Look everywhere,
- * with every surface's own values and Global's corners, tint and grain back to what ships, so
- * everyone leaves the flow on a look the editor knows.
+ * Appearance: the Look, the terminal's font and text size, and the wallpaper, with a terminal and
+ * the Dock drawn from the draft above them. A pick is the draft's; the launcher wears it when the
+ * flow ends, and a look nobody touched here stays as it is with everything set on it.
  */
 final class LookSection implements SetupSection {
 
-    @Nullable private String mPicked;
-    @Nullable private FrameLayout mStage;
-    @Nullable private TerminalSampleView mSample;
+    @Nullable private FlowPreview mPreview;
     @Nullable private TextView mFontNote;
     /** The offer to read the wallpaper, under a Look that blurs it; null when it can be read. */
     @Nullable private FlowRows.Row mWallpaper;
     @Nullable private View mWallpaperSection;
+    /** The Look the page shows as picked: the draft's, or the one worn. */
+    @Nullable private String mShown;
     /** The offer was made in this flow: once allowed it stays, with its tick. */
     private boolean mWallpaperOffered;
     /** Android's box was shown once; a second tap goes to the app's page, as it may not return. */
@@ -59,69 +53,127 @@ final class LookSection implements SetupSection {
     }
 
     @Override
-    public boolean showsMiniature() {
+    public boolean onWallpaper() {
         return true;
+    }
+
+    /** Seeds the Look, font and size once: Frosted on a fresh install, else what there is. */
+    static void seed(@NonNull Context context, @NonNull SetupState state) {
+        FlowPicks picks = state.picks();
+        if (picks.textSeeded) return;
+        picks.textSeeded = true;
+        picks.font = FirstFont.KEEP;
+        if (!state.newHome()) {
+            picks.textDp = nowDp(context);
+            return;
+        }
+        picks.textDp = FirstFont.FRESH_SIZE_DP;
+        picks.lookId = TrmxLooks.FROSTED;
+        for (FontCatalog.Family family : FirstFont.offered(context))
+            if (FirstFont.FRESH.equals(family.id)) picks.font = family.id;
+    }
+
+    private static int nowDp(@NonNull Context context) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        return prefs == null ? FirstFont.FRESH_SIZE_DP
+            : Math.round(prefs.getFontSize() / context.getResources().getDisplayMetrics().density);
+    }
+
+    /** The Look and size as a choice reads: "Frosted, 14 dp". */
+    @NonNull
+    static String value(@NonNull Context context, @NonNull SetupState state) {
+        String id = state.picks().lookId;
+        TrmxLookStore looks = looks(state);
+        if (id == null && looks != null) id = looks.look();
+        String name = id == null || TrmxLookStore.CUSTOM.equals(id)
+            ? context.getString(R.string.flow_look_own) : lookName(context, id);
+        return context.getString(R.string.flow_look_value, name, state.picks().textDp);
+    }
+
+    @Nullable
+    private static TrmxLookStore looks(@NonNull SetupState state) {
+        SetupState.Actions actions = state.actions();
+        return actions == null ? null : actions.looks();
     }
 
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
         SetupState.Actions actions = state.actions();
-        TrmxLookStore looks = actions == null ? null : actions.looks();
+        TrmxLookStore looks = looks(state);
+        FlowPicks picks = state.picks();
         List<String> ids = shippedLooks(looks == null ? null : looks.lookIds());
-        if (mPicked == null || !ids.contains(mPicked))
-            mPicked = startLook(ids, looks == null ? null : looks.look());
-        state.picks().lookId = mPicked;
+        mShown = picks.lookId != null ? picks.lookId : looks == null ? null : looks.look();
         LinearLayout page = FlowRows.page(context);
-        FlowRows.heading(page, R.string.first_launch_look_title, state.updater()
-            ? R.string.first_launch_look_line_updater : R.string.first_launch_look_line);
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        // A name on two lines, or shrunk to fit, must not push its button out of the row.
-        row.setBaselineAligned(false);
+        SetupUi.headline(page, R.string.first_launch_look_name, 32f);
+        FlowPreview preview = new FlowPreview(context, state, FlowPreview.Place.WORKSPACE);
+        mPreview = preview;
+        page.addView(preview, WelcomeSection.preview(context));
+
         TextView minimal = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(page));
-        Map<String, TextView> cells = new LinkedHashMap<>();
+        TextView replaces = SetupUi.text(context, 13f, false, SetupUi.onSurfaceVariant(page));
+        Map<String, LinearLayout> cells = new LinkedHashMap<>();
+        // Two rows of three: each picture large enough to tell one Look from the next.
+        LinearLayout row = null;
         for (String id : ids) {
-            TextView cell = SetupUi.text(context, 13f, false, SetupUi.onSurface(page));
-            cell.setText(lookName(context, id));
-            cell.setGravity(Gravity.CENTER);
-            cell.setPadding(SetupUi.dp(context, 4), 0, SetupUi.dp(context, 4), 0);
-            cell.setMinHeight(SetupUi.dp(context, 56));
-            com.termux.app.editmode.ChipFit.apply(cell, 9, 13);
-            cell.setClickable(true);
+            if (row == null || row.getChildCount() == 3) {
+                row = new LinearLayout(context);
+                row.setBaselineAligned(false);
+                page.addView(row, SetupUi.matchWrap(SetupUi.dp(context, cells.isEmpty() ? 14 : 8)));
+            }
+            LinearLayout cell = new LinearLayout(context);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            int pad = SetupUi.dp(context, 6);
+            cell.setPadding(pad, pad, pad, pad);
+            View swatch = new View(context);
+            swatch.setBackground(new LookSwatch(swatch, TrmxLooks.shipped().find(id)));
+            cell.addView(swatch, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                SetupUi.dp(context, 44)));
+            TextView name = SetupUi.text(context, 13f, false, SetupUi.onSurface(page));
+            name.setText(lookName(context, id));
+            name.setGravity(Gravity.CENTER);
+            name.setSingleLine(true);
+            com.termux.app.editmode.ChipFit.apply(name, 9, 13);
+            cell.addView(name, SetupUi.matchWrap(SetupUi.dp(context, 4)));
             cell.setFocusable(true);
             cell.setOnClickListener(view -> {
-                if (id.equals(mPicked)) return;
-                mPicked = id;
-                state.picks().lookId = id;
-                // Worn as it is, so the miniature shows it; own values go when the flow finishes.
-                if (looks != null) looks.wear(id);
-                for (Map.Entry<String, TextView> entry : cells.entrySet())
-                    SetupUi.dressChoice(entry.getValue(), entry.getKey().equals(id));
+                if (id.equals(picks.lookId)) return;
+                picks.lookId = id;
+                mShown = id;
+                for (Map.Entry<String, LinearLayout> entry : cells.entrySet())
+                    dress(entry.getValue(), entry.getKey().equals(id));
                 minimal.setVisibility(TrmxLooks.MINIMAL.equals(id) ? View.VISIBLE : View.GONE);
+                replaces.setVisibility(state.newHome() ? View.GONE : View.VISIBLE);
                 syncWallpaperOffer();
-                dressStage();
+                preview.refresh();
             });
-            SetupUi.dressChoice(cell, id.equals(mPicked));
+            dress(cell, id.equals(mShown));
             cells.put(id, cell);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-            if (row.getChildCount() > 0) params.leftMargin = SetupUi.dp(context, 6);
+            if (row.getChildCount() > 0) params.setMarginStart(SetupUi.dp(context, 8));
             row.addView(cell, params);
         }
-        page.addView(row, SetupUi.matchWrap(SetupUi.dp(context, 16)));
-        // The launcher behind the sheet stands on Home, where Minimal looks like Solid.
         minimal.setText(R.string.first_launch_look_minimal_line);
-        minimal.setVisibility(TrmxLooks.MINIMAL.equals(mPicked) ? View.VISIBLE : View.GONE);
+        minimal.setVisibility(TrmxLooks.MINIMAL.equals(mShown) ? View.VISIBLE : View.GONE);
         page.addView(minimal, SetupUi.matchWrap(SetupUi.dp(context, 10)));
+        // Said once it is true: only a pick replaces a look someone made.
+        replaces.setText(R.string.first_launch_look_line_updater);
+        replaces.setVisibility(!state.newHome() && picks.lookId != null ? View.VISIBLE : View.GONE);
+        page.addView(replaces, SetupUi.matchWrap(SetupUi.dp(context, 10)));
         addText(context, page, state);
         addWallpaperOffer(context, page, actions);
-        if (mWallpaper != null) state.picks().wallpaperOffered = true;
+        if (mWallpaper != null) picks.wallpaperOffered = true;
         if (actions != null)
             FlowRows.row(FlowRows.section(page, 0), R.string.first_launch_look_picture,
                 R.string.first_launch_look_picture_line).onTap(actions::pickWallpaper);
         FlowRows.body(page, context.getString(R.string.first_launch_look_foot), 14);
         return page;
+    }
+
+    private static void dress(@NonNull View cell, boolean chosen) {
+        SetupUi.dressChoice(cell, chosen);
+        SetupUi.asRadio(cell, chosen);
     }
 
     // ---- the terminal's text ------------------------------------------------------------------
@@ -130,20 +182,12 @@ final class LookSection implements SetupSection {
     private static final int TEXT_MIN_DP = 8;
     private static final int TEXT_MAX_DP = 32;
 
-    /** Seeds the font and size once, then shows them side by side, one under the other in large text. */
+    /** The font and size side by side, one under the other in large text. */
     private void addText(@NonNull Context context, @NonNull LinearLayout page, @NonNull SetupState state) {
         FlowPicks picks = state.picks();
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        float density = context.getResources().getDisplayMetrics().density;
-        int nowDp = prefs == null ? FirstFont.FRESH_SIZE_DP : Math.round(prefs.getFontSize() / density);
-        if (!picks.textSeeded) {
-            picks.textSeeded = true;
-            picks.textDp = state.updater() ? nowDp : FirstFont.FRESH_SIZE_DP;
-            picks.font = FirstFont.KEEP;
-            if (!state.updater())
-                for (FontCatalog.Family family : FirstFont.offered(context))
-                    if (FirstFont.FRESH.equals(family.id)) picks.font = family.id;
-        }
+        seed(context, state);
+        LinearLayout text = FlowRows.section(page, 0);
+        text.setPadding(SetupUi.dp(context, 16), SetupUi.dp(context, 12), SetupUi.dp(context, 16), SetupUi.dp(context, 12));
         LinearLayout pair = new LinearLayout(context);
         boolean beside = context.getResources().getConfiguration().fontScale < 1.3f;
         pair.setOrientation(beside ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -171,15 +215,15 @@ final class LookSection implements SetupSection {
         slider.setContentDescription(context.getString(R.string.first_launch_look_text_size));
         Runnable showSize = () -> {
             value.setText(context.getString(R.string.first_launch_look_text_size_value, picks.textDp));
-            if (mSample != null) mSample.setTerminalSize(Math.round(picks.textDp * density));
+            if (mPreview != null) mPreview.refreshText();
         };
         slider.addOnChangeListener((view, to, fromUser) -> {
             picks.textDp = Math.round(to);
             showSize.run();
         });
         size.addView(slider, SetupUi.matchWrap(0));
-        page.addView(pair, SetupUi.matchWrap(SetupUi.dp(context, 16)));
-        page.addView(mFontNote, SetupUi.matchWrap(SetupUi.dp(context, 4)));
+        text.addView(pair, SetupUi.matchWrap(0));
+        text.addView(mFontNote, SetupUi.matchWrap(SetupUi.dp(context, 4)));
         showSize.run();
         showFont(context, name, picks);
     }
@@ -239,7 +283,7 @@ final class LookSection implements SetupSection {
             if (!here) mFontNote.setText(context.getString(R.string.first_launch_look_font_download,
                 Formatter.formatShortFileSize(context, family.downloadBytes)));
         }
-        if (mSample != null) FirstFont.show(mSample, family);
+        if (mPreview != null) mPreview.refreshText();
     }
 
     /** The size to store in px, or 0 when it is the one there is. */
@@ -252,56 +296,11 @@ final class LookSection implements SetupSection {
             Math.round(picks.textDp * density)));
     }
 
-    // ---- the sample terminal ------------------------------------------------------------------
-
-    /** A terminal's words at their real size, over the real Dock. */
-    @NonNull
-    @Override
-    public View createStage(@NonNull Context context, @NonNull SetupState state) {
-        FrameLayout stage = new FrameLayout(context);
-        TerminalSampleView sample = new TerminalSampleView(context);
-        sample.setTextColor(SetupUi.onSurface(stage));
-        int pad = SetupUi.dp(context, 16);
-        sample.setPadding(pad, pad, pad, pad);
-        mSample = sample;
-        mStage = stage;
-        FlowPicks picks = state.picks();
-        FirstFont.show(sample, picked(context, picks));
-        sample.setTerminalSize(Math.round(picks.textDp * context.getResources().getDisplayMetrics().density));
-        stage.addView(sample, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-        // The glass finds the picture behind it through the window.
-        stage.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(@NonNull View view) {
-                view.post(LookSection.this::dressStage);
-            }
-
-            @Override public void onViewDetachedFromWindow(@NonNull View view) { }
-        });
-        return stage;
-    }
-
-    /** Puts the sample on the glass of the Look worn now, made afresh as a popup's is. */
-    private void dressStage() {
-        FrameLayout stage = mStage;
-        TerminalSampleView sample = mSample;
-        if (stage == null || sample == null || !stage.isAttachedToWindow()) return;
-        Context context = stage.getContext();
-        PopupGlass.Look look = PopupGlass.trmxLook(context, SetupUi.surface(stage));
-        if (look == null) return;
-        FrameLayout glass = new PopupGlass(context, stage, look, PopupGlassPolicy.kind(true, look.blurDp)).root();
-        if (sample.getParent() instanceof ViewGroup) ((ViewGroup) sample.getParent()).removeView(sample);
-        stage.removeAllViews();
-        glass.addView(sample, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-        stage.addView(glass, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-    }
+    // ---- the wallpaper ------------------------------------------------------------------------
 
     @Override
     public void onHidden() {
-        mStage = null;
-        mSample = null;
+        mPreview = null;
     }
 
     /** Whether {@code id} blurs the wallpaper, so it needs its picture. Solid covers it. */
@@ -337,17 +336,12 @@ final class LookSection implements SetupSection {
         View section = mWallpaperSection;
         if (row == null || section == null) return;
         row.setTicked(PermissionActions.wallpaperGranted(row.root.getContext()));
-        section.setVisibility(mPicked != null && blursWallpaper(mPicked) ? View.VISIBLE : View.GONE);
+        section.setVisibility(mShown != null && blursWallpaper(mShown) ? View.VISIBLE : View.GONE);
     }
 
     @Override
     public void onResumed() {
         syncWallpaperOffer();
-    }
-
-    @Override
-    public boolean canSkip() {
-        return false;
     }
 
     /** The Looks the step offers: every shipped one, in filmstrip order. Custom is not a pick. */
@@ -360,13 +354,6 @@ final class LookSection implements SetupSection {
         }
         if (shipped.isEmpty()) shipped.add(TrmxLooks.CLEAR);
         return TrmxLooks.listed(shipped);
-    }
-
-    /** The Look the step starts on: the one worn now when it is a shipped Look, else Clear. */
-    @NonNull
-    static String startLook(@NonNull List<String> shipped, @Nullable String worn) {
-        if (worn != null && shipped.contains(worn)) return worn;
-        return shipped.contains(TrmxLooks.CLEAR) ? TrmxLooks.CLEAR : shipped.get(0);
     }
 
     @NonNull

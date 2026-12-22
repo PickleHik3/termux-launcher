@@ -47,20 +47,17 @@ public final class SetupStatus {
         this.key = key;
     }
 
-    /** The model downloads, before the first of them says so itself. */
-    @NonNull
-    static SetupStatus models() {
-        return new SetupStatus(Kind.WORKING, About.MODELS, null, "");
-    }
-
     /** What the parts of setup say now. */
     static final class Parts {
         boolean terminalFailed;
+        boolean terminalPreparing;
         @NonNull InstallRun.State install = InstallRun.State.IDLE;
         @Nullable InstallJob job;
         long startedAtMs;
         /** The job in line behind {@link #job}: its turn comes in the same breath the other ends. */
         @Nullable InstallJob next;
+        /** That job stands in line because there is no terminal to run it in yet. */
+        boolean nextWaits;
         /** Installs that did not finish and were followed by another. */
         @NonNull List<InstallRun.Unfinished> unfinished = new ArrayList<>();
         boolean modelsLive;
@@ -93,12 +90,16 @@ public final class SetupStatus {
             all.add(new SetupStatus(Kind.ATTENTION, About.MODELS, null, "models" + parts.modelFailedAtMs));
         if (parts.fontFailed) all.add(new SetupStatus(Kind.ATTENTION, About.FONT, null, "font"));
         if (parts.shellReady) all.add(new SetupStatus(Kind.READY, About.SHELL, null, "shell"));
+        if (parts.terminalPreparing && !parts.terminalFailed)
+            all.add(new SetupStatus(Kind.WORKING, About.TERMINAL, null, ""));
         if (parts.install == InstallRun.State.RUNNING)
             all.add(new SetupStatus(Kind.WORKING, About.INSTALL, parts.job, ""));
-        else if (parts.next != null)
+        else if (parts.next != null && !parts.nextWaits)
             all.add(new SetupStatus(Kind.WORKING, About.INSTALL, parts.next, ""));
         if (parts.fontLive) all.add(new SetupStatus(Kind.WORKING, About.FONT, null, ""));
         if (parts.modelsLive) all.add(new SetupStatus(Kind.WORKING, About.MODELS, null, ""));
+        if (parts.next != null && parts.nextWaits && parts.install != InstallRun.State.RUNNING)
+            all.add(new SetupStatus(Kind.WAITING, About.INSTALL, parts.next, ""));
         if (parts.modelsWaiting && !parts.modelsLive)
             all.add(new SetupStatus(Kind.WAITING, About.MODELS, null, ""));
         if (parts.graphicsWaiting && parts.install != InstallRun.State.RUNNING)

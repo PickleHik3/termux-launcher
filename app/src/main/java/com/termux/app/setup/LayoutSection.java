@@ -15,8 +15,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Pick a layout: Home screen, Terminal Home screen or Terminal only. A tap writes Use as at once,
- * so the live launcher above the card changes as the user picks.
+ * Where the launcher starts: Home first, Terminal first or Terminal only, each shown as it would
+ * look the moment it is tapped. The pick is the draft's; the launcher takes it when the flow ends.
  */
 final class LayoutSection implements SetupSection {
 
@@ -26,61 +26,62 @@ final class LayoutSection implements SetupSection {
     }
 
     @Override
-    public boolean showsMiniature() {
+    public boolean onWallpaper() {
         return true;
     }
 
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
-        LinearLayout page = new LinearLayout(context);
-        page.setOrientation(LinearLayout.VERTICAL);
-        TextView title = SetupUi.text(context, 22f, true, SetupUi.onSurface(page));
-        title.setText(R.string.setup_home_title);
-        page.addView(title, SetupUi.matchWrap(0));
-        TextView description = SetupUi.text(context, 14f, false, SetupUi.onSurfaceVariant(page));
-        description.setText(R.string.setup_home_description);
-        page.addView(description, SetupUi.matchWrap(SetupUi.dp(context, 4)));
-
+        LinearLayout page = FlowRows.page(context);
+        SetupUi.headline(page, R.string.flow_layout_title, 36f);
+        FlowPreview[] preview = {new FlowPreview(context, state, FlowPreview.opensOn(state.useAs()))};
+        page.addView(preview[0], WelcomeSection.preview(context));
+        int previewAt = page.indexOfChild(preview[0]);
         Map<UseAs, View> cards = new EnumMap<>(UseAs.class);
-        addChoice(context, page, cards, state, UseAs.HOME, R.string.setup_home_choice,
-            R.string.setup_home_choice_summary);
-        addChoice(context, page, cards, state, UseAs.TERMINAL_HOME, R.string.setup_terminal_home_choice,
-            R.string.setup_terminal_home_choice_summary);
-        addChoice(context, page, cards, state, UseAs.TERMINAL, R.string.setup_terminal_choice,
-            R.string.setup_terminal_choice_summary);
+        for (UseAs useAs : new UseAs[] {UseAs.HOME, UseAs.TERMINAL_HOME, UseAs.TERMINAL}) {
+            View card = card(context, page, useAs);
+            card.setOnClickListener(view -> {
+                if (state.useAs() == useAs) return;
+                state.setUseAs(useAs);
+                for (Map.Entry<UseAs, View> entry : cards.entrySet())
+                    dress(entry.getValue(), entry.getKey() == useAs);
+                page.removeView(preview[0]);
+                preview[0] = new FlowPreview(context, state, FlowPreview.opensOn(useAs));
+                page.addView(preview[0], previewAt, WelcomeSection.preview(context));
+            });
+            dress(card, state.useAs() == useAs);
+            cards.put(useAs, card);
+            page.addView(card, SetupUi.matchWrap(SetupUi.dp(context, cards.size() == 1 ? 14 : 8)));
+        }
         return page;
     }
 
-    private void addChoice(@NonNull Context context, @NonNull LinearLayout page,
-                           @NonNull Map<UseAs, View> cards, @NonNull SetupState state,
-                           @NonNull UseAs useAs, @StringRes int title, @StringRes int summary) {
+    @NonNull
+    private static View card(@NonNull Context context, @NonNull View ink, @NonNull UseAs useAs) {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
-        int pad = SetupUi.dp(context, 16);
-        card.setPadding(pad, SetupUi.dp(context, 14), pad, SetupUi.dp(context, 14));
-        TextView heading = SetupUi.text(context, 16f, true, SetupUi.onSurface(card));
-        heading.setText(title);
-        card.addView(heading, SetupUi.matchWrap(0));
-        TextView sentence = SetupUi.text(context, 13.5f, false, SetupUi.onSurfaceVariant(card));
-        sentence.setText(summary);
-        card.addView(sentence, SetupUi.matchWrap(SetupUi.dp(context, 2)));
-        card.setClickable(true);
+        card.setPadding(SetupUi.dp(context, 16), SetupUi.dp(context, 9), SetupUi.dp(context, 16), SetupUi.dp(context, 9));
+        TextView name = SetupUi.text(context, 16f, true, SetupUi.onSurface(ink));
+        name.setText(nameOf(useAs));
+        card.addView(name, SetupUi.matchWrap(0));
+        TextView line = SetupUi.text(context, 13.5f, false, SetupUi.onSurfaceVariant(ink));
+        line.setText(useAs == UseAs.HOME ? R.string.flow_layout_home_line
+            : useAs == UseAs.TERMINAL_HOME ? R.string.flow_layout_terminal_home_line
+            : R.string.flow_layout_terminal_line);
+        card.addView(line, SetupUi.matchWrap(0));
         card.setFocusable(true);
-        card.setOnClickListener(view -> {
-            if (state.useAs() == useAs) return;
-            state.setUseAs(useAs);
-            com.termux.app.settings.UseAsSetting.write(context, useAs);
-            // Home screen opens on Home: the write brings the pages back and leaves the launcher
-            // on the Workspace the other two picks turned it to.
-            SetupState.Actions actions = state.actions();
-            if (useAs == UseAs.HOME && actions != null)
-                view.post(actions::showHome);
-            for (Map.Entry<UseAs, View> entry : cards.entrySet())
-                SetupUi.dressChoice(entry.getValue(), entry.getKey() == useAs);
-        });
-        SetupUi.dressChoice(card, state.useAs() == useAs);
-        cards.put(useAs, card);
-        page.addView(card, SetupUi.matchWrap(SetupUi.dp(context, useAs == UseAs.HOME ? 16 : 10)));
+        return card;
+    }
+
+    private static void dress(@NonNull View card, boolean chosen) {
+        SetupUi.dressChoice(card, chosen);
+        SetupUi.asRadio(card, chosen);
+    }
+
+    @StringRes
+    static int nameOf(@NonNull UseAs useAs) {
+        return useAs == UseAs.HOME ? R.string.flow_layout_home
+            : useAs == UseAs.TERMINAL_HOME ? R.string.flow_layout_terminal_home : R.string.flow_layout_terminal;
     }
 }

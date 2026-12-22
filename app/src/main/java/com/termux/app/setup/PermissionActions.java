@@ -115,6 +115,11 @@ final class PermissionActions {
         HomeAppChooser.open(activity);
     }
 
+    /** The accessibility service that turns the screen off. */
+    static void askAccessibility(@NonNull Activity activity) {
+        start(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    }
+
     static void openAppDetails(@NonNull Activity activity) {
         start(activity, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts("package", activity.getPackageName(), null)));

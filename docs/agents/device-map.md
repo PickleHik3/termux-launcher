@@ -24,8 +24,10 @@ Sections: The app · Running commands inside the app · Places · The app drawer
   `~/.local/state/ad/leases/<slot>`. Never take a lease over; ask the holding session.
 - Owed checks: `project-docs/device-checks.md` (agent-drivable) and `project-docs/developer-checks.md`
   (the developer's hand; never worked by an agent).
-- A fresh install opens a first-run flow (setup sheet "How will you use it?", Welcome tour, media
-  permission, "Appearance was reset", a tip); Skip/Dismiss each, waiting about 2 s between. The setup
+- A fresh install opens the first-launch flow at once, before the terminal is downloaded: Welcome,
+  Choose where to start, Make it yours (Terminal, Appearance, Dock and Extras open over it), Getting
+  around, Review. The bottom button goes on; on Getting around, Skip beside it leaves the practice.
+  A pill at the top shows the state of the terminal. The setup
   cards sheet reopens only for a never-shown card: Settings > General > Setup, or
   `am start -n com.termux/.app.TermuxActivity --ez com.termux.app.extra.RERUN_SETUP true`; one card
   with `--ez com.termux.app.extra.SHOW_SETUP_CARDS true --es com.termux.app.extra.SETUP_CARD_ID ai`.

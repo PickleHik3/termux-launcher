@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * The one install that runs at a time, owned by the app process rather than any page: a page
@@ -188,6 +189,8 @@ public final class InstallRun {
     @NonNull private final List<Unfinished> unfinished = new ArrayList<>();
     /** What stood in line when Stop was pressed: Try again brings it back, anything else lets it go. */
     @NonNull private final List<InstallJob> stoppedLine = new ArrayList<>();
+    /** Whether there is a terminal to run a job in; the terminal's installer says. */
+    @NonNull private BooleanSupplier terminalReady = () -> true;
     private final Object lock = new Object();
 
     // Main thread state.
@@ -365,7 +368,7 @@ public final class InstallRun {
     @MainThread
     public boolean start(@NonNull InstallJob next) {
         if (holds(next)) return true;
-        if (state == State.RUNNING) {
+        if (state == State.RUNNING || !terminalReady.getAsBoolean()) {
             queue.add(next);
             keepWaiting();
             changed();
@@ -373,6 +376,26 @@ public final class InstallRun {
         }
         launch(next);
         return true;
+    }
+
+    /** Whether there is a terminal to run a job in. Until there is, every job waits in line. */
+    @MainThread
+    public void setTerminalReady(@NonNull BooleanSupplier ready) {
+        terminalReady = ready;
+    }
+
+    /** The terminal's own setup ended: what waited in line for it starts. */
+    @MainThread
+    public void onTerminalSettled() {
+        if (state == State.RUNNING || !terminalReady.getAsBoolean()) return;
+        InstallJob next = queue.poll();
+        if (next != null) launch(next);
+    }
+
+    /** Whether the line stands still because there is no terminal yet. */
+    @MainThread
+    public boolean waitsForTerminal() {
+        return state != State.RUNNING && !queue.isEmpty() && !terminalReady.getAsBoolean();
     }
 
     /** Stops the running job and drops the line behind it. */
@@ -428,6 +451,10 @@ public final class InstallRun {
         if (!canRetry() || again == null) return;
         boolean cut = state == State.INTERRUPTED;
         List<InstallJob> line = new ArrayList<>(stoppedLine);
+        if (!terminalReady.getAsBoolean()) {
+            start(again);
+            return;
+        }
         launch(again);
         for (InstallJob waited : line) start(waited);
         if (!cut) return;

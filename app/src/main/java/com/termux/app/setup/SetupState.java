@@ -106,17 +106,29 @@ final class SetupState {
         /** The Look store the editor writes, for the Look step. */
         @Nullable com.termux.app.look.TrmxLookStore looks();
 
-        /** Turns the launcher above the card to its Home page. */
-        void showHome();
-
         /** Opens the wallpaper picker; the step comes back after it. */
         void pickWallpaper();
 
-        /** Goes back to {@code step} to change it; its Continue returns to the last step. */
-        void change(@NonNull Class<? extends SetupSection> step);
+        /** Opens {@code page} to change something; Done and Back return to where it was opened. */
+        void change(@NonNull Class<? extends SetupSection> page);
 
-        /** Ends the flow as its button does, and opens what is installing. */
-        void finishAndFollow();
+        /** The buttons' words are asked for again: the page stands, its answer changed. */
+        void buttons();
+
+        /** Opens one scene of what the launcher does. */
+        void show(@NonNull FlowScene scene);
+
+        /** Goes on to the next step. */
+        void next();
+
+        /** Whether there is a terminal yet: the installer's answer, asked each time. */
+        @Nullable TerminalState terminal();
+
+        /** Sets the terminal up again after it failed. */
+        void retryTerminal();
+
+        /** Why the terminal's setup failed, with everything it said. */
+        void explainTerminal();
 
         /** Whether Android keeps the wallpaper's picture from the launcher. */
         boolean wallpaperRefused();
@@ -149,7 +161,8 @@ final class SetupState {
         mDetected = DeviceTier.read(context, false);
         mSnapshot = new Snapshot(UseAsSetting.read(context), readStartIn(context),
             readValues(context));
-        mUseAs = mSnapshot.useAs;
+        // Someone new starts in the terminal, Home a step away; everyone else on what they have.
+        mUseAs = updater ? mSnapshot.useAs : UseAs.TERMINAL_HOME;
         mValues = mSnapshot.values.copy();
         if (!updater)
             applyTierDefaults();
@@ -172,7 +185,12 @@ final class SetupState {
         return mUpdater;
     }
 
-    /** The First time setup card's picks. */
+    /** Whether the launcher is being set up for someone new, so its starting choices are the flow's to make. */
+    boolean newHome() {
+        return !mUpdater;
+    }
+
+    /** The draft: what the flow writes and starts when it ends. */
     @NonNull
     FlowPicks picks() {
         return mPicks;
@@ -181,6 +199,14 @@ final class SetupState {
     /** Takes the picks of a run already under way in this process ({@link FlowResume}). */
     void setPicks(@NonNull FlowPicks picks) {
         mPicks = picks;
+        if (picks.useAs != null) mUseAs = picks.useAs;
+    }
+
+    /** Whether there is a terminal to use now. */
+    @NonNull
+    TerminalState terminal() {
+        TerminalState now = mActions == null ? null : mActions.terminal();
+        return now == null ? TerminalState.READY : now;
     }
 
     @NonNull
@@ -190,6 +216,7 @@ final class SetupState {
 
     void setUseAs(@NonNull UseAs useAs) {
         mUseAs = useAs;
+        mPicks.useAs = useAs;
     }
 
     /** The choices of the later sections. A section edits these directly and calls {@link #touch}. */
@@ -220,8 +247,7 @@ final class SetupState {
 
     /** Writes every choice as Finish does. */
     void apply() {
-        // Only a changed Use as is written: the same value would still refresh the wall. Pick a
-        // layout writes at each tap, so the stored value is what counts.
+        // Only a changed Use as is written: the same value would still refresh the wall.
         if (mUseAs != UseAsSetting.read(mContext))
             UseAsSetting.write(mContext, mUseAs);
         writeValues(mContext, mValues, true);

@@ -4,7 +4,6 @@
     <string name="fl_around_section_home">Écran d’accueil</string>
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Rechercher</string>
-    <string name="fl_around_foot">Vous pouvez rouvrir ceci depuis les Paramètres.</string>
     <string name="fl_around_nav_title">Navigation</string>
     <string name="fl_around_nav_line">Balayez le Dock pour avancer d’un pas dans ce sens</string>
     <string name="fl_around_nav_1">Sur un Workspace, balayez le Dock sur le côté pour parcourir ses fenêtres et panneaux, et vers le haut ou le bas pour parcourir les Workspaces.</string>

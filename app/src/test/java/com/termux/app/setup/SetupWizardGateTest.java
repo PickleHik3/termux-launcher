@@ -29,21 +29,8 @@ public class SetupWizardGateTest {
     }
 
     @Test
-    public void wizardWaitsOnlyWhileTheBootstrapIsMissingAndUnsettled() {
-        // Already installed: open at once.
-        assertFalse(SetupWizardGate.waitsForBootstrap(true, false));
-        // Installing on a fresh install: wait.
-        assertTrue(SetupWizardGate.waitsForBootstrap(false, false));
-        // The install failed or was given up on, or the backstop found none running: open anyway.
-        assertFalse(SetupWizardGate.waitsForBootstrap(false, true));
-        assertFalse(SetupWizardGate.waitsForBootstrap(true, true));
-    }
-
-    // comesFirst: one case per way out of the wizard and of its card sheet.
-
-    @Test
-    public void wizardDueOrWaitingForTheBootstrapComesFirst() {
-        // Waiting for the bootstrap, up, or the process died mid-wizard (due again at the start).
+    public void wizardDueComesFirst() {
+        // Due, up, or the process died mid-wizard (due again at the start).
         assertTrue(SetupWizardGate.comesFirst(true, false, false, false));
         assertTrue(SetupWizardGate.comesFirst(true, true, false, false));
     }

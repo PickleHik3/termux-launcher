@@ -4,7 +4,6 @@
     <string name="fl_around_section_home">Pantalla de inicio</string>
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Búsqueda</string>
-    <string name="fl_around_foot">Puedes volver a abrir esto desde Ajustes.</string>
     <string name="fl_around_nav_title">Navegación</string>
     <string name="fl_around_nav_line">Desliza en el Dock para avanzar un paso en esa dirección</string>
     <string name="fl_around_nav_1">En un Workspace, desliza en el Dock a los lados para pasar por sus ventanas y paneles, y arriba o abajo para pasar por los Workspaces.</string>

@@ -22,7 +22,9 @@ public class FlowResumeTest {
         FlowPicks picks = new FlowPicks();
         FlowResume.begin(false, picks);
         FlowResume.at(3);
+        FlowResume.editing(DockSection.class);
         assertTrue(FlowResume.pending());
+        assertEquals("and the page opened from it", DockSection.class, FlowResume.editor());
         assertEquals(3, FlowResume.index(6));
         assertFalse(FlowResume.updater());
         assertSame(picks, FlowResume.picks());

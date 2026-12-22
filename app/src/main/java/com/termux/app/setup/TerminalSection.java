@@ -21,28 +21,27 @@ final class TerminalSection implements SetupSection {
         return R.string.first_launch_terminal_name;
     }
 
-    @Override
-    public void onSkipped(@NonNull SetupState state) {
-        state.picks().shellSkipped = true;
+    /** Seeds the shell once: the Trmx setup on a fresh install, else what is there now. */
+    static void seed(@NonNull FlowPicks picks, @NonNull FirstTimeSetupPlan.Facts facts) {
+        if (picks.shellSeeded) return;
+        picks.trmxShell = FirstTimeSetupPlan.startsOnTrmxShell(facts);
+        picks.shellSeeded = true;
     }
 
-    @Override
-    public boolean onContinue(@NonNull SetupState state) {
-        state.picks().shellSkipped = false;
-        return true;
+    /** The shell picked, by the name its card has. */
+    @NonNull
+    static String value(@NonNull Context context, @NonNull FlowPicks picks, @NonNull FirstTimeSetupPlan.Facts facts) {
+        return context.getString(picks.trmxShell ? R.string.first_setup_shell_trmx_title
+            : FirstTimeSetupPlan.otherShell(facts) == FirstTimeSetupPlan.OtherShell.KEEP
+                ? R.string.first_setup_shell_keep_title : R.string.first_setup_shell_stock_title);
     }
 
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
         FlowPicks picks = state.picks();
-        // As on the First time setup card: only a Skip from here drops what the card shows.
-        picks.shellSkipped = false;
         FirstTimeSetupPlan.Facts facts = FirstTimeSetupFacts.read(context, state.updater());
-        if (!picks.shellSeeded) {
-            picks.trmxShell = FirstTimeSetupPlan.startsOnTrmxShell(facts);
-            picks.shellSeeded = true;
-        }
+        seed(picks, facts);
         boolean available = FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.SHELL, facts)
             == FirstTimeSetupPlan.Unavailable.NONE;
         if (!available) picks.trmxShell = false;
@@ -70,6 +69,8 @@ final class TerminalSection implements SetupSection {
         Runnable dress = () -> {
             SetupUi.dressChoice(trmx, picks.trmxShell);
             SetupUi.dressChoice(stock, !picks.trmxShell);
+            SetupUi.asRadio(trmx, picks.trmxShell);
+            SetupUi.asRadio(stock, !picks.trmxShell);
         };
         if (available) {
             trmx.setOnClickListener(view -> {
@@ -86,6 +87,11 @@ final class TerminalSection implements SetupSection {
             dress.run();
         });
         dress.run();
+        SetupState.Actions actions = state.actions();
+        if (available && actions != null)
+            FlowRows.row(FlowRows.section(page, 0), R.string.flow_scene_fish_title, R.string.flow_fish_offer)
+                .onTap(() -> actions.show(FlowScene.FISH_GUIDE));
+        FlowRows.body(page, context.getString(R.string.flow_terminal_foot), 14);
         return page;
     }
 
