@@ -11,7 +11,6 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 import com.termux.shared.logger.Logger;
 
-import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -142,17 +141,28 @@ public final class TrmxWallpapers {
     }
 
     private static boolean same(@NonNull Context context, @NonNull String asset, @NonNull File file) {
-        try (InputStream a = new BufferedInputStream(context.getAssets().open(asset), 16384);
-             InputStream b = new BufferedInputStream(new FileInputStream(file), 16384)) {
+        try (InputStream a = context.getAssets().open(asset);
+             InputStream b = new FileInputStream(file)) {
+            byte[] of = new byte[16384];
+            byte[] with = new byte[16384];
             int read;
             do {
-                read = a.read();
-                if (read != b.read()) return false;
-            } while (read != -1);
+                read = fill(a, of);
+                if (read != fill(b, with) || !Arrays.equals(of, with)) return false;
+            } while (read == of.length);
             return true;
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** Reads until {@code buffer} is full or {@code in} ends; how much it holds, the rest zeroed. */
+    private static int fill(@NonNull InputStream in, @NonNull byte[] buffer) throws IOException {
+        int at = 0;
+        int read;
+        while (at < buffer.length && (read = in.read(buffer, at, buffer.length - at)) != -1) at += read;
+        Arrays.fill(buffer, at, buffer.length, (byte) 0);
+        return at;
     }
 
     /**

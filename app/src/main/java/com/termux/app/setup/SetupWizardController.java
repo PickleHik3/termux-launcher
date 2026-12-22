@@ -330,7 +330,10 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         // The activity was rebuilt under the picker, which comes back by itself: the flow waits again.
         if (resumed && FlowResume.isPicking()) {
             if (mHost.isAppearanceEditorOpen()) stepAside();
-            else FlowResume.picking(false);
+            else {
+                FlowResume.picking(false);
+                settlePickerTrip();
+            }
         }
     }
 
@@ -488,24 +491,29 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         if (content != null)
             hideLauncher(content);
-        SetupState state = mState;
-        String mark = state == null ? null : state.picks().wallpaperMark;
-        if (mark != null) {
-            state.picks().wallpaperMark = null;
-            if (mark.equals(SetupWallpaper.mark(mHost.context()))) {
-                wearWallpaper();
-            } else {
-                // A wallpaper set in the picker is the newer pick.
-                state.picks().wallpaper = null;
-                SetupWallpaper.reread(mHost.context(), () -> {
-                    if (isActive() && mState == state) show(true);
-                });
-            }
-        }
+        settlePickerTrip();
         show(true);
     }
 
     // ------------------------------------------------------------------------------- wallpaper
+
+    /** The picker is gone: a wallpaper set in it is the newer pick; with none set the draft's is worn again. */
+    private void settlePickerTrip() {
+        SetupState state = mState;
+        String mark = state == null ? null : state.picks().wallpaperMark;
+        if (mark == null) return;
+        state.picks().wallpaperMark = null;
+        if (mark.equals(SetupWallpaper.mark(mHost.context()))) {
+            wearWallpaper();
+            return;
+        }
+        state.picks().wallpaper = null;
+        SetupWallpaper.reread(mHost.context(), () -> {
+            if (!isActive() || mState != state) return;
+            wearWallpaper();
+            show(true);
+        });
+    }
 
     /** Picks what a run starts on, once what Home wears is known, and puts the draft's on the screen. */
     private void startWallpaper(@NonNull SetupState state) {

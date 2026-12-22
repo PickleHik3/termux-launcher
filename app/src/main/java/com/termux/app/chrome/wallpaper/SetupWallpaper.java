@@ -72,6 +72,9 @@ public final class SetupWallpaper {
     /** The newest pick asked for: an older one still queued is passed over. */
     @Nullable private static volatile String sWanted;
 
+    /** The screen's picture moved with nobody told yet: the next {@link #wear} says so. */
+    private static volatile boolean sUntold;
+
     private SetupWallpaper() {
     }
 
@@ -112,7 +115,7 @@ public final class SetupWallpaper {
             try {
                 now = readNow(app);
                 String pick = fresh ? startingPick(now) : null;
-                if (pick != null) put(app, pick);
+                if (pick != null && put(app, pick)) sUntold = true;
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Reading the wallpaper failed", e);
             }
@@ -134,8 +137,9 @@ public final class SetupWallpaper {
         CountDownLatch reading = sReading;
         if (reading == null) return;
         try {
-            if (!reading.await(timeoutMs, TimeUnit.MILLISECONDS))
-                Logger.logWarn(LOG_TAG, "The first wallpaper was not ready in time");
+            // In time, the window reads the picture as it finds it: there is nothing to tell.
+            if (reading.await(timeoutMs, TimeUnit.MILLISECONDS)) sUntold = false;
+            else Logger.logWarn(LOG_TAG, "The first wallpaper was not ready in time");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -161,7 +165,9 @@ public final class SetupWallpaper {
         else if (motion(app).moves()) ScenePreview.show(OWNER, WallpaperMotion.photo(), null);
         EditWallpaper.onWorker(() -> {
             if (!Objects.equals(pick, sWanted)) return;
-            if (put(app, pick)) MAIN.post(changed);
+            boolean moved = put(app, pick) || sUntold;
+            sUntold = false;
+            if (moved) MAIN.post(changed);
         });
     }
 
@@ -172,14 +178,19 @@ public final class SetupWallpaper {
         return WallpaperMutationLock.homeSets() + "|" + motion.kind + "|" + motion.id;
     }
 
-    /** The picker set a wallpaper: that is what Home wears now, and the flow's pick gave way to it. */
+    /**
+     * The picker set a wallpaper: that is what Home wears now, and the flow's pick gave way to it.
+     * {@code ready} is to {@link #wear} what the draft holds then.
+     */
     @MainThread
     public static void reread(@NonNull Context context, @NonNull Runnable ready) {
         sWanted = null;
         ScenePreview.clear(OWNER);
         sNow = null;
         final Context app = context.getApplicationContext();
-        EditWallpaper.onWorker(() -> put(app, null));
+        EditWallpaper.onWorker(() -> {
+            if (put(app, null)) sUntold = true;
+        });
         read(context, false);
         whenKnown(ready);
     }
@@ -194,6 +205,7 @@ public final class SetupWallpaper {
         sWaiting.clear();
         EditWallpaper.onWorker(() -> {
             put(app, pick);
+            sUntold = false;
             boolean landed = false;
             PendingWallpaper engine = EditWallpaper.processEngine(app);
             if (pick != null && engine.owner() == OWNER) {
@@ -242,6 +254,8 @@ public final class SetupWallpaper {
             return false;
         }
         engine.setOwner(OWNER);
+        // Ready before the screen turns, where it is asked for on the main thread.
+        if (picture != PendingWallpaper.PHONE) TrmxWallpapers.landscape(app, pick);
         return true;
     }
 

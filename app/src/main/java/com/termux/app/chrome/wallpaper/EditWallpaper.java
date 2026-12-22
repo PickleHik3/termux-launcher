@@ -9,6 +9,7 @@ import android.os.Looper;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.FramedPicture;
@@ -379,6 +380,13 @@ public final class EditWallpaper implements ThingProvider {
     /** Runs {@code task} on the one wallpaper worker, after everything asked of it before. */
     static void onWorker(@NonNull Runnable task) {
         WORKER.execute(task);
+    }
+
+    @VisibleForTesting
+    static void setProcessEngineForTest(@Nullable PendingWallpaper engine) {
+        synchronized (EditWallpaper.class) {
+            sEngine = engine;
+        }
     }
 
     @NonNull
