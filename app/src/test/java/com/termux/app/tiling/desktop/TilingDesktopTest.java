@@ -1971,15 +1971,7 @@ public class TilingDesktopTest {
     }
 
     @Test public void aPaneMadeLongerInAGridNeverShowsItsNeighbourOverThePaneBelow() {
-        // 1 and 3 over 4 and 5, all above pane 2.
-        TilingDesktop desktop = twoRows();
-        long[][] splits = {{1, 1}, {1, 0}, {3, 0}};
-        for (long[] split : splits) {
-            desktop.focusPane(split[0]);
-            idle();
-            assertTrue(desktop.splitFocused(split[1] == 1));
-            idle();
-        }
+        TilingDesktop desktop = gridOverOne();
         TilingDesktopView.PaneFrame grown = frame(desktop, 3);
         TilingDesktopView.PaneFrame pushed = frame(desktop, 5);
         int[] big = inRoot(frame(desktop, 2));
@@ -1992,13 +1984,43 @@ public class TilingDesktopTest {
         });
 
         assertTrue("and once it is let go", shownBottom(pushed) <= big[1]);
+        assertEquals("the pane below has not moved", big[1], inRoot(frame(desktop, 2))[1]);
+    }
+
+    /** Panes 1 and 3 over 4 and 5, all above pane 2. */
+    private TilingDesktop gridOverOne() {
+        TilingDesktop desktop = twoRows();
+        long[][] splits = {{1, 1}, {1, 0}, {3, 0}};
+        for (long[] split : splits) {
+            desktop.focusPane(split[0]);
+            idle();
+            assertTrue(desktop.splitFocused(split[1] == 1));
+            idle();
+        }
+        return desktop;
+    }
+
+    @Test public void aPushedPanesHiddenEndLeavesTheCursorToThePaneOverIt() {
+        TilingDesktop desktop = gridOverOne();
+        // The pushed pane is the one looked at first: 2 in the grid, 5 below it.
+        assertTrue(desktop.runPaneMove(5, PaneMove.of(PaneMove.Kind.SWAP_DOWN)));
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        int[] big = inRoot(frame(desktop, 5));
+        int[] at = inRoot(pushed);
+        assertTrue("5 lies under the grid", big[1] == at[1] + pushed.getHeight() + 8);
+        drag(at[0] + pushed.getWidth() / 2f, at[1] - 2f, 0f, 80f + slop(), 6, () -> { });
+        desktop.focusPane(3);
+        idle();
+
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
-        trackpad.warpForTest(at[0] + pushed.getWidth() / 2f, big[1] + 40f);
+        // Beside the title pill, on the pane's own body.
+        trackpad.warpForTest(at[0] + pushed.getWidth() - 40f, big[1] + 40f);
+        assertTrue("2 is laid out on under there", inRoot(pushed)[1] + pushed.getHeight() > big[1] + 45);
         trackpad.button(TrackpadGesture.LEFT, true, android.os.SystemClock.uptimeMillis());
         trackpad.button(TrackpadGesture.LEFT, false, android.os.SystemClock.uptimeMillis());
         idle();
-        assertEquals("the cursor there is on the pane below, not the hidden end", 2, desktop.frontFocusedPaneId());
-        assertEquals("the pane below has not moved", big[1], inRoot(frame(desktop, 2))[1]);
+        assertEquals(5, desktop.frontFocusedPaneId());
     }
 
     /** Where what shows of {@code frame} ends, in the root. */
