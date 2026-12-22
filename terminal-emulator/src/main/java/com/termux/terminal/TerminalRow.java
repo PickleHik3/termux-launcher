@@ -428,6 +428,7 @@ public final class TerminalRow {
 
     public void clear(long style) {
         blank(style);
+        mLineWrap = false;
         dropKittyPlacements();
     }
 
