@@ -1,6 +1,6 @@
 # Drawer categories: natural and user-made
 
-21 December 2026 · Decided in a grilling session with the developer · Built 21 December 2026; suggestions from the on-device model stay off until a test on the developer's phone
+21 December 2026 · Decided in a grilling session with the developer · Built 21 December 2026, reviews moved into a row 22 December 2026; suggestions from the on-device model stay off
 
 The app drawer files every app into one of twelve fixed, store-style categories, sorted by a model
 (on-device, online, or a prompt pasted into an AI chat). This note records what changes so the list
@@ -58,7 +58,9 @@ benchmarked only on the fixed list and its tuned descriptions.
 8. **Which model routes can suggest.** The online model and "Copy a prompt for an AI chat" can do
    it from day one. The on-device model joins only after a test on pong shows its suggestions are
    sensible, since proposing a list from about 110 apps at once is much harder than sorting one
-   app. Until then the row says it needs an online model or an AI chat.
+   app. Until then the row says it needs an online model or an AI chat. (22 December: Gemma 4 E2B
+   and E4B were tried on a server. Neither list was worth keeping: renames for their own sake, a
+   second Media category, merges into Other. The developer keeps the on-device route off.)
 9. **Deleting a category.** Its apps are sorted again by the model and the built-in rules, and the
    result is shown as a preview. They are never dropped into Other.
 10. **New installs.** A new app is filed into any category, yours included, as soon as it is
@@ -66,14 +68,18 @@ benchmarked only on the fixed list and its tuned descriptions.
 11. **Language.** Suggested names are written in the phone's language. The defaults stay
     translated as they are today.
 12. **AI on phones that already sorted.** Shipped defaults are pinned for existing installs, so
-    there the AI category arrives as a suggestion ("Add an AI category? N apps would move") through
-    the one-time nudge and the preview. New installs get it from the start.
+    there the AI category arrives as an offer in the row above the categories (decision 16), each
+    app shown with where it is now. New installs get it from the start.
 13. **Size limit.** A suggestion stops at about 14 categories in total, and folds groups of one or
     two apps into a neighbour. There is no limit on categories made by hand.
 14. **Order.** An accepted suggestion goes where the model places it (for example, AI near Work). A
     category you make goes last, above Other. Dragging headers to reorder works as today.
 15. **The category file.** A new `[section]` in `~/.termux/app-categories.conf` creates that
     category, so categories can be made over ssh as well as in the drawer.
+16. **Where a review waits.** (22 December, the developer's choice over a notice and a dialog.) A row
+    above the categories stays until it is answered. It says one thing at a time: a sort running,
+    moves to review, a sort that did not finish with Try again, or the AI category. An offer that
+    goes by itself in three seconds is missed.
 
 ## Assumed, confirmed with the design
 
