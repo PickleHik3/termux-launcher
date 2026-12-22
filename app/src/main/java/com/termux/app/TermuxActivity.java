@@ -25766,9 +25766,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mActivePane != null ? mActivePane : mTerminalView;
     }
 
-    /** All terminal pane views currently rendered (leaves of the active tab). */
+    /** Every terminal pane view that exists, in view or not. */
     java.util.List<TerminalView> getTerminalPaneViews() {
-        if (mPaneController != null) return new java.util.ArrayList<>(0);
+        if (mPaneController != null) return mPaneController.allPaneViews();
         java.util.List<TerminalView> panes = new java.util.ArrayList<>(1);
         if (mTerminalView != null) panes.add(mTerminalView);
         return panes;
