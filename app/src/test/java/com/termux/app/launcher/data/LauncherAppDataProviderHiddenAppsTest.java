@@ -127,7 +127,7 @@ public class LauncherAppDataProviderHiddenAppsTest {
     }
 
     /** The Dock's Frequent apps item leaves out its own hidden apps and, beside the pins, the pinned ones. */
-    @Test public void frequentAppsLeaveOutTheHiddenAndThePinnedWhileTheDrawerKeepsThem() {
+    @Test public void frequentAppsLeaveOutTheHiddenAndThePinnedWhileTheDrawerKeepsThem() throws Exception {
         for (String name : new String[] {"most", "pinned", "hidden", "never"}) installLauncherApp("com.example." + name, "com.example." + name + ".Main");
         LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
         List<LauncherAppEntry> all = provider.getAllAppsBlocking();
@@ -148,6 +148,20 @@ public class LauncherAppDataProviderHiddenAppsTest {
         assertEquals(Arrays.asList(most, pinned), source.ranked(FrequentShow.ALL, false));
         assertEquals(Collections.singletonList(most), source.ranked(FrequentShow.ALL, true));
         assertNotNull("the drawer keeps it", onlyEntryFor("com.example.hidden", provider.getAllApps()));
+
+        // An icon pack empties the catalogue, twice: the item asks for it again each time and is told.
+        for (int i = 2; i < 4; i++) {
+            provider.invalidate();
+            assertTrue(source.ranked(FrequentShow.ALL, true).isEmpty());
+            provider.getAllAppsBlocking();
+            long until = System.currentTimeMillis() + 5000L;
+            while (changed[0] < i && System.currentTimeMillis() < until) {
+                Thread.sleep(5L);
+                shadowOf(android.os.Looper.getMainLooper()).idle();
+            }
+            assertEquals("told once it is read", i, changed[0]);
+            assertEquals(1, source.ranked(FrequentShow.ALL, true).size());
+        }
         source.close();
     }
 

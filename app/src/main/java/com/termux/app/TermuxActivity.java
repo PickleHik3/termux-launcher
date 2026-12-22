@@ -37895,7 +37895,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * for the bar's search, its pinned apps and the A–Z rail: Terminal and a Linux app go to their
      * open window (a new one when there is none), an Android app over the launcher. An app that
      * started counts as a launch, as v1's dock counts its own (only when its launch worked), and
-     * going back to a Linux app's open window counts as a use of it: it may stay open for days.
+     * going back to a Linux app's open window counts as a use of it, not a launch: it may stay open for days.
      */
     private void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktopLaunched(entry);
@@ -37947,7 +37947,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) mTilingDesktop.showTerminal();
                 else {
                     mTilingDesktop.showLinuxApp(linuxWindowMatcher(entry));
-                    recordControlBarLaunch(entry);
+                    com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(this)
+                        .recordReturn(entry.appRef.stableId());
                 }
                 break;
             case LAUNCH_NEW_WINDOW:

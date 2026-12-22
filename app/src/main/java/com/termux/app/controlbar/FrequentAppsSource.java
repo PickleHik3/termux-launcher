@@ -30,8 +30,6 @@ public final class FrequentAppsSource {
 
     @NonNull private final Context mContext;
     @NonNull private final Runnable mChanged;
-    /** The catalogue was asked for because the item found it empty: asked once. */
-    private boolean mAsked;
 
     /** {@code changed} runs on the main thread. */
     public FrequentAppsSource(@NonNull Context context, @NonNull Runnable changed) {
@@ -57,11 +55,8 @@ public final class FrequentAppsSource {
     public List<LauncherAppEntry> ranked(@NonNull FrequentShow show, boolean besidePins) {
         LauncherAppDataProvider catalogue = LauncherAppDataProvider.getInstance(mContext);
         List<LauncherAppEntry> all = catalogue.getAllApps();
-        if (all.isEmpty() && !mAsked) {
-            // Nothing else may have loaded it yet: the drawer does when it first opens.
-            mAsked = true;
-            catalogue.warmAsync(mChanged);
-        }
+        // Nothing else may have loaded it yet, or an icon pack emptied it since.
+        if (!catalogue.hasLoadedApps()) catalogue.warmAsync(mChanged);
         Set<String> left = new HashSet<>(hidden().hiddenStableIds());
         if (besidePins) left.addAll(pinnedIds());
         LauncherUsageStatsStore usage = LauncherUsageStatsStore.getInstance(mContext);

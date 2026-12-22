@@ -61,9 +61,7 @@ public class FrequentAppsTest {
             Function.identity(), room);
     }
 
-    @Test public void anIconKeepsItsPlaceAndANewcomerTakesTheOneThatLeft() {
-        assertEquals("ranks swapped, places kept", Arrays.asList("a", "b", "c"), arrange("abc", "cba", 3));
-        assertEquals("d in for b", Arrays.asList("a", "d", "c"), arrange("abc", "dcab", 3));
+    @Test public void theIconsFollowARoomThatGrowsOrShrinksAndCloseAGap() {
         assertEquals("more room", Arrays.asList("a", "b", "d", "c"), arrange("ab", "dcba", 4));
         assertEquals("less room: the two most used", Arrays.asList("c", "b"), arrange("abc", "cba", 2));
         assertEquals("one gone, the gap closes", Arrays.asList("a", "c"), arrange("abc", "ca", 3));

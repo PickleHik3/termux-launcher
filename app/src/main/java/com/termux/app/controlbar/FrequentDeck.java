@@ -255,23 +255,31 @@ final class FrequentDeck {
             ranked, FrequentDeck::keyOf, room);
         List<String> keys = new ArrayList<>(now.size());
         for (LauncherAppEntry entry : now) keys.add(keyOf(entry));
-        stood.put(room, keys);
-        stood.put(LATEST, keys);
+        // Nothing to show is mostly the catalogue being read again: the places wait for it.
+        if (!keys.isEmpty()) {
+            stood.put(room, keys);
+            stood.put(LATEST, keys);
+        }
         mPlacedKind = mKind;
-        if (keys.equals(keysShown())) return;
+        if (showsNow(now)) return;
         Map<String, ControlBarView.PinnedApp> had = new HashMap<>();
         for (ControlBarView.PinnedApp app : mShown) had.put(app.key(), app);
         List<ControlBarView.PinnedApp> shown = new ArrayList<>(now.size());
         for (LauncherAppEntry entry : now) {
             ControlBarView.PinnedApp kept = had.get(keyOf(entry));
-            shown.add(kept != null ? kept : mTiles != null ? mTiles.tile(entry)
+            shown.add(kept != null && kept.entry == entry ? kept : mTiles != null ? mTiles.tile(entry)
                 : new ControlBarView.PinnedApp(null, entry.label == null ? "" : entry.label,
                     entry.appRef.packageName, entry));
         }
+        boolean moved = !keys.equals(shownKeys());
         mShown = shown;
-        mCarried = -1;
-        mDrawer.setCarry(null, 0, -1);
+        if (moved) {
+            // The same apps read again leave the one being carried its place.
+            mCarried = -1;
+            mDrawer.setCarry(null, 0, -1);
+        }
         mFeed.setApps(shown);
+        askBead();
         mDrawer.invalidateContent();
     }
 
@@ -281,10 +289,17 @@ final class FrequentDeck {
     }
 
     @NonNull
-    private List<String> keysShown() {
+    private List<String> shownKeys() {
         List<String> keys = new ArrayList<>(mShown.size());
         for (ControlBarView.PinnedApp app : mShown) keys.add(app.key());
         return keys;
+    }
+
+    /** Whether the tiles are those of {@code now}; an updated app is another entry under the same key. */
+    private boolean showsNow(@NonNull List<LauncherAppEntry> now) {
+        if (now.size() != mShown.size()) return false;
+        for (int i = 0; i < now.size(); i++) if (mShown.get(i).entry != now.get(i)) return false;
+        return true;
     }
 
     // ---- drawing -----------------------------------------------------------------------------------

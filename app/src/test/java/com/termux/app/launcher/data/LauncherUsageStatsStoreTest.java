@@ -128,6 +128,23 @@ public class LauncherUsageStatsStoreTest {
         assertEquals(store.use(old, today), new LauncherUsageStatsStore(context).use(old, today), 0.01);
     }
 
+    /** An app left open for days is used without being launched: its use grows, the launch rankings stay. */
+    @Test public void goingBackToAnOpenWindowIsAUseAndNotALaunch() {
+        String open = "x11:linux/gimp";
+        LauncherUsageStatsStore store = new LauncherUsageStatsStore(context);
+        store.recordLaunch(open);
+        store.recordReturn(open);
+        store.recordReturn("x11:linux/mpv");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofSeconds(1));
+        LauncherUsageStatsStore read = new LauncherUsageStatsStore(context);
+        long now = System.currentTimeMillis();
+        assertEquals(2.0, read.use(open, now), 0.01);
+        assertEquals(1.0, read.use("x11:linux/mpv", now), 0.01);
+        assertEquals(1, read.launchCount(open));
+        assertEquals(0, read.launchCount("x11:linux/mpv"));
+    }
+
     private void put(String json) { preferences.edit().putString(KEY, json).commit(); }
 
     private static LauncherAppEntry app(String pkg, String label, int userId) {

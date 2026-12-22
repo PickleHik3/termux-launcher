@@ -139,6 +139,12 @@ public class ControlBarFrequentAppsTest {
         ranked = turned;
         bar.refreshFrequentApps();
         assertEquals("the same apps, used in another order", before, shown());
+        ranked = Collections.emptyList();
+        bar.refreshFrequentApps();
+        assertTrue("the catalogue is read again", shown().isEmpty());
+        ranked = turned;
+        bar.refreshFrequentApps();
+        assertEquals("back where they stood", before, shown());
         turned = new ArrayList<>(turned);
         turned.removeIf(app -> app.label.equals("b"));
         turned.add(0, apps("new").get(0));

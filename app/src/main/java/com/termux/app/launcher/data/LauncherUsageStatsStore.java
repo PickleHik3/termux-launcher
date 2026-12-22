@@ -31,6 +31,8 @@ public final class LauncherUsageStatsStore {
     private static final String FIELD_COUNT = "count";
     private static final String FIELD_LAST = "last";
     private static final String FIELD_USE = "use";
+    /** When {@link #FIELD_USE} was last counted; absent while that is the last launch. */
+    private static final String FIELD_USED = "used";
     /**
      * The most use an entry stored before {@link #FIELD_USE} starts with: its lifetime count cannot
      * say when the launches were, and about three a day settles here, so years of them fade in weeks.
@@ -100,9 +102,25 @@ public final class LauncherUsageStatsStore {
             usageByStableId.put(stableId, stat);
         }
         long now = System.currentTimeMillis();
-        stat.use = faded(stat.use, stat.lastLaunchEpochMs, now) + 1.0;
         stat.count = Math.max(0, stat.count) + 1;
         stat.lastLaunchEpochMs = now;
+        countUse(stat, now);
+    }
+
+    /**
+     * Counts going back to {@code stableId}'s open window as a use of it ({@link #use}) and not as a
+     * launch: the rankings by launches stay as they are.
+     */
+    public synchronized void recordReturn(@NonNull String stableId) {
+        ensureLoaded();
+        UsageStat stat = usageByStableId.get(stableId);
+        if (stat == null) usageByStableId.put(stableId, stat = new UsageStat());
+        countUse(stat, System.currentTimeMillis());
+    }
+
+    private void countUse(@NonNull UsageStat stat, long now) {
+        stat.use = faded(stat.use, stat.usedEpochMs, now) + 1.0;
+        stat.usedEpochMs = now;
         version++;
         mainHandler.removeCallbacks(persistRunnable);
         mainHandler.postDelayed(persistRunnable, PERSIST_DEBOUNCE_MS);
@@ -116,7 +134,7 @@ public final class LauncherUsageStatsStore {
         return stat == null ? 0 : Math.max(0, stat.count);
     }
 
-    /** {@code listener} runs on the main thread after a launch is recorded; kept until removed. */
+    /** {@code listener} runs on the main thread after a launch or a use is recorded; kept until removed. */
     public void addLaunchListener(@NonNull Runnable listener) {
         launchListeners.addIfAbsent(listener);
     }
@@ -196,14 +214,14 @@ public final class LauncherUsageStatsStore {
     }
 
     /**
-     * How much {@code stableId} is used now: every launch counts one and fades by half in two weeks
+     * How much {@code stableId} is used now: every launch and return counts one and fades by half in two weeks
      * on its own, so an app opened a lot long ago does not come back whole with one launch. 0 for an
      * app never opened.
      */
     public synchronized double use(@NonNull String stableId, long nowEpochMs) {
         ensureLoaded();
         UsageStat stat = usageByStableId.get(stableId);
-        return stat == null ? 0.0 : faded(stat.use, stat.lastLaunchEpochMs, nowEpochMs);
+        return stat == null ? 0.0 : faded(stat.use, stat.usedEpochMs, nowEpochMs);
     }
 
     /** {@code count * 0.5^(daysSinceLastLaunch / 14)}; future timestamps clamp to age zero. */
@@ -237,7 +255,8 @@ public final class LauncherUsageStatsStore {
                 stat.count = Math.max(0, statJson.optInt(FIELD_COUNT, 0));
                 stat.lastLaunchEpochMs = Math.max(0L, statJson.optLong(FIELD_LAST, 0L));
                 double use = statJson.optDouble(FIELD_USE, Math.min(stat.count, MOST_USE_FROM_COUNT));
-                stat.use = use >= 0.0 && use <= stat.count ? use : 0.0;
+                stat.use = use >= 0.0 && !Double.isInfinite(use) ? use : 0.0;
+                stat.usedEpochMs = Math.max(0L, statJson.optLong(FIELD_USED, stat.lastLaunchEpochMs));
                 usageByStableId.put(key, stat);
             }
         } catch (JSONException ignored) {
@@ -249,11 +268,12 @@ public final class LauncherUsageStatsStore {
         try {
             for (Map.Entry<String, UsageStat> entry : usageByStableId.entrySet()) {
                 UsageStat stat = entry.getValue();
-                if (stat == null || stat.count <= 0) continue;
+                if (stat == null || stat.count <= 0 && !(stat.use > 0.0)) continue;
                 JSONObject statJson = new JSONObject();
                 statJson.put(FIELD_COUNT, stat.count);
                 statJson.put(FIELD_LAST, stat.lastLaunchEpochMs);
                 statJson.put(FIELD_USE, stat.use);
+                if (stat.usedEpochMs != stat.lastLaunchEpochMs) statJson.put(FIELD_USED, stat.usedEpochMs);
                 root.put(entry.getKey(), statJson);
             }
         } catch (JSONException ignored) {
@@ -264,8 +284,9 @@ public final class LauncherUsageStatsStore {
     private static final class UsageStat {
         int count;
         long lastLaunchEpochMs;
-        /** The launches as they had faded at {@link #lastLaunchEpochMs}. */
+        /** The launches and returns as they had faded at {@link #usedEpochMs}. */
         double use;
+        long usedEpochMs;
     }
 
     private static final class RankedEntry {
