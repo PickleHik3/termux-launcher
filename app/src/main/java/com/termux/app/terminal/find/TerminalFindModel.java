@@ -148,47 +148,62 @@ public final class TerminalFindModel {
 
     /**
      * How much of the end of {@code before} is gone in {@code after}: a prompt's right side is
-     * dropped when the width changes. The last characters left stood just before it.
+     * dropped when the width changes. The last characters left stood just before it; -1 when they
+     * are not found.
      */
     private static int dropped(@NonNull String before, @NonNull String after) {
         int tail = Math.min(FOLLOW_CONTEXT, after.length());
         for (int gone = 0; gone <= FOLLOW_REACH && gone + tail <= before.length(); gone++)
             if (before.regionMatches(before.length() - gone - tail, after, after.length() - tail, tail))
                 return gone;
-        // Not one piece from the end. With the oldest text still there, count from the start; its
-        // first characters tell, as blanks wide characters leave may follow.
-        return before.regionMatches(0, after, 0, Math.min(8, tail))
-            ? before.length() - after.length() : 0;
+        return -1;
     }
 
     /**
-     * Where the text at {@code offset} of {@code before} lies in {@code after}. When it is not just
-     * there, for blanks wide characters leave at one width only, it is the place near by with the
-     * most characters the same around it.
+     * Where the text at {@code offset} of {@code before} lies in {@code after}, which is a piece of
+     * it, but for the blanks wide characters leave at one width only.
      */
     private static int follow(@NonNull String before, int offset, @NonNull String after, int dropped) {
         if (offset >= before.length()) return after.length() + offset - before.length();
-        int expected = after.length() + dropped - (before.length() - offset);
+        int last = Math.max(0, after.length() - 1);
+        int fromEnd = after.length() - before.length() + offset;
+        if (dropped < 0) {
+            // Blanks differ near the end, so it is not known how much is gone: count from both ends.
+            int byEnd = nearby(before, offset, after, fromEnd);
+            int byStart = nearby(before, offset, after, offset);
+            boolean start = alike(before, offset, after, byStart) > alike(before, offset, after, byEnd);
+            return clamp(start ? byStart : byEnd, 0, last);
+        }
+        int expected = fromEnd + dropped;
         // Its text fell off the top of a full history, or was dropped with the end.
         if (expected < 0) return 0;
-        if (expected >= after.length()) return Math.max(0, after.length() - 1);
+        if (expected > last) return last;
         int newer = same(before, offset, after, expected, 1);
         int older = same(before, offset - 1, after, expected - 1, -1);
         if ((newer == FOLLOW_CONTEXT || expected + newer == after.length())
             && (older == FOLLOW_CONTEXT || older == expected)) return expected;
+        return nearby(before, offset, after, expected);
+    }
+
+    /** The place near {@code expected} with the most characters the same around it, the nearest such. */
+    private static int nearby(@NonNull String before, int offset, @NonNull String after, int expected) {
         int found = expected;
         int most = 0;
         for (int away = 0; away <= FOLLOW_REACH; away++) {
             for (int there = expected - away; there <= expected + away; there += Math.max(1, 2 * away)) {
-                newer = same(before, offset, after, there, 1);
-                if (newer == 0) continue;
-                older = same(before, offset - 1, after, there - 1, -1);
-                if (newer + older <= most) continue;
-                most = newer + older;
+                int alike = alike(before, offset, after, there);
+                if (alike <= most) continue;
+                most = alike;
                 found = there;
             }
         }
         return found;
+    }
+
+    /** How many characters around two places are the same; 0 when those at them differ. */
+    private static int alike(@NonNull String a, int atA, @NonNull String b, int atB) {
+        int newer = same(a, atA, b, atB, 1);
+        return newer == 0 ? 0 : newer + same(a, atA - 1, b, atB - 1, -1);
     }
 
     /** How many characters in a row are the same from two places on, going by {@code step}. */

@@ -386,17 +386,21 @@ public class TerminalFindModelTest {
     }
 
     /** A wide character that does not fit a row's last column leaves it blank, at that width only. */
-    @Test public void aBlankLeftByWideCharactersDoesNotMoveTheSearch() {
+    @Test public void blanksLeftByWideCharactersDoNotMoveTheSearch() {
         List<String> narrow = new ArrayList<>(Arrays.asList("a hit", "a hit"));
         List<String> wide = new ArrayList<>(narrow);
         for (int i = 0; i < 20; i++) {
             narrow.addAll(Arrays.asList("\u5b57\u5b58 ", "\u5b59\u5b5a"));
             wide.add("\u5b57\u5b58\u5b59\u5b5a");
         }
-        TerminalFindModel model = new TerminalFindModel(rowsFrom(0, narrow.toArray(new String[0])));
-        model.typeText("hit");
-        model.rowsMoved(rowsFrom(0, wide.toArray(new String[0])));
-        assertEquals("2/2", model.counter());
+        for (List<String> rows : Arrays.asList(narrow, wide)) rows.addAll(Arrays.asList("a hit", "a hit"));
+        for (int match = 1; match <= 4; match++) {
+            TerminalFindModel model = new TerminalFindModel(rowsFrom(0, narrow.toArray(new String[0])));
+            model.typeText("hit");
+            for (int i = 4; i > match; i--) model.step(-1);
+            model.rowsMoved(rowsFrom(0, wide.toArray(new String[0])));
+            assertEquals(match + "/4", model.counter());
+        }
     }
 
     private static void move(TerminalFindModel model, Random random) {
