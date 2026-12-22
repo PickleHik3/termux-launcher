@@ -17,7 +17,7 @@ import com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy;
  * direction, and a key with only a primary action, navigates. A Dock whose rows turn pages keeps
  * its sideways swipe for turning them. Edit mode never navigates.
  */
-final class DockSwipePolicy {
+public final class DockSwipePolicy {
 
     private DockSwipePolicy() {}
 
@@ -26,7 +26,7 @@ final class DockSwipePolicy {
      * distance ({@link ExtraKeyPressPolicy#SWIPE_FIRE_DP}), so navigating and the key's swipe
      * trigger at the same distance and a key never feels two thresholds.
      */
-    static final float FIRE_DP = ExtraKeyPressPolicy.SWIPE_FIRE_DP;
+    public static final float FIRE_DP = ExtraKeyPressPolicy.SWIPE_FIRE_DP;
 
     /** Where the swipe started. */
     enum Start {
@@ -67,7 +67,7 @@ final class DockSwipePolicy {
      * longer axis, else NONE; the longer axis names the way, as a flick's does.
      */
     @NonNull
-    static JoystickSteps.Dir wayOf(float dx, float dy, float firePx) {
+    public static JoystickSteps.Dir wayOf(float dx, float dy, float firePx) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < firePx) return JoystickSteps.Dir.NONE;
         return JoystickSteps.dirOf(dx, dy);
     }
@@ -99,7 +99,7 @@ final class DockSwipePolicy {
      * below. Otherwise the step goes the way the finger points, as the four-arrow button's flick.
      */
     @NonNull
-    static JoystickSteps.Dir step(@NonNull JoystickSteps.Dir way, boolean followsFinger) {
+    public static JoystickSteps.Dir step(@NonNull JoystickSteps.Dir way, boolean followsFinger) {
         if (!followsFinger) return way;
         switch (way) {
             case LEFT: return JoystickSteps.Dir.RIGHT;

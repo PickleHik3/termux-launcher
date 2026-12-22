@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_line">Essayez quelques gestes ici. Rien de ce que vous faites sur cette carte ne change votre téléphone.</string>
+    <string name="practice_count">Exercice %1$d sur %2$d</string>
+    <string name="practice_places_title">Passez d’un lieu à l’autre</string>
+    <string name="practice_overview_title">Voyez tout ce qui est ouvert</string>
+    <string name="practice_leader_title">Ouvrez un panneau avec la touche Trmx</string>
+    <string name="practice_leader_title_keys">Ouvrez un panneau au clavier</string>
+    <string name="practice_swipe_up">Balayez vers le haut une partie vide du Dock pour aller de l’accueil à un Workspace. Appuyer sur Terminal fait de même.</string>
+    <string name="practice_swipe_down">Balayez vers le bas une partie vide du Dock pour aller de l’accueil à un Workspace. Appuyer sur Terminal fait de même.</string>
+    <string name="practice_swipe_left">Balayez le Dock vers la gauche pour la fenêtre suivante. Appuyer sur son repère fait de même.</string>
+    <string name="practice_swipe_right">Balayez le Dock vers la droite pour la fenêtre suivante. Appuyer sur son repère fait de même.</string>
+    <string name="practice_places_done">Vous êtes dans la fenêtre suivante. Balayez dans l’autre sens pour revenir.</string>
+    <string name="practice_tap_number">Appuyez sur le numéro du Workspace pour ouvrir la vue d’ensemble.</string>
+    <string name="practice_tap_window">Toutes les pages et fenêtres sont ici. Appuyez sur l’une d’elles pour y aller.</string>
+    <string name="practice_overview_done">Vous êtes là où vous avez appuyé. Le numéro rouvre la vue d’ensemble à tout moment.</string>
+    <string name="practice_leader_trmx">Balayez Ctrl vers le haut à droite et relâchez, ou appuyez sur Ctrl et Alt. Sur un clavier physique, maintenez Ctrl+Alt et appuyez sur %1$s.</string>
+    <string name="practice_leader_keys">Appuyez sur %1$s, puis sur %2$s.</string>
+    <string name="practice_leader_key">Appuyez maintenant sur %1$s.</string>
+    <string name="practice_leader_done">Un deuxième panneau s’est ouvert dans la même fenêtre. Nouveau terminal dans le Dock fait de même.</string>
+    <string name="practice_show_me">Montrez-moi</string>
+    <string name="practice_again">Réessayer</string>
+    <string name="practice_home">Accueil</string>
+    <string name="practice_workspace">Workspace 1</string>
+    <string name="practice_terminal">Terminal</string>
+    <string name="practice_clock">Horloge</string>
+    <string name="practice_new_terminal">Nouveau terminal</string>
+    <string name="everyday_section">Au quotidien</string>
+    <string name="everyday_apps">Toutes vos applis</string>
+    <string name="everyday_apps_line">Balayez vers le haut une partie vide de l’accueil.</string>
+    <string name="everyday_keyboard_line">Dans un terminal, appuyez sur Clavier dans le Dock. La poignée en haut du clavier le range.</string>
+    <string name="everyday_terminal">Un autre terminal</string>
+    <string name="everyday_terminal_line">Appuyez sur Nouveau terminal dans le Dock.</string>
+    <string name="everyday_settings">Paramètres</string>
+    <string name="everyday_settings_line">Maintenez une partie vide de l’accueil, puis appuyez sur Paramètres.</string>
+    <string name="everyday_settings_line_terminal">Appuyez sur Rechercher dans le Dock et tapez paramètres.</string>
+    <string name="practice_leader_done_key">Un deuxième panneau s’est ouvert dans la même fenêtre.</string>
+    <string name="everyday_terminal_line_key">Dans un terminal, appuyez sur la touche Trmx, puis sur %1$s.</string>
+    <string name="practice_next">Geste suivant</string>
+</resources>

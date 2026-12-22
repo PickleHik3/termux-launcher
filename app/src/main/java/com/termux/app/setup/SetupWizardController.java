@@ -239,7 +239,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         mSuspended = false;
         mSections.clear();
         if (mGuideOnly) {
-            mSections.add(new GettingAroundSection());
+            mSections.add(new GettingAroundSection(true, false));
         } else {
             if (ShowcaseSection.available(mHost.context()))
                 mSections.add(new ShowcaseSection());
@@ -247,7 +247,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             mSections.add(new TerminalSection());
             mSections.add(new FirstTimeSetupSection());
             mSections.add(new PermissionsSection());
-            mSections.add(new GettingAroundSection());
+            mSections.add(new GettingAroundSection(false, !ranBefore()));
             // The Look step belongs to the first run of this version: a run started again from
             // Settings ends on Getting around and leaves the look alone.
             if (!ranBefore())
@@ -279,6 +279,11 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private boolean ranBefore() {
         TermuxAppSharedPreferences prefs = mHost.preferences();
         return prefs != null && prefs.getSetupWizardVersion() >= SetupWizardGate.CURRENT;
+    }
+
+    /** A hardware key while a step is up: the step's to take before the launcher's own shortcuts. */
+    public boolean onKey(@NonNull android.view.KeyEvent event) {
+        return isActive() && mCards == null && mShown != null && mShown.onKey(event);
     }
 
     /** Back: the previous step; on the first one nothing. */
