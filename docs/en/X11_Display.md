@@ -259,7 +259,8 @@ drawer and proot distros. It needs `pulseaudio`, which "Set up Linux apps" insta
 (`pkg install pulseaudio` does too), and two switches under **Settings › General ›
 Audio** control it, both on by default.
 
-- **Sound.** The server starts with your first terminal or Linux app and keeps running when you
+- **Sound.** The server starts with your first terminal or Linux app, or as soon as `pulseaudio`
+  is installed when one was already open, and keeps running when you
   close them, and when you choose Exit in the notification; it suspends its output when idle, so it costs next to nothing. It plays through
   AAudio, or OpenSL ES on a phone where AAudio will not open. If it stops, it starts again at
   once; after three stops within a minute it stays off and the page says so, until your next
