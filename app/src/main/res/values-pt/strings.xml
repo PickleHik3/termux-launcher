@@ -2775,6 +2775,8 @@
     <string name="weather_card_today">HOJE</string>
     <string name="weather_card_unavailable">Clima indisponível</string>
     <string name="weather_card_unavailable_location">O clima precisa da localização</string>
+    <string name="weather_card_location_ask">Veja a previsão de onde você está. O clima usa sua localização aproximada ou um lugar escolhido em Configurações → Barra de status.</string>
+    <string name="weather_card_allow_location">Permitir localização</string>
     <string name="weather_card_unavailable_place">%1$s não foi encontrado. Verifique Configurações → Barra de status.</string>
     <string name="open_guide_title">Como se mover</string>
     <string name="open_guide_summary">Demonstrações curtas de como se mover pelo Trmx.</string>

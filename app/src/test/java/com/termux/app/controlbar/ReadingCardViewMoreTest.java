@@ -26,6 +26,8 @@ import java.util.List;
 public class ReadingCardViewMoreTest {
 
     private final List<Boolean> told = new ArrayList<>();
+    private boolean needsLocation;
+    private int asks;
 
     private ReadingCardView card() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -34,6 +36,14 @@ public class ReadingCardViewMoreTest {
 
             @Override public void onProcesses(boolean open) {
                 told.add(open);
+            }
+
+            @Override public boolean weatherNeedsLocation() {
+                return needsLocation;
+            }
+
+            @Override public void onAllowLocation() {
+                asks++;
             }
         });
         FrameLayout root = new FrameLayout(activity);
@@ -67,6 +77,29 @@ public class ReadingCardViewMoreTest {
         card.openMore();
         assertFalse(card.isMoreOpen());
         assertTrue(told.isEmpty());
+    }
+
+    /** Android asks for the location only from the button under what it is for, until it is allowed. */
+    @Test public void theWeatherTabOffersTheLocationUntilItIsAllowed() {
+        needsLocation = true;
+        ReadingCardView card = card();
+        tab(card, 3);
+        assertEquals(0, asks);
+        android.view.View allow = withText(card, com.termux.R.string.weather_card_allow_location);
+        assertTrue(allow.isShown());
+        allow.performClick();
+        assertEquals(1, asks);
+        needsLocation = false;
+        card.bind(new ReadingDetails(), false);
+        assertFalse(allow.isShown());
+    }
+
+    private static android.view.View withText(@NonNull ReadingCardView card, int text) {
+        ArrayList<android.view.View> found = new ArrayList<>();
+        card.findViewsWithText(found, card.getContext().getString(text),
+            android.view.View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, found.size());
+        return found.get(0);
     }
 
     @Test public void closingStopsTheList() {

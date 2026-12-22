@@ -29,6 +29,8 @@ final class PermissionActions {
     static final int REQUEST_CODE_MICROPHONE = 4790;
     /** Handled there by the weather's refresh, which is harmless when nothing changed. */
     static final int REQUEST_CODE_LOCATION = 4711;
+    /** Handled there by reading the wallpaper again. */
+    static final int REQUEST_CODE_WALLPAPER = 4713;
     /** Handled there by the first-launch flow's notification result. */
     static final int REQUEST_CODE_NOTIFICATIONS = 4714;
 
@@ -56,6 +58,10 @@ final class PermissionActions {
     static boolean locationGranted(@NonNull Context context) {
         return has(context, Manifest.permission.ACCESS_COARSE_LOCATION)
             || has(context, Manifest.permission.ACCESS_FINE_LOCATION);
+    }
+
+    static boolean wallpaperGranted(@NonNull Context context) {
+        return has(context, Manifest.permission.READ_EXTERNAL_STORAGE);
     }
 
     static boolean microphoneGranted(@NonNull Context context) {

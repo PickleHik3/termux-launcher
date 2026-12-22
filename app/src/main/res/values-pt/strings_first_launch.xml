@@ -12,6 +12,8 @@
     <string name="first_launch_look_title">Escolha um Look</string>
     <string name="first_launch_look_line">Todas as barras, cartões e janelas o usam. Toque em um para vê-lo acima.</string>
     <string name="first_launch_look_line_updater">Isto substitui a aparência atual. Vidro, cantos e tom recomeçam do Look que você escolher. O papel de parede, as páginas e os layouts ficam.</string>
+    <string name="first_launch_look_wallpaper">Desfocar o papel de parede</string>
+    <string name="first_launch_look_wallpaper_line">O Android pede acesso ao armazenamento antes. Sem ele, as barras ficam lisas.</string>
     <string name="first_launch_look_foot">Você pode mudá-lo quando quiser em Aparência.</string>
     <string name="first_launch_look_apply">Aplicar</string>
 </resources>

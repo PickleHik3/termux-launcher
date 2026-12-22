@@ -108,6 +108,9 @@ final class SetupState {
 
         /** Turns the launcher above the card to its Home page. */
         void showHome();
+
+        /** Whether Android keeps the wallpaper's picture from the launcher. */
+        boolean wallpaperRefused();
     }
 
     /** SurfacePresets ids: Clear (minimal), Frosted (frost), Tinted (stock), Solid. */
@@ -126,6 +129,7 @@ final class SetupState {
     private final boolean mUpdater;
     @NonNull private FlowPicks mPicks = new FlowPicks();
     @Nullable private String mLookId;
+    private boolean mWallpaperOffered;
     @NonNull private UseAs mUseAs;
     @NonNull private DeviceTier.Detected mDetected;
     private boolean mTouched;
@@ -170,6 +174,15 @@ final class SetupState {
     /** Takes the picks of a run already under way in this process ({@link FlowResume}). */
     void setPicks(@NonNull FlowPicks picks) {
         mPicks = picks;
+    }
+
+    /** The Look step showed what reads the wallpaper, so passing it by is an answer. */
+    void setWallpaperOffered() {
+        mWallpaperOffered = true;
+    }
+
+    boolean wallpaperOffered() {
+        return mWallpaperOffered;
     }
 
     /** The Look the last step picked, as a Look id; null until it has. */

@@ -12,6 +12,8 @@
     <string name="first_launch_look_title">Выберите Look</string>
     <string name="first_launch_look_line">Он действует на все панели, карточки и окна. Нажмите, чтобы увидеть его выше.</string>
     <string name="first_launch_look_line_updater">Это заменит текущий вид. Стекло, углы и оттенок начнутся с выбранного Look. Обои, страницы и раскладки останутся.</string>
+    <string name="first_launch_look_wallpaper">Размытие обоев</string>
+    <string name="first_launch_look_wallpaper_line">Сначала Android запросит доступ к хранилищу. Без него панели останутся сплошными.</string>
     <string name="first_launch_look_foot">Сменить можно в любой момент в разделе «Оформление».</string>
     <string name="first_launch_look_apply">Применить</string>
 </resources>

@@ -199,12 +199,12 @@ public final class ChromePolicy {
 
     /**
      * The prompt is worth showing only when the wallpaper read has already failed, the bands are
-     * actually sourcing the wallpaper, the permission is the thing standing in the way, and the
+     * actually sourcing the wallpaper and the Look blurs it (Solid does not), the permission is the thing standing in the way, and the
      * user has not been asked before.
      */
     public static boolean shouldPromptForWallpaperRead(boolean readDenied, boolean wallpaperPassthrough,
-                                                       boolean permissionGranted, boolean alreadyPrompted) {
-        return readDenied && wallpaperPassthrough && !permissionGranted && !alreadyPrompted;
+                                                       boolean lookBlurs, boolean permissionGranted, boolean alreadyPrompted) {
+        return readDenied && wallpaperPassthrough && lookBlurs && !permissionGranted && !alreadyPrompted;
     }
 
     /**
