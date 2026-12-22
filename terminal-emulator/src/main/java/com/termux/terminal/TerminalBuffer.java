@@ -1,5 +1,6 @@
 package com.termux.terminal;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -59,7 +60,7 @@ public final class TerminalBuffer implements TerminalContent {
      * Create a transcript screen.
      *
      * @param columns    the width of the screen in characters.
-     * @param totalRows  the height of the entire text area, in rows of text.
+     * @param totalRows  the height of the entire text area, in rows of text; at least the screen's.
      * @param screenRows the height of just the screen, not including the transcript that holds lines that have scrolled off
      *                   the top of the screen.
      */
@@ -70,9 +71,9 @@ public final class TerminalBuffer implements TerminalContent {
     public TerminalBuffer(TerminalSessionClient client, int columns, int totalRows, int screenRows) {
         mClient = client;
         mColumns = columns;
-        mTotalRows = totalRows;
+        mTotalRows = Math.max(totalRows, screenRows);
         mScreenRows = screenRows;
-        mLines = new TerminalRow[totalRows];
+        mLines = new TerminalRow[mTotalRows];
         blockSet(0, 0, columns, screenRows, ' ', TextStyle.NORMAL);
         hasBitmaps = false;
         bitmaps = new HashMap<Integer, TerminalBitmap>();
@@ -525,10 +526,15 @@ public final class TerminalBuffer implements TerminalContent {
             cursor[1] -= shiftDownOfTopRow;
             mScreenRows = newRows;
         } else {
+            // A tiny font can fit more rows than a short history setting holds. Each row of the
+            // screen needs one of its own, or two of them would show and change the same text.
+            newTotalRows = Math.max(newTotalRows, newRows);
             // Copy away old state and update new:
             TerminalRow[] oldLines = mLines;
+            // Only the screen's rows, as in a new buffer: scrolling makes each history row when it
+            // needs one, so a short session does not pay for the whole history here.
             mLines = new TerminalRow[newTotalRows];
-            for (int i = 0; i < newTotalRows; i++) mLines[i] = new TerminalRow(newColumns, currentStyle);
+            for (int i = 0; i < newRows; i++) mLines[i] = new TerminalRow(newColumns, currentStyle);
             final int oldActiveTranscriptRows = mActiveTranscriptRows;
             final int oldScreenFirstRow = mScreenFirstRow;
             final int oldScreenRows = mScreenRows;
@@ -835,7 +841,7 @@ public final class TerminalBuffer implements TerminalContent {
                     }
                 }
                 TerminalRow nextLine = mLines[(blankRow + 1) % mTotalRows];
-                if (nextLine.mHasBitmap) {
+                if (nextLine != null && nextLine.mHasBitmap) {
                     for (int column = 0; column < mColumns; column++) {
                         final long st = nextLine.getStyle(column);
                         if (TextStyle.isBitmap(st)) {
@@ -883,6 +889,46 @@ public final class TerminalBuffer implements TerminalContent {
     }
 
     /**
+     * Move the screen rows from {@code top} up to {@code bottom} by {@code by} rows, down when it is
+     * positive, and blank the rows that leaves empty. What moves past either end is gone; nothing
+     * goes to the history. This is {@link #blockCopy} over whole rows and then {@link #blockSet},
+     * done by moving the row objects: like them it leaves wrap flags, marks and pictures at the
+     * screen row they were on.
+     */
+    public void shiftRows(int top, int bottom, int by, long style) {
+        if (top < 0 || top > bottom || bottom > mScreenRows)
+            throw new IllegalArgumentException("top=" + top + ", bottom=" + bottom + ", mScreenRows=" + mScreenRows);
+        int height = bottom - top;
+        int emptied = Math.min(Math.abs(by), height);
+        if (emptied == 0) return;
+        if (emptied < height) {
+            // A block is never moved in part, so every one the rows touch goes as a whole first.
+            dropTextBlocksIn(0, top, mColumns, height);
+            TerminalRow[] rows = new TerminalRow[height];
+            boolean[] wraps = new boolean[height];
+            byte[] marks = new byte[height];
+            ArrayList<ArrayList<KittyPlacement>> pictures = null;
+            for (int i = 0; i < height; i++) {
+                TerminalRow row = rows[i] = allocateFullLineIfNecessary(externalToInternalRow(top + i));
+                wraps[i] = row.mLineWrap;
+                marks[i] = row.mShellIntegrationMark;
+                if (pictures == null && row.mKittyPlacements != null) pictures = new ArrayList<>(height);
+            }
+            if (pictures != null)
+                for (TerminalRow row : rows) pictures.add(row.takeKittyPlacements());
+            for (int i = 0; i < height; i++) {
+                TerminalRow row = rows[Math.floorMod(i - by, height)];
+                mLines[externalToInternalRow(top + i)] = row;
+                if (row.mLineWrap != wraps[i]) row.setLineWrap(wraps[i]);
+                if (row.mShellIntegrationMark != marks[i]) row.setShellIntegrationMark(marks[i]);
+                if (pictures != null && pictures.get(i) != null)
+                    for (KittyPlacement picture : pictures.get(i)) row.addKittyPlacement(picture);
+            }
+        }
+        blockSet(0, by > 0 ? top : bottom - emptied, mColumns, emptied, ' ', style);
+    }
+
+    /**
      * Block set characters. All characters must be within the bounds of the screen, or else and
      * InvalidParemeterException will be thrown. Typically this is called with a "val" argument of 32 to clear a block
      * of characters.
@@ -893,7 +939,10 @@ public final class TerminalBuffer implements TerminalContent {
         }
         dropTextBlocksIn(sx, sy, w, h, style);
         for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) setChar(sx + x, sy + y, val, style);
+            if (val == ' ')
+                allocateFullLineIfNecessary(externalToInternalRow(sy + y)).blankCells(sx, sx + w, style);
+            else
+                for (int x = 0; x < w; x++) setChar(sx + x, sy + y, val, style);
             if (sx + w == mColumns && val == ' ') {
                 clearLineWrap(sy + y);
                 if (sx == 0) {
@@ -1218,12 +1267,22 @@ public final class TerminalBuffer implements TerminalContent {
         }
     }
 
-    /** Mark hyperlink ids referenced by the visible screen and active transcript only. */
-    void markUsedHyperlinkIds(boolean[] used) {
-        for (int row = -mActiveTranscriptRows; row < mScreenRows; row++) {
+    /**
+     * Mark the hyperlink ids this buffer keeps: all of the screen's, then the history's from the
+     * newest row up until {@code limit} ids are marked. Rows further up lose the links that were
+     * not marked by then.
+     *
+     * @param marked how many ids are marked in {@code used} already.
+     * @return how many are marked afterwards.
+     */
+    int keepNewestHyperlinkIds(boolean[] used, int marked, int limit) {
+        for (int row = mScreenRows - 1; row >= -mActiveTranscriptRows; row--) {
             TerminalRow line = mLines[externalToInternalRow(row)];
-            if (line != null) line.markUsedHyperlinkIds(used);
+            if (line == null) continue;
+            if (row >= 0 || marked < limit) marked += line.markUsedHyperlinkIds(used);
+            else line.dropHyperlinkIdsNotIn(used);
         }
+        return marked;
     }
 
     /** used to read aloud the character under the cursor in A11Y */

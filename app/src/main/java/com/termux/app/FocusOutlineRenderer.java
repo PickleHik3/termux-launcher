@@ -316,9 +316,19 @@ public final class FocusOutlineRenderer {
         int dilation = safeGap + safeStroke;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                if ((pixels[(y * width) + x] >>> 24) < threshold) continue;
+                int at = (y * width) + x;
+                if ((pixels[at] >>> 24) < threshold) continue;
                 int centerX = safeOuterPadding + x;
                 int centerY = safeOuterPadding + y;
+                if (x > 0 && x < width - 1 && y > 0 && y < height - 1
+                    && (pixels[at - 1] >>> 24) >= threshold && (pixels[at + 1] >>> 24) >= threshold
+                    && (pixels[at - width] >>> 24) >= threshold && (pixels[at + width] >>> 24) >= threshold) {
+                    // Inside the artwork. What lies outside is always nearer to one of its edge
+                    // pixels, so this one only has itself to add.
+                    int center = (centerY * resultWidth) + centerX;
+                    outerMask[center] = innerMask[center] = true;
+                    continue;
+                }
                 dilateInto(outerMask, resultWidth, resultHeight, centerX, centerY, dilation);
                 dilateInto(innerMask, resultWidth, resultHeight, centerX, centerY, safeGap);
             }

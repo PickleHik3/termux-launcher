@@ -64,6 +64,35 @@ public class SuggestionBarIconBoundsTest {
         source.recycle();
     }
 
+    /** The contour is every pixel within gap + stroke of the artwork and not within the gap, holes and edges included. */
+    @Test
+    public void focusOutlineMask_isTheRingAroundEveryArtworkPixel() {
+        java.util.Random random = new java.util.Random(7);
+        for (int gap = 0; gap <= 2; gap++) {
+            int size = 24, stroke = 4, pad = gap + stroke;
+            Bitmap source = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            for (int blob = 0; blob < 5; blob++) {
+                int cx = random.nextInt(size), cy = random.nextInt(size), r = 1 + random.nextInt(6);
+                int color = blob == 4 ? Color.TRANSPARENT : Color.WHITE;
+                for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) source.setPixel(x, y, color);
+            }
+            Bitmap outline = SuggestionBarView.buildFocusOutlineMask(source, gap, stroke);
+            for (int y = 0; y < outline.getHeight(); y++) for (int x = 0; x < outline.getWidth(); x++) {
+                int nearest = Integer.MAX_VALUE;
+                for (int sy = 0; sy < size; sy++) for (int sx = 0; sx < size; sx++) {
+                    if (Color.alpha(source.getPixel(sx, sy)) == 0) continue;
+                    int dx = sx + pad - x, dy = sy + pad - y;
+                    nearest = Math.min(nearest, dx * dx + dy * dy);
+                }
+                boolean ring = nearest <= pad * pad && nearest > gap * gap;
+                assertEquals("gap " + gap + " at " + x + "," + y, ring, Color.alpha(outline.getPixel(x, y)) > 0);
+            }
+            outline.recycle();
+            source.recycle();
+        }
+    }
+
     @Test
     public void focusOutlineVisual_reservesStrokeAndSixDpHaloOutsideCleanArtwork() {
         Bitmap cleanArtwork = Bitmap.createBitmap(7, 7, Bitmap.Config.ARGB_8888);
