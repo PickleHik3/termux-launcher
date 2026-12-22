@@ -60,6 +60,15 @@ final class FlowPicks {
     boolean textSeeded;
     /** The Look to wear, as a Look id; null leaves the one there is with everything set on it. */
     @Nullable String lookId;
+    /**
+     * The wallpaper to wear inside the launcher: one of the app's own by id, or the phone's
+     * ({@code SetupWallpaper.PHONE}); null leaves the one there is.
+     */
+    @Nullable String wallpaper;
+    /** The starting wallpaper was picked once; what the person picks after it stands. */
+    boolean wallpaperSeeded;
+    /** What the wallpaper picker could change, as it stood when the flow stepped aside for it. */
+    @Nullable String wallpaperMark;
     /** The Appearance page showed what reads the wallpaper, so passing it by is an answer. */
     boolean wallpaperOffered;
     /** A double tap on Home turns the screen off; null while nobody chose. */

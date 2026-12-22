@@ -19,7 +19,6 @@
     <string name="first_launch_look_font_now">Deine jetzige Schrift</string>
     <string name="first_launch_look_font_download">Ein Muster. Die Schrift wird nach der Einrichtung heruntergeladen, %1$s.</string>
     <string name="first_launch_look_picture">Hintergrundbild</string>
-    <string name="first_launch_look_picture_line">Anderes Bild wählen</string>
     <string name="first_launch_look_foot">Du kannst es jederzeit unter „Darstellung“ ändern.</string>
     <string name="first_launch_review_name">Übersicht</string>
     <string name="first_launch_review_attention">Braucht deine Aufmerksamkeit</string>

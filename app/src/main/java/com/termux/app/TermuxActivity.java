@@ -2409,7 +2409,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.registerProvider(mEditWallpaper);
         // A wallpaper-colour recreate waits while edit mode is open or its wallpaper still
         // settles: it would end the visit and put its tried photo back.
-        TermuxThemeManager.setRecreateGate(this, () -> mEditMode.isOpen() || mEditWallpaperSettling);
+        // So does one on the first launch's pages that try one wallpaper after another.
+        TermuxThemeManager.setRecreateGate(this, () -> mEditMode.isOpen() || mEditWallpaperSettling
+            || (mSetupWizard != null && mSetupWizard.holdsColours()));
+        // Someone new sees the first launch on its starting wallpaper, in that picture's colours.
+        if (isFirstLaunch()) {
+            com.termux.app.chrome.wallpaper.SetupWallpaper.begin(this, true);
+            com.termux.app.chrome.wallpaper.SetupWallpaper.await(FIRST_WALLPAPER_WAIT_MS);
+        }
         // Depth effects and the widget behind the subject: after the wallpaper, so Done sets it after the photo.
         mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
             new DepthEffectsHost(), mEditWallpaper);
@@ -2810,6 +2817,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (contentView == null) return;
         boolean cardsWereShowing = mSetupCardsWereShowing;
         mSetupCardsWereShowing = false;
+        // A first launch under way is the rebuilt window's first frame, never the launcher behind it.
+        if (mPreferences != null) setupWizard().resumePage();
         contentView.post(() -> {
             if (isFinishing() || isDestroyed() || mPreferences == null) return;
             if (openSetupWizardIfDue()) return;
@@ -3506,6 +3515,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsOnResumeAfterOnCreate = false;
     }
 
+    /** The longest the very first window waits for its picture; past it the picture comes a moment later. */
+    private static final long FIRST_WALLPAPER_WAIT_MS = 600L;
+
     @Nullable private com.termux.app.setup.SetupWizardController mSetupWizard;
 
     private com.termux.app.setup.SetupWizardController setupWizard() {
@@ -3547,7 +3559,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             REQUEST_CODE_SETUP_NOTIFICATIONS);
                     }
                     @Override public boolean wallpaperRefused() {
-                        return mWallpaperStillRefused;
+                        return mWallpaperStillRefused && !shouldUseManagedWallpaperBlurSource();
+                    }
+                    @Override public void wallpaperChanged(boolean set) {
+                        if (set) {
+                            applyHomeWallpaperInPlace(true);
+                            return;
+                        }
+                        refreshWallpaperPicture();
+                        onEditWallpaperChanged();
+                        if (!shouldUseManagedWallpaperBlurSource()) learnWhetherWallpaperIsRefused();
+                    }
+                    @Override public void takeWallpaperColours() {
+                        TermuxThemeManager.gateOpened(TermuxActivity.this);
                     }
                     @Override public boolean isAppearanceEditorOpen() {
                         return mAppearance.isOpen() || mAppearanceHandover.pending() != null;
@@ -8215,6 +8239,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWallpaperStillRefused = refused;
         View root = findViewById(R.id.activity_termux_root_view);
         if (root == null) return;
+        // The first launch offers the access where it matters.
+        if (refused && mSetupWizard != null) root.post(mSetupWizard::onWallpaperPermissionResult);
         root.post(this::updateTerminalGlassFrost);
         // The keyboard's glass is built in the chrome's accessory pass, not the frame-ready one.
         if (mChrome != null) root.post(() -> mChrome.requestSync(
@@ -10325,6 +10351,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.WallpaperSourceFacts refreshWallpaperSourceFacts() {
         File exact = getManagedWallpaperExactFile();
+        mWallpaperFactsFile = exact;
         boolean present = exact.isFile();
         int width = 0, height = 0;
         if (present && mManagedWallpaperSource.readSize(exact, mManagedWallpaperSize)) {
@@ -10334,7 +10361,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The home view record moves with the picture (ADR 0047); one that does not fit it is none.
         mWallCanvasRecord = width > 0 && height > 0
             ? com.termux.app.chrome.WallCanvasRecord.read(exact, width, height) : null;
-        if (width > 0 && height > 0) {
+        // The landscape picture of one of the app's own is shown whole: it has no framing to fit.
+        if (width > 0 && height > 0 && exact.equals(managedWallpaperCopy())) {
             mWallCanvasRecord = refitWallCanvasRecord(exact, width, height, mWallCanvasRecord);
         }
         com.termux.app.chrome.WallpaperSourceFacts facts = com.termux.app.chrome.WallpaperSourceFacts.of(
@@ -10805,6 +10833,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Bitmap decodeSystemWallpaperBackdrop(@NonNull WallpaperManager wallpaperManager,
                                                  @NonNull Rect targetRect, @NonNull Rect frameRect,
                                                  float zoom) {
+        Drawable wallpaper = readSystemWallpaper(wallpaperManager);
+        if (wallpaper == null) {
+            return null;
+        }
+        try {
+            return drawWallpaperBackdrop(wallpaper, targetRect, frameRect, zoom);
+        } finally {
+            forgetSystemWallpaper(wallpaperManager);
+        }
+    }
+
+    /** Worker thread. The system wallpaper, or null; whether Android refused it is kept. */
+    @Nullable
+    private Drawable readSystemWallpaper(@NonNull WallpaperManager wallpaperManager) {
         Drawable wallpaper;
         try {
             wallpaper = wallpaperManager.getDrawable();
@@ -10817,19 +10859,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWallpaperReadPermissionDenied = false;
             setWallpaperStillRefused(false);
         });
-        if (wallpaper == null) {
-            return null;
-        }
+        return wallpaper;
+    }
+
+    /**
+     * getDrawable() leaves the framework holding the decoded wallpaper in WallpaperManager's
+     * globals; once it is copied, or was only asked for, it goes.
+     */
+    private static void forgetSystemWallpaper(@NonNull WallpaperManager wallpaperManager) {
         try {
-            return drawWallpaperBackdrop(wallpaper, targetRect, frameRect, zoom);
-        } finally {
-            // getDrawable() leaves the framework holding the decoded wallpaper in
-            // WallpaperManager's globals; it is copied into our frame now, so let it go.
-            try {
-                wallpaperManager.forgetLoadedWallpaper();
-            } catch (Exception ignored) {
-            }
+            wallpaperManager.forgetLoadedWallpaper();
+        } catch (Exception ignored) {
         }
+    }
+
+    /**
+     * Asks Android for the phone's wallpaper once, for the answer alone: behind the first launch's
+     * pages no glass may ask for it, and its offer to allow the access belongs on them.
+     */
+    private void learnWhetherWallpaperIsRefused() {
+        final WallpaperManager wallpaperManager = WallpaperManager.getInstance(this);
+        new Thread(() -> {
+            readSystemWallpaper(wallpaperManager);
+            forgetSystemWallpaper(wallpaperManager);
+        }, "wallpaper-access").start();
     }
 
     /** Any thread: pure drawing from geometry the caller read on the main thread. */
@@ -13345,6 +13398,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         restoreInAppKeyboardTypingClaim();
         if (mSheets.commandPaletteIfBuilt() != null)
             mSheets.commandPaletteIfBuilt().refreshAppearance();
+        // One of the app's own wallpapers has a picture for each way the screen stands.
+        if (mWallpaperFactsFile != null && !mWallpaperFactsFile.equals(getManagedWallpaperExactFile()))
+            refreshWallpaperSourceFacts();
         mChrome.onConfigurationChanged();
         // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
         mSurfaceEditor.onPlaceOrientationChanged();
@@ -22683,8 +22739,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** The file the managed wallpaper is drawn from: the copy, or its landscape picture on a screen on its side. */
     @NonNull
     private File getManagedWallpaperExactFile() {
+        return mTrmxWallpaperForScreen.file(this, managedWallpaperCopy(),
+            getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+    }
+
+    private final com.termux.app.chrome.wallpaper.TrmxWallpapers.ForScreen mTrmxWallpaperForScreen =
+        new com.termux.app.chrome.wallpaper.TrmxWallpapers.ForScreen();
+    /** The file {@link #mWallpaperSourceFacts} describes. */
+    @Nullable private File mWallpaperFactsFile;
+
+    @NonNull
+    private File managedWallpaperCopy() {
         // One statement of the path, shared with the settings page's own check. Resolved once:
         // the reader makes the directory on every call, and the writers make it themselves.
         File exact = mManagedWallpaperExactFile;

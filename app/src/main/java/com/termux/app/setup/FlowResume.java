@@ -2,6 +2,7 @@ package com.termux.app.setup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
 
 /**
  * What a first-launch run keeps for the life of the process, so a new activity carries on where
@@ -18,6 +19,12 @@ final class FlowResume {
     /** The wallpaper picker has the screen, the flow waiting behind it. */
     private static boolean sPicking;
     @Nullable private static FlowPicks sPicks;
+
+    /** What the system covered of the window the pages last stood in. */
+    @NonNull private static Insets sCovered = Insets.NONE;
+
+    /** Whether the launcher's status bar icons were dark before the run's pages; null before it hid them. */
+    @Nullable private static Boolean sIconsWereDark;
 
     private FlowResume() {}
 
@@ -66,6 +73,25 @@ final class FlowResume {
         return sUpdater;
     }
 
+    /**
+     * The launcher's own icon colour, {@code dark} being the window's now. A window rebuilt during
+     * the run comes up with the pages' colour, so the first answer of a run stands.
+     */
+    static boolean launcherIcons(boolean dark) {
+        if (!pending()) return dark;
+        if (sIconsWereDark == null) sIconsWereDark = dark;
+        return sIconsWereDark;
+    }
+
+    static void covered(@NonNull Insets covered) {
+        sCovered = covered;
+    }
+
+    @NonNull
+    static Insets covered() {
+        return sCovered;
+    }
+
     @Nullable
     static FlowPicks picks() {
         return sPicks;
@@ -78,5 +104,6 @@ final class FlowResume {
         sPicking = false;
         sPicks = null;
         sEditor = null;
+        sIconsWereDark = null;
     }
 }

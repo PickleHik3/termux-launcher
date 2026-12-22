@@ -376,8 +376,13 @@ public final class EditWallpaper implements ThingProvider {
         sNewest = this;
     }
 
+    /** Runs {@code task} on the one wallpaper worker, after everything asked of it before. */
+    static void onWorker(@NonNull Runnable task) {
+        WORKER.execute(task);
+    }
+
     @NonNull
-    private static PendingWallpaper processEngine(@NonNull Context app) {
+    static PendingWallpaper processEngine(@NonNull Context app) {
         synchronized (EditWallpaper.class) {
             if (sEngine == null) sEngine = new PendingWallpaper(new PendingWallpaperPort(app));
             return sEngine;
@@ -1309,6 +1314,10 @@ public final class EditWallpaper implements ThingProvider {
 
         @NonNull @Override public List<File> recents() {
             return mInner.recents();
+        }
+
+        @NonNull @Override public java.util.Map<String, File> trmx() {
+            return mInner.trmx();
         }
 
         @Override public void discardPhoto(@NonNull File photo) {

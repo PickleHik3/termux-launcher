@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -71,7 +72,8 @@ import java.util.function.Supplier;
  *
  * <p>Photos are first-class on every API level: a slot holding a photo shows it in its card, and
  * the strip holds Same as Home (Lock only) then the photos last applied, evenly spaced across the
- * row. There are no pre-made backgrounds. More settings opens the old Look page.</p>
+ * row; edit mode's card holds the app's own wallpapers ({@link TrmxWallpapers}) in a row under
+ * them. More settings opens the old Look page.</p>
  *
  * <p>While the launcher is not the phone's home app the pager holds one card instead, the Home
  * slot labelled as the launcher's own, with "Also set as phone wallpaper" under it: unticked
@@ -95,6 +97,13 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         @NonNull
         default List<File> recents() {
             return Collections.emptyList();
+        }
+
+        /** The app's own wallpapers as files, by id ({@link TrmxWallpapers}). Blocking. */
+        @WorkerThread
+        @NonNull
+        default Map<String, File> trmx() {
+            return Collections.emptyMap();
         }
 
         /** A pending photo the page will not apply: its file goes (only a pending file ever does). */
@@ -199,6 +208,10 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 return WallpaperSlots.recentPhotos(activity);
             }
 
+            @NonNull @Override public Map<String, File> trmx() {
+                return TrmxWallpapers.portraits(activity);
+            }
+
             @Override public void discardPhoto(@NonNull File photo) {
                 WallpaperSlots.discardPendingPhoto(activity, photo);
             }
@@ -283,17 +296,20 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         final boolean homeApp;
         /** The remembered "Also set as phone wallpaper". */
         final boolean alsoPhone;
+        /** {@link Slots#trmx}. */
+        @NonNull final Map<String, File> trmx;
 
         Loaded(@NonNull WallpaperSlots.State state, @NonNull List<File> recents) {
-            this(state, recents, true, false);
+            this(state, recents, true, false, Collections.emptyMap());
         }
 
         Loaded(@NonNull WallpaperSlots.State state, @NonNull List<File> recents, boolean homeApp,
-               boolean alsoPhone) {
+               boolean alsoPhone, @NonNull Map<String, File> trmx) {
             this.state = state;
             this.recents = recents;
             this.homeApp = homeApp;
             this.alsoPhone = alsoPhone;
+            this.trmx = trmx;
         }
     }
 
@@ -326,7 +342,13 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Reading the home app failed", e);
         }
-        return new Loaded(state, new ArrayList<>(recents), homeApp, alsoPhone);
+        Map<String, File> trmx = Collections.emptyMap();
+        try {
+            trmx = slots.trmx();
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Reading the app's wallpapers failed", e);
+        }
+        return new Loaded(state, new ArrayList<>(recents), homeApp, alsoPhone, trmx);
     }
 
     private static final String LOG_TAG = "WallpaperPickerPage";
@@ -410,6 +432,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private int mThumbH;
     private List<File> mStripRecents = Collections.emptyList();
     private int mStripFitWidth = -1;
+    /** The app's own wallpapers, offered in the card's grid. */
+    private final Map<String, File> mTrmx;
 
     /** The strip's tiles, in order: Same as Home first, then the recently applied photos. */
     private final List<Tile> mTiles = new ArrayList<>();
@@ -462,6 +486,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mThumbH = dp(THUMB_HEIGHT_DP);
         mThumbW = WallpaperPickerLogic.thumbWidth(mThumbH, dm.widthPixels, dm.heightPixels);
 
+        mTrmx = loaded.trmx;
         mStored = loaded.state;
         mLauncherOnly = !loaded.homeApp;
         mPending[WallpaperSlots.Slot.HOME.ordinal()] = mStored.home;
@@ -1034,7 +1059,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
             }
             mListener.onApplied(slot, choice);
             // In the card a pick is only tried: it leads the strip now, as a set photo would.
-            if (mApplyAtOnce && choice.photo && choice.photoFile != null) stripTried(choice.photoFile);
+            if (mApplyAtOnce && choice.photo && choice.photoFile != null && !mTrmx.containsValue(choice.photoFile))
+                stripTried(choice.photoFile);
             reloadStored(next);
         };
         try {
@@ -1283,11 +1309,22 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         if (mApplyAtOnce) {
             addPlusTile();
             fillGridRow();
+            addTrmxTiles();
         }
         stripChanged();
     }
 
-    /** The grid's last tile: Android's picker, as Choose photo opens it. */
+    /** The wallpapers that come with the app, a row of their own under the photos. */
+    private void addTrmxTiles() {
+        for (Map.Entry<String, File> entry : mTrmx.entrySet()) {
+            Tile tile = addTile(WallpaperSlots.Choice.photo(entry.getValue()),
+                mContext.getString(TrmxWallpapers.nameRes(entry.getKey())), false);
+            tile.image.setImageBitmap(TrmxWallpapers.thumbnail(mContext, entry.getKey()));
+        }
+        if (!mTrmx.isEmpty()) fillGridRow();
+    }
+
+    /** The photo row's last tile: Android's picker, as Choose photo opens it. */
     private void addPlusTile() {
         ShapeableImageView plus = new ShapeableImageView(mContext);
         plus.setShapeAppearanceModel(EditorM3.shape(mContext,

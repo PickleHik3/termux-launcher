@@ -25,6 +25,9 @@
     <string name="flow_customize_title">Mach es zu <i>deinem.</i></string>
     <string name="flow_look_value">%1$s · %2$d dp</string>
     <string name="flow_look_own">Dein eigener</string>
+    <string name="flow_wallpaper_photo">Foto</string>
+    <string name="flow_wallpaper_own">Eigenes</string>
+    <string name="flow_wallpaper_phone">Vom Handy</string>
     <string name="flow_terminal_foot">Du kannst die Shell später mit chsh wechseln und die Terminal-Engine in den Einstellungen.</string>
 
     <string name="flow_dock_name">Dock</string>

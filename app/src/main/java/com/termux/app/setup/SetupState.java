@@ -109,6 +109,9 @@ final class SetupState {
         /** Opens the wallpaper picker; the step comes back after it. */
         void pickWallpaper();
 
+        /** Shows the draft's wallpaper on the screen; it is set when the flow ends. */
+        void wearWallpaper();
+
         /** Opens {@code page} to change something; Done and Back return to where it was opened. */
         void change(@NonNull Class<? extends SetupSection> page);
 

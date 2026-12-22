@@ -62,6 +62,12 @@ public final class PendingWallpaper {
      */
     public static final int MAX_CANDIDATES = EditJournal.MAX_ENTRIES;
 
+    /**
+     * The candidate that is no picture of the launcher's: the phone's wallpaper shows. Shown and
+     * committed ({@link #commitAppOnly}) like any other; it names no file.
+     */
+    public static final File PHONE = new File("phone-wallpaper");
+
     /** {@code WallpaperManager.FLAG_SYSTEM}: Home. A commit without it leaves Home's picture alone. */
     private static final int FLAG_SYSTEM = 1;
 
@@ -85,6 +91,11 @@ public final class PendingWallpaper {
         /** Puts {@code picture} on the launcher's own screen only; no system call. A failure leaves the screen as it was. */
         @WorkerThread boolean showInApp(@NonNull File picture);
 
+        /** Takes the launcher's own picture off its screen, so the phone's wallpaper shows. As {@link #showInApp} otherwise. */
+        @WorkerThread default boolean showPhone() {
+            return false;
+        }
+
         /** Puts the kept previous picture back on the launcher's own screen. False when it could not. */
         @WorkerThread boolean restorePrevious();
 
@@ -102,6 +113,11 @@ public final class PendingWallpaper {
          * phone keeps its wallpapers), as the picker's launcher-only Apply did; null on success.
          */
         @WorkerThread @Nullable default String commitAppOnly(@NonNull File picture) {
+            return "unsupported";
+        }
+
+        /** Leaves the launcher with no picture of its own, the phone's wallpapers untouched; null on success. */
+        @WorkerThread @Nullable default String commitPhone() {
             return "unsupported";
         }
 
@@ -315,7 +331,7 @@ public final class PendingWallpaper {
      */
     @Nullable
     public synchronized String show(@Nullable File picture, @Nullable File original) {
-        if (picture == null || !picture.isFile()) return "not_found";
+        if (picture == null || (picture != PHONE && !picture.isFile())) return "not_found";
         mPort.begin();
         try {
             if (!settle()) return "preview_failed";
@@ -349,7 +365,7 @@ public final class PendingWallpaper {
             File from = mCandidates.get(mAt - 1).picture;
             if (mAt == 1) {
                 if (releaseHold(true) == Release.FAILED) return false;
-            } else if (!mPort.showInApp(mCandidates.get(mAt - 2).picture)) {
+            } else if (!put(mCandidates.get(mAt - 2).picture)) {
                 return false;
             }
             mAt--;
@@ -466,7 +482,8 @@ public final class PendingWallpaper {
         if (home && !mPort.writeTxn(Txn.COMMITTING)) return "wallpaper_failed";
         boolean landedAlready = mLockLanded != null && mLockLanded.sameRequest(shown, flags, recordLock);
         if (!landedAlready) {
-            String error = appOnly ? mPort.commitAppOnly(shown.picture)
+            String error = shown.picture == PHONE ? mPort.commitPhone()
+                : appOnly ? mPort.commitAppOnly(shown.picture)
                 : mPort.commitOnPhone(shown.picture, flags, recordLock);
             if (error != null) {
                 // Failing to write this back is harmless: COMMITTING recovers as PREVIEWING does.
@@ -616,10 +633,14 @@ public final class PendingWallpaper {
             mHolding = true;
             mPort.holdTaken();
         }
-        if (mPort.showInApp(picture)) return true;
+        if (put(picture)) return true;
         // Nothing is on screen from us: undo the hold, unless that fails too (it is then kept).
         if (fresh) releaseHold(true);
         return false;
+    }
+
+    private boolean put(@NonNull File picture) {
+        return picture == PHONE ? mPort.showPhone() : mPort.showInApp(picture);
     }
 
     /**

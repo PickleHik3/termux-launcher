@@ -27,6 +27,16 @@
     <string name="flow_customize_title">Make it <i>yours.</i></string>
     <string name="flow_look_value">%1$s · %2$d dp</string>
     <string name="flow_look_own">Your own</string>
+    <!-- The pictures that come with the app; their names are the same in every language. -->
+    <string name="trmx_wallpaper_ridge" translatable="false">Ridge</string>
+    <string name="trmx_wallpaper_dusk" translatable="false">Dusk</string>
+    <string name="trmx_wallpaper_dune" translatable="false">Dune</string>
+    <string name="trmx_wallpaper_carbon" translatable="false">Carbon</string>
+    <!-- The other two wallpaper tiles, very short: a photo of one's own (before and after one is
+         set), and the wallpaper the phone has. -->
+    <string name="flow_wallpaper_photo">Photo</string>
+    <string name="flow_wallpaper_own">Your own</string>
+    <string name="flow_wallpaper_phone">Phone’s</string>
     <string name="flow_terminal_foot">You can switch shells later with chsh, and change the terminal engine in Settings.</string>
 
     <string name="flow_dock_name">Dock</string>

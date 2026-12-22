@@ -12,6 +12,7 @@ import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.File;
 import java.io.IOException;
@@ -134,6 +135,20 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         }
     }
 
+    /** The exact copy stays on disk, unmarked: nothing reads it then, and a restore replaces it. */
+    @Override
+    public boolean showPhone() {
+        WallpaperMutationLock.lock();
+        try {
+            TermuxAppSharedPreferences prefs = prefs();
+            return prefs != null && prefs.commitWallpaperAppOnlyState(false,
+                TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID, prefs.getWallpaperAppOnlySeed(),
+                prefs.getWallpaperAppOnlySeedStamp());
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
     @Override
     public boolean restorePrevious() {
         WallpaperMutationLock.lock();
@@ -245,6 +260,25 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         sOwnSet = true;
         try {
             return WallpaperSlots.applyAppOnlyNow(mApp, picture, HomeWallpaper.SetKind.EDIT_COMMIT);
+        } finally {
+            if (outer) sOwnSet = false;
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    @Override
+    public String commitPhone() {
+        WallpaperMutationLock.lock();
+        boolean outer = !sOwnSet;
+        sOwnSet = true;
+        try {
+            TermuxAppSharedPreferences prefs = prefs();
+            if (prefs == null || !showPhone()) return "wallpaper_failed";
+            LayeredPhotoWallpaper.forget(prefs.getSharedPreferences());
+            FramedPicture.delete(WallpaperPictureReader.managedWallpaperExactFile(mApp));
+            WallpaperMutationLock.homeSetLanded(mApp);
+            return null;
         } finally {
             if (outer) sOwnSet = false;
             WallpaperMutationLock.unlock();
