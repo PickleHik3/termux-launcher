@@ -97,16 +97,16 @@ public final class TerminalFindModel {
         lines.addAll(snapshot);
         searched = "";
         research();
-        if (was != null && matches.size() == count) {
+        if (was != null) current = matchAt(rowOf(match), columnOf(match));
+        if (was != null && matches.size() == count && !liesAt(match)) {
             // The end of the text may be gone: a prompt's right side is dropped when the width
-            // changes. The match tells how much, and the other places lost as much below them.
+            // changes. The match, known by its number then, tells how much, and the other places
+            // lost as much below them.
             current = index;
             Match is = matches.get(index);
             long lost = match - textFrom(is.row, is.startColumn);
             if (cursor > 0) cursor = Math.max(0, cursor - lost);
             if (anchor > 0) anchor = Math.max(0, anchor - lost);
-        } else if (was != null) {
-            current = matchAt(rowOf(match), columnOf(match));
         }
         cursorRow = rowOf(cursor);
         cursorColumn = columnOf(cursor);
@@ -156,6 +156,12 @@ public final class TerminalFindModel {
         int index = lines.size() - 1;
         while (index >= 0 && lines.get(index).text.trim().isEmpty()) index--;
         return index;
+    }
+
+    /** Whether the current match has exactly {@code text} from its start to the end of the text. */
+    private boolean liesAt(long text) {
+        Match match = currentMatch();
+        return match != null && textFrom(match.row, match.startColumn) == text;
     }
 
     /** The match at a place, else the last one before it, else the first; -1 without matches. */

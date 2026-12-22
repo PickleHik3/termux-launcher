@@ -308,6 +308,22 @@ public class TerminalFindModelTest {
         assertEquals("hit the", model.selectedText().replace("\n", ""));
     }
 
+    /** Turned, the first line's match is split between two rows and the last line's is whole again. */
+    @Test public void aTerminalThatSplitsOneMatchAndJoinsAnotherKeepsTheSearchWhereItWas() {
+        List<String> text = Arrays.asList(".".repeat(96) + "error1", ".".repeat(10) + "error2", ".".repeat(43) + "error3");
+        TerminalFindModel model = new TerminalFindModel(wrapped(text, 45, 1));
+        model.typeText("error");
+        assertEquals("2/2", model.counter());
+        model.commitQuery();
+        model.command('v', false);
+        for (int i = 0; i < 5; i++) model.command('l', false);
+        assertEquals("error2", model.selectedText());
+
+        model.rowsMoved(wrapped(text, 98, 1));
+        assertEquals("1/2", model.counter());
+        assertEquals("error2", model.selectedText());
+    }
+
     private static void move(TerminalFindModel model, Random random) {
         for (int i = random.nextInt(12); i > 0; i--) model.command("hjkl".charAt(random.nextInt(4)), false);
     }
