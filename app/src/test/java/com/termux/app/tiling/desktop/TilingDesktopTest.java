@@ -1333,6 +1333,31 @@ public class TilingDesktopTest {
             bottom.dissolvingSides());
     }
 
+    /** The same lift on a pane also pushed sideways: it drew over the window beside it. */
+    @Test public void aLiftedPaneKeepsItsSidewaysCut() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.LEFT);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 100f, 0f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        assertEquals("pushed, it dissolves at the window beside it", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+
+        pushed.liftTarget().setTranslationY(-300f);
+        assertEquals("lifted, it is still cut there", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+    }
+
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
         TilingDesktop desktop = pushingRows();
         int topBefore = bounds(frame(desktop, 1))[3];
