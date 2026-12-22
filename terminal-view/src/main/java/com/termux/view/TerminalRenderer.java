@@ -1744,7 +1744,8 @@ public final class TerminalRenderer {
             // wider than one cell, and which is followed by blanks that paint the same, is
             // drawn across those cells instead of being squeezed into a single narrow square.
             // The blanks are consumed; the background pass already painted their fill.
-            final int wantedColumns = symbolTypeface != null && codePointWcWidth == 1
+            final int wantedColumns = (symbolTypeface != null || fallbackTypeface != null)
+                && codePointWcWidth == 1
                 && isPrivateUse(codePoint) && !insideCursor && !insideSelection
                 ? symbolExpansionColumns(measuredCodePointWidth, mFontWidth,
                     mSymbolExpansion.maxColumnsFor(codePoint))
@@ -1793,7 +1794,7 @@ public final class TerminalRenderer {
                     drawTextRun(canvas, line, palette, heightOffset, column, expandedColumns,
                         currentCharIndex, charsForCodePoint, measuredCodePointWidth, 0,
                         cursorShape, style, boldWithBright, reverseVideo, horizontalOffset,
-                        decorationColor, hyperlinkId != 0, 0, symbolTypeface, null,
+                        decorationColor, hyperlinkId != 0, 0, symbolTypeface, fallbackTypeface,
                         symbolFeatures, symbolVariations, false);
                     column += expandedColumns;
                     currentCharIndex = blankIndex;
@@ -2528,8 +2529,9 @@ public final class TerminalRenderer {
         float glyphBaseline = y - fontBaselineDescent;
         boolean savedMatrix = false;
         boolean scaledTextSize = false;
-        if (symbolTypeface != null) {
-            // A symbol face has its own advance and vertical metrics, and squeezing its glyphs on
+        if (symbolTypeface != null || (fallbackTypeface != null
+            && isPrivateUse(Character.codePointAt(text, startCharIndex)))) {
+            // An icon, from a map or the fallback chain. A symbol face has its own advance and vertical metrics, and squeezing its glyphs on
             // one axis into the cells wcwidth() granted distorts them. The run is instead scaled
             // uniformly — up or down — until its line box meets the cell box, and centered in its
             // cells horizontally on its measured advance and vertically by that line box, so an

@@ -179,7 +179,8 @@ fallback_font family="Noto Sans Symbols 2"
 ```
 
 For each cell the order is: an explicit `symbol_map`, box-drawing geometry, the configured face,
-the `fallback_font` chain, then Android's own fallback. A fallback never changes the cell width.
+the `fallback_font` chain, the launcher's own symbols font, then Android's own fallback. A fallback
+never changes the cell width; an icon with a blank after it spreads over that blank.
 
 ## Box drawing, blocks, braille and Powerline
 <!-- asked: how do I fix broken box drawing lines | powerline separators look wrong in the terminal | box drawing geometry -->
@@ -234,7 +235,8 @@ raises the text; a positive decoration position moves it down.
 The launcher bundles a symbols-only Nerd Font and uses it on its own surfaces: the Dock, its
 buttons and their swipe labels, the built-in keyboard and the Dock's
 editor. A Nerd Font icon in a session name or a key label therefore shows everywhere, not only in
-the terminal. Inside the terminal your own font settings still decide.
+the terminal. Inside the terminal your own font settings decide, and this font only fills in the
+icons they leave out.
 
 ## When a font setting is ignored
 <!-- asked: how do I reload font settings after editing | my font changes did not apply after saving | reload terminal settings -->
