@@ -5013,9 +5013,11 @@ public final class TerminalView extends View {
     /** A cell's resolved background colour, or 0 (transparent) when it is the default background —
      *  reusing {@link TerminalRenderer#resolveRunColors} so the gutter and the grid never disagree
      *  about what a cell's background actually is. */
-    private static int edgeBackColor(TerminalContent screen, int externalRow, int column, int[] palette,
+    static int edgeBackColor(TerminalContent screen, int externalRow, int column, int[] palette,
                                       boolean boldWithBright, boolean reverseVideo, int defaultBack) {
         final long style = screen.row(externalRow).getStyle(column);
+        // A picture's cell holds the picture's number where another holds its colours.
+        if (TextStyle.isBitmap(style)) return 0;
         final int backColor = (int) TerminalRenderer.resolveRunColors(style, palette, boldWithBright, reverseVideo);
         return backColor == defaultBack ? 0 : backColor;
     }

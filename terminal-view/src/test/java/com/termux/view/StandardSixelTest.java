@@ -113,6 +113,13 @@ public class StandardSixelTest {
     }
 
     @Test
+    public void aPictureAtTheEdgeGivesThePanesFrameNoColour() {
+        send("\033Pq#1!120~\033\\");
+        assertEquals(0, TerminalView.edgeBackColor(mTerminal.getContent(), 0, 0,
+            mTerminal.mColors.mCurrentColors, false, false, 0xFFFFFFFF));
+    }
+
+    @Test
     public void aCancelledPictureDrawsNothingAndTextResumes() {
         send("\033Pq" + BODY + "\030text\r\n\033Pq" + BODY + "\033\\");
         assertEquals("text", mTerminal.getScreen().getSelectedText(0, 0, 9, 0));
