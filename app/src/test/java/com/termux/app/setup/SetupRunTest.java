@@ -111,6 +111,28 @@ public class SetupRunTest {
         assertFalse("nothing left to carry on", controller(activity()).resumeRun());
     }
 
+    /** Swiped away. The other activity of the same run, left behind earlier, does not end it. */
+    @Test
+    public void swipingAwayARepeatRunGivesItUp() {
+        SetupWizardController first = controller(activity());
+        first.open(true);
+        SetupWizardController second = controller(activity());
+        assertTrue(second.resumeRun());
+        first.onActivityFinished();
+        assertTrue("carried on in the second", FlowResume.pending());
+        second.onActivityFinished();
+        assertFalse(controller(activity()).resumeRun());
+    }
+
+    @Test
+    public void swipingAwayAFirstLaunchKeepsIt() {
+        mPrefs.setSetupWizardVersion(0);
+        SetupWizardController run = controller(activity());
+        run.open(false);
+        run.onActivityFinished();
+        assertTrue(controller(activity()).resumeRun());
+    }
+
     @Test
     public void backOnTheFirstStepKeepsAFirstLaunch() {
         mPrefs.setSetupWizardVersion(0);
