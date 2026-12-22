@@ -49,7 +49,9 @@
     <string name="dock_editor_on">Activé</string>
     <string name="dock_editor_less">Moins</string>
     <string name="dock_editor_more">Plus</string>
-    <string name="dock_editor_reset">Réinitialiser cette disposition</string>
+    <string name="dock_editor_reset">Réinitialiser ce Dock</string>
+    <string name="dock_editor_was_reset">Le Dock a été réinitialisé</string>
+    <string name="dock_edit_page">Modifier le Dock</string>
     <string name="dock_editor_copy">Copier en terl.conf</string>
     <string name="dock_editor_scroll">Défilement</string>
     <string name="dock_editor_block_apps">Applis</string>
@@ -210,7 +212,7 @@
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Haut</string>
-    <string name="dock_board_link">Le Display utilise la disposition du terminal</string>
+    <string name="dock_board_link">Identique au Terminal</string>
     <string name="dock_board_hint">Maintenez un élément, puis faites-le glisser pour le déplacer. Tirez son coin pour le redimensionner. Déposez-le sur la corbeille pour le retirer.</string>
     <string name="dock_editor_number">Numéro</string>
     <string name="dock_table_items">Widgets</string>

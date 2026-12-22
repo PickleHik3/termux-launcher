@@ -49,7 +49,9 @@
     <string name="dock_editor_on">Ligado</string>
     <string name="dock_editor_less">Menos</string>
     <string name="dock_editor_more">Mais</string>
-    <string name="dock_editor_reset">Redefinir este layout</string>
+    <string name="dock_editor_reset">Redefinir este Dock</string>
+    <string name="dock_editor_was_reset">O Dock foi redefinido</string>
+    <string name="dock_edit_page">Editar Dock</string>
     <string name="dock_editor_copy">Copiar como terl.conf</string>
     <string name="dock_editor_scroll">Rolagem</string>
     <string name="dock_editor_block_apps">Apps</string>
@@ -210,7 +212,7 @@
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Topo</string>
-    <string name="dock_board_link">O Display usa o layout do Terminal</string>
+    <string name="dock_board_link">Igual ao Terminal</string>
     <string name="dock_board_hint">Segure um item e arraste para movê-lo. Puxe o canto para redimensionar. Solte na lixeira para remover.</string>
     <string name="dock_editor_number">Número</string>
     <string name="dock_table_items">Widgets</string>

@@ -226,6 +226,7 @@ public class EditModeScreenRenderTest extends SweepBase {
                 new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
                     @Override public void selectThings(@NonNull java.util.List<String> ids) { controller.selectThings(ids); }
                     @Nullable @Override public View lookRows() { return controller.dockLookRows(); }
+                    @Override public void openEditDock() { controller.openDockFromCard(); }
                 });
             stage.things = things;
             controller.registerProvider(things);
@@ -399,56 +400,39 @@ public class EditModeScreenRenderTest extends SweepBase {
         return null;
     }
 
-    /** Display's layout shows the link: every glyph of the head stands whole inside it. */
+    /** The bar holds Back, the Home | Terminal | Display switch, Undo and Done, each whole, on one line. */
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-420dpi")
-    public void arrangeHeadFitsOnDisplayWithTheLink() {
+    public void theBarHoldsTheSwitchWholeOnOneLine() {
         ArrangeRig rig = new ArrangeRig();
         rig.arrange();
-        ViewGroup homeHead = (ViewGroup) rig.controller.layoutHead();
-        assertNotNull(homeHead);
-        int homeSwitch = homeHead.getChildAt(0).getWidth();
-        // A terminal in front; the head's Display picks the Workspace's other layout.
+        EditCardTabs tabs = rig.controller.layoutSwitch();
+        assertNotNull(tabs);
+        ViewGroup row = (ViewGroup) tabs.row();
+        assertTrue("the switch stands in the bar", row.isShown());
+        float density = row.getResources().getDisplayMetrics().density;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            android.widget.TextView name = (android.widget.TextView) row.getChildAt(i);
+            assertTrue(name.getText() + " can be tapped", name.getWidth() >= 44 * density);
+            org.junit.Assert.assertEquals(name.getText() + " is whole", 0, name.getLayout().getEllipsisCount(0));
+        }
+        View bar = (View) row.getParent();
+        assertTrue("one line: " + bar.getHeight(), bar.getHeight() <= 72 * density);
+        rig.controller.leave();
+    }
+
+    /** "Same as Terminal" stands on Display's layout and no other. */
+    @Test public void theLinkRowStandsOnDisplayOnly() {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        assertNotNull(rig.controller.linkRow());
+        org.junit.Assert.assertFalse("not on Home", rig.controller.linkRow().isShown());
         rig.front = com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL;
         rig.things.chooseWorkspaceLayout(com.termux.app.editmode.DockBoard.LAYOUT_DISPLAY);
-        org.junit.Assert.assertEquals(com.termux.app.editmode.DockBoard.LAYOUT_DISPLAY,
-            rig.things.workspaceLayout());
         for (int i = 0; i < 3; i++) {
             rig.stage.land(rig.activity);
             rig.settle();
         }
-        ViewGroup head = (ViewGroup) rig.controller.layoutHead();
-        assertNotNull(head);
-        int shown = 0;
-        for (int i = 0; i < head.getChildCount(); i++) {
-            View child = head.getChildAt(i);
-            if (child.getVisibility() != View.VISIBLE) continue;
-            shown++;
-            assertTrue("child " + i + " ends inside the head: " + child.getRight() + " > " + head.getWidth(),
-                child.getRight() <= head.getWidth() - head.getPaddingRight());
-            // A glyph squeezed by the row is drawn cut off: each keeps its touch width.
-            if (child instanceof EditGlyphButton) {
-                float density = child.getResources().getDisplayMetrics().density;
-                assertTrue("glyph " + i + " keeps its touch width: " + child.getWidth(),
-                    child.getWidth() >= Math.round(40 * density));
-            }
-        }
-        assertTrue("the switch, the link, Group and Divider: " + shown, shown >= 4);
-        org.junit.Assert.assertEquals("the switch keeps its width on Home and Display", homeSwitch,
-            head.getChildAt(0).getWidth());
-        rig.controller.leave();
-    }
-
-    /** The Layout page's Appearance chip leaves the board for the Dock card's Appearance tab. */
-    @Test public void arrangeAppearanceChipLeavesTheBoard() {
-        ArrangeRig rig = new ArrangeRig();
-        rig.arrange();
-        assertTrue(rig.controller.isArranging());
-        EditCardTabs tabs = rig.controller.layoutTabs();
-        assertNotNull(tabs);
-        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
-        rig.settle();
-        org.junit.Assert.assertFalse("Appearance leaves the board", rig.controller.isArranging());
-        org.junit.Assert.assertEquals(0, rig.controller.dockTab());
+        assertTrue("on Display", rig.controller.linkRow().isShown());
         rig.controller.leave();
     }
 

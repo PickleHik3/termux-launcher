@@ -118,13 +118,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return null;
         }
 
-        /** The Dock card's tab standing now, 0 for Appearance and 1 for Layout (it survives a rebuild of the card). */
-        default int dockTab() {
-            return 0;
-        }
-
-        /** Writes the tab the Dock card stands on, after a tap on its tab row. */
-        default void setDockTab(int tab) {
+        /** The Dock card's Edit Dock row: the page that lays the Dock out. */
+        default void openEditDock() {
         }
     }
 
@@ -964,6 +959,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             : context.getString(R.string.dock_editor_removed_many, items.size());
         com.termux.app.notice.AppNotice.undoable(context, words, context.getString(R.string.home_item_removed_undo_hint),
             undo, com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_rl_delete);
+        mLastUndo = undo;
+    }
+
+    @Override
+    public void wasReset(@NonNull Runnable undo) {
+        Context context = context();
+        if (context == null) return;
+        com.termux.app.notice.AppNotice.undoable(context, context.getString(R.string.dock_editor_was_reset),
+            context.getString(R.string.home_item_removed_undo_hint), undo,
+            com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_edit_bar_revert);
         mLastUndo = undo;
     }
 

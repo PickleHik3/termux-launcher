@@ -87,6 +87,8 @@ public final class DockEditorController {
          * that step back and does nothing once another step has followed it.
          */
         default void removed(@NonNull List<DockItem> items, @NonNull Runnable undo) { }
+        /** The Dock went back to how it came: says so, offering {@code undo} as {@link #removed} does. */
+        default void wasReset(@NonNull Runnable undo) { }
         /** Opens {@code card} over the strip, replacing any card open. */
         void showCard(@NonNull Card card);
         void closeCard();
@@ -948,23 +950,29 @@ public final class DockEditorController {
         offerUndo(gone, before, false);
     }
 
-    /** {@code even}: offered with nothing in it too (a removed empty row is a change as well). */
-    private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before, boolean even) {
-        if (mScreen == null || mSession == null || (gone.isEmpty() && !even)) return;
+    /** The step just made, offered back through {@code offer} while it is still the last one. */
+    private void offerStepBack(@NonNull DockLayouts before, @NonNull java.util.function.Consumer<Runnable> offer) {
+        if (mScreen == null || mSession == null) return;
         // Bound to the step itself: after an Undo and another edit the depth repeats, the token does not.
         DockEditSession session = mSession;
         long step = session.lastStepToken();
         DockLayouts after = layouts();
         DockEditSession.Sink sink = mHost.sink();
-        mScreen.removed(gone, () -> {
+        offer.accept(() -> {
             if (mSession == session) {
                 if (session.isNewestStep(step)) undo();
                 return;
             }
-            // Edit mode closed while the notice stood: the action still puts the items back, as long
-            // as nothing has changed the Dock since the removal.
+            // Edit mode closed while the notice stood: the action still takes the step back, as long
+            // as nothing has changed the Dock since.
             if (mSession == null && after.equals(sink.live())) sink.save(before);
         });
+    }
+
+    /** {@code even}: offered with nothing in it too (a removed empty row is a change as well). */
+    private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before, boolean even) {
+        if (gone.isEmpty() && !even) return;
+        offerStepBack(before, undo -> mScreen.removed(gone, undo));
     }
 
     public void undo() {
@@ -1758,6 +1766,14 @@ public final class DockEditorController {
     /** "Reset this layout" asks first. */
     public void askReset() {
         openCard(Card.CONFIRM_RESET);
+    }
+
+    /** "Reset this Dock": done at once, with an Undo on the notice that says so. */
+    public void resetNow() {
+        if (!isOpen()) return;
+        DockLayouts before = layouts();
+        confirmReset();
+        if (!before.equals(layouts())) offerStepBack(before, undo -> mScreen.wasReset(undo));
     }
 
     public void confirmReset() {

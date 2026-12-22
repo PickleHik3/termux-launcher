@@ -110,6 +110,34 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
 
+    /** What stands in the path's place while one page has a choice of its own there ({@link #setCentre}). */
+    @Nullable private View mCentre;
+
+    /**
+     * Puts {@code centre} (Edit Dock's Home, Terminal, Display) in the path's place, between Back and
+     * Undo; Revert goes with the path, Undo alone takes steps back there. Null brings both back.
+     */
+    public void setCentre(@Nullable View centre) {
+        if (centre == mCentre || mPath == null) return;
+        if (mCentre != null) mCentre.setVisibility(GONE);
+        mCentre = centre;
+        if (centre != null) {
+            if (centre.getParent() != mStrip) mStrip.addView(centre, mStrip.indexOfChild(mPath) + 1);
+            centre.setVisibility(VISIBLE);
+        }
+        mPath.setVisibility(centre == null ? VISIBLE : GONE);
+        mRevert.setVisibility(centre == null ? VISIBLE : GONE);
+        mStrip.bindFlexible(centre == null ? mPath : centre);
+        mStrip.requestLayout();
+    }
+
+    /** What stands in the path's place, for a test; null for the path. */
+    @VisibleForTesting
+    @Nullable
+    View centre() {
+        return mCentre;
+    }
+
     /** Shows or hides the Add chip (edit mode's bar has none); compares first. */
     public void setAddShown(boolean shown) {
         int wanted = shown ? VISIBLE : GONE;

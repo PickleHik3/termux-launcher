@@ -940,6 +940,10 @@ public final class EditModeController {
             place();
             return true;
         }
+        if (mArranging && mBoardFromCard) {
+            setDockTab(0);
+            return true;
+        }
         ThingProvider selectedProvider = mThings.providerOf(mSelection.primary());
         if (selectedProvider != null && selectedProvider.back()) return true;
         String up = backTarget();
@@ -1157,12 +1161,9 @@ public final class EditModeController {
         mStage = null;
         mNavBand = null;
         mThingStrip = null;
-        mArrangeHead = null;
         mLayoutSwitch = null;
-        mLinkGlyph = null;
-        mToolButtons[0] = null;
-        mToolButtons[1] = null;
-        mLayoutTabs = null;
+        mLinkRow = null;
+        mLinkSwitch = null;
         mLayoutFooter = null;
         mArrangeStrip = null;
         mShelfScroll = null;
@@ -1493,11 +1494,6 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         mThingStrip = new EditThingStrip(context, this::stripTap);
         overlay.addView(mThingStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        // The Layout tab's head on the stage over the board. It stays laid out while hidden, so the
-        // board's pose knows its height.
-        mArrangeHead = buildArrangeHead(context);
-        overlay.addView(mArrangeHead, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        mArrangeHead.setVisibility(View.INVISIBLE);
         mHandle = buildHandle(context);
         overlay.addView(mHandle, topParams(dp(MiniatureGeometry.HANDLE_DP)));
         mCard = buildKeyboardCard(context);
@@ -1528,6 +1524,7 @@ public final class EditModeController {
         setVisible(mMeter, false);
         // The bar stands at the top (spec "The screen"): Back, Add, the path, Undo, Revert, Done.
         mStrip = buildStrip(context);
+        mLayoutSwitch = buildLayoutSwitch(context);
         overlay.addView(mStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
         // The bin stands in the bar's place while a Dock item is carried in Arrange.
         mBinView = buildBin(context);
@@ -3345,19 +3342,14 @@ public final class EditModeController {
     /** Whether Arrange stands: the Dock at full size under the bar as the board, the shelf or a Dock thing's card. */
     private boolean mArranging;
     /**
-     * Arrange's sheet (prototype 4): the ground under the bar with the board's hole, its head (the
-     * title, the Home | Terminal | Display switch), its meter line (the cells used, the
-     * Cells and Rows steppers), and the column under it (the strip, the shelf's heading and the
-     * shelf); the bin stands in the bar's place while carrying.
+     * Edit Dock (dock-editor-redesign-2026-12-22): the bar holds the Home | Terminal | Display switch,
+     * the Dock stands at the bottom, and the sheet between them holds what the Dock can take, or the
+     * card of what is selected on it.
      */
-    @Nullable private LinearLayout mArrangeHead;
     @Nullable private EditCardTabs mLayoutSwitch;
-    /** The head's link from Display's layout to Terminal's; shown on Display's layout only. */
-    @Nullable private EditGlyphButton mLinkGlyph;
-    /** The Layout head's Group and Divider tools, lit while on. */
-    @NonNull private final EditGlyphButton[] mToolButtons = new EditGlyphButton[2];
-    /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
-    @Nullable private EditCardTabs mLayoutTabs;
+    /** "Same as Terminal": the sheet's first row on Display's layout, and its switch. */
+    @Nullable private LinearLayout mLinkRow;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mLinkSwitch;
     /** Where the Dock puts the rows that end the Layout tab ({@link DockBoard#layoutFooter}). */
     @Nullable private FrameLayout mLayoutFooter;
     @Nullable private FrameLayout mBinView;
@@ -3419,6 +3411,7 @@ public final class EditModeController {
     private void endArrange() {
         if (!mArranging) return;
         mArranging = false;
+        mBoardFromCard = false;
         mGlideNext = true;
         showBin(false);
         DockBoard board = board();
@@ -3426,19 +3419,13 @@ public final class EditModeController {
         if (mShelfCard != null) setVisible(mShelfCard, false);
     }
 
-    /** The Dock card's Layout tab. */
+    /** Edit Dock, in {@link #mCardTab}'s slot for the Dock's card (0 the card itself). */
     private static final int DOCK_LAYOUT_TAB = 1;
 
     /** The Layout head's switch: Home's layout, then a Workspace's with a terminal, then with a Display. */
     private static final int SWITCH_HOME = 0;
     private static final int SWITCH_TERMINAL = 1;
     private static final int SWITCH_DISPLAY = 2;
-
-    /** The head's link glyph shown, or hidden with its room kept beside the Home | Terminal | Display switch. */
-    private void showLink(@NonNull View link, boolean shown) {
-        int wanted = shown ? View.VISIBLE : mLayoutSwitch != null ? View.INVISIBLE : View.GONE;
-        if (link.getVisibility() != wanted) link.setVisibility(wanted);
-    }
 
     /**
      * Whether picking {@code chosen} stands the Layout tab's board: a Dock row or item, worked on at
@@ -3459,8 +3446,7 @@ public final class EditModeController {
         if (board == null || !board.dockRect(mDockRect)) return null;
         // The shell's own px: the Dock's rect on screen at full size, from the shell's unscaled corner.
         return MiniatureGeometry.board(room, mDockRect[0] - mShellAt[0], mDockRect[1] - mShellAt[1],
-            mDockRect[2] - mShellAt[0], mDockRect[3] - mShellAt[1],
-            mArrangeHead == null ? 0 : mArrangeHead.getHeight());
+            mDockRect[2] - mShellAt[0], mDockRect[3] - mShellAt[1]);
     }
 
     /** The Dock editor's form card, built once for Arrange; its view is kept with the thing cards'. */
@@ -3605,21 +3591,20 @@ public final class EditModeController {
         int gap = dp(GAP_DP);
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        // The sheet of the Layout tab: solid, as every card; the tab row first, where the Dock
-        // card's own stands, so Appearance is one tap away.
+        // Solid, as every card.
         look().track(column, dp(CARD_RADIUS_DP));
         column.setClickable(true);
-        column.setPadding(dp(16), dp(16), dp(16), 0);
-        EditCardTabs tabs = EditCardTabs.build(context, new CharSequence[] {
-            context.getString(R.string.edit_mode_tab_appearance), context.getString(R.string.edit_mode_tab_layout)},
-            new View[] {new View(context), new View(context)}, DOCK_LAYOUT_TAB, index -> {
-                if (index == DOCK_LAYOUT_TAB) return;
-                // This row always reads Layout: it is seen only while the tab stands.
-                if (mLayoutTabs != null) mLayoutTabs.select(DOCK_LAYOUT_TAB);
-                setDockTab(index);
-            });
-        column.addView(tabs.row());
-        mLayoutTabs = tabs;
+        column.setPadding(dp(16), dp(12), dp(16), 0);
+        LinearLayout link = new LinearLayout(context);
+        link.setOrientation(LinearLayout.VERTICAL);
+        mLinkSwitch = addSwitchRow(context, link, R.string.dock_board_link, on -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board != null) board.tapLink();
+        });
+        link.setPadding(gap, 0, gap, gap / 2);
+        link.setVisibility(View.GONE);
+        column.addView(link);
+        mLinkRow = link;
         // The strip takes at most its share of the column; a taller card scrolls inside it.
         ScrollView stripScroll = new ScrollView(context) {
             @Override
@@ -3661,7 +3646,7 @@ public final class EditModeController {
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        // The table, then what ends the tab: the Dock's own last rows (Reset, Copy as terl.conf).
+        // The table, then what ends the page: the offer of the extra keys, and Reset this Dock.
         LinearLayout table = new LinearLayout(context);
         table.setOrientation(LinearLayout.VERTICAL);
         View shelf = mAddSheet == null ? null : mAddSheet.shelf(context);
@@ -3699,14 +3684,15 @@ public final class EditModeController {
         int layout = front == EditPlaces.HOME ? SWITCH_HOME
             : board.workspaceLayout() == DockBoard.LAYOUT_DISPLAY ? SWITCH_DISPLAY : SWITCH_TERMINAL;
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
-        EditGlyphButton link = mLinkGlyph;
-        if (link != null) {
-            int state = board.linkState();
-            showLink(link, state != DockBoard.LINK_NONE);
-            lightPreview(link, state == DockBoard.LINK_ON);
+        int link = board.linkState();
+        if (mLinkRow != null) mLinkRow.setVisibility(link == DockBoard.LINK_NONE || mItemFormShown || mSubShown != null
+            ? View.GONE : View.VISIBLE);
+        if (mLinkSwitch != null && mLinkSwitch.isChecked() != (link == DockBoard.LINK_ON)) {
+            boolean setting = mSettingSwitch;
+            mSettingSwitch = true;
+            mLinkSwitch.setChecked(link == DockBoard.LINK_ON);
+            mSettingSwitch = setting;
         }
-        if (mToolButtons[0] != null) lightPreview(mToolButtons[0], board.tool() == DockBoard.TOOL_GROUP);
-        if (mToolButtons[1] != null) lightPreview(mToolButtons[1], board.tool() == DockBoard.TOOL_DIVIDER);
         refreshStripHint();
         if (mLayoutFooter != null) board.layoutFooter(mLayoutFooter);
         int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
@@ -3726,77 +3712,29 @@ public final class EditModeController {
     }
 
     /**
-     * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal | Display
-     * switch (Terminal and Display are a Workspace's two layouts: with a terminal in front, and with
-     * a Linux app or desktop on either Display) and, on Display's layout, its link to Terminal's.
+     * Which Dock Edit Dock shows, in the bar's middle: Home's, a Workspace's with a terminal in front,
+     * or its with a Linux app or desktop on either Display. Null on a host with no places.
      */
-    @NonNull
-    private LinearLayout buildArrangeHead(@NonNull Context context) {
-        LinearLayout head = new LinearLayout(context);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        int gap = dp(GAP_DP);
-        head.setPadding(0, 0, 0, gap / 2);
-        head.setMinimumHeight(dp(TOUCH_DP) + gap / 2);
-        if (mHost instanceof PlaceHost) {
-            CharSequence[] labels = {context.getString(R.string.dock_board_home),
-                context.getString(R.string.dock_board_terminal), context.getString(R.string.dock_board_display)};
-            EditCardTabs layouts = EditCardTabs.buildOnStage(context, labels, SWITCH_HOME, index -> {
-                if (index == SWITCH_HOME) {
-                    showPlace(EditPlaces.HOME);
-                    return;
-                }
-                DockBoard board = mArranging ? board() : null;
-                if (board != null) {
-                    board.chooseWorkspaceLayout(index == SWITCH_DISPLAY
-                        ? DockBoard.LAYOUT_DISPLAY : DockBoard.LAYOUT_TERMINAL);
-                }
-                showWorkspace();
-                refresh();
-            });
-            // The switch takes the room the glyphs leave (its labels shrink to fit), so the head holds
-            // every glyph whole.
-            head.addView(layouts.row(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            mLayoutSwitch = layouts;
-        } else {
-            head.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
-        }
-        com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
-            com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
-        // The two tools: Group ends with its one drag, Divider stays on until it is tapped again.
-        int[] tools = {DockBoard.TOOL_GROUP, DockBoard.TOOL_DIVIDER};
-        int[] glyphs = {R.drawable.ic_dk_group, R.drawable.ic_dk_divider};
-        int[] names = {R.string.dock_board_group, R.string.dock_board_divider};
-        for (int i = 0; i < tools.length; i++) {
-            int tool = tools[i];
-            EditGlyphButton button = new EditGlyphButton(context, glyphs[i], stage.ink, stage.accent, stage.onAccent);
-            button.dim(true);
-            button.say(context.getString(names[i]));
-            button.setOnClickListener(view -> {
-                DockBoard board = mArranging ? board() : null;
-                if (board == null) return;
-                board.setTool(board.tool() == tool ? DockBoard.TOOL_NONE : tool);
-                refresh();
-            });
-            head.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-            mToolButtons[i] = button;
-        }
-        EditGlyphButton link = new EditGlyphButton(context, R.drawable.ic_ms_link, stage.ink, stage.accent,
-            stage.onAccent);
-        link.dim(true);
-        link.say(context.getString(R.string.dock_board_link));
-        link.setOnClickListener(view -> {
+    @Nullable
+    private EditCardTabs buildLayoutSwitch(@NonNull Context context) {
+        if (!(mHost instanceof PlaceHost)) return null;
+        CharSequence[] labels = {context.getString(R.string.dock_board_home),
+            context.getString(R.string.dock_board_terminal), context.getString(R.string.dock_board_display)};
+        EditCardTabs layouts = EditCardTabs.buildOnStage(context, labels, SWITCH_HOME, index -> {
+            if (index == SWITCH_HOME) {
+                showPlace(EditPlaces.HOME);
+                return;
+            }
             DockBoard board = mArranging ? board() : null;
-            if (board != null) board.tapLink();
+            if (board != null) {
+                board.chooseWorkspaceLayout(index == SWITCH_DISPLAY
+                    ? DockBoard.LAYOUT_DISPLAY : DockBoard.LAYOUT_TERMINAL);
+            }
+            showWorkspace();
+            refresh();
         });
-        // Beside the switch, its room kept while it is hidden (Home's and Terminal's layouts): the
-        // switch keeps one width whichever layout it shows, so its segments never move under the finger.
-        head.addView(link, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        mLinkGlyph = link;
-        showLink(link, false);
-        return head;
+        layouts.row().setPadding(dp(4), 0, dp(4), 0);
+        return layouts;
     }
 
     /** A row's words in the ink, set later. */
@@ -4026,11 +3964,18 @@ public final class EditModeController {
         return mBin;
     }
 
-    /** The Appearance | Layout row of the Layout tab's sheet, for a test. */
+    /** Edit Dock's Home | Terminal | Display switch, for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
-    EditCardTabs layoutTabs() {
-        return mLayoutTabs;
+    EditCardTabs layoutSwitch() {
+        return mLayoutSwitch;
+    }
+
+    /** Edit Dock's "Same as Terminal" row, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View linkRow() {
+        return mLinkRow;
     }
 
     /** The place in front as a thing: Home or the Workspace. */
@@ -4693,23 +4638,12 @@ public final class EditModeController {
             mThingStrip.setLit(stripThingOf(selected, thing == null ? null : thing.parentId));
         }
         if (mArranging) {
-            // The board stands whatever of the Dock is selected: the path reads the whole way,
-            // Home > Dock > Layout (or Terminal > ...).
-            Thing dock = mThings.find(ThingIds.DOCK);
-            boolean onHome = !(mHost instanceof PlaceHost) || ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
-            List<BarPath.Segment> path = new java.util.ArrayList<>(3);
-            DockBoard shown = board();
-            int place = onHome ? R.string.dock_board_home
-                : shown != null && shown.workspaceLayout() == DockBoard.LAYOUT_DISPLAY
-                ? R.string.dock_board_display : R.string.dock_board_terminal;
-            path.add(new BarPath.Segment(onHome ? ThingIds.HOME : ThingIds.WORKSPACE, context.getString(place), false));
-            path.add(new BarPath.Segment(ThingIds.DOCK, dock == null ? "" : dock.label, false));
-            path.add(new BarPath.Segment(null, context.getString(R.string.edit_mode_tab_layout), true));
-            bar.setPath(path);
-            DockBoard dockBoard = board();
-            bar.showHelp(true, dockBoard != null && dockBoard.helpShown());
+            // Edit Dock's bar names no path: its middle picks which Dock is edited.
+            bar.showHelp(false, false);
+            bar.setCentre(mLayoutSwitch == null ? null : mLayoutSwitch.row());
         } else {
             bar.showHelp(false, false);
+            bar.setCentre(null);
             bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
                 context.getString(R.string.edit_mode_title),
                 count -> context.getString(R.string.edit_mode_several, count)));
@@ -4956,16 +4890,10 @@ public final class EditModeController {
             setVisible(mPreviewColumn, pose.shown() && !pose.board());
         }
         boolean board = pose.board();
-        // Hidden, the head keeps its frame: its height stands ready for the next pose.
-        if (mArrangeHead != null) {
-            if (board) {
-                setFrame(mArrangeHead, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    pose.right - pose.columnLeft);
-            }
-            showOrKeep(mArrangeHead, board);
-        }
         if (mThingStrip != null) {
             setFrame(mThingStrip, pose.paneLeft, pose.stripTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // Edit Dock is the Dock's alone: the other surfaces are a Back away.
+            showOrKeep(mThingStrip, !board);
         }
         if (mHandle != null) {
             // A wide pane has one sheet height: no handle.
@@ -5281,13 +5209,6 @@ public final class EditModeController {
     @Nullable
     ScrollView shelfScroll() {
         return mShelfScroll;
-    }
-
-    /** The Layout tab's head, for a test. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    View layoutHead() {
-        return mArrangeHead;
     }
 
     /** The preview buttons' column, for a test. */
@@ -5701,12 +5622,21 @@ public final class EditModeController {
         }
     }
 
-    /** The Dock card's tab: 0 Appearance, 1 Layout. */
+    /** What of the Dock is open: 0 its card, 1 Edit Dock. */
     public int dockTab() {
         return mCardTab[Card.BAR.ordinal()];
     }
 
-    /** The Dock section's tab row chose {@code tab}: written down for the carry, the sheet fits the new height. */
+    /** Whether Edit Dock was opened from the Dock's own card: Back goes there, and elsewhere leaves edit mode. */
+    private boolean mBoardFromCard;
+
+    /** The Dock card's Edit Dock row. */
+    public void openDockFromCard() {
+        setDockTab(DOCK_LAYOUT_TAB);
+        mBoardFromCard = mArranging;
+    }
+
+    /** The Dock card (0) or Edit Dock (1): written down for the carry, the sheet fits the new height. */
     public void setDockTab(int tab) {
         if (mCardTab[Card.BAR.ordinal()] == tab) return;
         mCardTab[Card.BAR.ordinal()] = tab;

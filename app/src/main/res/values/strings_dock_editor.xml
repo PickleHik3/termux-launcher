@@ -87,7 +87,9 @@
     <!-- The layout's own actions. -->
     <string name="dock_editor_less">Less</string>
     <string name="dock_editor_more">More</string>
-    <string name="dock_editor_reset">Reset this layout</string>
+    <string name="dock_editor_reset">Reset this Dock</string>
+    <string name="dock_editor_was_reset">The Dock was reset</string>
+    <string name="dock_edit_page">Edit Dock</string>
     <string name="dock_editor_copy">Copy as terl.conf</string>
 
     <!-- The Add button sheet. -->
@@ -275,7 +277,7 @@
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Top</string>
-    <string name="dock_board_link">Display uses Terminal\'s layout</string>
+    <string name="dock_board_link">Same as Terminal</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>

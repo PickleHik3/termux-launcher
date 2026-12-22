@@ -369,19 +369,49 @@ final class DockThingCards {
         LinearLayout appearance = group(context);
         moveInto(appearance, editMode.lookRows());
         moveInto(appearance, editMode.appearanceRows());
-        LinearLayout layoutTab = group(context);
-        // The tab row under the title line: Layout is answered by edit mode, which stands the board.
-        EditCardTabs tabs = EditCardTabs.build(context, new CharSequence[] {
-            context.getString(R.string.edit_mode_tab_appearance), context.getString(R.string.edit_mode_tab_layout)},
-            new View[] {appearance, layoutTab}, editMode.dockTab(), editMode::setDockTab);
-        EditCardTabs.addTo(stack, stack.getChildCount(), tabs,
-            DockEditorLook.dp(context, TAB_GAP_DP));
-        stack.addView(appearance);
-        stack.addView(layoutTab);
+        // What stands on the Dock is its own page's: one row opens it, first on the card.
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        under.topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
+        stack.addView(doorRow(context, context.getString(R.string.dock_edit_page), null, editMode::openEditDock), under);
+        stack.addView(appearance, new LinearLayout.LayoutParams(under));
     }
 
-    /** The gap under the title line before the tab row, as under every card's title. */
-    private static final int TAB_GAP_DP = 12;
+    /** The gap between a card's title line, its rows and its groups of rows. */
+    private static final int ROW_GAP_DP = 12;
+
+    /** A row that opens something: its label, {@code value} muted at the end, and a chevron. */
+    @NonNull
+    static LinearLayout doorRow(@NonNull Context context, @NonNull CharSequence label, @Nullable CharSequence value,
+                                @NonNull Runnable open) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
+        TextView name = DockEditorLook.text(context, label, 15);
+        row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (value != null) {
+            TextView says = DockEditorLook.text(context, value, 14);
+            says.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+            says.setSingleLine(true);
+            says.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(says, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        android.widget.ImageView chevron = new android.widget.ImageView(context);
+        chevron.setImageResource(R.drawable.ic_editor_chevron_right);
+        chevron.setImageTintList(android.content.res.ColorStateList.valueOf(DockEditorLook.ink(context)));
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int size = DockEditorLook.dp(context, 20);
+        row.addView(chevron, new LinearLayout.LayoutParams(size, size));
+        row.setContentDescription(value == null ? label : label + ", " + value);
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+            row.setBackgroundResource(ripple.resourceId);
+        }
+        row.setOnClickListener(v -> open.run());
+        return row;
+    }
 
     @NonNull
     private static LinearLayout group(@NonNull Context context) {
@@ -443,6 +473,15 @@ final class DockThingCards {
         holder.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         if (keys) DockEditorCards.extraKeys(column, controller);
+        TextView reset = DockEditorLook.text(context, context.getString(R.string.dock_editor_reset), 14);
+        reset.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+        reset.setGravity(Gravity.CENTER_VERTICAL);
+        reset.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
+        reset.setOnClickListener(v -> controller.resetNow());
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.topMargin = DockEditorLook.dp(context, ROW_GAP_DP);
+        column.addView(reset, at);
     }
 
     /** A segment's chip side padding when it reckons the width it wants beside its label, dp. */

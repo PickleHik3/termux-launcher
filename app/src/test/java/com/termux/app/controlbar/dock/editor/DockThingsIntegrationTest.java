@@ -1412,8 +1412,7 @@ public class DockThingsIntegrationTest {
             session.setKeyedChoice(EditSession.Keyed.DOCK_NAVIGATION_LOOK, look);
         }
         int tab;
-        @Override public int dockTab() { return tab; }
-        @Override public void setDockTab(int to) { tab = to; }
+        @Override public void openEditDock() { tab = 1; }
 
         void select(@NonNull String id) {
             assertNotNull(id, things.find(id));

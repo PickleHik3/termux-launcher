@@ -50,7 +50,9 @@
     <string name="dock_editor_on">Вкл.</string>
     <string name="dock_editor_less">Меньше</string>
     <string name="dock_editor_more">Больше</string>
-    <string name="dock_editor_reset">Сбросить эту раскладку</string>
+    <string name="dock_editor_reset">Сбросить этот Dock</string>
+    <string name="dock_editor_was_reset">Dock сброшен</string>
+    <string name="dock_edit_page">Изменить Dock</string>
     <string name="dock_editor_copy">Скопировать как terl.conf</string>
     <string name="dock_editor_scroll">Прокрутка</string>
     <string name="dock_editor_block_apps">Приложения</string>
@@ -213,7 +215,7 @@
     <string name="dock_board_terminal">Терминал</string>
     <string name="dock_board_display">Дисплей</string>
     <string name="dock_board_top">Верх</string>
-    <string name="dock_board_link">Дисплей использует раскладку терминала</string>
+    <string name="dock_board_link">Как в Терминале</string>
     <string name="dock_board_hint">Удерживайте элемент и тяните, чтобы переместить. Тяните за угол, чтобы изменить размер. Отпустите на корзине, чтобы убрать.</string>
     <string name="dock_editor_number">Номер</string>
     <string name="dock_table_items">Виджеты</string>

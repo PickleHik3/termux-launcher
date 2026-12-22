@@ -132,7 +132,8 @@ final class DockShelfFlow extends ViewGroup {
             TextView label = new TextView(context);
             label.setText(name);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
-            label.setTextColor(EditSurfaceLook.ink(context));
+            // Quieter than what the widget itself says: "Battery" never competes with its 100%.
+            label.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(EditSurfaceLook.ink(context), 0xB3));
             label.setSingleLine(true);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LayoutParams at = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -154,8 +155,13 @@ final class DockShelfFlow extends ViewGroup {
         WidgetFace(@NonNull Context context, @NonNull android.graphics.Picture picture, int dockInk) {
             super(context);
             mPicture = picture;
-            boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(dockInk | 0xFF000000) > 0.4;
-            mGround.setColor(lightInk ? 0xFF131419 : 0xFFF3F2F9);
+            // A step off the sheet, so the widget stands out of it; where the Dock's ink would not read
+            // on that (a dark Dock over a light sheet), the ground the ink was made for.
+            int ink = dockInk | 0xFF000000;
+            int raised = EditSurfaceLook.raisedFill(context) | 0xFF000000;
+            boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(ink) > 0.4;
+            mGround.setColor(androidx.core.graphics.ColorUtils.calculateContrast(ink, raised) >= 4.5 ? raised
+                : lightInk ? 0xFF131419 : 0xFFF3F2F9);
             mRim.setColor((dockInk & 0x00FFFFFF) | (EditSurfaceLook.HAIRLINE_ALPHA << 24));
             mRim.setStyle(Paint.Style.STROKE);
             mRim.setStrokeWidth(Math.max(1f, context.getResources().getDisplayMetrics().density));
