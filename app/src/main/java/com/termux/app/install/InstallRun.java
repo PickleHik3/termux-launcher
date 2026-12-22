@@ -209,8 +209,10 @@ public final class InstallRun {
         SharedPreferences store = store(app);
         InstallJob.Kind cut = store == null ? null : InstallJob.Kind.of(store.getString(KEY_RUNNING_KIND, null));
         if (store != null && store.contains(KEY_WAITING)) {
+            // Each its own moment: Home tells one from another by it.
+            long now = System.currentTimeMillis();
             for (InstallJob never : waitingFrom(store.getString(KEY_WAITING, null))) {
-                unfinished.add(new Unfinished(never, System.currentTimeMillis(), State.INTERRUPTED));
+                unfinished.add(new Unfinished(never, now++, State.INTERRUPTED));
             }
             store.edit().remove(KEY_WAITING).apply();
         }
