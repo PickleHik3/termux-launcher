@@ -118,6 +118,15 @@ public class ControlBarFrequentAppsTest {
         return labels;
     }
 
+    /**
+     * The pins as saved. The process's one repository keeps what it read, and an earlier test's art
+     * thread asking for it under its own context leaves {@link #pins} holding an old copy.
+     */
+    private List<PinnedItem> storedPins() {
+        return new LauncherConfigRepository(com.termux.shared.termux.settings.preferences
+            .TermuxAppSharedPreferences.build(activity, false)).loadPinnedItems();
+    }
+
     private void touch(int action, float x, float y, long at) {
         view.onTouchEvent(MotionEvent.obtain(t, t + at, action, x, y, 0));
     }
@@ -195,7 +204,7 @@ public class ControlBarFrequentAppsTest {
         touch(MotionEvent.ACTION_UP, toX, toY, 800L);
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000L));
         List<String> pinned = new ArrayList<>();
-        for (PinnedItem item : pins.loadPinnedItems()) pinned.add(((PinnedAppItem) item).appRef.packageName);
+        for (PinnedItem item : storedPins()) pinned.add(((PinnedAppItem) item).appRef.packageName);
         assertEquals(Arrays.asList("p", "q", "a"), pinned);
         assertEquals("not opened as well", Collections.singletonList("menu a"), heard);
     }
@@ -222,7 +231,7 @@ public class ControlBarFrequentAppsTest {
         @Override public void showHomePage(int page) { }
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() {
             List<ControlBarView.PinnedApp> out = new ArrayList<>();
-            for (PinnedItem item : pins.loadPinnedItems()) {
+            for (PinnedItem item : storedPins()) {
                 AppRef app = ((PinnedAppItem) item).appRef;
                 out.add(tileOf(new LauncherAppEntry(app, app.packageName, null)));
             }
