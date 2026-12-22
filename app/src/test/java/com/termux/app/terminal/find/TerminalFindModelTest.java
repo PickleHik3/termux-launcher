@@ -9,6 +9,8 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
+import java.util.stream.Collectors;
 
 public class TerminalFindModelTest {
 
@@ -40,6 +42,43 @@ public class TerminalFindModelTest {
 
         assertEquals(3, model.matches().size());
         assertEquals("3/3", model.counter());
+    }
+
+    @Test public void aQueryThatMatchesEverywhereKeepsTheMatchesNearestTheScreen() {
+        String[] rows = new String[900];
+        Arrays.fill(rows, "line");
+        TerminalFindModel model = model(rows);
+        model.typeText("e");
+
+        assertEquals(TerminalFindModel.MAX_MATCHES, model.matches().size());
+        assertEquals("the newest row", 899, model.matches().get(model.currentIndex()).row);
+        assertEquals(400, model.matches().get(0).row);
+    }
+
+    /** Typed a letter at a time, deleted from or replaced, a query finds what it finds typed whole. */
+    @Test public void howAQueryWasTypedDoesNotChangeWhatItFinds() {
+        Random random = new Random(5);
+        String[] rows = new String[700];
+        for (int i = 0; i < rows.length; i++) {
+            StringBuilder row = new StringBuilder();
+            for (int c = random.nextInt(12); c > 0; c--) row.append("abAB ".charAt(random.nextInt(5)));
+            rows[i] = row.toString();
+        }
+        TerminalFindModel typed = model(rows);
+        for (int step = 0; step < 400; step++) {
+            if (typed.query().length() > 4) typed.replaceQuery("b".repeat(random.nextInt(2)));
+            else if (!typed.query().isEmpty() && random.nextInt(4) == 0) typed.backspace();
+            else typed.typeText("abAB".charAt(random.nextInt(4)) + "");
+            TerminalFindModel whole = model(rows);
+            whole.replaceQuery(typed.query());
+            assertEquals("\"" + typed.query() + "\"", places(whole), places(typed));
+            assertEquals(whole.counter(), typed.counter());
+        }
+    }
+
+    private static List<String> places(TerminalFindModel model) {
+        return model.matches().stream().map(m -> m.row + ":" + m.startColumn + "-" + m.endColumn)
+            .collect(Collectors.toList());
     }
 
     @Test public void stepWrapsBothWaysLikeVimsNAndShiftN() {

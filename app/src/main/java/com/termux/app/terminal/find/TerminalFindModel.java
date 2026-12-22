@@ -22,7 +22,10 @@ import java.util.Locale;
  */
 public final class TerminalFindModel {
 
-    /** Beyond this the session stops collecting; a query matching everything is not a search. */
+    /**
+     * The most matches kept, the ones nearest the screen; a query matching everything is not a
+     * search.
+     */
     public static final int MAX_MATCHES = 500;
 
     public enum Mode { TYPING, NAVIGATE, SELECT }
@@ -60,6 +63,8 @@ public final class TerminalFindModel {
     @NonNull private final List<Line> lines;
     @NonNull private final StringBuilder query = new StringBuilder();
     @NonNull private final List<Match> matches = new ArrayList<>();
+    /** The query {@link #matches} answers, in lower case; empty before the first. */
+    @NonNull private String searched = "";
     @NonNull private Mode mode = Mode.TYPING;
     @NonNull private Selection selection = Selection.NONE;
     private int current = -1;
@@ -287,25 +292,41 @@ public final class TerminalFindModel {
     // --------------------------------------------------------------------------------- searching
 
     private void research() {
+        String needle = query.toString().toLowerCase(Locale.ROOT);
+        // One more letter can only match in rows the query matched without it, when those are all
+        // known; anything else is looked for in every row.
+        boolean narrows = !searched.isEmpty() && needle.startsWith(searched)
+            && matches.size() < MAX_MATCHES;
+        List<Line> rows = narrows ? matchedLines() : lines;
+        searched = needle;
         matches.clear();
         current = -1;
-        String needle = query.toString().toLowerCase(Locale.ROOT);
         if (needle.isEmpty()) return;
-        for (Line line : lines) {
-            String haystack = line.text.toLowerCase(Locale.ROOT);
-            int from = 0;
-            while (matches.size() < MAX_MATCHES) {
-                int index = haystack.indexOf(needle, from);
-                if (index < 0) break;
-                matches.add(new Match(line.row, index, index + needle.length() - 1));
-                from = index + 1;
+        // From the newest row up, so a query that matches everywhere keeps the matches nearest the
+        // screen.
+        for (int i = rows.size() - 1; i >= 0 && matches.size() < MAX_MATCHES; i--) {
+            String haystack = rows.get(i).text.toLowerCase(Locale.ROOT);
+            int index = haystack.lastIndexOf(needle);
+            while (index >= 0 && matches.size() < MAX_MATCHES) {
+                matches.add(new Match(rows.get(i).row, index, index + needle.length() - 1));
+                index = haystack.lastIndexOf(needle, index - 1);
             }
-            if (matches.size() >= MAX_MATCHES) break;
         }
         if (matches.isEmpty()) return;
+        Collections.reverse(matches);
         // Start on the last match: the newest output is where the eye already is, and it is what
         // the old sheet's newest-first list put at the top.
         current = matches.size() - 1;
+    }
+
+    /** The rows that hold a match, oldest first. */
+    @NonNull
+    private List<Line> matchedLines() {
+        List<Line> rows = new ArrayList<>();
+        for (Match match : matches)
+            if (rows.isEmpty() || rows.get(rows.size() - 1).row != match.row)
+                rows.add(lines.get(match.row - firstRow()));
+        return rows;
     }
 
     @Nullable
