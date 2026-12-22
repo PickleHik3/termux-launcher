@@ -83,14 +83,18 @@ public final class RetroVeil {
         + "uniform float uStripes;\n"
         // The phosphor's colour, and how far it tints the screen (RetroVeil#tintAmount).
         + "uniform float4 uScreenTint;\n"
+        // 1 lays every line's average in its place: a pane on the move (RetroEffectBinder).
+        + "uniform float uFlat;\n"
         + "const float TAU = 6.2831853;\n"
         + "float gapAt(float2 q) {\n"
+        + "    if (uFlat > 0.5) return mix(0.5, 0.4536, uGrid);\n"
         + "    float2 g = 0.5 - 0.5 * cos(TAU * q / uPeriod);\n"
         + "    float2 thin = g * g * g * g;\n"
         + "    return mix(g.y, max(thin.x, thin.y), uGrid);\n"
         + "}\n"
         // Three smooth stripes a third of a period apart, each 1 in its own middle.
         + "float3 stripesAt(float x) {\n"
+        + "    if (uFlat > 0.5) return float3(0.5);\n"
         + "    return 0.5 + 0.5 * cos(TAU * (x / uPeriod - float3(1.0, 3.0, 5.0) / 6.0));\n"
         + "}\n"
         + "float3 veilAt(float2 q) {\n"

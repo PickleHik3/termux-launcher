@@ -28,6 +28,8 @@ public final class RetroUniforms {
     public float period;
     /** How much of the veil is over this pane: 1 on the Workspace, 0 on Home and with no veil. */
     public float veil;
+    /** 1 for a pane on the move, drawn with its lines' average ({@link #moving(float)}). */
+    public float moving;
     /** The card the effect is cut to, {@code left, top, right, bottom} in the pane's own px. */
     public float cardLeft;
     public float cardTop;
@@ -93,6 +95,7 @@ public final class RetroUniforms {
         this.density = density;
         this.period = period;
         this.veil = veil;
+        moving = 0f;
         bend = 0f;
         amount = 1f;
         lightGround = 0f;
@@ -104,6 +107,23 @@ public final class RetroUniforms {
         flicker = 0f;
         time = 0f;
         return card(0f, 0f, width, height, 0f, height);
+    }
+
+    /** The steps a moving pane follows the veil in. */
+    private static final int MOVING_STEPS = 5;
+
+    /**
+     * The pane is on the move, after {@link #place}: which rows its lines fall on no longer counts
+     * and the veil is followed in steps, so its picture stays the same for many frames and is only
+     * drawn somewhere else. With no veil at all it draws its own lines, which move with it.
+     */
+    @NonNull
+    public RetroUniforms moving(float veil) {
+        this.veil = Math.round(veil * MOVING_STEPS) / (float) MOVING_STEPS;
+        moving = this.veil > 0f ? 1f : 0f;
+        phaseX = 0f;
+        phaseY = 0f;
+        return this;
     }
 
     /** The card the effect is cut to, after {@link #place}. */
@@ -173,6 +193,7 @@ public final class RetroUniforms {
         density = o.density;
         period = o.period;
         veil = o.veil;
+        moving = o.moving;
         cardLeft = o.cardLeft;
         cardTop = o.cardTop;
         cardRight = o.cardRight;
@@ -204,6 +225,7 @@ public final class RetroUniforms {
             && same(phaseX, o.phaseX) && same(phaseY, o.phaseY)
             && same(scaleX, o.scaleX) && same(scaleY, o.scaleY)
             && same(density, o.density) && same(period, o.period) && same(veil, o.veil)
+            && same(moving, o.moving)
             && same(cardLeft, o.cardLeft) && same(cardTop, o.cardTop)
             && same(cardRight, o.cardRight) && same(cardBottom, o.cardBottom)
             && same(radius, o.radius) && same(bendBottom, o.bendBottom)

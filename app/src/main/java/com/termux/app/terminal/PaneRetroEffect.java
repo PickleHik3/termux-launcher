@@ -278,6 +278,7 @@ public final class PaneRetroEffect {
             shader.setFloatUniform("uOrigin", u.phaseX, u.phaseY);
             shader.setFloatUniform("uScale", u.scaleX, u.scaleY);
             shader.setFloatUniform("uVeil", u.veil);
+            shader.setFloatUniform("uFlat", u.moving);
             shader.setFloatUniform("uDensity", u.density);
             shader.setFloatUniform("uCard", u.cardLeft, u.cardTop, u.cardRight, u.cardBottom);
             shader.setFloatUniform("uRadius", u.radius);

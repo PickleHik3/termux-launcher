@@ -78,6 +78,18 @@ public final class RetroEffectBinder {
     @NonNull private final float[] mScale = new float[2];
     @NonNull private final float[] mVeilScale = new float[2];
     @NonNull private final float[] mCard = new float[5];
+    /** Where the pane stood in the veil and how much of it, at the last frame; NaN before one. */
+    private float mSeenX = Float.NaN;
+    private float mSeenY = Float.NaN;
+    private float mSeenVeil;
+    /** The pane has moved within {@link #SETTLE_MS}: it wears {@link RetroUniforms#moving}. */
+    private boolean mMoving;
+    /** How long a pane stands still before its lines are laid on their exact rows again. */
+    private static final long SETTLE_MS = 80L;
+    @NonNull private final Runnable mSettle = () -> {
+        mMoving = false;
+        refresh();
+    };
     @NonNull private final PaneScreenEvent.Slot mEvent = new PaneScreenEvent.Slot();
     /** 0..1: how far the picture is dimmed ({@link #setDim}); a pane out of focus is 1. */
     private float mDim;
@@ -182,7 +194,7 @@ public final class RetroEffectBinder {
 
     /** What the glass under the picture is multiplied by, RGB ({@link RetroVeil#glassTint}). */
     int glassTint() {
-        return mUndrawn || !mApplied ? 0xFFFFFFFF : RetroVeil.glassTint(mStyle, mOnScreen.veil);
+        return mUndrawn || !mApplied ? 0xFFFFFFFF : RetroVeil.glassTint(mStyle, mSeenVeil);
     }
 
     private float styleBend() {
@@ -333,13 +345,26 @@ public final class RetroEffectBinder {
             toVeilX /= mVeilScale[0];
             toVeilY /= mVeilScale[1];
         }
+        float share = veil == null ? 0f : veil.share();
+        if (originX != mSeenX || originY != mSeenY || share != mSeenVeil) {
+            // The first place it is seen at is no move.
+            if (!Float.isNaN(mSeenX)) {
+                mMoving = true;
+                mView.removeCallbacks(mSettle);
+                mView.postDelayed(mSettle, SETTLE_MS);
+            }
+            mSeenX = originX;
+            mSeenY = originY;
+            mSeenVeil = share;
+        }
         float radius = mShape.card(mView, mCard);
         boolean tube = mStyle.usesCrt();
         mScratch.place(width, height, originX, originY, toVeilX, toVeilY, density,
-                RetroVeil.periodPx(mStyle, density), veil == null ? 0f : veil.share())
+                RetroVeil.periodPx(mStyle, density), share)
             .card(mCard[0], mCard[1], mCard[2], mCard[3], radius, mCard[4])
             .tuning(mAmount, styleBend())
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
+        if (mMoving) mScratch.moving(share);
         long now = SystemClock.uptimeMillis();
         if (mFlicker > 0f && tube)
             mScratch.ambient(mFlicker, PaneAmbient.clockSeconds(now - mAmbientOrigin));
@@ -392,6 +417,9 @@ public final class RetroEffectBinder {
 
     private void clear() {
         mEvent.clear();
+        mView.removeCallbacks(mSettle);
+        mMoving = false;
+        mSeenX = Float.NaN;
         if (!mApplied) return;
         mApplied = false;
         mOnScreenStyle = PaneRetroStyle.NONE;

@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -21,7 +22,10 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+
+import java.time.Duration;
 
 /** What a pane's effect is made from and when it is made again, and the veil it stands under. */
 @RunWith(RobolectricTestRunner.class)
@@ -49,6 +53,11 @@ public class RetroEffectBinderTest {
         pane = new View(activity);
         root.addView(pane, new FrameLayout.LayoutParams(200, 300));
         pane.layout(0, 0, 200, 300);
+    }
+
+    /** Long enough for a moved pane to count as standing still. */
+    private static void settle() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200));
     }
 
     @NonNull
@@ -83,9 +92,38 @@ public class RetroEffectBinderTest {
         assertEquals(2, binder.mWraps);
         binder.setTuning(RetroTuning.amount(80), RetroTuning.bend(35));
         assertEquals(2, binder.mWraps);
-        pane.layout(0, 1, 200, 301);
+        pane.setTranslationY(1f);
         binder.refresh();
+        settle();
         assertEquals(3, binder.mWraps);
+    }
+
+    /**
+     * On its way to Home a pane keeps one picture for many frames, its shader run a few times and
+     * not once a frame; standing still again it has its rows exactly, whatever it passed.
+     */
+    @Test
+    public void aMovingPaneMakesFewEffectsAndEndsOnItsExactRows() {
+        RetroVeilView veil = veil();
+        veil.setLook(PaneRetroStyle.CRT, 1f);
+        veil.setShare(1f);
+        RetroEffectBinder binder = new RetroEffectBinder(pane, whole);
+        binder.setStyle(PaneRetroStyle.CRT);
+        int before = binder.mWraps;
+        for (int i = 1; i <= 30; i++) {
+            pane.setTranslationY(7 * i);
+            veil.setShare(1f - i / 60f);
+            binder.refresh();
+        }
+        assertTrue("made " + (binder.mWraps - before), binder.mWraps - before <= 6);
+
+        settle();
+        RetroUniforms still = new RetroUniforms();
+        still.copyFrom(binder.mOnScreen);
+        assertEquals(0.5f, still.veil, 0f);
+        assertEquals(RetroUniforms.phase(210f, still.period), still.phaseY, 0.001f);
+        binder.refresh();
+        assertTrue("nothing more at rest", still.equals(binder.mOnScreen));
     }
 
     /**
@@ -101,6 +139,7 @@ public class RetroEffectBinderTest {
         for (float share : new float[] {1f, 0.4f, 0f}) {
             veil.setShare(share);
             binder.refresh();
+            settle();
             assertEquals(share, binder.mOnScreen.veil, 0f);
             assertEquals("drawn only where some of it shows", share > 0f, veil.getVisibility() == View.VISIBLE);
         }
