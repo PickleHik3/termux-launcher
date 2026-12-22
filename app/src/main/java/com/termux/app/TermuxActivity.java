@@ -2743,6 +2743,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // callback if it succeeds.
             if (!bindService(serviceIntent, this, 0))
                 throw new RuntimeException("bindService() failed");
+            if (TermuxService.isNotificationHeld())
+                mQuietServiceHeld = bindService(serviceIntent, mQuietService, Context.BIND_AUTO_CREATE);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "TermuxActivity failed to start TermuxService", e);
             com.termux.app.notice.AppNotice.show(this, getString(e.getMessage() != null && e.getMessage().contains("app is in background") ? R.string.error_termux_service_start_failed_bg : R.string.error_termux_service_start_failed_general), true);
@@ -3639,7 +3641,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void releaseHeldNotification() {
-        if (mTermuxService != null) mTermuxService.releaseNotification();
+        if (mTermuxService == null) return;
+        mTermuxService.releaseNotification();
+        letGoOfQuietService();
+    }
+
+    /**
+     * Keeps the service while it shows no notification: Android stops such a one a minute after the
+     * app leaves the screen, and the activity, bound without BIND_AUTO_CREATE, would close with it.
+     */
+    private final ServiceConnection mQuietService = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {}
+        @Override public void onServiceDisconnected(ComponentName name) {}
+    };
+    private boolean mQuietServiceHeld;
+
+    private void letGoOfQuietService() {
+        if (!mQuietServiceHeld) return;
+        mQuietServiceHeld = false;
+        unbindService(mQuietService);
     }
 
     /**
@@ -13188,6 +13208,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
         }
+        letGoOfQuietService();
         try {
             unbindService(this);
         } catch (Exception e) {
