@@ -17,14 +17,16 @@
 #   settings        Settings
 #   shot NAME       screenshot to $OUT/NAME.png, prints the path
 #   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (1-2 min)
-#   smoke edit      the same for edit mode: every surface on its strip
+#   smoke edit [light|dark|large]
+#                   the same for edit mode: every page of every card on its strip, top and end, in
+#                   light, in dark and with large text, or in the one named (about 1-2 min each)
 #   done            stock launcher back as home, app stopped, lease released
 #
 # A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
 # ad). The default APK is this checkout's debug x86_64 build (gradle-slot :app:assembleDebug).
 set -u
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -gt 0 ] || usage
 SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
 PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
@@ -126,24 +128,65 @@ smoke() {
 }
 # A strip entry's centre as "x y"; the strip scrolls, so a later one may not be there yet.
 chip() { tree | grep "edit_strip_$1" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '; }
-smoke_edit() {
-    local n=1 c at first
-    a logclear >/dev/null 2>&1
+# The pages of each card, by the English names on their tabs; a renamed one fails its step.
+pages() {
+    case "$1" in
+    global) echo Look Shape Colour Reading ;;
+    wallpaper) echo Photo Video Shader ;;
+    home) echo Layout Icons ;;
+    workspace) echo Look Shape Terminal Display ;;
+    keyboard) echo Layout Appearance ;;
+    esac
+}
+# Taps the control whose text is exactly $1.
+tab() { local at; at=$(tree | grep "text=\"$1\".*\[clickable" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '); [ -n "$at" ] && a tap $at >/dev/null 2>&1; }
+# The page as it opens and, where it goes on under the screen's end, its end.
+page_shots() {
+    sleep 1; shot "$1"
+    a swipe 100 2250 100 1500 300 >/dev/null 2>&1; sleep 1; shot "$1-end"
+    if cmp -s "$OUT/$1.png" "$OUT/$1-end.png"; then rm "$OUT/$1-end.png"; return; fi
+    a swipe 100 1300 100 2300 200 >/dev/null 2>&1
+}
+smoke_edit_in() {
+    local look=$1 n=1 c p at first
     home
     a shell am start -n "$ACT" --es com.termux.app.extra.EDIT_MODE_CARD rest >/dev/null 2>&1
-    within 10 editing; step "edit mode opens" $?; shot edit-0-open
+    within 10 editing; step "$look: edit mode opens" $?; shot "edit-$look-0-open"
     for c in global wallpaper home workspace dock keyboard; do
         at=$(chip $c)
         if [ -z "$at" ]; then
             first=$(chip dock); [ -z "$first" ] || a swipe $first $((${first% *} - 500)) ${first#* } 500 >/dev/null 2>&1
             sleep 1; at=$(chip $c)
         fi
-        [ -n "$at" ] && a tap $at >/dev/null 2>&1; step "edit strip: $c" $?
-        sleep 1.5; shot "edit-$n-$c"; n=$((n + 1))
+        [ -n "$at" ] && a tap $at >/dev/null 2>&1; step "$look: edit strip: $c" $?
+        if [ -z "$(pages $c)" ]; then page_shots "edit-$look-$n-$c"; fi
+        for p in $(pages $c); do
+            tab "$p"; step "$look: $c: $p" $?
+            page_shots "edit-$look-$n-$c-$p"
+        done
+        n=$((n + 1))
     done
     # Back first closes what the last card raised (a keyboard, a selection), then edit mode.
     for c in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
-    within 5 edit_closed; step "Back leaves edit mode" $?
+    within 5 edit_closed; step "$look: Back leaves edit mode" $?
+}
+smoke_edit() {
+    local look night font
+    night=$(a shell cmd uimode night | grep -o 'yes\|no\|auto'); font=$(a shell settings get system font_scale)
+    # Whatever ends the run, the phone goes back to the look and the text size it had.
+    trap 'a shell cmd uimode night '"${night:-no}"' >/dev/null; a shell settings put system font_scale '"${font/null/1.0}"' >/dev/null' EXIT
+    a logclear >/dev/null 2>&1
+    for look in ${1:-light dark large}; do
+        case "$look" in
+        light) a shell 'cmd uimode night no; settings put system font_scale 1.0' >/dev/null ;;
+        dark) a shell 'cmd uimode night yes; settings put system font_scale 1.0' >/dev/null ;;
+        large) a shell 'cmd uimode night no; settings put system font_scale 1.3' >/dev/null ;;
+        *) usage ;;
+        esac
+        # The layout keeps the old scale until the app starts again.
+        a stop "$PKG" >/dev/null 2>&1; start; sleep 3
+        smoke_edit_in "$look"
+    done
     no_crash; step "no crash" $?
     return $((fails > 0))
 }
@@ -151,7 +194,7 @@ smoke_edit() {
 case "$1" in
 fresh)  install "${2:-}" --fresh ;;
 update) install "${2:-}" ;;
-smoke)  case "${2:-}" in edit) smoke_edit ;; "") smoke ;; *) usage ;; esac ;;
+smoke)  case "${2:-}" in edit) smoke_edit "${3:-}" ;; "") smoke ;; *) usage ;; esac ;;
 ready|home|drawer|settings) "$1" ;;
 run)    : "${2:?ID}"; run "$(printf '%q ' "${@:2}")" ;;
 sh)     tshell "${2:?CMD}" ;;
