@@ -3811,11 +3811,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Opens the setup wizard when its version has not been finished; true when it is up. It does
-     * not wait for the terminal: its pages say how that goes.
+     * Opens the setup wizard when its version has not been finished, or when a run of it was cut
+     * short by a new activity; true when it is up. It does not wait for the terminal: its pages say
+     * how that goes.
      */
     private boolean openSetupWizardIfDue() {
         if (mPreferences == null) return false;
+        if (setupWizard().resumeRun()) return true;
         com.termux.app.setup.SetupWizardGate.Decision decision = setupWizardDecision();
         if (!decision.show) return false;
         setupWizard().open(decision.updater);
@@ -13618,7 +13620,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void retryFailedSetup() {
         TermuxInstaller.forgetFailure();
         com.termux.app.setup.progress.SetupProgress.get(this).check();
-        mTerminalWantedAfterSetup = mTilingDesktop == null || !mTilingDesktop.hasTerminal();
+        // The first launch only gets the terminal ready; where it ends says whether one opens.
+        boolean firstLaunch = mSetupWizard != null && mSetupWizard.isActive();
+        mTerminalWantedAfterSetup = !firstLaunch
+            && (mTilingDesktop == null || !mTilingDesktop.hasTerminal());
         startBootstrapAndSession(null);
     }
 

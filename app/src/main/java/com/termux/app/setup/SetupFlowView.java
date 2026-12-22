@@ -5,9 +5,11 @@ import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -76,6 +78,8 @@ final class SetupFlowView extends FrameLayout {
     @NonNull private final Drawable mOverWallpaper;
     @NonNull private final Drawable mPlain;
     @NonNull private Insets mInsets = Insets.NONE;
+    /** When the page in view came up, on the uptime clock. */
+    private long mShownAt;
 
     SetupFlowView(@NonNull Context context, @NonNull Callbacks callbacks) {
         super(context);
@@ -152,7 +156,9 @@ final class SetupFlowView extends FrameLayout {
         mSecondary.setAllCaps(false);
         mSecondary.setTextColor(SetupUi.onSurface(this));
         mSecondary.setMinHeight(dp(52));
-        mSecondary.setOnClickListener(view -> callbacks.onSecondary());
+        mSecondary.setOnClickListener(view -> {
+            if (takesTaps()) callbacks.onSecondary();
+        });
         LinearLayout.LayoutParams quiet = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,
             LayoutParams.WRAP_CONTENT);
         quiet.setMarginEnd(dp(8));
@@ -161,7 +167,9 @@ final class SetupFlowView extends FrameLayout {
         mPrimary.setAllCaps(false);
         mPrimary.setTextSize(16f);
         mPrimary.setMinHeight(dp(56));
-        mPrimary.setOnClickListener(view -> callbacks.onContinue());
+        mPrimary.setOnClickListener(view -> {
+            if (takesTaps()) callbacks.onContinue();
+        });
         footer.addView(mPrimary, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
         mColumn.addView(footer, SetupUi.matchWrap(0));
     }
@@ -180,11 +188,21 @@ final class SetupFlowView extends FrameLayout {
         // The new page is as tall as the old one only once it is laid out.
         mScroll.post(() -> mScroll.scrollTo(0, at));
         if (!keepPlace) {
+            mShownAt = SystemClock.uptimeMillis();
             ViewCompat.setAccessibilityPaneTitle(this, page.announce);
             // A keyboard starts on the main button; a finger is not shown a focus it did not ask for.
             if (!isInTouchMode()) mPrimary.requestFocus();
         }
         holdFocus();
+    }
+
+    /**
+     * The foot's buttons are the same views on every page, so the second tap of a double tap lands
+     * on the next page's: it is not an answer to a page nobody has seen.
+     */
+    private boolean takesTaps() {
+        return SystemClock.uptimeMillis() - mShownAt
+            >= ViewConfiguration.getDoubleTapTimeout() + ViewConfiguration.getTapTimeout();
     }
 
     /** The focus is in here: with nothing focused the keys would go to the terminal behind. */

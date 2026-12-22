@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -120,8 +119,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     private boolean mSuspended;
     /** Getting around alone, opened from Settings: nothing is written or marked when it closes. */
     private boolean mGuideOnly;
-    /** This run is the first of this version of the flow. */
-    private boolean mFirstRun;
     @Nullable private SetupSection mShown;
     @Nullable private SetupState mState;
     private final List<SetupSection> mSections = new ArrayList<>();
@@ -185,6 +182,17 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         open(updater, false);
     }
 
+    /**
+     * Opens the run that was under way in this process when its activity went, where it was; true
+     * when one is up. A repeat run is due by no version, so only this brings it back.
+     */
+    public boolean resumeRun() {
+        if (!FlowResume.pending())
+            return false;
+        open(FlowResume.updater());
+        return mOpen;
+    }
+
     /** Opens the Getting around card by itself (Settings); its button closes it. */
     public void openGettingAround() {
         if (mOpen)
@@ -196,7 +204,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (mOpen)
             return;
         mGuideOnly = guideOnly;
-        mFirstRun = !guideOnly && !ranBefore();
         View root = mHost.findView(R.id.terminal_root_container);
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         if (root == null || content == null)
@@ -321,12 +328,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (type == LookSection.class) return new LookSection();
         if (type == DockSection.class) return new DockSection();
         return new FirstTimeSetupSection();
-    }
-
-    /** Whether this version of the flow was finished before, so this run is a repeat. */
-    private boolean ranBefore() {
-        TermuxAppSharedPreferences prefs = mHost.preferences();
-        return prefs != null && prefs.getSetupWizardVersion() >= SetupWizardGate.CURRENT;
     }
 
     /** A hardware key while a step is up: the step's to take before the launcher's own shortcuts. */
@@ -910,9 +911,10 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     /** The activity is back in front (a system page was left): the cards read the phone again. */
     public void onActivityResumed() {
-        // A first run that another activity finished meanwhile (Home after making Trmx the home
-        // app starts one, and the run carries on there) has nothing left to ask here.
-        if (isActive() && mCards == null && mFirstRun && ranBefore()) {
+        // A run that another activity finished meanwhile (Home after making Trmx the home app
+        // starts one, and the run carries on there) has nothing left to ask here.
+        if (isActive() && mCards == null && !mGuideOnly && mState != null
+            && FlowResume.picks() != mState.picks()) {
             close(false);
             return;
         }
@@ -959,7 +961,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 startSafely(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 break;
             case SetupCards.NOTIFICATIONS:
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !mNotificationDenied
+                if (!mNotificationDenied && PermissionActions.canAskNotifications(context)
                     && ContextCompat.checkSelfPermission(context,
                         Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
