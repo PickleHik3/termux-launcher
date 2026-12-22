@@ -156,7 +156,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
 
             @Override public void bringToFront(@NonNull TerminalSession session) {
-                setCurrentSession(session);
+                if (!mHost.goToShell(session)) setCurrentSession(session);
             }
         });
         this.mClipboard = TerminalClipboard.create(context, mSignals);

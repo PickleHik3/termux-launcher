@@ -3437,8 +3437,8 @@ public class LauncherCtlApiServer {
             "list prints one line per action, tab separated: its id, its name in the palette, and\n" +
             "NAME= for each value it takes. run does what picking it in the palette does, so it goes to\n" +
             "a place or opens a screen without a swipe. The launcher must be on screen.\n" +
-            "What the palette asks about first (closing a pane, pasting, sharing) answers needs_user:\n" +
-            "that is for the person at the screen.\n" +
+            "Some answer needs_user: closing, pasting, copying, sharing, dictation and a restart are for\n" +
+            "the person at the screen; for a new pane or window use pane open or window open.\n" +
             "\n" +
             "  launcherctl action run wall.widgets            # Home\n" +
             "  launcherctl action run app.open_app_drawer\n" +

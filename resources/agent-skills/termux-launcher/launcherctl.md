@@ -93,9 +93,9 @@ Workspace last used), `workspace.go.N`, `overview.toggle`, `app.open_app_drawer`
 follow the phone's language, ids do not. An action works on what the user has in front of them, so for
 your own panes use `pane` and `window`, which take an id.
 
-403 `needs_user`: the palette asks before that one (closing a pane, pasting, sharing, a restart), or it
-would copy the user's selection or open the microphone. Ask the user to pick it; do not look for
-another way. 404 `no_action`: no such id. 409 `activity_not_running`: the launcher is not on screen.
+403 `needs_user`: not open to scripts. For a new pane or window use `pane open` or `window open`; for
+the rest (closing, pasting, copying or sharing the user's text, dictation, a restart) ask the user to
+pick it in the palette, and do not look for another way. 404 `no_action`: no such id. 409 `activity_not_running`: the launcher is not on screen.
 
 ## Panes
 

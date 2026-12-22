@@ -232,14 +232,11 @@ public final class ShellSignals {
 
     /**
      * A status notice is raised only when its pane is not on screen, which includes its pane being
-     * the current one while Home is showing: a tap always brings the pane and the terminal in.
+     * the current one while Home is showing: a tap always goes to the pane.
      */
     private boolean raiseStatusNotice(@NonNull TerminalSession session, @Nullable String headline,
                                       @NonNull String detail) {
-        return raiseShellNotice(headline, detail, () -> {
-            if (session != mHost.currentSession()) mNotices.bringToFront(session);
-            mHost.goToWallPage("terminal");
-        });
+        return raiseShellNotice(headline, detail, () -> mNotices.bringToFront(session));
     }
 
     private boolean raiseShellNotice(@Nullable String headline, @NonNull String detail,

@@ -497,10 +497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Runnable go = () -> {
             // A session that has closed falls back to the Terminal page.
             if (session == null) terminalHost().goToWallPage("terminal");
-            else if (focus) {
-                activateSessionInPanes(session);
-                terminalHost().goToWallPage("terminal");
-            }
+            else if (focus && !terminalHost().goToShell(session)) activateSessionInPanes(session);
             if (session != null && name != null && !name.isEmpty())
                 session.notificationActivated(name, button);
             if (unsentReply != null && !unsentReply.isEmpty()) showUnsentReplyNotice(unsentProgram, unsentReply);
@@ -39752,7 +39749,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
             // On Trmx Home and the Workspaces are the desktop's places; the wall has Home's pages alone.
-            if (mTilingDesktop != null && mTilingDesktop.goToNamed(page)) return true;
+            if (mTilingDesktop != null) {
+                // As SwitcherHost.goTo: Home's page is the wall's, so it moves first. On Home it
+                // slides there (from the AI page too), from a Workspace it jumps under the travel.
+                if (mTilingDesktop.hasHome() && mPaneWallController != null
+                    && com.termux.app.wall.PaneWallPolicy.namesHome(page)) {
+                    if (mTilingDesktop.isWorkspaceInFront())
+                        mPaneWallController.goToHomePageAt(mHomeSeam.pressPage(), false);
+                    else mPaneWallController.goTo(page);
+                }
+                if (mTilingDesktop.goToNamed(page)) {
+                    closeAppDrawerForLinuxLaunch();
+                    return true;
+                }
+            }
             // Go to Terminal means a terminal: on the display window, the terminal window behind
             // it comes in front (a fresh shell when there is none).
             if ("terminal".equalsIgnoreCase(page.trim())) bringTerminalWindowInFront();
@@ -39840,6 +39850,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void notifySessionListUpdated() {
             termuxSessionListNotifyUpdated();
+        }
+
+        @Override public boolean goToShell(@NonNull TerminalSession session) {
+            if (mTilingDesktop == null || !mTilingDesktop.goToShell(session)) return false;
+            closeAppDrawerForLinuxLaunch();
+            return true;
         }
 
         @Override public boolean activateSessionInPanes(TerminalSession session) {

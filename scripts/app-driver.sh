@@ -63,6 +63,8 @@ settled() {
     grep -q 'id=control_bar' <<<"$t"
 }
 ready() {
+    # The buttons are known by their English names; a language another check left is put back.
+    a shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null
     start
     within 90 bootstrapped || die "no bootstrap after 90 s (it is downloaded from GitHub); see $(shot stuck)"
     within 180 settled || die "the first-run flow did not clear; see $(shot stuck)"

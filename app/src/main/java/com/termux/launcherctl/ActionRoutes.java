@@ -22,10 +22,11 @@ import java.util.List;
  * command palette's actions by id, run through {@link TerminalActionDispatcher} as a pick in the
  * palette is, so a script or an agent can go to a place or open a screen without a gesture.
  *
- * <p>A script runs what the palette runs on one tap. What the palette asks about first (closing a
- * pane, pasting into a shell, sharing its text, restarting the phone) stays with the person at the
- * screen, and so do the few in {@link #needsThePerson}: the pane routes keep a script out of
- * shells it did not open, and an action must not be a way around that.
+ * <p>Not all of them: an action works on what the user has in front of them, and the pane routes
+ * keep a script out of shells it did not open. {@link #needsThePerson} holds back those the
+ * registry marks as needing confirmation (new panes and windows, closing, pasting, sharing, a
+ * restart) and two more. The palette itself runs some of these on one tap; a script has
+ * {@code launcherctl pane open} and {@code window open} for the first.
  */
 final class ActionRoutes {
 
@@ -65,7 +66,8 @@ final class ActionRoutes {
         }
         if (needsThePerson(tool)) {
             return error(403, "needs_user", "'" + tool.name
-                + "' is for the person at the screen: ask them to pick it in the command palette");
+                + "' is not for scripts: open panes and windows with launcherctl pane open or window open,"
+                + " and leave the rest to the person at the screen");
         }
         return null;
     }

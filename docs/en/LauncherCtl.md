@@ -56,9 +56,10 @@ edit mode or Settings, change the focused pane's size. `list` prints one action 
 tabs: its id, its name in the palette, and `NAME=` for each value it takes. The launcher has to be on
 screen.
 
-An action the palette asks you about first (closing a pane, pasting, sharing a terminal's text,
-restarting the phone) is refused with `needs_user`, and so are copying your selection and starting
-dictation: pick those in the palette yourself.
+Not every action is open to a script. Closing a pane, pasting, copying or sharing a terminal's text,
+dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
+palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
+[`window open`](#window) do that and give the script a pane of its own.
 
 ```sh
 launcherctl action run wall.widgets       # Home

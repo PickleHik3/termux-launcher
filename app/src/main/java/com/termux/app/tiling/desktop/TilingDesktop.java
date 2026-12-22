@@ -514,7 +514,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (coldStart != null && !coldStart.isHome()) coldStart = Place.workspace(mStack.workspaceOneNumber());
         if (coldStart != null) mStack.goTo(coldStart);
         // Nothing travels to the place a start opens on, so placeChanged never notes it.
-        if (!mStack.current().isHome()) mLastWorkspace = mStack.current().workspaceNumber();
+        noteLastWorkspace();
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
         mPictures = new PanePictures(context, mView, mView::frameOf, mView::isMoving,
@@ -664,8 +664,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return workspace != null && workspace.isEmpty();
     }
 
-    /** The Workspace last in front (by number, as it stood then), 0 before any was. */
+    /** The Workspace last in front (by number, as it stood then), 0 before any was; never the Display place. */
     private int mLastWorkspace;
+
+    private void noteLastWorkspace() {
+        int front = currentLevel();
+        if (front > 0 && front != mStack.displayPlaceNumber()) mLastWorkspace = front;
+    }
 
     /** The Workspace last in front, or 0 when none has been; it may since have gone or renumbered. */
     public int lastWorkspace() {
@@ -994,6 +999,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
         return true;
+    }
+
+    /** Goes to the pane showing {@code shell}, on whichever place it is; false when none shows it. */
+    public boolean goToShell(@NonNull TerminalSession shell) {
+        long pane = paneOfShell(shell);
+        return pane != TilingStack.NO_PANE && focusPane(pane);
     }
 
     // ---- Overview (#430) -------------------------------------------------------------------------
@@ -4016,8 +4027,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void placeChanged() {
         android.os.Trace.beginSection("Place.changed");
         try {
-            Place front = mStack.current();
-            if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
+            noteLastWorkspace();
             android.os.Trace.beginSection("Place.pictures");
             noteFocusForPictures();
             android.os.Trace.endSection();

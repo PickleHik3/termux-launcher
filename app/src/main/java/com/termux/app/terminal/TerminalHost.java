@@ -440,6 +440,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Shows the session's tab and focuses the pane displaying it. */
     boolean activateSessionInPanes(TerminalSession session);
 
+    /** Go to the pane showing {@code session}, on whichever place it is; false when none shows it. */
+    boolean goToShell(@NonNull TerminalSession session);
+
     /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
     default void adoptShellQuietly(TerminalSession session) {}
 

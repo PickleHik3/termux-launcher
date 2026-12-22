@@ -4066,6 +4066,36 @@ public class TilingDesktopTest {
         assertEquals("nothing was opened", panes, desktop.panes().size());
     }
 
+    @Test public void goToTerminalFromTheDisplayPlaceReturnsToTheWorkspaceBeforeIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertTrue(desktop.addDisplayPlace(3) > 0);
+        assertTrue(desktop.goToDisplay());
+        idle();
+
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    @Test public void goToShellGoesToItsOwnPaneNotTheLastWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession first = desktop.paneShell(desktop.frontFocusedPaneId());
+        startWorkspace(desktop);
+        idle();
+        desktop.goTo(Place.home(0));
+        idle();
+
+        assertTrue(desktop.goToShell(first));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
     @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
