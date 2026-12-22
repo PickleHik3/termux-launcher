@@ -171,6 +171,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** Whether the panes of the Workspace in front always fit (ADR 0069); true on Home. */
+        default boolean frontFitPanes() {
+            return true;
+        }
+
+        /** Turns the Workspace in front's Fit panes on or off; false when nothing changed. */
+        default boolean setFrontFitPanes(boolean on) {
+            return false;
+        }
+
         /** Asks for a name and saves the Workspace in front (#431). */
         default void saveFront() {
         }
@@ -394,6 +404,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean setFrontAutoTile(boolean on) {
                 int number = desktop.front().workspaceNumber();
                 return number >= 1 && desktop.setAutoTile(number, on);
+            }
+            @Override public boolean frontFitPanes() {
+                int number = desktop.front().workspaceNumber();
+                return number < 1 || desktop.isFitPanes(number);
+            }
+            @Override public boolean setFrontFitPanes(boolean on) {
+                int number = desktop.front().workspaceNumber();
+                return number >= 1 && desktop.setFitPanes(number, on);
             }
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
@@ -4567,8 +4585,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mDesktop.front().isHome()) return;
         mMenuOpen = true;
         WorkspaceMenu.show(from, !mDesktop.frontPanes().isEmpty(), mDesktop.frontAutoTile(),
-            new WorkspaceMenu.Choice() {
+            mDesktop.frontFitPanes(), new WorkspaceMenu.Choice() {
                 @Override public void onAutoTileChosen(boolean on) { mDesktop.setFrontAutoTile(on); }
+                @Override public void onFitPanesChosen(boolean on) { mDesktop.setFrontFitPanes(on); }
                 @Override public void onSaveChosen() { ControlBar.this.onSaveChosen(); }
             }, () -> {
             mMenuOpen = false;

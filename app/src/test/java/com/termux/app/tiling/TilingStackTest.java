@@ -620,6 +620,7 @@ public class TilingStackTest {
         assertTrue(stack.setAutoTile(1, false));
         TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
         assertFalse(back.workspace(1).autoTile());
+        assertTrue("saved before Fit panes was a switch", back.workspace(1).fitPanes());
         assertTrue("the waiting Workspace keeps the default", back.workspace(2).autoTile());
         assertFalse(stack.setAutoTile(9, true));
     }
@@ -1583,10 +1584,11 @@ public class TilingStackTest {
     }
 
     @Test
-    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() {
+    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() throws Exception {
         TilingStack stack = threeWorkspaces();
         stack.setSavedId(1, "saved-a");
         stack.setAutoTile(1, false);
+        stack.setFitPanes(1, false);
         stack.setLayoutState(1, "state-a");
         TilingWorkspace first = stack.workspace(1);
         long pane = first.panes().get(0).id();
@@ -1598,6 +1600,7 @@ public class TilingStackTest {
         assertSame(first, stack.workspace(3));
         assertEquals("saved-a", stack.workspace(3).savedId());
         assertFalse(stack.workspace(3).autoTile());
+        assertFalse(TilingStack.fromJson(stack.toJson()).workspace(3).fitPanes());
         assertEquals("state-a", stack.workspace(3).layoutState());
         assertEquals(Place.workspace(3), stack.placeOf(pane));
         assertSame(front, stack.workspace(1));

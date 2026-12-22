@@ -68,11 +68,14 @@ full-screen window and nothing opens beside it unless you split it yourself.
 ## Size panes
 <!-- asked: how do I make a pane wider | my pane size keeps snapping back | resize pane -->
 
-- **Drag the gap** between two panes to set a column's width freely. A double tap on the gap snaps
-  it to the nearest of full, two thirds, half and a third.
+- **Drag the gap** between two panes to resize them. A double tap on the gap brings back a pane
+  that was pushed off the screen's edge.
 - Leader+`R` steps the focused pane to the next size (`Shift+R` back); leader+`-` and leader+`=`
   make it narrower or wider (`Shift` for height).
-- Panes pushed aside by a resize stay inside their own window.
+- **Fit panes** is a switch on each Workspace, on by default: what one pane gains the other gives up,
+  so every pane stays in view. Turn it off to make a pane bigger while the one beside it keeps its
+  size and slides off the screen's edge; focus that pane to bring it back. Borders inside a grid of
+  panes always trade space. Find it in the Workspace's menu, or as the **Fit panes** action.
 
 Text size is separate from pane size: pinch inside a terminal to change its text.
 
