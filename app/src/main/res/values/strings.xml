@@ -3374,6 +3374,8 @@ Try again now, or carry on with your apps and open a terminal when you want to f
     <string name="weather_card_today">TODAY</string>
     <string name="weather_card_unavailable">Weather unavailable</string>
     <string name="weather_card_unavailable_location">Weather needs a location fix</string>
+    <string name="weather_card_location_ask">See the forecast for where you are. The weather uses your approximate location, or a place you pick in Settings → Status bar.</string>
+    <string name="weather_card_allow_location">Allow location</string>
     <string name="weather_card_unavailable_place">Can\'t find %1$s. Check Settings → Status bar.</string>
 
     <!-- The extra-keys offer card's heading kicker. -->

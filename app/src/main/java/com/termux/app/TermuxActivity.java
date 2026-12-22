@@ -597,6 +597,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
     @Nullable private com.termux.app.statusbar.WeatherCardView mWeatherCardView;
+    private boolean mWeatherLocationAsked;
 
     /** Fork-native sessions list dropped beneath the status-row session chip. */
     private final TerminalFrameMetricsMonitor mTerminalFrameMetricsMonitor =
@@ -3337,6 +3338,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         scheduleTrmxMarks();
         if (mShellWatch != null) mShellWatch.start();
         mHomePress.onResume();
+        askForRefusedWallpaper();
+        // The location allowed on the app's own page tells nobody: what waited for it is read now.
+        if (mWeatherLocationAsked && !weatherNeedsLocation()) {
+            mWeatherLocationAsked = false;
+            ensureWeatherController().forceRefresh();
+        }
         // Glass takes the widget behind the subject's new pictures only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         com.termux.app.setup.progress.SetupProgress setup = com.termux.app.setup.progress.SetupProgress.get(this);
@@ -3536,13 +3543,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             new String[] {android.Manifest.permission.POST_NOTIFICATIONS},
                             REQUEST_CODE_SETUP_NOTIFICATIONS);
                     }
-                    @Override public void requestWallpaperRead() {
-                        // The same request the first-run wallpaper card makes.
-                        if (mPreferences != null)
-                            mPreferences.setWallpaperReadPermissionPrompted(true);
-                        androidx.core.app.ActivityCompat.requestPermissions(TermuxActivity.this,
-                            new String[] {android.Manifest.permission.READ_EXTERNAL_STORAGE},
-                            REQUEST_CODE_WALLPAPER_READ_PERMISSION);
+                    @Override public boolean wallpaperRefused() {
+                        return mWallpaperStillRefused;
                     }
                     @Override public boolean isAppearanceEditorOpen() {
                         return mAppearance.isOpen();
@@ -10649,6 +10651,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /**
+     * The read refused under Solid asked for nothing: a Look put on since may need the picture, and
+     * no later refusal asks again.
+     */
+    private void askForRefusedWallpaper() {
+        // Only while the picture on screen is the refused one: the launcher's own needs no access.
+        View root = mWallpaperReadPermissionDenied && mWallpaperStillRefused
+            ? findViewById(R.id.activity_termux_root_view) : null;
+        if (root != null) root.post(this::maybeRequestWallpaperReadPermission);
+    }
+
     private void maybeRequestWallpaperReadPermission() {
         if (!mIsVisible || mPreferences == null || isFinishing() || isDestroyed()) {
             return;
@@ -10669,7 +10682,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mWallpaperReadPermissionPromptShowing
             || !ChromePolicy.shouldPromptForWallpaperRead(mWallpaperReadPermissionDenied,
-                shouldUseWallpaperPassthroughMode(), false,
+                shouldUseWallpaperPassthroughMode(),
+                !com.termux.app.look.TrmxLooks.SOLID.equals(trmxLooks().look()), false,
                 mPreferences.isWallpaperReadPermissionPrompted())) {
             return;
         }
@@ -10685,6 +10699,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             })
             .setNegativeButton(R.string.action_wallpaper_read_permission_dismiss, (dialog, which) ->
                 mPreferences.setWallpaperReadPermissionPrompted(true))
+            // Sent away by Back or a tap beside it is an answer too.
+            .setOnCancelListener(dialog -> mPreferences.setWallpaperReadPermissionPrompted(true))
             .setOnDismissListener(dialog -> mWallpaperReadPermissionPromptShowing = false)
             .show();
     }
@@ -18395,6 +18411,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null) mControlBar.restyle();
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
+                askForRefusedWallpaper();
                 // A new Tint colour rebuilds the keys' palette too, as any other tint change does;
                 // only then, as an Opacity drag tick leaves the palette as it is.
                 String tint = mTrmxLooks.tint();
@@ -25617,6 +25634,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else if (requestCode == REQUEST_CODE_WEATHER_LOCATION) {
             if (grantResults.length > 0
                 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                mWeatherLocationAsked = false;
                 ensureWeatherController().forceRefresh();
             }
         } else if (requestCode == REQUEST_CODE_SETUP_NOTIFICATIONS) {
@@ -35002,9 +35020,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         if (mWeatherCardView != null && mStatusCardHost.isShowing()) {
+            mWeatherCardView.setLocationAsk(weatherNeedsLocation() ? this::askWeatherLocation : null);
             mWeatherCardView.bind(weather);
         }
         if (mControlBar != null) mControlBar.onWeather(weather);
+    }
+
+    /** The weather is for where the phone is, and Android does not let the launcher know that yet. */
+    private boolean weatherNeedsLocation() {
+        return !weatherFollowsPickedPlace()
+            && androidx.core.content.ContextCompat.checkSelfPermission(this,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** The weather card's button: the card said what the location is for, so Android may ask. */
+    private void askWeatherLocation() {
+        String permission = android.Manifest.permission.ACCESS_COARSE_LOCATION;
+        // Refused for good, Android shows nothing for another request; the app's page is the way in.
+        if (mWeatherLocationAsked && !androidx.core.app.ActivityCompat
+                .shouldShowRequestPermissionRationale(this, permission)) {
+            openAppSettingsPage();
+            return;
+        }
+        mWeatherLocationAsked = true;
+        androidx.core.app.ActivityCompat.requestPermissions(this, new String[] {permission},
+            REQUEST_CODE_WEATHER_LOCATION);
     }
 
     private void toggleWeatherCard(@NonNull View anchor) {
@@ -35013,20 +35054,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStatusCardHost.dismiss();
             if (same) return;
         }
-        // A place picked in Settings is fetched without the device's location; asking for the
-        // permission then would be asking for something the weather does not use.
-        if (!weatherFollowsPickedPlace()
-                && androidx.core.content.ContextCompat.checkSelfPermission(this,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            androidx.core.app.ActivityCompat.requestPermissions(this,
-                new String[] {android.Manifest.permission.ACCESS_COARSE_LOCATION},
-                REQUEST_CODE_WEATHER_LOCATION);
-        }
         if (mWeatherCardView == null) {
             mWeatherCardView = new com.termux.app.statusbar.WeatherCardView(this);
         }
         detachFromParent(mWeatherCardView);
+        mWeatherCardView.setLocationAsk(weatherNeedsLocation() ? this::askWeatherLocation : null);
         mWeatherCardView.bind(ensureWeatherController().cache());
         ensureWeatherController().refreshIfStale();
         setWidgetAccent(anchor, true);
@@ -37012,6 +37044,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
+        mControlBar.setWeatherLocation(this::weatherNeedsLocation, this::askWeatherLocation);
         mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.setEditDock(this::openDockEditor);
         // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.

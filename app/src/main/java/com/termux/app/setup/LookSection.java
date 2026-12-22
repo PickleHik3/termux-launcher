@@ -1,5 +1,6 @@
 package com.termux.app.setup;
 
+import android.Manifest;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
@@ -28,6 +29,13 @@ import java.util.Map;
 final class LookSection implements SetupSection {
 
     @Nullable private String mPicked;
+    /** The offer to read the wallpaper, under a Look that blurs it; null when it can be read. */
+    @Nullable private FlowRows.Row mWallpaper;
+    @Nullable private View mWallpaperSection;
+    /** The offer was made in this flow: once allowed it stays, with its tick. */
+    private boolean mWallpaperOffered;
+    /** Android's box was shown once; a second tap goes to the app's page, as it may not return. */
+    private boolean mWallpaperAsked;
 
     @Override
     public int nameRes() {
@@ -69,6 +77,7 @@ final class LookSection implements SetupSection {
                 if (looks != null) looks.wear(id);
                 for (Map.Entry<String, TextView> entry : cells.entrySet())
                     SetupUi.dressChoice(entry.getValue(), entry.getKey().equals(id));
+                syncWallpaperOffer();
             });
             SetupUi.dressChoice(cell, id.equals(mPicked));
             cells.put(id, cell);
@@ -78,8 +87,51 @@ final class LookSection implements SetupSection {
             row.addView(cell, params);
         }
         page.addView(row, SetupUi.matchWrap(SetupUi.dp(context, 16)));
+        addWallpaperOffer(context, page, actions);
+        if (mWallpaper != null) state.setWallpaperOffered();
         FlowRows.body(page, context.getString(R.string.first_launch_look_foot), 14);
         return page;
+    }
+
+    /** Whether {@code id} blurs the wallpaper, so it needs its picture. Solid covers it. */
+    static boolean blursWallpaper(@NonNull String id) {
+        return !TrmxLooks.SOLID.equals(id);
+    }
+
+    private void addWallpaperOffer(@NonNull Context context, @NonNull LinearLayout page,
+                                   @Nullable SetupState.Actions actions) {
+        mWallpaper = null;
+        mWallpaperSection = null;
+        if (actions == null) return;
+        mWallpaperOffered |= actions.wallpaperRefused();
+        if (!mWallpaperOffered) return;
+        LinearLayout section = FlowRows.section(page, 0);
+        mWallpaperSection = section;
+        mWallpaper = FlowRows.row(section, R.string.first_launch_look_wallpaper,
+            R.string.first_launch_look_wallpaper_line);
+        mWallpaper.withTick(false);
+        mWallpaper.onTap(() -> {
+            if (PermissionActions.wallpaperGranted(context)) return;
+            boolean asked = mWallpaperAsked;
+            mWallpaperAsked = true;
+            PermissionActions.askRuntime(actions.activity(),
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                PermissionActions.REQUEST_CODE_WALLPAPER, asked);
+        });
+        syncWallpaperOffer();
+    }
+
+    private void syncWallpaperOffer() {
+        FlowRows.Row row = mWallpaper;
+        View section = mWallpaperSection;
+        if (row == null || section == null) return;
+        row.setTicked(PermissionActions.wallpaperGranted(row.root.getContext()));
+        section.setVisibility(mPicked != null && blursWallpaper(mPicked) ? View.VISIBLE : View.GONE);
+    }
+
+    @Override
+    public void onResumed() {
+        syncWallpaperOffer();
     }
 
     @Override

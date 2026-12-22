@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Permissions step: one row per grant the layout and the picks need, in {@link PermissionRows}'
+ * The Permissions step, all of it optional: one row per thing a grant gives the layout and the picks, in {@link PermissionRows}'
  * order, each with a tick for what the phone allows now. A tap opens the phone's own screen or box
  * at once; the ticks are read again when the step is in front again. Nothing asks by itself.
  */
@@ -46,7 +46,8 @@ final class PermissionsSection implements SetupSection {
         mState = state;
         mRows.clear();
         LinearLayout page = FlowRows.page(context);
-        FlowRows.heading(page, R.string.first_launch_permissions_name, 0);
+        FlowRows.heading(page, R.string.first_launch_permissions_name,
+            R.string.first_launch_permissions_line);
         LinearLayout section = FlowRows.section(page, 0);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         boolean weather = prefs == null || prefs.isStatusWidgetWeatherEnabled();

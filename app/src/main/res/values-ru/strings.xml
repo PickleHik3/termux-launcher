@@ -2813,6 +2813,8 @@
     <string name="weather_card_today">СЕГОДНЯ</string>
     <string name="weather_card_unavailable">Погода недоступна</string>
     <string name="weather_card_unavailable_location">Для погоды нужно местоположение</string>
+    <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в меню Настройки → Строка состояния.</string>
+    <string name="weather_card_allow_location">Разрешить местоположение</string>
     <string name="weather_card_unavailable_place">Место «%1$s» не найдено. Проверьте: Настройки → Строка состояния.</string>
     <string name="open_guide_title">Как перемещаться</string>
     <string name="open_guide_summary">Короткие показы перемещения по Trmx.</string>

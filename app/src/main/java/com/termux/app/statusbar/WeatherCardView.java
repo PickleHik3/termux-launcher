@@ -89,6 +89,8 @@ public final class WeatherCardView extends LinearLayout {
     private final WeatherDaylightTrackView mDaylight;
     private final TextView mAttribution;
     private final TextView mUnavailable;
+    private final com.google.android.material.button.MaterialButton mAllowLocation;
+    @Nullable private Runnable mLocationAsk;
     private final View mHeadline;
 
     private boolean mWeekMode;
@@ -275,6 +277,17 @@ public final class WeatherCardView extends LinearLayout {
         mUnavailable.setVisibility(GONE);
         addView(mUnavailable, new LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        mAllowLocation = new com.google.android.material.button.MaterialButton(context);
+        mAllowLocation.setText(R.string.weather_card_allow_location);
+        mAllowLocation.setVisibility(GONE);
+        mAllowLocation.setOnClickListener(v -> {
+            if (mLocationAsk != null) mLocationAsk.run();
+        });
+        LayoutParams allowParams = new LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        allowParams.topMargin = dp(8);
+        addView(mAllowLocation, allowParams);
     }
 
     /**
@@ -303,6 +316,11 @@ public final class WeatherCardView extends LinearLayout {
             }
         }
         super.onDraw(canvas);
+    }
+
+    /** How to ask for the location this weather needs; null when it has it. Call before bind. */
+    public void setLocationAsk(@Nullable Runnable ask) {
+        mLocationAsk = ask;
     }
 
     public void bind(@NonNull WeatherController.Weather weather) {
@@ -340,6 +358,7 @@ public final class WeatherCardView extends LinearLayout {
         setVisibleSections(false);
         mUnavailable.setVisibility(VISIBLE);
         mUnavailable.setText(unavailableMessage(weather));
+        mAllowLocation.setVisibility(mLocationAsk == null ? GONE : VISIBLE);
         // Nothing of theirs is on screen to credit.
         mAttribution.setVisibility(GONE);
         invalidate();
@@ -351,6 +370,8 @@ public final class WeatherCardView extends LinearLayout {
             // The place picked in Settings is the thing to fix, so say which one and where.
             return getContext().getString(R.string.weather_card_unavailable_place, weather.requestedPlace);
         }
+        if (mLocationAsk != null)
+            return getContext().getString(R.string.weather_card_location_ask);
         return "no-location".equals(weather.error)
             ? getContext().getString(R.string.weather_card_unavailable_location)
             : getContext().getString(R.string.weather_card_unavailable);
@@ -358,6 +379,7 @@ public final class WeatherCardView extends LinearLayout {
 
     private void setVisibleSections(boolean valid) {
         mUnavailable.setVisibility(valid ? GONE : VISIBLE);
+        if (valid) mAllowLocation.setVisibility(GONE);
         mHeadline.setVisibility(valid ? VISIBLE : GONE);
         if (!valid) mStatsRow.setVisibility(GONE);
         mFooter.setVisibility(valid ? VISIBLE : GONE);

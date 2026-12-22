@@ -68,8 +68,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
          */
         void openWallpaperPicker();
 
-        /** Asks for the storage permission the first-run wallpaper card asks for. */
-        void requestWallpaperRead();
+        /** Whether Android keeps the wallpaper's picture from the launcher, so glass cannot blur it. */
+        boolean wallpaperRefused();
 
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
@@ -218,6 +218,9 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             @Override public void showHome() {
                 if (isActive())
                     mHost.showHome();
+            }
+            @Override public boolean wallpaperRefused() {
+                return mHost.wallpaperRefused();
             }
         });
         root.addOnLayoutChangeListener(mRootResized);
@@ -625,6 +628,12 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         FlowResume.clear();
         markDone(true);
         String look = state.lookId();
+        // The Look step offered the access a glass Look blurs the wallpaper with: leaving it is an
+        // answer, and Settings has it from here. Solid needs none, so it leaves the question open.
+        TermuxAppSharedPreferences prefs = mHost.preferences();
+        if (look != null && LookSection.blursWallpaper(look) && state.wallpaperOffered()
+            && prefs != null)
+            prefs.setWallpaperReadPermissionPrompted(true);
         close(true);
         if (look != null)
             mHost.applyLook(look);

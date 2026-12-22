@@ -499,6 +499,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         void openOverview();
     }
 
+    /** Whether the weather waits for the phone's location to be allowed, and what asks for it. */
+    @NonNull private java.util.function.BooleanSupplier mWeatherNeedsLocation = () -> false;
+    @NonNull private Runnable mWeatherLocationAsk = () -> { };
+
+    /** The Weather tab offers the location while {@code needed}; its button runs {@code ask}. */
+    public void setWeatherLocation(@NonNull java.util.function.BooleanSupplier needed, @NonNull Runnable ask) {
+        mWeatherNeedsLocation = needed;
+        mWeatherLocationAsk = ask;
+    }
+
     /**
      * Who opens what the Dock's Notifications item was tapped on: the notification's key, or null
      * for the notifications themselves. Null: a tap does nothing.
@@ -3712,6 +3722,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
                 @Override public void onProcesses(boolean open) {
                     if (mReadings != null) mReadings.setProcessesOpen(open);
+                }
+
+                @Override public boolean weatherNeedsLocation() {
+                    return mWeatherNeedsLocation.getAsBoolean();
+                }
+
+                @Override public void onAllowLocation() {
+                    mWeatherLocationAsk.run();
                 }
             });
         }

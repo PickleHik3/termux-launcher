@@ -149,6 +149,12 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
         /** The More page opened or closed: the processes are listed only while it is open. */
         default void onProcesses(boolean open) { }
+
+        /** Whether the weather waits for the phone's location to be allowed. */
+        default boolean weatherNeedsLocation() { return false; }
+
+        /** The Weather tab's button was tapped: Android may ask for the location now. */
+        default void onAllowLocation() { }
     }
 
     @NonNull private final Listener mListener;
@@ -174,6 +180,10 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     @NonNull private final RamPage mRam;
     @NonNull private final BatteryPage mBattery;
     @NonNull private final WeatherPage mWeather;
+    /** What the Weather tab shows until the location it needs is allowed. */
+    @NonNull private final View mWeatherAsk;
+    /** There is a forecast to show, however old: it is never hidden behind the offer. */
+    private boolean mWeatherKnown;
     @NonNull private final MorePage mMore;
     @NonNull private final StatusMediaPanel mMedia;
     @Nullable private Drawable mMediaIcon;
@@ -227,6 +237,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             mPages.addView(page, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         }
+        mWeatherAsk = weatherAsk(context);
+        mPages.addView(mWeatherAsk, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         mPages.addView(mMore.root, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP));
         // Concentric with the card: its corner less the padding the art stands in by.
@@ -724,6 +737,27 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
                 sourceRow.setContentDescription(spoken(sourceLabel, source, sourceShown));
             }
         }
+    }
+
+    /** What the location is for, then the button that asks for it. */
+    @NonNull
+    private View weatherAsk(@NonNull Context context) {
+        LinearLayout page = page(context);
+        page.setGravity(Gravity.CENTER_VERTICAL);
+        TextView words = text(context, 14f, mSpec.ink);
+        words.setSingleLine(false);
+        words.setText(R.string.weather_card_location_ask);
+        page.addView(words, matchWrap(0f));
+        TextView button = text(context, 14f, mAccent);
+        button.setText(R.string.weather_card_allow_location);
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(px(48f));
+        button.setBackground(box(WASH_ALPHA, EDGE_ALPHA));
+        button.setForeground(PhysicalSurfaceViews.rowStateLayer(context, mSpec));
+        button.setFocusable(true);
+        button.setOnClickListener(v -> mListener.onAllowLocation());
+        page.addView(button, matchWrap(GAP_DP));
+        return page;
     }
 
     /** The Weather tab: now with its sky, today's high and low, the hours ahead, the place and the humidity. */
@@ -1556,7 +1590,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         show(mCpu.root, !mMoreOpen && mTab == ReadingKind.CPU);
         show(mRam.root, !mMoreOpen && mTab == ReadingKind.RAM);
         show(mBattery.root, mTab == ReadingKind.BATTERY);
-        show(mWeather.root, mTab == ReadingKind.WEATHER);
+        boolean ask = !mWeatherKnown && mListener.weatherNeedsLocation();
+        show(mWeather.root, mTab == ReadingKind.WEATHER && !ask);
+        show(mWeatherAsk, mTab == ReadingKind.WEATHER && ask);
         show(mMore.root, mMoreOpen);
         int mediaShown = media ? VISIBLE : GONE;
         if (mMedia.getVisibility() != mediaShown) mMedia.setVisibility(mediaShown);
@@ -1569,6 +1605,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     private void refresh() {
         refreshReadings();
+        // The location may have been allowed since.
+        showPage();
         refreshMedia();
     }
 
@@ -1581,7 +1619,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         mCpu.bind(StatusPopoverPage.of(ReadingKind.CPU, details, mFahrenheit, hour, now));
         mRam.bind(StatusPopoverPage.of(ReadingKind.RAM, details, mFahrenheit, hour, now));
         mBattery.bind(StatusPopoverPage.of(ReadingKind.BATTERY, details, mFahrenheit, hour, now));
-        mWeather.bind(StatusPopoverPage.of(ReadingKind.WEATHER, details, mFahrenheit, hour, now));
+        StatusPopoverPage weather = StatusPopoverPage.of(ReadingKind.WEATHER, details, mFahrenheit, hour, now);
+        mWeatherKnown = weather.sky >= 0;
+        mWeather.bind(weather);
         if (mMoreOpen) mMore.bind(mTab, mDetails);
     }
 
