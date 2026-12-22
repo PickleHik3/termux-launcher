@@ -89,7 +89,8 @@ A short title and one sentence saying what the user gets. No mechanism, protocol
 history: "Arrange panes automatically as you open and move them", not "tiles like Hyprland".
 
 A place named in text ("Settings › Workspace") goes stale when that page moves or is renamed: search
-the strings and `docs/en` for the old name in the same change.
+the whole repo for the old name in the same change (strings, Java help and error text, `assets/`,
+`docs/en`, `README.md`).
 
 The app is fully translated into Portuguese, French, Russian, Spanish and German. A commit that adds
 or changes a user-facing string does the same in `values-pt`, `values-fr`, `values-ru`, `values-es`
