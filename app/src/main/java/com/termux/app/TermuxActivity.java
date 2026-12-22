@@ -16967,8 +16967,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public com.termux.app.editmode.EditOutlines.Box homeOnScreen() {
             if (mTilingDesktop == null || mTilingDesktop.isWorkspaceInFront()) return null;
-            // Home stands where the Workspaces do: above the control bar, under the status bar.
-            View pages = mTilingDesktop.view();
+            // The Home page itself. The Workspaces behind it may still be as short as the keyboard left them.
+            View home = findViewById(R.id.widget_pane);
+            View pages = home != null && home.isShown() ? home : mTilingDesktop.view();
             if (pages.getWidth() <= 0 || pages.getHeight() <= 0) return null;
             int[] at = new int[2];
             pages.getLocationOnScreen(at);
