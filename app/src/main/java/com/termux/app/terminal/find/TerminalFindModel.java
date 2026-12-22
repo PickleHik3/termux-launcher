@@ -86,7 +86,10 @@ public final class TerminalFindModel {
      * The query, the match it stands on, the cursor and the selection stay on the text they were on.
      */
     public void rowsMoved(@NonNull List<Line> snapshot) {
+        if (snapshot.isEmpty()) return;
         Match was = currentMatch();
+        int count = matches.size();
+        int index = current;
         long match = was == null ? 0 : textFrom(was.row, was.startColumn);
         long cursor = textFrom(cursorRow, cursorColumn);
         long anchor = textFrom(anchorRow, anchorColumn);
@@ -94,7 +97,17 @@ public final class TerminalFindModel {
         lines.addAll(snapshot);
         searched = "";
         research();
-        if (was != null) current = matchAt(rowOf(match), columnOf(match));
+        if (was != null && matches.size() == count) {
+            // The end of the text may be gone: a prompt's right side is dropped when the width
+            // changes. The match tells how much, and the other places lost as much below them.
+            current = index;
+            Match is = matches.get(index);
+            long lost = match - textFrom(is.row, is.startColumn);
+            if (cursor > 0) cursor = Math.max(0, cursor - lost);
+            if (anchor > 0) anchor = Math.max(0, anchor - lost);
+        } else if (was != null) {
+            current = matchAt(rowOf(match), columnOf(match));
+        }
         cursorRow = rowOf(cursor);
         cursorColumn = columnOf(cursor);
         anchorRow = rowOf(anchor);

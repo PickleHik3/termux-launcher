@@ -292,6 +292,22 @@ public class TerminalFindModelTest {
         }
     }
 
+    /** A prompt's right side goes when the width changes, so there is less text below everything. */
+    @Test public void aTerminalThatDropsTheEndOfItsTextKeepsTheSearchWhereItWas() {
+        List<String> text = new ArrayList<>(Arrays.asList("a hit here", "a hit here", "a hit there", "$         12:34"));
+        TerminalFindModel model = new TerminalFindModel(wrapped(text, 40, 2));
+        model.typeText("hit");
+        model.commitQuery();
+        model.command('v', false);
+        for (int i = 0; i < 6; i++) model.command('l', false);
+        assertEquals("hit the", model.selectedText());
+
+        text.set(3, "$");
+        model.rowsMoved(wrapped(text, 7, 1));
+        assertEquals("3/3", model.counter());
+        assertEquals("hit the", model.selectedText().replace("\n", ""));
+    }
+
     private static void move(TerminalFindModel model, Random random) {
         for (int i = random.nextInt(12); i > 0; i--) model.command("hjkl".charAt(random.nextInt(4)), false);
     }
