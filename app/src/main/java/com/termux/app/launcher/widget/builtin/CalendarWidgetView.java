@@ -83,8 +83,7 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         views.add(new ConfigField.Option(CalendarWidgetSupport.VIEW_MONTH,
             context.getString(R.string.bw_calendar_view_month)));
         return Collections.singletonList(ConfigField.choice(CalendarWidgetSupport.KEY_VIEW,
-            context.getString(R.string.bw_calendar_view), monthView()
-                ? CalendarWidgetSupport.VIEW_MONTH : CalendarWidgetSupport.VIEW_EVENTS,
+            context.getString(R.string.bw_calendar_view), CalendarWidgetSupport.VIEW_EVENTS,
             views, null));
     }
 

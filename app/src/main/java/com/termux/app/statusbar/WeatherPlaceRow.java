@@ -59,7 +59,7 @@ public final class WeatherPlaceRow {
             });
         TextView city = kit.chip(context, controls, context.getString(R.string.weather_place_choose),
             view -> picker.open(() -> row[0].show()));
-        ((LinearLayout.LayoutParams) city.getLayoutParams()).rightMargin = 0;
+        ((LinearLayout.LayoutParams) city.getLayoutParams()).setMarginEnd(0);
         row[0] = new WeatherPlaceRow(kit, automatic, city);
         kit.choiceRow(context, group, R.string.settings_weather_location_title, controls);
         TextView credit = kit.note(context);

@@ -158,7 +158,7 @@ public final class BuiltinWidgetRows {
             }));
         }
         if (!chips.isEmpty()) {
-            ((LinearLayout.LayoutParams) chips.get(chips.size() - 1).getLayoutParams()).rightMargin = 0;
+            ((LinearLayout.LayoutParams) chips.get(chips.size() - 1).getLayoutParams()).setMarginEnd(0);
         }
         mKit.choiceRow(context, group, field.label, controls);
         mShow.add(() -> {

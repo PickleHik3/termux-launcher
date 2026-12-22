@@ -639,6 +639,25 @@ public class ClockWidgetTest {
         }
     }
 
+    /** Undo takes a setting out again: its row then shows what the widget shows without it. */
+    @Test public void aSettingTakenOutAgainStartsAtTheWidgetsDefaultNotAtWhatItWas() {
+        BuiltinWidgetServices services = new BuiltinWidgetServices(context, HOST);
+        Bundle config = new Bundle();
+        config.putString(ClockWidgetSettings.KEY_FACE, ClockFace.LCD.key);
+        String phone = android.text.format.DateFormat.is24HourFormat(context) ? ClockWidgetSettings.ON
+            : ClockWidgetSettings.OFF;
+        config.putString(ClockWidgetSettings.KEY_24_HOUR, ClockWidgetSettings.ON.equals(phone)
+            ? ClockWidgetSettings.OFF : ClockWidgetSettings.ON);
+        ClockWidgetView view = laidOut(services, BuiltinWidgetSpan.TWO_BY_ONE, 184, 92, config);
+        services.destroy();
+        Map<String, String> starts = new HashMap<>();
+        for (BuiltinWidgetView.ConfigField field : view.configFields()) {
+            starts.put(field.key, BuiltinWidgetConfigSheet.startValue(field, new Bundle()));
+        }
+        assertEquals(ClockWidgetSettings.FALLBACK_FACE.key, starts.get(ClockWidgetSettings.KEY_FACE));
+        assertEquals(phone, starts.get(ClockWidgetSettings.KEY_24_HOUR));
+    }
+
     // ----- Minimal's weight -------------------------------------------------------------------
 
     @Test public void minimalsWeightRowShowsOnlyForMinimal() {
