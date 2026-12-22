@@ -17,6 +17,7 @@ import com.google.android.material.color.MaterialColors;
 import com.termux.app.terminal.TerminalFontConfig;
 import com.termux.app.terminal.TerminalFontLoader;
 import com.termux.shared.termux.font.NerdFontSpans;
+import com.termux.view.TerminalRenderer;
 
 /**
  * A prompt, its output and the cursor in the terminal's font at its real size: what a size or a
@@ -49,7 +50,7 @@ public final class TerminalSampleView extends AppCompatTextView {
         add(text, "\uf07b live  \uf07b demos", new ForegroundColorSpan(accent));
         text.append("  \uf001 set.flac\n");
         add(text, "❯", new ForegroundColorSpan(accent));
-        text.append(' ');
+        text.append(" a -> b != c ");
         add(text, " ", new BackgroundColorSpan(ink));
         return NerdFontSpans.span(getContext(), text);
     }
@@ -67,11 +68,15 @@ public final class TerminalSampleView extends AppCompatTextView {
         setTypeface(faces.regular);
         String axes = faces.fontVariations.regular();
         if (axes != null) setFontVariationSettings(axes);
+        setFontFeatureSettings(faces.ligaturePolicy == TerminalRenderer.LigaturePolicy.ALWAYS
+            ? TerminalRenderer.withoutLigatures(faces.fontFeatures.regular())
+            : faces.fontFeatures.regular());
     }
 
     /** Wears a font the terminals do not wear yet. */
     public void showFace(@NonNull Typeface face) {
         setFontVariationSettings(null);
+        setFontFeatureSettings(null);
         setTypeface(face);
     }
 

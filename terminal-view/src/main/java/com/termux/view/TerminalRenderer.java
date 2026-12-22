@@ -86,6 +86,11 @@ public final class TerminalRenderer {
             this.symbols = symbols;
         }
 
+        /** The regular face's own features, or null. */
+        @Nullable public String regular() {
+            return regular;
+        }
+
         @Nullable String forRun(boolean isBold, boolean isItalic, boolean isSymbol) {
             if (isSymbol) return symbols;
             if (isBold && isItalic) return boldItalic;
@@ -2547,9 +2552,12 @@ public final class TerminalRenderer {
         }
     }
 
-    /** A run's features with programming ligatures turned off. */
-    static String withoutLigatures(@Nullable String features) {
-        return features == null || features.isEmpty() ? "'calt' 0" : features + ", 'calt' 0";
+    private static final String NO_LIGATURES = "'calt' 0, 'liga' 0, 'clig' 0";
+
+    /** A run's features with programming ligatures turned off, in every set fonts default them to. */
+    @NonNull
+    public static String withoutLigatures(@Nullable String features) {
+        return features == null || features.isEmpty() ? NO_LIGATURES : features + ", " + NO_LIGATURES;
     }
 
     static boolean disablesLigatures(LigaturePolicy policy, boolean cursorRun) {

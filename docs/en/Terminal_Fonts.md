@@ -20,7 +20,8 @@ The picker has five sections:
   opens it, and edit mode's **Terminal font size** is the same setting.
 - **Setup**: the **Active font** card says what the terminal is using now, `font.ttf` or the
   family managed by `~/.termux/fonts.d/10-launcher.conf`.
-- **Tuning**: **Nerd Font icons**, **Ligature policy** and **Weight** (below).
+- **Tuning**: **Nerd Font icons**, **Join symbols like -> and !=** and **Weight**
+  (below).
 - **Families**: fourteen curated families, among them Maple Mono, Hack, JetBrains Mono, Fira Code,
   Victor Mono and Cascadia Code. A star marks the suggested one, Maple Mono. Each shows its
   download size, faces and full licence before anything downloads. Every download is checked
@@ -28,7 +29,7 @@ The picker has five sections:
 - **Manual control**: **Use font.ttf / Termux:Styling** and **Hand-edited config**.
 
 Installing a family applies its own defaults: the bundled Symbols Nerd Font Mono for icons, the
-family's ligature policy, and its features and axis values. The picker writes only these paths:
+family's ligature setting, and its features and axis values. The picker writes only these paths:
 
 ```text
 ~/.termux/fonts/<family-id>/regular.ttf, bold.ttf, italic.ttf, bold-italic.ttf, LICENSE.txt
@@ -46,7 +47,9 @@ The palette action `fonts.install` installs a family by id, such as `maple-mono`
 <!-- asked: my ligatures break under the cursor | tune terminal font -->
 
 - **Nerd Font icons** routes the private-use icon ranges to the bundled symbols font.
-- **Ligature policy**: keep ligatures, break them only under the cursor, or turn them off.
+- **Join symbols like -> and !=** lets the font draw such signs as one shape (a ligature). The
+  Preview shows them. A joined sign splits while the cursor is on it. Fonts without ligatures look
+  the same either way.
 - **Weight** sets the `wght` axis, for variable families only.
 
 Each change rewrites `10-launcher.conf` and applies
@@ -226,9 +229,10 @@ Wedges (`U+1FB3C-U+1FB6F`), inverse shades and pattern fills (`U+1FB90-U+1FBFF`)
 (`U+1CD00-U+1CDE5`) and the other Powerline variants still come from the font.
 
 ## Ligatures, features and axes
-<!-- asked: how do I turn off programming ligatures | my code ligatures are too distracting | ligature policy setting -->
+<!-- asked: how do I turn off programming ligatures | my code ligatures are too distracting | join symbols setting -->
 
-- `disable_ligatures` is `never` (the default), `cursor` or `always`. It affects programming
+- `disable_ligatures` is `never` (the default), `cursor` or `always`. The first two look the same: a
+  ligature always splits under the cursor. It affects programming
   ligatures only, not Indic, emoji or combining-mark shaping. Text stays in logical order, with no
   right-to-left reordering, and Arabic letters do not join.
 - `font_features` and `font_variations` target `regular`, `bold`, `italic`, `bold_italic`,

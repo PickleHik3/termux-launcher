@@ -163,6 +163,11 @@ public final class FontCatalog {
         @NonNull public final String defaultLigatures;
         /** Recommended {@code font_features} token list, or {@code ""} when the family wants none. */
         @NonNull public final String defaultFontFeatures;
+        /**
+         * The {@code font_features} tokens that switch the family's ligatures on, for one that
+         * keeps them out of its defaults; {@code ""} otherwise. Left out when ligatures are off.
+         */
+        @NonNull public final String ligatureFeatures;
         @Nullable public final WeightAxis weightAxis;
         @NonNull public final List<Archive> archives;
         @NonNull public final Map<FaceSlot, Face> faces;
@@ -173,7 +178,8 @@ public final class FontCatalog {
                boolean recommended, boolean variable, @NonNull String releaseTag,
                @NonNull String homepageUrl, @NonNull String license, @NonNull String licenseUrl,
                @NonNull String licenseNotice, @NonNull String defaultLigatures,
-               @NonNull String defaultFontFeatures, @Nullable WeightAxis weightAxis,
+               @NonNull String defaultFontFeatures, @NonNull String ligatureFeatures,
+               @Nullable WeightAxis weightAxis,
                @NonNull List<Archive> archives, @NonNull Map<FaceSlot, Face> faces,
                long downloadBytes) {
             this.id = id;
@@ -188,6 +194,7 @@ public final class FontCatalog {
             this.licenseNotice = licenseNotice;
             this.defaultLigatures = defaultLigatures;
             this.defaultFontFeatures = defaultFontFeatures;
+            this.ligatureFeatures = ligatureFeatures;
             this.weightAxis = weightAxis;
             this.archives = Collections.unmodifiableList(new ArrayList<>(archives));
             EnumMap<FaceSlot, Face> copy = new EnumMap<>(FaceSlot.class);
@@ -481,7 +488,8 @@ public final class FontCatalog {
             object.optBoolean("recommended", false), variable,
             text(object, "releaseTag", MAX_NAME_CHARS), homepageUrl, license, licenseUrl,
             text(object, "licenseNotice", MAX_TEXT_CHARS), ligatures,
-            text(object, "defaultFontFeatures", MAX_TEXT_CHARS), axis,
+            text(object, "defaultFontFeatures", MAX_TEXT_CHARS),
+            text(object, "ligatureFeatures", MAX_TEXT_CHARS), axis,
             new ArrayList<>(archives.values()), faces, downloadBytes);
     }
 

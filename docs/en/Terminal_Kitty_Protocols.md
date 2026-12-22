@@ -281,10 +281,11 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
 `ESC ] 66 ; s=2 ; Heading ESC \` draws "Heading" twice as large, across two rows and twice the
 columns. The keys follow kitty's text sizing protocol: `s` 1 to 7 is the scale and the number of
 rows the text takes; `w` 0 to 7 forces a width in cells before scaling (0 measures the text);
-`n` and `d`, with `n` under `d`, draw the text at n/d of the block height, with `v` (0 top, 1 bottom, 2 centre) and
-`h` (0 left, 1 right, 2 centre) placing it inside the block. With `w` unset every character is its
-own block; with `w` set the whole text is one block and anything past `w` cells is cut. Text drawn
-at a fraction is smaller, so more of it fits: `n=1:d=2:w=2` holds four characters.
+`n` and `d`, with `n` under `d`, draw the text at n/d of the block height, with `v` (0 top,
+1 bottom, 2 centre) and `h` (0 left, 1 right, 2 centre) placing it inside the block. With `w` unset
+every character is its own block; with `w` set the whole text is one block and anything past `w`
+cells is cut. Text drawn at a fraction is smaller, so more of it fits: `n=1:d=2:w=2` holds four
+characters.
 
 What a program can rely on:
 

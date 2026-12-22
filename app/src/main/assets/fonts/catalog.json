@@ -378,7 +378,8 @@
       "licenseUrl": "https://github.com/githubnext/monaspace/blob/v1.400/LICENSE",
       "licenseNotice": "Copyright (c) 2023, GitHub https://github.com/githubnext/monaspace with Reserved Font Name Monaspace. This Font Software is licensed under the SIL Open Font License, Version 1.1.",
       "defaultLigatures": "cursor",
-      "defaultFontFeatures": "+calt +ss01 +ss02 +ss03 +ss07 +ss08",
+      "defaultFontFeatures": "",
+      "ligatureFeatures": "+calt +ss01 +ss02 +ss03 +ss07 +ss08",
       "weightAxis": {
         "min": 200,
         "max": 800,
